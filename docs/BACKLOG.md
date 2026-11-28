@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5c Position evaluation with configurable weights
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Read**: `src/engine/expected.ts`, `src/rules/core/objectives.ts`, `src/rules/core/battleTactics.ts`, `src/rules/battleplans/index.ts`, `src/engine/query.ts`
-- **Done when**: `src/ai/evaluate.ts` provides `features(engine, state, player): number[]` (a named list) and `evaluate(weights, features)`. Features cover VP difference; VP still to come from objectives held over the rounds left; the points-weighted share of each army still alive; battle-tactic progress; expected-damage threat both ways (from `expected.ts`). Tests: features for player 0 are the negation of player 1's; with hand-set weights the score rises when VP +1, an enemy model is slain, or an objective is newly controlled; the functions never read `state.rng`; under 2 ms on a full mid-game state (generous bound).
-
 ### M5d Search core: forked chance and a search-step budget
 
 - **Tier**: opus
