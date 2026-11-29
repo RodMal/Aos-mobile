@@ -15,7 +15,8 @@ async function findGrowth(page: Page) {
       for (let i = 0; i < 4000; i++) {
         const d = engine.decision(state);
         if (!d) break;
-        if (d.kind === 'endlessGrowth' && d.player === 0) return { seed, actions };
+        if (d.kind === 'endlessGrowth' && d.player === 0 && d.stage === 'aspect')
+          return { seed, actions };
         const action = chooseAction(engine, state);
         actions.push(action);
         state = engine.apply(state, action).state;
