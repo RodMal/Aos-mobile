@@ -35,7 +35,6 @@ describe('Malevolent Maelstrom', () => {
       }
     }
     console.log(`Morbid Detonation over 20 seeds: own side ${own}, enemy ${enemy}`);
-    // The gate summons it only where the enemy outweighs the army, so it may never appear at all.
-    expect(own === 0 || own < enemy).toBe(true);
+    expect(enemy > 0 && own < enemy).toBe(true);
   }, 120_000);
 });

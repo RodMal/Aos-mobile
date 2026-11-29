@@ -55,9 +55,9 @@ describe('wizard play (M5s)', () => {
     const lonely = heroPhase();
     placeUnit(scenario, lonely, DRYADS, 60, 5);
     expect(maelstromSpotIsHostile(engine, lonely, lonely.units[KROAK]!)).toBe(false);
-    // The spot must be more than 9" from every enemy, so the enemy only counts when it stands
-    // just outside that gap: find a crowd distance where the gate opens.
-    const verdicts = [26, 30, 34, 36, 38, 40, 42, 44, 46].map((x) => {
+    // The spot is more than 9" from every enemy, and the Maelstrom walks toward them before it
+    // detonates, so a crowd within 9" plus its move of the spot opens the gate; a far one does not.
+    const verdicts = [30, 60].map((x) => {
       const crowded = heroPhase([DRYADS, '1:0', '1:1', '1:2']);
       placeUnit(scenario, crowded, DRYADS, x, 22);
       placeUnit(scenario, crowded, '1:0', x, 26);
@@ -65,7 +65,6 @@ describe('wizard play (M5s)', () => {
       placeUnit(scenario, crowded, '1:2', x + 2, 22);
       return maelstromSpotIsHostile(engine, crowded, crowded.units[KROAK]!);
     });
-    expect(verdicts).toContain(true);
-    expect(verdicts).toContain(false);
+    expect(verdicts).toEqual([true, false]);
   });
 });

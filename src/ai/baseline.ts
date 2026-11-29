@@ -600,6 +600,9 @@ export function maelstromSpotIsHostile(
     def.summonMinEnemyGap ?? 9,
   );
   if (!spot) return false;
+  // The spot is more than 9" from every enemy, and the Maelstrom needs 6 points to detonate, so it
+  // walks toward the enemy first: enemies count out to its move beyond the detonation range.
+  const move = engine.scenario.profiles[def.summonWarscrollId]?.move ?? 0;
   let friend = 0;
   let foe = 0;
   for (const id of state.unitOrder) {
@@ -609,9 +612,10 @@ export function maelstromSpotIsHostile(
     if (profile.isFactionTerrain) continue;
     const b = unitBounds(engine.scenario, u);
     // 1.5" allows for the Maelstrom's own base.
-    if (Math.hypot(b.x - spot.x, b.y - spot.y) - b.r - 1.5 > DETONATION_RANGE) continue;
-    if (u.owner === caster.owner) friend += profile.points;
-    else foe += profile.points;
+    const gap = Math.hypot(b.x - spot.x, b.y - spot.y) - b.r - 1.5;
+    if (u.owner === caster.owner) {
+      if (gap <= DETONATION_RANGE) friend += profile.points;
+    } else if (gap <= DETONATION_RANGE + move) foe += profile.points;
   }
   return foe > friend;
 }
