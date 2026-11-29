@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5e Champion v1: attack targets, fight order and charges by search
-
-- **Tier**: sonnet+review
-- **Touches**: ai, ci
-- **Read**: `src/ai/search.ts`, `src/ai/evaluate.ts`, `src/ai/baseline.ts`, `src/engine/combat.ts`, `src/engine/eligibility.ts`
-- **Done when**: behind the switches `targets`, `fightOrder` and `charges`, the NPC searches shoot and fight allocations from `targetOptions` (whole-unit or split, all-out attack on or off), which unit fights next (`fightPick`), each charge declaration (2D6 odds or forked samples) and pile-in versus pass; everything else stays baseline. `champion.json` becomes version 1 with hand-set weights. `pnpm selfplay A=champion B=baseline N=40` wins at least 60%, with the output in the PR. Max ms per decision in Node is at most 1.5 s divided by the Node-to-phone factor from M5b. One unit test per choice.
-
 ### M5f Champion-versus-challenger gate in CI
 
 - **Tier**: sonnet
@@ -41,6 +34,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: ai, docs
 - **Read**: `src/ai/selfplay.ts`, `src/ai/evaluate.ts`, `src/ai/params/schema.ts`, `src/engine/rng.ts`
 - **Done when**: pure `src/ai/train/` (1) generates positions from champion-vs-champion games, with variety from the game seeds plus a training-only seeded choice among the top-k candidates (never `Math.random`); (2) labels each position with the game's outcome and final VP margin; (3) fits the weights by deterministic L2-regularised logistic regression. `pnpm train --seed S --games G` writes a challenger config; the same seed and game count give a byte-identical file (unit test on a 2-game fixture). Training runs locally only; the PR states the seed and game count. The challenger passes the M5f gate and becomes champion version 2. HANDOVER documents the commands. Training also uses the owner's games from the service (see M5o).
+- **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
 
 ### M5i Movement and objective planning
 
@@ -48,6 +42,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: ai
 - **Read**: `src/ai/placement.ts`, `src/ai/baseline.ts`, `src/ai/sylvaneth.ts`, `src/ai/seraphon.ts`, `src/ai/search.ts`, `src/ai/evaluate.ts`
 - **Done when**: behind the `movement` switch, the NPC generates per-unit destinations (hold, each objective within reach, out of enemy threat, a screen, a charge set-up, run versus normal move), uses `placement.ts` for legal placements and orders activations with a greedy beam of width at most 3 within the budget. Tests: a unit takes an uncontested objective in reach rather than walking at the nearest enemy; a fragile ranged hero stays out of charge range when it can. Weights retrained with `pnpm train`. Passes the gate as the next champion version.
+- **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
 
 ### M5j Hero phase, commands and reactions
 

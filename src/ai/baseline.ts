@@ -89,7 +89,7 @@ import { npcCreepingDreadTargets, npcSeason } from '../rules/factions/seasons.js
 /** CP the NPC keeps in hand before it spends on optional commands. */
 const SPARE_CP = 2;
 /** The NPC charges when the closest enemy is at most this far away (a 2D6 roll of 7). */
-const CHARGE_GAP = 7.5;
+export const CHARGE_GAP = 7.5;
 
 export function chooseAction(engine: Engine, state: GameState): Action {
   const d = engine.decision(state);
@@ -416,7 +416,7 @@ function maxBy<T>(items: readonly T[], score: (t: T) => number): T | undefined {
   return best;
 }
 
-function canAllOutAttack(state: GameState, unit: UnitState): boolean {
+export function canAllOutAttack(state: GameState, unit: UnitState): boolean {
   const p = state.players[unit.owner];
   return (
     !unit.isManifestation &&
@@ -427,7 +427,7 @@ function canAllOutAttack(state: GameState, unit: UnitState): boolean {
 }
 
 /** Each weapon at the target with the best expected damage. */
-function bestAllocations(
+export function bestAllocations(
   engine: Engine,
   state: GameState,
   unit: UnitState,
@@ -453,7 +453,7 @@ export function isRanged(engine: Engine, unit: UnitState): boolean {
   return output('ranged') > output('melee');
 }
 
-function nearestEnemy(
+export function nearestEnemy(
   engine: Engine,
   state: GameState,
   unit: UnitState,
