@@ -57,6 +57,14 @@ Sources:
   an Astrolith Bearer (Old Town).
 - Skinks are in the list as a mobile scoring piece. **M**
 
+**Update from his own interview (section 8, SAID):** the Old Town Throwdown win was a 5-0 in a
+field of **120** (the table says 114; the interview figure is his, from memory). The same list had
+gone 5-0 at Palm Springs. Differences from the LVO 2026 semifinal list (section 7): Old Town ran
+Hunters of Huanchi (2 units of 5), 3 Kroxigor Warspawned and the **Quetzl the Preserver** Asterism,
+and had no Carnosaur. The semifinal list had a Carnosaur with Armour Cruncher and 3 Saurus
+Warriors units, and used the same Asterism, which Gemini described as the -1 Rend one (Quetzl, per
+our data), so the two games differ in flex units, not in Asterism.
+
 ## 2. Game plan
 
 The text sources describe his plan only briefly. The A/B/C tags say how far each point goes beyond
@@ -336,3 +344,123 @@ Oldblood on Carnosaur's warscroll abilities, which the engine does not implement
 - **No contradiction** with I34, I43, I44, I50, I64, I104, I105 or I111 was found in the
   semifinal; Power Through leaving combat after a counter-charge matches I50, and Redeploy
   counting as a run matches I64.
+
+## 8. Old Town Throwdown interview (Gemini, from the video)
+
+Horton's post-event interview with OkBuddySigmar after the Old Town Throwdown Summer Stampede 2026
+(https://youtu.be/BAFzQbnyU2w). The owner supplied a Gemini analysis on 2026-11-29. The analysis
+marks each claim **SAID** (Horton said it) or **INFERRED** (Gemini's reading); nothing here is
+rules text. Timestamps are `mm:ss`. No round scores were given [03:50]. Some list details were blurry:
+the Astrolith's enhancements (possibly Reptilian Cunning), the regiment slots and the faction
+terrain line. Priority in rounds 1 to 4 was only summarised.
+
+### Result and list (SAID)
+
+- 5-0, 1st of 120 [03:42]; the same list had also gone 5-0 at Palm Springs [29:10].
+- Opponents: Cities of Sigmar on Avalanche of Ash (R1); Kruleboyz on Caverns of Slaughter (R2);
+  Ironjawz on Seize the Embers (R3); Soulblight Gravelords on What's Yours Is Ours (R4); Cities of
+  Sigmar on Escape From the Coast (R5, very close, called early for time) [04:08][21:03][26:16].
+- Shape: 3 drops, Sunclaw Starhost, Celestial Manipulation, Morbid Conjuration; tactics Burning for
+  Vengeance and Siege of Ashes [01:04][21:20]. Asterism: Quetzl the Preserver, to stack durability on
+  objectives and terrain [06:42].
+- Core, about 1400 points: Kroak as general, 6 Kroxigor (reinforced, 2 with Moonstone Hammers),
+  3 units of 10 Saurus Warriors, a Saurus Astrolith Bearer [01:04][02:45].
+- Flex, about 600 points: 3 Kroxigor Warspawned, a Skink Starseer, 2 units of 5 Hunters of Huanchi
+  and the Sunblood Pack [01:04][02:54]. He calls the flex slot "dealer's choice" (a Bastiladon or
+  Carnosaurs would also do).
+- Kroak over a Slann: durable hammers rarely die before turns 3 to 4, so recursion is wasted early;
+  Kroak's ranged mortals force engagements; manifestations surviving several banishment windows
+  is unreliable [29:40][01:40][31:43].
+
+### Game plan (SAID, with INFERRED parts marked)
+
+- A slow, linear grind on the primary objectives; he says "you could build a bot that could play
+  this list" [01:12][02:18].
+- Saurus hold the primary objectives, stack buffs and the Asterism, absorb charges and chip with
+  end-of-turn mortals [01:32][04:52]. Kroxigor and Warspawned wait behind them or on obscuring
+  terrain, then punch back at breakthroughs, big infantry and backline threats [01:38][06:48][17:28].
+- Kroak covers the central objectives with a ranged threat, unbinds key spells and uses mortals
+  against 3+ saves where low rend struggles [01:40][04:45][05:51].
+- The Sunblood Pack disrupts: it charges, uses Power Through and the end-of-turn pile-in to tag
+  shooters, or scores centre tactics [07:32][23:12]. Hunters deep strike and can assassinate
+  isolated support heroes [13:24]. The Starseer stays away from collapsing flanks [16:43].
+- Deployment: keep the army clustered to keep overlapping buffs and Kroak's reach; on split
+  battleplans weight one side heavily (INFERRED) [14:41][15:16]. On compact maps the Saurus go on
+  objectives and the Kroxigor on central obscuring terrain [06:46].
+- Priority: with 3 drops he uses priority, and deliberately plays for underdog on objective-removal
+  maps (Avalanche of Ash, Escape From the Coast) so the enemy or central objectives are removed and
+  the fight shrinks to his side [06:53][21:20]. He avoids a forced passive double that gives up
+  underdog (it happened in R5) [22:07]. He takes an aggressive double only for a big tempo swing
+  [13:20].
+- Scoring: primary first, tactics steadily [01:22]. To deny the opponent, feed sacrificial units
+  into enemy hammers so the opponent must choose between retreating for Flanking or Burning and
+  fighting for the primary [24:33][25:43], and kill backline teleporters early to deny Flanking
+  part 3 [10:53]. Compress the board through underdog objective removal or Kroak's cover [07:03]
+  (the Kroak part INFERRED).
+
+### Matchup notes (SAID)
+
+- **Cities (Cavaliers and shooting):** Cavaliers gain Rend on the Seraphon turn, with an
+  anti-charge effect, and All-out Defence blunts the Rend 1 Kroxigor. Bait them into the Saurus,
+  kill wardless Cavaliers with Kroak and end-of-turn mortals, tag shooters with the Sunblood
+  Pack [04:28][05:12][04:40][07:32].
+- **Soulblight (Vengorian Lord):** the hardest matchup; combat manipulation strips agency and
+  lowers rend. Play for tempo, counter-charge to wipe key infantry (Barrow Guard), keep the Kroxigor
+  away from the Vengorian [19:13][28:07][16:15][18:22].
+- **Kruleboyz (shooting, Flanking):** hard on wide maps. Be proactive on compact maps, cover
+  several objectives with Kroak, clear the teleporters [08:40][09:23][10:19].
+
+### Mistakes he named (SAID)
+
+- R5: turtling for underdog, he deployed off the objectives and scored nothing in turn 1; the
+  opponent won turn-2 priority and handed him the double, which flipped underdog back [21:50].
+- R5: the Sunblood Pack's position after Siege part 1 let the Cavaliers tag only Kroak and the
+  Sunblood, bypassing the Kroxigor, and kill Kroak [23:08].
+- R3: a risky double to assassinate a Shaman with 10 Hunters barely worked; he would not repeat
+  it [13:20]. R5: he missed a high-OC Cavalier hero that stole objectives [25:24].
+- He would not change the list. His lesson: match the frog to how durable your units are
+  [02:42][30:06].
+
+### His 10 rules of thumb, against our data and engine
+
+| #   | Rule of thumb (Gemini's wording of what he said)                                        | Our data and engine                                                                                          |
+| --- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 1   | Park the Saurus on objectives, stack buffs and the Asterism, make the enemy charge      | Supported: Quetzl `5089-fe1e-4dd7-5eb4`, Ordered Cohorts `4181-bbd5-a4d8-1f59`, Celestial Conduit, Vengeance |
+| 2   | Do not charge an anti-charge 3+ save hammer with Rend 1; bait its charge instead        | Supported: Anti-charge exists (Into the Fire, I35); the choice is the AI's                                   |
+| 3   | Play for underdog on objective-removal maps, but do not turtle so far you score nothing | The underdog exists (I4, I5), but those battleplans do not. Priority choice is M5k                           |
+| 4   | Tag several shooters with Power Through and the end-of-turn pile-in                     | Supported: Power Through (I50), Vengeance of Azyr `7c7e-3757-9881-5bd7`                                      |
+| 5   | Send a secondary hammer to clear backline teleporters (Flanking part 3)                 | Flanking Firestorm exists in `src/rules/core/tactics`; Kruleboyz teleports are not ours                      |
+| 6   | Overload one flank on a split battleplan                                                | Placement only; waits on M5k                                                                                 |
+| 7   | Against a combat manipulator, play for tempo and counter-charge key infantry            | Counter-charge supported; Vengorian Lord is another faction (not in our data)                                |
+| 8   | Place the Kroxigor so a charge into Kroak must also tag them                            | Supported (geometry in `src/engine`, `src/ai/placement.ts`); pure AI                                         |
+| 9   | Sacrifice a unit to pin an enemy hammer that threatens tactics                          | Supported (combat engagement rules); pure AI                                                                 |
+| 10  | Take Kroak over a Slann Starmaster                                                      | A list choice, not a behaviour                                                                               |
+
+**Count:** of the 10, rules 1, 2, 4, 6 to 9 can be played with what we have (6 and parts of 3 wait on
+M5k placement). Rule 5 needs enemy teleporters, which no faction in our data has; rule 7's Vengorian
+Lord is not in our data; rule 10 is a list choice. These are tendencies to try, not facts.
+
+### New items checked against the repo
+
+"In our list" means `SERAPHON_SUNCLAW_STARHOST` in `src/data/lists.ts`.
+
+| Mentioned                                                                                                                 | In our data (BSData id)                                                                                                                    | Engine implements it                                                                      | In our Seraphon list                                         |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Hunters of Huanchi (with Dartpipes)                                                                                       | Yes, `85bb-bb0c-b1e9-e870`; Hidden Hunters `c78e-71e9-a948-fb09`, Star-venom `c71d-2217-fcf1-6110`, Chameleon Ambush `4a89-1c50-df0e-4b2b` | Yes: `abilities/seraphon.ts`; deep strike waits on M5k (the quick start skips deployment) | Yes, 2 units                                                 |
+| Kroxigor Warspawned                                                                                                       | Yes, `a2e4-77e6-9246-b9f4`; Spawn of Sotek `c8c3-e113-42a6-b0c0`, Heavy-scaled Skin `3a7d-42b7-dc14-444c`                                  | Profile yes; the two abilities are not referenced by id in `src`                          | No (the list has Saurus Guard and a Bastiladon)              |
+| Quetzl the Preserver (Asterism)                                                                                           | Yes, `5089-fe1e-4dd7-5eb4` (also in the semifinal as "-1 Rend in territory")                                                               | Yes: `src/rules/factions/seraphon.ts`                                                     | Chosen at game start, not part of the list                   |
+| Moonstone Hammer (2 of 6 Kroxigor)                                                                                        | Yes, a Kroxigor weapon (`9544-33d8-1d69-2be9`, with the Drakebite Maul)                                                                    | **No**: `ArmyListUnit.weapons` says "Not applied by the engine yet"                       | List records `{ 'Moonstone Hammer': 2 }`                     |
+| Underdog objective removal                                                                                                | Battleplan rules, not BSData; our ruleset has underdog (I4, I5) and Into the Fire (I35) only                                               | Avalanche of Ash and Escape From the Coast are **not** in our battleplans                 | n/a                                                          |
+| Battleplans named (Avalanche of Ash, Caverns of Slaughter, Seize the Embers, What's Yours Is Ours, Escape From the Coast) | Not in our data; `src/rules/battleplans/index.ts` has Into the Fire only                                                                   | No                                                                                        | n/a                                                          |
+| End-of-turn mortals from Sunclaw                                                                                          | Yes, Vengeance of Azyr `7c7e-3757-9881-5bd7`, formation `8468-aa4c-c167-b4f4`                                                              | Yes: `src/engine/vengeance.ts`                                                            | Yes                                                          |
+| Burning for Vengeance, Siege of Ashes                                                                                     | Yes, `2cf4-fa15-532b-64af`, `f94b-bda7-237e-74be`                                                                                          | Yes                                                                                       | Siege of Ashes; the second card is Legend of the Parch       |
+| Reptilian Cunning (Astrolith, unsure)                                                                                     | Yes, enhancement `6b3b-52d3-4b70-71a8`                                                                                                     | Not checked (Gemini unsure of the pick)                                                   | No                                                           |
+| Sunblood Pack, Starseer, Astrolith, Saurus Warriors, Kroxigor, Kroak                                                      | See section 7's table                                                                                                                      | Yes                                                                                       | Yes (our list also has Saurus Guard, 1 Saurus Warriors unit) |
+
+### Differences between Horton's Old Town list and our list
+
+Our `SERAPHON_SUNCLAW_STARHOST` shares Kroak, 6 reinforced Kroxigor with 2 Moonstone Hammers, the
+Astrolith, Starseer, Sunblood Pack and 2 units of Hunters of Huanchi. It lacks the 3 Warspawned and
+the 3 units of 10 Saurus Warriors (it has 1 Warriors unit, a reinforced Saurus Guard unit and a
+Bastiladon with Armour Cruncher), and its second tactic is Legend of the Parch, not Burning for
+Vengeance. Our weapons choice is recorded but not applied. M5v adds a second list.
