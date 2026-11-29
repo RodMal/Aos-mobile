@@ -14,7 +14,6 @@
  */
 import type { Action, Engine, GameState, PlayerId } from '../../engine/index.js';
 import { RngCursor } from '../../engine/rng.js';
-import { startGame } from '../../engine/test-helpers.js';
 import { chooseAction } from '../baseline.js';
 import { searchPlan } from '../champion.js';
 import { features } from '../evaluate.js';
@@ -99,7 +98,7 @@ export function playExploringGame(
   const maxSteps = opts.maxSteps ?? 20_000;
   const probe: NpcConfig = { ...opts.champion, features: ALL_SWITCHES };
   const states: GameState[] = [];
-  let state = startGame(engine, gameSeed);
+  let state = engine.newGame(gameSeed); // the NPC answers the pre-battle choices too (I119)
   let steps = 0;
   for (; steps < maxSteps; steps++) {
     if (!engine.decision(state)) break;

@@ -33,21 +33,16 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - The game record stores the full lists used, so a replay never depends on saved lists.
   - It is one code path that works on a phone and on desktop.
   - A list may take at most one monstrous trait, and only for factions whose data has monstrous traits; this limit is separate from the heroic trait and artefact limits (I122).
-  - The built-in lists include Horton's OTTD Seraphon list (`docs/research/horton-ottd-list.md`), and it must validate as legal.
+  - The built-in lists include the tournament-style Seraphon list, named "Seraphon – Sunclaw Starhost (Kroak)" (source: `docs/research/horton-ottd-list.md`), and it must validate as legal. Built-in list names name the army, not a player.
+  - No real player names in UI strings, list names, saved data or NPC text. Research docs may keep a name as a source citation; `src/` and `data/` must not contain one.
   - The NPC can play any legal list. Its faction plans (`sylvaneth.ts`, `seraphon.ts`) must not assume the built-in list.
   - Wherever the rules data has gaps, the task says "ask the owner"; it never guesses rules.
   - Tests:
     - unit tests for legality and points, including both built-in lists, which ruling I121 says are legal;
+    - a test that fails if "Horton" appears in `src/` or `data/`;
+    - a test that the built-in lists stay legal under the current data, and fails the build if a BSData data update makes any built-in list illegal;
     - e2e on a phone and on desktop: build a list, save it, pick it, start a game, and reload with the list still there.
 - **Note**: owner request, 2026-11-29: "Add a functional list builder and picker for both factions." `data/ruleset.json` has heroic traits and artefacts limits; the monstrous trait limit is ruled (I122). Unique-unit rules are still a gap: ask the owner.
-
-### M5r Self-play uses the NPC for pre-battle choices
-
-- **Tier**: sonnet+review
-- **Touches**: ai, ci
-- **Read**: `src/ai/selfplay.ts`, `src/engine/test-helpers.ts`, `src/engine/engine.ts`, `src/ai/train/positions.ts`, `src/ai/gate.ts`, `scripts/game-hashes.ts`, `scripts/selfplay.ts`, `src/data/lists.ts`, `ladder.json`
-- **Done when**: `src/ai/selfplay.ts`, `src/ai/train/positions.ts` and the strength gate let each side's NPC answer every pre-battle decision (Asterism, Place of Power, Seasons of War) instead of `startGame` and `engine.defaultAction`; `scripts/game-hashes.ts` follows the ruling and is re-saved, with the reason stated in the PR; `pnpm selfplay` reports per-army and per-seat win rates, not only A-versus-B, because baseline-vs-baseline with swapped sides always shows 50%; `ladder.json` is re-recorded; a test checks that Seraphon picks an Asterism in self-play.
-- **Ruling**: owner, 2026-11-29 (I119): in self-play and training the NPC makes the pre-battle choices for both sides, exactly as in real games. The game hashes change once.
 
 ### M5s Wizard and manifestation play
 
@@ -64,6 +59,38 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `docs/research/seraphon-horton.md`, `src/ai/seraphon.ts`, `src/ai/sylvaneth.ts`, `src/ai/baseline.ts`, `src/engine/abilities/magic.ts`, `src/engine/abilities/lores.ts`, `src/data/lists.ts`
 - **Done when**: `src/ai/seraphon.ts` does more than decide reactions. Using `docs/research/seraphon-horton.md` as strategy guidance (its inferred parts are not facts), it chooses the Asterism, with Quetzl favoured when defending objectives; holds objectives with Saurus and Kroxigor blocks, using auras; sends Skinks to forward objectives; uses Kroak's mortal-wound spells on enemies that hold back; and uses Arcane Vassal. Every behaviour is hand-written, keyed by BSData id and tested, one test each. It ships only through the M5f/M5q gate, and the PR reports the per-army win rates before and after.
 - **Note**: Hidden Hunters and deep strike depend on M5k not skipping deployment (the quick start skips it today), so they depend on M5k.
+- **Semifinal patterns** (`docs/research/seraphon-horton.md`, section 7; LVO 2026 semifinal, Gemini from audio only, so INFERRED): also hand-write, key by BSData id and test, one test each, these supported patterns. Each is a tendency to try, not a fact.
+  1. With own-territory objectives against Rend 1 to 2 melee, pick Quetzl the Preserver (`5089-fe1e-4dd7-5eb4`).
+  2. Put the Realmshaper Engine (`dbb9-da98-e92e-b31e`, Fierce Guardians) in front of the home objective so its +1 to hit covers the contested points (needs M5k).
+  3. Summon Purple Sun (`1b29-60f4-48d2-a6bb`) in the backfield against deep-strike threats.
+  4. Spend Kroak's unbind on the enemy's combat-multiplier spell, not on utility spells. His bonus is +1 to unbind (I82); the analysis says "+2", which is wrong.
+  5. Cast Celestial Doom (`2209-9b15-d3f-15ed`, "Anti-Ward") on a target with a ward aura before Kroak's mortal-wound spells.
+  6. Use Star-venom (`c71d-2217-fcf1-6110`) on an enemy melee unit before combat for -1 to wound.
+  7. Spend the maximum rage dice (Eruption of Fury) on a hammer that will die this turn anyway.
+  8. Angle Kroxigor charges and pile-ins so they do not tag support heroes (needs M5i).
+  9. When losing the primary fight with Burning for Vengeance (`2cf4-fa15-532b-64af`) in play, run support heroes to within 12" and out of combat for the secondary points.
+  10. When a key hammer is down to its last model in combat, spend banked rage dice defensively (Fight Through the Pain).
+- **Lessons from the semifinal** (also INFERRED): keep the main hammer (Kroxigor) on the central fight; do not let a cheap flank unit bait it away. Feed units into a fight together, never one at a time.
+- **Deferred to M5u**: the two patterns that need the Saurus Oldblood on Carnosaur's own abilities: counter-charge a single unit with a staged Carnosaur and use Armour Cruncher (`f6fe-3e8d-dd90-00b8`), and Power Through a damaged monster out of combat, then heal and Rally.
+- **Interview rules of thumb** (`docs/research/seraphon-horton.md`, section 8; Horton's Old Town Throwdown interview, Gemini analysis, INFERRED in parts): also hand-write, key by BSData id and test, one test each, the supported ones. (a) Park Saurus on objectives with Quetzl (`5089-fe1e-4dd7-5eb4`) and Ordered Cohorts (`4181-bbd5-a4d8-1f59`) and let the enemy charge. (b) Do not charge an anti-charge unit with Rend 1 weapons; bait it into the Saurus. (c) Keep the army clustered; on a split map overload one flank (needs M5k). (d) Place the Kroxigor so a charge into Kroak must also tag them. (e) Tag shooters with Power Through and Vengeance of Azyr (`7c7e-3757-9881-5bd7`). (f) When an enemy unit arrives from reserve or deep strike in your territory (e.g. to score Flanking), send a secondary hammer (e.g. Warspawned) to clear it; "teleporting" in the interview means this (owner, 2026-11-29). Our only reserve arrival is the Seraphon Hunters of Huanchi (Hidden Hunters `c78e-71e9-a948-fb09`, Chameleon Ambush `4a89-1c50-df0e-4b2b`), so test with that. (f2) Deep strike the Hunters of Huanchi onto isolated enemy support heroes or forward objectives; it depends on M5k, because the quick start skips deployment (`src/engine/engine.ts:446-449`) so no unit is ever in reserve. (g) Sacrifice a cheap unit to pin an enemy hammer that threatens tactics. (h) Against an enemy that manipulates combat, play for tempo and counter-charge key infantry.
+- **Underdog and priority**: playing for underdog on objective-removal maps, but not turtling so far that turn 1 scores nothing, is left to M5k, which has the cross-reference below. Avalanche of Ash and Escape From the Coast are not in our battleplans, so only the general rule can be tested.
+
+### M5u Seraphon abilities the top-player plan needs
+
+- **Tier**: sonnet+review
+- **Touches**: rules, engine
+- **Read**: `docs/research/seraphon-horton.md` (section 7), `src/engine/abilities/seraphon.ts`, `src/engine/abilities/sylvaneth.ts` (Battle Damaged, for the pattern), `src/engine/combat.ts`, `docs/RULES-DECISIONS.md`
+- **Done when**: the four abilities of the Saurus Oldblood on Carnosaur (`21e1-6ffe-85a6-7d9a`) are implemented by hand and tested, one test each, keyed by id: Terror `dd13-612-4a3e-ee6`, Battle Damaged `f265-5dc2-cdbe-1c`, Spearhead of the Charge `8045-180d-4bf9-e99e` and Blood Frenzy `c752-b71f-2543-e942`. Apply the same abilities to the Scourge variant if its text matches (record any difference in `docs/RULES-DECISIONS.md`). Then M5t's two deferred patterns (counter-charge with a Carnosaur plus Armour Cruncher; Power Through, heal and Rally) can be written. A list with a Carnosaur is added only if the owner asks.
+- **Also**: if M5v ships, add the Warspawned's Spawn of Sotek (`c8c3-e113-42a6-b0c0`) and Heavy-scaled Skin (`3a7d-42b7-dc14-444c`), and apply the Moonstone Hammer split that `ArmyListUnit.weapons` records but the engine ignores.
+- **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
+
+### M5v Tournament-style Seraphon list option (after L3)
+
+- **Tier**: sonnet+review
+- **Touches**: data, ui
+- **Read**: `docs/research/horton-ottd-list.md` (the owner-supplied OTTD list, with BSData ids; it replaces the Gemini-inferred list in `docs/research/seraphon-horton.md`), `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts`, `data/factions/seraphon.json`, `data/lores.json`, `data/ruleset.json`
+- **Done when**: after L3 lands, the tournament-style list from `docs/research/horton-ottd-list.md` is a built-in, saved Seraphon list in the L3 builder, named "Seraphon – Sunclaw Starhost (Kroak)" (no player names in UI strings, list names, saved data or NPC text), with every unit, enhancement, lore and tactic resolved by BSData id. Its points are checked against the current data's points, never against the OTTD prices. If it is illegal under the current data (over 2000, or any other GHB 2026-27 failure), the list gets the smallest change that keeps the game plan: drop or swap the cheapest flex unit, never the Lord Kroak, Saurus or Kroxigor core. The change is recorded in `docs/research/horton-ottd-list.md`, and the owner approves it before the list ships. A test fails the build if a BSData data update makes this or any built-in list illegal. A test checks the list resolves and is legal. Abilities the new units need that the engine lacks (the Warspawned's Spawn of Sotek `c8c3-e113-42a6-b0c0` and Heavy-scaled Skin `3a7d-42b7-dc14-444c`, and applying the Moonstone Hammer split) go into M5u, not here. The existing owner list stays as it is.
+- **Note**: the OTTD event was 2026-08-08/09 (Old Town Throwdown Summer Stampede). Points were adjusted after the event, so the OTTD list may no longer be legal; the 2000 total in the research doc is under the data as pinned in `data/SOURCE.md`, not the event's points.
 
 ### M5i Movement and objective planning
 
@@ -82,6 +109,8 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: behind the `heroPhase` switch, the NPC uses search plus forked samples to choose spell and prayer targets and order, manifestation summons, command-point spending (rally, all-out attack and defence, counter-charge, redeploy, power through) and how many CP to keep for the opponent's turn, and which reaction to take when one is offered. The value of a kept CP is a learnable prior fitted by `pnpm train`. One test per choice. Passes the gate as the next champion version.
 
 ### M5k Deployment and the first-turn choice
+
+- **See also**: M5t records Horton's rule to play for underdog on objective-removal maps, unless turtling so far back that turn 1 scores nothing and the opponent can force a turn-2 double (`docs/research/seraphon-horton.md`, section 8). Decide it here, with the first-turn choice. Those battleplans are not in the game yet.
 
 - **Tier**: sonnet+review
 - **Touches**: ai

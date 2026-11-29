@@ -1,6 +1,8 @@
 # Brian Horton's Old Town Throwdown 2026 Seraphon list
 
-Supplied by the owner on 2026-11-29. The list is the owner's text, checked against our data (`data/factions/seraphon.json`, `data/lores.json`, `data/ruleset.json`). BSData ids are the entry ids in those files. The list is intended as a built-in, saved Seraphon list in the L3 builder, and it must validate as legal under GHB 2026-27.
+Event: Old Town Throwdown Summer Stampede, 2026-08-08/09 (see `docs/research/seraphon-horton.md`). Supplied by the owner on 2026-11-29.
+
+Points: the 2000 total below is under _our_ data, as pinned in `data/SOURCE.md`: BSData commit `28ca9405c89880a6cea0480603247993275dfb6b` (the date of that commit is not recorded in `data/SOURCE.md`). Points were adjusted after the event, so the current points may differ again and the OTTD list may no longer be legal. M5v checks it against the current data before it ships. The list is the owner's text, checked against our data (`data/factions/seraphon.json`, `data/lores.json`, `data/ruleset.json`). BSData ids are the entry ids in those files. The list is intended as a built-in, saved Seraphon list in the L3 builder, and it must validate as legal under GHB 2026-27.
 
 ## Header
 
@@ -11,7 +13,6 @@ Supplied by the owner on 2026-11-29. The list is the owner's text, checked again
 | Spell lore          | Lore of Celestial Manipulation        | `952b-16dc-5986-cf19` (Seraphon lores entry); lores.json `0984-90ee-155f-15cb` |
 | Manifestation lore  | Morbid Conjuration (20 pts)           | `b4d2-4178-ff43-a44b` (Seraphon lores entry); lores.json `e422-604d-4aea-ea7a` |
 | Battle tactic cards | Burning for Vengeance, Siege of Ashes | `2cf4-fa15-532b-64af`, `f94b-bda7-237e-74be` (ruleset.json pool)               |
-| Drops               | 3                                     | missing: no field in our data, meaning not recorded                            |
 
 ## General's regiment
 
@@ -61,5 +62,4 @@ The owner's 200 for the Carnosaur already includes the Armour Cruncher's 10 (190
 ## Missing from our data
 
 - Points for lores (Morbid Conjuration 20 pts).
-- The meaning of "Drops: 3".
 - Points for enhancements (Being of the Stars, Incandescent Rectrices): none in our data, and none on the list.

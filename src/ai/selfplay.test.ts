@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import { createEngine, createScenario } from '../engine/index.js';
-import { startGame } from '../engine/test-helpers.js';
 import { chooseAction } from './baseline.js';
 import { playMatch } from './selfplay.js';
 
@@ -11,7 +10,7 @@ const engine = createEngine(
 
 describe('playMatch', () => {
   it('baseline vs baseline on seed 1 is the game game-hashes plays', () => {
-    let state = startGame(engine, 1);
+    let state = engine.newGame(1);
     let steps = 0;
     while (engine.decision(state)) {
       state = engine.apply(state, chooseAction(engine, state)).state;
@@ -35,4 +34,22 @@ describe('playMatch', () => {
     expect(timed.winner).toBe(plain.winner);
     expect(JSON.stringify(timed.finalState)).toBe(JSON.stringify(plain.finalState));
   }, 20_000); // two whole games
+
+  it('the NPC answers the pre-battle choices: Seraphon prophesies an Asterism (I119)', () => {
+    let state = engine.newGame(3);
+    for (let i = 0; i < 30; i++) {
+      const d = engine.decision(state);
+      if (!d || d.kind === 'main') break;
+      state = engine.apply(state, chooseAction(engine, state)).state;
+    }
+    expect(state.asterisms?.[1]?.prophesied.length).toBeGreaterThan(0);
+    // The default answer passes on the Asterism, which is what self-play used to do.
+    let dflt = engine.newGame(3);
+    for (let i = 0; i < 30; i++) {
+      const d = engine.decision(dflt);
+      if (!d || d.kind === 'main') break;
+      dflt = engine.apply(dflt, engine.defaultAction(dflt)).state;
+    }
+    expect(dflt.asterisms?.[1]?.prophesied ?? []).toEqual([]);
+  });
 });
