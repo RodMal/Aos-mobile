@@ -4,6 +4,7 @@
  */
 import type { Action, Engine, GameState } from '../engine/index.js';
 import { chooseAction } from './baseline.js';
+import type { StepMeter, TurnBudget } from './budget.js';
 import { championAction } from './champion.js';
 import championJson from './params/champion.json';
 import { NpcConfigSchema, type NpcConfig } from './params/schema.js';
@@ -23,4 +24,23 @@ export function chooseNpcAction(engine: Engine, state: GameState, config: NpcCon
   return Object.values(config.features).some(Boolean)
     ? championAction(engine, state, config)
     : chooseAction(engine, state);
+}
+
+/**
+ * `chooseNpcAction` within a turn's step budget: the action and the search steps it took.
+ * Without `turn` only the config's own limits apply.
+ */
+export function chooseNpcWithBudget(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  turn?: TurnBudget,
+): { action: Action; nodes: number } {
+  if (!Object.values(config.features).some(Boolean)) {
+    return { action: chooseAction(engine, state), nodes: 0 };
+  }
+  const meter: StepMeter | undefined = turn?.begin(state);
+  const action = championAction(engine, state, config, meter);
+  if (turn && meter) turn.end(state, meter);
+  return { action, nodes: meter?.used ?? 0 };
 }

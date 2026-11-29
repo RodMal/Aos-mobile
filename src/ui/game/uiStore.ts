@@ -126,6 +126,9 @@ interface UiStore {
   setTerrainPick(p: { candidates: string[]; onPick(id: string): void } | null): void;
   select(id: UnitId | null): void;
   setSheetExpanded(v: boolean): void;
+  /** True while the NPC is choosing an action (shown as "Thinking…"). */
+  npcThinking: boolean;
+  setNpcThinking(v: boolean): void;
   openDrawer(d: Drawer): void;
   setChooser(c: ChooserState | null): void;
   setDraft(d: DraftState | null): void;
@@ -164,6 +167,8 @@ export const useUi = create<UiStore>((set) => ({
   setTerrainPick: (p) => set({ terrainPick: p }),
   select: (id) => set({ selected: id, chooser: null, sheetExpanded: false, abilityPick: null }),
   setSheetExpanded: (v) => set({ sheetExpanded: v }),
+  npcThinking: false,
+  setNpcThinking: (v) => set({ npcThinking: v }),
   openDrawer: (d) => set({ drawer: d, chooser: null }),
   setChooser: (c) => set({ chooser: c }),
   setDraft: (d) => set({ draft: d }),

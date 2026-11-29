@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5g Worker budget, watchdog and "Thinking…"
-
-- **Tier**: sonnet
-- **Touches**: ui/npc, ui/board, e2e
-- **Read**: `src/worker/npc.worker.ts`, `src/ui/npc/npcClient.ts`, `src/ui/App.tsx`, `src/ui/hud`, `tests/e2e/helpers.ts`
-- **Done when**: `src/ai/budget.ts` sets search steps per decision and per turn, calibrated from M5b to about 1.5 s per decision and under 20 s per NPC turn on a Pixel 11 Pro XL. The worker returns `{ action, nodes }`. `npcClient` has a 3 s watchdog that restarts the worker and plays the baseline action (the only time-based path, in the UI layer). The main-thread fallback is the baseline, so search never runs on the UI thread. The top bar shows "Thinking…" while the NPC works. e2e on pixel-7 and desktop with `?e2e&npc=champion`: frames keep advancing and a pan moves the board while the NPC thinks. Watchdog unit test with fake timers.
-
 ### M5h Self-play training: tuned evaluation weights
 
 - **Tier**: opus
