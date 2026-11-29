@@ -52,7 +52,7 @@ describe('built-in lists (I121)', () => {
   });
 
   it('the Kroak tournament list is named for its army and is 2000 points', () => {
-    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Tournament Sunclaw (Kroak, Carnosaur)');
+    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
     const p = listPoints(SERAPHON_SUNCLAW_KROAK);
     expect([p.units, p.enhancements, p.lores, p.total]).toEqual([1970, 10, 20, 2000]);
   });

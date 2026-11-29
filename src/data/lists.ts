@@ -255,7 +255,7 @@ export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
  */
 export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
   id: 'seraphon-sunclaw-kroak',
-  title: 'Seraphon – Tournament Sunclaw (Kroak, Carnosaur)',
+  title: 'Seraphon – Sunclaw Starhost (Kroak)',
   faction: 'seraphon',
   formation: 'Sunclaw Starhost',
   spellLore: 'Lore of Celestial Manipulation',
