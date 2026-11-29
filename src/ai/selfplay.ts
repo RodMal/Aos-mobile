@@ -4,7 +4,6 @@
  * `npcs[i]` plays player `i`; callers swap sides by swapping the array and the results.
  */
 import type { Engine, GameState, PlayerId } from '../engine/index.js';
-import { startGame } from '../engine/test-helpers.js';
 import { chooseAction } from './baseline.js';
 import { chooseNpcAction, type NpcConfig } from './index.js';
 
@@ -54,7 +53,8 @@ export function playMatch(
   const { now, maxSteps = 20_000 } = opts;
   const sides: [SideStats, SideStats] = [emptySide(), emptySide()];
   const lastTurn: [string, string] = ['', ''];
-  let state = startGame(engine, seed);
+  // The NPCs answer every decision from the start, the pre-battle choices included (I119).
+  let state = engine.newGame(seed);
   let steps = 0;
   for (; steps < maxSteps; steps++) {
     const d = engine.decision(state);

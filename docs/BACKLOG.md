@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5r Self-play uses the NPC for pre-battle choices
-
-- **Tier**: sonnet+review
-- **Touches**: ai, ci
-- **Read**: `src/ai/selfplay.ts`, `src/engine/test-helpers.ts`, `src/engine/engine.ts`, `src/ai/train/positions.ts`, `src/ai/gate.ts`, `scripts/game-hashes.ts`, `scripts/selfplay.ts`, `src/data/lists.ts`, `ladder.json`
-- **Done when**: `src/ai/selfplay.ts`, `src/ai/train/positions.ts` and the strength gate let each side's NPC answer every pre-battle decision (Asterism, Place of Power, Seasons of War) instead of `startGame` and `engine.defaultAction`; `scripts/game-hashes.ts` follows the ruling and is re-saved, with the reason stated in the PR; `pnpm selfplay` reports per-army and per-seat win rates, not only A-versus-B, because baseline-vs-baseline with swapped sides always shows 50%; `ladder.json` is re-recorded; a test checks that Seraphon picks an Asterism in self-play.
-- **Ruling**: owner, 2026-11-29 (I119): in self-play and training the NPC makes the pre-battle choices for both sides, exactly as in real games. The game hashes change once.
-
 ### M5s Wizard and manifestation play
 
 - **Tier**: sonnet+review

@@ -3,10 +3,10 @@
     {
       "version": 0,
       "games": 400,
-      "wins": 198,
-      "draws": 4,
-      "losses": 198,
-      "winRate": 0.495,
+      "wins": 199,
+      "draws": 2,
+      "losses": 199,
+      "winRate": 0.4975,
       "meanVpMargin": 0
     }
   ]

@@ -28,7 +28,7 @@ const lines: string[] = [];
 let total = 0;
 for (let seed = 1; seed <= N; seed++) {
   const t0 = performance.now();
-  let state = startGame(engine, seed);
+  let state = engine.newGame(seed); // the NPC answers the pre-battle choices too (I119)
   let steps = 0;
   while (engine.decision(state)) {
     const action = champion
