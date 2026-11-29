@@ -21,14 +21,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/worker/npc.worker.ts`, `src/ui/npc/npcClient.ts`, `src/ui/App.tsx`, `src/ui/hud`, `tests/e2e/helpers.ts`
 - **Done when**: `src/ai/budget.ts` sets search steps per decision and per turn, calibrated from M5b to about 1.5 s per decision and under 20 s per NPC turn on a Pixel 11 Pro XL. The worker returns `{ action, nodes }`. `npcClient` has a 3 s watchdog that restarts the worker and plays the baseline action (the only time-based path, in the UI layer). The main-thread fallback is the baseline, so search never runs on the UI thread. The top bar shows "Thinking…" while the NPC works. e2e on pixel-7 and desktop with `?e2e&npc=champion`: frames keep advancing and a pan moves the board while the NPC thinks. Watchdog unit test with fake timers.
 
-### M5h Self-play training: tuned evaluation weights
-
-- **Tier**: opus
-- **Touches**: ai, docs
-- **Read**: `src/ai/selfplay.ts`, `src/ai/evaluate.ts`, `src/ai/params/schema.ts`, `src/engine/rng.ts`
-- **Done when**: pure `src/ai/train/` (1) generates positions from champion-vs-champion games, with variety from the game seeds plus a training-only seeded choice among the top-k candidates (never `Math.random`); (2) labels each position with the game's outcome and final VP margin; (3) fits the weights by deterministic L2-regularised logistic regression. `pnpm train --seed S --games G` writes a challenger config; the same seed and game count give a byte-identical file (unit test on a 2-game fixture). Training runs locally only; the PR states the seed and game count. The challenger passes the M5f gate and becomes champion version 2. HANDOVER documents the commands. Training also uses the owner's games from the service (see M5o).
-- **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus

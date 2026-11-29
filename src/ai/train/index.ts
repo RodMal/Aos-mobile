@@ -6,7 +6,7 @@
  *    theirs.
  * 2. Each position is labelled with its game's outcome and final VP margin.
  * 3. `fitLogistic` fits the outcome on the features (`FEATURE_NAMES`, then the CP difference,
- *    then a side column that soaks up the first player's advantage and is dropped). The logit
+ *    then a side column that soaks up player 0's (the army's) advantage and is dropped). The logit
  *    weights are then scaled by one factor, fitted by least squares to the final VP margin, so
  *    the weights are in VP as the search's margins (`switchMargin`) and `cpValue` expect.
  *
