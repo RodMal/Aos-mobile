@@ -37,6 +37,14 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Interview rules of thumb** (`docs/research/seraphon-horton.md`, section 8; Horton's Old Town Throwdown interview, Gemini analysis, INFERRED in parts): also hand-write, key by BSData id and test, one test each, the supported ones. (a) Park Saurus on objectives with Quetzl (`5089-fe1e-4dd7-5eb4`) and Ordered Cohorts (`4181-bbd5-a4d8-1f59`) and let the enemy charge. (b) Do not charge an anti-charge unit with Rend 1 weapons; bait it into the Saurus. (c) Keep the army clustered; on a split map overload one flank (needs M5k). (d) Place the Kroxigor so a charge into Kroak must also tag them. (e) Tag shooters with Power Through and Vengeance of Azyr (`7c7e-3757-9881-5bd7`). (f) When an enemy unit arrives from reserve or deep strike in your territory (e.g. to score Flanking), send a secondary hammer (e.g. Warspawned) to clear it; "teleporting" in the interview means this (owner, 2026-11-29). Our only reserve arrival is the Seraphon Hunters of Huanchi (Hidden Hunters `c78e-71e9-a948-fb09`, Chameleon Ambush `4a89-1c50-df0e-4b2b`), so test with that. (f2) Deep strike the Hunters of Huanchi onto isolated enemy support heroes or forward objectives; it depends on M5k, because the quick start skips deployment (`src/engine/engine.ts:446-449`) so no unit is ever in reserve. (g) Sacrifice a cheap unit to pin an enemy hammer that threatens tactics. (h) Against an enemy that manipulates combat, play for tempo and counter-charge key infantry.
 - **Underdog and priority**: playing for underdog on objective-removal maps, but not turtling so far that turn 1 scores nothing, is left to M5k, which has the cross-reference below. Avalanche of Ash and Escape From the Coast are not in our battleplans, so only the general rule can be tested.
 
+### M5w Maelstrom movement
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Read**: `src/ai/baseline.ts` (`maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`
+- **Done when**: before it detonates, the baseline moves the Malevolent Maelstrom (`1f2c-ca29-2c5b-24ba`) to a spot where enemy points within 9" exceed friendly points within 9", or holds it still if no such spot exists; the summon gate `MAELSTROM_SUMMON_ENABLED` is turned back on; over 20 seeds the sim test `enemy > 0 && own < enemy` passes un-skipped (`describe.skip` removed in `tests/sim/maelstrom.test.ts`).
+- **Ruling**: owner, 2026-11-29: M5s shipped with the NPC never summoning the Maelstrom. Current figures with the gate on and movement unchanged: own 33, enemy 6 (Morbid Detonation damage over 20 seeds).
+
 ### M5u Seraphon abilities the top-player plan needs
 
 - **Tier**: sonnet+review

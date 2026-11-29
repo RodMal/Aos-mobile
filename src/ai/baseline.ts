@@ -583,6 +583,12 @@ const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
   'b4bf-ef71-9dfe-e837',
 ];
 
+/**
+ * Owner decision, 2026-11-29: the NPC never summons the Malevolent Maelstrom until it can move it
+ * (M5w). With the gate on and no movement it hurt its own side far more than the enemy.
+ */
+const MAELSTROM_SUMMON_ENABLED = false;
+
 /** Whether the Maelstrom's spot has more enemy than friendly points within its 9" detonation. */
 export function maelstromSpotIsHostile(
   engine: Engine,
@@ -743,7 +749,7 @@ function chooseHeroAbilityAction(
       (o) =>
         o.kind === 'summon' &&
         (o.abilityId !== MALEVOLENT_MAELSTROM_SUMMON_ID ||
-          maelstromSpotIsHostile(engine, state, unit)),
+          (MAELSTROM_SUMMON_ENABLED && maelstromSpotIsHostile(engine, state, unit))),
     );
     if (summon) {
       return {
