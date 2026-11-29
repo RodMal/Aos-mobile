@@ -4,8 +4,11 @@
  */
 import type { NpcConfig } from './params/schema.js';
 
-/** Seeds per matchup; each is played twice with the sides swapped. */
-export const GATE_SEEDS = 40;
+/**
+ * Seeds per matchup (`heldOutSeed(1..GATE_SEEDS)`, never used by training or selfplay); each is
+ * played twice with the sides swapped, so 400 games. See HANDOVER for the count and margin.
+ */
+export const GATE_SEEDS = 200;
 /** Champion-versus-champion games under `InvariantChecker`. */
 export const INVARIANT_SEEDS = 4;
 /** A new champion version must win at least this share of its games against main's champion. */
