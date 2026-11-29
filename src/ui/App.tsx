@@ -61,11 +61,15 @@ function useNpc(): void {
     let cancelled = false;
     const timer = setTimeout(
       () => {
+        useUi.getState().setNpcThinking(true);
         void npc
           .chooseAction(state)
           .catch((err: unknown) => {
             console.warn('The NPC failed to choose an action; using the default action.', err);
             return null;
+          })
+          .finally(() => {
+            if (!cancelled) useUi.getState().setNpcThinking(false);
           })
           .then((action) => {
             if (cancelled || useGame.getState().session.state !== state) return;
@@ -82,6 +86,7 @@ function useNpc(): void {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      useUi.getState().setNpcThinking(false);
     };
   }, [state, human, fast]);
 }

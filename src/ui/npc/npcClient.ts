@@ -1,17 +1,36 @@
 /**
  * The computer opponent as the UI sees it: an async "what do you do now?".
  *
- * The NPC (`src/ai`) runs in a Web Worker so the board stays responsive while it thinks.
- * If a worker cannot be started, or it fails, the same NPC runs on the main thread instead.
+ * The NPC (`src/ai`) runs in a Web Worker so the board stays responsive while it thinks. Search
+ * never runs on the main thread: if the worker cannot be started, fails, or takes longer than
+ * the watchdog allows (3 s; the only time-based path in the NPC), the baseline answers instead
+ * and a stuck worker is restarted.
  */
 import { chooseAction } from '../../ai/baseline.js';
-import { chooseNpcAction, loadChampion } from '../../ai/index.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
 import type { NpcRequest, NpcResponse } from '../../worker/npc.worker.js';
 
 export interface NpcClient {
   chooseAction(state: GameState): Promise<Action>;
   dispose(): void;
+}
+
+/** How long the worker may take for one decision before the baseline answers. */
+export const WATCHDOG_MS = 3000;
+
+/** The part of `Worker` the client uses (lets tests supply a fake). */
+export interface WorkerLike {
+  onmessage: ((event: MessageEvent<NpcResponse>) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  postMessage(request: NpcRequest): void;
+  terminate(): void;
+}
+
+export interface NpcClientOptions {
+  createWorker?: () => WorkerLike;
+  watchdogMs?: number;
+  /** Test-only: ask the worker to stay busy this long per decision. */
+  stallMs?: number;
 }
 
 /**
@@ -24,57 +43,86 @@ export function npcChoice(search: string): 'champion' | 'baseline' {
   return params.get('npc') === 'champion' ? 'champion' : 'baseline';
 }
 
+/** Test-only (`?e2e&think=ms`): how long the worker stalls per decision. */
+export function npcStall(search: string): number {
+  const params = new URLSearchParams(search);
+  if (!params.has('e2e')) return 0;
+  const ms = Number(params.get('think'));
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 2500) : 0;
+}
+
+const startWorker = (): WorkerLike =>
+  new Worker(new URL('../../worker/npc.worker.ts', import.meta.url), {
+    type: 'module',
+  }) as unknown as WorkerLike;
+
 export function createNpcClient(
   engine: Engine,
   which: 'champion' | 'baseline' = npcChoice(window.location.search),
+  options: NpcClientOptions = {},
 ): NpcClient {
-  const local = (state: GameState): Action =>
-    which === 'baseline'
-      ? chooseAction(engine, state)
-      : chooseNpcAction(engine, state, loadChampion());
-  let worker: Worker | null = null;
+  const createWorker = options.createWorker ?? startWorker;
+  const watchdogMs = options.watchdogMs ?? WATCHDOG_MS;
+  const stallMs = options.stallMs ?? npcStall(window.location.search);
+  /** The fallback is always the baseline: search never runs on the UI thread. */
+  const local = (state: GameState): Action => chooseAction(engine, state);
+  let worker: WorkerLike | null = null;
   let nextId = 1;
-  const pending = new Map<
-    number,
-    { state: GameState; resolve: (action: Action) => void; reject: (err: unknown) => void }
-  >();
+  interface Entry {
+    state: GameState;
+    resolve: (action: Action) => void;
+    reject: (err: unknown) => void;
+    timer: ReturnType<typeof setTimeout> | undefined;
+  }
+  const pending = new Map<number, Entry>();
 
-  /** Stops using the worker and answers everything still waiting on the main thread. */
-  const fallBack = (): void => {
-    worker?.terminate();
-    worker = null;
-    for (const { state, resolve, reject } of pending.values()) {
-      try {
-        resolve(local(state));
-      } catch (err) {
-        reject(err);
-      }
-    }
-    pending.clear();
+  const settle = (id: number): Entry | undefined => {
+    const entry = pending.get(id);
+    if (!entry) return undefined;
+    clearTimeout(entry.timer);
+    pending.delete(id);
+    return entry;
   };
 
-  try {
-    worker = new Worker(new URL('../../worker/npc.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    worker.onmessage = (event: MessageEvent<NpcResponse>) => {
-      const entry = pending.get(event.data.id);
-      if (!entry) return;
-      pending.delete(event.data.id);
-      if ('action' in event.data) entry.resolve(event.data.action);
-      else {
-        // The worker's NPC threw; try once on the main thread, and let the caller fall back.
-        try {
-          entry.resolve(local(entry.state));
-        } catch (err) {
-          entry.reject(err);
-        }
-      }
-    };
-    worker.onerror = fallBack;
-  } catch {
+  const answerLocally = (entry: Entry): void => {
+    try {
+      entry.resolve(local(entry.state));
+    } catch (err) {
+      entry.reject(err);
+    }
+  };
+
+  const start = (): void => {
+    try {
+      const w = createWorker();
+      w.onmessage = (event) => {
+        const entry = settle(event.data.id);
+        if (!entry) return;
+        if ('action' in event.data) entry.resolve(event.data.action);
+        else answerLocally(entry);
+      };
+      w.onerror = () => {
+        // The worker died: answer what is waiting with the baseline and stop using it.
+        w.terminate();
+        if (worker === w) worker = null;
+        for (const id of [...pending.keys()]) answerLocally(settle(id)!);
+      };
+      worker = w;
+    } catch {
+      worker = null;
+    }
+  };
+  start();
+
+  /** The worker took too long: restart it and play the baseline for this decision. */
+  const onWatchdog = (id: number): void => {
+    const entry = settle(id);
+    if (!entry) return;
+    worker?.terminate();
     worker = null;
-  }
+    start();
+    answerLocally(entry);
+  };
 
   return {
     chooseAction(state) {
@@ -87,14 +135,16 @@ export function createNpcClient(
       }
       const id = nextId++;
       return new Promise<Action>((resolve, reject) => {
-        pending.set(id, { state, resolve, reject });
-        const request: NpcRequest = { id, state, npc: which };
+        const timer = setTimeout(() => onWatchdog(id), watchdogMs);
+        pending.set(id, { state, resolve, reject, timer });
+        const request: NpcRequest = { id, state, npc: which, ...(stallMs ? { stallMs } : {}) };
         worker!.postMessage(request);
       });
     },
     dispose() {
       worker?.terminate();
       worker = null;
+      for (const e of pending.values()) clearTimeout(e.timer);
       pending.clear();
     },
   };
