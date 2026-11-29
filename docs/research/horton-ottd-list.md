@@ -63,3 +63,7 @@ The owner's 200 for the Carnosaur already includes the Armour Cruncher's 10 (190
 
 - Points for lores (Morbid Conjuration 20 pts).
 - Points for enhancements (Being of the Stars, Incandescent Rectrices): none in our data, and none on the list.
+
+## M5v check against the current data (2026-11-29)
+
+Checked with `checkList` (`src/rules/army/legality.ts`) under the data now in the repo: the list is **legal at 2000 points** (units 1970, enhancements 10, lores 20) with no change from the list above. It ships as the built-in "Seraphon – Tournament Sunclaw (Kroak, Carnosaur)" (id `seraphon-sunclaw-kroak`); the owner renamed it from "Sunclaw Starhost (Kroak)" so the name says what the list is. `legality.test.ts` fails the build if a data update makes it illegal.

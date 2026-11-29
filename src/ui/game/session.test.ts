@@ -259,7 +259,7 @@ describe('session', () => {
     let k = newSession(kroak, 9, 1, { deploy: true });
     for (let i = 0; i < 10; i++) k = applyToSession(kroak, k, chooseAction(kroak, k.state)).session;
     const saved = parseRecord(JSON.stringify(toRecord(k)))!;
-    expect(saved.lists![0].title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+    expect(saved.lists![0].title).toBe('Seraphon – Tournament Sunclaw (Kroak, Carnosaur)');
     const rebuilt = createEngine(createScenario(saved.lists!));
     expect(replay(rebuilt, saved).state).toEqual(k.state);
   });

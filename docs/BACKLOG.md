@@ -31,14 +31,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Also**: if M5v ships, add the Warspawned's Spawn of Sotek (`c8c3-e113-42a6-b0c0`) and Heavy-scaled Skin (`3a7d-42b7-dc14-444c`), and apply the Moonstone Hammer split that `ArmyListUnit.weapons` records but the engine ignores.
 - **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
 
-### M5v Tournament-style Seraphon list option (after L3)
-
-- **Tier**: sonnet+review
-- **Touches**: data, ui
-- **Read**: `docs/research/horton-ottd-list.md` (the owner-supplied OTTD list, with BSData ids; it replaces the Gemini-inferred list in `docs/research/seraphon-horton.md`), `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts`, `data/factions/seraphon.json`, `data/lores.json`, `data/ruleset.json`
-- **Done when**: after L3 lands, the tournament-style list from `docs/research/horton-ottd-list.md` is a built-in, saved Seraphon list in the L3 builder, named "Seraphon – Sunclaw Starhost (Kroak)" (no player names in UI strings, list names, saved data or NPC text), with every unit, enhancement, lore and tactic resolved by BSData id. Its points are checked against the current data's points, never against the OTTD prices. If it is illegal under the current data (over 2000, or any other GHB 2026-27 failure), the list gets the smallest change that keeps the game plan: drop or swap the cheapest flex unit, never the Lord Kroak, Saurus or Kroxigor core. The change is recorded in `docs/research/horton-ottd-list.md`, and the owner approves it before the list ships. A test fails the build if a BSData data update makes this or any built-in list illegal. A test checks the list resolves and is legal. Abilities the new units need that the engine lacks (the Warspawned's Spawn of Sotek `c8c3-e113-42a6-b0c0` and Heavy-scaled Skin `3a7d-42b7-dc14-444c`, and applying the Moonstone Hammer split) go into M5u, not here. The existing owner list stays as it is.
-- **Note**: the OTTD event was 2026-08-08/09 (Old Town Throwdown Summer Stampede). Points were adjusted after the event, so the OTTD list may no longer be legal; the 2000 total in the research doc is under the data as pinned in `data/SOURCE.md`, not the event's points.
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus
