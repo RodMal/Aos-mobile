@@ -19,10 +19,10 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: version 1 with the three M5e switches on', () => {
+  it('loads the champion: every switch off (M5e is in code but off)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(1);
-    expect(c.features).toEqual({ targets: true, fightOrder: true, charges: true });
+    expect(c.version).toBe(0);
+    expect(Object.values(c.features).some(Boolean)).toBe(false);
   });
 });
 

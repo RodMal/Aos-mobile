@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 0,
   "weights": {
     "vpDiff": 1,
     "objectiveVpToCome": 0.8,
@@ -21,8 +21,8 @@
     "engagedWeight": 0.3
   },
   "features": {
-    "targets": true,
-    "fightOrder": true,
-    "charges": true
+    "targets": false,
+    "fightOrder": false,
+    "charges": false
   }
 }
