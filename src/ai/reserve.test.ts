@@ -6,9 +6,17 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import { CHAMELEON_AMBUSH_ID, HIDDEN_HUNTERS_ID } from '../engine/abilities/seraphon.js';
-import { createEngine, createScenario, type GameState } from '../engine/index.js';
-import { editable } from '../engine/test-helpers.js';
+import {
+  createEngine,
+  createScenario,
+  profileOf,
+  unitDistance,
+  type GameState,
+} from '../engine/index.js';
+import { editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
+import { chameleonFrame } from '../engine/reserve.js';
 import { chooseAction } from './baseline.js';
+import { deepStrikeOnHero, isolatedSupportHeroes } from './reserve.js';
 
 const scenario = createScenario([SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -69,5 +77,40 @@ describe('Chameleon Ambush (NPC)', () => {
     const s = inMovement(2);
     s.units[HUNTERS]!.inAmbush = false;
     expect(chooseAction(engine, s)).not.toMatchObject({ abilityId: CHAMELEON_AMBUSH_ID });
+  });
+});
+
+describe('Deep strike onto an isolated support hero (M5t)', () => {
+  const WARSONG = '1:5';
+  const DRYADS = '1:6';
+  function waiting(): GameState {
+    const s = editable(startGame(engine, 1));
+    keepOnly(s, [HUNTERS, WARSONG, DRYADS]);
+    placeUnit(scenario, s, WARSONG, 44, 8);
+    placeUnit(scenario, s, DRYADS, 50, 40);
+    Object.assign(s.units[HUNTERS]!, { status: 'reserve', inAmbush: true });
+    s.round = 2;
+    s.active = 0;
+    s.phase = 'movement';
+    s.stack = [chameleonFrame(HUNTERS)];
+    return s;
+  }
+
+  it('the Hunters of Huanchi set up within Dartpipe range of a support hero that stands alone', () => {
+    const s = waiting();
+    expect(isolatedSupportHeroes(scenario, s, 0).map((u) => u.id)).toEqual([WARSONG]);
+    const p = deepStrikeOnHero(engine, s, s.units[HUNTERS]!)!;
+    expect(engine.checkPlacement(s, p)).toEqual([]);
+    const after = engine.apply(s, { t: 'place', placement: p }).state;
+    const gap = unitDistance(scenario, after.units[HUNTERS]!, after.units[WARSONG]!);
+    const range = Math.max(
+      ...profileOf(scenario, after.units[HUNTERS]!).weapons.map((w) => w.range),
+    );
+    expect(gap).toBeGreaterThan(9);
+    expect(gap).toBeLessThanOrEqual(range);
+    // With a friend beside it the hero is not alone, and the Hunters go for an objective instead.
+    placeUnit(scenario, s, DRYADS, 44, 14);
+    expect(isolatedSupportHeroes(scenario, s, 0)).toEqual([]);
+    expect(deepStrikeOnHero(engine, s, s.units[HUNTERS]!)).toBeNull();
   });
 });

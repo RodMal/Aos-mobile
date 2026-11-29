@@ -15,7 +15,10 @@ import {
   npcScryPicks,
   npcScryWorthUsing,
   npcStarVenomTarget,
+  seraphonAsterism,
+  venomShot,
 } from './seraphon.js';
+import { QUETZL_ID, SOTEK_ID, TEPOK_ID } from '../rules/factions/seraphon.js';
 
 const scenario = createScenario([SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -106,5 +109,43 @@ describe('NPC: Coatl Familiar (R18)', () => {
     expect(npcCoatlHelps(10)).toBe(true); // 17% -> 62%
     expect(npcCoatlHelps(11)).toBe(true); // 8% -> 50%
     expect(npcCoatlHelps(12)).toBe(false); // 3D6 >= 12 is 38%
+  });
+});
+
+describe('Skinks shoot melee units for -1 to wound (M5t)', () => {
+  it('the Hunters shoot the enemy melee unit Star-venom is worth using on, not the softest target', () => {
+    const BELTHANOS = '1:1';
+    const s = arena(
+      { [HUNTERS]: [30, 12], [WARRIORS]: [16, 30], [BELTHANOS]: [22, 22], [DRYADS]: [38, 18] },
+      'shooting',
+    );
+    const shot = venomShot(engine, s, s.units[HUNTERS]!)!;
+    expect(shot.target).toBe(BELTHANOS);
+    expect(chooseAction(engine, s)).toMatchObject({
+      t: 'shoot',
+      unit: HUNTERS,
+      allocations: [{ target: BELTHANOS }],
+    });
+  });
+});
+
+describe('The Asterism: Quetzl when defending objectives (M5t)', () => {
+  it('picks Quetzl the Preserver while a Rend enemy comes for a home objective the army holds', () => {
+    const BELTHANOS = '1:1';
+    const home = scenario.battlefield.objectives.find((o) => o.id === 'golden-lions-1')!;
+    const s = arena(
+      { [WARRIORS]: [home.x + 4, home.y], [BELTHANOS]: [home.x + 14, home.y] },
+      'hero',
+    );
+    s.asterisms = undefined;
+    expect(seraphonAsterism(scenario, s, 0, 'great')).toEqual({ key: null, id: QUETZL_ID });
+    // Nobody coming for it: the rules' first pick for an army with no Wizard ...
+    placeUnit(scenario, s, BELTHANOS, 50, 40);
+    expect(seraphonAsterism(scenario, s, 0, 'great')).toEqual({ key: null, id: SOTEK_ID });
+    // ... and Tepok the Seer (+1 to cast) for one with a Wizard.
+    s.units[STARSEER]!.status = 'battlefield';
+    s.units[STARSEER]!.models.forEach((m) => (m.alive = true));
+    placeUnit(scenario, s, STARSEER, home.x, home.y - 6);
+    expect(seraphonAsterism(scenario, s, 0, 'great')).toEqual({ key: null, id: TEPOK_ID });
   });
 });
