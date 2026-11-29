@@ -6,7 +6,7 @@ Task fields:
 
 - **Tier**: who does it. `haiku` (mechanical: docs, renames, test expectations), `sonnet` (most features and fixes), `sonnet+review` (rules or engine changes: Sonnet implements, Opus reviews the diff before the PR), `opus` (only when the task needs design across many modules).
 - **Read**: the files to start from, so the agent does not explore.
-- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `e2e`, `ci`, `docs`) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
+- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `e2e`, `ci`, `docs`, `infra` (`services/`)) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
 - **Done when**: the tests that must exist and pass.
 - **Ruling**: the owner's words, where a rule is involved. Rulings are final; record them in `docs/RULES-DECISIONS.md` when implemented.
 
@@ -33,7 +33,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: opus
 - **Touches**: ai, docs
 - **Read**: `src/ai/selfplay.ts`, `src/ai/evaluate.ts`, `src/ai/params/schema.ts`, `src/engine/rng.ts`
-- **Done when**: pure `src/ai/train/` (1) generates positions from champion-vs-champion games, with variety from the game seeds plus a training-only seeded choice among the top-k candidates (never `Math.random`); (2) labels each position with the game's outcome and final VP margin; (3) fits the weights by deterministic L2-regularised logistic regression. `pnpm train --seed S --games G` writes a challenger config; the same seed and game count give a byte-identical file (unit test on a 2-game fixture). Training runs locally only; the PR states the seed and game count. The challenger passes the M5f gate and becomes champion version 2. HANDOVER documents the commands.
+- **Done when**: pure `src/ai/train/` (1) generates positions from champion-vs-champion games, with variety from the game seeds plus a training-only seeded choice among the top-k candidates (never `Math.random`); (2) labels each position with the game's outcome and final VP margin; (3) fits the weights by deterministic L2-regularised logistic regression. `pnpm train --seed S --games G` writes a challenger config; the same seed and game count give a byte-identical file (unit test on a 2-game fixture). Training runs locally only; the PR states the seed and game count. The challenger passes the M5f gate and becomes champion version 2. HANDOVER documents the commands. Training also uses the owner's games from the service (see M5o).
 - **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
 
 ### M5i Movement and objective planning
@@ -65,12 +65,26 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ai/search.ts`, `src/ai/train/`, `src/engine/turns.ts`
 - **Done when**: `pnpm train` also fits search-order priors (how often each kind of candidate, by phase and option type, is the one the search picks), and the search tries likely candidates first. Behind the `reply` switch, plans made at the end of movement and charge are scored after the opponent's next shooting and fight, with the opponent's choices from `opponentModel` (baseline by default), over K forked samples. Max time per decision and per turn stays within the M5g budget. Passes the gate as the next champion version.
 
+### M5o Game store service (Cloudflare Worker + D1)
+
+- **Tier**: opus
+- **Touches**: infra, ai
+- **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
+- **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
+
+### M5p Automatic upload after each game
+
+- **Tier**: sonnet
+- **Touches**: ui/game, worker
+- **Read**: `src/ui/game/store.ts`, `src/ui/game/session.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
+- **Done when**: at game end the app adds the finished record to a localStorage outbox (`aos.games.outbox`) and sends it to the service in the background; failures retry with backoff, including on the next app start and when the device comes back online; a record leaves the outbox only on a 2xx or a duplicate response; the upload never blocks or slows play, there is no setting and no prompt, and the About screen gets one line saying finished games are sent anonymously to improve the NPC; the service URL is a build-time constant; e2e on a phone and on desktop with the service mocked: finish a game, a POST is made, and the outbox empties; with the service offline the record stays queued.
+
 ### M5m Learns from the owner's games
 
 - **Tier**: opus
 - **Touches**: ai, ui/npc, ui/drawers
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; it is discarded when `npcVersion` or `rulesVersion` no longer matches. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Reset: per the owner's answer (see "Waiting on the owner"). Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists, reset clears it.
+- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to ±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
 ### M5n Docs for M5
 
@@ -83,7 +97,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- M5m reset: may the menu have a 'Reset what the NPC learned' item (in About), or should the NPC's learned memory reset only automatically when a new champion ships? (asked 2026-11-28)
+- M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
 
