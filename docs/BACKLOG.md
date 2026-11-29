@@ -6,13 +6,38 @@ Task fields:
 
 - **Tier**: who does it. `haiku` (mechanical: docs, renames, test expectations), `sonnet` (most features and fixes), `sonnet+review` (rules or engine changes: Sonnet implements, Opus reviews the diff before the PR), `opus` (only when the task needs design across many modules).
 - **Read**: the files to start from, so the agent does not explore.
-- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `e2e`, `ci`, `docs`, `infra` (`services/`)) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
+- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `data` (`src/data`, `data/`), `e2e`, `ci`, `docs`, `infra` (`services/`)) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
 - **Done when**: the tests that must exist and pass.
 - **Ruling**: the owner's words, where a rule is involved. Rulings are final; record them in `docs/RULES-DECISIONS.md` when implemented.
 
 Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat them.
 
 ## Ready
+
+### L3 List builder and picker (Sylvaneth and Seraphon)
+
+- **Tier**: opus
+- **Touches**: ui/drawers, ui/sheet, data, e2e
+- **Read**: `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts` (line 9 fixes the two lists in `createScenario`; no UI reads `ARMY_LISTS`, which only `catalog.test.ts` uses), `src/ui/game/session.ts`, `src/ai/sylvaneth.ts`, `src/ai/seraphon.ts`, `data/factions/sylvaneth.json`, `data/factions/seraphon.json`, `data/factions/universal.json`, `data/ruleset.json`, `docs/RULES-DECISIONS.md` (I121)
+- **Done when**:
+  - Before a game, the player picks their own list and the NPC's list, for either faction. The choices are the built-in lists plus any saved lists.
+  - A builder creates and edits lists from the BSData units for each faction. It covers:
+    - choice of general;
+    - regiments, built from heroes and the units they may take;
+    - reinforced units;
+    - enhancements (heroic traits, artefacts, monstrous traits);
+    - battle formation, spell lore, manifestation lore and battle tactic cards;
+    - points.
+  - Points come from the data. Legality is checked against the GHB 2026-27 rules held in `data/ruleset.json`: 2000 points, regiment limits, one general, unique units, enhancement limits. Illegal lists can't be started, and the builder shows why.
+  - Lists are saved in localStorage under `aos.lists` as versioned JSON validated with zod. Import and export go through copy/paste text.
+  - The game record stores the full lists used, so a replay never depends on saved lists.
+  - It is one code path that works on a phone and on desktop.
+  - The NPC can play any legal list. Its faction plans (`sylvaneth.ts`, `seraphon.ts`) must not assume the built-in list.
+  - Wherever the rules data has gaps, the task says "ask the owner"; it never guesses rules.
+  - Tests:
+    - unit tests for legality and points, including both built-in lists, which ruling I121 says are legal;
+    - e2e on a phone and on desktop: build a list, save it, pick it, start a game, and reload with the list still there.
+- **Note**: owner request, 2026-11-29: "Add a functional list builder and picker for both factions." `data/ruleset.json` has heroic traits and artefacts limits but no monstrous trait limit, so monstrous traits and unique-unit rules are gaps: ask the owner.
 
 ### M5r Self-play uses the NPC for pre-battle choices
 
