@@ -57,7 +57,8 @@ const startWorker = (): WorkerLike =>
   }) as unknown as WorkerLike;
 
 export function createNpcClient(
-  engine: Engine,
+  /** The engine, or a getter for it when a new game can switch the lists (`playLists`). */
+  engineOrGetter: Engine | (() => Engine),
   which: 'champion' | 'baseline' = npcChoice(window.location.search),
   options: NpcClientOptions = {},
 ): NpcClient {
@@ -65,7 +66,9 @@ export function createNpcClient(
   const watchdogMs = options.watchdogMs ?? WATCHDOG_MS;
   const stallMs = options.stallMs ?? npcStall(window.location.search);
   /** The fallback is always the baseline: search never runs on the UI thread. */
-  const local = (state: GameState): Action => chooseAction(engine, state);
+  const engineNow = (): Engine =>
+    typeof engineOrGetter === 'function' ? engineOrGetter() : engineOrGetter;
+  const local = (state: GameState): Action => chooseAction(engineNow(), state);
   let worker: WorkerLike | null = null;
   let nextId = 1;
   interface Entry {
@@ -137,7 +140,14 @@ export function createNpcClient(
       return new Promise<Action>((resolve, reject) => {
         const timer = setTimeout(() => onWatchdog(id), watchdogMs);
         pending.set(id, { state, resolve, reject, timer });
-        const request: NpcRequest = { id, state, npc: which, ...(stallMs ? { stallMs } : {}) };
+        const { armies } = engineNow().scenario;
+        const request: NpcRequest = {
+          id,
+          state,
+          npc: which,
+          lists: [armies[0].list, armies[1].list],
+          ...(stallMs ? { stallMs } : {}),
+        };
         worker!.postMessage(request);
       });
     },

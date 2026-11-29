@@ -3,6 +3,8 @@
 Compiled 2026-11-29. Confidence: **H** = several sources agree, **M** = one source or a clear snippet,
 **L** = inferred, or a snippet that is ambiguous.
 
+**Update (2026-11-29):** the owner supplied the Old Town Throwdown list, which is authoritative: `docs/research/horton-ottd-list.md`. The unit counts and the Warspawned in the Gemini-inferred notes below (3 Kroxigor Warspawned, no Carnosaur) are superseded by it.
+
 ## Method and limits (read first)
 
 - Only web _search_ worked. Every page fetch failed: tabletopbattles.com, listhammer.info and

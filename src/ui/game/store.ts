@@ -6,7 +6,8 @@ import {
   type GameEvent,
   type PlayerId,
 } from '../../engine/index.js';
-import { engine, logContext } from './engine.js';
+import type { ArmyList } from '../../data/lists.js';
+import { DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
 import { eventLine, toastLine, type LogLine } from './eventText.js';
 import {
   applyToSession,
@@ -46,7 +47,12 @@ interface GameStore {
   lastFocus: { unit: string; nonce: number } | null;
   dispatch(action: Action): boolean;
   undo(): void;
-  newGame(seed: number, humanPlayer: PlayerId, options?: { deploy?: boolean }): void;
+  /** Starts a game; `lists` (player 0 first) defaults to the built-in matchup. */
+  newGame(
+    seed: number,
+    humanPlayer: PlayerId,
+    options?: { deploy?: boolean; lists?: [ArmyList, ArmyList] },
+  ): void;
   /** False while the start screen shows; the game (and the computer) wait for it. */
   started: boolean;
   /** The start screen may offer Continue: a saved game replayed. */
@@ -102,7 +108,11 @@ export function initialSession(opts: UrlOptions): Start {
   }
   if (resumable) {
     try {
-      return { session: replay(engine, record), started: direct, canContinue: true };
+      return {
+        session: replay(playLists(record.lists ?? DEFAULT_LISTS), record),
+        started: direct,
+        canContinue: true,
+      };
     } catch {
       // The saved actions no longer replay (the engine changed without a version bump): same
       // notice as an older version, never a silent fresh game.
@@ -116,7 +126,7 @@ export function initialSession(opts: UrlOptions): Start {
 
 function placeholder(opts: UrlOptions): Session {
   return newSession(
-    engine,
+    playLists(DEFAULT_LISTS),
     opts.seed ?? randomSeed(),
     opts.side ?? 0,
     opts.deploy ? { deploy: true } : undefined,
@@ -184,7 +194,13 @@ export function createGameStore(initial: Start, fast: boolean) {
       set({ session: next, toast: { id: ++toastId, text: 'Undone', tone: 'info' } });
     },
     newGame(seed, humanPlayer, options) {
-      const session = newSession(engine, seed, humanPlayer, options);
+      const { lists, ...setup } = options ?? {};
+      const session = newSession(
+        playLists(lists ?? DEFAULT_LISTS),
+        seed,
+        humanPlayer,
+        options ? setup : undefined,
+      );
       save(session);
       set((s) => ({
         session,

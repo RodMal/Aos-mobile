@@ -6,6 +6,8 @@
 import { LEGACY_RULES_VERSION, RULES_VERSION } from './rulesVersion.js';
 export { LEGACY_RULES_VERSION, RULES_VERSION };
 import { z } from 'zod';
+import { ArmyListSchema } from '../../data/listSchema.js';
+import type { ArmyList } from '../../data/lists.js';
 import {
   IllegalActionError,
   type Action,
@@ -28,6 +30,8 @@ export interface Session {
   humanPlayer: PlayerId;
   /** The game started with interactive deployment (`newGame(seed, { deploy: true })`). */
   deploy?: true;
+  /** The two lists played (player 0 first), as the engine had them when the game began. */
+  lists: [ArmyList, ArmyList];
   /** Events from setting the game up (round 1 start). */
   startEvents: GameEvent[];
   state: GameState;
@@ -43,6 +47,11 @@ export interface GameRecord {
   humanPlayer: PlayerId;
   /** Started with interactive deployment; absent for a quick-start game. */
   deploy?: true;
+  /**
+   * The full lists played, player 0 first (L3), so a replay never depends on saved lists.
+   * Absent in a game saved before lists could be picked: those played `DEFAULT_LISTS`.
+   */
+  lists?: [ArmyList, ArmyList];
   actions: Action[];
 }
 
@@ -57,6 +66,7 @@ const RecordSchema = z.object({
   seed: z.number().int(),
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
+  lists: z.tuple([ArmyListSchema, ArmyListSchema]).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });
 
@@ -71,6 +81,7 @@ export function newSession(
     seed,
     humanPlayer,
     ...(options?.deploy ? { deploy: true as const } : {}),
+    lists: [engine.scenario.armies[0].list, engine.scenario.armies[1].list],
     startEvents: [
       { t: 'roundStart', round: 1 },
       { t: 'turnStart', player: state.active, round: 1 },
@@ -144,6 +155,7 @@ export function toRecord(session: Session): GameRecord {
     seed: session.seed,
     humanPlayer: session.humanPlayer,
     ...(session.deploy ? { deploy: true as const } : {}),
+    lists: session.lists,
     actions: session.history.map((h) => h.action),
   };
 }
@@ -182,7 +194,10 @@ function missingAnswer(engine: Engine, session: Session, action: Action): Action
   }
 }
 
-/** Rebuilds a game by replaying its actions. Throws if an action is no longer legal. */
+/**
+ * Rebuilds a game by replaying its actions. Throws if an action is no longer legal. The engine
+ * must play the record's lists (`playLists(record.lists ?? DEFAULT_LISTS)`).
+ */
 export function replay(engine: Engine, record: GameRecord): Session {
   let session = newSession(
     engine,

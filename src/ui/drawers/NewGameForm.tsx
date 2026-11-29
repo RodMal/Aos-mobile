@@ -1,28 +1,103 @@
-/** The new-game choices (who to play, how to set up, an optional seed), shared by the menu and the start screen. */
-import { useState } from 'react';
+/**
+ * The new-game choices (your list and the opponent's, which side you take, how to set up, an
+ * optional seed), shared by the menu and the start screen. An illegal list can't be started.
+ */
+import { useMemo, useState } from 'react';
+import type { ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
-import { playerName } from '../game/engine.js';
+import { checkList } from '../../rules/army/legality.js';
 import { useGame } from '../game/instance.js';
 import { randomSeed } from '../game/store.js';
 import { useUi } from '../game/uiStore.js';
+import { ArmyLists } from '../lists/ArmyLists.js';
+import { pickableLists, useSavedLists } from '../lists/savedLists.js';
+
+const SIDES = ['Attacker', 'Defender'] as const;
+
+function ListSelect({
+  label,
+  testId,
+  lists,
+  value,
+  onChange,
+}: {
+  label: string;
+  testId: string;
+  lists: ArmyList[];
+  value: string;
+  onChange(id: string): void;
+}) {
+  return (
+    <label className="field">
+      <span className="muted small">{label}</span>
+      <select
+        className="select"
+        aria-label={label}
+        data-testid={testId}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {lists.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.title}
+            {checkList(l).legal ? '' : ' (not legal)'}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   const newGame = useGame((s) => s.newGame);
+  const played = useGame((s) => s.session.lists);
+  const saved = useSavedLists((s) => s.lists);
+  const lists = useMemo(() => pickableLists(saved), [saved]);
   const [side, setSide] = useState<PlayerId>(initialSide);
   const [deploy, setDeploy] = useState<boolean>(true);
   const [seed, setSeed] = useState('');
+  const [mineId, setMine] = useState(played[initialSide].id);
+  const [theirsId, setTheirs] = useState(played[initialSide === 0 ? 1 : 0].id);
+  const [managing, setManaging] = useState(false);
+  // A list that is gone (deleted since) falls back to the first built-in of its faction.
+  const find = (id: string, fallback: ArmyList): ArmyList =>
+    lists.find((l) => l.id === id) ?? lists.find((l) => l.faction === fallback.faction)!;
+  const mine = find(mineId, played[initialSide]);
+  const theirs = find(theirsId, played[initialSide === 0 ? 1 : 0]);
+  const problems = [mine, theirs].flatMap((l, k) =>
+    checkList(l).problems.map((p) => `${k === 0 ? 'Your' : "The opponent's"} list: ${p.message}`),
+  );
 
   const start = () => {
+    if (problems.length > 0) return;
     const ui = useUi.getState();
     const n = /^\d+$/.test(seed.trim()) ? Number(seed.trim()) : randomSeed();
     ui.reset();
-    newGame(n, side, { deploy });
+    newGame(n, side, { deploy, lists: side === 0 ? [mine, theirs] : [theirs, mine] });
     ui.moveCamera({ kind: 'fit' });
   };
 
   return (
     <section className="menu-section">
       <h3>New game</h3>
+      <ListSelect
+        label="Your army"
+        testId="pick-mine"
+        lists={lists}
+        value={mine.id}
+        onChange={setMine}
+      />
+      <ListSelect
+        label="Opponent's army"
+        testId="pick-theirs"
+        lists={lists}
+        value={theirs.id}
+        onChange={setTheirs}
+      />
+      <button className="btn" onClick={() => setManaging(true)} data-testid="open-lists">
+        Build and manage lists
+      </button>
+      {managing && <ArmyLists onClose={() => setManaging(false)} />}
       <p className="muted small">Play as</p>
       <div className="seg" role="radiogroup" aria-label="Play as">
         {([0, 1] as PlayerId[]).map((p) => (
@@ -33,7 +108,7 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
             className={`seg-btn ${side === p ? 'on' : ''}`}
             onClick={() => setSide(p)}
           >
-            {playerName(p)}
+            {SIDES[p]}
           </button>
         ))}
       </div>
@@ -66,7 +141,19 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
           onChange={(e) => setSeed(e.target.value)}
         />
       </label>
-      <button className="btn wide" onClick={start} data-testid="start-new-game">
+      {problems.length > 0 && (
+        <ul className="problems" data-testid="pick-problems">
+          {problems.map((p, i) => (
+            <li key={i}>{p}</li>
+          ))}
+        </ul>
+      )}
+      <button
+        className="btn wide"
+        onClick={start}
+        disabled={problems.length > 0}
+        data-testid="start-new-game"
+      >
         Start new game
       </button>
     </section>

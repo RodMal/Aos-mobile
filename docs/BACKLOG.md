@@ -6,7 +6,7 @@ Task fields:
 
 - **Tier**: who does it. `haiku` (mechanical: docs, renames, test expectations), `sonnet` (most features and fixes), `sonnet+review` (rules or engine changes: Sonnet implements, Opus reviews the diff before the PR), `opus` (only when the task needs design across many modules).
 - **Read**: the files to start from, so the agent does not explore.
-- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `e2e`, `ci`, `docs`, `infra` (`services/`)) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
+- **Touches**: short area tags (`engine`, `rules`, `ai`, `ui/prompts`, `ui/board`, `ui/sheet`, `ui/drawers`, `ui/npc` (`src/worker`, `src/ui/npc`), `data` (`src/data`, `data/`), `e2e`, `ci`, `docs`, `infra` (`services/`)) derived from Read. The loop runs Ready tasks in parallel only when their Touches do not overlap.
 - **Done when**: the tests that must exist and pass.
 - **Ruling**: the owner's words, where a rule is involved. Rulings are final; record them in `docs/RULES-DECISIONS.md` when implemented.
 
@@ -46,13 +46,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Also**: if M5v ships, add the Warspawned's Spawn of Sotek (`c8c3-e113-42a6-b0c0`) and Heavy-scaled Skin (`3a7d-42b7-dc14-444c`), and apply the Moonstone Hammer split that `ArmyListUnit.weapons` records but the engine ignores.
 - **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
 
-### M5v Horton-style Seraphon list option
+### M5v Tournament-style Seraphon list option (after L3)
 
 - **Tier**: sonnet+review
 - **Touches**: data, ui
-- **Read**: `docs/research/seraphon-horton.md` (section 8), `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts` (where the list is chosen; nothing in `src/ui` reads `ARMY_LISTS` today, so a picker may be needed)
-- **Done when**: the app offers a second built-in Seraphon list matching Horton's Old Town Throwdown list, legal under GHB 2026-27 (2000 points, at most 3 drops), with every unit built from BSData by name, and the list picker shows it on a phone project and on `desktop`. The list: Sunclaw Starhost, Lord Kroak as general, 6 reinforced Kroxigor with 2 Moonstone Hammers, 3 units of 10 Saurus Warriors, a Saurus Astrolith Bearer, 3 Kroxigor Warspawned, a Skink Starseer, 2 units of 5 Hunters of Huanchi, the Sunblood Pack, Celestial Manipulation, Morbid Conjuration, tactics Burning for Vengeance and Siege of Ashes. Hand-check the points and drops, and trim only what is needed to be legal (record the trim). A test checks the list resolves and its points are at most 2000. The existing owner list stays as it is. Abilities the new units need that the engine lacks (the Warspawned's Spawn of Sotek `c8c3-e113-42a6-b0c0` and Heavy-scaled Skin `3a7d-42b7-dc14-444c`, and applying the Moonstone Hammer split) go into M5u, not here.
-- **Note**: the interview's unit counts come from Gemini and are INFERRED; the owner should confirm the list. The Astrolith's enhancement was unclear in the audio.
+- **Read**: `docs/research/horton-ottd-list.md` (the owner-supplied OTTD list, with BSData ids; it replaces the Gemini-inferred list in `docs/research/seraphon-horton.md`), `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts`, `data/factions/seraphon.json`, `data/lores.json`, `data/ruleset.json`
+- **Done when**: after L3 lands, the tournament-style list from `docs/research/horton-ottd-list.md` is a built-in, saved Seraphon list in the L3 builder, named "Seraphon – Sunclaw Starhost (Kroak)" (no player names in UI strings, list names, saved data or NPC text), with every unit, enhancement, lore and tactic resolved by BSData id. Its points are checked against the current data's points, never against the OTTD prices. If it is illegal under the current data (over 2000, or any other GHB 2026-27 failure), the list gets the smallest change that keeps the game plan: drop or swap the cheapest flex unit, never the Lord Kroak, Saurus or Kroxigor core. The change is recorded in `docs/research/horton-ottd-list.md`, and the owner approves it before the list ships. A test fails the build if a BSData data update makes this or any built-in list illegal. A test checks the list resolves and is legal. Abilities the new units need that the engine lacks (the Warspawned's Spawn of Sotek `c8c3-e113-42a6-b0c0` and Heavy-scaled Skin `3a7d-42b7-dc14-444c`, and applying the Moonstone Hammer split) go into M5u, not here. The existing owner list stays as it is.
+- **Note**: the OTTD event was 2026-08-08/09 (Old Town Throwdown Summer Stampede). Points were adjusted after the event, so the OTTD list may no longer be legal; the 2000 total in the research doc is under the data as pinned in `data/SOURCE.md`, not the event's points.
 
 ### M5i Movement and objective planning
 
@@ -112,6 +112,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
+- L3 data gaps (`docs/research/horton-ottd-list.md`): the Morbid Conjuration manifestation lore costs 20 points on the list but `data/lores.json` has no lore points. Ask the owner before L3 counts lore points.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
