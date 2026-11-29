@@ -9,7 +9,14 @@
 import { CHAMELEON_AMBUSH_ID, HIDDEN_HUNTERS_ID } from '../engine/abilities/seraphon.js';
 import {
   formPlacement,
+  hasKeyword,
+  isFactionTerrainUnit,
+  opponent,
+  profileOf,
+  unitCentre,
+  unitDistance,
   type Action,
+  type Scenario,
   type Decision,
   type Engine,
   type GameState,
@@ -57,7 +64,79 @@ function anySpot(engine: Engine, state: GameState, unit: UnitState): Placement |
   return null;
 }
 
-/** The spot for the unit being set up by Chameleon Ambush: at a wanted objective, else (round 3) anywhere. */
+/** An enemy unit this close (edge to edge) to a support hero means it is not isolated. */
+const ISOLATED_GAP = 9;
+
+/**
+ * Enemy support heroes that stand alone: Heroes that are not Monsters, with no other enemy unit
+ * within 9" (ties: the most points first, then id). The deep strike's prey (M5t).
+ */
+export function isolatedSupportHeroes(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState[] {
+  const foes = unitsOf(state, opponent(player)).filter(
+    (u) => u.status === 'battlefield' && !u.isManifestation && !isFactionTerrainUnit(scenario, u),
+  );
+  return foes
+    .filter(
+      (h) =>
+        hasKeyword(scenario, h, 'HERO') &&
+        !hasKeyword(scenario, h, 'MONSTER') &&
+        !foes.some((o) => o.id !== h.id && unitDistance(scenario, o, h) <= ISOLATED_GAP),
+    )
+    .sort(
+      (a, b) =>
+        profileOf(scenario, b).points - profileOf(scenario, a).points || (a.id < b.id ? -1 : 1),
+    );
+}
+
+/**
+ * Deep strike onto an isolated enemy support hero (M5t): a legal spot from which the unit's
+ * ranged weapons reach it (set-up keeps more than 9" from every enemy, so the ring starts there).
+ * Null when no hero stands alone or no spot reaches one.
+ */
+export function deepStrikeOnHero(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+): Placement | null {
+  const { scenario } = engine;
+  const range = Math.max(0, ...profileOf(scenario, unit).weapons.map((w) => w.range));
+  if (range <= 0) return null;
+  const facing = unit.owner === 0 ? 0 : 180;
+  for (const hero of isolatedSupportHeroes(scenario, state, unit.owner)) {
+    const h = unitCentre(hero);
+    for (let r = 10; r <= range + 2; r += 1) {
+      for (let a = 0; a < 360; a += 30) {
+        const t = (a * Math.PI) / 180;
+        const p = formPlacement(
+          scenario,
+          unit,
+          { x: h.x + r * Math.cos(t), y: h.y + r * Math.sin(t) },
+          facing,
+        );
+        if (engine.checkPlacement(state, p).length > 0) continue;
+        const placed = {
+          ...unit,
+          status: 'battlefield' as const,
+          models: unit.models.map((m, i) => {
+            const at = p.models.find((x) => x.i === i);
+            return at ? { ...m, x: at.x, y: at.y, rot: at.rot } : m;
+          }),
+        };
+        if (unitDistance(scenario, placed, hero) <= range) return p;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The spot for the unit being set up by Chameleon Ambush: within range of an isolated enemy
+ * support hero, else at a wanted objective, else (round 3) anywhere.
+ */
 export function chameleonPlacement(
   engine: Engine,
   state: GameState,
@@ -65,6 +144,7 @@ export function chameleonPlacement(
   anywhere = false,
 ): Placement | null {
   return (
+    deepStrikeOnHero(engine, state, unit) ??
     replacementPlacement(engine, state, unit) ??
     (anywhere || state.round >= AMBUSH_DESTROYED_ROUND - 1 ? anySpot(engine, state, unit) : null)
   );

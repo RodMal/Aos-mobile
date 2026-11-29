@@ -2,6 +2,10 @@
  * The NPC's use of the Seraphon activated abilities (R12, I108): Scry the Stars, Star-venom and
  * Celestial Conduit are used only when they help its plan to win, judged by cheap distance and
  * objective checks (no dice, no simulation, so the 1200 ms per-game budget is untouched).
+ *
+ * M5t adds the Asterism choice (Quetzl the Preserver while defending objectives) and the Skinks'
+ * shots at the melee unit Star-venom is worth using on. The rest of the Seraphon game plan is in
+ * `seraphonPlan.ts` (movement and charges) and `seraphonMagic.ts` (spells and unbinds).
  */
 import { controlScores } from '../engine/index.js';
 import { getAbility } from '../engine/abilities/effects.js';
@@ -14,7 +18,19 @@ import {
   unitsOf,
   isFactionTerrainUnit,
 } from '../engine/query.js';
-import type { GameState, PlayerId, Scenario, UnitId, UnitState } from '../engine/types.js';
+import type {
+  Allocation,
+  Engine,
+  GameState,
+  PlayerId,
+  Scenario,
+  UnitId,
+  UnitState,
+} from '../engine/types.js';
+import { STAR_VENOM_ID } from '../engine/abilities/seraphon.js';
+import { pointStrictlyInPolygon } from '../geom/polygon.js';
+import { friendlyTerritories } from '../rules/core/tactics/shared.js';
+import { QUETZL_ID, TEPOK_ID, asterismOptions, npcAsterism } from '../rules/factions/seraphon.js';
 
 /** An enemy this close (edge to edge) can reach the unit next turn: a move, or a charge. */
 const THREAT_RANGE = 14;
@@ -142,4 +158,99 @@ export function declaredCastingValue(state: GameState): number | null {
     if (f.t === 'castReact') return getAbility(f.action.abilityId)?.castingValue ?? 6;
   }
   return null;
+}
+
+// ─── The Seraphon game plan (M5t) ───────────────────────────────────────────────
+
+/** A friendly unit this close (centre to the objective's edge) is defending that objective. */
+const DEFEND_REACH = 12;
+/** An enemy this close (centre to the objective's edge) is coming for it: a move and a charge. */
+const ATTACK_REACH = 14;
+
+/** The objectives whose centre is strictly inside `player`'s territory. */
+export function homeObjectives(scenario: Scenario, player: PlayerId) {
+  const territory = friendlyTerritories(scenario, player);
+  return scenario.battlefield.objectives.filter((o) =>
+    territory.some((poly) => pointStrictlyInPolygon([o.x, o.y], poly)),
+  );
+}
+
+/**
+ * Defending objectives: a home objective (in `player`'s territory) has a friendly unit near it
+ * and an enemy unit with a Rend melee weapon (the attacks Quetzl blunts) coming for it.
+ */
+export function defendingObjectives(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): boolean {
+  const mine = unitsOf(state, player).filter(
+    (u) => u.status === 'battlefield' && !u.isManifestation && !isFactionTerrainUnit(scenario, u),
+  );
+  const rending = enemiesOf(scenario, state, player).filter((e) =>
+    profileOf(scenario, e).weapons.some((w) => w.kind === 'melee' && w.rend > 0),
+  );
+  const within = (u: UnitState, o: { x: number; y: number; radius: number }, reach: number) => {
+    const c = unitCentre(u);
+    return Math.hypot(o.x - c.x, o.y - c.y) <= reach + o.radius;
+  };
+  return homeObjectives(scenario, player).some(
+    (o) =>
+      mine.some((u) => within(u, o, DEFEND_REACH)) &&
+      rending.some((e) => within(e, o, ATTACK_REACH)),
+  );
+}
+
+/**
+ * The Asterism (The Great Plan, then Further the Great Plan): Quetzl the Preserver
+ * (`5089-fe1e-4dd7-5eb4`) while defending objectives; otherwise Tepok the Seer
+ * (`90ae-3432-b3f3-4727`, +1 to casting rolls) for an army with a Seraphon Wizard on the table,
+ * to feed the mortal-wound spells; otherwise the rules' order. Further the Great Plan spends the
+ * first key whose condition is met.
+ */
+export function seraphonAsterism(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  stage: 'great' | 'further',
+): { key: string | null; id: string } | null {
+  const fallback = npcAsterism(scenario, state, player, stage);
+  if (!fallback) return null;
+  const open = new Set(asterismOptions(scenario, state, player, stage).options.map((o) => o.id));
+  if (open.has(QUETZL_ID) && defendingObjectives(scenario, state, player)) {
+    return { key: fallback.key, id: QUETZL_ID };
+  }
+  const wizard = unitsOf(state, player).some(
+    (u) =>
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      (profileOf(scenario, u).wizard ?? 0) > 0,
+  );
+  if (open.has(TEPOK_ID) && wizard) return { key: fallback.key, id: TEPOK_ID };
+  return fallback;
+}
+
+/**
+ * Skinks with Star-venom (`c71d-2217-fcf1-6110`) shoot the enemy melee unit it is worth using on
+ * (see `npcStarVenomTarget`), so the Dartpipe's damage opens the -1 to wound on it, as long as
+ * their weapons can hurt it. Null when the unit has no Star-venom left or no such target.
+ */
+export function venomShot(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+): { allocations: Allocation[]; target: UnitId } | null {
+  const { scenario } = engine;
+  if (!profileOf(scenario, unit).abilities.some((a) => a.id === STAR_VENOM_ID)) return null;
+  if ((unit.abilitiesUsed ?? []).includes(STAR_VENOM_ID)) return null;
+  const weapons = engine.targetOptions(state, unit.id, 'shoot');
+  const reachable = [...new Set(weapons.flatMap((w) => w.targets.map((t) => t.unit)))];
+  const target = npcStarVenomTarget(scenario, state, unit, reachable);
+  if (!target) return null;
+  const allocations: Allocation[] = [];
+  for (const w of weapons) {
+    const t = w.targets.find((x) => x.unit === target && x.expectedDamage > 0);
+    if (t) allocations.push({ weaponId: w.weaponId, target });
+  }
+  return allocations.length > 0 ? { allocations, target } : null;
 }

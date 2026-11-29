@@ -9,6 +9,8 @@
  *   chant prayers, and unbind enemy spells.
  * - Weapons go to the target with the best expected damage; commands and reactions are used
  *   when enough CP are in hand.
+ * - Seraphon units follow the Seraphon game plan (M5t) where it has an opinion: `seraphon.ts`,
+ *   `seraphonPlan.ts`, `seraphonMagic.ts`.
  */
 import {
   ARK_OF_SOTEK_ID,
@@ -53,7 +55,11 @@ import {
   npcScryPicks,
   npcScryWorthUsing,
   npcStarVenomTarget,
+  seraphonAsterism,
+  venomShot,
 } from './seraphon.js';
+import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
+import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import { replacementAction, replacementPlacement } from './replacement.js';
 import { chameleonPlacement, npcChameleonAction, npcHiddenHunters } from './reserve.js';
 import {
@@ -86,7 +92,6 @@ import {
 } from '../engine/factionTerrainActive.js';
 import { autoGrowthAnswer } from '../rules/factions/sylvaneth.js';
 import { batteringRamOptions, has, lifebloomOptions } from '../engine/sylvanethActive.js';
-import { npcAsterism } from '../rules/factions/seraphon.js';
 import { npcCreepingDreadTargets, npcSeason } from '../rules/factions/seasons.js';
 
 /** CP the NPC keeps in hand before it spends on optional commands. */
@@ -147,6 +152,9 @@ export function chooseAction(engine: Engine, state: GameState): Action {
         const declared = engine.apply(state, use).state;
         if (sweepPlacement(engine, declared, o.unit)) return use;
       }
+      // The Slann keeps his unbinds for the enemy's combat spells (M5t).
+      const slannUnbind = seraphonUnbind(engine, state, d.options);
+      if (slannUnbind) return slannUnbind;
       const unbindOpt = d.options.find((o) => o.ability === 'unbind');
       if (unbindOpt) {
         return { t: 'ability', unit: unbindOpt.unit, abilityId: 'unbind' };
@@ -236,7 +244,7 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       // Always answer: a prayer that is answered now beats points that may be lost to a 1 later.
       return { t: 'choose', value: 'use' };
     case 'asterism': {
-      const pick = npcAsterism(engine.scenario, state, d.player, d.stage);
+      const pick = seraphonAsterism(engine.scenario, state, d.player, d.stage);
       return pick
         ? { t: 'choose', value: pick.key ? `${pick.key},${pick.id}` : pick.id }
         : { t: 'pass' };
@@ -484,6 +492,9 @@ function destination(
   state: GameState,
   unit: UnitState,
 ): { x: number; y: number; distance: number } | null {
+  // The Seraphon game plan (M5t), for the units it has a plan for.
+  const plan = seraphonGoal(engine.scenario, state, unit);
+  if (plan !== undefined) return plan;
   const profile = profileOf(engine.scenario, unit);
   const near = nearestEnemy(engine, state, unit);
   if (near && (!isRanged(engine, unit) || unit.isManifestation) && near.gap <= profile.move + 12) {
@@ -639,6 +650,8 @@ function chooseHeroAbilityAction(
   state: GameState,
   units: UnitState[],
 ): Action | null {
+  // Worked out once, when the first unit gets past its free abilities.
+  let magic: Action | null | undefined;
   for (const unit of units) {
     const abilOpts = engine
       .unitOptions(state, unit.id)
@@ -706,6 +719,10 @@ function chooseHeroAbilityAction(
         return { t: 'ability', unit: unit.id, abilityId: power.abilityId, targets: best.ids };
       }
     }
+
+    // The Seraphon wizards' plan (M5t): Arcane Vassal, Celestial Doom, then the mortal spells.
+    if (magic === undefined) magic = seraphonMagicAction(engine, state, unit.owner);
+    if (magic) return magic;
 
     // 1. Banish enemy manifestations first
     const banish = abilOpts.find((o) => o.kind === 'banish');
@@ -841,6 +858,9 @@ function mainAction(
           return { t: 'ability', unit: unit.id, abilityId: STAR_VENOM_ID, target: venomTarget };
         }
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'shoot')) continue;
+        // Skinks shoot the melee unit Star-venom is worth using on (M5t).
+        const venomAim = venomShot(engine, state, unit);
+        if (venomAim) return { t: 'shoot', unit: unit.id, allocations: venomAim.allocations };
         const { allocations, value } = bestAllocations(engine, state, unit, 'shoot');
         if (allocations.length === 0) continue;
         const allOutAttack = value >= 2 && canAllOutAttack(state, unit);
@@ -872,7 +892,9 @@ function mainAction(
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (isRanged(engine, unit) && !unit.isManifestation) continue;
         const near = nearestEnemy(engine, state, unit);
-        if (near && near.gap <= CHARGE_GAP) return { t: 'charge', unit: unit.id };
+        if (!near || near.gap > CHARGE_GAP) continue;
+        if (seraphonChargeOk(engine.scenario, state, unit, near.enemy) === false) continue;
+        return { t: 'charge', unit: unit.id };
       }
       return sylvanethChargeAction(engine, state, player, helpers, 'ambush');
     }

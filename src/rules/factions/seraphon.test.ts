@@ -78,7 +78,8 @@ describe('The Great Plan (9db2-50c6-6181-fc51)', () => {
   it('the NPC picks one deterministically', () => {
     let s = engine.newGame(1);
     s = engine.apply(s, engine.defaultAction(s)).state;
-    expect(chooseAction(engine, s)).toEqual({ t: 'choose', value: SOTEK_ID });
+    // M5t: Tepok the Seer (+1 to cast) for an army with Wizards while nothing threatens a home objective.
+    expect(chooseAction(engine, s)).toEqual({ t: 'choose', value: TEPOK_ID });
     expect(chooseAction(engine, s)).toEqual(chooseAction(engine, s));
   });
 
