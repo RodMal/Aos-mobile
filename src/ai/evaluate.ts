@@ -55,7 +55,7 @@ function objectiveVp(state: GameState, player: PlayerId, scenario: Scenario): nu
   return vp * turnsLeft(scenario, state, player);
 }
 
-/** Share of the army's points still alive: each unit counts by its living models. */
+/** Share of the army's points still alive: each unit counts by the health it has left. */
 function aliveShare(scenario: Scenario, state: GameState, player: PlayerId): number {
   let total = 0;
   let alive = 0;
@@ -63,7 +63,9 @@ function aliveShare(scenario: Scenario, state: GameState, player: PlayerId): num
     const p = profileOf(scenario, u);
     if (p.isFactionTerrain || p.isManifestation) continue;
     total += p.points;
-    alive += p.points * (aliveCount(u) / u.models.length);
+    const full = u.models.length * p.health;
+    const left = Math.max(0, aliveCount(u) * p.health - u.damage);
+    alive += full > 0 ? p.points * (left / full) : 0;
   }
   return total === 0 ? 0 : alive / total;
 }
@@ -101,7 +103,7 @@ function threat(scenario: Scenario, state: GameState, player: PlayerId): number 
     let best = 0;
     for (const e of theirs) {
       const ep = profileOf(scenario, e);
-      if (ep.isFactionTerrain || ep.isManifestation) continue;
+      if (ep.isFactionTerrain || ep.isManifestation || aliveCount(e) === 0) continue;
       const ec = unitCentre(e);
       const dist = Math.hypot(c.x - ec.x, c.y - ec.y);
       let sum = 0;
