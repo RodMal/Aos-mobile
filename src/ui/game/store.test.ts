@@ -70,7 +70,14 @@ describe('picked lists (L3)', () => {
   });
 
   it('continuing a saved game plays the lists in its record', () => {
-    stubStorage({ v: 1, rules: RULES_VERSION, seed: 5, humanPlayer: 0, lists: picked, actions: [] });
+    stubStorage({
+      v: 1,
+      rules: RULES_VERSION,
+      seed: 5,
+      humanPlayer: 0,
+      lists: picked,
+      actions: [],
+    });
     const s = initialSession(bare);
     expect(s.canContinue).toBe(true);
     expect(s.session.lists).toEqual(picked);
