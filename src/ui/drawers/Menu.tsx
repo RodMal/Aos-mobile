@@ -59,6 +59,10 @@ export function Menu() {
         <br />
         Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
         Unofficial fan project.
+        <br />
+        <span data-testid="upload-note">
+          Finished games are sent anonymously to improve the computer opponent.
+        </span>
       </p>
     </Drawer>
   );
