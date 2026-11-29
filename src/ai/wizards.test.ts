@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import { createEngine, createScenario, profileOf, type GameState } from '../engine/index.js';
 import { editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
-import { chooseAction, maelstromSpotIsHostile } from './baseline.js';
+import { chooseAction, maelstromGoal, maelstromSpotIsHostile } from './baseline.js';
 
 const scenario = createScenario([SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -66,5 +66,31 @@ describe('wizard play (M5s)', () => {
       return maelstromSpotIsHostile(engine, crowded, crowded.units[KROAK]!);
     });
     expect(verdicts).toEqual([true, false]);
+  });
+});
+
+describe('Maelstrom movement (M5w)', () => {
+  function withMaelstrom(): GameState {
+    const s = heroPhase();
+    placeUnit(scenario, s, DRYADS, 60, 5);
+    const summoned = engine.apply(s, { t: 'ability', unit: KROAK, abilityId: MAELSTROM }).state;
+    return editable(engine.apply(summoned, chooseAction(engine, summoned)).state);
+  }
+  const idOf = (s: GameState): string =>
+    s.unitOrder.find((u) => u.endsWith('e699-49b7-d2b8-d5fc'))!;
+
+  it('holds when no reachable spot has more enemy than friendly points within 9"', () => {
+    const s = withMaelstrom();
+    expect(maelstromGoal(engine, s, s.units[idOf(s)]!)).toBeNull();
+  });
+
+  it('moves toward a spot where enemy points outweigh friendly ones', () => {
+    const s = withMaelstrom();
+    const m = s.units[idOf(s)]!;
+    const at = { x: m.models[0]!.x, y: m.models[0]!.y };
+    placeUnit(scenario, s, DRYADS, at.x + 14, at.y);
+    const goal = maelstromGoal(engine, s, m);
+    expect(goal).not.toBeNull();
+    expect(Math.hypot(goal!.x - (at.x + 14), goal!.y - at.y)).toBeLessThan(14);
   });
 });
