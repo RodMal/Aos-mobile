@@ -7,6 +7,7 @@ import {
   ARMOUR_CRUNCHER_ROLL_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   CELESTIAL_CONDUIT_ID,
+  BLOOD_FRENZY_ID,
   COATL_FAMILIAR_ID,
   GROUNDSHAKER_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -159,6 +160,19 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                 onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId: LIFEBLOOM_ID })}
               >
                 Lifebloom (heal 2D6) · {unitName} · Free
+              </button>
+            );
+          }
+          if (o.ability === 'bloodFrenzy') {
+            return (
+              <button
+                key={i}
+                className="btn wide"
+                data-testid="blood-frenzy"
+                {...hover}
+                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId: BLOOD_FRENZY_ID })}
+              >
+                Blood Frenzy (3+ for Strike-first) · {unitName} · Free
               </button>
             );
           }

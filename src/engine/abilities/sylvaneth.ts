@@ -34,9 +34,9 @@ export const GROUNDSHAKER_ID = '7124-769a-aafd-7b38';
 export const WYLDWOOD_REVENANTS_ID = 'dc61-1f39-51f9-52da';
 export const ASPECT_OF_HEARTWOOD_ID = '0770-09a1-99c6-1a99';
 
-const BATTLE_DAMAGED_FROM = 10;
+export const BATTLE_DAMAGED_FROM = 10;
 
-function battleDamaged(id: string, weaponName: string, attacks: number): AbilityDefinition {
+export function battleDamaged(id: string, weaponName: string, attacks: number): AbilityDefinition {
   return {
     id,
     name: 'Battle Damaged',

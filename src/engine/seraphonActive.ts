@@ -10,6 +10,7 @@ import { isWizard } from '../rules/factions/kroak.js';
 import { abilitiesOf, addEffect } from './abilities/effects.js';
 import {
   ARK_OF_SOTEK_ID,
+  BLOOD_FRENZY_ID,
   ARMOUR_CRUNCHER_ID,
   CELESTIAL_CONDUIT_ID,
   COATL_FAMILIAR_ID,
@@ -197,6 +198,40 @@ export function arkTargets(scenario: Scenario, state: GameState, unit: UnitState
   if (!has(scenario, unit, ARK_OF_SOTEK_ID) || usedThisTurn(state, unit, ARK_OF_SOTEK_ID))
     return [];
   return enemiesWithin(scenario, state, unit, ARK_RANGE).map((e) => e.id);
+}
+
+/**
+ * Blood Frenzy: "Once Per Turn (Army), Any Combat Phase", a start-of-combat ability (Core 13.1):
+ * usable when the unit is in combat with a damaged enemy Monster (I128).
+ */
+export function bloodFrenzyUsable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (state.phase !== 'combat' || !usable(scenario, unit)) return false;
+  if (!has(scenario, unit, BLOOD_FRENZY_ID) || usedThisTurn(state, unit, BLOOD_FRENZY_ID)) {
+    return false;
+  }
+  return enemiesInCombat(scenario, state, unit).some(
+    (e) => e.damage > 0 && hasKeyword(scenario, e, 'MONSTER'),
+  );
+}
+
+/** Blood Frenzy: a dice; on a 3+ the unit has Strike-first for the rest of the turn. */
+export function bloodFrenzy(ctx: Ctx, unit: UnitState): void {
+  markArmy(ctx, unit, BLOOD_FRENZY_ID);
+  const die = rollD6(ctx);
+  roll(ctx, unit, 'Blood Frenzy', [die]);
+  if (die < 3) {
+    ctx.events.push({ t: 'note', text: `${unit.name}: Blood Frenzy fails (${die}).` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: BLOOD_FRENZY_ID,
+    name: 'Blood Frenzy',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({ t: 'note', text: `${unit.name} has Strike-first for the rest of the turn.` });
 }
 
 /**
