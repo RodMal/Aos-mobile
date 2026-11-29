@@ -22,7 +22,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: before it detonates, the baseline moves the Malevolent Maelstrom (`1f2c-ca29-2c5b-24ba`) to a spot where enemy points within 9" exceed friendly points within 9", or holds it still if no such spot exists; the summon gate `MAELSTROM_SUMMON_ENABLED` is turned back on; over 20 seeds the sim test `enemy > 0 && own < enemy` passes un-skipped (`describe.skip` removed in `tests/sim/maelstrom.test.ts`).
 - **Ruling**: owner, 2026-11-29: M5s shipped with the NPC never summoning the Maelstrom. Current figures with the gate on and movement unchanged: own 33, enemy 6 (Morbid Detonation damage over 20 seeds).
 
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus
