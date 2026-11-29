@@ -20,7 +20,7 @@ import { createNpcClient } from './npc/npcClient.js';
 import { Chooser, ConfirmDialog, DecisionPrompts, GameEnd } from './prompts/Prompts.js';
 import { Sheet } from './sheet/Sheet.js';
 
-const npc = createNpcClient(engine);
+const npc = createNpcClient(() => engine);
 const NPC_DELAY_MS = 550;
 
 /** Keeps drafts and attack panels in step with the engine's decision. */
