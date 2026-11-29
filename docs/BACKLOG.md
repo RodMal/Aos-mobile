@@ -85,6 +85,32 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `docs/HANDOVER.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`
 - **Done when**: HANDOVER and ARCHITECTURE cover the AI code map (`index`, `evaluate`, `search`, `budget`, `selfplay`, `train`, `params`); that the NPC never reads `state.rng`; how a champion ships (train, then gate, then version bump); the device memory and its reset; the test-only `npc=baseline` switch on the `?e2e` page; the ladder of champion results. The ROADMAP M5 row is marked done.
 
+### M5x NPC uses Seraphon reactions and Carnosaur abilities
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Done when**: the NPC uses Blood Frenzy (the `bloodFrenzy` reaction, M5u). It also covers M5t's deferred Carnosaur patterns: spend the maximum rage dice on a doomed hammer; Power Through to tag shooters; tempo counter-charges. The per-army win rate on the gate seeds does not drop.
+- **Notes**: behaviours that lose games are dropped, per owner ruling I127.
+
+### M5y Scar-Veteran Maim and Tear and the Scourge Oldblood abilities
+
+- **Tier**: sonnet+review
+- **Touches**: rules, engine
+- **Done when**: Maim and Tear (`5737-7bcf-e9d6-13f8`) is implemented, and the Scourge Oldblood's Alpha Predator, Frenzied by Blood and Thunderous Roar are implemented. Abilities are hand-written and keyed by BSData id, one test each.
+
+### M5z Remaining Seraphon game-plan patterns
+
+- **Tier**: opus
+- **Touches**: ai
+- **Done when**: the NPC follows the remaining Seraphon game-plan patterns: Realmshaper Engine and Purple Sun placement, Burning for Vengeance heroes, and sacrificial pins. Sources are `docs/research/seraphon-horton.md` and the M5t notes in I127 (`docs/RULES-DECISIONS.md`). Per I127, anything that loses games is dropped.
+
+### D1 BSData data sync
+
+- **Tier**: sonnet
+- **Touches**: data
+- **Done when**: Aos-mobile's `data/` is brought up to the latest BSData via BSData-parser (`pnpm data:sync`, then the extract step in `data/SOURCE.md`). `data/SOURCE.md` records the BSData commit and its date. The built-in lists are re-checked and still legal.
+- **Notes**: OTTD was in August and points changes were published in September (owner, 2026-11-29). The current pin `28ca9405` has been in use since at least 2026-10-23, but whether it includes the September points is unconfirmed.
+
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
