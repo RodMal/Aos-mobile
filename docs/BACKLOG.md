@@ -37,6 +37,27 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `docs/research/seraphon-horton.md`, `src/ai/seraphon.ts`, `src/ai/sylvaneth.ts`, `src/ai/baseline.ts`, `src/engine/abilities/magic.ts`, `src/engine/abilities/lores.ts`, `src/data/lists.ts`
 - **Done when**: `src/ai/seraphon.ts` does more than decide reactions. Using `docs/research/seraphon-horton.md` as strategy guidance (its inferred parts are not facts), it chooses the Asterism, with Quetzl favoured when defending objectives; holds objectives with Saurus and Kroxigor blocks, using auras; sends Skinks to forward objectives; uses Kroak's mortal-wound spells on enemies that hold back; and uses Arcane Vassal. Every behaviour is hand-written, keyed by BSData id and tested, one test each. It ships only through the M5f/M5q gate, and the PR reports the per-army win rates before and after.
 - **Note**: Hidden Hunters and deep strike depend on M5k not skipping deployment (the quick start skips it today), so they depend on M5k.
+- **Semifinal patterns** (`docs/research/seraphon-horton.md`, section 7; LVO 2026 semifinal, Gemini from audio only, so INFERRED): also hand-write, key by BSData id and test, one test each, these supported patterns. Each is a tendency to try, not a fact.
+  1. With own-territory objectives against Rend 1 to 2 melee, pick Quetzl the Preserver (`5089-fe1e-4dd7-5eb4`).
+  2. Put the Realmshaper Engine (`dbb9-da98-e92e-b31e`, Fierce Guardians) in front of the home objective so its +1 to hit covers the contested points (needs M5k).
+  3. Summon Purple Sun (`1b29-60f4-48d2-a6bb`) in the backfield against deep-strike threats.
+  4. Spend Kroak's unbind on the enemy's combat-multiplier spell, not on utility spells. His bonus is +1 to unbind (I82); the analysis says "+2", which is wrong.
+  5. Cast Celestial Doom (`2209-9b15-d3f-15ed`, "Anti-Ward") on a target with a ward aura before Kroak's mortal-wound spells.
+  6. Use Star-venom (`c71d-2217-fcf1-6110`) on an enemy melee unit before combat for -1 to wound.
+  7. Spend the maximum rage dice (Eruption of Fury) on a hammer that will die this turn anyway.
+  8. Angle Kroxigor charges and pile-ins so they do not tag support heroes (needs M5i).
+  9. When losing the primary fight with Burning for Vengeance (`2cf4-fa15-532b-64af`) in play, run support heroes to within 12" and out of combat for the secondary points.
+  10. When a key hammer is down to its last model in combat, spend banked rage dice defensively (Fight Through the Pain).
+- **Lessons from the semifinal** (also INFERRED): keep the main hammer (Kroxigor) on the central fight; do not let a cheap flank unit bait it away. Feed units into a fight together, never one at a time.
+- **Deferred to M5u**: the two patterns that need the Saurus Oldblood on Carnosaur's own abilities: counter-charge a single unit with a staged Carnosaur and use Armour Cruncher (`f6fe-3e8d-dd90-00b8`), and Power Through a damaged monster out of combat, then heal and Rally.
+
+### M5u Seraphon abilities the top-player plan needs
+
+- **Tier**: sonnet+review
+- **Touches**: rules, engine
+- **Read**: `docs/research/seraphon-horton.md` (section 7), `src/engine/abilities/seraphon.ts`, `src/engine/abilities/sylvaneth.ts` (Battle Damaged, for the pattern), `src/engine/combat.ts`, `docs/RULES-DECISIONS.md`
+- **Done when**: the four abilities of the Saurus Oldblood on Carnosaur (`21e1-6ffe-85a6-7d9a`) are implemented by hand and tested, one test each, keyed by id: Terror `dd13-612-4a3e-ee6`, Battle Damaged `f265-5dc2-cdbe-1c`, Spearhead of the Charge `8045-180d-4bf9-e99e` and Blood Frenzy `c752-b71f-2543-e942`. Apply the same abilities to the Scourge variant if its text matches (record any difference in `docs/RULES-DECISIONS.md`). Then M5t's two deferred patterns (counter-charge with a Carnosaur plus Armour Cruncher; Power Through, heal and Rally) can be written. A list with a Carnosaur is added only if the owner asks.
+- **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
 
 ### M5i Movement and objective planning
 
