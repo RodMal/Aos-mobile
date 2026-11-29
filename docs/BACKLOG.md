@@ -14,6 +14,30 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### M5r Self-play uses the NPC for pre-battle choices
+
+- **Tier**: sonnet+review
+- **Touches**: ai, ci
+- **Read**: `src/ai/selfplay.ts`, `src/engine/test-helpers.ts`, `src/engine/engine.ts`, `src/ai/train/positions.ts`, `src/ai/gate.ts`, `scripts/game-hashes.ts`, `scripts/selfplay.ts`, `src/data/lists.ts`, `ladder.json`
+- **Done when**: `src/ai/selfplay.ts`, `src/ai/train/positions.ts` and the strength gate let each side's NPC answer every pre-battle decision (Asterism, Place of Power, Seasons of War) instead of `startGame` and `engine.defaultAction`; `scripts/game-hashes.ts` follows the ruling and is re-saved, with the reason stated in the PR; `pnpm selfplay` reports per-army and per-seat win rates, not only A-versus-B, because baseline-vs-baseline with swapped sides always shows 50%; `ladder.json` is re-recorded; a test checks that Seraphon picks an Asterism in self-play.
+- **Ruling**: owner, 2026-11-29 (I119): in self-play and training the NPC makes the pre-battle choices for both sides, exactly as in real games. The game hashes change once.
+
+### M5s Wizard and manifestation play
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Read**: `src/ai/baseline.ts`, `src/engine/abilities/lores.ts`, `src/engine/manifestations.ts`, `src/ai/gate.ts`
+- **Done when**: the baseline wizard no longer always summons a manifestation before its other spells (the summon comes before ordinary spells, and the multi-target check only catches spells with `maxTargets`). It weighs Celestial Deliverance and the other damage spells, which also means handling spells with no `maxTargets` in the multi-target branch. Manifestations move or are placed so they do not hurt their own side: measured over 20 seeds, the damage the Malevolent Maelstrom (Morbid Detonation) does to its own side is below the damage it does to the enemy. Each change gets a test. The champion change passes the gate.
+- **Note**: in 20 baseline self-play games Morbid Detonation did 256 damage to Seraphon units and 22 to Sylvaneth, and Seraphon attempted Celestial Deliverance once. 190 summons came from Morbid Conjuration in the same games.
+
+### M5t Seraphon game plan
+
+- **Tier**: opus
+- **Touches**: ai
+- **Read**: `docs/research/seraphon-horton.md`, `src/ai/seraphon.ts`, `src/ai/sylvaneth.ts`, `src/ai/baseline.ts`, `src/engine/abilities/magic.ts`, `src/engine/abilities/lores.ts`, `src/data/lists.ts`
+- **Done when**: `src/ai/seraphon.ts` does more than decide reactions. Using `docs/research/seraphon-horton.md` as strategy guidance (its inferred parts are not facts), it chooses the Asterism, with Quetzl favoured when defending objectives; holds objectives with Saurus and Kroxigor blocks, using auras; sends Skinks to forward objectives; uses Kroak's mortal-wound spells on enemies that hold back; and uses Arcane Vassal. Every behaviour is hand-written, keyed by BSData id and tested, one test each. It ships only through the M5f/M5q gate, and the PR reports the per-army win rates before and after.
+- **Note**: Hidden Hunters and deep strike depend on M5k not skipping deployment (the quick start skips it today), so they depend on M5k.
+
 ### M5i Movement and objective planning
 
 - **Tier**: opus
@@ -35,7 +59,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet+review
 - **Touches**: ai
 - **Read**: `src/engine/deployment.ts`, `src/ai/placement.ts`, `src/ai/reserve.ts`, `src/ai/evaluate.ts`
-- **Done when**: behind the `deployment` switch, each deploy placement is picked from candidate slots by score (with a turn-1 threat term); ambush or reserve is compared with an on-table slot; taking the first or second turn is decided by comparing one simulated turn each way. Tests: no unit lands inside enemy charge threat when a safe slot exists; the first-turn choice flips in a constructed state. Gated on `deploy: true` games as well; passes the gate as the next champion version.
+- **Done when**: behind the `deployment` switch, each deploy placement is picked from candidate slots by score (with a turn-1 threat term); ambush or reserve is compared with an on-table slot; taking the first or second turn is decided by comparing one simulated turn each way. Tests: no unit lands inside enemy charge threat when a safe slot exists; the first-turn choice flips in a constructed state. Gated on `deploy: true` games as well; passes the gate as the next champion version. The first-turn / priority choice is made by search rather than the "go second when behind" rule (I120), gated like any other champion change, and the quick start must not skip the deployment phase when deep strike or Hidden Hunters are available.
 
 ### M5l Learned search order and the opponent's reply
 
