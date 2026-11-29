@@ -18,6 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:sim": "vitest run --config vitest.sim.config.ts",
+    "test:strength": "vitest run --config vitest.strength.config.ts",
+    "strength:verdict": "tsx scripts/strength-verdict.ts",
     "test:e2e": "playwright test",
     "selfplay": "tsx scripts/selfplay.ts",
     "data:extract": "node scripts/extract-data.mjs",

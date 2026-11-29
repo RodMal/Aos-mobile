@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5f Champion-versus-challenger gate in CI
-
-- **Tier**: sonnet
-- **Touches**: ci, ai
-- **Read**: `.github/workflows/ci.yml`, `vitest.sim.config.ts`, `tests/sim/full-game.test.ts`, `src/ai/selfplay.ts`
-- **Done when**: `tests/strength/gate.test.ts` runs in a new `strength` job required by `ci-ok`. When `version` in `champion.json` differs from `origin/main`'s (read with `git show`), the branch's champion must beat main's: at least 55% wins and a positive mean VP margin over 40 fixed seeds × 2 sides. On every PR both champions also play the baseline, and the branch's champion must not fall below its recorded score in `src/ai/params/ladder.json` minus a named tolerance. The same job plays 4 seeds champion vs champion under `InvariantChecker`. Sharded to stay under ~12 minutes; if needed both sides use the same fixed reduced CI budget (a named constant). Unit test of the version-bump detection.
-
 ### M5g Worker budget, watchdog and "Thinking…"
 
 - **Tier**: sonnet

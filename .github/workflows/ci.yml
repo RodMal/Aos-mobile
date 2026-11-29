@@ -68,6 +68,71 @@ jobs:
           SIM_SEEDS: '20'
           SIM_SHARD: ${{ matrix.shard }}/4
 
+  # The champion gate (M5f): see tests/strength/gate.test.ts. Each shard plays every 6th game and
+  # uploads its results; `strength-verdict` judges them all.
+  strength:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The gate compares champion.json with main's. A PR checkout has no origin/main ref.
+      - name: Fetch main
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main || echo "main not fetched; the gate skips the comparison"
+
+      - name: Champion gate (shard ${{ matrix.shard }}/6)
+        run: pnpm test:strength
+        env:
+          STRENGTH_SHARD: ${{ matrix.shard }}/6
+          STRENGTH_OUT: strength-out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strength-shard-${{ matrix.shard }}
+          path: strength-out
+          retention-days: 1
+          if-no-files-found: error
+
+  strength-verdict:
+    needs: strength
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: strength-shard-*
+          merge-multiple: true
+          path: strength-out
+
+      - name: Judge the gate
+        run: pnpm strength:verdict strength-out
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -142,7 +207,7 @@ jobs:
   # One stable check name for branch protection: fails unless every job above succeeded.
   ci-ok:
     if: always()
-    needs: [static, sim, build, e2e]
+    needs: [static, sim, strength, strength-verdict, build, e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs succeeded
