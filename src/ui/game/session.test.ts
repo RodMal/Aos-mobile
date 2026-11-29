@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
-import { SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import {
+  SERAPHON_PLACEHOLDER,
+  SERAPHON_SUNCLAW_KROAK,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -242,6 +246,28 @@ describe('session', () => {
     expect(further).toBeGreaterThan(0);
     const record = parseRecord(JSON.stringify(toRecord(s)))!;
     expect(replay(engine, record).state).toEqual(s.state);
+  });
+
+  it('stores the full lists played, so a replay never depends on saved lists (L3)', () => {
+    const s = toMovement();
+    const record = parseRecord(JSON.stringify(toRecord(s)))!;
+    expect(record.lists).toEqual([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER]);
+    // Another matchup replays from its own record, on an engine built from the record's lists.
+    const kroak = createEngine(
+      createScenario([SERAPHON_SUNCLAW_KROAK, SYLVANETH_LORDS_OF_THE_CLAN]),
+    );
+    let k = newSession(kroak, 9, 1, { deploy: true });
+    for (let i = 0; i < 10; i++) k = applyToSession(kroak, k, chooseAction(kroak, k.state)).session;
+    const saved = parseRecord(JSON.stringify(toRecord(k)))!;
+    expect(saved.lists![0].title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+    const rebuilt = createEngine(createScenario(saved.lists!));
+    expect(replay(rebuilt, saved).state).toEqual(k.state);
+  });
+
+  it('reads a record saved before lists were stored, and rejects malformed lists', () => {
+    const { lists: _lists, ...old } = toRecord(toMovement());
+    expect(parseRecord(JSON.stringify(old))!.lists).toBeUndefined();
+    expect(parseRecord(JSON.stringify({ ...old, lists: [{ id: 'x' }, { id: 'y' }] }))).toBeNull();
   });
 
   it('rejects malformed records', () => {

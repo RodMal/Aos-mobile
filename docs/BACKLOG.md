@@ -14,36 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### L3 List builder and picker (Sylvaneth and Seraphon)
-
-- **Tier**: opus
-- **Touches**: ui/drawers, ui/sheet, data, e2e
-- **Read**: `src/data/lists.ts`, `src/data/catalog.ts`, `src/data/catalog.test.ts`, `src/game.ts` (line 9 fixes the two lists in `createScenario`; no UI reads `ARMY_LISTS`, which only `catalog.test.ts` uses), `src/ui/game/session.ts`, `src/ai/sylvaneth.ts`, `src/ai/seraphon.ts`, `data/factions/sylvaneth.json`, `data/factions/seraphon.json`, `data/factions/universal.json`, `data/ruleset.json`, `docs/RULES-DECISIONS.md` (I121)
-- **Done when**:
-  - Before a game, the player picks their own list and the NPC's list, for either faction. The choices are the built-in lists plus any saved lists.
-  - A builder creates and edits lists from the BSData units for each faction. It covers:
-    - choice of general;
-    - regiments, built from heroes and the units they may take;
-    - reinforced units;
-    - enhancements (heroic traits, artefacts, monstrous traits);
-    - battle formation, spell lore, manifestation lore and battle tactic cards;
-    - points.
-  - Points come from the data. Legality is checked against the GHB 2026-27 rules held in `data/ruleset.json`: 2000 points, regiment limits, one general, unique units, enhancement limits. Illegal lists can't be started, and the builder shows why.
-  - Lists are saved in localStorage under `aos.lists` as versioned JSON validated with zod. Import and export go through copy/paste text.
-  - The game record stores the full lists used, so a replay never depends on saved lists.
-  - It is one code path that works on a phone and on desktop.
-  - A list may take at most one monstrous trait, and only for factions whose data has monstrous traits; this limit is separate from the heroic trait and artefact limits (I122).
-  - The built-in lists include the tournament-style Seraphon list, named "Seraphon – Sunclaw Starhost (Kroak)" (source: `docs/research/horton-ottd-list.md`), and it must validate as legal. Built-in list names name the army, not a player.
-  - No real player names in UI strings, list names, saved data or NPC text. Research docs may keep a name as a source citation; `src/` and `data/` must not contain one.
-  - The NPC can play any legal list. Its faction plans (`sylvaneth.ts`, `seraphon.ts`) must not assume the built-in list.
-  - Wherever the rules data has gaps, the task says "ask the owner"; it never guesses rules.
-  - Tests:
-    - unit tests for legality and points, including both built-in lists, which ruling I121 says are legal;
-    - a test that fails if "Horton" appears in `src/` or `data/`;
-    - a test that the built-in lists stay legal under the current data, and fails the build if a BSData data update makes any built-in list illegal;
-    - e2e on a phone and on desktop: build a list, save it, pick it, start a game, and reload with the list still there.
-- **Note**: owner request, 2026-11-29: "Add a functional list builder and picker for both factions." `data/ruleset.json` has heroic traits and artefacts limits; the monstrous trait limit is ruled (I122). Unique-unit rules are still a gap: ask the owner.
-
 ### M5s Wizard and manifestation play
 
 - **Tier**: sonnet+review

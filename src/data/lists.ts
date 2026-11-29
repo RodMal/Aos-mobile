@@ -82,13 +82,6 @@ export function resolveArmy(list: ArmyList): Army {
     };
   });
   const formation = findFormation(list.faction, list.formation);
-  const enhancementPoints = list.units
-    .flatMap((u) => u.enhancements ?? [])
-    .map((name) => enhancementCost(list.faction, name))
-    .reduce((a, b) => a + b, 0);
-  const lorePoints = [list.spellLore, list.prayerLore, list.manifestationLore]
-    .map((name) => (name ? loreCost(list.faction, name) : 0))
-    .reduce((a, b) => a + b, 0);
   return {
     list,
     faction: list.faction,
@@ -105,22 +98,73 @@ export function resolveArmy(list: ArmyList): Army {
     factionTerrain: list.factionTerrain
       ? buildProfile(findWarscroll(list.faction, list.factionTerrain))
       : null,
-    points: units.reduce((n, u) => n + u.profile.points, 0) + enhancementPoints + lorePoints,
+    points: listPoints(list).total,
   };
 }
 
-function enhancementCost(faction: FactionSlug, name: string): number {
-  const want = name.toLowerCase();
+/**
+ * Lore costs. The faction files price some lores (Forbidden Power and Morbid Conjuration 20,
+ * Primal Energy 10; free lores have none), but `lores.json` has no points, and whether these
+ * are the GHB 2026-27 costs is an open question for the owner (RULES-DECISIONS I124). True:
+ * the faction files' prices are counted in the total. False: lore points are shown as unknown
+ * and left out of the total.
+ */
+export const LORE_POINTS_COUNTED = true;
+
+const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** A unit's points from the data: the warscroll's cost, times the multiplier when reinforced. */
+export function unitPoints(faction: FactionSlug, unit: ArmyListUnit): number {
+  let warscroll;
+  try {
+    warscroll = findWarscroll(faction, unit.name);
+  } catch {
+    return 0;
+  }
+  const base = warscroll.points ?? 0;
+  return unit.reinforced ? base * warscroll.reinforce.pointsMultiplier : base;
+}
+
+/** An enhancement's points from the data (0 when it has none, or is not found). */
+export function enhancementPoints(faction: FactionSlug, name: string): number {
+  const want = norm(name);
   for (const table of FACTIONS[faction].enhancements) {
-    const option = table.options.find((o) => o.name.toLowerCase() === want);
+    const option = table.options.find((o) => norm(o.name) === want);
     if (option) return option.points ?? 0;
   }
   return 0;
 }
 
-function loreCost(faction: FactionSlug, name: string): number {
-  const want = name.toLowerCase();
-  return FACTIONS[faction].lores.find((l) => l.name.toLowerCase() === want)?.points ?? 0;
+/** A lore's price in the faction file (0 when it has none, or is not found). */
+export function lorePoints(faction: FactionSlug, name: string): number {
+  const want = norm(name);
+  return FACTIONS[faction].lores.find((l) => norm(l.name) === want)?.points ?? 0;
+}
+
+export interface ListPoints {
+  units: number;
+  enhancements: number;
+  /** The lores' prices; in `total` only when `LORE_POINTS_COUNTED`. */
+  lores: number;
+  formation: number;
+  total: number;
+}
+
+/** The list's points, from the data. Names the data does not have count 0. */
+export function listPoints(list: ArmyList): ListPoints {
+  const faction = list.faction;
+  const units = list.units.reduce((n, u) => n + unitPoints(faction, u), 0);
+  const enhancements = list.units
+    .flatMap((u) => u.enhancements ?? [])
+    .reduce((n, name) => n + enhancementPoints(faction, name), 0);
+  const lores = [list.spellLore, list.prayerLore, list.manifestationLore]
+    .map((name) => (name ? lorePoints(faction, name) : 0))
+    .reduce((a, b) => a + b, 0);
+  const want = norm(list.formation);
+  const formation =
+    FACTIONS[faction].battleFormations.find((f) => norm(f.name) === want)?.points ?? 0;
+  const total = units + enhancements + formation + (LORE_POINTS_COUNTED ? lores : 0);
+  return { units, enhancements, lores, formation, total };
 }
 
 /**
@@ -203,8 +247,45 @@ export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
   factionTerrain: 'Realmshaper Engine',
 };
 
-export const ARMY_LISTS: ArmyList[] = [
+/**
+ * A tournament-style Seraphon list (an Old Town Throwdown 2026 list the owner supplied, see
+ * the OTTD list in docs/research): Sunclaw Starhost around Lord Kroak, the Kroxigor and three
+ * Saurus Warriors blocks, 2000 points under the pinned data with Morbid Conjuration's 20.
+ * Named for the army, never a player (I123).
+ */
+export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
+  id: 'seraphon-sunclaw-kroak',
+  title: 'Seraphon – Sunclaw Starhost (Kroak)',
+  faction: 'seraphon',
+  formation: 'Sunclaw Starhost',
+  spellLore: 'Lore of Celestial Manipulation',
+  manifestationLore: 'Morbid Conjuration',
+  tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
+  units: [
+    { name: 'Lord Kroak', regiment: 0, general: true },
+    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
+    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
+    { name: 'Kroxigor', regiment: 0, reinforced: true, weapons: { 'Moonstone Hammer': 2 } },
+    { name: 'Skink Starseer', regiment: 0 },
+    {
+      name: 'Saurus Scar-Veteran on Carnosaur',
+      regiment: 1,
+      enhancements: ['Incandescent Rectrices', 'Armour Cruncher', 'Being of the Stars'],
+    },
+    { name: 'Saurus Warriors', regiment: 1 },
+    { name: 'Saurus Warriors', regiment: 1 },
+    { name: 'Sunblood Pack', regiment: 1 },
+    { name: 'Saurus Astrolith Bearer', regiment: 2 },
+    { name: 'Saurus Warriors', regiment: 2 },
+  ],
+  factionTerrain: 'Realmshaper Engine',
+};
+
+/** The lists the picker offers before any saved list: every one must stay legal (I121). */
+export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
   SERAPHON_SUNCLAW_STARHOST,
-  SERAPHON_PLACEHOLDER,
+  SERAPHON_SUNCLAW_KROAK,
 ];
+
+export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

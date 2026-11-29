@@ -1,19 +1,23 @@
 /**
  * The computer opponent, off the main thread. The UI posts a game state; the worker answers
  * with the action the NPC chooses and the search steps it spent. The worker builds its own
- * copy of the scenario and engine, and keeps the turn's step budget (`src/ai/budget.ts`).
+ * copy of the scenario and engine for the game's lists (`playLists`), and keeps the turn's step
+ * budget (`src/ai/budget.ts`).
  */
 import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
 import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';
+import type { ArmyList } from '../data/lists.js';
 import type { Action, GameState } from '../engine/index.js';
-import { engine } from '../game.js';
+import { playLists } from '../game.js';
 
 export interface NpcRequest {
   id: number;
   state: GameState;
   /** 'baseline' is for the test-only e2e page; normal play always uses the champion. */
   npc: 'champion' | 'baseline';
+  /** The game's two lists, player 0 first (L3). */
+  lists: [ArmyList, ArmyList];
   /** Test-only (`?e2e&think=ms`): the worker stays busy this long before answering. */
   stallMs?: number;
 }
@@ -29,8 +33,9 @@ const scope = self as unknown as {
 const turn = createTurnBudget();
 
 scope.onmessage = (event) => {
-  const { id, state, npc, stallMs } = event.data;
+  const { id, state, npc, stallMs, lists } = event.data;
   try {
+    const engine = playLists(lists);
     if (stallMs) for (const end = Date.now() + stallMs; Date.now() < end;);
     const { action, nodes } =
       npc === 'baseline'
