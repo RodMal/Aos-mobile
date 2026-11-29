@@ -42,6 +42,12 @@ let draw = 0;
 let loss = 0;
 let margin = 0;
 let games = 0;
+// By army (player 0 is always Sylvaneth, player 1 Seraphon), and by A's seat.
+const army = { sylvaneth: 0, seraphon: 0, draw: 0 };
+const asSeat = [
+  { games: 0, wins: 0 },
+  { games: 0, wins: 0 },
+];
 let gameMs = 0;
 const decisionMs: number[] = [];
 const turnMs: number[] = [];
@@ -52,6 +58,11 @@ for (let seed = 1; seed <= N; seed++) {
     gameMs += performance.now() - t0;
     const a = swapped ? 1 : 0;
     games++;
+    if (r.winner === 'draw') army.draw++;
+    else if (r.winner === 0) army.sylvaneth++;
+    else army.seraphon++;
+    asSeat[a]!.games++;
+    if (r.winner === a) asSeat[a]!.wins++;
     if (r.winner === 'draw') draw++;
     else if (r.winner === a) win++;
     else loss++;
@@ -72,6 +83,12 @@ const f = (x: number) => x.toFixed(3);
 console.log(`A=${args.A ?? 'baseline'} B=${args.B ?? 'baseline'} games=${games} (N=${N}, swapped)`);
 console.log(
   `A wins ${win}  draws ${draw}  losses ${loss}  (${((100 * win) / games).toFixed(1)}% wins)`,
+);
+console.log(
+  `by army (each game counted once per side order): Sylvaneth (player 0) ${army.sylvaneth}  Seraphon (player 1) ${army.seraphon}  draws ${army.draw}  (Sylvaneth ${((100 * army.sylvaneth) / games).toFixed(1)}%)`,
+);
+console.log(
+  `A as player 0 (Sylvaneth): ${asSeat[0]!.wins}/${asSeat[0]!.games} wins  A as player 1 (Seraphon): ${asSeat[1]!.wins}/${asSeat[1]!.games} wins`,
 );
 console.log(`mean VP margin (A - B) ${(margin / games).toFixed(2)}`);
 console.log(

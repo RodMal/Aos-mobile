@@ -93,7 +93,7 @@ describe('champion gate', () => {
     const b = withCiBudget(branch);
     if (job.kind === 'invariants') {
       const checker = new InvariantChecker(engine);
-      let state = startGame(engine, job.seed);
+      let state = engine.newGame(job.seed);
       checker.check(state, true);
       let turn = `${state.round}:${state.turnIndex}`;
       for (let i = 0; engine.decision(state); i++) {
