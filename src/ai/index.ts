@@ -4,6 +4,7 @@
  */
 import type { Action, Engine, GameState } from '../engine/index.js';
 import { chooseAction } from './baseline.js';
+import { championAction } from './champion.js';
 import championJson from './params/champion.json';
 import { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 
@@ -18,8 +19,8 @@ export function loadChampion(): NpcConfig {
 }
 
 export function chooseNpcAction(engine: Engine, state: GameState, config: NpcConfig): Action {
-  // No feature has an implementation yet (M5c and later add them), so every config plays the
-  // baseline until one is switched on in `config.features`.
-  void config;
-  return chooseAction(engine, state);
+  // A config with no feature switched on (version 0) plays the baseline.
+  return Object.values(config.features).some(Boolean)
+    ? championAction(engine, state, config)
+    : chooseAction(engine, state);
 }

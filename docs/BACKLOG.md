@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5e Champion v1: attack targets, fight order and charges by search
-
-- **Tier**: sonnet+review
-- **Touches**: ai, ci
-- **Read**: `src/ai/search.ts`, `src/ai/evaluate.ts`, `src/ai/baseline.ts`, `src/engine/combat.ts`, `src/engine/eligibility.ts`
-- **Done when**: behind the switches `targets`, `fightOrder` and `charges`, the NPC searches shoot and fight allocations from `targetOptions` (whole-unit or split, all-out attack on or off), which unit fights next (`fightPick`), each charge declaration (2D6 odds or forked samples) and pile-in versus pass; everything else stays baseline. `champion.json` becomes version 1 with hand-set weights. `pnpm selfplay A=champion B=baseline N=40` wins at least 60%, with the output in the PR. Max ms per decision in Node is at most 1.5 s divided by the Node-to-phone factor from M5b. One unit test per choice.
-
 ### M5f Champion-versus-challenger gate in CI
 
 - **Tier**: sonnet

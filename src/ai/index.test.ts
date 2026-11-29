@@ -19,18 +19,18 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: version 0, every feature off', () => {
+  it('loads the champion: version 1 with the three M5e switches on', () => {
     const c = loadChampion();
-    expect(c.version).toBe(0);
-    expect(Object.values(c.features).some(Boolean)).toBe(false);
+    expect(c.version).toBe(1);
+    expect(c.features).toEqual({ targets: true, fightOrder: true, charges: true });
   });
 });
 
-describe('chooseNpcAction with the version-0 champion', () => {
+describe('chooseNpcAction with a version-0 config', () => {
   it.each([1, 2, 3])('gives the baseline action on every step of seed %i', (seed) => {
     let state = startGame(engine, seed);
     for (let i = 0; i < 150 && engine.decision(state); i++) {
-      const action = chooseNpcAction(engine, state, loadChampion());
+      const action = chooseNpcAction(engine, state, ok);
       expect(action).toEqual(chooseAction(engine, state));
       state = engine.apply(state, action).state;
     }
