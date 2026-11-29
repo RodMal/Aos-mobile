@@ -394,7 +394,7 @@ terrain line. Priority in rounds 1 to 4 was only summarised.
   [13:20].
 - Scoring: primary first, tactics steadily [01:22]. To deny the opponent, feed sacrificial units
   into enemy hammers so the opponent must choose between retreating for Flanking or Burning and
-  fighting for the primary [24:33][25:43], and kill backline teleporters early to deny Flanking
+  fighting for the primary [24:33][25:43], and kill backline arrivals from reserve (his "teleporters") early to deny Flanking
   part 3 [10:53]. Compress the board through underdog objective removal or Kroak's cover [07:03]
   (the Kroak part INFERRED).
 
@@ -408,7 +408,7 @@ terrain line. Priority in rounds 1 to 4 was only summarised.
   lowers rend. Play for tempo, counter-charge to wipe key infantry (Barrow Guard), keep the Kroxigor
   away from the Vengorian [19:13][28:07][16:15][18:22].
 - **Kruleboyz (shooting, Flanking):** hard on wide maps. Be proactive on compact maps, cover
-  several objectives with Kroak, clear the teleporters [08:40][09:23][10:19].
+  several objectives with Kroak, clear the arrivals from reserve [08:40][09:23][10:19].
 
 ### Mistakes he named (SAID)
 
@@ -423,22 +423,44 @@ terrain line. Priority in rounds 1 to 4 was only summarised.
 
 ### His 10 rules of thumb, against our data and engine
 
-| #   | Rule of thumb (Gemini's wording of what he said)                                        | Our data and engine                                                                                          |
-| --- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 1   | Park the Saurus on objectives, stack buffs and the Asterism, make the enemy charge      | Supported: Quetzl `5089-fe1e-4dd7-5eb4`, Ordered Cohorts `4181-bbd5-a4d8-1f59`, Celestial Conduit, Vengeance |
-| 2   | Do not charge an anti-charge 3+ save hammer with Rend 1; bait its charge instead        | Supported: Anti-charge exists (Into the Fire, I35); the choice is the AI's                                   |
-| 3   | Play for underdog on objective-removal maps, but do not turtle so far you score nothing | The underdog exists (I4, I5), but those battleplans do not. Priority choice is M5k                           |
-| 4   | Tag several shooters with Power Through and the end-of-turn pile-in                     | Supported: Power Through (I50), Vengeance of Azyr `7c7e-3757-9881-5bd7`                                      |
-| 5   | Send a secondary hammer to clear backline teleporters (Flanking part 3)                 | Flanking Firestorm exists in `src/rules/core/tactics`; Kruleboyz teleports are not ours                      |
-| 6   | Overload one flank on a split battleplan                                                | Placement only; waits on M5k                                                                                 |
-| 7   | Against a combat manipulator, play for tempo and counter-charge key infantry            | Counter-charge supported; Vengorian Lord is another faction (not in our data)                                |
-| 8   | Place the Kroxigor so a charge into Kroak must also tag them                            | Supported (geometry in `src/engine`, `src/ai/placement.ts`); pure AI                                         |
-| 9   | Sacrifice a unit to pin an enemy hammer that threatens tactics                          | Supported (combat engagement rules); pure AI                                                                 |
-| 10  | Take Kroak over a Slann Starmaster                                                      | A list choice, not a behaviour                                                                               |
+| #   | Rule of thumb (Gemini's wording of what he said)                                                    | Our data and engine                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | Park the Saurus on objectives, stack buffs and the Asterism, make the enemy charge                  | Supported: Quetzl `5089-fe1e-4dd7-5eb4`, Ordered Cohorts `4181-bbd5-a4d8-1f59`, Celestial Conduit, Vengeance      |
+| 2   | Do not charge an anti-charge 3+ save hammer with Rend 1; bait its charge instead                    | Supported: Anti-charge exists (Into the Fire, I35); the choice is the AI's                                        |
+| 3   | Play for underdog on objective-removal maps, but do not turtle so far you score nothing             | The underdog exists (I4, I5), but those battleplans do not. Priority choice is M5k                                |
+| 4   | Tag several shooters with Power Through and the end-of-turn pile-in                                 | Supported: Power Through (I50), Vengeance of Azyr `7c7e-3757-9881-5bd7`                                           |
+| 5   | Send a secondary hammer to clear units that arrive from reserve in your territory (Flanking part 3) | Supported in principle: Flanking Firestorm exists in `src/rules/core/tactics`; reserve arrival exists (see below) |
+| 6   | Overload one flank on a split battleplan                                                            | Placement only; waits on M5k                                                                                      |
+| 7   | Against a combat manipulator, play for tempo and counter-charge key infantry                        | Counter-charge supported; Vengorian Lord is another faction (not in our data)                                     |
+| 8   | Place the Kroxigor so a charge into Kroak must also tag them                                        | Supported (geometry in `src/engine`, `src/ai/placement.ts`); pure AI                                              |
+| 9   | Sacrifice a unit to pin an enemy hammer that threatens tactics                                      | Supported (combat engagement rules); pure AI                                                                      |
+| 10  | Take Kroak over a Slann Starmaster                                                                  | A list choice, not a behaviour                                                                                    |
 
-**Count:** of the 10, rules 1, 2, 4, 6 to 9 can be played with what we have (6 and parts of 3 wait on
-M5k placement). Rule 5 needs enemy teleporters, which no faction in our data has; rule 7's Vengorian
-Lord is not in our data; rule 10 is a list choice. These are tendencies to try, not facts.
+**Count:** of the 10, rules 1, 2, 4 to 9 can be played with what we have (6 and parts of 3 wait on
+M5k placement). Rule 7's Vengorian Lord is not in our data, and rule 10 is a list choice. These are
+tendencies to try, not facts.
+
+**"Teleport" means deep strike (owner, 2026-11-29).** When Horton says "teleporting" he means the
+Hunters of Huanchi deep striking, that is, set-up from reserve. It is not a separate mechanic.
+What our engine supports for arrival from reserve:
+
+- **Hidden Hunters** (`c78e-71e9-a948-fb09`) exists and is implemented: `HIDDEN_HUNTERS_ID` at
+  `src/engine/abilities/seraphon.ts:44`, handled at `src/engine/engine.ts:307` and
+  `src/engine/placing.ts:271`, rule check `canHiddenHunters` at `src/engine/reserve.ts:31`. The
+  NPC uses it in `src/ai/reserve.ts:29-39`. A unit in reserve in ambush is flagged at
+  `src/engine/types.ts:118`; one still in reserve at the start of round 4 is destroyed
+  (`AMBUSH_DESTROYED_ROUND`, `src/engine/reserve.ts:25`). The ruling is I109.
+- **Chameleon Ambush** (`4a89-1c50-df0e-4b2b`, same warscroll) sets the unit up from reserve in the
+  movement phase: `src/engine/reserve.ts:45` and `:82`.
+- **Seraphon** is the only army in our data with reserve arrival. **Sylvaneth** has Merciless
+  Ambush (`src/engine/abilities/sylvaneth.ts:25`, I103), which sets a unit up on the table near an
+  enemy, not from reserve; no Sylvaneth unit arrives from reserve. So the enemy side of this rule
+  can only be tested with a Seraphon Hunters unit.
+- **The quick start skips deployment.** `newGame` without the `deploy` option uses
+  `deployArmies` (`src/engine/engine.ts:446-449`), so no unit is ever in reserve and neither
+  Hidden Hunters nor deep strike is used in those games. Only `deploy: true` games start in reserve
+  (`src/engine/deployment.ts:3`, `createReserveUnits` at `:87`; `src/engine/types.ts:1039`).
+  This is why the Hunters plays below depend on M5k.
 
 ### New items checked against the repo
 
