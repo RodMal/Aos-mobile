@@ -22,6 +22,7 @@
     "strength:verdict": "tsx scripts/strength-verdict.ts",
     "test:e2e": "playwright test",
     "selfplay": "tsx scripts/selfplay.ts",
+    "train": "tsx scripts/train.ts",
     "data:extract": "node scripts/extract-data.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",

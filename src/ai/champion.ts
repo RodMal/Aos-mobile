@@ -141,6 +141,17 @@ function value(
   return v;
 }
 
+/** What the champion searches at one decision: the candidates and how each is scored. */
+export interface SearchPlan {
+  player: PlayerId;
+  /** The baseline's choice first. */
+  candidates: Action[];
+  until: Until;
+  salt: number;
+  engaged?: boolean;
+  marginName?: string;
+}
+
 /**
  * The best of `candidates` (the baseline's choice first), by the mean value over forked
  * samples; a later candidate must beat the first by `switchMargin`.
@@ -149,13 +160,9 @@ function searchCandidates(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
-  player: PlayerId,
-  candidates: readonly Action[],
-  until: Until,
-  salt: number,
-  engaged = false,
-  marginName = 'switchMargin',
+  plan: SearchPlan,
 ): Action {
+  const { player, candidates, until, salt, engaged = false, marginName = 'switchMargin' } = plan;
   const first = candidates[0]!;
   if (candidates.length < 2) return first;
   const samplesName = engaged
@@ -245,14 +252,14 @@ function attackCandidates(
   return out;
 }
 
-function shootChoice(
+function shootPlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
   player: PlayerId,
   baseline: Action,
-): Action {
-  if (baseline.t !== 'shoot') return baseline;
+): SearchPlan | null {
+  if (baseline.t !== 'shoot') return null;
   const unit = state.units[baseline.unit]!;
   const candidates = attackCandidates(
     engine,
@@ -268,24 +275,16 @@ function shootChoice(
     }),
     baseline,
   );
-  return searchCandidates(
-    engine,
-    state,
-    config,
-    player,
-    candidates,
-    'attack',
-    SALT.targets + hashId(unit.id),
-  );
+  return { player, candidates, until: 'attack', salt: SALT.targets + hashId(unit.id) };
 }
 
-function fightTargetsChoice(
+function fightTargetsPlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
   d: Extract<Decision, { kind: 'targets' }>,
   baseline: Action,
-): Action {
+): SearchPlan {
   const unit = state.units[d.unit]!;
   const candidates = attackCandidates(
     engine,
@@ -300,25 +299,17 @@ function fightTargetsChoice(
     }),
     baseline,
   );
-  return searchCandidates(
-    engine,
-    state,
-    config,
-    d.player,
-    candidates,
-    'attack',
-    SALT.targets + hashId(unit.id),
-  );
+  return { player: d.player, candidates, until: 'attack', salt: SALT.targets + hashId(unit.id) };
 }
 
-function fightOrderChoice(
+function fightOrderPlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
   d: Extract<Decision, { kind: 'fightPick' }>,
   baseline: Action,
-): Action {
-  if (baseline.t !== 'fight') return baseline;
+): SearchPlan | null {
+  if (baseline.t !== 'fight') return null;
   const max = Math.max(1, Math.floor(prior(config, 'fightCandidates', 3)));
   const others = unitsOf(state, d.player)
     .filter(
@@ -328,24 +319,21 @@ function fightOrderChoice(
     .sort((a, b) => b.v - a.v || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, max - 1)
     .map(({ u }): Action => ({ t: 'fight', unit: u.id }));
-  return searchCandidates(
-    engine,
-    state,
-    config,
-    d.player,
-    [baseline, ...others],
-    'fightPhase',
-    SALT.fightOrder,
-  );
+  return {
+    player: d.player,
+    candidates: [baseline, ...others],
+    until: 'fightPhase',
+    salt: SALT.fightOrder,
+  };
 }
 
-function chargeChoice(
+function chargePlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
   player: PlayerId,
   baseline: Action,
-): Action {
+): SearchPlan | null {
   const max = Math.max(1, Math.floor(prior(config, 'chargeCandidates', 3)));
   const chargers = unitsOf(state, player)
     .filter((u) => engine.unitOptions(state, u.id).some((o) => o.t === 'charge'))
@@ -353,7 +341,7 @@ function chargeChoice(
     // A 2D6 roll above 12 never succeeds; the nearest units first.
     .filter(({ gap }) => gap <= 12.5)
     .sort((a, b) => a.gap - b.gap || (a.u.id < b.u.id ? -1 : 1));
-  if (chargers.length === 0) return baseline;
+  if (chargers.length === 0) return null;
   const candidates: Action[] = [baseline];
   const add = (a: Action): void => {
     if (!candidates.some((c) => JSON.stringify(c) === JSON.stringify(a))) candidates.push(a);
@@ -365,28 +353,50 @@ function chargeChoice(
     add({ t: 'charge', unit: u.id });
   }
   if (candidates.length < max) add({ t: 'pass' });
-  return searchCandidates(engine, state, config, player, candidates, 'attack', SALT.charges, true);
+  return { player, candidates, until: 'attack', salt: SALT.charges, engaged: true };
 }
 
-function pileInChoice(
+function pileInPlan(d: Extract<Decision, { kind: 'place' }>, baseline: Action): SearchPlan | null {
+  if (baseline.t !== 'place') return null;
+  return {
+    player: d.player,
+    candidates: [baseline, { t: 'pass' }],
+    until: 'attack',
+    salt: SALT.pileIn + hashId(d.unit),
+    marginName: 'pileInMargin',
+  };
+}
+
+/**
+ * What the champion would search at this decision under `config`'s switches, given the
+ * baseline's choice: null where the baseline's choice stands. Self-play training (M5h) uses
+ * the candidates for variety.
+ */
+export function searchPlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
-  d: Extract<Decision, { kind: 'place' }>,
   baseline: Action,
-): Action {
-  if (baseline.t !== 'place') return baseline;
-  return searchCandidates(
-    engine,
-    state,
-    config,
-    d.player,
-    [baseline, { t: 'pass' }],
-    'attack',
-    SALT.pileIn + hashId(d.unit),
-    false,
-    'pileInMargin',
-  );
+): SearchPlan | null {
+  const d = engine.decision(state);
+  const on = config.features;
+  if (!d) return null;
+  if (on.targets && d.kind === 'main' && d.phase === 'shooting') {
+    return shootPlan(engine, state, config, d.player, baseline);
+  }
+  if (on.targets && d.kind === 'targets') {
+    return fightTargetsPlan(engine, state, config, d, baseline);
+  }
+  if (on.fightOrder && d.kind === 'fightPick') {
+    return fightOrderPlan(engine, state, config, d, baseline);
+  }
+  if (on.charges && d.kind === 'main' && d.phase === 'charge') {
+    return chargePlan(engine, state, config, d.player, baseline);
+  }
+  if (on.charges && d.kind === 'place' && d.reason === 'pileIn') {
+    return pileInPlan(d, baseline);
+  }
+  return null;
 }
 
 /** The champion's action: the baseline's, replaced by a search result where a switch is on. */
@@ -406,23 +416,6 @@ export function championAction(
 
 function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
   const baseline = chooseAction(engine, state);
-  const d = engine.decision(state);
-  const on = config.features;
-  if (!d) return baseline;
-  if (on.targets && d.kind === 'main' && d.phase === 'shooting') {
-    return shootChoice(engine, state, config, d.player, baseline);
-  }
-  if (on.targets && d.kind === 'targets') {
-    return fightTargetsChoice(engine, state, config, d, baseline);
-  }
-  if (on.fightOrder && d.kind === 'fightPick') {
-    return fightOrderChoice(engine, state, config, d, baseline);
-  }
-  if (on.charges && d.kind === 'main' && d.phase === 'charge') {
-    return chargeChoice(engine, state, config, d.player, baseline);
-  }
-  if (on.charges && d.kind === 'place' && d.reason === 'pileIn') {
-    return pileInChoice(engine, state, config, d, baseline);
-  }
-  return baseline;
+  const plan = searchPlan(engine, state, config, baseline);
+  return plan ? searchCandidates(engine, state, config, plan) : baseline;
 }

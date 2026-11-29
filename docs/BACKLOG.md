@@ -14,13 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5h Self-play training: tuned evaluation weights
+### M5q Gate uses held-out seeds
 
-- **Tier**: opus
-- **Touches**: ai, docs
-- **Read**: `src/ai/selfplay.ts`, `src/ai/evaluate.ts`, `src/ai/params/schema.ts`, `src/engine/rng.ts`
-- **Done when**: pure `src/ai/train/` (1) generates positions from champion-vs-champion games, with variety from the game seeds plus a training-only seeded choice among the top-k candidates (never `Math.random`); (2) labels each position with the game's outcome and final VP margin; (3) fits the weights by deterministic L2-regularised logistic regression. `pnpm train --seed S --games G` writes a challenger config; the same seed and game count give a byte-identical file (unit test on a 2-game fixture). Training runs locally only; the PR states the seed and game count. The challenger passes the M5f gate and becomes champion version 2. HANDOVER documents the commands. Training also uses the owner's games from the service (see M5o).
-- **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
+- **Tier**: sonnet
+- **Touches**: ci, ai
+- **Read**: `src/ai/gate.ts`, `tests/strength/gate.test.ts`, `scripts/selfplay.ts`, `scripts/train.ts`, `src/ai/train/positions.ts`, `.github/workflows/ci.yml`
+- **Done when**: the gate plays seeds that training and tuning never see: a fixed held-out range, separate from the training/selfplay seeds, which `pnpm train` and `pnpm selfplay` refuse to use. The game count is raised so the 55% bar sits above noise, with the number of games and the margin justified in HANDOVER. The CI job stays under about 12 min.
+- **Note**: M5h showed the problem: a config picked from about 12 tried on gate seeds 1-40 reached 55% there and 47.5% on seeds 41-80.
 
 ### M5i Movement and objective planning
 
@@ -29,6 +29,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ai/placement.ts`, `src/ai/baseline.ts`, `src/ai/sylvaneth.ts`, `src/ai/seraphon.ts`, `src/ai/search.ts`, `src/ai/evaluate.ts`
 - **Done when**: behind the `movement` switch, the NPC generates per-unit destinations (hold, each objective within reach, out of enemy threat, a screen, a charge set-up, run versus normal move), uses `placement.ts` for legal placements and orders activations with a greedy beam of width at most 3 within the budget. Tests: a unit takes an uncontested objective in reach rather than walking at the nearest enemy; a fragile ranged hero stays out of charge range when it can. Weights retrained with `pnpm train`. Passes the gate as the next champion version.
 - **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
+- **M5h result**: trained weights (seed 1, 200 games; seed 2, 100 games on-policy) scored 41-49% vs baseline on gate seeds at the CI budget for every switch set but one; hand-set weights 46-50%. Player 0 (Sylvaneth) wins 31/40 baseline games, and re-rolled dice move results around without improving them. The charges-only trained config reached 55% on gate seeds 1-40 but 47.5% on 41-80, so it was not shipped (champion stays v0). Details in HANDOVER, "Training a challenger".
 
 ### M5j Hero phase, commands and reactions
 
@@ -50,6 +51,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: ai
 - **Read**: `src/ai/search.ts`, `src/ai/train/`, `src/engine/turns.ts`
 - **Done when**: `pnpm train` also fits search-order priors (how often each kind of candidate, by phase and option type, is the one the search picks), and the search tries likely candidates first. Behind the `reply` switch, plans made at the end of movement and charge are scored after the opponent's next shooting and fight, with the opponent's choices from `opponentModel` (baseline by default), over K forked samples. Max time per decision and per turn stays within the M5g budget. Passes the gate as the next champion version.
+- **M5h result**: trained weights alone gave no gain: 41-49% vs baseline at the CI budget for every switch set but one (hand-set 46-50%). Player 0 (Sylvaneth) wins 31/40 baseline games, and re-rolled dice move results around without improving them. The charges-only trained config reached 55% on gate seeds 1-40 but 47.5% on 41-80, so it was not shipped. Look-ahead (the reply) is where the next gain should come from.
 
 ### M5o Game store service (Cloudflare Worker + D1)
 
