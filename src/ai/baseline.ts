@@ -42,7 +42,7 @@ import {
   type UnitState,
 } from '../engine/index.js';
 import { diceMean } from '../data/profile.js';
-import { wardRollModifier } from '../engine/abilities/effects.js';
+import { getAbility, wardRollModifier } from '../engine/abilities/effects.js';
 import { npcDeployPlacement } from '../engine/deployment.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
@@ -67,8 +67,11 @@ import { chargePlacement, moveTowards, pileInPlacement, sweepPlacement } from '.
 import { autoSweepPicks, SCYTHING_BLADE_ID, sweepKind } from '../engine/sweep.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+  DETONATION_RANGE,
   MECHANISMS_OF_TIME_ID,
 } from '../engine/abilities/manifestations.js';
+import { findSummonPlacement } from '../engine/abilities/magic.js';
+import { unitBounds } from '../engine/query.js';
 import { npcOubliettePicks, npcTimeFlow, TIME_FLOW_REROLL_ID } from '../engine/manifestations.js';
 import {
   GROUNDSHAKER_ID,
@@ -570,6 +573,67 @@ function placeAction(
   return placement ? { t: 'place', placement } : null;
 }
 
+/** Ids of the spells and summons the wizard play singles out. */
+const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
+/** Damage spells with one target and no `maxTargets`: Celestial Deliverance, Comet's Call, Metamorphosis. */
+/** In order of preference. */
+const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
+  'f7bf-5a9-2828-a74',
+  '78d-5a7e-a6c9-7674',
+  'b4bf-ef71-9dfe-e837',
+];
+
+/**
+ * Owner decision, 2026-11-29: the NPC never summons the Malevolent Maelstrom until it can move it
+ * (M5w). With the gate on and no movement it hurt its own side far more than the enemy.
+ */
+const MAELSTROM_SUMMON_ENABLED = false;
+
+/** Whether the Maelstrom's spot has more enemy than friendly points within its 9" detonation. */
+export function maelstromSpotIsHostile(
+  engine: Engine,
+  state: GameState,
+  caster: UnitState,
+): boolean {
+  const def = getAbility(MALEVOLENT_MAELSTROM_SUMMON_ID);
+  if (!def?.summonWarscrollId) return false;
+  const spot = findSummonPlacement(
+    engine.scenario,
+    state,
+    caster,
+    def.summonWarscrollId,
+    def.summonRange ?? 12,
+    def.summonMinEnemyGap ?? 9,
+  );
+  if (!spot) return false;
+  // The spot is more than 9" from every enemy, and the Maelstrom needs 6 points to detonate, so it
+  // walks toward the enemy first: enemies count out to its move beyond the detonation range.
+  const move = engine.scenario.profiles[def.summonWarscrollId]?.move ?? 0;
+  let friend = 0;
+  let foe = 0;
+  for (const id of state.unitOrder) {
+    const u = state.units[id]!;
+    if (u.status !== 'battlefield' || u.models.every((m) => !m.alive)) continue;
+    const profile = profileOf(engine.scenario, u);
+    if (profile.isFactionTerrain) continue;
+    const b = unitBounds(engine.scenario, u);
+    // 1.5" allows for the Maelstrom's own base.
+    const gap = Math.hypot(b.x - spot.x, b.y - spot.y) - b.r - 1.5;
+    if (u.owner === caster.owner) {
+      if (gap <= DETONATION_RANGE) friend += profile.points;
+    } else if (gap <= DETONATION_RANGE + move) foe += profile.points;
+  }
+  return foe > friend;
+}
+
+/** A unit D3 mortal damage could finish off ranks first, then by points. */
+function finishScore(engine: Engine, state: GameState, tid: string): number {
+  const u = state.units[tid]!;
+  const lastModel = u.models.filter((m) => m.alive).length === 1;
+  const left = profileOf(engine.scenario, u).health - u.damage;
+  return (lastModel && left <= 2 ? 1000 : 0) + points(engine, state, tid);
+}
+
 function chooseHeroAbilityAction(
   engine: Engine,
   state: GameState,
@@ -661,12 +725,7 @@ function chooseHeroAbilityAction(
     if (multi) {
       const opt = multi;
       // Up to the maximum: a unit D3 mortal damage could finish off first, then by points.
-      const score = (tid: string) => {
-        const u = state.units[tid]!;
-        const lastModel = u.models.filter((m) => m.alive).length === 1;
-        const left = profileOf(engine.scenario, u).health - u.damage;
-        return (lastModel && left <= 2 ? 1000 : 0) + points(engine, state, tid);
-      };
+      const score = (tid: string) => finishScore(engine, state, tid);
       const ranked = [...opt.targets].sort((x, y) => score(y) - score(x));
       return {
         t: 'ability',
@@ -675,8 +734,23 @@ function chooseHeroAbilityAction(
         targets: ranked.slice(0, opt.maxTargets ?? 1),
       };
     }
-    // 2. Summon manifestations
-    const summon = abilOpts.find((o) => o.kind === 'summon');
+    // 2. A damage spell with no `maxTargets` of its own (Celestial Deliverance picks its other
+    // targets itself): cast it before summoning, aimed at the unit it is likeliest to finish.
+    const volley = UNCAPPED_DAMAGE_SPELL_IDS.map((id) =>
+      abilOpts.find((o) => o.abilityId === id && o.targets.length > 0),
+    ).find((o) => o !== undefined);
+    if (volley) {
+      const target = maxBy(volley.targets, (tid) => finishScore(engine, state, tid))!;
+      return { t: 'ability', unit: unit.id, abilityId: volley.abilityId, target };
+    }
+    // 2. Summon manifestations. A Malevolent Maelstrom detonates on friend and foe alike, so it
+    // is summoned only where more enemy points than friendly points stand within 9" (M5s).
+    const summon = abilOpts.find(
+      (o) =>
+        o.kind === 'summon' &&
+        (o.abilityId !== MALEVOLENT_MAELSTROM_SUMMON_ID ||
+          (MAELSTROM_SUMMON_ENABLED && maelstromSpotIsHostile(engine, state, unit))),
+    );
     if (summon) {
       return {
         t: 'ability',

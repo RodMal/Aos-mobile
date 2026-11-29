@@ -89,9 +89,13 @@ test('Creeping Dread: pick an enemy unit in the overgrowth at the start of a tur
   await page.getByTestId('dread-use').click();
   await expect(prompt).toBeHidden();
   // The opponent's hero phase goes on: skip an Unbind or other reaction it offers first.
+  // The log is opened once no prompt covers it, and checked in the same retry, so a prompt that
+  // opens later (a reaction to a spell) is answered too.
   await expect(async () => {
     await answerOpponentTurnPrompt(page);
-    await page.getByRole('button', { name: 'Log' }).click({ timeout: 1000 });
-  }).toPass();
-  await expect(page.getByTestId('log-list')).toContainText('Creeping Dread');
+    const log = page.getByTestId('log-list');
+    if (!(await log.isVisible()))
+      await page.getByRole('button', { name: 'Log' }).click({ timeout: 1000 });
+    await expect(log).toContainText('Creeping Dread', { timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
 });

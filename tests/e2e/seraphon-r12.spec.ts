@@ -143,17 +143,26 @@ test('Star-venom is offered after Covering Fire in the enemy turn', async ({ pag
   await expect(venom).toBeHidden();
   // The combat phase can open straight away with a start-of-combat window of the human's own
   // (Ark of Sotek, Rhythm of the Chase); it is skipped, as it is not what this test is about.
-  const skip = page.getByRole('dialog').getByRole('button', { name: 'Skip', exact: true });
-  for (let i = 0; i < 5; i++) {
-    // The window opens a moment after Star-venom resolves.
-    if (
-      !(await skip.waitFor({ timeout: 3_000 }).then(
-        () => true,
-        () => false,
-      ))
-    )
-      break;
-    await skip.click();
+  // The game then moves on: a start-of-combat window, Further the Great Plan, or the next
+  // priority roll can open. Each is answered as a player would (skip, pass, take the first turn)
+  // until no prompt covers the Log button.
+  const answers = [
+    page.getByRole('dialog').getByRole('button', { name: 'Skip', exact: true }),
+    page.getByTestId('asterism-pass'),
+    page.getByTestId('priority').getByRole('button', { name: 'Take first turn' }),
+  ];
+  for (let i = 0; i < 12; i++) {
+    // A prompt opens a moment after Star-venom resolves.
+    await page.waitForTimeout(1_500);
+    let answered = false;
+    for (const l of answers) {
+      if (await l.isVisible()) {
+        await l.click();
+        answered = true;
+        break;
+      }
+    }
+    if (!answered) break;
   }
   await page.getByRole('button', { name: 'Log' }).click();
   await expect(page.getByTestId('log-list')).toContainText(/Star-venom/);
