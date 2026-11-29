@@ -22,15 +22,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: before it detonates, the baseline moves the Malevolent Maelstrom (`1f2c-ca29-2c5b-24ba`) to a spot where enemy points within 9" exceed friendly points within 9", or holds it still if no such spot exists; the summon gate `MAELSTROM_SUMMON_ENABLED` is turned back on; over 20 seeds the sim test `enemy > 0 && own < enemy` passes un-skipped (`describe.skip` removed in `tests/sim/maelstrom.test.ts`).
 - **Ruling**: owner, 2026-11-29: M5s shipped with the NPC never summoning the Maelstrom. Current figures with the gate on and movement unchanged: own 33, enemy 6 (Morbid Detonation damage over 20 seeds).
 
-### M5u Seraphon abilities the top-player plan needs
-
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Read**: `docs/research/seraphon-horton.md` (section 7), `src/engine/abilities/seraphon.ts`, `src/engine/abilities/sylvaneth.ts` (Battle Damaged, for the pattern), `src/engine/combat.ts`, `docs/RULES-DECISIONS.md`
-- **Done when**: the four abilities of the Saurus Oldblood on Carnosaur (`21e1-6ffe-85a6-7d9a`) are implemented by hand and tested, one test each, keyed by id: Terror `dd13-612-4a3e-ee6`, Battle Damaged `f265-5dc2-cdbe-1c`, Spearhead of the Charge `8045-180d-4bf9-e99e` and Blood Frenzy `c752-b71f-2543-e942`. Apply the same abilities to the Scourge variant if its text matches (record any difference in `docs/RULES-DECISIONS.md`). Then M5t's two deferred patterns (counter-charge with a Carnosaur plus Armour Cruncher; Power Through, heal and Rally) can be written. A list with a Carnosaur is added only if the owner asks.
-- **Also**: if M5v ships, add the Warspawned's Spawn of Sotek (`c8c3-e113-42a6-b0c0`) and Heavy-scaled Skin (`3a7d-42b7-dc14-444c`), and apply the Moonstone Hammer split that `ArmyListUnit.weapons` records but the engine ignores.
-- **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus

@@ -24,7 +24,7 @@ export interface ArmyListUnit {
   /**
    * How many models carry each weapon, by weapon name, where the warscroll gives a choice
    * (e.g. 2 Moonstone Hammers in a unit of 6 Kroxigor; the rest carry the other weapon).
-   * Not applied by the engine yet.
+   * The engine applies it (`weaponCarriers` in `src/engine/combat.ts`).
    */
   weapons?: Record<string, number>;
 }

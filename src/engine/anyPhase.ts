@@ -9,7 +9,12 @@
  *
  * Each is answered with one `ability` action; readings in docs/RULES-DECISIONS.md I104 and I106.
  */
-import { ARK_OF_SOTEK_ID, ARMOUR_CRUNCHER_ID, VENOMITE_SWARM_ID } from './abilities/seraphon.js';
+import {
+  ARK_OF_SOTEK_ID,
+  ARMOUR_CRUNCHER_ID,
+  BLOOD_FRENZY_ID,
+  VENOMITE_SWARM_ID,
+} from './abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
   LIFEBLOOM_ID,
@@ -28,6 +33,8 @@ import {
   ARMOUR_CRUNCHER_ROLL_ID,
   arkOfSotek,
   armourCruncher,
+  bloodFrenzy,
+  bloodFrenzyUsable,
   cruncherAvailable,
   arkTargets,
   venomiteSwarm,
@@ -65,6 +72,7 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [GROUNDSHAKER_ID]: 'groundshaker',
   [VENOMITE_SWARM_ID]: 'venomiteSwarm',
   [ARK_OF_SOTEK_ID]: 'arkOfSotek',
+  [BLOOD_FRENZY_ID]: 'bloodFrenzy',
   [ARMOUR_CRUNCHER_ID]: 'armourCruncher',
   [ARMOUR_CRUNCHER_ROLL_ID]: 'armourCruncherRoll',
   [VENGEFUL_FOREST_SPIRITS_ID]: 'vengefulForestSpirits',
@@ -105,6 +113,8 @@ function current(
         ? { ...base, targets, maxTargets: Math.min(ARK_MAX_TARGETS, targets.length) }
         : null;
     }
+    case 'bloodFrenzy':
+      return bloodFrenzyUsable(scenario, state, unit) ? base : null;
     case 'armourCruncher':
     case 'armourCruncherRoll': {
       if (kind === 'armourCruncher' && (state.players[unit.owner].rageDice ?? 0) < 1) return null;
@@ -139,6 +149,7 @@ export const isStartOfCombatKind = (kind: Kind | undefined): boolean =>
   kind === 'venomiteSwarm' ||
   kind === 'arkOfSotek' ||
   kind === 'armourCruncher' ||
+  kind === 'bloodFrenzy' ||
   kind === 'armourCruncherRoll' ||
   kind === 'vengefulForestSpirits';
 
@@ -158,6 +169,7 @@ export function startOfCombatAbilities(
     'arkOfSotek',
     'armourCruncher',
     'armourCruncherRoll',
+    'bloodFrenzy',
     'vengefulForestSpirits',
   ];
   return unitsOf(state, player).flatMap((u) =>
@@ -266,6 +278,9 @@ export function useReactionAbility(
       break;
     case 'venomiteSwarm':
       venomiteSwarm(ctx, unit, one());
+      break;
+    case 'bloodFrenzy':
+      bloodFrenzy(ctx, unit);
       break;
     case 'vengefulForestSpirits':
       vengefulForestSpirits(

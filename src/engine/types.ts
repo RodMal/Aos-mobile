@@ -778,6 +778,7 @@ export interface ReactionOption {
     | 'vengefulForestSpirits'
     | 'armourCruncher'
     | 'armourCruncherRoll'
+    | 'bloodFrenzy'
     | 'scythingBlade'
     | 'oubliette';
   unit: UnitId;

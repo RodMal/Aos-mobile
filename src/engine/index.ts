@@ -53,6 +53,7 @@ export { ARMOUR_CRUNCHER_ROLL_ID } from './seraphonActive.js';
 export {
   ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
+  BLOOD_FRENZY_ID,
   COATL_FAMILIAR_ID,
   SCRY_THE_STARS_ID,
   STAR_VENOM_ID,
