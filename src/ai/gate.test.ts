@@ -3,6 +3,7 @@ import {
   CI_SEARCH_NODES,
   GATE_SEEDS,
   judge,
+  resolveMainChampion,
   tally,
   versionBumped,
   withCiBudget,
@@ -72,5 +73,23 @@ describe('tally and judge', () => {
     const noMargin = [...base(44), ...games('vsMain', 60, 0)];
     expect(judge({ branchVersion: 1, bumped: true, results: noMargin, ladder }).ok).toBe(false);
     expect(judge({ branchVersion: 1, bumped: true, results: base(44), ladder }).ok).toBe(false);
+  });
+});
+
+describe('resolveMainChampion', () => {
+  const missing = () => {
+    throw new Error('fatal: invalid object name origin/main');
+  };
+  it('fails in CI when main cannot be read', () => {
+    expect(() => resolveMainChampion(missing, true)).toThrow(/CI must fetch origin\/main/);
+  });
+  it('warns and skips locally', () => {
+    const warnings: string[] = [];
+    expect(resolveMainChampion(missing, false, (m) => warnings.push(m))).toBeNull();
+    expect(warnings).toHaveLength(1);
+  });
+  it('returns main champion when readable', () => {
+    const c = loadChampion();
+    expect(resolveMainChampion(() => c, true)).toBe(c);
   });
 });

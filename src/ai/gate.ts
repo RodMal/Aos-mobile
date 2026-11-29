@@ -29,6 +29,31 @@ export function versionBumped(branch: { version: number }, main: { version: numb
   return main !== null && branch.version !== main.version;
 }
 
+/**
+ * Reads main's champion with `read`. When it cannot be read: in CI this throws (a gate that
+ * fails open would let an untested champion ship); locally it warns and returns null, which
+ * skips the comparison with main.
+ */
+export function resolveMainChampion(
+  read: () => NpcConfig,
+  ci: boolean,
+  warn: (message: string) => void = () => {},
+): NpcConfig | null {
+  try {
+    return read();
+  } catch (e) {
+    const reason = (e as Error).message.split('\n')[0];
+    if (ci) {
+      throw new Error(
+        `strength gate: main's champion.json cannot be read (${reason}). CI must fetch origin/main; refusing to skip the comparison.`,
+        { cause: e },
+      );
+    }
+    warn(`strength gate: main's champion is not available (${reason}); comparison skipped`);
+    return null;
+  }
+}
+
 export type Matchup = 'vsMain' | 'branchVsBaseline' | 'mainVsBaseline';
 
 /** One finished game from the point of view of the first-named side (A). */

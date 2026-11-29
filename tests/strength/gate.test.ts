@@ -24,6 +24,7 @@ import {
   GATE_SEEDS,
   INVARIANT_SEEDS,
   judge,
+  resolveMainChampion,
   tally,
   versionBumped,
   withCiBudget,
@@ -44,24 +45,22 @@ const [SHARD, SHARDS] = (process.env.STRENGTH_SHARD ?? '1/1').split('/').map(Num
 ];
 const OUT = process.env.STRENGTH_OUT;
 
-/** Main's champion, or null (with a warning) when it cannot be read. */
+/** Main's champion; unreadable: fails in CI, null with a warning locally. */
 function mainChampion(): NpcConfig | null {
-  try {
-    const file = process.env.STRENGTH_MAIN_CHAMPION;
-    const text = file
-      ? readFileSync(file, 'utf8')
-      : execFileSync('git', ['show', 'origin/main:src/ai/params/champion.json'], {
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'pipe'],
-        });
-    return NpcConfigSchema.parse(JSON.parse(text));
-  } catch (e) {
-    console.warn(
-      `strength gate: main's champion is not available (${(e as Error).message.split('\n')[0]}); ` +
-        `the comparison with main is skipped`,
-    );
-    return null;
-  }
+  return resolveMainChampion(
+    () => {
+      const file = process.env.STRENGTH_MAIN_CHAMPION;
+      const text = file
+        ? readFileSync(file, 'utf8')
+        : execFileSync('git', ['show', 'origin/main:src/ai/params/champion.json'], {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+      return NpcConfigSchema.parse(JSON.parse(text));
+    },
+    Boolean(process.env.CI),
+    console.warn,
+  );
 }
 
 describe('champion gate', () => {
