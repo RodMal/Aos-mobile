@@ -1,0 +1,146 @@
+/**
+ * The champion gate (M5f). Plays, with both sides on the reduced CI budget (`withCiBudget`):
+ *
+ * - the branch's champion against the baseline (always), 40 seeds x 2 sides;
+ * - when `version` in champion.json differs from origin/main's: main's champion against the
+ *   baseline, and the branch's champion against main's (also 40 seeds x 2 sides);
+ * - 4 seeds of champion against champion under `InvariantChecker`.
+ *
+ * Games depend only on seeds, never on the clock. `STRENGTH_SHARD=i/n` plays every n-th game and,
+ * with `STRENGTH_OUT=<dir>`, writes `shard-i.json` for `pnpm strength:verdict` to judge once every
+ * shard has finished. Without `STRENGTH_OUT` the test judges its own results (use it unsharded).
+ * `STRENGTH_MAIN_CHAMPION=<file>` replaces `git show origin/main:src/ai/params/champion.json`.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  chooseNpcAction,
+  loadChampion,
+  NpcConfigSchema,
+  type NpcConfig,
+} from '../../src/ai/index.js';
+import {
+  GATE_SEEDS,
+  INVARIANT_SEEDS,
+  judge,
+  tally,
+  versionBumped,
+  withCiBudget,
+  type GameResult,
+  type LadderEntry,
+  type Matchup,
+} from '../../src/ai/gate.js';
+import { playMatch } from '../../src/ai/selfplay.js';
+import ladderJson from '../../src/ai/params/ladder.json';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../src/data/lists.js';
+import { createEngine, createScenario } from '../../src/engine/index.js';
+import { startGame } from '../../src/engine/test-helpers.js';
+import { InvariantChecker } from '../sim/invariants.js';
+
+const [SHARD, SHARDS] = (process.env.STRENGTH_SHARD ?? '1/1').split('/').map(Number) as [
+  number,
+  number,
+];
+const OUT = process.env.STRENGTH_OUT;
+
+/** Main's champion, or null (with a warning) when it cannot be read. */
+function mainChampion(): NpcConfig | null {
+  try {
+    const file = process.env.STRENGTH_MAIN_CHAMPION;
+    const text = file
+      ? readFileSync(file, 'utf8')
+      : execFileSync('git', ['show', 'origin/main:src/ai/params/champion.json'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+    return NpcConfigSchema.parse(JSON.parse(text));
+  } catch (e) {
+    console.warn(
+      `strength gate: main's champion is not available (${(e as Error).message.split('\n')[0]}); ` +
+        `the comparison with main is skipped`,
+    );
+    return null;
+  }
+}
+
+describe('champion gate', () => {
+  const branch = loadChampion();
+  const main = mainChampion();
+  const bumped = versionBumped(branch, main);
+  const engine = createEngine(
+    createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
+  );
+  startGame(engine, 0); // warm-up: set-up is computed once per engine
+
+  type Job = { kind: Matchup | 'invariants'; seed: number; swapped: boolean };
+  const jobs: Job[] = [];
+  const add = (kind: Job['kind'], seeds: number, sides: boolean[]) => {
+    for (let seed = 1; seed <= seeds; seed++) {
+      for (const swapped of sides) jobs.push({ kind, seed, swapped });
+    }
+  };
+  add('branchVsBaseline', GATE_SEEDS, [false, true]);
+  if (bumped) {
+    add('mainVsBaseline', GATE_SEEDS, [false, true]);
+    add('vsMain', GATE_SEEDS, [false, true]);
+  }
+  add('invariants', INVARIANT_SEEDS, [false]);
+  const mine = jobs.filter((_, i) => i % SHARDS === SHARD - 1);
+
+  function play(job: Job): GameResult | null {
+    const b = withCiBudget(branch);
+    if (job.kind === 'invariants') {
+      const checker = new InvariantChecker(engine);
+      let state = startGame(engine, job.seed);
+      checker.check(state, true);
+      let turn = `${state.round}:${state.turnIndex}`;
+      for (let i = 0; engine.decision(state); i++) {
+        state = engine.apply(state, chooseNpcAction(engine, state, b)).state;
+        const now = `${state.round}:${state.turnIndex}`;
+        checker.check(state, now !== turn);
+        turn = now;
+        if (i > 20_000) throw new Error('game did not end');
+      }
+      checker.check(state, true);
+      expect(state.status).toBe('ended');
+      return null;
+    }
+    const a = job.kind === 'mainVsBaseline' ? withCiBudget(main!) : b;
+    const other = job.kind === 'vsMain' ? withCiBudget(main!) : ('baseline' as const);
+    const r = playMatch(engine, job.seed, job.swapped ? [other, a] : [a, other]);
+    expect(r.truncated).toBe(false);
+    const side = job.swapped ? 1 : 0;
+    return {
+      matchup: job.kind,
+      seed: job.seed,
+      swapped: job.swapped,
+      winner: r.winner === 'draw' ? 'draw' : r.winner === side ? 'A' : 'B',
+      margin: r.sides[side]!.vp - r.sides[1 - side]!.vp,
+    };
+  }
+
+  it(`plays shard ${SHARD}/${SHARDS} (${mine.length} of ${jobs.length} games)`, () => {
+    const results = mine.map(play).filter((r): r is GameResult => r !== null);
+    for (const m of ['branchVsBaseline', 'mainVsBaseline', 'vsMain'] as const) {
+      const t = tally(results.filter((r) => r.matchup === m));
+      if (t.games) console.log(`${m}: ${JSON.stringify(t)}`);
+    }
+    if (OUT) {
+      mkdirSync(OUT, { recursive: true });
+      writeFileSync(
+        `${OUT}/shard-${SHARD}.json`,
+        JSON.stringify({ branchVersion: branch.version, bumped, results }),
+      );
+      return;
+    }
+    expect(SHARDS, 'judging needs every game: run unsharded or set STRENGTH_OUT').toBe(1);
+    const verdict = judge({
+      branchVersion: branch.version,
+      bumped,
+      results,
+      ladder: ladderJson.entries as LadderEntry[],
+    });
+    expect(verdict.problems).toEqual([]);
+  });
+});

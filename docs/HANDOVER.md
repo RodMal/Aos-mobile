@@ -50,6 +50,7 @@ The engine is deterministic and decision-driven: a game is a scenario, a seed an
 pnpm install
 pnpm check                  # lint, typecheck, unit tests
 SIM_SEEDS=200 pnpm test:sim # full games with invariants
+pnpm test:strength # the champion gate (M5f), about 1 min while the champion is the baseline
 pnpm test:e2e -- --trace off
 pnpm format
 pnpm dev                    # http://localhost:5173

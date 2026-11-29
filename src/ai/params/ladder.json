@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "version": 0,
+      "games": 80,
+      "wins": 40,
+      "draws": 0,
+      "losses": 40,
+      "winRate": 0.5,
+      "meanVpMargin": 0
+    }
+  ]
+}
