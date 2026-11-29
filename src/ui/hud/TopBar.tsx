@@ -11,6 +11,7 @@ export function TopBar() {
   const state = useGameState();
   const human = useHuman();
   const openDrawer = useUi((s) => s.openDrawer);
+  const thinking = useUi((s) => s.npcThinking);
   const enemy = human === 0 ? 1 : 0;
   const yourTurn = state.active === human;
   const phaseIndex = PHASES.indexOf(state.phase);
@@ -99,6 +100,11 @@ export function TopBar() {
           </li>
         ))}
       </ol>
+      {thinking && (
+        <span className="thinking" data-testid="thinking" role="status">
+          Thinking…
+        </span>
+      )}
     </header>
   );
 }

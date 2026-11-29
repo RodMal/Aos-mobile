@@ -43,12 +43,16 @@ import {
   isRanged,
   nearestEnemy,
 } from './baseline.js';
+import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import type { NpcConfig } from './params/schema.js';
 import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS } from './search.js';
 
 /** Where a candidate's resolution stops (beyond the end of the game). */
 type Until = 'attack' | 'fightPhase';
+
+/** The meter of the decision being made (set by `championAction`; the search is synchronous). */
+let meter: StepMeter | null = null;
 
 const SALT = { targets: 101, fightOrder: 202, charges: 303, pileIn: 404 } as const;
 
@@ -168,7 +172,8 @@ function searchCandidates(
       : 'attackSamples';
   const samples = Math.max(1, Math.floor(prior(config, samplesName, prior(config, 'samples', 2))));
   const margin = prior(config, marginName, 0);
-  const budget = searchBudget(prior(config, 'nodes', 12));
+  const cap = meter ? meter.cap - meter.used : DECISION_NODES;
+  const budget = searchBudget(Math.min(prior(config, 'nodes', 12), cap));
   const picked = pickBest(
     candidates,
     (action) => {
@@ -191,6 +196,7 @@ function searchCandidates(
     },
     budget,
   );
+  if (meter) meter.used += budget.used;
   return picked.best ?? first;
 }
 
@@ -394,7 +400,21 @@ export function searchPlan(
 }
 
 /** The champion's action: the baseline's, replaced by a search result where a switch is on. */
-export function championAction(engine: Engine, state: GameState, config: NpcConfig): Action {
+export function championAction(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  steps?: StepMeter,
+): Action {
+  meter = steps ?? null;
+  try {
+    return championChoice(engine, state, config);
+  } finally {
+    meter = null;
+  }
+}
+
+function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
   const baseline = chooseAction(engine, state);
   const plan = searchPlan(engine, state, config, baseline);
   return plan ? searchCandidates(engine, state, config, plan) : baseline;

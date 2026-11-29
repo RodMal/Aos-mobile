@@ -14,12 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5g Worker budget, watchdog and "Thinking…"
+### M5q Gate uses held-out seeds
 
 - **Tier**: sonnet
-- **Touches**: ui/npc, ui/board, e2e
-- **Read**: `src/worker/npc.worker.ts`, `src/ui/npc/npcClient.ts`, `src/ui/App.tsx`, `src/ui/hud`, `tests/e2e/helpers.ts`
-- **Done when**: `src/ai/budget.ts` sets search steps per decision and per turn, calibrated from M5b to about 1.5 s per decision and under 20 s per NPC turn on a Pixel 11 Pro XL. The worker returns `{ action, nodes }`. `npcClient` has a 3 s watchdog that restarts the worker and plays the baseline action (the only time-based path, in the UI layer). The main-thread fallback is the baseline, so search never runs on the UI thread. The top bar shows "Thinking…" while the NPC works. e2e on pixel-7 and desktop with `?e2e&npc=champion`: frames keep advancing and a pan moves the board while the NPC thinks. Watchdog unit test with fake timers.
+- **Touches**: ci, ai
+- **Read**: `src/ai/gate.ts`, `tests/strength/gate.test.ts`, `scripts/selfplay.ts`, `scripts/train.ts`, `src/ai/train/positions.ts`, `.github/workflows/ci.yml`
+- **Done when**: the gate plays seeds that training and tuning never see: a fixed held-out range, separate from the training/selfplay seeds, which `pnpm train` and `pnpm selfplay` refuse to use. The game count is raised so the 55% bar sits above noise, with the number of games and the margin justified in HANDOVER. The CI job stays under about 12 min.
+- **Note**: M5h showed the problem: a config picked from about 12 tried on gate seeds 1-40 reached 55% there and 47.5% on seeds 41-80.
 
 ### M5i Movement and objective planning
 
@@ -28,6 +29,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ai/placement.ts`, `src/ai/baseline.ts`, `src/ai/sylvaneth.ts`, `src/ai/seraphon.ts`, `src/ai/search.ts`, `src/ai/evaluate.ts`
 - **Done when**: behind the `movement` switch, the NPC generates per-unit destinations (hold, each objective within reach, out of enemy threat, a screen, a charge set-up, run versus normal move), uses `placement.ts` for legal placements and orders activations with a greedy beam of width at most 3 within the budget. Tests: a unit takes an uncontested objective in reach rather than walking at the nearest enemy; a fragile ranged hero stays out of charge range when it can. Weights retrained with `pnpm train`. Passes the gate as the next champion version.
 - **Note**: M5e switches (targets, fightOrder, charges) are in code but off: 50.0% vs baseline over 80 games. Turn them on only when the trained/planned champion passes the gate. M5e selfplay (N=40, swapped): 40 wins, 0 draws, 40 losses, mean VP margin -0.60, max 562 ms per decision, max 2206 ms per NPC turn (Node).
+- **M5h result**: trained weights (seed 1, 200 games; seed 2, 100 games on-policy) scored 41-49% vs baseline on gate seeds at the CI budget for every switch set but one; hand-set weights 46-50%. Player 0 (Sylvaneth) wins 31/40 baseline games, and re-rolled dice move results around without improving them. The charges-only trained config reached 55% on gate seeds 1-40 but 47.5% on 41-80, so it was not shipped (champion stays v0). Details in HANDOVER, "Training a challenger".
 
 ### M5j Hero phase, commands and reactions
 
@@ -49,6 +51,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: ai
 - **Read**: `src/ai/search.ts`, `src/ai/train/`, `src/engine/turns.ts`
 - **Done when**: `pnpm train` also fits search-order priors (how often each kind of candidate, by phase and option type, is the one the search picks), and the search tries likely candidates first. Behind the `reply` switch, plans made at the end of movement and charge are scored after the opponent's next shooting and fight, with the opponent's choices from `opponentModel` (baseline by default), over K forked samples. Max time per decision and per turn stays within the M5g budget. Passes the gate as the next champion version.
+- **M5h result**: trained weights alone gave no gain: 41-49% vs baseline at the CI budget for every switch set but one (hand-set 46-50%). Player 0 (Sylvaneth) wins 31/40 baseline games, and re-rolled dice move results around without improving them. The charges-only trained config reached 55% on gate seeds 1-40 but 47.5% on 41-80, so it was not shipped. Look-ahead (the reply) is where the next gain should come from.
 
 ### M5o Game store service (Cloudflare Worker + D1)
 
@@ -56,13 +59,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: infra, ai
 - **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
 - **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
-
-### M5p Automatic upload after each game
-
-- **Tier**: sonnet
-- **Touches**: ui/game, worker
-- **Read**: `src/ui/game/store.ts`, `src/ui/game/session.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: at game end the app adds the finished record to a localStorage outbox (`aos.games.outbox`) and sends it to the service in the background; failures retry with backoff, including on the next app start and when the device comes back online; a record leaves the outbox only on a 2xx or a duplicate response; the upload never blocks or slows play, there is no setting and no prompt, and the About screen gets one line saying finished games are sent anonymously to improve the NPC; the service URL is a build-time constant; e2e on a phone and on desktop with the service mocked: finish a game, a POST is made, and the outbox empties; with the service offline the record stays queued.
 
 ### M5m Learns from the owner's games
 
