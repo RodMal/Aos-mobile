@@ -113,6 +113,12 @@ test('Wyldwood Revenants is offered on a chanting roll of 1 and re-rolls it', as
   await page.screenshot({ path: info.outputPath(`revenants-${info.project.name}.png`) });
   await reroll.click();
   await expect(page.getByTestId('reaction')).toBeHidden();
+  // When the re-rolled chant is answered, the player is asked to use or bank it, as in play.
+  const answered = page.getByTestId('prayer');
+  if (await answered.isVisible()) {
+    await answered.getByTestId('prayer-use').click();
+    await expect(answered).toBeHidden();
+  }
   await page.getByRole('button', { name: 'Log' }).click();
   const log = (await page.getByTestId('log-list').textContent()) ?? '';
   expect(log).toMatch(/Wyldwood Revenants/);
