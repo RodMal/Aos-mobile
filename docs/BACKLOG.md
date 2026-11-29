@@ -32,13 +32,14 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - Lists are saved in localStorage under `aos.lists` as versioned JSON validated with zod. Import and export go through copy/paste text.
   - The game record stores the full lists used, so a replay never depends on saved lists.
   - It is one code path that works on a phone and on desktop.
+  - A list may take at most one monstrous trait, and only for factions whose data has monstrous traits; this limit is separate from the heroic trait and artefact limits (I122).
   - The built-in lists include Horton's OTTD Seraphon list (`docs/research/horton-ottd-list.md`), and it must validate as legal.
   - The NPC can play any legal list. Its faction plans (`sylvaneth.ts`, `seraphon.ts`) must not assume the built-in list.
   - Wherever the rules data has gaps, the task says "ask the owner"; it never guesses rules.
   - Tests:
     - unit tests for legality and points, including both built-in lists, which ruling I121 says are legal;
     - e2e on a phone and on desktop: build a list, save it, pick it, start a game, and reload with the list still there.
-- **Note**: owner request, 2026-11-29: "Add a functional list builder and picker for both factions." `data/ruleset.json` has heroic traits and artefacts limits but no monstrous trait limit, so monstrous traits and unique-unit rules are gaps: ask the owner.
+- **Note**: owner request, 2026-11-29: "Add a functional list builder and picker for both factions." `data/ruleset.json` has heroic traits and artefacts limits; the monstrous trait limit is ruled (I122). Unique-unit rules are still a gap: ask the owner.
 
 ### M5r Self-play uses the NPC for pre-battle choices
 
@@ -120,7 +121,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- L3 data gaps (`docs/research/horton-ottd-list.md`): the Morbid Conjuration manifestation lore costs 20 points on the list but `data/lores.json` has no lore points; the meaning of "Drops: 3" is not in our data. Ask the owner what each means before L3 counts points for lores.
+- L3 data gaps (`docs/research/horton-ottd-list.md`): the Morbid Conjuration manifestation lore costs 20 points on the list but `data/lores.json` has no lore points. Ask the owner before L3 counts lore points.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
