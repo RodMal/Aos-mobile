@@ -570,6 +570,18 @@ function placeAction(
   return placement ? { t: 'place', placement } : null;
 }
 
+/** Ids of the spells and summons the wizard play singles out. */
+const CELESTIAL_DELIVERANCE_ID = 'f7bf-5a9-2828-a74';
+const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
+
+/** A unit D3 mortal damage could finish off ranks first, then by points. */
+function finishScore(engine: Engine, state: GameState, tid: string): number {
+  const u = state.units[tid]!;
+  const lastModel = u.models.filter((m) => m.alive).length === 1;
+  const left = profileOf(engine.scenario, u).health - u.damage;
+  return (lastModel && left <= 2 ? 1000 : 0) + points(engine, state, tid);
+}
+
 function chooseHeroAbilityAction(
   engine: Engine,
   state: GameState,
@@ -661,12 +673,7 @@ function chooseHeroAbilityAction(
     if (multi) {
       const opt = multi;
       // Up to the maximum: a unit D3 mortal damage could finish off first, then by points.
-      const score = (tid: string) => {
-        const u = state.units[tid]!;
-        const lastModel = u.models.filter((m) => m.alive).length === 1;
-        const left = profileOf(engine.scenario, u).health - u.damage;
-        return (lastModel && left <= 2 ? 1000 : 0) + points(engine, state, tid);
-      };
+      const score = (tid: string) => finishScore(engine, state, tid);
       const ranked = [...opt.targets].sort((x, y) => score(y) - score(x));
       return {
         t: 'ability',
@@ -675,8 +682,20 @@ function chooseHeroAbilityAction(
         targets: ranked.slice(0, opt.maxTargets ?? 1),
       };
     }
-    // 2. Summon manifestations
-    const summon = abilOpts.find((o) => o.kind === 'summon');
+    // 2. A damage spell with no `maxTargets` of its own (Celestial Deliverance picks its other
+    // targets itself): cast it before summoning, aimed at the unit it is likeliest to finish.
+    const volley = abilOpts.find(
+      (o) => o.abilityId === CELESTIAL_DELIVERANCE_ID && o.targets.length > 0,
+    );
+    if (volley) {
+      const target = maxBy(volley.targets, (tid) => finishScore(engine, state, tid))!;
+      return { t: 'ability', unit: unit.id, abilityId: volley.abilityId, target };
+    }
+    // 2. Summon manifestations, but never a Malevolent Maelstrom: it is summoned among its own
+    // army, gains points from its casts and detonates on friend and foe alike (M5s).
+    const summon = abilOpts.find(
+      (o) => o.kind === 'summon' && o.abilityId !== MALEVOLENT_MAELSTROM_SUMMON_ID,
+    );
     if (summon) {
       return {
         t: 'ability',

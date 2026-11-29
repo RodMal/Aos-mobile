@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5s Wizard and manifestation play
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts`, `src/engine/abilities/lores.ts`, `src/engine/manifestations.ts`, `src/ai/gate.ts`
-- **Done when**: the baseline wizard no longer always summons a manifestation before its other spells (the summon comes before ordinary spells, and the multi-target check only catches spells with `maxTargets`). It weighs Celestial Deliverance and the other damage spells, which also means handling spells with no `maxTargets` in the multi-target branch. Manifestations move or are placed so they do not hurt their own side: measured over 20 seeds, the damage the Malevolent Maelstrom (Morbid Detonation) does to its own side is below the damage it does to the enemy. Each change gets a test. The champion change passes the gate.
-- **Note**: in 20 baseline self-play games Morbid Detonation did 256 damage to Seraphon units and 22 to Sylvaneth, and Seraphon attempted Celestial Deliverance once. 190 summons came from Morbid Conjuration in the same games.
-
 ### M5t Seraphon game plan
 
 - **Tier**: opus
