@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import { playMatch, type NpcSpec } from '../src/ai/selfplay.js';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
+import { refuseHeldOut } from '../src/ai/seeds.js';
 import { createEngine, createScenario } from '../src/engine/index.js';
 import { startGame } from '../src/engine/test-helpers.js';
 
@@ -30,6 +31,7 @@ function spec(name: string | undefined): NpcSpec {
 const A = spec(args.A);
 const B = spec(args.B);
 const N = Number(args.N ?? 40);
+for (const seed of [1, N]) refuseHeldOut(seed, 'pnpm selfplay');
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
 );

@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5q Gate uses held-out seeds
-
-- **Tier**: sonnet
-- **Touches**: ci, ai
-- **Read**: `src/ai/gate.ts`, `tests/strength/gate.test.ts`, `scripts/selfplay.ts`, `scripts/train.ts`, `src/ai/train/positions.ts`, `.github/workflows/ci.yml`
-- **Done when**: the gate plays seeds that training and tuning never see: a fixed held-out range, separate from the training/selfplay seeds, which `pnpm train` and `pnpm selfplay` refuse to use. The game count is raised so the 55% bar sits above noise, with the number of games and the margin justified in HANDOVER. The CI job stays under about 12 min.
-- **Note**: M5h showed the problem: a config picked from about 12 tried on gate seeds 1-40 reached 55% there and 47.5% on seeds 41-80.
-
 ### M5r Self-play uses the NPC for pre-battle choices
 
 - **Tier**: sonnet+review

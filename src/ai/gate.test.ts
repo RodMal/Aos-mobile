@@ -42,7 +42,7 @@ describe('withCiBudget', () => {
 });
 
 describe('tally and judge', () => {
-  const ladder = [{ version: 1, ...tally(games('branchVsBaseline', 44, 1)) }];
+  const ladder = [{ version: 1, ...tally(games('branchVsBaseline', 220, 1)) }];
   const base = (wins: number) => games('branchVsBaseline', wins, 1);
 
   it('counts wins, draws and the mean margin', () => {
@@ -54,25 +54,25 @@ describe('tally and judge', () => {
   });
 
   it('passes a champion that holds its ladder score and needs no main comparison', () => {
-    expect(judge({ branchVersion: 1, bumped: false, results: base(44), ladder }).ok).toBe(true);
+    expect(judge({ branchVersion: 1, bumped: false, results: base(220), ladder }).ok).toBe(true);
   });
 
   it('fails below the recorded score minus the tolerance', () => {
-    expect(judge({ branchVersion: 1, bumped: false, results: base(30), ladder }).ok).toBe(false);
+    expect(judge({ branchVersion: 1, bumped: false, results: base(150), ladder }).ok).toBe(false);
   });
 
   it('fails when the ladder has no entry for the version', () => {
-    expect(judge({ branchVersion: 2, bumped: false, results: base(44), ladder }).ok).toBe(false);
+    expect(judge({ branchVersion: 2, bumped: false, results: base(220), ladder }).ok).toBe(false);
   });
 
   it('on a version bump needs 55% and a positive margin against main', () => {
-    const ok = [...base(44), ...games('vsMain', 44, 2)];
+    const ok = [...base(220), ...games('vsMain', 220, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: ok, ladder }).ok).toBe(true);
-    const lowRate = [...base(44), ...games('vsMain', 43, 2)];
+    const lowRate = [...base(220), ...games('vsMain', 215, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: lowRate, ladder }).ok).toBe(false);
-    const noMargin = [...base(44), ...games('vsMain', 60, 0)];
+    const noMargin = [...base(220), ...games('vsMain', 300, 0)];
     expect(judge({ branchVersion: 1, bumped: true, results: noMargin, ladder }).ok).toBe(false);
-    expect(judge({ branchVersion: 1, bumped: true, results: base(44), ladder }).ok).toBe(false);
+    expect(judge({ branchVersion: 1, bumped: true, results: base(220), ladder }).ok).toBe(false);
   });
 });
 

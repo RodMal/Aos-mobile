@@ -2,11 +2,11 @@
   "entries": [
     {
       "version": 0,
-      "games": 80,
-      "wins": 40,
-      "draws": 0,
-      "losses": 40,
-      "winRate": 0.5,
+      "games": 400,
+      "wins": 198,
+      "draws": 4,
+      "losses": 198,
+      "winRate": 0.495,
       "meanVpMargin": 0
     }
   ]
