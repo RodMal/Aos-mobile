@@ -27,10 +27,16 @@ describe('NpcConfig schema', () => {
 });
 
 describe('chooseNpcAction with a version-0 config', () => {
-  it.each([1, 2, 3])('gives the baseline action on every step of seed %i', (seed) => {
+  it.each([
+    ['the test config', 1, ok],
+    ['the test config', 2, ok],
+    ['the test config', 3, ok],
+    ['the shipped champion', 1, undefined],
+    ['the shipped champion', 2, undefined],
+  ])('gives the baseline action with %s on every step of seed %i', (_n, seed, config) => {
     let state = startGame(engine, seed);
     for (let i = 0; i < 150 && engine.decision(state); i++) {
-      const action = chooseNpcAction(engine, state, ok);
+      const action = chooseNpcAction(engine, state, config ?? loadChampion());
       expect(action).toEqual(chooseAction(engine, state));
       state = engine.apply(state, action).state;
     }

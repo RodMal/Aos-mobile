@@ -91,16 +91,19 @@ describe('champion v1 choices', () => {
   }, 60_000);
 
   it('never reads state.rng and does not change the state it is given', () => {
+    const on: NpcConfig = {
+      ...loadChampion(),
+      ...bold,
+      features: { targets: true, fightOrder: true, charges: true },
+    };
     let s = startGame(engine, 3);
     let checked = 0;
     for (let i = 0; i < 6000 && engine.decision(s) && checked < 12; i++) {
       if (choiceAt(s)) {
         const copy = JSON.parse(JSON.stringify(s)) as GameState;
-        const a = championAction(engine, s, loadChampion());
+        const a = championAction(engine, s, on);
         expect(s).toEqual(copy);
-        expect(championAction(engine, { ...s, rng: s.rng ^ 0x5bd1e995 }, loadChampion())).toEqual(
-          a,
-        );
+        expect(championAction(engine, { ...s, rng: s.rng ^ 0x5bd1e995 }, on)).toEqual(a);
         checked++;
       }
       s = engine.apply(s, chooseAction(engine, s)).state;
