@@ -23,7 +23,7 @@ describe('playMatch', () => {
     expect(r.truncated).toBe(false);
     expect([r.sides[0].vp, r.sides[1].vp]).toEqual([state.players[0].vp, state.players[1].vp]);
     expect(r.sides[0].decisions + r.sides[1].decisions).toBe(steps);
-  });
+  }, 20_000); // two whole games; the sim suite (tests/sim) holds the speed budget
 
   it('records timings only with a clock, and repeats exactly', () => {
     let t = 0;
@@ -34,5 +34,5 @@ describe('playMatch', () => {
     expect(timed.sides[0].turnMs.length).toBeGreaterThan(0);
     expect(timed.winner).toBe(plain.winner);
     expect(JSON.stringify(timed.finalState)).toBe(JSON.stringify(plain.finalState));
-  });
+  }, 20_000); // two whole games
 });

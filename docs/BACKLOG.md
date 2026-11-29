@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5d Search core: forked chance and a search-step budget
-
-- **Tier**: opus
-- **Touches**: ai
-- **Read**: `src/engine/engine.ts`, `src/engine/rng.ts`, `src/engine/clone.ts`, `src/engine/decisions.ts`, `src/engine/types.ts`, `src/ai/baseline.ts`
-- **Done when**: `src/ai/search.ts` provides `forkChance(state, salt, sample)` (a copy whose dice come from a seed mixed from seed, round, turn, salt and sample, never from `state.rng`); `resolve(engine, state, action, player, opponentModel)` (applies the action and answers every following sub-decision until `player` next has a `main` or `fightPick` decision); `pickBest(candidates, score, budget)` (deterministic tie-break, stops after `budget.nodes` search steps). Tests: (a) the input state, including `rng`, is unchanged after a search; (b) two states differing only in `rng` give the same choice, so the NPC never sees the real dice; (c) the budget is respected; (d) the chosen action is legal, and `defaultAction` is returned when nothing is chosen. The budget counts search steps, never wall-clock time.
-
 ### M5e Champion v1: attack targets, fight order and charges by search
 
 - **Tier**: sonnet+review
