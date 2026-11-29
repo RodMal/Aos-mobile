@@ -58,13 +58,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
 - **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
 
-### M5p Automatic upload after each game
-
-- **Tier**: sonnet
-- **Touches**: ui/game, worker
-- **Read**: `src/ui/game/store.ts`, `src/ui/game/session.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: at game end the app adds the finished record to a localStorage outbox (`aos.games.outbox`) and sends it to the service in the background; failures retry with backoff, including on the next app start and when the device comes back online; a record leaves the outbox only on a 2xx or a duplicate response; the upload never blocks or slows play, there is no setting and no prompt, and the About screen gets one line saying finished games are sent anonymously to improve the NPC; the service URL is a build-time constant; e2e on a phone and on desktop with the service mocked: finish a game, a POST is made, and the outbox empties; with the service offline the record stays queued.
-
 ### M5m Learns from the owner's games
 
 - **Tier**: opus
