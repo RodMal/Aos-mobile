@@ -18,6 +18,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import { configText, ownerGamePositions, parseOwnerGames, train } from '../src/ai/train/index.js';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
+import { refuseHeldOut } from '../src/ai/seeds.js';
 import { createEngine, createScenario } from '../src/engine/index.js';
 import { RULES_VERSION } from '../src/ui/game/rulesVersion.js';
 
@@ -38,6 +39,8 @@ const num = (name: string, fallback?: number): number => {
   if (!Number.isFinite(n)) throw new Error(`pnpm train: --${name} must be a number`);
   return n;
 };
+
+refuseHeldOut(num('seed'), 'pnpm train');
 
 const champion = flags.champion
   ? NpcConfigSchema.parse(JSON.parse(readFileSync(flags.champion, 'utf8')))

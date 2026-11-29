@@ -1,9 +1,9 @@
 /**
  * The champion gate (M5f). Plays, with both sides on the reduced CI budget (`withCiBudget`):
  *
- * - the branch's champion against the baseline (always), 40 seeds x 2 sides;
+ * - the branch's champion against the baseline (always), 200 held-out seeds x 2 sides;
  * - when `version` in champion.json differs from origin/main's: main's champion against the
- *   baseline, and the branch's champion against main's (also 40 seeds x 2 sides);
+ *   baseline, and the branch's champion against main's (also 200 held-out seeds x 2 sides);
  * - 4 seeds of champion against champion under `InvariantChecker`.
  *
  * Games depend only on seeds, never on the clock. `STRENGTH_SHARD=i/n` plays every n-th game and,
@@ -32,6 +32,7 @@ import {
   type LadderEntry,
   type Matchup,
 } from '../../src/ai/gate.js';
+import { heldOutSeed } from '../../src/ai/seeds.js';
 import { playMatch } from '../../src/ai/selfplay.js';
 import ladderJson from '../../src/ai/params/ladder.json';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../src/data/lists.js';
@@ -75,7 +76,8 @@ describe('champion gate', () => {
   type Job = { kind: Matchup | 'invariants'; seed: number; swapped: boolean };
   const jobs: Job[] = [];
   const add = (kind: Job['kind'], seeds: number, sides: boolean[]) => {
-    for (let seed = 1; seed <= seeds; seed++) {
+    for (let i = 1; i <= seeds; i++) {
+      const seed = kind === 'invariants' ? i : heldOutSeed(i);
       for (const swapped of sides) jobs.push({ kind, seed, swapped });
     }
   };

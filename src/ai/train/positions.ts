@@ -20,6 +20,7 @@ import { searchPlan } from '../champion.js';
 import { features } from '../evaluate.js';
 import { chooseNpcAction, type NpcConfig } from '../index.js';
 import { mixSeed } from '../search.js';
+import { isHeldOutSeed } from '../seeds.js';
 
 /** One labelled position from one player's side. */
 export interface Position {
@@ -47,15 +48,19 @@ export interface SelfPlayOptions {
   maxSteps?: number;
 }
 
+/** Salt for re-mixing a training seed that landed in the held-out range. */
+const HELD_OUT_SALT = 0x4e1d;
+
 /** Salt for the exploration generator, so it never shares a stream with the game dice. */
 const EXPLORE_SALT = 0x7a41;
 
 /** Candidates come from every M5e switch, whatever the champion has switched on. */
 const ALL_SWITCHES = { targets: true, fightOrder: true, charges: true };
 
-/** The game seed of training game `g` (never 1..40, the gate's seeds, in practice). */
+/** The game seed of training game `g`; never in the gate's held-out range (M5q). */
 export function trainingGameSeed(seed: number, g: number): number {
-  return mixSeed(seed, g) & 0x7fffffff;
+  const s = mixSeed(seed, g) & 0x7fffffff;
+  return isHeldOutSeed(s) ? mixSeed(seed, g, HELD_OUT_SALT) & 0x3fffffff : s;
 }
 
 /** The two positions (one per side) of `state`, labelled by the final state `end`. */
