@@ -60,6 +60,7 @@ import {
 } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
+import { nearOwnMaelstrom } from './maelstrom.js';
 import { replacementAction, replacementPlacement } from './replacement.js';
 import { chameleonPlacement, npcChameleonAction, npcHiddenHunters } from './reserve.js';
 import {
@@ -177,12 +178,25 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       if (sylvaneth) return sylvaneth;
       const cp = state.players[d.player].cp;
       // Redeploy is offered once, at the end of the enemy movement phase: only worth it for a
-      // unit with an enemy within 9" (it then counts as having run).
-      const worthIt = (o: ReactionOption) =>
-        o.command !== 'redeploy' ||
-        unitsOf(state, opponent(d.player)).some(
-          (e) => unitDistance(engine.scenario, e, state.units[o.unit]!) <= 9,
-        );
+      // unit with an enemy within 9" (it then counts as having run). Do not spend CP on Magical
+      // Intervention if the wizard cannot cast near its own Maelstrom (M5w2) and has no prayer or
+      // banish target.
+      const worthIt = (o: ReactionOption) => {
+        if (o.command === 'redeploy') {
+          return unitsOf(state, opponent(d.player)).some(
+            (e) => unitDistance(engine.scenario, e, state.units[o.unit]!) <= 9,
+          );
+        }
+        if (o.command === 'magicalIntervention') {
+          const u = state.units[o.unit]!;
+          if (!nearOwnMaelstrom(engine.scenario, state, u)) return true;
+          return (
+            (profileOf(engine.scenario, u).priest ?? 0) > 0 ||
+            unitsOf(state, opponent(d.player)).some((e) => e.isManifestation)
+          );
+        }
+        return true;
+      };
       const affordable = d.options.filter(
         (o) => o.command && cp >= Math.max(SPARE_CP, o.cost) && worthIt(o),
       );
@@ -597,10 +611,12 @@ const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
 ];
 
 /**
- * Owner decision, 2026-11-29: the NPC never summons the Malevolent Maelstrom until it can move it
- * (M5w). With the gate on and no movement it hurt its own side far more than the enemy.
+ * Owner decision, 2026-11-29 / 2026-11-30 (I130): Malevolent Maelstrom summoning stays off.
+ * M5w added movement (`maelstromGoal`) and M5w2 stopped wizards casting within 12" of their own
+ * Maelstrom (`nearOwnMaelstrom`), yet enabling summoning still failed to favour the enemy in
+ * Morbid Detonation damage and lowered Seraphon's win rate.
  */
-const MAELSTROM_SUMMON_ENABLED = false;
+export const MAELSTROM_SUMMON_ENABLED = false;
 const MALEVOLENT_MAELSTROM_WARSCROLL_ID = 'e699-49b7-d2b8-d5fc';
 
 /** Enemy points minus friendly points within the detonation range of a point (a 1.5" base). */
@@ -790,10 +806,14 @@ function chooseHeroAbilityAction(
       };
     }
 
+    // M5w2 (I130): do not cast spells (summons included) within 12" of our own Malevolent
+    // Maelstrom, as Necrotic Vortex feeds it from our own casts.
+    const avoidSpells = nearOwnMaelstrom(engine.scenario, state, unit);
+
     // 2. A spell that hits several enemies (Enrage The Spites): up to its maximum targets.
-    const multi = abilOpts.find(
-      (o) => o.kind === 'spell' && (o.maxTargets ?? 1) > 1 && o.targets.length > 0,
-    );
+    const multi = avoidSpells
+      ? undefined
+      : abilOpts.find((o) => o.kind === 'spell' && (o.maxTargets ?? 1) > 1 && o.targets.length > 0);
     if (multi) {
       const opt = multi;
       // Up to the maximum: a unit D3 mortal damage could finish off first, then by points.
@@ -808,21 +828,25 @@ function chooseHeroAbilityAction(
     }
     // 2. A damage spell with no `maxTargets` of its own (Celestial Deliverance picks its other
     // targets itself): cast it before summoning, aimed at the unit it is likeliest to finish.
-    const volley = UNCAPPED_DAMAGE_SPELL_IDS.map((id) =>
-      abilOpts.find((o) => o.abilityId === id && o.targets.length > 0),
-    ).find((o) => o !== undefined);
+    const volley = avoidSpells
+      ? undefined
+      : UNCAPPED_DAMAGE_SPELL_IDS.map((id) =>
+          abilOpts.find((o) => o.abilityId === id && o.targets.length > 0),
+        ).find((o) => o !== undefined);
     if (volley) {
       const target = maxBy(volley.targets, (tid) => finishScore(engine, state, tid))!;
       return { t: 'ability', unit: unit.id, abilityId: volley.abilityId, target };
     }
     // 2. Summon manifestations. A Malevolent Maelstrom detonates on friend and foe alike, so it
     // is summoned only where more enemy points than friendly points stand within 9" (M5s).
-    const summon = abilOpts.find(
-      (o) =>
-        o.kind === 'summon' &&
-        (o.abilityId !== MALEVOLENT_MAELSTROM_SUMMON_ID ||
-          (MAELSTROM_SUMMON_ENABLED && maelstromSpotIsHostile(engine, state, unit))),
-    );
+    const summon = avoidSpells
+      ? undefined
+      : abilOpts.find(
+          (o) =>
+            o.kind === 'summon' &&
+            (o.abilityId !== MALEVOLENT_MAELSTROM_SUMMON_ID ||
+              (MAELSTROM_SUMMON_ENABLED && maelstromSpotIsHostile(engine, state, unit))),
+        );
     if (summon) {
       return {
         t: 'ability',
@@ -845,6 +869,7 @@ function chooseHeroAbilityAction(
     // 3. Spells & Prayers: pick highest-points target that doesn't already have this effect
     for (const opt of abilOpts) {
       if (opt.kind !== 'spell' && opt.kind !== 'prayer') continue;
+      if (opt.kind === 'spell' && avoidSpells) continue;
       const unbuffedTargets = opt.targets.filter(
         (tid) => !(state.effects ?? []).some((e) => e.id === opt.abilityId && e.targetUnit === tid),
       );

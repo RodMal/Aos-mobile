@@ -4,8 +4,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
-import { createEngine, createScenario, profileOf, type GameState } from '../engine/index.js';
-import { editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
+import {
+  createEngine,
+  createScenario,
+  profileOf,
+  unitDistance,
+  type GameState,
+} from '../engine/index.js';
+import { applyUntil, editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
 import { chooseAction, maelstromGoal, maelstromSpotIsHostile } from './baseline.js';
 
 const scenario = createScenario([SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN]);
@@ -92,5 +98,67 @@ describe('Maelstrom movement (M5w)', () => {
     const goal = maelstromGoal(engine, s, m);
     expect(goal).not.toBeNull();
     expect(Math.hypot(goal!.x - (at.x + 14), goal!.y - at.y)).toBeLessThan(14);
+  });
+});
+
+describe('no casting near own Maelstrom (M5w2)', () => {
+  const maelstromId = (s: GameState): string =>
+    s.unitOrder.find((u) => u.endsWith('e699-49b7-d2b8-d5fc'))!;
+
+  function withPlacedMaelstrom(mx: number, my: number): GameState {
+    const s = heroPhase();
+    placeUnit(scenario, s, DRYADS, 60, 5);
+    const summoned = applyUntil(
+      engine,
+      s,
+      { t: 'ability', unit: KROAK, abilityId: MAELSTROM },
+      (r) => r.state.unitOrder.some((u) => u.endsWith('e699-49b7-d2b8-d5fc')),
+    ).state;
+    const placed = editable(engine.apply(summoned, chooseAction(engine, summoned)).state);
+    placeUnit(scenario, placed, DRYADS, 30, 22);
+    placeUnit(scenario, placed, maelstromId(placed), mx, my);
+    placed.units[KROAK]!.castsUsed = 0;
+    placed.units[KROAK]!.abilitiesUsed = [];
+    placed.players[0].spellsAttempted = [];
+    placed.stack = [];
+    placed.phase = 'hero';
+    placed.active = 0;
+    return placed;
+  }
+
+  it('does not cast spells within 12" of own Maelstrom, and casts outside 12"', () => {
+    const near = withPlacedMaelstrom(28, 22);
+    expect(
+      unitDistance(scenario, near.units[KROAK]!, near.units[maelstromId(near)]!),
+    ).toBeLessThanOrEqual(12);
+    expect(chooseAction(engine, near)).toEqual({ t: 'pass' });
+
+    const far = withPlacedMaelstrom(40, 22);
+    expect(unitDistance(scenario, far.units[KROAK]!, far.units[maelstromId(far)]!)).toBeGreaterThan(
+      12,
+    );
+    expect(chooseAction(engine, far)).toMatchObject({
+      t: 'ability',
+      unit: KROAK,
+      abilityId: CELESTIAL_DELIVERANCE,
+    });
+  });
+
+  it('still unbinds when within 12" of own Maelstrom', () => {
+    const s = withPlacedMaelstrom(28, 22);
+    s.units['1:0']!.status = 'battlefield';
+    for (const m of s.units['1:0']!.models) m.alive = true;
+    placeUnit(scenario, s, '1:0', 35, 22);
+    s.active = 1;
+    s.stack = [
+      { t: 'spell', unit: '1:0', abilityId: '97df-e136-9fb4-5aca', target: DRYADS, roll: 7 },
+      {
+        t: 'reaction',
+        player: 0,
+        options: [{ ability: 'unbind', unit: KROAK, cost: 0 }],
+        trigger: 'spell:1:0:Jade Thorns',
+      },
+    ];
+    expect(chooseAction(engine, s)).toEqual({ t: 'ability', unit: KROAK, abilityId: 'unbind' });
   });
 });

@@ -8,6 +8,7 @@ import {
   type UnitId,
 } from '../engine/index.js';
 import {
+  applyUntil,
   editable,
   enterCombat,
   keepOnly,
@@ -364,5 +365,40 @@ describe('hero phase, commands and reactions planning (M5j)', () => {
     expect(nodes).toBeGreaterThan(0);
     expect(nodes).toBeLessThanOrEqual(6);
     expect(budget.remaining(s)).toBe(12 - nodes);
+  });
+
+  it('no casting near own Maelstrom (M5w2): skips spells within 12" and casts outside 12"', () => {
+    const setupWithMaelstrom = (mx: number, my: number): GameState => {
+      const s = heroState({ '1:0': [18, 20], '0:6': [42, 20] }, 1);
+      const summoned = applyUntil(
+        engine,
+        s,
+        { t: 'ability', unit: '1:0', abilityId: '1f2c-ca29-2c5b-24ba' },
+        (r) => r.state.unitOrder.some((u) => u.endsWith('e699-49b7-d2b8-d5fc')),
+      ).state;
+      const placed = editable(engine.apply(summoned, chooseAction(engine, summoned)).state);
+      const mid = placed.unitOrder.find((u) => u.endsWith('e699-49b7-d2b8-d5fc'))!;
+      placeUnit(scenario, placed, '0:6', 30, 20);
+      placeUnit(scenario, placed, mid, mx, my);
+      placed.units['1:0']!.castsUsed = 0;
+      placed.units['1:0']!.abilitiesUsed = [];
+      placed.players[1].spellsAttempted = [];
+      placed.stack = [];
+      placed.phase = 'hero';
+      placed.active = 1;
+      return placed;
+    };
+
+    const near = setupWithMaelstrom(26, 20);
+    const nearMid = near.unitOrder.find((u) => u.endsWith('e699-49b7-d2b8-d5fc'))!;
+    expect(unitDistance(scenario, near.units['1:0']!, near.units[nearMid]!)).toBeLessThanOrEqual(
+      12,
+    );
+    expect(championAction(engine, near, heroOnly())).toEqual({ t: 'pass' });
+
+    const far = setupWithMaelstrom(38, 20);
+    const farMid = far.unitOrder.find((u) => u.endsWith('e699-49b7-d2b8-d5fc'))!;
+    expect(unitDistance(scenario, far.units['1:0']!, far.units[farMid]!)).toBeGreaterThan(12);
+    expect(championAction(engine, far, heroOnly())).toMatchObject({ t: 'ability', unit: '1:0' });
   });
 });
