@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5j Hero phase, commands and reactions
-
-- **Tier**: agy
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts`, `src/engine/commands.ts`, `src/engine/reactions.ts`, `src/engine/manifestations.ts`, `src/engine/anyPhase.ts`, `src/ai/search.ts`
-- **Done when**: behind the `heroPhase` switch, the NPC uses search plus forked samples to choose spell and prayer targets and order, manifestation summons, command-point spending (rally, all-out attack and defence, counter-charge, redeploy, power through) and how many CP to keep for the opponent's turn, and which reaction to take when one is offered. The value of a kept CP is a learnable prior fitted by `pnpm train`. One test per choice. Passes the gate as the next champion version.
-- **Notes**: Antigravity: keep to the Done-when; run the strength gate shards (`pnpm test:strength`) and report per-army results in the PR body; drop any behaviour that lowers the win rate (I127).
-
 ### M5k Deployment and the first-turn choice
 
 - **See also**: M5t records Horton's rule to play for underdog on objective-removal maps, unless turtling so far back that turn 1 scores nothing and the opponent can force a turn-2 double (`docs/research/seraphon-horton.md`, section 8). Decide it here, with the first-turn choice. Those battleplans are not in the game yet.
