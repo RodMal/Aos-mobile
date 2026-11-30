@@ -57,7 +57,17 @@ export function resolveMainChampion(
   }
 }
 
-export type Matchup = 'vsMain' | 'branchVsBaseline' | 'mainVsBaseline';
+export type Matchup =
+  'vsMain' | 'branchVsBaseline' | 'mainVsBaseline' | 'branchVsBaselineDeploy' | 'vsMainDeploy';
+
+/** Every matchup name in report order (quick-start and deploy). */
+export const ALL_MATCHUPS: readonly Matchup[] = [
+  'branchVsBaseline',
+  'branchVsBaselineDeploy',
+  'mainVsBaseline',
+  'vsMain',
+  'vsMainDeploy',
+];
 
 /** One finished game from the point of view of the first-named side (A). */
 export interface GameResult {
@@ -120,6 +130,12 @@ export function judge(input: {
   if (base.games !== expectedGames) {
     problems.push(`branch vs baseline: ${base.games} games played, expected ${expectedGames}`);
   }
+  const deployBase = of('branchVsBaselineDeploy');
+  if (deployBase.games !== expectedGames) {
+    problems.push(
+      `branch vs baseline (deploy): ${deployBase.games} games played, expected ${expectedGames}`,
+    );
+  }
   const recorded = ladder.find((e) => e.version === branchVersion);
   if (!recorded) {
     problems.push(`ladder.json has no entry for champion version ${branchVersion}`);
@@ -142,6 +158,23 @@ export function judge(input: {
     }
     if (!(main.meanVpMargin > 0)) {
       problems.push(`mean VP margin against main's champion is ${main.meanVpMargin.toFixed(2)}`);
+    }
+
+    const mainDeploy = of('vsMainDeploy');
+    if (mainDeploy.games !== expectedGames) {
+      problems.push(
+        `vs main (deploy): ${mainDeploy.games} games played, expected ${expectedGames}`,
+      );
+    }
+    if (mainDeploy.winRate < MIN_WIN_RATE_VS_MAIN) {
+      problems.push(
+        `new champion wins ${pct(mainDeploy.winRate)} against main's (deploy); ${pct(MIN_WIN_RATE_VS_MAIN)} needed`,
+      );
+    }
+    if (!(mainDeploy.meanVpMargin > 0)) {
+      problems.push(
+        `mean VP margin against main's champion (deploy) is ${mainDeploy.meanVpMargin.toFixed(2)}`,
+      );
     }
   }
   return { ok: problems.length === 0, problems };

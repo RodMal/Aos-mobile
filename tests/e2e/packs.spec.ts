@@ -35,9 +35,21 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.getByTestId('pick-mine').selectOption({ label: 'Testlings: Practice Formation' });
   await page.getByTestId('pick-theirs').selectOption({ label: 'Seraphon: Sunclaw Starhost' });
   await page.getByRole('radio', { name: 'Quick start' }).click();
+  await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
   await page.screenshot({ path: `test-results/packs-picker-${project}.png` });
   await page.getByTestId('start-new-game').click();
   await expect(page.getByTestId('board')).toBeVisible();
+  // Seraphon Sunclaw Starhost has Hunters of Huanchi (Hidden Hunters), so Quick start runs
+  // deployment; place all three Testlings units (Grand Testmaster and two Dummy Squads).
+  const confirm = page.getByTestId('place-confirm');
+  for (let i = 0; i < 3; i++) {
+    await expect(confirm).toBeVisible({ timeout: 20_000 });
+    if (await confirm.isDisabled()) {
+      await page.getByRole('button', { name: 'Auto' }).click();
+    }
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+  }
   // The Grand Testmaster and two Dummy Squads.
   await expect(page.locator('[data-unit-id^="0:"]')).toHaveCount(3);
   const record = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), GAME_KEY))!);

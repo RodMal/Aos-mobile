@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import type { ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
 import { checkList } from '../../rules/army/legality.js';
+import { effectiveDeployMode, listHasDeployReserve } from '../game/deployMode.js';
 import { useGame } from '../game/instance.js';
 import { randomSeed } from '../game/store.js';
 import { useUi } from '../game/uiStore.js';
@@ -67,13 +68,21 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   const problems = [mine, theirs].flatMap((l, k) =>
     checkList(l).problems.map((p) => `${k === 0 ? 'Your' : "The opponent's"} list: ${p.message}`),
   );
+  const reserveDeployRequired = useMemo(
+    () => listHasDeployReserve(mine) || listHasDeployReserve(theirs),
+    [mine, theirs],
+  );
+  const effectiveDeploy = effectiveDeployMode(deploy, [mine, theirs]);
 
   const start = () => {
     if (problems.length > 0) return;
     const ui = useUi.getState();
     const n = /^\d+$/.test(seed.trim()) ? Number(seed.trim()) : randomSeed();
     ui.reset();
-    newGame(n, side, { deploy, lists: side === 0 ? [mine, theirs] : [theirs, mine] });
+    newGame(n, side, {
+      deploy: effectiveDeploy,
+      lists: side === 0 ? [mine, theirs] : [theirs, mine],
+    });
     ui.moveCamera({ kind: 'fit' });
   };
 
@@ -131,6 +140,11 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
           Quick start
         </button>
       </div>
+      {!deploy && reserveDeployRequired && (
+        <p className="muted small" data-testid="quick-start-deploy-note">
+          Deployment will run because an army has reserve / deep-strike abilities.
+        </p>
+      )}
       <label className="field">
         <span className="muted small">Seed (optional)</span>
         <input

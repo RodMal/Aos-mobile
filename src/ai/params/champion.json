@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "weights": {
     "vpDiff": 1,
     "objectiveVpToCome": 0.8,
@@ -18,13 +18,17 @@
     "switchMargin": 0.5,
     "pileInMargin": 3,
     "cpValue": 0.3,
-    "engagedWeight": 0.3
+    "engagedWeight": 0.3,
+    "prioritySamples": 1,
+    "prioritySecondBias": 3,
+    "deployKeepBonus": 3
   },
   "features": {
     "targets": false,
     "fightOrder": false,
     "charges": true,
     "movement": true,
-    "heroPhase": true
+    "heroPhase": true,
+    "deployment": true
   }
 }

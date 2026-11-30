@@ -15,6 +15,8 @@ export interface MatchOptions {
   now?: () => number;
   /** Stop after this many actions (default 20 000); the result is then a draw with `truncated`. */
   maxSteps?: number;
+  /** Start with interactive alternating deployment (`engine.newGame(seed, { deploy: true })`). */
+  deploy?: boolean;
 }
 
 export interface SideStats {
@@ -50,11 +52,11 @@ export function playMatch(
   npcs: readonly [NpcSpec, NpcSpec],
   opts: MatchOptions = {},
 ): MatchResult {
-  const { now, maxSteps = 20_000 } = opts;
+  const { now, maxSteps = 20_000, deploy = false } = opts;
   const sides: [SideStats, SideStats] = [emptySide(), emptySide()];
   const lastTurn: [string, string] = ['', ''];
   // The NPCs answer every decision from the start, the pre-battle choices included (I119).
-  let state = engine.newGame(seed);
+  let state = deploy ? engine.newGame(seed, { deploy: true }) : engine.newGame(seed);
   let steps = 0;
   for (; steps < maxSteps; steps++) {
     const d = engine.decision(state);
