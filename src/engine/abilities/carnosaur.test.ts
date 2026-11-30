@@ -376,6 +376,19 @@ describe('Maim and Tear (5737-7bcf-e9d6-13f8)', () => {
     expect(offer(endOfTurn(at, {}))).toBeUndefined();
   });
 
+  it('drops an offer whose target was healed or left combat before the frame came up', () => {
+    const s = endOfTurn(at, { [ALARIELLE]: 6 });
+    expect(offer(s)).toBeDefined();
+    // An earlier end-of-turn ability (Endless Growth, Huntmaster's Strike) changed the target.
+    unit(s, ALARIELLE).damage = 0;
+    const d = engine.decision(s);
+    expect(d?.kind === 'reaction' && d.options.filter((o) => o.ability === 'maimAndTear')).toEqual(
+      [],
+    );
+    expect(() => engine.apply(s, use)).toThrow();
+    expect(() => engine.apply(s, { t: 'pass' })).not.toThrow();
+  });
+
   it('rolls one dice per damage point and deals 1 mortal damage for each 5+', () => {
     const s = endOfTurn(at, { [ALARIELLE]: 6 });
     expect(offer(s)).toBeDefined();

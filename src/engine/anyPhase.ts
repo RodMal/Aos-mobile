@@ -255,7 +255,8 @@ export function refreshOption(
   option: ReactionOption,
 ): ReactionOption | null {
   const unit = state.units[option.unit];
-  if (!unit || !option.ability || !isStartOfCombatKind(option.ability)) return option;
+  if (!unit || !option.ability) return option;
+  if (!isStartOfCombatKind(option.ability) && option.ability !== 'maimAndTear') return option;
   return current(scenario, state, option.ability, unit);
 }
 
