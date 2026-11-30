@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### P1 Private faction pack loader
-
-- **Tier**: opus
-- **Touches**: data, engine, ui/drawers, ui/npc, e2e, docs (and one hook point in `src/ai/index.ts`)
-- **Read**: `src/data/catalog.ts`, `src/data/lists.ts`, `src/engine/types.ts`, `src/engine/abilities/effects.ts`, `src/ui/game/session.ts`, `src/ui/lists/`
-- **Done when**: packs in a gitignored `private/packs/<id>/` are found with `import.meta.glob` (none: the build is unchanged); a pack provides faction data (zod-validated), ability modules, typed engine hooks with per-army state in `types.ts` (additive), built-in lists and NPC hooks; the pack faction shows beside the core ones and plays for the human or the NPC, mirrors included; game records carry the pack id and version; a committed fake pack proves loading, picker visibility, an ability, an extension hook and the absent case; `pnpm game-hashes` is IDENTICAL.
-- **Ruling**: owner, 2026-11-30: the new Seraphon battletome stays out of this public repo and its deploy; it lives in a private repo cloned into the gitignored folder. No new-book content in this repo.
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus
