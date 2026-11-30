@@ -323,7 +323,7 @@ describe('hero phase, commands and reactions planning (M5j)', () => {
       expect(a).toEqual(b);
       s = engine.apply(s, a).state;
     }
-  });
+  }, 30_000); // up to 200 champion decisions, twice each
 
   it('never reads state.rng and never mutates the state it is given', () => {
     const on = heroOnly({ priors: { heroSamples: 2, nodes: 6 } });

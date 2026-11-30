@@ -180,7 +180,7 @@ describe('with the fake pack', () => {
       .map((u) => Number(u.ext![FAKE_PACK_ID]!.tokens));
     expect(tokens.length).toBeGreaterThan(0);
     expect(Object.values(state.units).some((u) => u.owner === 0 && u.ext)).toBe(false);
-  });
+  }, 20_000); // a whole game with the champion; the sim suite (tests/sim) holds the speed budget
 
   it("the NPC plays the pack's army with its hook, including the mirror", () => {
     for (const lists of [
