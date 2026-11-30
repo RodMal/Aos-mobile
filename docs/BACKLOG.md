@@ -25,19 +25,21 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### M5j Hero phase, commands and reactions
 
-- **Tier**: sonnet+review
+- **Tier**: agy
 - **Touches**: ai
 - **Read**: `src/ai/baseline.ts`, `src/engine/commands.ts`, `src/engine/reactions.ts`, `src/engine/manifestations.ts`, `src/engine/anyPhase.ts`, `src/ai/search.ts`
 - **Done when**: behind the `heroPhase` switch, the NPC uses search plus forked samples to choose spell and prayer targets and order, manifestation summons, command-point spending (rally, all-out attack and defence, counter-charge, redeploy, power through) and how many CP to keep for the opponent's turn, and which reaction to take when one is offered. The value of a kept CP is a learnable prior fitted by `pnpm train`. One test per choice. Passes the gate as the next champion version.
+- **Notes**: Antigravity: keep to the Done-when; run the strength gate shards (`pnpm test:strength`) and report per-army results in the PR body; drop any behaviour that lowers the win rate (I127).
 
 ### M5k Deployment and the first-turn choice
 
 - **See also**: M5t records Horton's rule to play for underdog on objective-removal maps, unless turtling so far back that turn 1 scores nothing and the opponent can force a turn-2 double (`docs/research/seraphon-horton.md`, section 8). Decide it here, with the first-turn choice. Those battleplans are not in the game yet.
 
-- **Tier**: sonnet+review
+- **Tier**: agy
 - **Touches**: ai
 - **Read**: `src/engine/deployment.ts`, `src/ai/placement.ts`, `src/ai/reserve.ts`, `src/ai/evaluate.ts`
 - **Done when**: behind the `deployment` switch, each deploy placement is picked from candidate slots by score (with a turn-1 threat term); ambush or reserve is compared with an on-table slot; taking the first or second turn is decided by comparing one simulated turn each way. Tests: no unit lands inside enemy charge threat when a safe slot exists; the first-turn choice flips in a constructed state. Gated on `deploy: true` games as well; passes the gate as the next champion version. The first-turn / priority choice is made by search rather than the "go second when behind" rule (I120), gated like any other champion change, and the quick start must not skip the deployment phase when deep strike or Hidden Hunters are available.
+- **Notes**: Antigravity: keep to the Done-when; run the strength gate shards (`pnpm test:strength`) and report per-army results in the PR body; drop any behaviour that lowers the win rate (I127).
 
 ### M5l Learned search order and the opponent's reply
 
@@ -89,10 +91,11 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### M5w2 Maelstrom: no casting near own Maelstrom
 
-- **Tier**: sonnet+review
+- **Tier**: agy
 - **Touches**: ai
 - **Read**: `src/ai/baseline.ts` (`maelstromGoal`, `maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`, I130 in `docs/RULES-DECISIONS.md`
 - **Done when**: the NPC avoids casting spells within 12" of its own Maelstrom (Necrotic Vortex feeds it); summoning is enabled only if the measured own/enemy Morbid Detonation damage on the gate seeds clearly favours the enemy and the per-army win rate does not drop (I127); the skipped sim test is un-skipped and passes.
+- **Notes**: Antigravity: keep to the Done-when; run the strength gate shards (`pnpm test:strength`) and report per-army results in the PR body; drop any behaviour that lowers the win rate (I127).
 
 ## Waiting on the owner
 
