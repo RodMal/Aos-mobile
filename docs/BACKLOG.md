@@ -83,12 +83,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: the NPC uses Blood Frenzy (the `bloodFrenzy` reaction, M5u). It also covers M5t's deferred Carnosaur patterns: spend the maximum rage dice on a doomed hammer; Power Through to tag shooters; tempo counter-charges. The per-army win rate on the gate seeds does not drop.
 - **Notes**: behaviours that lose games are dropped, per owner ruling I127.
 
-### M5y Scar-Veteran Maim and Tear and the Scourge Oldblood abilities
-
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Done when**: Maim and Tear (`5737-7bcf-e9d6-13f8`) is implemented, and the Scourge Oldblood's Alpha Predator, Frenzied by Blood and Thunderous Roar are implemented. Abilities are hand-written and keyed by BSData id, one test each.
-
 ### M5z Remaining Seraphon game-plan patterns
 
 - **Tier**: opus
