@@ -121,7 +121,7 @@ export function settle(ctx: Ctx): void {
     }
     if (
       top.t === 'reaction' &&
-      top.trigger === 'start:combat' &&
+      (top.trigger === 'start:combat' || top.options.some((o) => o.ability === 'maimAndTear')) &&
       startOfCombatOptions(ctx.scenario, s, top).length === 0
     ) {
       // An earlier ability used in this window left nothing for this one to do.

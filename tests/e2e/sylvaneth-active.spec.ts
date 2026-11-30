@@ -114,11 +114,14 @@ test('Wyldwood Revenants is offered on a chanting roll of 1 and re-rolls it', as
   await reroll.click();
   await expect(page.getByTestId('reaction')).toBeHidden();
   // When the re-rolled chant is answered, the player is asked to use or bank it, as in play.
+  // The prompt can appear a moment after the reaction closes, so poll until no modal is left.
   const answered = page.getByTestId('prayer');
-  if (await answered.isVisible()) {
-    await answered.getByTestId('prayer-use').click();
-    await expect(answered).toBeHidden();
-  }
+  await expect
+    .poll(async () => {
+      if (await answered.isVisible()) await answered.getByTestId('prayer-use').click();
+      return page.locator('.modal-wrap').count();
+    })
+    .toBe(0);
   await page.getByRole('button', { name: 'Log' }).click();
   const log = (await page.getByTestId('log-list').textContent()) ?? '';
   expect(log).toMatch(/Wyldwood Revenants/);

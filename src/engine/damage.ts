@@ -15,11 +15,12 @@ import {
   COHERENCY_RANGE_IN,
   type Footprint,
 } from '../geom/index.js';
-import { effectiveWard, wardRollModifier } from './abilities/effects.js';
+import { abilitiesOf, addEffect, effectiveWard, wardRollModifier } from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
 import { rollWard } from './attack.js';
 import { rollD3, type Ctx } from './ctx.js';
 import { closestFeatureWithoutToken, giveOvergrownToken } from './overgrowth.js';
+import { FRENZIED_BY_BLOOD_ID, SLAIN_THIS_TURN_ID } from '../rules/factions/frenziedByBlood.js';
 import { applyStarspawned } from './starspawned.js';
 import { boardPolygon } from './movement.js';
 import {
@@ -85,9 +86,34 @@ export function allocateDamage(
   if (destroyed) {
     recordUnitDestroyedForTactics(ctx.scenario, ctx.s, unit);
   }
+  if (slain > 0 && !destroyed) noteSlain(ctx, unit);
   ctx.events.push({ t: 'damage', unit: unit.id, amount, slain, destroyed, source });
   if (destroyed) destroySummoned(ctx, unit);
   return { taken: amount, slain, destroyed };
+}
+
+/**
+ * Frenzied by Blood reads "enemy units that had any models slain in the same turn": noted as an
+ * effect on the unit, only when an enemy unit has the ability (so other games are untouched).
+ */
+function noteSlain(ctx: Ctx, unit: UnitState): void {
+  const watched = unitsOf(ctx.s, opponent(unit.owner)).some((u) =>
+    abilitiesOf(ctx.scenario, u).some((a) => a.id === FRENZIED_BY_BLOOD_ID),
+  );
+  if (
+    !watched ||
+    (ctx.s.effects ?? []).some((e) => e.id === SLAIN_THIS_TURN_ID && e.targetUnit === unit.id)
+  ) {
+    return;
+  }
+  addEffect(ctx.s, {
+    id: SLAIN_THIS_TURN_ID,
+    name: 'Models slain',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
 }
 
 /**
