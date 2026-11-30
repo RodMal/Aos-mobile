@@ -19,24 +19,30 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: every switch off (M5e is in code but off)', () => {
+  it('loads the champion: v1, the movement planner and the charges search on (M5i)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(0);
-    expect(Object.values(c.features).some(Boolean)).toBe(false);
+    expect(c.version).toBe(1);
+    expect(c.features).toEqual({
+      targets: false,
+      fightOrder: false,
+      charges: true,
+      movement: true,
+    });
   });
 });
 
 describe('chooseNpcAction with a version-0 config', () => {
+  const switchedOff = { ...loadChampion(), version: 0, features: {} };
   it.each([
     ['the test config', 1, ok],
     ['the test config', 2, ok],
     ['the test config', 3, ok],
-    ['the shipped champion', 1, undefined],
-    ['the shipped champion', 2, undefined],
+    ['the champion with every switch off', 1, switchedOff],
+    ['the champion with every switch off', 2, switchedOff],
   ])('gives the baseline action with %s on every step of seed %i', (_n, seed, config) => {
     let state = startGame(engine, seed);
     for (let i = 0; i < 150 && engine.decision(state); i++) {
-      const action = chooseNpcAction(engine, state, config ?? loadChampion());
+      const action = chooseNpcAction(engine, state, config);
       expect(action).toEqual(chooseAction(engine, state));
       state = engine.apply(state, action).state;
     }

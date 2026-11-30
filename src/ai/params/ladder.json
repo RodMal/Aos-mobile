@@ -8,6 +8,15 @@
       "losses": 198,
       "winRate": 0.495,
       "meanVpMargin": 0
+    },
+    {
+      "version": 1,
+      "games": 400,
+      "wins": 230,
+      "draws": 2,
+      "losses": 168,
+      "winRate": 0.575,
+      "meanVpMargin": 2.7575
     }
   ]
 }
