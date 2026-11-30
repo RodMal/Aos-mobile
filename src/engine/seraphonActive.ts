@@ -10,6 +10,9 @@ import { isWizard } from '../rules/factions/kroak.js';
 import { abilitiesOf, addEffect } from './abilities/effects.js';
 import {
   ARK_OF_SOTEK_ID,
+  BLOOD_FRENZY_ID,
+  MAIM_AND_TEAR_ID,
+  THUNDEROUS_ROAR_ID,
   ARMOUR_CRUNCHER_ID,
   CELESTIAL_CONDUIT_ID,
   COATL_FAMILIAR_ID,
@@ -197,6 +200,108 @@ export function arkTargets(scenario: Scenario, state: GameState, unit: UnitState
   if (!has(scenario, unit, ARK_OF_SOTEK_ID) || usedThisTurn(state, unit, ARK_OF_SOTEK_ID))
     return [];
   return enemiesWithin(scenario, state, unit, ARK_RANGE).map((e) => e.id);
+}
+
+/**
+ * Blood Frenzy: "Once Per Turn (Army), Any Combat Phase", a start-of-combat ability (Core 13.1):
+ * usable when the unit is in combat with a damaged enemy Monster (I128).
+ */
+export function bloodFrenzyUsable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (state.phase !== 'combat' || !usable(scenario, unit)) return false;
+  if (!has(scenario, unit, BLOOD_FRENZY_ID) || usedThisTurn(state, unit, BLOOD_FRENZY_ID)) {
+    return false;
+  }
+  return enemiesInCombat(scenario, state, unit).some(
+    (e) => e.damage > 0 && hasKeyword(scenario, e, 'MONSTER'),
+  );
+}
+
+/**
+ * Thunderous Roar: "Once Per Turn (Army), Any Combat Phase", a RAMPAGE start-of-combat ability
+ * like Blood Frenzy (I129): the enemy units in combat with the unit.
+ */
+export function thunderousRoarTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId[] {
+  if (state.phase !== 'combat' || !usable(scenario, unit)) return [];
+  if (!has(scenario, unit, THUNDEROUS_ROAR_ID) || usedThisTurn(state, unit, THUNDEROUS_ROAR_ID)) {
+    return [];
+  }
+  return enemiesInCombat(scenario, state, unit).map((e) => e.id);
+}
+
+/** Thunderous Roar: a dice; on a 3+ the target cannot use commands for the rest of the turn. */
+export function thunderousRoar(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmy(ctx, unit, THUNDEROUS_ROAR_ID);
+  const die = rollD6(ctx);
+  roll(ctx, unit, 'Thunderous Roar', [die]);
+  if (die < 3) {
+    ctx.events.push({ t: 'note', text: `${unit.name}: Thunderous Roar fails (${die}).` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: THUNDEROUS_ROAR_ID,
+    name: 'Thunderous Roar',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `${target.name} cannot use commands for the rest of the turn.`,
+  });
+}
+
+/**
+ * Maim and Tear: "Once Per Turn (Army), End of Any Turn": the enemy Heroes in combat with the
+ * unit that have any damage points (a roll of no dice does nothing; I129).
+ */
+export function maimAndTearTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId[] {
+  if (!usable(scenario, unit) || !has(scenario, unit, MAIM_AND_TEAR_ID)) return [];
+  if (usedThisTurn(state, unit, MAIM_AND_TEAR_ID)) return [];
+  return enemiesInCombat(scenario, state, unit)
+    .filter((e) => e.damage > 0 && hasKeyword(scenario, e, 'HERO'))
+    .map((e) => e.id);
+}
+
+/** Maim and Tear: a dice for each damage point the target has; each 5+ is 1 mortal damage. */
+export function maimAndTear(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmy(ctx, unit, MAIM_AND_TEAR_ID);
+  const dice = d6s(ctx, target.damage);
+  roll(ctx, unit, 'Maim and Tear', dice);
+  const hits = dice.filter((d) => d >= 5).length;
+  if (hits === 0) {
+    ctx.events.push({ t: 'note', text: `${unit.name}: Maim and Tear does nothing.` });
+    return;
+  }
+  inflictMortalDamage(ctx, target, hits, 'Maim and Tear');
+}
+
+/** Blood Frenzy: a dice; on a 3+ the unit has Strike-first for the rest of the turn. */
+export function bloodFrenzy(ctx: Ctx, unit: UnitState): void {
+  markArmy(ctx, unit, BLOOD_FRENZY_ID);
+  const die = rollD6(ctx);
+  roll(ctx, unit, 'Blood Frenzy', [die]);
+  if (die < 3) {
+    ctx.events.push({ t: 'note', text: `${unit.name}: Blood Frenzy fails (${die}).` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: BLOOD_FRENZY_ID,
+    name: 'Blood Frenzy',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({ t: 'note', text: `${unit.name} has Strike-first for the rest of the turn.` });
 }
 
 /**

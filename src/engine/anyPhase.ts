@@ -9,7 +9,14 @@
  *
  * Each is answered with one `ability` action; readings in docs/RULES-DECISIONS.md I104 and I106.
  */
-import { ARK_OF_SOTEK_ID, ARMOUR_CRUNCHER_ID, VENOMITE_SWARM_ID } from './abilities/seraphon.js';
+import {
+  ARK_OF_SOTEK_ID,
+  ARMOUR_CRUNCHER_ID,
+  BLOOD_FRENZY_ID,
+  MAIM_AND_TEAR_ID,
+  THUNDEROUS_ROAR_ID,
+  VENOMITE_SWARM_ID,
+} from './abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
   LIFEBLOOM_ID,
@@ -28,6 +35,12 @@ import {
   ARMOUR_CRUNCHER_ROLL_ID,
   arkOfSotek,
   armourCruncher,
+  bloodFrenzy,
+  bloodFrenzyUsable,
+  maimAndTear,
+  maimAndTearTargets,
+  thunderousRoar,
+  thunderousRoarTargets,
   cruncherAvailable,
   arkTargets,
   venomiteSwarm,
@@ -65,6 +78,9 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [GROUNDSHAKER_ID]: 'groundshaker',
   [VENOMITE_SWARM_ID]: 'venomiteSwarm',
   [ARK_OF_SOTEK_ID]: 'arkOfSotek',
+  [BLOOD_FRENZY_ID]: 'bloodFrenzy',
+  [THUNDEROUS_ROAR_ID]: 'thunderousRoar',
+  [MAIM_AND_TEAR_ID]: 'maimAndTear',
   [ARMOUR_CRUNCHER_ID]: 'armourCruncher',
   [ARMOUR_CRUNCHER_ROLL_ID]: 'armourCruncherRoll',
   [VENGEFUL_FOREST_SPIRITS_ID]: 'vengefulForestSpirits',
@@ -105,6 +121,16 @@ function current(
         ? { ...base, targets, maxTargets: Math.min(ARK_MAX_TARGETS, targets.length) }
         : null;
     }
+    case 'bloodFrenzy':
+      return bloodFrenzyUsable(scenario, state, unit) ? base : null;
+    case 'thunderousRoar': {
+      const targets = thunderousRoarTargets(scenario, state, unit);
+      return targets.length > 0 ? { ...base, targets } : null;
+    }
+    case 'maimAndTear': {
+      const targets = maimAndTearTargets(scenario, state, unit);
+      return targets.length > 0 ? { ...base, targets } : null;
+    }
     case 'armourCruncher':
     case 'armourCruncherRoll': {
       if (kind === 'armourCruncher' && (state.players[unit.owner].rageDice ?? 0) < 1) return null;
@@ -139,6 +165,8 @@ export const isStartOfCombatKind = (kind: Kind | undefined): boolean =>
   kind === 'venomiteSwarm' ||
   kind === 'arkOfSotek' ||
   kind === 'armourCruncher' ||
+  kind === 'bloodFrenzy' ||
+  kind === 'thunderousRoar' ||
   kind === 'armourCruncherRoll' ||
   kind === 'vengefulForestSpirits';
 
@@ -158,6 +186,8 @@ export function startOfCombatAbilities(
     'arkOfSotek',
     'armourCruncher',
     'armourCruncherRoll',
+    'bloodFrenzy',
+    'thunderousRoar',
     'vengefulForestSpirits',
   ];
   return unitsOf(state, player).flatMap((u) =>
@@ -191,6 +221,18 @@ export function endOfPhaseAbilities(
   );
 }
 
+/** "End of Any Turn" abilities of `player` that need a pick (Maim and Tear; I129). */
+export function endOfTurnAbilities(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  return unitsOf(state, player).flatMap((u) => {
+    const o = current(scenario, state, 'maimAndTear', u);
+    return o ? [o] : [];
+  });
+}
+
 /**
  * "Any Movement Phase" abilities of the player who is not active (Scything Blade), offered once
  * after the active player has finished the phase, as Redeploy is (M4o).
@@ -213,7 +255,8 @@ export function refreshOption(
   option: ReactionOption,
 ): ReactionOption | null {
   const unit = state.units[option.unit];
-  if (!unit || !option.ability || !isStartOfCombatKind(option.ability)) return option;
+  if (!unit || !option.ability) return option;
+  if (!isStartOfCombatKind(option.ability) && option.ability !== 'maimAndTear') return option;
   return current(scenario, state, option.ability, unit);
 }
 
@@ -266,6 +309,15 @@ export function useReactionAbility(
       break;
     case 'venomiteSwarm':
       venomiteSwarm(ctx, unit, one());
+      break;
+    case 'bloodFrenzy':
+      bloodFrenzy(ctx, unit);
+      break;
+    case 'thunderousRoar':
+      thunderousRoar(ctx, unit, one());
+      break;
+    case 'maimAndTear':
+      maimAndTear(ctx, unit, one());
       break;
     case 'vengefulForestSpirits':
       vengefulForestSpirits(

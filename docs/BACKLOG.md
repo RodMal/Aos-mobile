@@ -14,23 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5w Maelstrom movement
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts` (`maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`
-- **Done when**: before it detonates, the baseline moves the Malevolent Maelstrom (`1f2c-ca29-2c5b-24ba`) to a spot where enemy points within 9" exceed friendly points within 9", or holds it still if no such spot exists; the summon gate `MAELSTROM_SUMMON_ENABLED` is turned back on; over 20 seeds the sim test `enemy > 0 && own < enemy` passes un-skipped (`describe.skip` removed in `tests/sim/maelstrom.test.ts`).
-- **Ruling**: owner, 2026-11-29: M5s shipped with the NPC never summoning the Maelstrom. Current figures with the gate on and movement unchanged: own 33, enemy 6 (Morbid Detonation damage over 20 seeds).
-
-### M5u Seraphon abilities the top-player plan needs
-
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Read**: `docs/research/seraphon-horton.md` (section 7), `src/engine/abilities/seraphon.ts`, `src/engine/abilities/sylvaneth.ts` (Battle Damaged, for the pattern), `src/engine/combat.ts`, `docs/RULES-DECISIONS.md`
-- **Done when**: the four abilities of the Saurus Oldblood on Carnosaur (`21e1-6ffe-85a6-7d9a`) are implemented by hand and tested, one test each, keyed by id: Terror `dd13-612-4a3e-ee6`, Battle Damaged `f265-5dc2-cdbe-1c`, Spearhead of the Charge `8045-180d-4bf9-e99e` and Blood Frenzy `c752-b71f-2543-e942`. Apply the same abilities to the Scourge variant if its text matches (record any difference in `docs/RULES-DECISIONS.md`). Then M5t's two deferred patterns (counter-charge with a Carnosaur plus Armour Cruncher; Power Through, heal and Rally) can be written. A list with a Carnosaur is added only if the owner asks.
-- **Also**: if M5v ships, add the Warspawned's Spawn of Sotek (`c8c3-e113-42a6-b0c0`) and Heavy-scaled Skin (`3a7d-42b7-dc14-444c`), and apply the Moonstone Hammer split that `ArmyListUnit.weapons` records but the engine ignores.
-- **Note**: found by checking the LVO 2026 semifinal analysis against our data. The Carnosaur has no behaviour in the engine today, so a Carnosaur in play would use its profile and nothing else.
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus
@@ -84,6 +67,33 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Touches**: docs
 - **Read**: `docs/HANDOVER.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`
 - **Done when**: HANDOVER and ARCHITECTURE cover the AI code map (`index`, `evaluate`, `search`, `budget`, `selfplay`, `train`, `params`); that the NPC never reads `state.rng`; how a champion ships (train, then gate, then version bump); the device memory and its reset; the test-only `npc=baseline` switch on the `?e2e` page; the ladder of champion results. The ROADMAP M5 row is marked done.
+
+### M5x NPC uses Seraphon reactions and Carnosaur abilities
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Done when**: the NPC uses Blood Frenzy (the `bloodFrenzy` reaction, M5u). It also covers M5t's deferred Carnosaur patterns: spend the maximum rage dice on a doomed hammer; Power Through to tag shooters; tempo counter-charges. The per-army win rate on the gate seeds does not drop.
+- **Notes**: behaviours that lose games are dropped, per owner ruling I127.
+
+### M5z Remaining Seraphon game-plan patterns
+
+- **Tier**: opus
+- **Touches**: ai
+- **Done when**: the NPC follows the remaining Seraphon game-plan patterns: Realmshaper Engine and Purple Sun placement, Burning for Vengeance heroes, and sacrificial pins. Sources are `docs/research/seraphon-horton.md` and the M5t notes in I127 (`docs/RULES-DECISIONS.md`). Per I127, anything that loses games is dropped.
+
+### D1 BSData data sync
+
+- **Tier**: sonnet
+- **Touches**: data
+- **Done when**: Aos-mobile's `data/` is brought up to the latest BSData via BSData-parser (`pnpm data:sync`, then the extract step in `data/SOURCE.md`). `data/SOURCE.md` records the BSData commit and its date. The built-in lists are re-checked and still legal.
+- **Notes**: OTTD was in August and points changes were published in September (owner, 2026-11-29). The current pin `28ca9405` has been in use since at least 2026-10-23, but whether it includes the September points is unconfirmed.
+
+### M5w2 Maelstrom: no casting near own Maelstrom
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Read**: `src/ai/baseline.ts` (`maelstromGoal`, `maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`, I130 in `docs/RULES-DECISIONS.md`
+- **Done when**: the NPC avoids casting spells within 12" of its own Maelstrom (Necrotic Vortex feeds it); summoning is enabled only if the measured own/enemy Morbid Detonation damage on the gate seeds clearly favours the enemy and the per-army win rate does not drop (I127); the skipped sim test is un-skipped and passes.
 
 ## Waiting on the owner
 

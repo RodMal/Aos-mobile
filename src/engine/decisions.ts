@@ -120,7 +120,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           kind: 'reaction',
           player: top.player,
           options:
-            top.trigger === 'start:combat'
+            top.trigger === 'start:combat' || top.options.some((o) => o.ability === 'maimAndTear')
               ? startOfCombatOptions(scenario, state, top)
               : top.options,
           trigger: top.trigger,

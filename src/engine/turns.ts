@@ -7,7 +7,7 @@ import { d6, illegal, type Ctx } from './ctx.js';
 import { attackerOf, opponent, unitsOf } from './query.js';
 import { canFuryOfTheForest } from './eligibility.js';
 import { canHuntmaster } from './relocate.js';
-import { startOfCombatAbilities } from './anyPhase.js';
+import { endOfTurnAbilities, startOfCombatAbilities } from './anyPhase.js';
 import {
   evaluateEndOfTurnTactics,
   initBattleTactics,
@@ -419,6 +419,10 @@ function beginTurnEnd(ctx: Ctx): void {
   s.stack.push({ t: 'turnEnd' });
   // The stack resolves from the top, so the other player's frames go on first.
   for (const player of [opponent(s.active), s.active]) {
+    // Maim and Tear (I129) resolves last of the player's set, once the others have moved units.
+    const maim = endOfTurnAbilities(scenario, s, player);
+    if (maim.length > 0)
+      s.stack.push({ t: 'reaction', player, options: maim, trigger: 'end:turn' });
     if (vengeanceCandidates(scenario, s, player).length > 0) {
       s.stack.push({ t: 'vengeance', player, stage: 'pick', queue: [] });
     }

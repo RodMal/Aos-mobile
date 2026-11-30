@@ -7,11 +7,15 @@
 import type { Weapon } from '../../data/profile.js';
 import { contestedObjective } from '../../rules/core/objectives.js';
 import { CELESTIAL_CONDUIT_ID } from '../../rules/factions/conduit.js';
+import { FRENZIED_BY_BLOOD_ID, SLAIN_THIS_TURN_ID } from '../../rules/factions/frenziedByBlood.js';
+import { THUNDEROUS_ROAR_ID } from '../../rules/factions/thunderousRoar.js';
+import { TERROR_OLDBLOOD_ID, TERROR_SCAR_VETERAN_ID } from '../../rules/factions/terror.js';
 import {
   aliveCount,
   aliveIndices,
   COMBAT_RANGE,
   hasKeyword,
+  inCombat,
   profileOf,
   unitWhollyWithin,
   unitsOf,
@@ -25,6 +29,7 @@ import {
   fierceGuardiansModifiers,
 } from '../factionTerrainActive.js';
 import { STARSPAWNED_ID } from '../starspawned.js';
+import { battleDamaged } from './sylvaneth.js';
 import type { AbilityDefinition } from './types.js';
 
 export const BRUTAL_BLOWS_ID = '786b-b219-e23-42f8';
@@ -33,6 +38,24 @@ export const BEASTMASTER_ID = '5e50-d938-39d2-19a6';
 export const SELFLESS_PROTECTORS_ID = 'e49d-3d7e-2eee-a5e0';
 export const REVIVIFYING_ENERGIES_ID = '15e-ebba-9386-bd1a';
 export const ORDERED_COHORTS_ID = '4181-bbd5-a4d8-1f59';
+
+// M5u: the Carnosaur heroes (the Scourge Oldblood has Battle Damaged only) and the Warspawned.
+export { TERROR_OLDBLOOD_ID, TERROR_SCAR_VETERAN_ID };
+export const BATTLE_DAMAGED_OLDBLOOD_ID = 'f265-5dc2-cdbe-1c';
+export const BATTLE_DAMAGED_SCAR_VETERAN_ID = '54d8-ccde-c517-d7d3';
+export const BATTLE_DAMAGED_SCOURGE_ID = '5366-1a5f-db65-4cca';
+export const SPEARHEAD_OF_THE_CHARGE_ID = '8045-180d-4bf9-e99e';
+export const BLOOD_FRENZY_ID = 'c752-b71f-2543-e942';
+export const SPAWN_OF_SOTEK_ID = 'c8c3-e113-42a6-b0c0';
+export const HEAVY_SCALED_SKIN_ID = '3a7d-42b7-dc14-444c';
+const CARNOSAUR_JAWS = "Carnosaur's Massive Jaws";
+export const SPEARHEAD_RANGE = 18;
+
+// M5y: the Scar-Veteran's Maim and Tear and the Scourge Oldblood's own abilities.
+export const MAIM_AND_TEAR_ID = '5737-7bcf-e9d6-13f8';
+export const ALPHA_PREDATOR_ID = 'ec96-1ed3-0e01-13c3';
+export { THUNDEROUS_ROAR_ID, FRENZIED_BY_BLOOD_ID, SLAIN_THIS_TURN_ID };
+export const FRENZIED_RANGE = 6;
 
 // M4h: activated abilities.
 export const VENOMITE_SWARM_ID = 'cf2e-d237-9320-1105';
@@ -139,6 +162,80 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
       return every ? [{ stat: 'save', value: 1, source: 'Ordered Cohorts' }] : [];
     },
   },
+  // M5u. Terror is read by objective control (`rules/factions/terror.ts`).
+  { id: TERROR_OLDBLOOD_ID, name: 'Terror', kind: 'passive', bsdata: true },
+  { id: TERROR_SCAR_VETERAN_ID, name: 'Terror', kind: 'passive', bsdata: true },
+  battleDamaged(BATTLE_DAMAGED_OLDBLOOD_ID, CARNOSAUR_JAWS, 2),
+  battleDamaged(BATTLE_DAMAGED_SCAR_VETERAN_ID, CARNOSAUR_JAWS, 2),
+  battleDamaged(BATTLE_DAMAGED_SCOURGE_ID, CARNOSAUR_JAWS, 2),
+  {
+    id: SPEARHEAD_OF_THE_CHARGE_ID,
+    name: 'Spearhead of the Charge',
+    kind: 'passive',
+    bsdata: true,
+    // "If this unit charged this turn, add 1 to charge rolls for friendly Saurus units while they
+    // are wholly within 18" of this unit for the rest of the turn."
+    auraGrants: (source, unit, scenario) =>
+      source.charged &&
+      isFriend(scenario, source, unit) &&
+      hasKeyword(scenario, unit, 'SAURUS') &&
+      (unit.id === source.id || unitWhollyWithin(scenario, source, unit, SPEARHEAD_RANGE))
+        ? { chargeRollModifier: 1 }
+        : {},
+  },
+  {
+    id: SPAWN_OF_SOTEK_ID,
+    name: 'Spawn of Sotek',
+    kind: 'passive',
+    bsdata: true,
+    // "Add 1 to the Damage characteristic of this unit's melee weapons while this unit is wholly
+    // within 12" of any friendly Skink Infantry or Skink Cavalry units in combat."
+    offenceModifiers: (self, sit, scenario, state) =>
+      sit.mode === 'fight' &&
+      unitsOf(state, self.owner).some(
+        (o) =>
+          o.id !== self.id &&
+          hasKeyword(scenario, o, 'SKINK') &&
+          (hasKeyword(scenario, o, 'INFANTRY') || hasKeyword(scenario, o, 'CAVALRY')) &&
+          unitWhollyWithin(scenario, o, self, 12) &&
+          inCombat(scenario, state, o),
+      )
+        ? [{ stat: 'damage', value: 1, source: 'Spawn of Sotek' }]
+        : [],
+  },
+  // Alpha Predator: rage tokens (Primal Rage) are not modelled, so it has nothing to keep (I129).
+  { id: ALPHA_PREDATOR_ID, name: 'Alpha Predator', kind: 'passive', bsdata: true },
+  {
+    id: FRENZIED_BY_BLOOD_ID,
+    name: 'Frenzied by Blood',
+    kind: 'passive',
+    bsdata: true,
+    // "Add 1 to the Damage characteristic of this unit's Companion weapons while it is within 6"
+    // of any damaged enemy units or ... enemy units that had any models slain in the same turn."
+    offenceModifiers: (self, sit, scenario, state) =>
+      sit.weapon.abilities.some((a) => a.t === 'companion') &&
+      unitsOf(state, self.owner === 0 ? 1 : 0).some(
+        (e) =>
+          e.status === 'battlefield' &&
+          (e.damage > 0 ||
+            (state.effects ?? []).some(
+              (x) => x.id === SLAIN_THIS_TURN_ID && x.targetUnit === e.id,
+            )) &&
+          unitsWithin(scenario, self, e, FRENZIED_RANGE),
+      )
+        ? [{ stat: 'damage', value: 1, source: 'Frenzied by Blood', appliesToCompanion: true }]
+        : [],
+  },
+  {
+    id: HEAVY_SCALED_SKIN_ID,
+    name: 'Heavy-scaled Skin',
+    kind: 'passive',
+    bsdata: true,
+    // "Subtract 1 from the Rend characteristic of ranged weapons used for shooting attacks that
+    // target this unit."
+    defenceModifiers: (_self, sit) =>
+      sit.mode === 'shoot' ? [{ stat: 'rend', value: -1, source: 'Heavy-scaled Skin' }] : [],
+  },
 ];
 
 /**
@@ -168,6 +265,17 @@ export const SERAPHON_ACTIVATED: AbilityDefinition[] = [
         ? [{ stat: 'save', value: -1, source: 'Armour Cruncher' }]
         : [],
   },
+  {
+    id: BLOOD_FRENZY_ID,
+    name: 'Blood Frenzy',
+    kind: 'activated',
+    bsdata: true,
+    // Strike-first for the rest of the turn, after a 3+ (`seraphonActive.ts`).
+    effectGrants: () => ({ keywords: ['STRIKE-FIRST'] }),
+  },
+  { id: MAIM_AND_TEAR_ID, name: 'Maim and Tear', kind: 'activated', bsdata: true },
+  // The effect that stops commands is read by `silencedByRoar` (rules/factions/thunderousRoar.ts).
+  { id: THUNDEROUS_ROAR_ID, name: 'Thunderous Roar', kind: 'activated', bsdata: true },
   {
     id: STAR_VENOM_ID,
     name: 'Star-venom',

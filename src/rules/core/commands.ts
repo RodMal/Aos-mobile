@@ -7,6 +7,7 @@
  * Ported from aos-webapp `rules/commands.ts`. Only the four commands of milestone M2 are
  * playable; the rest are listed so the UI can name them, with `implemented: false`.
  */
+import { silencedByRoar } from '../factions/thunderousRoar.js';
 import type { CommandId, GameState, Phase, PlayerId, UnitState } from '../../engine/types.js';
 
 export type CommandTurn = 'your' | 'enemy' | 'any';
@@ -184,6 +185,7 @@ export function commandBlocker(
   ) {
     return `${unit.name} cannot use commands.`;
   }
+  if (silencedByRoar(state, unit)) return `${unit.name} cannot use commands (Thunderous Roar).`;
   if (state.players[player].cp < def.cost + extraCost) {
     return `${def.name} costs ${def.cost + extraCost} CP${extraCost ? ' (Creeping Dread)' : ''}.`;
   }
