@@ -17,7 +17,7 @@ import {
   type StepResult,
   type UnitId,
 } from '../index.js';
-import { inCombat, profileOf } from '../query.js';
+import { inCombat, isDamaged, profileOf } from '../query.js';
 import {
   applyUntil,
   editable,
@@ -58,6 +58,7 @@ const CARNOSAURS: ArmyList = {
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Skinks', regiment: 1 },
     { name: 'Kroxigor Warspawned', regiment: 1 },
+    { name: 'Saurus Oldblood on Carnosaur', regiment: 1 },
   ],
   placeholder: true,
 };
@@ -73,6 +74,7 @@ const SCOURGE = '1:2';
 const WARRIORS = '1:3';
 const SKINKS = '1:4';
 const WARSPAWNED = '1:5';
+const OLDBLOOD_2 = '1:6';
 
 type At = Record<string, [number, number]>;
 
@@ -114,6 +116,24 @@ describe('Terror (dd13-612-4a3e-ee6, ccf7-b352-8efd-7502)', () => {
     });
   }
 
+  it('applies once however many Terror units are in combat with the unit (Rule of One, I128)', () => {
+    const base = dryadScore(arena({ [DRYADS]: [obj.x, obj.y] }));
+    const two = arena({
+      [DRYADS]: [obj.x, obj.y],
+      [OLDBLOOD]: [obj.x, obj.y + 6],
+      [SCAR_VETERAN]: [obj.x + 6, obj.y],
+    });
+    expect(inCombat(scenario, two, unit(two, DRYADS))).toBe(true);
+    expect(dryadScore(two)).toBe(base - 2);
+    const three = arena({
+      [DRYADS]: [obj.x, obj.y],
+      [OLDBLOOD]: [obj.x, obj.y + 6],
+      [SCAR_VETERAN]: [obj.x + 6, obj.y],
+      [OLDBLOOD_2]: [obj.x - 6, obj.y],
+    });
+    expect(dryadScore(three)).toBe(base - 2);
+  });
+
   it('does not take a score below 0 and does not touch its own army', () => {
     const s = arena({ [DRYADS]: [obj.x, obj.y], [OLDBLOOD]: [obj.x, obj.y + 6] });
     unit(s, DRYADS).models.forEach((m, i) => (m.alive = i === 0));
@@ -154,6 +174,36 @@ describe('Battle Damaged (Carnosaur)', () => {
   }
 });
 
+describe('Damaged (I128)', () => {
+  it('counts any damage points or any missing model, and not a unit healed to full', () => {
+    const s = arena({ [WARRIORS]: [30, 22], [OLDBLOOD]: [30, 40] });
+    const u = unit(s, WARRIORS);
+    expect(u.models.length).toBeGreaterThan(1);
+    expect(isDamaged(u)).toBe(false);
+    u.models[1]!.alive = false;
+    expect(u.damage).toBe(0);
+    expect(isDamaged(u)).toBe(true);
+    u.models[1]!.alive = true;
+    expect(isDamaged(u)).toBe(false);
+    u.damage = 1;
+    expect(isDamaged(u)).toBe(true);
+    u.damage = 0;
+    expect(isDamaged(u)).toBe(false);
+  });
+
+  it('a Carnosaur on 9 damage is damaged but not Battle Damaged; on 10 it is both', () => {
+    const s = arena({ [OLDBLOOD]: [30, 22] });
+    const u = unit(s, OLDBLOOD);
+    const jaws = profileOf(scenario, u).weapons.find((x) => x.name === "Carnosaur's Massive Jaws")!;
+    u.damage = 9;
+    expect(isDamaged(u)).toBe(true);
+    expect(usedWeapon(scenario, s, u, jaws).attacks).toEqual(jaws.attacks);
+    u.damage = 10;
+    expect(isDamaged(u)).toBe(true);
+    expect(usedWeapon(scenario, s, u, jaws).attacks).toEqual({ n: 0, sides: 0, plus: 2 });
+  });
+});
+
 describe('Spearhead of the Charge (8045-180d-4bf9-e99e)', () => {
   const rollMod = (s: GameState, id: UnitId): number =>
     unitGrants(scenario, s, unit(s, id)).chargeRollModifier;
@@ -169,6 +219,23 @@ describe('Spearhead of the Charge (8045-180d-4bf9-e99e)', () => {
     // Not wholly within 18".
     placeUnit(scenario, s, WARRIORS, 30, 22 + 19);
     expect(rollMod(s, WARRIORS)).toBe(0);
+  });
+
+  it('does not stack from several Oldbloods (Rule of One, I128)', () => {
+    const s = arena({
+      [OLDBLOOD]: [30, 22],
+      [OLDBLOOD_2]: [20, 22],
+      [WARRIORS]: [25, 30],
+    });
+    unit(s, OLDBLOOD).charged = true;
+    unit(s, OLDBLOOD_2).charged = true;
+    expect(rollMod(s, WARRIORS)).toBe(1);
+    // Each Oldblood is itself a Saurus unit that has one +1 only.
+    expect(rollMod(s, OLDBLOOD)).toBe(1);
+    expect(rollMod(s, OLDBLOOD_2)).toBe(1);
+    // One that has not charged does not count; the other still gives +1.
+    unit(s, OLDBLOOD).charged = false;
+    expect(rollMod(s, WARRIORS)).toBe(1);
   });
 
   it('does not help enemy units', () => {

@@ -83,10 +83,16 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### D1 BSData data sync
 
-- **Tier**: sonnet
-- **Touches**: data
-- **Done when**: Aos-mobile's `data/` is brought up to the latest BSData via BSData-parser (`pnpm data:sync`, then the extract step in `data/SOURCE.md`). `data/SOURCE.md` records the BSData commit and its date. The built-in lists are re-checked and still legal.
-- **Notes**: OTTD was in August and points changes were published in September (owner, 2026-11-29). The current pin `28ca9405` has been in use since at least 2026-10-23, but whether it includes the September points is unconfirmed.
+- **Blocked until the new Seraphon battletome's data lands in BSData**
+- **Tier**: opus
+- **Touches**: data, rules, engine, ai
+- **Done when**:
+  - `data/` is re-extracted at the new BSData commit, and the commit and its date are recorded in `data/SOURCE.md`;
+  - every hand-written Seraphon ability (keyed by BSData id) is re-checked against the new text, with changed or removed ids fixed and tested;
+  - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
+  - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
+  - `RULES_VERSION` is bumped.
+- **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
 ### M5w2 Maelstrom: no casting near own Maelstrom
 

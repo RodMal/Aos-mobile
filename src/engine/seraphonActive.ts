@@ -35,6 +35,7 @@ import {
   unitWhollyWithin,
   unitsOf,
   unitsWithin,
+  isDamaged,
 } from './query.js';
 import type {
   Action,
@@ -212,7 +213,7 @@ export function bloodFrenzyUsable(scenario: Scenario, state: GameState, unit: Un
     return false;
   }
   return enemiesInCombat(scenario, state, unit).some(
-    (e) => e.damage > 0 && hasKeyword(scenario, e, 'MONSTER'),
+    (e) => isDamaged(e) && hasKeyword(scenario, e, 'MONSTER'),
   );
 }
 
@@ -267,7 +268,7 @@ export function maimAndTearTargets(
   if (!usable(scenario, unit) || !has(scenario, unit, MAIM_AND_TEAR_ID)) return [];
   if (usedThisTurn(state, unit, MAIM_AND_TEAR_ID)) return [];
   return enemiesInCombat(scenario, state, unit)
-    .filter((e) => e.damage > 0 && hasKeyword(scenario, e, 'HERO'))
+    .filter((e) => isDamaged(e) && hasKeyword(scenario, e, 'HERO'))
     .map((e) => e.id);
 }
 

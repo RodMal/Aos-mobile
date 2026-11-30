@@ -16,6 +16,7 @@ import {
   COMBAT_RANGE,
   hasKeyword,
   inCombat,
+  isDamaged,
   profileOf,
   unitWhollyWithin,
   unitsOf,
@@ -175,13 +176,23 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
     bsdata: true,
     // "If this unit charged this turn, add 1 to charge rolls for friendly Saurus units while they
     // are wholly within 18" of this unit for the rest of the turn."
-    auraGrants: (source, unit, scenario) =>
-      source.charged &&
-      isFriend(scenario, source, unit) &&
-      hasKeyword(scenario, unit, 'SAURUS') &&
-      (unit.id === source.id || unitWhollyWithin(scenario, source, unit, SPEARHEAD_RANGE))
-        ? { chargeRollModifier: 1 }
-        : {},
+    // Rule of One (I128): a unit gets the +1 once, however many Oldbloods reach it; the first
+    // qualifying Oldblood in unit order is the one that applies.
+    auraGrants: (source, unit, scenario, state) => {
+      const reaches = (from: UnitState): boolean =>
+        from.status === 'battlefield' &&
+        from.charged &&
+        isFriend(scenario, from, unit) &&
+        hasKeyword(scenario, unit, 'SAURUS') &&
+        profileOf(scenario, from).abilities.some((a) => a.id === SPEARHEAD_OF_THE_CHARGE_ID) &&
+        (unit.id === from.id || unitWhollyWithin(scenario, from, unit, SPEARHEAD_RANGE));
+      if (!reaches(source)) return {};
+      for (const id of state.unitOrder) {
+        if (id === source.id) break;
+        if (reaches(state.units[id]!)) return {};
+      }
+      return { chargeRollModifier: 1 };
+    },
   },
   {
     id: SPAWN_OF_SOTEK_ID,
@@ -217,7 +228,7 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
       unitsOf(state, self.owner === 0 ? 1 : 0).some(
         (e) =>
           e.status === 'battlefield' &&
-          (e.damage > 0 ||
+          (isDamaged(e) ||
             (state.effects ?? []).some(
               (x) => x.id === SLAIN_THIS_TURN_ID && x.targetUnit === e.id,
             )) &&
