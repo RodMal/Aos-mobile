@@ -779,6 +779,8 @@ export interface ReactionOption {
     | 'armourCruncher'
     | 'armourCruncherRoll'
     | 'bloodFrenzy'
+    | 'thunderousRoar'
+    | 'maimAndTear'
     | 'scythingBlade'
     | 'oubliette';
   unit: UnitId;

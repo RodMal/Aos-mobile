@@ -18,6 +18,7 @@ import {
   profileOf,
   unitDistance,
   unitsOf,
+  isDamaged,
 } from './query.js';
 import { inCreepingOvergrowth } from './overgrowth.js';
 import { sweepKind } from './sweep.js';
@@ -191,7 +192,7 @@ export function canRally(scenario: Scenario, state: GameState, unit: UnitState):
   if (commandBlocker(scenario, state, unit.owner, 'rally', unit)) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
   if (inCombat(scenario, state, unit)) return false;
-  return unit.damage > 0 || unit.models.some((m) => !m.alive);
+  return isDamaged(unit);
 }
 
 export function canRedeploy(scenario: Scenario, state: GameState, unit: UnitState): boolean {

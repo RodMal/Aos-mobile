@@ -74,12 +74,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: the NPC uses Blood Frenzy (the `bloodFrenzy` reaction, M5u). It also covers M5t's deferred Carnosaur patterns: spend the maximum rage dice on a doomed hammer; Power Through to tag shooters; tempo counter-charges. The per-army win rate on the gate seeds does not drop.
 - **Notes**: behaviours that lose games are dropped, per owner ruling I127.
 
-### M5y Scar-Veteran Maim and Tear and the Scourge Oldblood abilities
-
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Done when**: Maim and Tear (`5737-7bcf-e9d6-13f8`) is implemented, and the Scourge Oldblood's Alpha Predator, Frenzied by Blood and Thunderous Roar are implemented. Abilities are hand-written and keyed by BSData id, one test each.
-
 ### M5z Remaining Seraphon game-plan patterns
 
 - **Tier**: opus
@@ -88,10 +82,16 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### D1 BSData data sync
 
-- **Tier**: sonnet
-- **Touches**: data
-- **Done when**: Aos-mobile's `data/` is brought up to the latest BSData via BSData-parser (`pnpm data:sync`, then the extract step in `data/SOURCE.md`). `data/SOURCE.md` records the BSData commit and its date. The built-in lists are re-checked and still legal.
-- **Notes**: OTTD was in August and points changes were published in September (owner, 2026-11-29). The current pin `28ca9405` has been in use since at least 2026-10-23, but whether it includes the September points is unconfirmed.
+- **Blocked until the new Seraphon battletome's data lands in BSData**
+- **Tier**: opus
+- **Touches**: data, rules, engine, ai
+- **Done when**:
+  - `data/` is re-extracted at the new BSData commit, and the commit and its date are recorded in `data/SOURCE.md`;
+  - every hand-written Seraphon ability (keyed by BSData id) is re-checked against the new text, with changed or removed ids fixed and tested;
+  - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
+  - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
+  - `RULES_VERSION` is bumped.
+- **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
 ## Waiting on the owner
 

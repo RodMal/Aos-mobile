@@ -9,8 +9,15 @@ import { attackModifiers } from '../../rules/core/modifiers.js';
 import { controlScores } from '../../rules/core/objectives.js';
 import { usedWeapon } from '../combat.js';
 import { strikeOrder, unitGrants } from './effects.js';
-import { createEngine, createScenario, type GameState, type UnitId } from '../index.js';
-import { inCombat, profileOf } from '../query.js';
+import { commandBlocker } from '../../rules/core/commands.js';
+import {
+  createEngine,
+  createScenario,
+  type GameState,
+  type StepResult,
+  type UnitId,
+} from '../index.js';
+import { inCombat, isDamaged, profileOf } from '../query.js';
 import {
   applyUntil,
   editable,
@@ -21,6 +28,11 @@ import {
   weapon,
 } from '../test-helpers.js';
 import {
+  ALPHA_PREDATOR_ID,
+  FRENZIED_BY_BLOOD_ID,
+  MAIM_AND_TEAR_ID,
+  SLAIN_THIS_TURN_ID,
+  THUNDEROUS_ROAR_ID,
   BATTLE_DAMAGED_OLDBLOOD_ID,
   BATTLE_DAMAGED_SCAR_VETERAN_ID,
   BATTLE_DAMAGED_SCOURGE_ID,
@@ -46,6 +58,7 @@ const CARNOSAURS: ArmyList = {
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Skinks', regiment: 1 },
     { name: 'Kroxigor Warspawned', regiment: 1 },
+    { name: 'Saurus Oldblood on Carnosaur', regiment: 1 },
   ],
   placeholder: true,
 };
@@ -61,6 +74,7 @@ const SCOURGE = '1:2';
 const WARRIORS = '1:3';
 const SKINKS = '1:4';
 const WARSPAWNED = '1:5';
+const OLDBLOOD_2 = '1:6';
 
 type At = Record<string, [number, number]>;
 
@@ -102,6 +116,24 @@ describe('Terror (dd13-612-4a3e-ee6, ccf7-b352-8efd-7502)', () => {
     });
   }
 
+  it('applies once however many Terror units are in combat with the unit (Rule of One, I128)', () => {
+    const base = dryadScore(arena({ [DRYADS]: [obj.x, obj.y] }));
+    const two = arena({
+      [DRYADS]: [obj.x, obj.y],
+      [OLDBLOOD]: [obj.x, obj.y + 6],
+      [SCAR_VETERAN]: [obj.x + 6, obj.y],
+    });
+    expect(inCombat(scenario, two, unit(two, DRYADS))).toBe(true);
+    expect(dryadScore(two)).toBe(base - 2);
+    const three = arena({
+      [DRYADS]: [obj.x, obj.y],
+      [OLDBLOOD]: [obj.x, obj.y + 6],
+      [SCAR_VETERAN]: [obj.x + 6, obj.y],
+      [OLDBLOOD_2]: [obj.x - 6, obj.y],
+    });
+    expect(dryadScore(three)).toBe(base - 2);
+  });
+
   it('does not take a score below 0 and does not touch its own army', () => {
     const s = arena({ [DRYADS]: [obj.x, obj.y], [OLDBLOOD]: [obj.x, obj.y + 6] });
     unit(s, DRYADS).models.forEach((m, i) => (m.alive = i === 0));
@@ -142,6 +174,36 @@ describe('Battle Damaged (Carnosaur)', () => {
   }
 });
 
+describe('Damaged (I128)', () => {
+  it('counts any damage points or any missing model, and not a unit healed to full', () => {
+    const s = arena({ [WARRIORS]: [30, 22], [OLDBLOOD]: [30, 40] });
+    const u = unit(s, WARRIORS);
+    expect(u.models.length).toBeGreaterThan(1);
+    expect(isDamaged(u)).toBe(false);
+    u.models[1]!.alive = false;
+    expect(u.damage).toBe(0);
+    expect(isDamaged(u)).toBe(true);
+    u.models[1]!.alive = true;
+    expect(isDamaged(u)).toBe(false);
+    u.damage = 1;
+    expect(isDamaged(u)).toBe(true);
+    u.damage = 0;
+    expect(isDamaged(u)).toBe(false);
+  });
+
+  it('a Carnosaur on 9 damage is damaged but not Battle Damaged; on 10 it is both', () => {
+    const s = arena({ [OLDBLOOD]: [30, 22] });
+    const u = unit(s, OLDBLOOD);
+    const jaws = profileOf(scenario, u).weapons.find((x) => x.name === "Carnosaur's Massive Jaws")!;
+    u.damage = 9;
+    expect(isDamaged(u)).toBe(true);
+    expect(usedWeapon(scenario, s, u, jaws).attacks).toEqual(jaws.attacks);
+    u.damage = 10;
+    expect(isDamaged(u)).toBe(true);
+    expect(usedWeapon(scenario, s, u, jaws).attacks).toEqual({ n: 0, sides: 0, plus: 2 });
+  });
+});
+
 describe('Spearhead of the Charge (8045-180d-4bf9-e99e)', () => {
   const rollMod = (s: GameState, id: UnitId): number =>
     unitGrants(scenario, s, unit(s, id)).chargeRollModifier;
@@ -157,6 +219,23 @@ describe('Spearhead of the Charge (8045-180d-4bf9-e99e)', () => {
     // Not wholly within 18".
     placeUnit(scenario, s, WARRIORS, 30, 22 + 19);
     expect(rollMod(s, WARRIORS)).toBe(0);
+  });
+
+  it('does not stack from several Oldbloods (Rule of One, I128)', () => {
+    const s = arena({
+      [OLDBLOOD]: [30, 22],
+      [OLDBLOOD_2]: [20, 22],
+      [WARRIORS]: [25, 30],
+    });
+    unit(s, OLDBLOOD).charged = true;
+    unit(s, OLDBLOOD_2).charged = true;
+    expect(rollMod(s, WARRIORS)).toBe(1);
+    // Each Oldblood is itself a Saurus unit that has one +1 only.
+    expect(rollMod(s, OLDBLOOD)).toBe(1);
+    expect(rollMod(s, OLDBLOOD_2)).toBe(1);
+    // One that has not charged does not count; the other still gives +1.
+    unit(s, OLDBLOOD).charged = false;
+    expect(rollMod(s, WARRIORS)).toBe(1);
   });
 
   it('does not help enemy units', () => {
@@ -271,5 +350,175 @@ describe('Heavy-scaled Skin (3a7d-42b7-dc14-444c)', () => {
     const s = arena({ [WARSPAWNED]: [30, 22], [DRYADS]: [30, 30] }, 0);
     expect(rend(s, 'shoot')).toBe(-1);
     expect(rend(s, 'fight')).toBe(0);
+  });
+});
+
+describe('Thunderous Roar (8afc-87de-1b15-81ca)', () => {
+  /** The start-of-combat window of the Seraphon player (player 0's window passed first). */
+  function window(): GameState {
+    let s = enterCombat(
+      engine,
+      arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28], [ALARIELLE]: [10, 10] }),
+    );
+    const offered = (x: GameState): boolean => {
+      const d = engine.decision(x);
+      return (
+        d?.kind === 'reaction' &&
+        d.options.some((o) => o.ability === 'thunderousRoar' && o.unit === SCOURGE)
+      );
+    };
+    for (let i = 0; i < 4 && !offered(s) && engine.decision(s)?.kind === 'reaction'; i++) {
+      s = engine.apply(s, { t: 'pass' }).state;
+    }
+    expect(offered(s)).toBe(true);
+    return s;
+  }
+  const use = {
+    t: 'ability',
+    unit: SCOURGE,
+    abilityId: THUNDEROUS_ROAR_ID,
+    target: DRYADS,
+  } as const;
+  const silenced = (s: GameState): boolean =>
+    s.effects?.some((e) => e.id === THUNDEROUS_ROAR_ID && e.targetUnit === DRYADS) === true;
+  const used = (s: GameState): boolean =>
+    s.players[1].usedOncePerTurn?.includes(THUNDEROUS_ROAR_ID) === true;
+
+  it('stops the target using commands for the turn on a 3+', () => {
+    expect(has(SCOURGE, THUNDEROUS_ROAR_ID)).toBe(true);
+    const r = applyUntil(engine, window(), use, (x) => silenced(x.state));
+    expect(used(r.state)).toBe(true);
+    expect(
+      commandBlocker({ ...r.state, phase: 'hero' }, 0, 'rally', unit(r.state, DRYADS)),
+    ).toContain('Thunderous Roar');
+  });
+
+  it('does nothing on a 1 or 2, and is still used up', () => {
+    const r = applyUntil(engine, window(), use, (x) => !silenced(x.state) && used(x.state));
+    expect(
+      commandBlocker({ ...r.state, phase: 'hero' }, 0, 'rally', unit(r.state, DRYADS)) ?? '',
+    ).not.toContain('Thunderous Roar');
+  });
+});
+
+describe('Maim and Tear (5737-7bcf-e9d6-13f8)', () => {
+  /** The state at the end of player 1's turn, the reaction frame of Maim and Tear on top. */
+  function endOfTurn(at: At, damage: Record<string, number>): GameState {
+    const s = arena(at);
+    for (const [id, d] of Object.entries(damage)) unit(s, id).damage = d;
+    s.players[0].rageDice = 0;
+    s.players[1].rageDice = 0;
+    s.phase = 'end';
+    s.stack = [];
+    // Pass the other end-of-turn prompts (Endless Growth, Vengeance of Azyr) until Maim and Tear.
+    let x = engine.apply(s, { t: 'pass' }).state;
+    for (let i = 0; i < 10 && !offer(x) && x.phase === 'end'; i++) {
+      x = engine.apply(x, engine.defaultAction(x)).state;
+    }
+    return x;
+  }
+  const offer = (s: GameState) => {
+    const d = engine.decision(s);
+    return d?.kind === 'reaction'
+      ? d.options.find((o) => o.ability === 'maimAndTear' && o.unit === SCAR_VETERAN)
+      : undefined;
+  };
+  const use = {
+    t: 'ability',
+    unit: SCAR_VETERAN,
+    abilityId: MAIM_AND_TEAR_ID,
+    target: ALARIELLE,
+  } as const;
+  const at: At = { [SCAR_VETERAN]: [30, 22], [ALARIELLE]: [30, 28], [DRYADS]: [30, 16] };
+  const dice = (r: StepResult): number[] | undefined => {
+    const roll = r.events.find((e) => e.t === 'roll' && e.label === 'Maim and Tear');
+    return roll?.t === 'roll' ? roll.dice : undefined;
+  };
+
+  it('is offered against a damaged enemy Hero in combat, not a unit that is not a Hero', () => {
+    expect(has(SCAR_VETERAN, MAIM_AND_TEAR_ID)).toBe(true);
+    const s = endOfTurn(at, { [ALARIELLE]: 6, [DRYADS]: 2 });
+    expect(offer(s)?.targets).toEqual([ALARIELLE]);
+    expect(offer(endOfTurn(at, { [DRYADS]: 2 }))).toBeUndefined();
+    expect(offer(endOfTurn(at, {}))).toBeUndefined();
+  });
+
+  it('drops an offer whose target was healed or left combat before the frame came up', () => {
+    const s = endOfTurn(at, { [ALARIELLE]: 6 });
+    expect(offer(s)).toBeDefined();
+    // An earlier end-of-turn ability (Endless Growth, Huntmaster's Strike) changed the target.
+    unit(s, ALARIELLE).damage = 0;
+    const d = engine.decision(s);
+    expect(d?.kind === 'reaction' && d.options.filter((o) => o.ability === 'maimAndTear')).toEqual(
+      [],
+    );
+    expect(() => engine.apply(s, use)).toThrow();
+    expect(() => engine.apply(s, { t: 'pass' })).not.toThrow();
+  });
+
+  it('rolls one dice per damage point and deals 1 mortal damage for each 5+', () => {
+    const s = endOfTurn(at, { [ALARIELLE]: 6 });
+    expect(offer(s)).toBeDefined();
+    const hit = applyUntil(
+      engine,
+      s,
+      use,
+      (x) => (dice(x) ?? []).filter((d) => d >= 5).length >= 1,
+    );
+    expect(dice(hit)).toHaveLength(6);
+    expect(hit.events.some((e) => e.t === 'damage' && e.source === 'Maim and Tear')).toBe(true);
+    const none = applyUntil(engine, s, use, (x) => (dice(x) ?? [5]).every((d) => d < 5));
+    expect(unit(none.state, ALARIELLE).damage).toBe(6);
+  });
+});
+
+describe('Frenzied by Blood (b53e-fafe-e5d8-eb99)', () => {
+  const damage = (s: GameState, name: string): number =>
+    attackModifiers(scenario, s, {
+      attacker: unit(s, SCOURGE),
+      target: unit(s, DRYADS),
+      weapon: weapon({
+        kind: 'melee',
+        name,
+        abilities: name.startsWith('Carnosaur') ? [{ t: 'companion' }] : [],
+      }),
+      mode: 'fight',
+    })
+      .filter((m) => m.source === 'Frenzied by Blood')
+      .reduce((n, m) => n + m.value, 0);
+
+  it('adds 1 Damage to Companion weapons within 6" of a damaged enemy unit', () => {
+    expect(has(SCOURGE, FRENZIED_BY_BLOOD_ID)).toBe(true);
+    const s = arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28] });
+    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
+    unit(s, DRYADS).damage = 1;
+    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(1);
+    // Not the other weapons.
+    expect(damage(s, 'Sunstone Spear')).toBe(0);
+    // Not beyond 6".
+    placeUnit(scenario, s, DRYADS, 30, 40);
+    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
+  });
+
+  it('also applies against a unit that had models slain this turn', () => {
+    const s = arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28] });
+    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
+    s.effects = [
+      {
+        id: SLAIN_THIS_TURN_ID,
+        name: 'Models slain',
+        sourceUnit: DRYADS,
+        targetUnit: DRYADS,
+        owner: 0,
+        expires: 'turn',
+      },
+    ];
+    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(1);
+  });
+});
+
+describe('Alpha Predator (ec96-1ed3-0e01-13c3)', () => {
+  it('is on the Scourge Oldblood; rage tokens are not modelled so it has no effect (I129)', () => {
+    expect(has(SCOURGE, ALPHA_PREDATOR_ID)).toBe(true);
   });
 });

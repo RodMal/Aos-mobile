@@ -7,6 +7,8 @@
 import type { Weapon } from '../../data/profile.js';
 import { contestedObjective } from '../../rules/core/objectives.js';
 import { CELESTIAL_CONDUIT_ID } from '../../rules/factions/conduit.js';
+import { FRENZIED_BY_BLOOD_ID, SLAIN_THIS_TURN_ID } from '../../rules/factions/frenziedByBlood.js';
+import { THUNDEROUS_ROAR_ID } from '../../rules/factions/thunderousRoar.js';
 import { TERROR_OLDBLOOD_ID, TERROR_SCAR_VETERAN_ID } from '../../rules/factions/terror.js';
 import {
   aliveCount,
@@ -14,6 +16,7 @@ import {
   COMBAT_RANGE,
   hasKeyword,
   inCombat,
+  isDamaged,
   profileOf,
   unitWhollyWithin,
   unitsOf,
@@ -48,6 +51,12 @@ export const SPAWN_OF_SOTEK_ID = 'c8c3-e113-42a6-b0c0';
 export const HEAVY_SCALED_SKIN_ID = '3a7d-42b7-dc14-444c';
 const CARNOSAUR_JAWS = "Carnosaur's Massive Jaws";
 export const SPEARHEAD_RANGE = 18;
+
+// M5y: the Scar-Veteran's Maim and Tear and the Scourge Oldblood's own abilities.
+export const MAIM_AND_TEAR_ID = '5737-7bcf-e9d6-13f8';
+export const ALPHA_PREDATOR_ID = 'ec96-1ed3-0e01-13c3';
+export { THUNDEROUS_ROAR_ID, FRENZIED_BY_BLOOD_ID, SLAIN_THIS_TURN_ID };
+export const FRENZIED_RANGE = 6;
 
 // M4h: activated abilities.
 export const VENOMITE_SWARM_ID = 'cf2e-d237-9320-1105';
@@ -167,13 +176,23 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
     bsdata: true,
     // "If this unit charged this turn, add 1 to charge rolls for friendly Saurus units while they
     // are wholly within 18" of this unit for the rest of the turn."
-    auraGrants: (source, unit, scenario) =>
-      source.charged &&
-      isFriend(scenario, source, unit) &&
-      hasKeyword(scenario, unit, 'SAURUS') &&
-      (unit.id === source.id || unitWhollyWithin(scenario, source, unit, SPEARHEAD_RANGE))
-        ? { chargeRollModifier: 1 }
-        : {},
+    // Rule of One (I128): a unit gets the +1 once, however many Oldbloods reach it; the first
+    // qualifying Oldblood in unit order is the one that applies.
+    auraGrants: (source, unit, scenario, state) => {
+      const reaches = (from: UnitState): boolean =>
+        from.status === 'battlefield' &&
+        from.charged &&
+        isFriend(scenario, from, unit) &&
+        hasKeyword(scenario, unit, 'SAURUS') &&
+        profileOf(scenario, from).abilities.some((a) => a.id === SPEARHEAD_OF_THE_CHARGE_ID) &&
+        (unit.id === from.id || unitWhollyWithin(scenario, from, unit, SPEARHEAD_RANGE));
+      if (!reaches(source)) return {};
+      for (const id of state.unitOrder) {
+        if (id === source.id) break;
+        if (reaches(state.units[id]!)) return {};
+      }
+      return { chargeRollModifier: 1 };
+    },
   },
   {
     id: SPAWN_OF_SOTEK_ID,
@@ -193,6 +212,29 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
           inCombat(scenario, state, o),
       )
         ? [{ stat: 'damage', value: 1, source: 'Spawn of Sotek' }]
+        : [],
+  },
+  // Alpha Predator: rage tokens (Primal Rage) are not modelled, so it has nothing to keep (I129).
+  { id: ALPHA_PREDATOR_ID, name: 'Alpha Predator', kind: 'passive', bsdata: true },
+  {
+    id: FRENZIED_BY_BLOOD_ID,
+    name: 'Frenzied by Blood',
+    kind: 'passive',
+    bsdata: true,
+    // "Add 1 to the Damage characteristic of this unit's Companion weapons while it is within 6"
+    // of any damaged enemy units or ... enemy units that had any models slain in the same turn."
+    offenceModifiers: (self, sit, scenario, state) =>
+      sit.weapon.abilities.some((a) => a.t === 'companion') &&
+      unitsOf(state, self.owner === 0 ? 1 : 0).some(
+        (e) =>
+          e.status === 'battlefield' &&
+          (isDamaged(e) ||
+            (state.effects ?? []).some(
+              (x) => x.id === SLAIN_THIS_TURN_ID && x.targetUnit === e.id,
+            )) &&
+          unitsWithin(scenario, self, e, FRENZIED_RANGE),
+      )
+        ? [{ stat: 'damage', value: 1, source: 'Frenzied by Blood', appliesToCompanion: true }]
         : [],
   },
   {
@@ -242,6 +284,9 @@ export const SERAPHON_ACTIVATED: AbilityDefinition[] = [
     // Strike-first for the rest of the turn, after a 3+ (`seraphonActive.ts`).
     effectGrants: () => ({ keywords: ['STRIKE-FIRST'] }),
   },
+  { id: MAIM_AND_TEAR_ID, name: 'Maim and Tear', kind: 'activated', bsdata: true },
+  // The effect that stops commands is read by `silencedByRoar` (rules/factions/thunderousRoar.ts).
+  { id: THUNDEROUS_ROAR_ID, name: 'Thunderous Roar', kind: 'activated', bsdata: true },
   {
     id: STAR_VENOM_ID,
     name: 'Star-venom',
