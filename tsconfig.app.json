@@ -6,5 +6,7 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "data/**/*.json"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "data/**/*.json"],
+  // Reads the disk with Node to check the glob: typechecked by tsconfig.node.json (P1).
+  "exclude": ["src/packs/discover.test.ts"]
 }

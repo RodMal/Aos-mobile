@@ -20,7 +20,12 @@ export const ArmyListUnitSchema = z.object({
 export const ArmyListSchema = z.object({
   id: z.string().min(1).max(100),
   title: z.string().min(1).max(100),
-  faction: z.enum(['sylvaneth', 'seraphon']),
+  // A core faction or a private pack's (P1). Whether it is installed is checked where the list is
+  // used (`checkList`, `pickableLists`), so a saved list of a missing pack is kept, not dropped.
+  faction: z
+    .string()
+    .max(60)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   formation: name,
   spellLore: name.optional(),
   prayerLore: name.optional(),

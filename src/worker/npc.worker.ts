@@ -4,6 +4,8 @@
  * copy of the scenario and engine for the game's lists (`playLists`), and keeps the turn's step
  * budget (`src/ai/budget.ts`).
  */
+// First: the same private faction packs as the page (P1).
+import '../packs/discover.js';
 import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
 import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';

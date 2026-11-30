@@ -74,6 +74,9 @@ export function writeOutbox(items: UploadBody[], store: Storage = localStorage):
 /** Queues a finished game; the same game is queued once. */
 export function enqueue(session: Session, store: Storage = localStorage): boolean {
   const record = toRecord(session);
+  // A game of a private faction pack (P1) stays on the device: its lists hold unreleased content
+  // and training knows only the core factions.
+  if (record.packs) return false;
   const key = `${record.seed}:${record.actions.length}:${record.rules}`;
   try {
     if (store.getItem(LAST_KEY) === key) return false;

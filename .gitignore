@@ -16,3 +16,6 @@ coverage/
 
 # Local baseline for scripts/game-hashes.ts
 scripts/.game-hashes.txt
+
+# Private faction packs (P1, docs/PRIVATE-PACKS.md): never committed, never in the public build
+/private/

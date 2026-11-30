@@ -1,4 +1,9 @@
-import { type GameState, type UnitId, type UnitState } from './types.js';
+import { type GameState, type PackStateByPack, type UnitId, type UnitState } from './types.js';
+
+/** Pack state is plain JSON (P1), so a JSON round trip is a deep copy. */
+function clonePackState(ext: PackStateByPack): PackStateByPack {
+  return JSON.parse(JSON.stringify(ext)) as PackStateByPack;
+}
 
 /** A deep copy of the state. `apply` clones once and then edits the copy freely. */
 export function cloneState(state: GameState): GameState {
@@ -9,6 +14,7 @@ export function cloneState(state: GameState): GameState {
       ...u,
       models: u.models.map((m) => ({ ...m })),
       ...(u.abilitiesUsed ? { abilitiesUsed: [...u.abilitiesUsed] } : {}),
+      ...(u.ext ? { ext: clonePackState(u.ext) } : {}),
     };
   }
   const player = (p: GameState['players'][number]): GameState['players'][number] => ({
@@ -20,6 +26,7 @@ export function cloneState(state: GameState): GameState {
     ...(p.usedOncePerBattle ? { usedOncePerBattle: [...p.usedOncePerBattle] } : {}),
     ...(p.furyUsedThisTurn ? { furyUsedThisTurn: [...p.furyUsedThisTurn] } : {}),
     ...(p.tacticProgress ? { tacticProgress: { ...p.tacticProgress } } : {}),
+    ...(p.ext ? { ext: clonePackState(p.ext) } : {}),
   });
   return {
     ...state,

@@ -4,7 +4,13 @@
  * the points and every reason the list is not legal. One code path; CSS adapts the layout.
  */
 import { useMemo, useState } from 'react';
-import { FACTIONS, TACTIC_CARDS, type FactionSlug } from '../../data/catalog.js';
+import {
+  factionLabel,
+  factionOf,
+  factionSlugs,
+  TACTIC_CARDS,
+  type FactionSlug,
+} from '../../data/catalog.js';
 import {
   enhancementPoints,
   listPoints,
@@ -33,8 +39,6 @@ import {
   setReinforced,
 } from './draft.js';
 
-const FACTION_SLUGS: FactionSlug[] = ['sylvaneth', 'seraphon'];
-
 const pts = (n: number): string => (n > 0 ? ` (${n} pts)` : '');
 
 /** A lore's points as the option label shows them. */
@@ -56,7 +60,7 @@ export function ListBuilder({
   const [list, setList] = useState<ArmyList>(initial);
   const check = useMemo(() => checkList(list), [list]);
   const points = listPoints(list);
-  const faction = FACTIONS[list.faction];
+  const faction = factionOf(list.faction);
   const lores = (kind: 'spell' | 'prayer' | 'manifestation') =>
     faction.lores.filter((l) => l.kind === kind);
   const terrain = factionTerrainOf(list.faction);
@@ -131,7 +135,7 @@ export function ListBuilder({
           </label>
           <p className="muted small">Faction</p>
           <div className="seg" role="radiogroup" aria-label="Faction">
-            {FACTION_SLUGS.map((slug) => (
+            {factionSlugs().map((slug) => (
               <button
                 key={slug}
                 role="radio"
@@ -141,7 +145,7 @@ export function ListBuilder({
                   if (slug !== list.faction) setList({ ...blankList(slug, list.id) });
                 }}
               >
-                {FACTIONS[slug].name}
+                {factionLabel(slug)}
               </button>
             ))}
           </div>
