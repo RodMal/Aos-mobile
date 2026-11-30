@@ -10,6 +10,7 @@ A web app for playing Warhammer Age of Sigmar 4 against a computer opponent, on 
   - Loop may merge on green CI: **authorised** (owner, 2026-11-18).
 - **CI is the judge.** Locally run `pnpm check` and the tests the change touches; CI runs the full simulation and e2e suites on every PR.
 - **New requests from the owner** become tasks in `docs/BACKLOG.md`.
+- **Antigravity worker.** Tasks tiered `agy` are implemented on the owner's PC by Antigravity (`agy`), driven by a local Claude Code session; see `docs/ANTIGRAVITY.md`. The cloud loop never starts them.
 
 ## Rules of the road
 

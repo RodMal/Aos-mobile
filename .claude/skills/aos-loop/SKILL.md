@@ -15,10 +15,12 @@ You are the orchestrator. **You do not write code, read source files or run the 
 - `cd` to the Aos-mobile checkout. `git fetch origin main`; `git checkout main && git pull --ff-only`. Work always starts from `origin/main`, whatever branch the session was opened on.
 - Load the GitHub tools you need (ToolSearch: `create_pull_request`, `merge_pull_request`, `pull_request_read`, `subscribe_pr_activity`, `get_job_logs`).
 - If a PR from an earlier session is still open (`list_pull_requests`, head `task/*`), finish it first (step 4) before taking a new task.
+- A `task/*` branch pushed by the local Antigravity worker (see `docs/ANTIGRAVITY.md`) that has no PR gets one opened for it, titled `<id>: <task title>`. All `task/*` PRs, including those the local worker opened, are finished as in step 4: CI, then merge on green. A `sonnet+review`-style review is optional for `agy` PRs unless the task touches engine or rules.
 
 ## 1. Pick
 
 - The task id given, else the first task under `## Ready` in `docs/BACKLOG.md`. Read only that task's section.
+- **Skip `Tier: agy` tasks.** The cloud loop never starts them; they are done by the local Antigravity worker described in `docs/ANTIGRAVITY.md`.
 - **Parallel**: also start further Ready tasks, up to 3 in flight, whose `Touches` tags overlap neither each other nor any task in flight (a task without `Touches` runs alone).
 - **Pipeline**: while a task is in review or CI, start the next one; do not wait idle.
 - If it needs an owner decision that is not written down, ask the owner one short question and stop.
@@ -33,6 +35,7 @@ Dispatch by **Tier**, always with `isolation: "worktree"`, and give the agent on
 | `sonnet`        | `aos-dev`                                                                                                       |
 | `sonnet+review` | `aos-dev`, then `aos-review` on the branch; send CHANGES back to the same `aos-dev` (SendMessage) at most twice |
 | `opus`          | `aos-dev` with `model: "opus"`                                                                                  |
+| `agy`           | local Antigravity worker (docs/ANTIGRAVITY.md); the cloud loop does not dispatch it                             |
 
 Each implementer, before handing back, runs `pnpm check` and `pnpm test:sim` (plus the e2e specs it touches, for UI changes only) and deletes its own task section from `## Ready` in `docs/BACKLOG.md`. It does not add anything to `## Done`: the merged PR (`<id>: <title>`) is the record of completion, so parallel PRs do not conflict there. If `docs/BACKLOG.md` still conflicts, keep every other task's section and drop only the finished one.
 
