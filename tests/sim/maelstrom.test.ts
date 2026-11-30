@@ -23,7 +23,7 @@ describe('Malevolent Maelstrom', () => {
   }, 120_000);
 });
 
-// The owner decided on 2026-11-29 to skip this until M5w moves the Maelstrom; it is not a weakened test.
+// M5w: summoning stays off (owner, 2026-11-30; I130). Un-skip in M5w2, which stops the NPC casting near its own Maelstrom and re-enables the summon.
 describe.skip('Malevolent Maelstrom (M5w)', () => {
   it('hurts the enemy more than its own side over 20 seeds', () => {
     const engine = createEngine(

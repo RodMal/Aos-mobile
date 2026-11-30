@@ -25,7 +25,7 @@
  * (`placement.ts`) finds a legal placement for it. The plan is made again at every decision,
  * and at the placement from the state before the declaration, so the NPC keeps no state.
  *
- * Measured on self-play seeds (I130): weighing the threat for every unit, or for Wizards,
+ * Measured on self-play seeds (I132): weighing the threat for every unit, or for Wizards,
  * Priests and Skinks, lost many games (the baseline's aggression wins), so those were narrowed.
  * Tunables are priors (`move*`) in `NpcConfig.priors`. Pure: no clock, no `Math.random`, never
  * reads `state.rng`.
@@ -373,7 +373,7 @@ function controlNow(ctx: Ctx, unit: UnitState): Map<string, number> {
 /**
  * A Hero that should not be charged: not a Monster, and more damage at range than in melee.
  * (Weighing the threat for every ranged unit, Skinks included, or for Wizard and Priest Heroes
- * lost games on the self-play seeds, so it was narrowed: I130.)
+ * lost games on the self-play seeds, so it was narrowed: I132.)
  */
 export function fragile(engine: Engine, unit: UnitState): boolean {
   const kw = profileOf(engine.scenario, unit).keywords ?? [];

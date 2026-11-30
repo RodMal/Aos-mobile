@@ -495,6 +495,8 @@ export function destination(
   // The Seraphon game plan (M5t), for the units it has a plan for.
   const plan = seraphonGoal(engine.scenario, state, unit);
   if (plan !== undefined) return plan;
+  if (unit.id.endsWith(MALEVOLENT_MAELSTROM_WARSCROLL_ID))
+    return maelstromGoal(engine, state, unit);
   const profile = profileOf(engine.scenario, unit);
   const near = nearestEnemy(engine, state, unit);
   if (near && (!isRanged(engine, unit) || unit.isManifestation) && near.gap <= profile.move + 12) {
@@ -599,6 +601,59 @@ const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
  * (M5w). With the gate on and no movement it hurt its own side far more than the enemy.
  */
 const MAELSTROM_SUMMON_ENABLED = false;
+const MALEVOLENT_MAELSTROM_WARSCROLL_ID = 'e699-49b7-d2b8-d5fc';
+
+/** Enemy points minus friendly points within the detonation range of a point (a 1.5" base). */
+function maelstromBalance(
+  engine: Engine,
+  state: GameState,
+  owner: UnitState['owner'],
+  spot: { x: number; y: number },
+  self: string,
+): number {
+  let balance = 0;
+  for (const id of state.unitOrder) {
+    const u = state.units[id]!;
+    if (id === self || u.status !== 'battlefield' || u.models.every((m) => !m.alive)) continue;
+    const profile = profileOf(engine.scenario, u);
+    if (profile.isFactionTerrain) continue;
+    const b = unitBounds(engine.scenario, u);
+    if (
+      Math.hypot(b.x - spot.x, b.y - spot.y) - b.r - 1.5 >
+      DETONATION_RANGE + (u.owner === owner ? 3 : 0)
+    )
+      continue;
+    balance += u.owner === owner ? -2 * profile.points : profile.points;
+  }
+  return balance;
+}
+
+/**
+ * Where a Maelstrom on the table goes (M5w): the spot within its move where enemy points within 9"
+ * most exceed friendly points, or null (hold) when no spot, its own included, has more enemy.
+ */
+export function maelstromGoal(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+): { x: number; y: number; distance: number } | null {
+  const move = profileOf(engine.scenario, unit).move;
+  const c = unitCentre(unit);
+  let best = { x: c.x, y: c.y, distance: 0 };
+  let bestScore = maelstromBalance(engine, state, unit.owner, c, unit.id);
+  for (const reach of [move, move * 0.75, move * 0.5, move * 0.25]) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k * Math.PI) / 8;
+      const spot = { x: c.x + Math.cos(a) * reach, y: c.y + Math.sin(a) * reach };
+      const score = maelstromBalance(engine, state, unit.owner, spot, unit.id);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { ...spot, distance: reach };
+      }
+    }
+  }
+  return bestScore > 0 && best.distance > 0 ? best : null;
+}
 
 /** Whether the Maelstrom's spot has more enemy than friendly points within its 9" detonation. */
 export function maelstromSpotIsHostile(
