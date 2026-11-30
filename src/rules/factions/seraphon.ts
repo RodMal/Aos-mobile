@@ -69,6 +69,15 @@ export function hasGreatPlan(scenario: Scenario, player: PlayerId): boolean {
   return scenario.armies[player].battleTraits.some((a) => a.id === GREAT_PLAN_ID);
 }
 
+/**
+ * True for an army of the core Seraphon faction (its battle traits include The Great Plan). The
+ * NPC's Seraphon plan, magic and Conduit choices gate on this, not on the SERAPHON keyword, so a
+ * private pack's army with Seraphon keywords never gets the old book's plan (P1).
+ */
+export function isCoreSeraphonArmy(scenario: Scenario, player: PlayerId): boolean {
+  return hasGreatPlan(scenario, player);
+}
+
 /** The Asterisms in force for `player`. */
 export function prophesied(state: GameState, player: PlayerId): string[] {
   return state.asterisms?.[player]?.prophesied ?? [];

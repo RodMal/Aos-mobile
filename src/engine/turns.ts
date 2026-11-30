@@ -4,6 +4,7 @@ import { resolveControl } from '../rules/core/objectives.js';
 import { priorityWinner, roundCommandPoints, seizes } from '../rules/core/round.js';
 import { clearExpiredEffects } from './abilities/effects.js';
 import { d6, illegal, type Ctx } from './ctx.js';
+import { runPackHooks } from './extensions.js';
 import { attackerOf, opponent, unitsOf } from './query.js';
 import { canFuryOfTheForest } from './eligibility.js';
 import { canHuntmaster } from './relocate.js';
@@ -75,6 +76,7 @@ export function startTurn(ctx: Ctx): void {
   s.creepingDread = null;
   ctx.events.push({ t: 'turnStart', player: s.active, round: s.round });
   ctx.events.push({ t: 'phaseStart', phase: s.phase, player: s.active });
+  runPackHooks(ctx, 'startOfTurn');
   offerCreepingDread(ctx);
   offerPlacesOfPower(ctx);
 }
@@ -159,6 +161,7 @@ export function startRound(ctx: Ctx): void {
     initBattleTactics(scenario, s);
   }
   applySimmeringRage(s);
+  runPackHooks(ctx, 'startOfRound');
   // Seasons Of War ("You must use this ability", start of the battle round) comes first, so
   // The Burgeoning can shape this round's Ever Growing.
   const alarielle = seasonsUnit(scenario, s);
@@ -295,6 +298,7 @@ export function endGame(ctx: Ctx): void {
 /** End of a turn: resolve objective control, then the player whose turn it was scores. */
 export function endTurn(ctx: Ctx): void {
   const { s, scenario } = ctx;
+  runPackHooks(ctx, 'endOfTurn');
   deadForInnumerableAges(ctx);
   morbidDetonations(ctx);
   // "For the rest of the turn" lasts through objective control (Celestial Conduit), which is

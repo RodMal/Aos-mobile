@@ -10,7 +10,7 @@
  * enhancements a unit may have.
  */
 import rulesetJson from '../../../data/ruleset.json';
-import { FACTIONS, TACTIC_CARDS, type FactionSlug } from '../../data/catalog.js';
+import { factionOf, isKnownFaction, TACTIC_CARDS, type FactionSlug } from '../../data/catalog.js';
 import { listPoints, type ArmyList, type ArmyListUnit } from '../../data/lists.js';
 import type { EnhancementTable, Faction, Ruleset, Warscroll } from '../../data/schema/index.js';
 
@@ -45,7 +45,7 @@ const bare = (k: string): string => k.replace(/\s*\(.*\)$/, '').toUpperCase();
 /** A faction's own warscroll by name, or null (lists take only their faction's units). */
 export function warscrollNamed(faction: FactionSlug, name: string): Warscroll | null {
   const want = norm(name);
-  return FACTIONS[faction].warscrolls.find((w) => norm(w.name) === want) ?? null;
+  return factionOf(faction).warscrolls.find((w) => norm(w.name) === want) ?? null;
 }
 
 const hasKeyword = (w: Warscroll, keyword: string): boolean =>
@@ -69,7 +69,7 @@ export function fieldable(w: Warscroll): boolean {
 
 /** Heroes that may lead a regiment; for the general's regiment, those that may be the general. */
 export function leaderChoices(faction: FactionSlug, general: boolean): Warscroll[] {
-  return FACTIONS[faction].warscrolls.filter(
+  return factionOf(faction).warscrolls.filter(
     (w) => fieldable(w) && w.isHero && (!general || w.canBeGeneral),
   );
 }
@@ -87,7 +87,7 @@ function optionMatches(option: RegimentOption, unit: Warscroll): boolean {
 
 /** The units (heroes and others) this leader's regiment options allow. */
 export function regimentUnitChoices(faction: FactionSlug, leader: Warscroll): Warscroll[] {
-  return FACTIONS[faction].warscrolls.filter(
+  return factionOf(faction).warscrolls.filter(
     (w) => fieldable(w) && leader.regimentOptions.some((o) => optionMatches(o, w)),
   );
 }
@@ -153,8 +153,8 @@ export function enhancementChoices(
   faction: FactionSlug,
   unit: Warscroll,
 ): { table: EnhancementTable; options: EnhancementTable['options'] }[] {
-  return FACTIONS[faction].enhancements
-    .map((table) => ({
+  return factionOf(faction)
+    .enhancements.map((table) => ({
       table,
       options: table.options.filter((o) => o.restrictions.eligibleWarscrollIds.includes(unit.id)),
     }))
@@ -176,9 +176,14 @@ export function checkList(list: ArmyList): ListCheck {
   const add = (message: string, where: Omit<ListProblem, 'message'> = {}): void => {
     problems.push({ message, ...where });
   };
-  const faction = FACTIONS[list.faction];
   const limit = RULESET.points.default;
   const points = listPoints(list).total;
+  // A saved list of a private faction pack that is not installed here (P1).
+  if (!isKnownFaction(list.faction)) {
+    add(`The faction "${list.faction}" is not installed.`);
+    return { points, limit, legal: false, problems };
+  }
+  const faction = factionOf(list.faction);
   if (points > limit) add(`${points} points is over the ${limit}-point limit.`);
 
   // Units.
@@ -321,5 +326,5 @@ export function checkList(list: ArmyList): ListCheck {
 
 /** The faction's terrain piece, if it has one. */
 export function factionTerrainOf(faction: FactionSlug): Warscroll | null {
-  return FACTIONS[faction].warscrolls.find(isFactionTerrain) ?? null;
+  return factionOf(faction).warscrolls.find(isFactionTerrain) ?? null;
 }

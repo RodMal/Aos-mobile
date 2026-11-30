@@ -1,3 +1,5 @@
+// First: private faction packs install before any game is built (P1; none in the public build).
+import './packs/discover.js';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';

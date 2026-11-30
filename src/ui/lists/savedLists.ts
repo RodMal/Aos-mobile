@@ -5,7 +5,8 @@
 import { z } from 'zod';
 import { create } from 'zustand';
 import { ArmyListSchema, parseArmyList } from '../../data/listSchema.js';
-import { BUILT_IN_LISTS, type ArmyList } from '../../data/lists.js';
+import { isKnownFaction } from '../../data/catalog.js';
+import { builtInLists, type ArmyList } from '../../data/lists.js';
 
 export const LISTS_KEY = 'aos.lists';
 
@@ -85,9 +86,12 @@ export const useSavedLists = create<SavedLists>((set, get) => ({
   },
 }));
 
-/** Every list the picker offers: the built-in lists, then the saved ones. */
+/**
+ * Every list the picker offers: the built-in lists (the core's, then installed packs'), then the
+ * saved ones. A saved list of a private pack that is not installed is kept but not offered (P1).
+ */
 export function pickableLists(saved: ArmyList[]): ArmyList[] {
-  return [...BUILT_IN_LISTS, ...saved];
+  return [...builtInLists(), ...saved.filter((l) => isKnownFaction(l.faction))];
 }
 
-export const isBuiltIn = (list: ArmyList): boolean => BUILT_IN_LISTS.some((b) => b.id === list.id);
+export const isBuiltIn = (list: ArmyList): boolean => builtInLists().some((b) => b.id === list.id);

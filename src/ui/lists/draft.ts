@@ -2,17 +2,17 @@
  * Editing an army list in the builder (L3). Pure: every edit returns a new list. Units stay in
  * regiment order; a regiment's first unit is its leader, and regiment 0's leader is the general.
  */
-import { FACTIONS, TACTIC_CARDS, type FactionSlug } from '../../data/catalog.js';
+import { factionLabel, factionOf, TACTIC_CARDS, type FactionSlug } from '../../data/catalog.js';
 import type { ArmyList, ArmyListUnit } from '../../data/lists.js';
 import { factionTerrainOf } from '../../rules/army/legality.js';
 
 export function blankList(faction: FactionSlug, id: string): ArmyList {
-  const f = FACTIONS[faction];
+  const f = factionOf(faction);
   const terrain = factionTerrainOf(faction);
   const spell = f.lores.find((l) => l.kind === 'spell');
   return {
     id,
-    title: `${f.name} – new list`,
+    title: `${factionLabel(faction)} – new list`,
     faction,
     formation: f.battleFormations[0]!.name,
     ...(spell ? { spellLore: spell.name } : {}),
@@ -104,7 +104,7 @@ export function setEnhancement(
   tableId: string,
   name: string | null,
 ): ArmyList {
-  const table = FACTIONS[list.faction].enhancements.find((t) => t.id === tableId);
+  const table = factionOf(list.faction).enhancements.find((t) => t.id === tableId);
   const inTable = new Set(table?.options.map((o) => o.name) ?? []);
   return withUnits(
     list,

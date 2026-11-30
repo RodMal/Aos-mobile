@@ -3,6 +3,7 @@ import { createEngine, createScenario, type GameState } from '../../engine/index
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import { startGame } from '../../engine/test-helpers.js';
 import { chooseAction } from '../../ai/baseline.js';
+import { packOrFallback, registerNpcHook } from '../../engine/extensions.js';
 import {
   createNpcClient,
   npcChoice,
@@ -81,5 +82,29 @@ describe('the watchdog', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(workers).toHaveLength(1);
     expect(workers[0]!.terminated).toBe(false);
+  });
+});
+
+describe('the fallback with a private pack (P1)', () => {
+  it("asks the pack's NPC hook before the baseline when the worker cannot start", async () => {
+    const engine = createEngine(
+      createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
+    );
+    const state = startGame(engine, 3);
+    const player = engine.decision(state)!.player;
+    const createWorker = (): WorkerLike => {
+      throw new Error('no workers here');
+    };
+    const client = createNpcClient(engine, 'champion', { createWorker, stallMs: 0 });
+    await expect(client.chooseAction(state)).resolves.toEqual(chooseAction(engine, state));
+    // Registered last: the hook stays for the rest of this file.
+    const marker = { t: 'choose', value: 'from-the-pack-hook' } as const;
+    registerNpcHook({
+      packId: 'npc-client-test',
+      factions: [engine.scenario.armies[player].faction],
+      chooseAction: () => marker,
+    });
+    await expect(client.chooseAction(state)).resolves.toEqual(marker);
+    expect(packOrFallback(engine, state, chooseAction)).toEqual(marker);
   });
 });

@@ -14,6 +14,7 @@ import {
   canUndo,
   newSession,
   isOutdated,
+  packProblem,
   parseRecord,
   replay,
   shouldResume,
@@ -59,6 +60,8 @@ interface GameStore {
   canContinue: boolean;
   /** The start screen says the saved game is from an older version. */
   outdated: boolean;
+  /** The start screen says the saved game needs a private pack this install lacks (P1). */
+  packNotice: string | null;
   resume(): void;
   showToast(text: string, tone?: Toast['tone']): void;
   clearToast(): void;
@@ -93,6 +96,8 @@ export interface Start {
   canContinue: boolean;
   /** A saved game could not be continued (older rules version, or it no longer replays). */
   outdated?: boolean;
+  /** A saved game could not be continued: it needs a private pack that is missing or changed. */
+  packNotice?: string;
 }
 
 /**
@@ -103,6 +108,15 @@ export function initialSession(opts: UrlOptions): Start {
   const direct = opts.seed !== null || opts.side !== null || opts.fresh || opts.deploy === true;
   const record = loadSaved();
   const resumable = !!record && (!direct || shouldResume(record, opts));
+  const packIssue = resumable ? packProblem(record) : null;
+  if (resumable && packIssue) {
+    return {
+      session: placeholder(opts),
+      started: false,
+      canContinue: false,
+      packNotice: packIssue,
+    };
+  }
   if (resumable && isOutdated(record)) {
     return { session: placeholder(opts), started: false, canContinue: false, outdated: true };
   }
@@ -155,6 +169,7 @@ export function createGameStore(initial: Start, fast: boolean) {
     started: initial.started,
     canContinue: initial.canContinue,
     outdated: initial.outdated ?? false,
+    packNotice: initial.packNotice ?? null,
     resume() {
       set({ started: true });
     },
@@ -206,6 +221,7 @@ export function createGameStore(initial: Start, fast: boolean) {
         session,
         started: true,
         outdated: false,
+        packNotice: null,
         toast: null,
         gameId: s.gameId + 1,
         lastFocus: null,

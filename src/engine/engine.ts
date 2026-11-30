@@ -5,6 +5,7 @@ import './abilities/manifestation-defs.js';
 import { GLAMOURWEAVE_REROLL_ID } from './abilities/sylvaneth.js';
 import { declareAbility } from './abilities/magic.js';
 import { illegal, type Ctx } from './ctx.js';
+import { initPackState } from './extensions.js';
 import { attackerOf, isFactionTerrainUnit, profileOf, unitById } from './query.js';
 import { autoSweepPicks } from './sweep.js';
 import { RngCursor, rngFromSeed } from './rng.js';
@@ -476,6 +477,7 @@ export function createEngine(scenario: Scenario): Engine {
     initFury(s, attackerOf(scenario));
     s.active = attackerOf(scenario);
     s.firstPlayer = attackerOf(scenario);
+    initPackState(scenario, s);
     const ctx: Ctx = { scenario, s, events: [], rng: new RngCursor(s.rng) };
     if (isDeployMode) {
       s.stack = buildDeploymentFrames(scenario, s.units);

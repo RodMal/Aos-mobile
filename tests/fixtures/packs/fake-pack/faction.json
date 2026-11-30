@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "1.2.0",
+  "dataVersion": "fake-pack-1",
+  "generator": "hand-written test fixture",
+  "id": "fake-pack:faction",
+  "slug": "testlings",
+  "name": "Testlings",
+  "grandAlliance": "Order",
+  "battleTraits": [
+    {
+      "id": "fake-pack:tally",
+      "name": "Tally of Pretend",
+      "kind": "passive",
+      "effect": "FAKE TEST TEXT: count your turns.",
+      "effectPlain": "FAKE TEST TEXT: count your turns.",
+      "keywords": []
+    }
+  ],
+  "battleFormations": [
+    {
+      "id": "fake-pack:formation",
+      "name": "Practice Formation",
+      "abilities": [
+        {
+          "id": "fake-pack:drill",
+          "name": "Pretend Drill",
+          "kind": "passive",
+          "effect": "FAKE TEST TEXT: no effect.",
+          "effectPlain": "FAKE TEST TEXT: no effect.",
+          "keywords": []
+        }
+      ]
+    }
+  ],
+  "warscrollIds": ["fake-pack:testmaster", "fake-pack:dummies"],
+  "warscrolls": [
+    {
+      "id": "fake-pack:testmaster",
+      "slug": "grand-testmaster",
+      "name": "Grand Testmaster",
+      "factionIds": ["fake-pack:faction"],
+      "keywords": ["HERO", "INFANTRY", "ORDER", "TESTLING"],
+      "primaryCategory": "HERO",
+      "stats": { "move": "5\"", "health": 6, "save": "4+", "control": 2 },
+      "weapons": [
+        {
+          "id": "fake-pack:mallet",
+          "name": "Rubber Mallet",
+          "kind": "melee",
+          "attacks": "3",
+          "hit": "4+",
+          "wound": "4+",
+          "rend": "-",
+          "damage": "1",
+          "abilities": []
+        }
+      ],
+      "abilities": [
+        {
+          "id": "fake-pack:bravado",
+          "name": "Placeholder Bravado",
+          "kind": "passive",
+          "effect": "FAKE TEST TEXT: this unit has WARD (5+).",
+          "effectPlain": "FAKE TEST TEXT: this unit has WARD (5+).",
+          "keywords": []
+        }
+      ],
+      "models": [
+        {
+          "id": "fake-pack:testmaster-model",
+          "name": "Grand Testmaster",
+          "min": 1,
+          "max": 1,
+          "perReinforce": 0,
+          "champion": false,
+          "championCount": 0,
+          "base": {
+            "raw": "40mm",
+            "parts": [
+              {
+                "shape": { "kind": "round", "diameterMm": 40 },
+                "alternatives": [],
+                "champion": false
+              }
+            ],
+            "source": "data",
+            "warnings": []
+          }
+        }
+      ],
+      "unitSize": 1,
+      "reinforce": { "allowed": false, "maxTimes": 0, "pointsMultiplier": 1 },
+      "points": 100,
+      "isHero": true,
+      "isUnique": false,
+      "isManifestation": false,
+      "regimentOptions": [{ "kind": "keyword", "value": "TESTLING", "recognised": true }],
+      "canBeGeneral": true,
+      "legends": false,
+      "pathToGlory": false,
+      "src": [{ "file": "tests/fixtures/packs/fake-pack", "entryId": "fake" }]
+    },
+    {
+      "id": "fake-pack:dummies",
+      "slug": "dummy-squad",
+      "name": "Dummy Squad",
+      "factionIds": ["fake-pack:faction"],
+      "keywords": ["INFANTRY", "ORDER", "SAURUS", "SERAPHON", "TESTLING"],
+      "primaryCategory": "INFANTRY",
+      "stats": { "move": "5\"", "health": 1, "save": "5+", "control": 1 },
+      "weapons": [
+        {
+          "id": "fake-pack:foam-spears",
+          "name": "Foam Spears",
+          "kind": "melee",
+          "attacks": "1",
+          "hit": "4+",
+          "wound": "4+",
+          "rend": "-",
+          "damage": "1",
+          "abilities": []
+        }
+      ],
+      "abilities": [],
+      "models": [
+        {
+          "id": "fake-pack:dummy-model",
+          "name": "Dummy",
+          "min": 5,
+          "max": 5,
+          "perReinforce": 5,
+          "champion": false,
+          "championCount": 0,
+          "base": {
+            "raw": "25mm",
+            "parts": [
+              {
+                "shape": { "kind": "round", "diameterMm": 25 },
+                "alternatives": [],
+                "champion": false
+              }
+            ],
+            "source": "data",
+            "warnings": []
+          }
+        }
+      ],
+      "unitSize": 5,
+      "reinforce": { "allowed": true, "maxTimes": 1, "pointsMultiplier": 2 },
+      "points": 80,
+      "isHero": false,
+      "isUnique": false,
+      "isManifestation": false,
+      "regimentOptions": [],
+      "canBeGeneral": false,
+      "legends": false,
+      "pathToGlory": false,
+      "src": [{ "file": "tests/fixtures/packs/fake-pack", "entryId": "fake" }]
+    }
+  ],
+  "enhancements": [],
+  "lores": [],
+  "regimentsOfRenown": [],
+  "matchedPlay": true,
+  "universal": false,
+  "legends": false,
+  "pathToGlory": false,
+  "src": [{ "file": "tests/fixtures/packs/fake-pack", "entryId": "fake" }]
+}

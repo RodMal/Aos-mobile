@@ -27,6 +27,7 @@
  * Pure and deterministic: no dice, no search, nothing from `state.rng`. Each entry point returns
  * `undefined` for a unit the plan has no opinion on, and the baseline then decides.
  */
+import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import {
   aliveIndices,
   hasKeyword,
@@ -124,6 +125,7 @@ export function seraphonRole(
   unit: UnitState,
 ): SeraphonRole | null {
   if (!onTable(scenario, unit) || !isSeraphon(scenario, unit)) return null;
+  if (!isCoreSeraphonArmy(scenario, unit.owner)) return null;
   const kw = (k: string) => hasKeyword(scenario, unit, k);
   if (kw('SLANN')) return 'slann';
   if (seraphonHammer(scenario, state, unit.owner)?.id === unit.id) return 'hammer';

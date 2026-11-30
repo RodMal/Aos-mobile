@@ -7,6 +7,7 @@
  * the enemy's combat spells. Keyed by ability id, so it plays any Seraphon list. Pure and
  * deterministic; it reads the options the engine offers and never rolls dice.
  */
+import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import {
   aliveIndices,
   hasKeyword,
@@ -200,6 +201,7 @@ export function seraphonMagicAction(
   player: PlayerId,
 ): Action | null {
   const { scenario } = engine;
+  if (!isCoreSeraphonArmy(scenario, player)) return null;
   // Only Seraphon wizards know these spells and abilities.
   const wizards = unitsOf(state, player).filter(
     (u) =>
