@@ -62,15 +62,9 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
-### M5w2 Maelstrom: no casting near own Maelstrom
-
-- **Tier**: agy
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts` (`maelstromGoal`, `maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`, I130 in `docs/RULES-DECISIONS.md`
-- **Done when**: the NPC avoids casting spells within 12" of its own Maelstrom (Necrotic Vortex feeds it); summoning is enabled only if the measured own/enemy Morbid Detonation damage on the gate seeds clearly favours the enemy and the per-army win rate does not drop (I127); the skipped sim test is un-skipped and passes.
-- **Notes**: Antigravity: keep to the Done-when; run the strength gate shards (`pnpm test:strength`) and report per-army results in the PR body; drop any behaviour that lowers the win rate (I127).
-
 ## Waiting on the owner
+
+- M5w2 Maelstrom summoning (agy, 2026-11-30): the 12" no-casting guard near an own Maelstrom shipped for the baseline and `heroPlan`. With it, summoning was measured on non-held-out seeds and still does not favour the enemy (champion games: Morbid Detonation own 11 / enemy 0 quick-start, own 21 / enemy 2 with deployment; the baseline summons in 4 of 80 games with no detonation), and Seraphon's win rate dips slightly, so `MAELSTROM_SUMMON_ENABLED` stays false and the `tests/sim/maelstrom.test.ts` check stays skipped (I130). Options: keep it off, or give the summon a stricter condition in a new task.
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.

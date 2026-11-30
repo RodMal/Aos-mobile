@@ -23,7 +23,10 @@ describe('Malevolent Maelstrom', () => {
   }, 120_000);
 });
 
-// M5w: summoning stays off (owner, 2026-11-30; I130). Un-skip in M5w2, which stops the NPC casting near its own Maelstrom and re-enables the summon.
+// M5w/M5w2: summoning stays off (I130). Even with the M5w2 no-casting-near-own-Maelstrom rule,
+// enabling summoning yields 0 own / 0 enemy detonation damage over these 20 seeds (and hits own
+// side harder in champion games: 11 own / 0 enemy quick-start, 21 own / 2 enemy deploy) while
+// lowering Seraphon's win rate (I127). Keep skipped until a future strategy makes summoning net-positive.
 describe.skip('Malevolent Maelstrom (M5w)', () => {
   it('hurts the enemy more than its own side over 20 seeds', () => {
     const engine = createEngine(

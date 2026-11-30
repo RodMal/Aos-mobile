@@ -8,7 +8,7 @@
  *
  * - Hero phase magic: spell and prayer targets, cast order (resolving a follow-up cast for
  *   combo setup spells like Celestial Doom), manifestation summons (Malevolent Maelstrom stays
- *   off per I130) and banishments.
+ *   off per I130; casters avoid spells within 12" of an own Maelstrom per M5w2) and banishments.
  * - Command-point spending and kept CP: Rally (own and enemy hero phase), All-out Attack
  *   (shooting and combat, when the `targets` switch is off), All-out Defence, Counter-charge,
  *   Redeploy (objective or fragile-unit escape placement) and Power Through (own and enemy end
@@ -62,6 +62,7 @@ import { FURY_OF_THE_FOREST_ID } from '../engine/abilities/commands.js';
 import { remainingPowerLevel } from '../engine/abilities/magic.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+  DETONATION_RANGE,
   MECHANISMS_OF_TIME_ID,
 } from '../engine/abilities/manifestations.js';
 import {
@@ -84,7 +85,16 @@ import { inCreepingOvergrowth } from '../engine/overgrowth.js';
 import { ARMOUR_CRUNCHER_ROLL_ID } from '../engine/seraphonActive.js';
 import { SCYTHING_BLADE_ID } from '../engine/sweep.js';
 import { ARCANE_VASSAL_ID } from '../rules/factions/kroak.js';
-import { bestAllocations, chooseAction, contesting, isRanged, nearestEnemy } from './baseline.js';
+import {
+  MAELSTROM_SUMMON_ENABLED,
+  bestAllocations,
+  chooseAction,
+  contesting,
+  isRanged,
+  maelstromSpotIsHostile,
+  nearestEnemy,
+} from './baseline.js';
+import { nearOwnMaelstrom } from './maelstrom.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import type { NpcConfig } from './params/schema.js';
@@ -585,7 +595,24 @@ function sideManifestationsValue(engine: Engine, state: GameState, side: PlayerI
       const friendNear = mine.some((u) => unitsWithin(scenario, m, u, 12));
       total += 0.25 + (friendNear ? 0.15 : 0);
     } else if (ws === MALEVOLENT_MAELSTROM_WARSCROLL_ID) {
-      total -= 0.4;
+      if (!MAELSTROM_SUMMON_ENABLED) {
+        total -= 0.4;
+      } else {
+        const move = profileOf(scenario, m).move;
+        let friendPts = 0;
+        let foePts = 0;
+        for (const u of mine) {
+          if (unitDistance(scenario, m, u) <= DETONATION_RANGE) {
+            friendPts += profileOf(scenario, u).points;
+          }
+        }
+        for (const e of theirs) {
+          if (unitDistance(scenario, m, e) <= DETONATION_RANGE + move) {
+            foePts += profileOf(scenario, e).points;
+          }
+        }
+        total += foePts > friendPts ? 0.35 : -0.4;
+      }
     } else {
       total += 0.25 + (nearestEnemyDist <= 16 ? 0.15 : 0);
     }
@@ -886,6 +913,7 @@ function magicCandidates(
     const p = profileOf(scenario, unit);
     if ((p.wizard ?? 0) === 0 && (p.priest ?? 0) === 0) continue;
     if (remainingPowerLevel(scenario, unit) <= 0) continue;
+    const avoidSpells = nearOwnMaelstrom(scenario, state, unit);
     const opts = engine
       .unitOptions(state, unit.id)
       .filter((o): o is Extract<UnitOption, { t: 'ability' }> => o.t === 'ability');
@@ -899,8 +927,14 @@ function magicCandidates(
       ) {
         continue;
       }
-      // Malevolent Maelstrom summon stays disabled (I130).
-      if (o.abilityId === MALEVOLENT_MAELSTROM_SUMMON_ID) continue;
+      // M5w2 (I130): do not cast spells (summons included) within 12" of our own Maelstrom.
+      if (avoidSpells && (o.kind === 'spell' || o.kind === 'summon')) continue;
+      if (
+        o.abilityId === MALEVOLENT_MAELSTROM_SUMMON_ID &&
+        (!MAELSTROM_SUMMON_ENABLED || !maelstromSpotIsHostile(engine, state, unit))
+      ) {
+        continue;
+      }
 
       if (o.kind === 'summon') {
         const def = getAbility(o.abilityId);
@@ -932,6 +966,7 @@ function magicCandidates(
 
       if (o.abilityId === ARCANE_VASSAL_ID) {
         for (const tid of o.targets) {
+          if (nearOwnMaelstrom(scenario, state, state.units[tid]!)) continue;
           ranked.push({
             action: { t: 'ability', unit: unit.id, abilityId: ARCANE_VASSAL_ID, target: tid },
             score: 800,

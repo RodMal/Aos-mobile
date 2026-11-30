@@ -28,6 +28,7 @@ import {
 } from '../engine/index.js';
 import { remainingPowerLevel } from '../engine/abilities/magic.js';
 import { ARCANE_VASSAL_ID, hasSupremeMaster } from '../rules/factions/kroak.js';
+import { nearOwnMaelstrom } from './maelstrom.js';
 
 export const CELESTIAL_DELIVERANCE_ID = 'f7bf-5a9-2828-a74';
 export const COMETS_CALL_ID = '78d-5a7e-a6c9-7674';
@@ -138,6 +139,7 @@ function mortalCast(
   for (const id of MORTAL_SPELL_IDS) {
     for (const unit of units) {
       if (unit.status !== 'battlefield') continue;
+      if (nearOwnMaelstrom(engine.scenario, state, unit)) continue;
       const option = abilityOptions(engine, state, unit).find(
         (o) => o.abilityId === id && o.targets.length > 0,
       );
@@ -162,15 +164,17 @@ export function arcaneVassalAction(
     if (slann.status !== 'battlefield') continue;
     const av = abilityOptions(engine, state, slann).find((o) => o.abilityId === ARCANE_VASSAL_ID);
     if (!av) continue;
-    const own = abilityOptions(engine, state, slann).find((o) =>
-      MORTAL_SPELL_IDS.includes(o.abilityId),
-    );
+    const slannBlocked = nearOwnMaelstrom(scenario, state, slann);
+    const own = slannBlocked
+      ? undefined
+      : abilityOptions(engine, state, slann).find((o) => MORTAL_SPELL_IDS.includes(o.abilityId));
     const reachNow = new Set(own?.targets ?? []);
     const hiddenNow = [...reachNow].some((id) =>
       holdingBack(scenario, state, player, state.units[id]!),
     );
     if (hiddenNow) continue;
     for (const vassal of [...av.targets].sort()) {
+      if (nearOwnMaelstrom(scenario, state, state.units[vassal]!)) continue;
       const action: Action = {
         t: 'ability',
         unit: slann.id,
@@ -223,6 +227,7 @@ export function seraphonMagicAction(
   if (profileOf(scenario, t).ward != null && !doomed) {
     for (const u of unitsOf(state, player)) {
       if (u.status !== 'battlefield') continue;
+      if (nearOwnMaelstrom(scenario, state, u)) continue;
       const doom = abilityOptions(engine, state, u).find(
         (o) => o.abilityId === CELESTIAL_DOOM_ID && o.targets.includes(target),
       );
