@@ -61,13 +61,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
 - **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to ±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
-### M5n Docs for M5
-
-- **Tier**: agy
-- **Touches**: docs
-- **Read**: `docs/HANDOVER.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`
-- **Done when**: HANDOVER and ARCHITECTURE cover the AI code map (`index`, `evaluate`, `search`, `budget`, `selfplay`, `train`, `params`); that the NPC never reads `state.rng`; how a champion ships (train, then gate, then version bump); the device memory and its reset; the test-only `npc=baseline` switch on the `?e2e` page; the ladder of champion results. The ROADMAP M5 row is marked done.
-
 ### M5x NPC uses Seraphon reactions and Carnosaur abilities
 
 - **Tier**: sonnet+review
