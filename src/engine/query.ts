@@ -305,6 +305,15 @@ export function gapToEnemies(
   return best;
 }
 
+/**
+ * Damaged (I128): the unit has 1 or more damage points, or is missing models from its starting
+ * strength. Healed back to full with no missing models it is no longer damaged. This is not
+ * Battle Damaged, which uses the threshold printed on its warscroll.
+ */
+export function isDamaged(unit: UnitState): boolean {
+  return unit.damage > 0 || unit.models.some((m) => !m.alive);
+}
+
 export function inCombat(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   let found = false;
   forEnemiesWithin(scenario, state, unit, COMBAT_RANGE, () => {
