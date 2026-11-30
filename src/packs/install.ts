@@ -6,12 +6,14 @@
  * same pack object and throws on any collision with the core or another pack.
  */
 import {
+  checkPackFaction,
   packFactionInfo,
   registerPackFaction,
+  unregisterPackFaction,
   type FactionSlug,
   type Lore,
 } from '../data/catalog.js';
-import { registerPackLists, type ArmyList } from '../data/lists.js';
+import { checkPackListIds, registerPackLists, type ArmyList } from '../data/lists.js';
 import { FactionSchema, LoreContentSchema, type Faction } from '../data/schema/index.js';
 import { getAbility, registerAbility } from '../engine/abilities/effects.js';
 import { registerExtension, registerNpcHook } from '../engine/extensions.js';
@@ -64,21 +66,39 @@ export function installPack(pack: FactionPack): void {
     }
   }
 
-  registerPackFaction(
-    { slug: faction.slug, packId: pack.id, packVersion: pack.version, label: pack.label },
-    faction,
-    lores,
-  );
+  const abilityIds = new Set<string>();
+  for (const def of pack.abilities ?? []) {
+    if (abilityIds.has(def.id)) fail(`ability id "${def.id}" is listed twice`);
+    abilityIds.add(def.id);
+  }
+  const lists: ArmyList[] = pack.lists ?? [];
+  for (const list of lists) {
+    if (list.faction !== faction.slug) fail(`list "${list.id}" is not of the pack's faction`);
+  }
+  checkPackListIds(lists);
+  const info = {
+    slug: faction.slug,
+    packId: pack.id,
+    packVersion: pack.version,
+    label: pack.label,
+  };
+  checkPackFaction(info, faction, lores);
+
+  // Every check passed except list legality, which needs the faction registered: register it,
+  // check the lists, and take it out again if one fails, so a bad pack is never half-installed.
+  registerPackFaction(info, faction, lores);
+  for (const list of lists) {
+    const check = checkList(list);
+    if (!check.legal) {
+      unregisterPackFaction(faction.slug, lores);
+      fail(`list "${list.id}" is not legal: ${check.problems[0]!.message}`);
+    }
+  }
+  // Nothing below can fail: ids and collisions were checked above.
   for (const def of pack.abilities ?? []) registerAbility(def);
   const factions = [faction.slug];
   if (pack.extension) registerExtension({ ...pack.extension, packId: pack.id, factions });
   if (pack.npc) registerNpcHook({ ...pack.npc, packId: pack.id, factions });
-  const lists: ArmyList[] = pack.lists ?? [];
-  for (const list of lists) {
-    if (list.faction !== faction.slug) fail(`list "${list.id}" is not of the pack's faction`);
-    const check = checkList(list);
-    if (!check.legal) fail(`list "${list.id}" is not legal: ${check.problems[0]!.message}`);
-  }
   registerPackLists(lists);
   INSTALLED.set(pack.id, { pack, slug: faction.slug });
 }

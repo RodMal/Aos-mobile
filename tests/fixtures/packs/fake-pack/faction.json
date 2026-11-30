@@ -105,7 +105,7 @@
       "slug": "dummy-squad",
       "name": "Dummy Squad",
       "factionIds": ["fake-pack:faction"],
-      "keywords": ["INFANTRY", "ORDER", "TESTLING"],
+      "keywords": ["INFANTRY", "ORDER", "SAURUS", "SERAPHON", "TESTLING"],
       "primaryCategory": "INFANTRY",
       "stats": { "move": "5\"", "health": 1, "save": "5+", "control": 1 },
       "weapons": [

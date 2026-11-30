@@ -10,6 +10,7 @@ import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
 import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';
 import type { ArmyList } from '../data/lists.js';
+import { packOrFallback } from '../engine/extensions.js';
 import type { Action, GameState } from '../engine/index.js';
 import { playLists } from '../game.js';
 
@@ -41,7 +42,7 @@ scope.onmessage = (event) => {
     if (stallMs) for (const end = Date.now() + stallMs; Date.now() < end;);
     const { action, nodes } =
       npc === 'baseline'
-        ? { action: chooseAction(engine, state), nodes: 0 }
+        ? { action: packOrFallback(engine, state, chooseAction), nodes: 0 }
         : chooseNpcWithBudget(engine, state, loadChampion(), turn);
     scope.postMessage({ id, action, nodes });
   } catch (err) {

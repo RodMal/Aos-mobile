@@ -108,6 +108,18 @@ export function unitPackState(unit: UnitState, packId: string): PackState {
   return (unit.ext[packId] ??= {});
 }
 
+/**
+ * A pack's NPC answer if it has one, else `fallback`'s: for every NPC path that does not go
+ * through `chooseNpcAction` (the baseline fallback on the UI thread, the e2e baseline worker).
+ */
+export function packOrFallback(
+  engine: Engine,
+  state: GameState,
+  fallback: (engine: Engine, state: GameState) => Action,
+): Action {
+  return packNpcAction(engine, state) ?? fallback(engine, state);
+}
+
 /** The first pack NPC answer for the player who must decide, or null (no pack, or it passes). */
 export function packNpcAction(engine: Engine, state: GameState): Action | null {
   if (NPC_HOOKS.length === 0) return null;

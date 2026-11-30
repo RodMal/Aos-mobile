@@ -296,12 +296,17 @@ const PACK_LISTS: ArmyList[] = [];
 
 /** Adds a pack's built-in lists (P1); their faction must already be registered. */
 export function registerPackLists(lists: readonly ArmyList[]): void {
+  checkPackListIds(lists);
+  for (const list of lists) factionOf(list.faction);
+  PACK_LISTS.push(...lists);
+}
+
+/** Throws if a list id is a built-in list's already, or repeated among `lists`. */
+export function checkPackListIds(lists: readonly ArmyList[]): void {
+  const ids = new Set(builtInLists().map((l) => l.id));
   for (const list of lists) {
-    if (builtInLists().some((l) => l.id === list.id)) {
-      throw new Error(`built-in list id "${list.id}" is taken`);
-    }
-    factionOf(list.faction);
-    PACK_LISTS.push(list);
+    if (ids.has(list.id)) throw new Error(`built-in list id "${list.id}" is taken`);
+    ids.add(list.id);
   }
 }
 

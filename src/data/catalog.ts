@@ -108,6 +108,25 @@ function allWarscrollSources(): Faction[] {
  * warscroll id or a lore id is already taken, so a pack can never shadow core data.
  */
 export function registerPackFaction(info: PackFactionInfo, faction: Faction, lores: Lore[]): void {
+  checkPackFaction(info, faction, lores);
+  FACTIONS[info.slug] = faction;
+  PACK_FACTIONS.set(info.slug, info);
+  PACK_LORES.push(...lores);
+}
+
+/** Undoes `registerPackFaction` (a pack whose later checks failed is never half-installed). */
+export function unregisterPackFaction(slug: string, lores: Lore[]): void {
+  if (!PACK_FACTIONS.has(slug)) return;
+  Reflect.deleteProperty(FACTIONS, slug);
+  PACK_FACTIONS.delete(slug);
+  for (const l of lores) {
+    const i = PACK_LORES.indexOf(l);
+    if (i >= 0) PACK_LORES.splice(i, 1);
+  }
+}
+
+/** Throws if a pack faction's slug, faction id, warscroll ids or lore ids are taken. */
+export function checkPackFaction(info: PackFactionInfo, faction: Faction, lores: Lore[]): void {
   if (isKnownFaction(info.slug) || faction.slug !== info.slug) {
     throw new Error(`pack ${info.packId}: faction slug "${faction.slug}" is taken or mismatched`);
   }
@@ -123,9 +142,6 @@ export function registerPackFaction(info: PackFactionInfo, faction: Faction, lor
   for (const l of lores) {
     if (loreIds.has(l.id)) throw new Error(`pack ${info.packId}: lore id "${l.id}" is taken`);
   }
-  FACTIONS[info.slug] = faction;
-  PACK_FACTIONS.set(info.slug, info);
-  PACK_LORES.push(...lores);
 }
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

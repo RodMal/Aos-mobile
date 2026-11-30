@@ -7,6 +7,7 @@
  * and a stuck worker is restarted.
  */
 import { chooseAction } from '../../ai/baseline.js';
+import { packOrFallback } from '../../engine/extensions.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
 import type { NpcRequest, NpcResponse } from '../../worker/npc.worker.js';
 
@@ -68,7 +69,8 @@ export function createNpcClient(
   /** The fallback is always the baseline: search never runs on the UI thread. */
   const engineNow = (): Engine =>
     typeof engineOrGetter === 'function' ? engineOrGetter() : engineOrGetter;
-  const local = (state: GameState): Action => chooseAction(engineNow(), state);
+  // A private pack's NPC hook answers first for its army, as in the worker (P1).
+  const local = (state: GameState): Action => packOrFallback(engineNow(), state, chooseAction);
   let worker: WorkerLike | null = null;
   let nextId = 1;
   interface Entry {

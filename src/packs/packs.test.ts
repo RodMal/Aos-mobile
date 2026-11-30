@@ -11,6 +11,9 @@ import { factionLabel, factionSlugs, isKnownFaction } from '../data/catalog.js';
 import { builtInLists, SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../data/lists.js';
 import { cloneState } from '../engine/clone.js';
 import { createEngine, createScenario, unitGrants, type GameState } from '../engine/index.js';
+import { getAbility, hasKeyword } from '../engine/index.js';
+import { seraphonRole } from '../ai/seraphonPlan.js';
+import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { checkList } from '../rules/army/legality.js';
 import { pickableLists } from '../ui/lists/savedLists.js';
 import { newSession, packProblem, replay, toRecord } from '../ui/game/session.js';
@@ -111,6 +114,44 @@ describe('with the fake pack', () => {
     expect(() => installPack({ ...fakePack })).toThrow(/another pack with this id/);
   });
 
+  it('a pack that fails a check installs nothing (an illegal list)', () => {
+    const faction = fakePack.faction as { warscrolls: { id: string; abilities: object[] }[] };
+    const before = factionSlugs();
+    const bad: FactionPack = {
+      ...fakePack,
+      id: 'half-pack',
+      faction: {
+        ...faction,
+        slug: 'halflings-test',
+        id: 'half-pack:faction',
+        warscrolls: faction.warscrolls.map((w) => ({ ...w, id: `half-${w.id}`, abilities: [] })),
+      },
+      abilities: [{ id: 'half-pack:ability', name: 'Half', kind: 'passive' }],
+      // No general: not legal.
+      lists: [{ ...FAKE_LIST(), id: 'half-list', faction: 'halflings-test', units: [] }],
+    };
+    expect(() => installPack(bad)).toThrow(/list "half-list" is not legal/);
+    expect(factionSlugs()).toEqual(before);
+    expect(isKnownFaction('halflings-test')).toBe(false);
+    expect(getAbility('half-pack:ability')).toBeUndefined();
+    expect(installedPacks().map((p) => p.id)).toEqual([FAKE_PACK_ID]);
+    expect(builtInLists().some((l) => l.id === 'half-list')).toBe(false);
+  });
+
+  it("the NPC's core Seraphon plan stays off for a pack army with Seraphon keywords", () => {
+    const engine = createEngine(createScenario([FAKE_LIST(), SERAPHON_SUNCLAW_STARHOST]));
+    const state = engine.newGame(3);
+    const squad = Object.values(state.units).find((u) => u.name === 'Dummy Squad')!;
+    expect(hasKeyword(engine.scenario, squad, 'SAURUS')).toBe(true);
+    expect(seraphonRole(engine.scenario, state, squad)).toBeNull();
+    expect(isCoreSeraphonArmy(engine.scenario, 0)).toBe(false);
+    expect(isCoreSeraphonArmy(engine.scenario, 1)).toBe(true);
+    const roles = Object.values(state.units)
+      .filter((u) => u.owner === 1)
+      .map((u) => seraphonRole(engine.scenario, state, u));
+    expect(roles.some((r) => r !== null)).toBe(true);
+  });
+
   it("fires the pack's registered ability (Placeholder Bravado: a 5+ ward)", () => {
     const engine = createEngine(createScenario([FAKE_LIST(), SERAPHON_SUNCLAW_STARHOST]));
     const state = engine.newGame(3);
@@ -156,6 +197,12 @@ describe('with the fake pack', () => {
         }
       }
       expect(priority.length).toBeGreaterThan(0);
+      // The Great Plan and its Asterisms are keyed by the core battle trait's id: never offered
+      // to the pack's army, though its Dummy Squads are SERAPHON SAURUS.
+      const asterisms = seen
+        .map((x) => engine.decision(x.state)!)
+        .filter((d) => d.kind === 'asterism' && lists[d.player].faction === 'testlings');
+      expect(asterisms).toEqual([]);
     }
   });
 

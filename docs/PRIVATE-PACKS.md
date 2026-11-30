@@ -29,7 +29,16 @@ Scripts run through `tsx` (`pnpm game-hashes`, `selfplay`, `train`) and the simu
 
 **Extension state** (`src/engine/types.ts`, additive): `PlayerState.ext` and `UnitState.ext` are `Record<packId, { [key]: PackJson }>`. They hold plain JSON (counters, tokens, choices), are deep-copied by `cloneState` and are absent in every game without a pack. A pack writes only its own key. `armyPackState(s, player, packId)` and `unitPackState(unit, packId)` are the helpers. For log lines, push `{ t: 'note', text }`.
 
-**Pack code is core code**: no DOM, React, `Math.random` or `Date.now`. All dice come from `ctx.rng` (`d6(ctx)`). ESLint applies the core rules to `private/packs/**` and `tsconfig.core.json` typechecks it. Pack units are ordinary units to the core. Core rules keyed on a keyword (for example `SERAPHON`) also apply to pack units that have that keyword. Core rules keyed on a BSData id do not fire for pack ids.
+**Pack code is core code**: no DOM, React, `Math.random` or `Date.now`. All dice come from `ctx.rng` (`d6(ctx)`). ESLint applies the core rules to `private/packs/**` and `tsconfig.core.json` typechecks it. Pack units are ordinary units to the core.
+
+**What stays off for a pack army:**
+
+- **Rules gated by id.** Every core faction rule fires from a BSData id the pack does not have, so none fires for a pack army, even if its units carry `SERAPHON`, `SAURUS` and the like. This covers:
+  - battle traits: The Great Plan and its Asterisms, Creeping Overgrowth, Seasons of War;
+  - warscroll, enhancement and formation abilities (`src/engine/abilities/*`, keyed by id);
+  - Dead for Innumerable Ages, Kroak and the faction terrain abilities.
+- **Keyword filters.** Some of these core abilities filter targets by keyword ("friendly `SERAPHON` units"). They only ever pick units of the same army as the core warscroll that has the ability, so pack units are not affected.
+- **NPC modules.** The NPC's core Seraphon modules gate on `isCoreSeraphonArmy` (the army has The Great Plan), never on keywords, so they stay off for a pack army: the plan's roles (`seraphonRole`, `src/ai/seraphonPlan.ts`), Seraphon magic (`seraphonMagicAction`) and Celestial Conduit (`npcConduitHelps`). A pack army gets the generic baseline plus its own `npc` hook.
 
 ## Saved games and replays
 
