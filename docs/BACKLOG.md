@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### M5w Maelstrom movement
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts` (`maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`
-- **Done when**: before it detonates, the baseline moves the Malevolent Maelstrom (`1f2c-ca29-2c5b-24ba`) to a spot where enemy points within 9" exceed friendly points within 9", or holds it still if no such spot exists; the summon gate `MAELSTROM_SUMMON_ENABLED` is turned back on; over 20 seeds the sim test `enemy > 0 && own < enemy` passes un-skipped (`describe.skip` removed in `tests/sim/maelstrom.test.ts`).
-- **Ruling**: owner, 2026-11-29: M5s shipped with the NPC never summoning the Maelstrom. Current figures with the gate on and movement unchanged: own 33, enemy 6 (Morbid Detonation damage over 20 seeds).
-
 ### M5i Movement and objective planning
 
 - **Tier**: opus
@@ -101,6 +93,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
+
+### M5w2 Maelstrom: no casting near own Maelstrom
+
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Read**: `src/ai/baseline.ts` (`maelstromGoal`, `maelstromSpotIsHostile`, `MAELSTROM_SUMMON_ENABLED`), `tests/sim/maelstrom.test.ts`, I130 in `docs/RULES-DECISIONS.md`
+- **Done when**: the NPC avoids casting spells within 12" of its own Maelstrom (Necrotic Vortex feeds it); summoning is enabled only if the measured own/enemy Morbid Detonation damage on the gate seeds clearly favours the enemy and the per-army win rate does not drop (I127); the skipped sim test is un-skipped and passes.
 
 ## Waiting on the owner
 
