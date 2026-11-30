@@ -1,5 +1,7 @@
 import {
   FACTIONS,
+  factionLabel,
+  factionOf,
   findEnhancement,
   findFormation,
   findLore,
@@ -70,7 +72,7 @@ export interface Army {
 }
 
 export function resolveArmy(list: ArmyList): Army {
-  const faction = FACTIONS[list.faction];
+  const faction = factionOf(list.faction);
   const units = list.units.map((u, index): ArmyUnit => {
     const enhancements = (u.enhancements ?? []).map((name) => findEnhancement(list.faction, name));
     return {
@@ -85,7 +87,7 @@ export function resolveArmy(list: ArmyList): Army {
   return {
     list,
     faction: list.faction,
-    factionName: faction.name,
+    factionName: factionLabel(list.faction),
     units,
     battleTraits: faction.battleTraits,
     formation: { name: formation.name, abilities: formation.abilities },
@@ -128,7 +130,7 @@ export function unitPoints(faction: FactionSlug, unit: ArmyListUnit): number {
 /** An enhancement's points from the data (0 when it has none, or is not found). */
 export function enhancementPoints(faction: FactionSlug, name: string): number {
   const want = norm(name);
-  for (const table of FACTIONS[faction].enhancements) {
+  for (const table of FACTIONS[faction]?.enhancements ?? []) {
     const option = table.options.find((o) => norm(o.name) === want);
     if (option) return option.points ?? 0;
   }
@@ -138,7 +140,7 @@ export function enhancementPoints(faction: FactionSlug, name: string): number {
 /** A lore's price in the faction file (0 when it has none, or is not found). */
 export function lorePoints(faction: FactionSlug, name: string): number {
   const want = norm(name);
-  return FACTIONS[faction].lores.find((l) => norm(l.name) === want)?.points ?? 0;
+  return FACTIONS[faction]?.lores.find((l) => norm(l.name) === want)?.points ?? 0;
 }
 
 export interface ListPoints {
@@ -162,7 +164,7 @@ export function listPoints(list: ArmyList): ListPoints {
     .reduce((a, b) => a + b, 0);
   const want = norm(list.formation);
   const formation =
-    FACTIONS[faction].battleFormations.find((f) => norm(f.name) === want)?.points ?? 0;
+    FACTIONS[faction]?.battleFormations.find((f) => norm(f.name) === want)?.points ?? 0;
   const total = units + enhancements + formation + (LORE_POINTS_COUNTED ? lores : 0);
   return { units, enhancements, lores, formation, total };
 }
@@ -289,3 +291,26 @@ export const BUILT_IN_LISTS: ArmyList[] = [
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];
+
+const PACK_LISTS: ArmyList[] = [];
+
+/** Adds a pack's built-in lists (P1); their faction must already be registered. */
+export function registerPackLists(lists: readonly ArmyList[]): void {
+  checkPackListIds(lists);
+  for (const list of lists) factionOf(list.faction);
+  PACK_LISTS.push(...lists);
+}
+
+/** Throws if a list id is a built-in list's already, or repeated among `lists`. */
+export function checkPackListIds(lists: readonly ArmyList[]): void {
+  const ids = new Set(builtInLists().map((l) => l.id));
+  for (const list of lists) {
+    if (ids.has(list.id)) throw new Error(`built-in list id "${list.id}" is taken`);
+    ids.add(list.id);
+  }
+}
+
+/** The lists the picker offers before any saved list: the core ones, then the packs'. */
+export function builtInLists(): ArmyList[] {
+  return PACK_LISTS.length === 0 ? BUILT_IN_LISTS : [...BUILT_IN_LISTS, ...PACK_LISTS];
+}

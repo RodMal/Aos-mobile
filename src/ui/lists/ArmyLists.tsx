@@ -3,8 +3,13 @@
  * delete, and copy/paste export and import. Opens the builder for a new or saved list.
  */
 import { useState } from 'react';
-import type { FactionSlug } from '../../data/catalog.js';
-import { BUILT_IN_LISTS, listPoints, type ArmyList } from '../../data/lists.js';
+import {
+  factionLabel,
+  factionSlugs,
+  isKnownFaction,
+  type FactionSlug,
+} from '../../data/catalog.js';
+import { builtInLists, listPoints, type ArmyList } from '../../data/lists.js';
 import { checkList } from '../../rules/army/legality.js';
 import { blankList } from './draft.js';
 import { ListBuilder } from './ListBuilder.js';
@@ -65,20 +70,16 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
           <section className="builder-section">
             <h3>New list</h3>
             <div className="seg">
-              <button
-                className="seg-btn"
-                data-testid="new-list-sylvaneth"
-                onClick={() => start('sylvaneth')}
-              >
-                Sylvaneth
-              </button>
-              <button
-                className="seg-btn"
-                data-testid="new-list-seraphon"
-                onClick={() => start('seraphon')}
-              >
-                Seraphon
-              </button>
+              {factionSlugs().map((slug) => (
+                <button
+                  key={slug}
+                  className="seg-btn"
+                  data-testid={`new-list-${slug}`}
+                  onClick={() => start(slug)}
+                >
+                  {factionLabel(slug)}
+                </button>
+              ))}
             </div>
           </section>
           <section className="builder-section">
@@ -91,7 +92,11 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
                   <Summary list={list} />
                 </div>
                 <div className="list-row-actions">
-                  <button className="btn small-btn" onClick={() => setEditing(list)}>
+                  <button
+                    className="btn small-btn"
+                    disabled={!isKnownFaction(list.faction)}
+                    onClick={() => setEditing(list)}
+                  >
                     Edit
                   </button>
                   <button
@@ -141,7 +146,7 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
           </section>
           <section className="builder-section">
             <h3>Built-in lists</h3>
-            {BUILT_IN_LISTS.map((list) => (
+            {builtInLists().map((list) => (
               <div className="list-row" key={list.id}>
                 <div>
                   <div>{list.title}</div>

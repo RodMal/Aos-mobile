@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
@@ -5,8 +6,14 @@ import { defineConfig } from 'vitest/config';
 // `base: './'` keeps every asset URL relative, so the same `dist/` works at a domain root and
 // under a GitHub Pages project path (/Aos-mobile/). The PWA manifest and service worker are
 // relative too ('./' start_url and scope resolve against the manifest's own URL).
+// Private faction packs (P1, docs/PRIVATE-PACKS.md): `src/packs/discover.ts` globs
+// `@aos-packs/*/index.ts`. The folder is gitignored and absent in CI and the public build, where
+// the glob finds nothing. AOS_PACKS_DIR points it elsewhere (the e2e run of the fake test pack).
+const packsDir = resolve(import.meta.dirname, process.env.AOS_PACKS_DIR ?? 'private/packs');
+
 export default defineConfig({
   base: './',
+  resolve: { alias: { '@aos-packs': packsDir } },
   plugins: [
     react(),
     VitePWA({
@@ -44,6 +51,7 @@ export default defineConfig({
   build: { target: 'es2022', sourcemap: true },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}'],
+    // A private pack's own tests run with the rest when the pack is present (P1).
+    include: ['src/**/*.test.{ts,tsx}', 'private/packs/*/**/*.test.ts'],
   },
 });

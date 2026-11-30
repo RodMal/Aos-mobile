@@ -6,7 +6,16 @@ import tseslint from 'typescript-eslint';
 
 // The game core must stay free of the UI and of browser/Node APIs so it runs in a Web Worker,
 // in Node tests and in simulations unchanged.
-const CORE = ['src/geom/**/*.ts', 'src/engine/**/*.ts', 'src/rules/**/*.ts', 'src/ai/**/*.ts'];
+const CORE = [
+  'src/geom/**/*.ts',
+  'src/engine/**/*.ts',
+  'src/rules/**/*.ts',
+  'src/ai/**/*.ts',
+  // Private faction packs and the fake test pack are core code too (P1).
+  'src/packs/**/*.ts',
+  'private/packs/**/*.ts',
+  'tests/fixtures/packs/**/*.ts',
+];
 const CORE_MSG =
   'The game core (geom, engine, rules, ai) must not import UI code, React, or Node built-ins.';
 

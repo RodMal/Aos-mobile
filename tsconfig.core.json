@@ -12,6 +12,9 @@
     "src/rules/**/*.ts",
     "src/ai/**/*.ts",
     "src/data/**/*.ts",
+    "src/packs/types.ts",
+    "src/packs/install.ts",
+    "private/packs/**/*.ts",
     "data/**/*.json"
   ]
 }

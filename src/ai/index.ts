@@ -3,6 +3,7 @@
  * shipped config is the champion. With no feature switched on (version 0) it is the baseline.
  */
 import type { Action, Engine, GameState } from '../engine/index.js';
+import { packNpcAction } from '../engine/extensions.js';
 import { chooseAction } from './baseline.js';
 import type { StepMeter, TurnBudget } from './budget.js';
 import { championAction } from './champion.js';
@@ -20,6 +21,9 @@ export function loadChampion(): NpcConfig {
 }
 
 export function chooseNpcAction(engine: Engine, state: GameState, config: NpcConfig): Action {
+  // A private faction pack's NPC hook answers first for its own army (P1); null without a pack.
+  const packed = packNpcAction(engine, state);
+  if (packed) return packed;
   // A config with no feature switched on (version 0) plays the baseline.
   return Object.values(config.features).some(Boolean)
     ? championAction(engine, state, config)
@@ -36,6 +40,8 @@ export function chooseNpcWithBudget(
   config: NpcConfig,
   turn?: TurnBudget,
 ): { action: Action; nodes: number } {
+  const packed = packNpcAction(engine, state);
+  if (packed) return { action: packed, nodes: 0 };
   if (!Object.values(config.features).some(Boolean)) {
     return { action: chooseAction(engine, state), nodes: 0 };
   }

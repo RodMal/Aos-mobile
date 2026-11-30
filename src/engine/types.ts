@@ -27,6 +27,19 @@ export type Phase = (typeof PHASES)[number];
 
 export type MoveKind = 'normal' | 'run' | 'retreat';
 
+// ─── Pack extension state (P1) ──────────────────────────────────────────────────
+
+/** A plain-JSON value: what a faction pack may keep in the game state. */
+export type PackJson = string | number | boolean | null | PackJson[] | { [key: string]: PackJson };
+
+/**
+ * State a private faction pack keeps on an army or a unit (counters, tokens, choices), keyed by
+ * the pack's id: `player.ext['my-pack'] = { tokens: 3 }`. Plain JSON, deep-copied by
+ * `cloneState`; absent in every game without a pack. Only the pack that owns a key writes it.
+ * See `docs/PRIVATE-PACKS.md` and the hook points in `src/engine/extensions.ts`.
+ */
+export type PackStateByPack = Record<string, { [key: string]: PackJson }>;
+
 // ─── Static data ────────────────────────────────────────────────────────────────
 
 /** Everything about a game that never changes while it is played. */
@@ -140,6 +153,8 @@ export interface UnitState {
    * same unit cannot be picked twice in a turn). Cleared at the start of each turn.
    */
   oublietteTargets?: UnitId[];
+  /** Per-unit state owned by private faction packs (P1), by pack id. */
+  ext?: PackStateByPack;
 }
 
 export type TacticTier = 'affray' | 'strike' | 'domination' | 'completed';
@@ -173,6 +188,8 @@ export interface PlayerState {
   wyldwoodSetUpTurn?: string;
   /** Terrain feature ID chosen as the enemy hideout for Blazing Onslaught. */
   hideoutTerrain?: string | null;
+  /** Per-army state owned by private faction packs (P1), by pack id. */
+  ext?: PackStateByPack;
 }
 
 export interface ObjectiveState {

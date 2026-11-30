@@ -30,7 +30,13 @@ import type {
 import { STAR_VENOM_ID } from '../engine/abilities/seraphon.js';
 import { pointStrictlyInPolygon } from '../geom/polygon.js';
 import { friendlyTerritories } from '../rules/core/tactics/shared.js';
-import { QUETZL_ID, TEPOK_ID, asterismOptions, npcAsterism } from '../rules/factions/seraphon.js';
+import {
+  QUETZL_ID,
+  TEPOK_ID,
+  asterismOptions,
+  isCoreSeraphonArmy,
+  npcAsterism,
+} from '../rules/factions/seraphon.js';
 
 /** An enemy this close (edge to edge) can reach the unit next turn: a move, or a charge. */
 const THREAT_RANGE = 14;
@@ -111,6 +117,7 @@ export function npcStarVenomTarget(
  * objective its army does not hold.
  */
 export function npcConduitHelps(scenario: Scenario, state: GameState, bearer: UnitState): boolean {
+  if (!isCoreSeraphonArmy(scenario, bearer.owner)) return false;
   const scores = controlScores(scenario, state);
   const wanted = scenario.battlefield.objectives.filter((o) => {
     const controller = state.objectives.find((x) => x.id === o.id)?.controller ?? null;

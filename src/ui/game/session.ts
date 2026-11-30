@@ -8,6 +8,8 @@ export { LEGACY_RULES_VERSION, RULES_VERSION };
 import { z } from 'zod';
 import { ArmyListSchema } from '../../data/listSchema.js';
 import type { ArmyList } from '../../data/lists.js';
+import { packMismatch, packRefsFor } from '../../packs/install.js';
+import type { PackRef } from '../../packs/types.js';
 import {
   IllegalActionError,
   type Action,
@@ -52,12 +54,25 @@ export interface GameRecord {
    * Absent in a game saved before lists could be picked: those played `DEFAULT_LISTS`.
    */
   lists?: [ArmyList, ArmyList];
+  /**
+   * The private faction packs the game played, with their versions (P1); absent when it played
+   * core factions only. A pack's version plays the part of `rules` for the pack's content.
+   */
+  packs?: PackRef[];
   actions: Action[];
 }
 
 /** True when a saved game was played under older rules than the engine now has. */
 export function isOutdated(record: GameRecord): boolean {
   return record.rules < RULES_VERSION;
+}
+
+/**
+ * Why a saved game can't be replayed on this install, or null: it played a private pack that is
+ * missing or at another version (P1). Checked before replaying, so it never desyncs.
+ */
+export function packProblem(record: GameRecord): string | null {
+  return packMismatch(record.packs);
 }
 
 const RecordSchema = z.object({
@@ -67,6 +82,9 @@ const RecordSchema = z.object({
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
   lists: z.tuple([ArmyListSchema, ArmyListSchema]).optional(),
+  packs: z
+    .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
+    .optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });
 
@@ -149,6 +167,7 @@ export function undo(session: Session): Session {
 }
 
 export function toRecord(session: Session): GameRecord {
+  const packs = packRefsFor(session.lists);
   return {
     v: 1,
     rules: RULES_VERSION,
@@ -156,6 +175,7 @@ export function toRecord(session: Session): GameRecord {
     humanPlayer: session.humanPlayer,
     ...(session.deploy ? { deploy: true as const } : {}),
     lists: session.lists,
+    ...(packs.length > 0 ? { packs } : {}),
     actions: session.history.map((h) => h.action),
   };
 }
