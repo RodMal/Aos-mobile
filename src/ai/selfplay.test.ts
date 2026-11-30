@@ -52,4 +52,14 @@ describe('playMatch', () => {
     }
     expect(dflt.asterisms?.[1]?.prophesied ?? []).toEqual([]);
   });
+
+  it('plays a deploy-mode game when { deploy: true } is passed', () => {
+    const quick = playMatch(engine, 4, ['baseline', 'baseline']);
+    const deployed = playMatch(engine, 4, ['baseline', 'baseline'], { deploy: true });
+    expect(deployed.truncated).toBe(false);
+    expect(deployed.finalState.status).toBe('ended');
+    // Deploy mode runs the deployment decisions first (at least 20 extra decisions).
+    expect(deployed.steps).not.toBe(quick.steps);
+    expect(deployed.finalState.deploymentFinishedFirst).not.toBeUndefined();
+  }, 20_000); // two whole games; the sim suite (tests/sim) holds the speed budget
 });

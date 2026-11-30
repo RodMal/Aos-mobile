@@ -31,6 +31,7 @@ function spec(name: string | undefined): NpcSpec {
 const A = spec(args.A);
 const B = spec(args.B);
 const N = Number(args.N ?? 40);
+const deploy = args.deploy === '1' || args.deploy === 'true';
 for (const seed of [1, N]) refuseHeldOut(seed, 'pnpm selfplay');
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
@@ -54,7 +55,10 @@ const turnMs: number[] = [];
 for (let seed = 1; seed <= N; seed++) {
   for (const swapped of [false, true]) {
     const t0 = performance.now();
-    const r = playMatch(engine, seed, swapped ? [B, A] : [A, B], { now: () => performance.now() });
+    const r = playMatch(engine, seed, swapped ? [B, A] : [A, B], {
+      now: () => performance.now(),
+      ...(deploy ? { deploy: true } : {}),
+    });
     gameMs += performance.now() - t0;
     const a = swapped ? 1 : 0;
     games++;
@@ -80,7 +84,9 @@ const p95 = (xs: number[]) => sorted(xs)[Math.floor(0.95 * (xs.length - 1))] ?? 
 const max = (xs: number[]) => xs.reduce((m, x) => Math.max(m, x), 0);
 const f = (x: number) => x.toFixed(3);
 
-console.log(`A=${args.A ?? 'baseline'} B=${args.B ?? 'baseline'} games=${games} (N=${N}, swapped)`);
+console.log(
+  `A=${args.A ?? 'baseline'} B=${args.B ?? 'baseline'} games=${games} (N=${N}, swapped${deploy ? ', deploy' : ''})`,
+);
 console.log(
   `A wins ${win}  draws ${draw}  losses ${loss}  (${((100 * win) / games).toFixed(1)}% wins)`,
 );

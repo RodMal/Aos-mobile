@@ -21,6 +21,7 @@ import {
   type NpcConfig,
 } from '../../src/ai/index.js';
 import {
+  ALL_MATCHUPS,
   GATE_SEEDS,
   INVARIANT_SEEDS,
   judge,
@@ -82,9 +83,11 @@ describe('champion gate', () => {
     }
   };
   add('branchVsBaseline', GATE_SEEDS, [false, true]);
+  add('branchVsBaselineDeploy', GATE_SEEDS, [false, true]);
   if (bumped) {
     add('mainVsBaseline', GATE_SEEDS, [false, true]);
     add('vsMain', GATE_SEEDS, [false, true]);
+    add('vsMainDeploy', GATE_SEEDS, [false, true]);
   }
   add('invariants', INVARIANT_SEEDS, [false]);
   const mine = jobs.filter((_, i) => i % SHARDS === SHARD - 1);
@@ -107,9 +110,18 @@ describe('champion gate', () => {
       expect(state.status).toBe('ended');
       return null;
     }
+    const deploy = job.kind === 'branchVsBaselineDeploy' || job.kind === 'vsMainDeploy';
     const a = job.kind === 'mainVsBaseline' ? withCiBudget(main!) : b;
-    const other = job.kind === 'vsMain' ? withCiBudget(main!) : ('baseline' as const);
-    const r = playMatch(engine, job.seed, job.swapped ? [other, a] : [a, other]);
+    const other =
+      job.kind === 'vsMain' || job.kind === 'vsMainDeploy'
+        ? withCiBudget(main!)
+        : ('baseline' as const);
+    const r = playMatch(
+      engine,
+      job.seed,
+      job.swapped ? [other, a] : [a, other],
+      deploy ? { deploy: true } : undefined,
+    );
     expect(r.truncated).toBe(false);
     const side = job.swapped ? 1 : 0;
     return {
@@ -123,7 +135,7 @@ describe('champion gate', () => {
 
   it(`plays shard ${SHARD}/${SHARDS} (${mine.length} of ${jobs.length} games)`, () => {
     const results = mine.map(play).filter((r): r is GameResult => r !== null);
-    for (const m of ['branchVsBaseline', 'mainVsBaseline', 'vsMain'] as const) {
+    for (const m of ALL_MATCHUPS) {
       const t = tally(results.filter((r) => r.matchup === m));
       if (t.games) console.log(`${m}: ${JSON.stringify(t)}`);
     }

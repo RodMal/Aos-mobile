@@ -4,7 +4,14 @@
  *   pnpm strength:verdict <dir>
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { GATE_SEEDS, judge, tally, type GameResult, type LadderEntry } from '../src/ai/gate.js';
+import {
+  ALL_MATCHUPS,
+  GATE_SEEDS,
+  judge,
+  tally,
+  type GameResult,
+  type LadderEntry,
+} from '../src/ai/gate.js';
 import ladder from '../src/ai/params/ladder.json';
 
 const dir = process.argv[2];
@@ -27,7 +34,7 @@ if (shards.some((s) => s.branchVersion !== branchVersion || s.bumped !== bumped)
   throw new Error('shards disagree about the champion version');
 }
 const results = shards.flatMap((s) => s.results);
-for (const m of ['branchVsBaseline', 'mainVsBaseline', 'vsMain'] as const) {
+for (const m of ALL_MATCHUPS) {
   const t = tally(results.filter((r) => r.matchup === m));
   if (t.games) console.log(`${m} (${GATE_SEEDS} seeds x 2 sides): ${JSON.stringify(t)}`);
 }

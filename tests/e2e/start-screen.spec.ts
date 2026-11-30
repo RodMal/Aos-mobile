@@ -67,6 +67,13 @@ for (const side of [0, 1]) {
     test(`New game as side ${side}, ${mode}`, async ({ page }) => {
       await openStart(page);
       await page.getByRole('radiogroup', { name: 'Play as' }).getByRole('radio').nth(side).click();
+      if (mode === 'Quick start') {
+        // Quick start skips deployment only when neither army has reserve / deep-strike units.
+        await page.getByTestId('pick-mine').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+        await page
+          .getByTestId('pick-theirs')
+          .selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+      }
       await page.getByRole('radio', { name: mode }).click();
       await page.getByTestId('start-new-game').click();
       await expect(page.getByTestId('board')).toBeVisible();
@@ -77,6 +84,19 @@ for (const side of [0, 1]) {
       }
       const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
       expect(rec.humanPlayer).toBe(side);
+      expect(rec.deploy).toBe(mode === 'Quick start' ? undefined : true);
     });
   }
 }
+
+test('Quick start with Hidden Hunters shows the note and runs deployment', async ({ page }) => {
+  await openStart(page);
+  // Default lists include Seraphon: Sunclaw Starhost (Hunters of Huanchi).
+  await page.getByRole('radio', { name: 'Quick start' }).click();
+  await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
+  await page.getByTestId('start-new-game').click();
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.getByTestId('place-confirm')).toBeVisible();
+  const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
+  expect(rec.deploy).toBe(true);
+});

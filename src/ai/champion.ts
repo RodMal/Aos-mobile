@@ -44,6 +44,7 @@ import {
   nearestEnemy,
 } from './baseline.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
+import { plannedDeployAction, plannedPriorityAction } from './deployPlan.js';
 import { evaluate, features } from './evaluate.js';
 import { plannedHeroAction } from './heroPlan.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
@@ -418,6 +419,15 @@ export function championAction(
 
 function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
   const baseline = chooseAction(engine, state);
+  if (config.features.deployment) {
+    const d = engine.decision(state);
+    if (d?.kind === 'place' && d.reason === 'deploy') {
+      return plannedDeployAction(engine, state, config, d, baseline, meter);
+    }
+    if (d?.kind === 'priority') {
+      return plannedPriorityAction(engine, state, config, d, baseline, meter);
+    }
+  }
   if (config.features.heroPhase) {
     const hero = plannedHeroAction(engine, state, config, baseline, meter);
     if (hero) return hero;

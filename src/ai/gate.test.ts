@@ -43,7 +43,10 @@ describe('withCiBudget', () => {
 
 describe('tally and judge', () => {
   const ladder = [{ version: 1, ...tally(games('branchVsBaseline', 220, 1)) }];
-  const base = (wins: number) => games('branchVsBaseline', wins, 1);
+  const base = (wins: number) => [
+    ...games('branchVsBaseline', wins, 1),
+    ...games('branchVsBaselineDeploy', wins, 1),
+  ];
 
   it('counts wins, draws and the mean margin', () => {
     const t = tally([
@@ -57,6 +60,18 @@ describe('tally and judge', () => {
     expect(judge({ branchVersion: 1, bumped: false, results: base(220), ladder }).ok).toBe(true);
   });
 
+  it('does not gate deploy branch-vs-baseline against ladder.json, but requires full game count', () => {
+    const lowDeploy = [
+      ...games('branchVsBaseline', 220, 1),
+      ...games('branchVsBaselineDeploy', 120, -1),
+    ];
+    expect(judge({ branchVersion: 1, bumped: false, results: lowDeploy, ladder }).ok).toBe(true);
+    const missingDeploy = games('branchVsBaseline', 220, 1);
+    expect(judge({ branchVersion: 1, bumped: false, results: missingDeploy, ladder }).ok).toBe(
+      false,
+    );
+  });
+
   it('fails below the recorded score minus the tolerance', () => {
     expect(judge({ branchVersion: 1, bumped: false, results: base(150), ladder }).ok).toBe(false);
   });
@@ -65,13 +80,33 @@ describe('tally and judge', () => {
     expect(judge({ branchVersion: 2, bumped: false, results: base(220), ladder }).ok).toBe(false);
   });
 
-  it('on a version bump needs 55% and a positive margin against main', () => {
-    const ok = [...base(220), ...games('vsMain', 220, 2)];
+  it('on a version bump needs 55% and a positive margin against main in quick-start and deploy', () => {
+    const ok = [...base(220), ...games('vsMain', 220, 2), ...games('vsMainDeploy', 220, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: ok, ladder }).ok).toBe(true);
-    const lowRate = [...base(220), ...games('vsMain', 215, 2)];
+    const lowRate = [...base(220), ...games('vsMain', 215, 2), ...games('vsMainDeploy', 220, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: lowRate, ladder }).ok).toBe(false);
-    const noMargin = [...base(220), ...games('vsMain', 300, 0)];
+    const lowDeployRate = [
+      ...base(220),
+      ...games('vsMain', 220, 2),
+      ...games('vsMainDeploy', 215, 2),
+    ];
+    expect(judge({ branchVersion: 1, bumped: true, results: lowDeployRate, ladder }).ok).toBe(
+      false,
+    );
+    const noMargin = [...base(220), ...games('vsMain', 300, 0), ...games('vsMainDeploy', 220, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: noMargin, ladder }).ok).toBe(false);
+    const noDeployMargin = [
+      ...base(220),
+      ...games('vsMain', 220, 2),
+      ...games('vsMainDeploy', 300, 0),
+    ];
+    expect(judge({ branchVersion: 1, bumped: true, results: noDeployMargin, ladder }).ok).toBe(
+      false,
+    );
+    const missingDeployMain = [...base(220), ...games('vsMain', 220, 2)];
+    expect(judge({ branchVersion: 1, bumped: true, results: missingDeployMain, ladder }).ok).toBe(
+      false,
+    );
     expect(judge({ branchVersion: 1, bumped: true, results: base(220), ladder }).ok).toBe(false);
   });
 });
