@@ -19,14 +19,15 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: v1, the movement planner and the charges search on (M5i)', () => {
+  it('loads the champion: v2, heroPhase, movement planner and charges search on (M5j)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(1);
+    expect(c.version).toBe(2);
     expect(c.features).toEqual({
       targets: false,
       fightOrder: false,
       charges: true,
       movement: true,
+      heroPhase: true,
     });
   });
 });

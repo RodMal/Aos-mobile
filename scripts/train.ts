@@ -49,7 +49,7 @@ const features =
   flags.features === undefined
     ? undefined
     : Object.fromEntries(
-        ['targets', 'fightOrder', 'charges', 'movement'].map((f) => [
+        ['targets', 'fightOrder', 'charges', 'movement', 'heroPhase'].map((f) => [
           f,
           flags.features!.split(',').includes(f),
         ]),

@@ -45,6 +45,7 @@ import {
 } from './baseline.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
+import { plannedHeroAction } from './heroPlan.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
 import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS } from './search.js';
@@ -417,6 +418,10 @@ export function championAction(
 
 function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
   const baseline = chooseAction(engine, state);
+  if (config.features.heroPhase) {
+    const hero = plannedHeroAction(engine, state, config, baseline, meter);
+    if (hero) return hero;
+  }
   if (config.features.movement) {
     const d = engine.decision(state);
     if (d?.kind === 'main' && d.phase === 'movement') {
