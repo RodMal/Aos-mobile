@@ -477,7 +477,7 @@ export function nearestEnemy(
   return best;
 }
 
-function contesting(engine: Engine, unit: UnitState): boolean {
+export function contesting(engine: Engine, unit: UnitState): boolean {
   if (unit.isManifestation) return false;
   return aliveIndices(unit).some((i) => contestedObjective(engine.scenario, unit, i) !== null);
 }
@@ -487,7 +487,7 @@ function contesting(engine: Engine, unit: UnitState): boolean {
  * 3") for a melee unit with an enemy within reach, otherwise to the nearest objective its
  * side does not control. Null to stay put.
  */
-function destination(
+export function destination(
   engine: Engine,
   state: GameState,
   unit: UnitState,
@@ -934,7 +934,7 @@ function mainAction(
  * A move for this unit, or null to leave it. A normal move is declared only once a legal
  * placement for it is known, so the NPC never declares a move it then has to cancel.
  */
-function movementAction(engine: Engine, state: GameState, unit: UnitState): Action | null {
+export function movementAction(engine: Engine, state: GameState, unit: UnitState): Action | null {
   const options = engine.unitOptions(state, unit.id);
   if (options.some((o) => o.t === 'move' && o.kind === 'retreat')) {
     const weak = bestAllocations(engine, state, unit, 'fight').value < 1;
