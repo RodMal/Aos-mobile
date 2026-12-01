@@ -1,3 +1,4 @@
+import { hasExtensions, packUnitOptions } from './extensions.js';
 import { getAbility, unitGrants } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
@@ -194,6 +195,19 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
         };
       case 'fugitive':
         return { kind: 'fugitive', player: top.player, units: top.units };
+      case 'packChoice':
+        return {
+          kind: 'packChoice',
+          player: top.player,
+          packId: top.packId,
+          key: top.key,
+          title: top.title,
+          prompt: top.prompt,
+          options: top.options,
+          min: top.min,
+          max: top.max,
+          ...(top.units ? { units: true } : {}),
+        };
       case 'vengeance': {
         if (top.stage === 'pick') {
           return {
@@ -263,6 +277,17 @@ export function unitOptions(scenario: Scenario, state: GameState, unitId: UnitId
   const d = decision(scenario, state);
   const unit = state.units[unitId];
   if (!d || !unit || unit.owner !== d.player) return [];
+  const core = coreUnitOptions(scenario, state, unit, d);
+  if (!hasExtensions() || (d.kind !== 'main' && d.kind !== 'fightPick')) return core;
+  return [...core, ...packUnitOptions(scenario, state, unit, d)];
+}
+
+function coreUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  d: Decision,
+): UnitOption[] {
   // A unit waiting in ambush is not on the battlefield, but its player may set it up (Chameleon Ambush).
   if (unit.status !== 'battlefield') {
     return d.kind === 'main' ? chameleonOptions(scenario, state, unit) : [];

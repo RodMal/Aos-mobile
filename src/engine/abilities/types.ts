@@ -152,6 +152,24 @@ export interface AbilityDefinition {
   ) => Modifier[];
   /** The weapon as `unit` (whose warscroll has this ability) uses it. */
   weaponFor?: (unit: UnitState, weapon: Weapon, scenario: Scenario, state: GameState) => Weapon;
+  /**
+   * The weapon as `unit` (any unit) uses it while an ActiveEffect with `effect.id === def.id` is
+   * in play: the definition decides whom it affects (the effect's target, or enemies in combat
+   * with it). For effects that change a weapon's characteristics or abilities.
+   */
+  effectWeaponFor?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    weapon: Weapon,
+    scenario: Scenario,
+    state: GameState,
+  ) => Weapon;
+  /**
+   * While an ActiveEffect with `effect.id === def.id` is on a unit (`targetUnit`), the next
+   * casting or chanting roll it makes rolls one extra dice and keeps the highest (2 of 3 for a
+   * casting roll, 1 of 2 for a chanting roll); the effect is then used up.
+   */
+  extraRollDie?: boolean;
   /** Trigger fired at `triggerWindow` while an ActiveEffect with `effect.id === def.id` is in play. */
   triggerWindow?: TriggerWindow;
   onTrigger?: (effect: ActiveEffect, ctx: StepCtx, payload: TriggerPayload) => void;

@@ -149,6 +149,8 @@ export interface ListPoints {
   /** The lores' prices; in `total` only when `LORE_POINTS_COUNTED`. */
   lores: number;
   formation: number;
+  /** The faction terrain's price, when its warscroll has one (core terrain has none). */
+  terrain: number;
   total: number;
 }
 
@@ -165,8 +167,11 @@ export function listPoints(list: ArmyList): ListPoints {
   const want = norm(list.formation);
   const formation =
     FACTIONS[faction]?.battleFormations.find((f) => norm(f.name) === want)?.points ?? 0;
-  const total = units + enhancements + formation + (LORE_POINTS_COUNTED ? lores : 0);
-  return { units, enhancements, lores, formation, total };
+  const terrain = list.factionTerrain
+    ? unitPoints(faction, { name: list.factionTerrain, regiment: 0 })
+    : 0;
+  const total = units + enhancements + formation + terrain + (LORE_POINTS_COUNTED ? lores : 0);
+  return { units, enhancements, lores, formation, terrain, total };
 }
 
 /**

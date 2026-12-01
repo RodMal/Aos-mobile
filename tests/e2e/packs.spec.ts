@@ -39,6 +39,12 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.screenshot({ path: `test-results/packs-picker-${project}.png` });
   await page.getByTestId('start-new-game').click();
   await expect(page.getByTestId('board')).toBeVisible();
+  // The pack's start-of-game question, in the generic pack prompt.
+  const question = page.getByTestId('pack-choice');
+  await expect(question).toContainText('Pretend Oath');
+  await page.screenshot({ path: `test-results/packs-choice-${project}.png` });
+  await question.locator('[data-pack-option="right"]').click();
+  await expect(question).toHaveCount(0);
   // Seraphon Sunclaw Starhost has Hunters of Huanchi (Hidden Hunters), so Quick start runs
   // deployment; place all three Testlings units (Grand Testmaster and two Dummy Squads).
   const confirm = page.getByTestId('place-confirm');
