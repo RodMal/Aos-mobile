@@ -55,7 +55,13 @@ import {
   spendCastReaction,
 } from '../seraphonActive.js';
 import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../sylvanethActive.js';
-import { addEffect, getAbility, legalTargetsForSpec } from './effects.js';
+import {
+  addEffect,
+  extraRollDieEffect,
+  getAbility,
+  legalTargetsForSpec,
+  spendEffect,
+} from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
 export const UNBIND_RANGE = 30;
@@ -532,6 +538,29 @@ function pickTargets(
 }
 
 /**
+ * The casting roll's two dice: 2D6, or (`extraRollDie`) the highest two of three dice.
+ */
+function castingDice(ctx: StepCtx, unit: UnitState): [number, number] {
+  const extra = extraRollDieEffect(ctx.s, unit);
+  if (!extra) return roll2D6(ctx);
+  spendEffect(ctx.s, extra);
+  const three = [rollD6(ctx), rollD6(ctx), rollD6(ctx)];
+  ctx.events.push({ t: 'roll', player: unit.owner, label: extra.name, dice: three });
+  const kept = [...three].sort((a, b) => b - a).slice(0, 2);
+  return [kept[0]!, kept[1]!];
+}
+
+/** The chanting roll: a D6, or (`extraRollDie`) the higher of two. */
+function chantingDie(ctx: StepCtx, unit: UnitState): number {
+  const extra = extraRollDieEffect(ctx.s, unit);
+  if (!extra) return rollD6(ctx);
+  spendEffect(ctx.s, extra);
+  const two = [rollD6(ctx), rollD6(ctx)];
+  ctx.events.push({ t: 'roll', player: unit.owner, label: extra.name, dice: two });
+  return Math.max(two[0]!, two[1]!);
+}
+
+/**
  * `taken` is set when the spell is declared again after Celestial Conduit and Coatl Familiar were
  * offered (the reactions taken, possibly none); without it they are offered first.
  */
@@ -645,7 +674,7 @@ export function declareAbility(
       );
     }
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    const dice = roll2D6(ctx);
+    const dice = castingDice(ctx, unit);
     const miscast = dice[0] === 1 && dice[1] === 1;
     // Coatl Familiar: add D6 to the casting roll.
     let coatl = 0;
@@ -718,7 +747,7 @@ export function declareAbility(
 
   if (def.kind === 'prayer') {
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    const die = rollD6(ctx);
+    const die = chantingDie(ctx, unit);
     // Wyldwood Revenants: an unmodified roll of 1 may be re-rolled, before it costs points.
     if (die === 1) {
       const offers = chantRerollOptions(ctx.scenario, ctx.s, unit);

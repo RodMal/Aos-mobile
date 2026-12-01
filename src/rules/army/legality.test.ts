@@ -40,6 +40,7 @@ describe('built-in lists (I121)', () => {
       enhancements: 30,
       lores: 0,
       formation: 0,
+      terrain: 0,
       total: 2000,
     });
   });

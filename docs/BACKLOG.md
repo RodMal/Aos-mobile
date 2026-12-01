@@ -14,27 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### B0 Bridge watcher (automatic agy pickup)
-
-- **Tier**: agy
-- **Touches**: scripts, docs
-- **Done when**: `scripts/agy-watch.ps1` (Windows PowerShell 5.1 compatible) does one pass and exits:
-  - Takes a lock file so that two runs never overlap, and removes a stale lock after 3 hours.
-  - Runs `git fetch origin`, then reads `docs/BACKLOG.md` from `origin/main`.
-  - Finds the first `## Ready` task with `Tier: agy` whose `task/<id>` branch does not exist on origin (`git ls-remote --heads`). If none exists, it logs "idle" and exits WITHOUT starting Claude.
-  - Otherwise, from the repo root, it runs the local Claude Code CLI headless: `claude -p "<brief>"`. The brief tells it to implement task <id> exactly as `docs/ANTIGRAVITY.md` describes, finishing with a pushed `task/<id>` branch and a PR (or the printed branch name if `gh` is missing).
-  - Uses a narrow tool allowlist (`--allowedTools`) covering Read/Edit/Write plus Bash for `git`, `pnpm`, `agy` and `gh pr create`. No `--dangerously-skip-permissions`. Check the exact CLI flags with `claude --help`.
-  - Logs each run with a timestamp to `%LOCALAPPDATA%\aos-agy\watch.log`.
-
-  `docs/ANTIGRAVITY.md` gains a "Running unattended" section, which covers:
-  - the one-line `schtasks /Create â€¦ /SC MINUTE /MO 15` command that registers the script for the current user (no admin), plus how to remove it;
-  - that it runs only while the PC is on and the user is logged in;
-  - how to read the log.
-
-  The script contains no secrets. Test it by hand: one idle pass, and one pass on a dummy branch name that you then delete.
-
-- **Notes**: The owner asked (2026-12-01) for the cloud session to delegate to the bridge without the owner in the middle. GitHub is the mailbox: the cloud session queues `Tier: agy` tasks by merging backlog PRs, and merges the bridge's PRs on green.
-
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
@@ -83,6 +62,36 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
+### B1 Battleplan framework and picker (3 battleplans)
+
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**:
+  - `src/rules/battleplans` is generalised so that each battleplan supplies its twist abilities (using the existing ability and decision mechanisms), its end-of-turn scoring and its terrain; `battleplanRules(id)` no longer falls back silently for a known plan. Into the Fire stays identical: `pnpm game-hashes --save` before, `pnpm game-hashes` after prints IDENTICAL.
+  - The new-game form has a battleplan picker (default Into the Fire, saved choice in the existing settings); the scenario uses the chosen map and terrain, the board draws them, and the NPC plays it.
+  - All 12 maps are ported from BSData-parser `packages/aos-maps/maps/ghb-2026-27-*.json` into `data/maps/<id>.json` (id without the `ghb-2026-27-` prefix as in the research doc), with the attacker side normalised as the research doc says, and `data/SOURCE.md` records the source and commit as for Into the Fire. Terrain files `data/terrain/<id>.json` are authored from the research doc's layouts for the three plans below (the other nine may follow in B2-B4 with their plan).
+  - Implemented fully: Bloodstained Coasts, What's Yours Is Ours, Escape from the Coast. One test per twist ability (including the underdog and non-underdog branches) and one per scoring rule.
+
+### B2 Battleplans: Avalanche of Ash, Power of the Realms, Treacherous Ground, Curse of the Gnaw
+
+- **Depends on**: B1 (framework and picker; do not start before it has merged)
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**: Avalanche of Ash, Power of the Realms, Treacherous Ground, Curse of the Gnaw are implemented per the research doc, each registered in the picker, with terrain files, one test per twist ability and per scoring rule, and the NPC smoke test covering them. Into the Fire and earlier plans are unchanged (`pnpm game-hashes` IDENTICAL for them). Objective removal (Avalanche of Ash) and per-objective flags (stable, primary) are added to the state additively; the NPC's choices for the underdog abilities (focus, pair, objective) are simple and legal.
+
+### B3 Battleplans: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds
+
+- **Depends on**: B1 (framework and picker; do not start before it has merged), and B2 (same files)
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds are implemented per the research doc, each registered in the picker, with terrain files, one test per twist ability and per scoring rule, and the NPC smoke test covering them. Into the Fire and earlier plans are unchanged (`pnpm game-hashes` IDENTICAL for them). Hidden Under Ash-Clouds needs the neutral-territory set-up, end-of-move and visibility limits wired into the movement and line-of-sight code and the NPC's move filters.
+
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
@@ -91,12 +100,12 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Later
 
-- M5: in Ready as M5aâ€“M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
+- M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
 
 ## Done
 
 History before the loop is in git and in `docs/RULES-DECISIONS.md`. Older entries are kept as history; new completions are the merged PRs (`<id>: <title>`), not lines here.
 
-R1 â€” Redeploy timing, and Redeploy counts as a run
-R2 â€” Free pile-in after a charge
+R1 — Redeploy timing, and Redeploy counts as a run
+R2 — Free pile-in after a charge

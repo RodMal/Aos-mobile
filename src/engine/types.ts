@@ -40,6 +40,37 @@ export type PackJson = string | number | boolean | null | PackJson[] | { [key: s
  */
 export type PackStateByPack = Record<string, { [key: string]: PackJson }>;
 
+/** One answer a private pack's question offers (`packChoice`). */
+export interface PackChoiceOption {
+  /** What `choose` names; no commas. A unit ID when the options are units. */
+  id: string;
+  label: string;
+  /** A line of explanation under the label. */
+  detail?: string;
+}
+
+/**
+ * A question a private faction pack asks one player (`pushPackChoice` in `extensions.ts`): pick
+ * `min` to `max` of `options`. The pack's `onChoice` hook gets the answer. `key` and `data` are
+ * the pack's own, to tell its questions apart.
+ */
+export interface PackChoiceFrame {
+  t: 'packChoice';
+  packId: string;
+  player: PlayerId;
+  key: string;
+  title: string;
+  prompt: string;
+  options: PackChoiceOption[];
+  min: number;
+  max: number;
+  /** Unit options: the board highlights them and a tap picks one. */
+  units?: boolean;
+  /** What `defaultAction` (and an engine-driven game) answers: these ids, else a pass or the first `min`. */
+  defaults?: string[];
+  data?: { [key: string]: PackJson };
+}
+
 // ─── Static data ────────────────────────────────────────────────────────────────
 
 /** Everything about a game that never changes while it is played. */
@@ -379,6 +410,8 @@ export type Frame =
     }
   /** Seraphon: The Great Plan (round 1) or Further the Great Plan (later rounds). */
   | { t: 'asterism'; player: PlayerId; stage: 'great' | 'further' }
+  /** A private faction pack's question (`PackChoiceFrame`). */
+  | PackChoiceFrame
   /** Scry the Stars: `successes` dice were 3+; the player picks the units that get Ward (5+) (R12). */
   | {
       t: 'scry';
@@ -750,6 +783,22 @@ export type Decision =
       units: UnitId[];
       max: number;
       unit?: UnitId;
+    }
+  /**
+   * A private faction pack's question: answer `choose` with `min` to `max` distinct option ids
+   * joined by commas, or `pass` when `min` is 0 (nothing picked).
+   */
+  | {
+      kind: 'packChoice';
+      player: PlayerId;
+      packId: string;
+      key: string;
+      title: string;
+      prompt: string;
+      options: PackChoiceOption[];
+      min: number;
+      max: number;
+      units?: boolean;
     };
 
 export type DecisionKind = Decision['kind'];

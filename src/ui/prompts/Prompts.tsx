@@ -6,6 +6,7 @@ import { FugitivePrompt } from './FugitivePrompt.js';
 import { VengeancePrompt } from './VengeancePrompt.js';
 import { PrayerPrompt } from './PrayerPrompt.js';
 import { PainPrompt } from './PainPrompt.js';
+import { PackChoicePrompt } from './PackChoicePrompt.js';
 import { PlaceOfPowerPrompt } from './PlaceOfPowerPrompt.js';
 import { PriorityPrompt } from './PriorityPrompt.js';
 import { RerollPrompt } from './RerollPrompt.js';
@@ -59,6 +60,9 @@ export function DecisionPrompts() {
     return <EndlessGrowthPrompt key={`${d.unit}:${d.stage}`} d={d} />;
   }
   if (d.kind === 'sweep') return <SweepPrompt key={d.unit} d={d} />;
+  if (d.kind === 'packChoice') {
+    return <PackChoicePrompt key={`${d.packId}:${d.key}:${state.stack.length}`} d={d} />;
+  }
   if (d.kind === 'creepingDread') {
     return <CreepingDreadPrompt key={state.round * 10 + state.turnIndex} d={d} />;
   }
