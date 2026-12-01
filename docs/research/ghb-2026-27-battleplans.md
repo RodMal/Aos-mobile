@@ -42,7 +42,7 @@ Terrain: ruin large (30,6); obscuring large (15,11); ruin large (30,39); obscuri
 
 **Twist.** If you are the underdog you must use _Collapsing Pass_ (once per battle round, at the start of the round). Declare: every objective on the battlefield is a target; then pick one target as the focus. Effect: roll one dice per target; add 1 for each unit, friendly or enemy, contesting that target; if the target is the focus, the underdog may add 3 or subtract 3. A target whose total is 8 or more is removed from the battlefield for the rest of the game. (Mandatory for the underdog; the NPC must choose focus and +/-3 sensibly.)
 
-**Scoring**: 3 for 1+ objective; 3 more for 2+; 4 for more than the opponent; 3 if at most one objective remains on the battlefield and you control a non-Faction-Terrain terrain feature within enemy territory (use the existing `terrainController`; the card says "within enemy territory", so require the feature's centre to lie in enemy territory; awaiting ruling) ; 7 if no objectives remain and you control more non-Faction-Terrain features than the opponent. The two terrain scores are in addition to the objective scores where those apply (with no objectives the first three score nothing anyway). If one objective remains, the 3-point terrain score and the objective scores can both apply.
+**Scoring**: 3 for 1+ objective; 3 more for 2+; 4 for more than the opponent; 3 if at most one objective remains on the battlefield and you control a non-Faction-Terrain terrain feature within enemy territory (use the existing `terrainController`; any part of the feature within enemy territory counts, not just its centre; owner, 2026-12-01); 7 if no objectives remain and you control more non-Faction-Terrain features than the opponent. The two terrain scores are in addition to the objective scores where those apply (with no objectives the first three score nothing anyway). If one objective remains, the 3-point terrain score and the objective scores can both apply.
 
 **Layout.** Attacker: x 0-30, y 0-33. Defender: x 30-60, y 11-44. Neutral: x 30-60, y 0-11 and x 0-30, y 33-44. Objectives: Golden Lions (15,11) and (45,33); Heldenhain (30,11); Sun Seekers (45,11) and (15,33); Scions (30,33).
 Terrain: ruin large (22,6); Place of Power small (37.5,3.5); obscuring small (7.5,22); obscuring large (22.5,22); obscuring large (37.5,22); obscuring small (52.5,22); Place of Power small (22.5,38.5); ruin large (37.5,38.5).
@@ -52,9 +52,9 @@ Terrain: ruin large (22,6); Place of Power small (37.5,3.5); obscuring small (7.
 **Twist.** Hidden passage tokens are placed on non-Faction-Terrain terrain features.
 
 - _Shifting Passages_ (underdog only, once per battle round at round start): pick 2 non-Faction-Terrain terrain features; remove all hidden passage tokens from the battlefield, then give each of the 2 a token.
-- _Navigate the Tunnels_ (both players, once per turn per army, in your movement phase): pick a friendly unit wholly within 6 in of a terrain feature that has a token. Remove it and set it up again wholly within 6 in of a different terrain feature with a token and more than 9 in from all enemy units. (The card says nothing more, so the unit may still move normally in the same phase, and the set-up point must be legal as usual; record as awaiting ruling.)
+- _Navigate the Tunnels_ (both players, once per turn per army, in your movement phase): pick a friendly unit wholly within 6 in of a terrain feature that has a token. Remove it and set it up again wholly within 6 in of a different terrain feature with a token and more than 9 in from all enemy units. (Owner, 2026-12-01: the unit may NOT make any further move this phase after using it. The set-up point must be legal as usual.)
 
-**Scoring**: 3 for 1+ objective; 3 more for 2+; 4 if you control any pair of objectives (read literally: at least one pair of objectives of the same kind, i.e. both Golden Lions or both Sun Seekers; Scions has no pair. Record this as awaiting ruling).
+**Scoring**: 3 for 1+ objective; 3 more for 2+; 4 if you control any pair of objectives (read literally: at least one pair of objectives of the same kind, i.e. both Golden Lions or both Sun Seekers; Scions has no pair. Owner, 2026-12-01: confirmed).
 
 **Layout.** Attacker: x 0-30, y 11-33. Defender: x 30-60, y 11-33. Neutral: the top strip y 0-11 and bottom strip y 33-44. Objectives: Golden Lions (15,11) and (30,33); Sun Seekers (30,11) and (45,33); Scions (30,22).
 Terrain: obscuring small (7.5,5.5); Place of Power small (37.5,5.5); ruin large (52.5,11); obscuring large (20.5,21.5); obscuring large (39,21.5); ruin large (7.5,32); Place of Power small (22.5,38); obscuring small (52.5,38).
@@ -89,7 +89,7 @@ Implementation note: the neutral-territory polygon must be derived (board minus 
 
 **Twist.** The underdog must use _Spreading Warpfire_ (once per battle round, at round start). Declare: if no feature is flaming, pick any non-Faction-Terrain feature; otherwise pick a non-Faction-Terrain feature that is not flaming and is within 12 in of a flaming one. Effect: the target is flaming for the rest of the battle; then every unit, friendly and enemy, within 6 in of any flaming feature suffers D3 mortal damage (each unit once, not once per feature).
 
-**Scoring**: 3 for 1+ objective; 3 for controlling any pair of objectives (read literally as in Caverns: two objectives of the same kind; awaiting ruling); 4 for more than the opponent.
+**Scoring**: 3 for 1+ objective; 3 for controlling any pair of objectives (read literally as in Caverns: two objectives of the same kind; owner, 2026-12-01: confirmed); 4 for more than the opponent.
 
 **Layout.** Attacker: x 0-60, y 0-22. Defender: x 0-60, y 22-44. No neutral territory. Objectives: Sun Seekers (22.5,11) and (37.5,33); Golden Lions (37.5,11) and (22.5,33); Heldenhain (15,22); Scions (45,22).
 Terrain: ruin large (11,11); obscuring large (49,11); obscuring small (7.5,22); obscuring large (23,22); Place of Power small (37.5,22); Place of Power large (54,22); ruin large (11,33); obscuring large (49,33).
@@ -109,7 +109,7 @@ Terrain: Place of Power large (9,16); obscuring small (22.5,14.5); ruin large (3
 
 - _Search the Ruin_: at the end of your turn, target a friendly unit that has no nugget and is contesting a Sun Seekers objective. It gains a nugget. If you are the underdog, the target may immediately move up to 6 in, but cannot end that move in combat. The target cannot use _Back to Base Camp_ or _Power Through_ for the rest of the turn.
 - _Back to Base Camp_: once per turn per army, at the end of your turn. Target: a friendly unit with a nugget that was not set up this turn and is contesting a Golden Lions objective. Remove its nugget.
-- _Power Through_ is referred to by the card but not defined on it; treat as the Seraphon-style ability only if the engine has it, otherwise ignore the reference (record in decisions).
+- _Power Through_ is the core Power Through command (owner, 2026-12-01). The target cannot use it this turn.
 
 **Scoring**: 3 for 1+ objective; in battle round 1 only, 3 more for 2+; from round 2, 3 if you used _Back to Base Camp_ this turn (instead of the 2+ rule); 4 for more than the opponent.
 
@@ -150,4 +150,4 @@ Terrain: obscuring small (22.5,5.5); ruin large (15,11); ruin large (45,11); Pla
 
 - The "Place of Power" icons are the Places of Power: they are what _Activate Place of Power_ and Arcane Charge refer to, so `spire` pieces need `placeOfPower` as in the existing engine (`src/engine/terrain.ts`).
 - Anything described as "removed from the battlefield" for an objective must be handled by control, scoring, the NPC's evaluation and the board drawing; add a per-game flag in state, additively (`types.ts` is the contract).
-- Where "Awaiting ruling" appears, implement the literal reading and record it under "Awaiting the owner's ruling" in `docs/RULES-DECISIONS.md`.
+- The rulings marked "owner, 2026-12-01" are final; the task that implements each records it in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01".
