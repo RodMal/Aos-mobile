@@ -10,6 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chooseAction } from '../src/ai/baseline.js';
 import { chooseNpcAction, loadChampion } from '../src/ai/index.js';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
@@ -18,7 +19,7 @@ import { startGame } from '../src/engine/test-helpers.js';
 
 const champion = process.env.NPC === 'champion' ? loadChampion() : null;
 const N = Number(process.env.N ?? 20);
-const file = new URL('./.game-hashes.txt', import.meta.url).pathname;
+const file = fileURLToPath(new URL('./.game-hashes.txt', import.meta.url));
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
 );
