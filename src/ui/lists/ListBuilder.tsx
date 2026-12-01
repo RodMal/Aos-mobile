@@ -38,6 +38,7 @@ import {
   setLeader,
   setReinforced,
 } from './draft.js';
+import type { ImportReport } from './ImportListModal.js';
 
 const pts = (n: number): string => (n > 0 ? ` (${n} pts)` : '');
 
@@ -50,10 +51,14 @@ function lorePts(faction: FactionSlug, name: string): string {
 
 export function ListBuilder({
   initial,
+  importReport,
+  onDismissImportReport,
   onSave,
   onCancel,
 }: {
   initial: ArmyList;
+  importReport?: ImportReport | null;
+  onDismissImportReport?(): void;
   onSave(list: ArmyList): void;
   onCancel(): void;
 }) {
@@ -122,6 +127,36 @@ export function ListBuilder({
       </header>
 
       <div className="builder-body">
+        {importReport &&
+          (importReport.unmatched.length > 0 || importReport.warnings.length > 0) && (
+            <section className="builder-section import-report" data-testid="import-report">
+              <div className="builder-unit-head">
+                <h3>Import notices</h3>
+                {onDismissImportReport && (
+                  <button className="btn small-btn" onClick={onDismissImportReport}>
+                    Dismiss
+                  </button>
+                )}
+              </div>
+              {importReport.unmatched.length > 0 && (
+                <>
+                  <p className="small bad">Could not match these lines:</p>
+                  <ul className="problems" data-testid="import-unmatched">
+                    {importReport.unmatched.map((line, i) => (
+                      <li key={i}>{line}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {importReport.warnings.length > 0 && (
+                <ul className="import-warnings" data-testid="import-warnings">
+                  {importReport.warnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         <section className="builder-section">
           <label className="field">
             <span className="muted small">List name</span>
@@ -360,6 +395,14 @@ function UnitRow({
           />
           Reinforced (+{(w.points ?? 0) * (w.reinforce.pointsMultiplier - 1)} pts)
         </label>
+      )}
+      {unit.weapons && Object.keys(unit.weapons).length > 0 && (
+        <p className="muted small">
+          Weapons:{' '}
+          {Object.entries(unit.weapons)
+            .map(([name, count]) => `${count}x ${name}`)
+            .join(', ')}
+        </p>
       )}
       {tables.map(({ table, options }) => (
         <label className="field" key={table.id}>
