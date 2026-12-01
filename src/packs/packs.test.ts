@@ -204,7 +204,7 @@ describe('with the fake pack', () => {
         .filter((d) => d.kind === 'asterism' && lists[d.player].faction === 'testlings');
       expect(asterisms).toEqual([]);
     }
-  });
+  }, 40_000); // two whole games with the champion; the sim suite (tests/sim) holds the speed budget
 
   it('records the pack in the game record; replays need it at the same version', () => {
     const engine = createEngine(createScenario([FAKE_LIST(), SERAPHON_SUNCLAW_STARHOST]));
