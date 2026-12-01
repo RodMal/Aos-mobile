@@ -76,6 +76,7 @@ export function startTurn(ctx: Ctx): void {
   s.creepingDread = null;
   ctx.events.push({ t: 'turnStart', player: s.active, round: s.round });
   ctx.events.push({ t: 'phaseStart', phase: s.phase, player: s.active });
+  runPackHooks(ctx, 'startOfPhase');
   runPackHooks(ctx, 'startOfTurn');
   offerCreepingDread(ctx);
   offerPlacesOfPower(ctx);
@@ -375,6 +376,7 @@ export function advancePhase(ctx: Ctx): void {
     s.fightTier = null;
     ctx.events.push({ t: 'phaseStart', phase: next, player: s.active });
     if (next === 'combat') offerStartOfCombat(ctx);
+    runPackHooks(ctx, 'startOfPhase');
     return;
   }
   beginTurnEnd(ctx);

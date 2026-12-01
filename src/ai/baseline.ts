@@ -277,6 +277,9 @@ export function chooseAction(engine: Engine, state: GameState): Action {
     case 'fugitive':
       // The engine's default is the sensible pick: the enemy Hero easiest to slay.
       return engine.defaultAction(state);
+    case 'packChoice':
+      // A private pack's question: its NPC hook answers first; else the pack's own default.
+      return engine.defaultAction(state);
     case 'main':
       return mainAction(engine, state, d.player, d.phase) ?? { t: 'pass' };
   }

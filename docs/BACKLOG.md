@@ -14,6 +14,17 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### L4 List import (paste a list)
+
+- **Tier**: agy
+- **Touches**: data, ui/drawers
+- **Done when**:
+  - The list builder has an "Import list" action. It takes pasted text in the GW app's share format, and New Recruit's text export if it is easy to support. It resolves units, regiments, the general, enhancements, the formation, lores, battle tactics and terrain to BSData ids from `data/factions/*.json`. The result is a saved list (`aos.lists`) that `checkList` (`src/rules/army/legality.ts`) checks; legality problems show as they do for built lists.
+  - Anything it can't match is listed for the user, never silently dropped.
+  - The parser is pure (`src/data/`) and has unit tests. The test fixtures are the OTTD list from `docs/research/horton-ottd-list.md`, saved as a fixture, plus one Sylvaneth list. It must import to exactly the built-in "Seraphon â€“ Sunclaw Starhost (Kroak)" list, at 2000 points.
+  - It works on a phone and on `desktop`, with an e2e test for paste â†’ import â†’ legal list.
+  - Never fetch anything from the web, and don't put real player names in `src/` or `data/` (`playerNames.test.ts`).
+
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
@@ -34,7 +45,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: opus
 - **Touches**: ai, ui/npc, ui/drawers
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to ±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
+- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to Â±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to Â±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
 ### M5x NPC uses Seraphon reactions and Carnosaur abilities
 
@@ -62,23 +73,50 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
-## Waiting on the owner
+### B1 Battleplan framework and picker (3 battleplans)
 
-- M5w2 Maelstrom summoning (agy, 2026-11-30): the 12" no-casting guard near an own Maelstrom shipped for the baseline and `heroPlan`. With it, summoning was measured on non-held-out seeds and still does not favour the enemy (champion games: Morbid Detonation own 11 / enemy 0 quick-start, own 21 / enemy 2 with deployment; the baseline summons in 4 of 80 games with no detonation), and Seraphon's win rate dips slightly, so `MAELSTROM_SUMMON_ENABLED` stays false and the `tests/sim/maelstrom.test.ts` check stays skipped (I130). Options: keep it off, or give the summon a stricter condition in a new task.
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**:
+  - `src/rules/battleplans` is generalised so that each battleplan supplies its twist abilities (using the existing ability and decision mechanisms), its end-of-turn scoring and its terrain; `battleplanRules(id)` no longer falls back silently for a known plan. Into the Fire stays identical: `pnpm game-hashes --save` before, `pnpm game-hashes` after prints IDENTICAL.
+  - The new-game form has a battleplan picker (default Into the Fire, saved choice in the existing settings); the scenario uses the chosen map and terrain, the board draws them, and the NPC plays it.
+  - All 12 maps are ported from BSData-parser `packages/aos-maps/maps/ghb-2026-27-*.json` into `data/maps/<id>.json` (id without the `ghb-2026-27-` prefix as in the research doc), with the attacker side normalised as the research doc says, and `data/SOURCE.md` records the source and commit as for Into the Fire. Terrain files `data/terrain/<id>.json` are authored from the research doc's layouts for the three plans below (the other nine may follow in B2-B4 with their plan).
+  - Implemented fully: Bloodstained Coasts, What's Yours Is Ours, Escape from the Coast. One test per twist ability (including the underdog and non-underdog branches) and one per scoring rule.
+
+### B2 Battleplans: Avalanche of Ash, Power of the Realms, Treacherous Ground, Curse of the Gnaw
+
+- **Depends on**: B1 (framework and picker; do not start before it has merged)
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**: Avalanche of Ash, Power of the Realms, Treacherous Ground, Curse of the Gnaw are implemented per the research doc, each registered in the picker, with terrain files, one test per twist ability and per scoring rule, and the NPC smoke test covering them. Into the Fire and earlier plans are unchanged (`pnpm game-hashes` IDENTICAL for them). Objective removal (Avalanche of Ash) and per-objective flags (stable, primary) are added to the state additively; the NPC's choices for the underdog abilities (focus, pair, objective) are simple and legal.
+
+### B3 Battleplans: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds
+
+- **Depends on**: B1 (framework and picker; do not start before it has merged), and B2 (same files)
+- **Tier**: agy
+- **Touches**: rules, data, ui/drawers
+- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
+- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
+- **Done when**: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds are implemented per the research doc, each registered in the picker, with terrain files, one test per twist ability and per scoring rule, and the NPC smoke test covering them. Into the Fire and earlier plans are unchanged (`pnpm game-hashes` IDENTICAL for them). Hidden Under Ash-Clouds needs the neutral-territory set-up, end-of-move and visibility limits wired into the movement and line-of-sight code and the NPC's move filters.
+
+## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- L3 data gaps (`docs/research/horton-ottd-list.md`): the Morbid Conjuration manifestation lore costs 20 points on the list but `data/lores.json` has no lore points. Ask the owner before L3 counts lore points.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
 
-- M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
+- M5: in Ready as M5aâ€“M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
 
 ## Done
 
 History before the loop is in git and in `docs/RULES-DECISIONS.md`. Older entries are kept as history; new completions are the merged PRs (`<id>: <title>`), not lines here.
 
-R1 — Redeploy timing, and Redeploy counts as a run
-R2 — Free pile-in after a charge
+R1 â€” Redeploy timing, and Redeploy counts as a run
+R2 â€” Free pile-in after a charge

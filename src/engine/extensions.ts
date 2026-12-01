@@ -11,13 +11,17 @@
  * `player.ext[packId]` or `unit.ext[packId]` (`PackStateByPack` in `types.ts`).
  */
 import type { Ctx } from './ctx.js';
+import { illegal } from './ctx.js';
 import type {
   Action,
+  Decision,
   Engine,
   GameState,
+  PackChoiceFrame,
   PackJson,
   PlayerId,
   Scenario,
+  UnitOption,
   UnitState,
 } from './types.js';
 
@@ -36,6 +40,36 @@ export interface EngineExtension {
   startOfTurn?(ctx: Ctx, player: PlayerId): void;
   /** The end of each turn, before end-of-turn abilities, objective control and scoring. */
   endOfTurn?(ctx: Ctx, player: PlayerId): void;
+  /**
+   * A new game, once its opening steps are on the stack (deployment, or the first round of a
+   * quick start). Questions pushed here (`pushPackChoice`) are asked before anything else.
+   */
+  startOfGame?(ctx: Ctx, player: PlayerId): void;
+  /**
+   * The start of each phase of each turn (both players' hooks; the active player's first). The
+   * hero phase's runs just before `startOfTurn`, so start-of-turn questions are asked first.
+   */
+  startOfPhase?(ctx: Ctx, player: PlayerId): void;
+  /**
+   * After every applied action, once it has settled; `ctx.events` holds what the action did
+   * (to count spells cast, units destroyed, ...). It must not ask questions.
+   */
+  afterAction?(ctx: Ctx, player: PlayerId): void;
+  /** Extra options for one of the pack army's units on the battlefield, under a `main` or `fightPick` decision. */
+  unitOptions?(
+    scenario: Scenario,
+    state: GameState,
+    unit: UnitState,
+    decision: Decision,
+  ): UnitOption[];
+  /**
+   * An `ability` action under a `main` or `fightPick` decision by the pack's army: return true
+   * when it is one of the pack's (having resolved it or thrown `IllegalActionError`), false to
+   * let the core handle it.
+   */
+  useAbility?(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean;
+  /** The answer to one of the pack's questions; the frame is already popped. */
+  onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
 
 export interface NpcHook {
@@ -80,7 +114,8 @@ export function initPackState(scenario: Scenario, s: GameState): void {
   }
 }
 
-type HookName = 'startOfRound' | 'startOfTurn' | 'endOfTurn';
+type HookName =
+  'startOfRound' | 'startOfTurn' | 'endOfTurn' | 'startOfGame' | 'startOfPhase' | 'afterAction';
 
 /** Runs one hook for every pack army, the active player's first. */
 export function runPackHooks(ctx: Ctx, hook: HookName): void {
@@ -91,6 +126,104 @@ export function runPackHooks(ctx: Ctx, hook: HookName): void {
     if (!fn) continue;
     for (const p of order) if (appliesTo(ctx.scenario, p, ext.factions)) fn.call(ext, ctx, p);
   }
+}
+
+/** Whether any pack extension is registered (the core skips pack work when none is). */
+export function hasExtensions(): boolean {
+  return EXTENSIONS.length > 0;
+}
+
+/** The registered extension whose factions include the army of `player`, if any. */
+function extensionFor(scenario: Scenario, player: PlayerId): EngineExtension | undefined {
+  return EXTENSIONS.find((e) => appliesTo(scenario, player, e.factions));
+}
+
+/** The pack options of a unit of a pack army (none for core armies). */
+export function packUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (EXTENSIONS.length === 0 || unit.status !== 'battlefield') return [];
+  return extensionFor(scenario, unit.owner)?.unitOptions?.(scenario, state, unit, decision) ?? [];
+}
+
+/** Hands an `ability` action to the pack of the acting army; true when the pack took it. */
+export function usePackAbility(
+  ctx: Ctx,
+  player: PlayerId,
+  action: Extract<Action, { t: 'ability' }>,
+): boolean {
+  if (EXTENSIONS.length === 0) return false;
+  return extensionFor(ctx.scenario, player)?.useAbility?.(ctx, action) ?? false;
+}
+
+/** Asks `frame.player` a pack question: it becomes the pending decision. */
+export function pushPackChoice(ctx: Ctx, frame: Omit<PackChoiceFrame, 't'>): void {
+  if (frame.options.length === 0 && frame.min > 0) {
+    throw new Error(`pack ${frame.packId}: question "${frame.key}" has no options`);
+  }
+  const full: PackChoiceFrame = { t: 'packChoice', ...frame };
+  // The default answer (the NPC's and an engine-driven game's) must be legal, or games stall.
+  try {
+    parsePackChoice(full, defaultPackChoice(full));
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(`pack ${frame.packId}: question "${frame.key}" has illegal defaults (${why})`, {
+      cause: e,
+    });
+  }
+  ctx.s.stack.push(full);
+}
+
+/** The ids a `choose` answer to a pack question names, checked against the frame. */
+export function parsePackChoice(frame: PackChoiceFrame, action: Action): string[] {
+  if (action.t === 'pass') {
+    if (frame.min > 0) illegal(`${frame.title}: pick at least ${frame.min}.`);
+    return [];
+  }
+  if (action.t !== 'choose') illegal(`${frame.title}: choose an option.`);
+  const ids = action.value === '' ? [] : action.value.split(',');
+  if (new Set(ids).size !== ids.length) illegal(`${frame.title}: an option is picked twice.`);
+  for (const id of ids) {
+    if (!frame.options.some((o) => o.id === id))
+      illegal(`${frame.title}: "${id}" is not an option.`);
+  }
+  if (ids.length < frame.min || ids.length > frame.max) {
+    illegal(
+      frame.min === frame.max
+        ? `${frame.title}: pick exactly ${frame.min}.`
+        : `${frame.title}: pick ${frame.min} to ${frame.max}.`,
+    );
+  }
+  return ids;
+}
+
+/** Answers the pack question on top of the stack: pops it and calls the pack's `onChoice`. */
+export function answerPackChoice(ctx: Ctx, action: Action): void {
+  const frame = ctx.s.stack[ctx.s.stack.length - 1];
+  if (frame?.t !== 'packChoice') illegal('There is no question to answer.');
+  const ids = parsePackChoice(frame, action);
+  ctx.s.stack.pop();
+  EXTENSIONS.find((e) => e.packId === frame.packId)?.onChoice?.(ctx, frame, ids);
+}
+
+/** The engine's default answer to a pack question. */
+export function defaultPackChoice(frame: PackChoiceFrame): Action {
+  if (frame.defaults) {
+    return frame.defaults.length === 0 && frame.min === 0
+      ? { t: 'pass' }
+      : { t: 'choose', value: frame.defaults.join(',') };
+  }
+  if (frame.min === 0) return { t: 'pass' };
+  return {
+    t: 'choose',
+    value: frame.options
+      .slice(0, frame.min)
+      .map((o) => o.id)
+      .join(','),
+  };
 }
 
 /** The pack's state for an army (undefined when it has none). */

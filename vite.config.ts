@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -10,6 +12,17 @@ import { defineConfig } from 'vitest/config';
 // `@aos-packs/*/index.ts`. The folder is gitignored and absent in CI and the public build, where
 // the glob finds nothing. AOS_PACKS_DIR points it elsewhere (the e2e run of the fake test pack).
 const packsDir = resolve(import.meta.dirname, process.env.AOS_PACKS_DIR ?? 'private/packs');
+// Vitest's module cache keeps `discover.ts` with the glob's result baked in, so a pack folder
+// added or removed would not be seen (or a removed one imported). One cache per set of packs.
+const packNames = existsSync(packsDir)
+  ? readdirSync(packsDir)
+      .filter((d) => existsSync(resolve(packsDir, d, 'index.ts')))
+      .sort()
+  : [];
+const packsKey = createHash('sha1')
+  .update([packsDir, ...packNames].join('\0'))
+  .digest('hex')
+  .slice(0, 12);
 
 export default defineConfig({
   base: './',
@@ -53,5 +66,6 @@ export default defineConfig({
     environment: 'node',
     // A private pack's own tests run with the rest when the pack is present (P1).
     include: ['src/**/*.test.{ts,tsx}', 'private/packs/*/**/*.test.ts'],
+    fsModuleCachePath: `node_modules/.vitest-cache/packs-${packsKey}`,
   },
 });
