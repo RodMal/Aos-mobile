@@ -14,13 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### W1 game-hashes on Windows paths with spaces
-
-- **Tier**: agy
-- **Touches**: scripts
-- **Done when**: `pnpm game-hashes --save` and `pnpm game-hashes` work when the repo path contains spaces on Windows (e.g. `C:\Users\…\Dev Projects\…`). Paths must be built with `fileURLToPath(new URL(…, import.meta.url))` (node:url) instead of `new URL(…).pathname`; check every script under `scripts/` for the same pattern and fix it the same way. No behaviour change on Linux/macOS; `pnpm check` passes.
-- **Notes**: Found by the agy worker during M5w2: `new URL(...).pathname` yields `C:\C:\...\Dev%20Projects\...`. Antigravity: keep to the Done-when.
-
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
