@@ -14,6 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### W1 game-hashes on Windows paths with spaces
+
+- **Tier**: agy
+- **Touches**: scripts
+- **Done when**: `pnpm game-hashes --save` and `pnpm game-hashes` work when the repo path contains spaces on Windows (e.g. `C:\Users\…\Dev Projects\…`). Paths must be built with `fileURLToPath(new URL(…, import.meta.url))` (node:url) instead of `new URL(…).pathname`; check every script under `scripts/` for the same pattern and fix it the same way. No behaviour change on Linux/macOS; `pnpm check` passes.
+- **Notes**: Found by the agy worker during M5w2: `new URL(...).pathname` yields `C:\C:\...\Dev%20Projects\...`. Antigravity: keep to the Done-when.
+
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
@@ -63,8 +70,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
 ## Waiting on the owner
-
-- M5w2 Maelstrom summoning (agy, 2026-11-30): the 12" no-casting guard near an own Maelstrom shipped for the baseline and `heroPlan`. With it, summoning was measured on non-held-out seeds and still does not favour the enemy (champion games: Morbid Detonation own 11 / enemy 0 quick-start, own 21 / enemy 2 with deployment; the baseline summons in 4 of 80 games with no detonation), and Seraphon's win rate dips slightly, so `MAELSTROM_SUMMON_ENABLED` stays false and the `tests/sim/maelstrom.test.ts` check stays skipped (I130). Options: keep it off, or give the summon a stricter condition in a new task.
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
