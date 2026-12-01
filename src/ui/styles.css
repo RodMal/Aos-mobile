@@ -2155,3 +2155,44 @@ button {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ── List import modal (L4) ────────────────────────────────────────────── */
+
+.lists-overlay .modal-wrap {
+  z-index: 60;
+}
+.lists-overlay .modal {
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lists-overlay .modal p {
+  margin: 0;
+}
+.import-textarea {
+  min-height: 200px;
+  padding: 10px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.import-report {
+  border-color: var(--accent);
+}
+.import-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

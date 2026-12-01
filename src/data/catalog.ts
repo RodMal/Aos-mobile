@@ -144,7 +144,81 @@ export function checkPackFaction(info: PackFactionInfo, faction: Faction, lores:
   }
 }
 
-const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Normalises a BSData or user-pasted name (case, apostrophe and dash insensitive). */
+export const normalizeName = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const norm = normalizeName;
+
+/** Matches an installed faction by slug, faction name or picker label. */
+export function matchFaction(name: string): FactionSlug | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  for (const slug of factionSlugs()) {
+    if (
+      normalizeName(slug) === want ||
+      normalizeName(factionOf(slug).name) === want ||
+      normalizeName(factionLabel(slug)) === want
+    ) {
+      return slug;
+    }
+  }
+  return null;
+}
+
+/** Finds a warscroll in one faction by name, or null when not present. */
+export function matchWarscroll(faction: FactionSlug, name: string): Warscroll | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  return factionOf(faction).warscrolls.find((w) => normalizeName(w.name) === want) ?? null;
+}
+
+/** Finds a battle formation in one faction by name, or null when not present. */
+export function matchFormation(
+  faction: FactionSlug,
+  name: string,
+): Faction['battleFormations'][number] | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  return factionOf(faction).battleFormations.find((f) => normalizeName(f.name) === want) ?? null;
+}
+
+/** Finds a lore entry in one faction by name, or null when not present. */
+export function matchLoreRef(
+  faction: FactionSlug,
+  name: string,
+): Faction['lores'][number] | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  return factionOf(faction).lores.find((l) => normalizeName(l.name) === want) ?? null;
+}
+
+/** Finds an enhancement table and option in one faction by name, or null when not present. */
+export function matchEnhancement(
+  faction: FactionSlug,
+  name: string,
+): {
+  table: Faction['enhancements'][number];
+  option: Faction['enhancements'][number]['options'][number];
+} | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  for (const table of factionOf(faction).enhancements) {
+    const option = table.options.find((o) => normalizeName(o.name) === want);
+    if (option) return { table, option };
+  }
+  return null;
+}
+
+/** Finds a battle tactic card by name, or null when not present. */
+export function matchTacticCard(name: string): BattleTacticCard | null {
+  const want = normalizeName(name);
+  if (!want) return null;
+  return TACTIC_CARDS.find((c) => normalizeName(c.name) === want) ?? null;
+}
 
 /** Finds a warscroll by exact name (case and punctuation insensitive) in a faction or universal. */
 export function findWarscroll(faction: FactionSlug, name: string): Warscroll {

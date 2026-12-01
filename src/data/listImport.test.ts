@@ -1,0 +1,265 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { checkList } from '../rules/army/legality.js';
+import { importList } from './listImport.js';
+import { parseArmyList } from './listSchema.js';
+import {
+  listPoints,
+  SERAPHON_SUNCLAW_KROAK,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+  type ArmyList,
+} from './lists.js';
+
+const FIXTURES_DIR = resolve(import.meta.dirname, '../../tests/fixtures/lists');
+const readFixture = (name: string): string => readFileSync(resolve(FIXTURES_DIR, name), 'utf8');
+
+const withoutId = ({ id: _id, ...rest }: ArmyList) => rest;
+
+describe('listImport', () => {
+  it('imports the Seraphon OTTD fixture to exactly SERAPHON_SUNCLAW_KROAK at 2000 pts', () => {
+    const text = readFixture('seraphon-ottd.txt');
+    const result = importList(text, SERAPHON_SUNCLAW_KROAK.id);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).not.toBeNull();
+    expect(result.list).toEqual(SERAPHON_SUNCLAW_KROAK);
+    expect(parseArmyList(result.list)).toEqual(SERAPHON_SUNCLAW_KROAK);
+
+    const points = listPoints(result.list!);
+    expect(points.total).toBe(2000);
+    const check = checkList(result.list!);
+    expect(check).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+
+    // Every BSData id from the pinned faction/ruleset data resolves.
+    expect(result.resolvedIds).toMatchObject({
+      factionId: '4e3-e1a7-a8d4-8719',
+      formationId: '8468-aa4c-c167-b4f4',
+      spellLoreId: '952b-16dc-5986-cf19',
+      manifestationLoreId: 'b4d2-4178-ff43-a44b',
+      tacticCardIds: ['2cf4-fa15-532b-64af', 'f94b-bda7-237e-74be'],
+      factionTerrainId: 'dbb9-da98-e92e-b31e',
+    });
+    expect(result.resolvedIds!.units[0]!.warscrollId).toBe('df01-5aa1-a502-7a0c');
+    expect(result.resolvedIds!.units[3]!.weaponIds).toEqual({
+      'Moonstone Hammer': '8876-93ba-275a-639',
+    });
+    expect(result.resolvedIds!.units[5]!.enhancementIds).toEqual([
+      '8512-c133-c055-2804',
+      'ea2f-0674-d1c2-81f2',
+      '249e-88d9-32cd-8e77',
+    ]);
+  });
+
+  it('imports the Sylvaneth fixture to exactly SYLVANETH_LORDS_OF_THE_CLAN at 2000 pts', () => {
+    const text = readFixture('sylvaneth-lords-of-the-clan.txt');
+    const result = importList(text, SYLVANETH_LORDS_OF_THE_CLAN.id);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).not.toBeNull();
+    expect(result.list).toEqual(SYLVANETH_LORDS_OF_THE_CLAN);
+    expect(parseArmyList(result.list)).toEqual(SYLVANETH_LORDS_OF_THE_CLAN);
+
+    const check = checkList(result.list!);
+    expect(check).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+  });
+
+  it('reports both an unknown unit and an unknown enhancement in unmatched', () => {
+    const text = [
+      'Seraphon Test 1000/2000 pts',
+      '',
+      'Seraphon',
+      'Sunclaw Starhost',
+      'Battle Tactic Cards: Burning for Vengeance, Siege of Ashes',
+      '',
+      "General's Regiment",
+      'Lord Kroak (410)',
+      ' • General',
+      ' • Imaginary Relic of Doom',
+      'Mythical Sky-Lizard (300)',
+      'Saurus Warriors (140)',
+    ].join('\n');
+
+    const result = importList(text);
+    expect(result.list).not.toBeNull();
+    expect(result.list!.units).toEqual([
+      { name: 'Lord Kroak', regiment: 0, general: true },
+      { name: 'Saurus Warriors', regiment: 0 },
+    ]);
+    expect(result.unmatched).toEqual([
+      '• Imaginary Relic of Doom',
+      'Mythical Sky-Lizard (300)',
+    ]);
+  });
+
+  it('resolves curly apostrophes, en/em dashes and bullet/indent/points variants', () => {
+    const text = [
+      'Sylvaneth Variants [1150 pts]',
+      'SYLVANETH | LORDS OF THE CLAN',
+      'Spell Lore – Lore of the Deepwood',
+      'Prayer Lore — Lore of the Spirit—Song',
+      'Battle Tactic Cards: Flanking Firestorm, Burning for Vengeance',
+      '',
+      'General’s Regiment [620 pts]',
+      '\t- Alarielle the Everqueen [620 pts]',
+      '\t\t+ General',
+      '',
+      'Regiment 1 [530 pts]',
+      '\t- Warsong Revenant [190 pts]',
+      '\t\t+ Heroic Trait: Realmroot Guide',
+      '\t- Spite–Revenants [100 pts]',
+      '\t- Ylthari’s Guardians [140 pts]',
+      '\t- Dryads [100 pts]',
+      '\t\t- Aspect of Heartwood [10 pts]',
+      '',
+      'Faction Terrain',
+      '\t• Awakened Wyldwood',
+    ].join('\n');
+
+    const result = importList(text);
+    expect(result.unmatched).toEqual([]);
+    expect(result.list).not.toBeNull();
+    expect(result.list!.faction).toBe('sylvaneth');
+    expect(result.list!.formation).toBe('Lords of the Clan');
+    expect(result.list!.prayerLore).toBe('Lore of the Spirit-Song');
+    expect(result.list!.units).toEqual([
+      { name: 'Alarielle the Everqueen', regiment: 0, general: true },
+      { name: 'Warsong Revenant', regiment: 1, enhancements: ['Realmroot Guide'] },
+      { name: 'Spite-Revenants', regiment: 1 },
+      { name: "Ylthari's Guardians", regiment: 1 },
+      { name: 'Dryads', regiment: 1, enhancements: ['Aspect of Heartwood'] },
+    ]);
+    expect(result.list!.factionTerrain).toBe('Awakened Wyldwood');
+  });
+
+  it('imports New Recruit plain-text exports', () => {
+    const text = [
+      'Seraphon - Sunclaw Starhost - [2000 pts]',
+      '',
+      '# ++ Army Roster ++ [2000 pts]',
+      '## Configuration',
+      'Battle Size: Strike Force (2000 point limit)',
+      '',
+      '## Army Composition',
+      'Battle Formation: Sunclaw Starhost',
+      'Spell Lore: Lore of Celestial Manipulation',
+      'Manifestation Lore: Morbid Conjuration [20 pts]',
+      '',
+      '## Battle Tactic Cards',
+      'Battle Tactic Card: Burning for Vengeance',
+      'Battle Tactic Card: Siege of Ashes',
+      '',
+      "## General's Regiment [1110 pts]",
+      '1x Lord Kroak [410 pts]: General',
+      '5x Hunters of Huanchi with Dartpipes [80 pts]',
+      '5x Hunters of Huanchi with Dartpipes [80 pts]',
+      '6x Kroxigor [400 pts]: 2x Moonstone Hammer',
+      '1x Skink Starseer [140 pts]',
+      '',
+      '## Regiment 1 [630 pts]',
+      '1x Saurus Scar-Veteran on Carnosaur [200 pts]: Incandescent Rectrices, Armour Cruncher [10 pts], Being of the Stars',
+      '10x Saurus Warriors [140 pts]',
+      '10x Saurus Warriors [140 pts]',
+      '3x Sunblood Pack [150 pts]',
+      '',
+      '## Regiment 2 [240 pts]',
+      '1x Saurus Astrolith Bearer [100 pts]',
+      '10x Saurus Warriors [140 pts]',
+      '',
+      '## Faction Terrain',
+      'Realmshaper Engine',
+    ].join('\n');
+
+    const result = importList(text);
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).not.toBeNull();
+    expect(withoutId(result.list!)).toEqual({
+      ...withoutId(SERAPHON_SUNCLAW_KROAK),
+      title: 'Seraphon - Sunclaw Starhost',
+    });
+    expect(checkList(result.list!).legal).toBe(true);
+    expect(listPoints(result.list!).total).toBe(2000);
+  });
+
+  it('returns null with a clear warning on empty or unsupported faction text', () => {
+    const empty = importList('   \n  ');
+    expect(empty.list).toBeNull();
+    expect(empty.warnings.length).toBeGreaterThan(0);
+
+    const unsupported = importList(
+      [
+        'Stormcast Eternals',
+        'Sentinels of the Bleak Citadels',
+        "General's Regiment",
+        'Yndrasta (340)',
+      ].join('\n'),
+    );
+    expect(unsupported.list).toBeNull();
+    expect(unsupported.warnings[0]).toMatch(/supported faction/i);
+    expect(unsupported.unmatched).toContain('Stormcast Eternals');
+  });
+
+  it('never drops unmatched formation, lore, tactic, terrain or bullets under an unknown unit', () => {
+    const text = [
+      'Seraphon Edge Cases 1000/2000 pts',
+      'Seraphon',
+      'Battle Formation: Made Up Starhost',
+      'Spell Lore - Lore of Imaginary Stars',
+      'Battle Tactic Cards: Burning for Vengeance, Fake Card',
+      '',
+      "General's Regiment",
+      'Lord Kroak (410)',
+      ' • General',
+      'Unknown Beast (250)',
+      ' • Reinforced',
+      ' • Mystery Weapon',
+      '',
+      'Faction Terrain',
+      'Imaginary Pyramid',
+    ].join('\n');
+
+    const result = importList(text);
+    expect(result.list).not.toBeNull();
+    expect(parseArmyList(result.list)).not.toBeNull();
+    // Lord Kroak was NOT accidentally marked reinforced by the bullet under Unknown Beast.
+    expect(result.list!.units).toEqual([{ name: 'Lord Kroak', regiment: 0, general: true }]);
+    expect(result.unmatched).toEqual([
+      'Battle Formation: Made Up Starhost',
+      'Spell Lore - Lore of Imaginary Stars',
+      'Battle Tactic Cards: Burning for Vengeance, Fake Card',
+      'Unknown Beast (250)',
+      '• Reinforced',
+      '• Mystery Weapon',
+      'Imaginary Pyramid',
+    ]);
+    expect(result.warnings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('handles inline modifiers and keeps warscroll commas and Scourge variants intact', () => {
+    const text = [
+      'Sylvaneth Scourge 1100/2000 pts',
+      'Sylvaneth',
+      'Lords of the Clan',
+      'Battle Tactic Cards: Flanking Firestorm, Burning for Vengeance',
+      '',
+      "General's Regiment",
+      'Belthanos, First Thorn of Kurnoth (General) (290)',
+      'Drycha Hamadreth (Scourge of Ghyran) (300)',
+      'Dryads, Reinforced (200)',
+      ' • Aspect of Heartwood (Aspect of the Deepwoods)',
+    ].join('\n');
+
+    const result = importList(text);
+    expect(result.unmatched).toEqual([]);
+    expect(result.list).not.toBeNull();
+    expect(result.list!.units).toEqual([
+      { name: 'Belthanos, First Thorn of Kurnoth', regiment: 0, general: true },
+      { name: 'Drycha Hamadreth (Scourge of Ghyran)', regiment: 0 },
+      { name: 'Dryads', regiment: 0, reinforced: true, enhancements: ['Aspect of Heartwood'] },
+    ]);
+  });
+});

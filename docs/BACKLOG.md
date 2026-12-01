@@ -14,17 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### L4 List import (paste a list)
-
-- **Tier**: agy
-- **Touches**: data, ui/drawers
-- **Done when**:
-  - The list builder has an "Import list" action. It takes pasted text in the GW app's share format, and New Recruit's text export if it is easy to support. It resolves units, regiments, the general, enhancements, the formation, lores, battle tactics and terrain to BSData ids from `data/factions/*.json`. The result is a saved list (`aos.lists`) that `checkList` (`src/rules/army/legality.ts`) checks; legality problems show as they do for built lists.
-  - Anything it can't match is listed for the user, never silently dropped.
-  - The parser is pure (`src/data/`) and has unit tests. The test fixtures are the OTTD list from `docs/research/horton-ottd-list.md`, saved as a fixture, plus one Sylvaneth list. It must import to exactly the built-in "Seraphon â€“ Sunclaw Starhost (Kroak)" list, at 2000 points.
-  - It works on a phone and on `desktop`, with an e2e test for paste â†’ import â†’ legal list.
-  - Never fetch anything from the web, and don't put real player names in `src/` or `data/` (`playerNames.test.ts`).
-
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
@@ -111,12 +100,12 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Later
 
-- M5: in Ready as M5aâ€“M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
+- M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
 
 ## Done
 
 History before the loop is in git and in `docs/RULES-DECISIONS.md`. Older entries are kept as history; new completions are the merged PRs (`<id>: <title>`), not lines here.
 
-R1 â€” Redeploy timing, and Redeploy counts as a run
-R2 â€” Free pile-in after a charge
+R1 — Redeploy timing, and Redeploy counts as a run
+R2 — Free pile-in after a charge

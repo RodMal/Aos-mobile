@@ -145,7 +145,7 @@ Everything the app keeps on the player's device lives in browser `localStorage`:
 
 - `aos-mobile:game` (`SAVE_KEY` in `src/ui/game/store.ts`): the current game's `GameRecord`, written on every action and on `newGame`, and replayed on load to offer Continue on `StartScreen.tsx`.
 - `aos.games.outbox`, `aos.games.deviceId`, `aos.games.last` (`src/ui/game/upload.ts`): anonymous finished-game upload queue (capped at 200 games / ~2 MB, core-faction games only; sent when `VITE_GAMES_URL` is configured, drained on HTTP 2xx or 409) and a random UUID.
-- `aos.lists` (`LISTS_KEY` in `src/ui/lists/savedLists.ts`): player-saved custom army lists (editable and deletable in the list UI).
+- `aos.lists` (`LISTS_KEY` in `src/ui/lists/savedLists.ts`): player-saved custom army lists (editable, deletable, and importable from GW app share text, New Recruit plain text or JSON via `src/data/listImport.ts` and `src/ui/lists/ImportListModal.tsx`).
 
 There is no on-device NPC learning memory store in `src/` yet (planned in M5m) and **no reset control** in the app UI (`src/ui/drawers/Menu.tsx`, `src/ui/StartScreen.tsx`): per the owner's 2026-11-29 decision, learned NPC memory is never reset or discarded and will migrate across champion and rules version changes. Starting a new game overwrites `aos-mobile:game`; clearing all stored state (current save, saved lists, upload outbox and device id) requires clearing site data in the browser.
 
