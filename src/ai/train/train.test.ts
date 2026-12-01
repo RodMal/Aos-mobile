@@ -8,6 +8,7 @@ import { loadChampion, NpcConfigSchema } from '../index.js';
 import { replayRecord } from './games.js';
 import {
   configText,
+  fitOrderPriors,
   fitWeights,
   ownerGamePositions,
   parseOwnerGames,
@@ -68,6 +69,25 @@ describe('train', () => {
     expect(weights.vpDiff).toBeGreaterThan(0);
     expect(weights.aliveShare).toBe(0);
   });
+});
+
+describe('search-order priors (M5l)', () => {
+  it('are the smoothed pick rates of each candidate kind, without the baseline', () => {
+    const priors = fitOrderPriors({
+      'order.charge.base': { offered: 10, picked: 6 },
+      'order.charge.pass': { offered: 10, picked: 3 },
+      'order.charge.charge1': { offered: 8, picked: 1 },
+    });
+    expect(priors).toEqual({ 'order.charge.charge1': 0.2, 'order.charge.pass': 0.3333 });
+  });
+
+  it('training fits them from the searches the champion made', () => {
+    const { config } = train(engine, { seed: 4, games: 1, champion, explore: 0 });
+    const order = Object.entries(config.priors).filter(([k]) => k.startsWith('order.'));
+    expect(order.length).toBeGreaterThan(0);
+    expect(order.some(([k]) => k.startsWith('order.charge.'))).toBe(true);
+    for (const [, v] of order) expect(v > 0 && v < 1).toBe(true);
+  }, 120_000);
 });
 
 describe('owner games (GAMES=<file>)', () => {

@@ -2,6 +2,7 @@
  * Plays NPC configurations against each other, each seed twice with the sides swapped:
  *
  *   pnpm selfplay A=champion B=baseline N=40
+ *   pnpm selfplay A=champion B=baseline N=40 FROM=41   # seeds 41..80
  *
  * `A` and `B` are `baseline`, `champion`, or a path to an NpcConfig JSON file. Prints A's
  * win/draw/loss, mean VP margin and the time per decision and per NPC turn (Node, this machine;
@@ -31,8 +32,9 @@ function spec(name: string | undefined): NpcSpec {
 const A = spec(args.A);
 const B = spec(args.B);
 const N = Number(args.N ?? 40);
+const FROM = Number(args.FROM ?? 1);
 const deploy = args.deploy === '1' || args.deploy === 'true';
-for (const seed of [1, N]) refuseHeldOut(seed, 'pnpm selfplay');
+for (let seed = FROM; seed < FROM + N; seed++) refuseHeldOut(seed, 'pnpm selfplay');
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
 );
@@ -52,7 +54,7 @@ const asSeat = [
 let gameMs = 0;
 const decisionMs: number[] = [];
 const turnMs: number[] = [];
-for (let seed = 1; seed <= N; seed++) {
+for (let seed = FROM; seed < FROM + N; seed++) {
   for (const swapped of [false, true]) {
     const t0 = performance.now();
     const r = playMatch(engine, seed, swapped ? [B, A] : [A, B], {
@@ -85,7 +87,7 @@ const max = (xs: number[]) => xs.reduce((m, x) => Math.max(m, x), 0);
 const f = (x: number) => x.toFixed(3);
 
 console.log(
-  `A=${args.A ?? 'baseline'} B=${args.B ?? 'baseline'} games=${games} (N=${N}, swapped${deploy ? ', deploy' : ''})`,
+  `A=${args.A ?? 'baseline'} B=${args.B ?? 'baseline'} games=${games} (seeds ${FROM}..${FROM + N - 1}, swapped${deploy ? ', deploy' : ''})`,
 );
 console.log(
   `A wins ${win}  draws ${draw}  losses ${loss}  (${((100 * win) / games).toFixed(1)}% wins)`,

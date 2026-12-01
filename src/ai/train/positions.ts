@@ -15,7 +15,7 @@
 import type { Action, Engine, GameState, PlayerId } from '../../engine/index.js';
 import { RngCursor } from '../../engine/rng.js';
 import { chooseAction } from '../baseline.js';
-import { searchPlan } from '../champion.js';
+import { observeSearch, orderKey, searchPlan } from '../champion.js';
 import { features } from '../evaluate.js';
 import { chooseNpcAction, type NpcConfig } from '../index.js';
 import { mixSeed } from '../search.js';
@@ -117,14 +117,44 @@ export function playExploringGame(
   return { states, end: state, truncated: state.winner === null && steps >= maxSteps };
 }
 
+/**
+ * How often each kind of search candidate was offered and picked, by `order.<group>.<kind>`
+ * (group: the phase and option type, such as `charge` or `pileIn`; M5l).
+ */
+export type OrderCounts = Record<string, { offered: number; picked: number }>;
+
 /** Labelled positions from `opts.games` exploring self-play games. */
 export function selfPlayPositions(engine: Engine, opts: SelfPlayOptions): Position[] {
+  return selfPlay(engine, opts).positions;
+}
+
+/**
+ * Plays the exploring self-play games: their labelled positions, and the search-order counts
+ * of every search the champion made in them (exploration moves are not searches, so they do
+ * not count).
+ */
+export function selfPlay(
+  engine: Engine,
+  opts: SelfPlayOptions,
+): { positions: Position[]; order: OrderCounts } {
   const out: Position[] = [];
-  for (let g = 0; g < opts.games; g++) {
-    const rng = new RngCursor(mixSeed(opts.seed, g, EXPLORE_SALT));
-    const game = playExploringGame(engine, trainingGameSeed(opts.seed, g), rng, opts);
-    if (game.truncated) continue;
-    out.push(...labelPositions(engine, game.states, game.end));
+  const order: OrderCounts = {};
+  observeSearch((group, kinds, picked) => {
+    kinds.forEach((kind, i) => {
+      const c = (order[orderKey(group, kind)] ??= { offered: 0, picked: 0 });
+      c.offered++;
+      if (i === picked) c.picked++;
+    });
+  });
+  try {
+    for (let g = 0; g < opts.games; g++) {
+      const rng = new RngCursor(mixSeed(opts.seed, g, EXPLORE_SALT));
+      const game = playExploringGame(engine, trainingGameSeed(opts.seed, g), rng, opts);
+      if (game.truncated) continue;
+      out.push(...labelPositions(engine, game.states, game.end));
+    }
+  } finally {
+    observeSearch(null);
   }
-  return out;
+  return { positions: out, order };
 }
