@@ -91,3 +91,38 @@ Leave the worktree in place and push nothing. Add a note under the task in `docs
 - a quota or limit error;
 - `pnpm check` still fails after 2 follow-ups;
 - the diff breaks the rules above.
+
+## Running unattended
+
+`scripts/agy-watch.ps1` runs one pass and exits: it fetches `origin`, checks `docs/BACKLOG.md` on `origin/main` for the first `## Ready` task with `Tier: agy` that has no `task/<id>` branch on `origin`, and launches a headless local Claude Code pass only when one is waiting.
+
+- **Register** (from the repo root in Windows PowerShell; current user, no admin required):
+
+  ```powershell
+  schtasks /Create /TN "aos-agy-watch" /SC MINUTE /MO 15 /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \`"$PWD\scripts\agy-watch.ps1\`""
+  ```
+
+- **Check** the scheduled task:
+
+  ```powershell
+  schtasks /Query /TN "aos-agy-watch"
+  ```
+
+- **Remove** the scheduled task:
+
+  ```powershell
+  schtasks /Delete /TN "aos-agy-watch" /F
+  ```
+
+- **Behaviour**: runs only while the PC is on and the user is logged in; a lock file (`%LOCALAPPDATA%\aos-agy\watch.lock`, stale after 3 hours) ensures only one pass runs at a time; idle passes log `idle` and exit without starting Claude.
+- **Read the log**:
+
+  ```powershell
+  Get-Content "$env:LOCALAPPDATA\aos-agy\watch.log" -Tail 50
+  ```
+
+- **Test a pass by hand** without starting Claude:
+
+  ```powershell
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\scripts\agy-watch.ps1" -DryRun
+  ```

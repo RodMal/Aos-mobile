@@ -14,27 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### B0 Bridge watcher (automatic agy pickup)
-
-- **Tier**: agy
-- **Touches**: scripts, docs
-- **Done when**: `scripts/agy-watch.ps1` (Windows PowerShell 5.1 compatible) does one pass and exits:
-  - Takes a lock file so that two runs never overlap, and removes a stale lock after 3 hours.
-  - Runs `git fetch origin`, then reads `docs/BACKLOG.md` from `origin/main`.
-  - Finds the first `## Ready` task with `Tier: agy` whose `task/<id>` branch does not exist on origin (`git ls-remote --heads`). If none exists, it logs "idle" and exits WITHOUT starting Claude.
-  - Otherwise, from the repo root, it runs the local Claude Code CLI headless: `claude -p "<brief>"`. The brief tells it to implement task <id> exactly as `docs/ANTIGRAVITY.md` describes, finishing with a pushed `task/<id>` branch and a PR (or the printed branch name if `gh` is missing).
-  - Uses a narrow tool allowlist (`--allowedTools`) covering Read/Edit/Write plus Bash for `git`, `pnpm`, `agy` and `gh pr create`. No `--dangerously-skip-permissions`. Check the exact CLI flags with `claude --help`.
-  - Logs each run with a timestamp to `%LOCALAPPDATA%\aos-agy\watch.log`.
-
-  `docs/ANTIGRAVITY.md` gains a "Running unattended" section, which covers:
-  - the one-line `schtasks /Create … /SC MINUTE /MO 15` command that registers the script for the current user (no admin), plus how to remove it;
-  - that it runs only while the PC is on and the user is logged in;
-  - how to read the log.
-
-  The script contains no secrets. Test it by hand: one idle pass, and one pass on a dummy branch name that you then delete.
-
-- **Notes**: The owner asked (2026-12-01) for the cloud session to delegate to the bridge without the owner in the middle. GitHub is the mailbox: the cloud session queues `Tier: agy` tasks by merging backlog PRs, and merges the bridge's PRs on green.
-
 ### L4 List import (paste a list)
 
 - **Tier**: agy
@@ -42,8 +21,8 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**:
   - The list builder has an "Import list" action. It takes pasted text in the GW app's share format, and New Recruit's text export if it is easy to support. It resolves units, regiments, the general, enhancements, the formation, lores, battle tactics and terrain to BSData ids from `data/factions/*.json`. The result is a saved list (`aos.lists`) that `checkList` (`src/rules/army/legality.ts`) checks; legality problems show as they do for built lists.
   - Anything it can't match is listed for the user, never silently dropped.
-  - The parser is pure (`src/data/`) and has unit tests. The test fixtures are the OTTD list from `docs/research/horton-ottd-list.md`, saved as a fixture, plus one Sylvaneth list. It must import to exactly the built-in "Seraphon – Sunclaw Starhost (Kroak)" list, at 2000 points.
-  - It works on a phone and on `desktop`, with an e2e test for paste → import → legal list.
+  - The parser is pure (`src/data/`) and has unit tests. The test fixtures are the OTTD list from `docs/research/horton-ottd-list.md`, saved as a fixture, plus one Sylvaneth list. It must import to exactly the built-in "Seraphon â€“ Sunclaw Starhost (Kroak)" list, at 2000 points.
+  - It works on a phone and on `desktop`, with an e2e test for paste â†’ import â†’ legal list.
   - Never fetch anything from the web, and don't put real player names in `src/` or `data/` (`playerNames.test.ts`).
 
 ### M5l Learned search order and the opponent's reply
@@ -66,7 +45,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: opus
 - **Touches**: ai, ui/npc, ui/drawers
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to ±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
+- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to Â±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to Â±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
 ### M5x NPC uses Seraphon reactions and Carnosaur abilities
 
@@ -132,12 +111,12 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Later
 
-- M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
+- M5: in Ready as M5aâ€“M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
 
 ## Done
 
 History before the loop is in git and in `docs/RULES-DECISIONS.md`. Older entries are kept as history; new completions are the merged PRs (`<id>: <title>`), not lines here.
 
-R1 — Redeploy timing, and Redeploy counts as a run
-R2 — Free pile-in after a charge
+R1 â€” Redeploy timing, and Redeploy counts as a run
+R2 â€” Free pile-in after a charge
