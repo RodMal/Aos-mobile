@@ -35,8 +35,12 @@ const REGISTRY = new Map<string, AbilityDefinition>();
 let auraCache: AbilityDefinition[] | null = null;
 let lateAuraCache: AbilityDefinition[] | null = null;
 let areaCache: AbilityDefinition[] | null = null;
+let effectWeaponCount = 0;
 
 export function registerAbility(def: AbilityDefinition): void {
+  const had = REGISTRY.get(def.id);
+  if (had?.effectWeaponFor) effectWeaponCount--;
+  if (def.effectWeaponFor) effectWeaponCount++;
   REGISTRY.set(def.id, def);
   auraCache = null;
   lateAuraCache = null;
@@ -245,7 +249,28 @@ export function abilityWeapon(
     const def = REGISTRY.get(ab.id);
     if (def?.weaponFor) out = def.weaponFor(unit, out, scenario, state);
   }
+  if (effectWeaponCount > 0) {
+    for (const eff of state.effects ?? []) {
+      const def = REGISTRY.get(eff.id);
+      if (def?.effectWeaponFor) out = def.effectWeaponFor(eff, unit, out, scenario, state);
+    }
+  }
   return out;
+}
+
+/**
+ * The effect that gives `unit`'s next casting or chanting roll an extra dice (`extraRollDie`),
+ * or undefined.
+ */
+export function extraRollDieEffect(state: GameState, unit: UnitState): ActiveEffect | undefined {
+  return (state.effects ?? []).find(
+    (e) => e.targetUnit === unit.id && REGISTRY.get(e.id)?.extraRollDie === true,
+  );
+}
+
+/** Uses up an `extraRollDie` effect. */
+export function spendEffect(state: GameState, effect: ActiveEffect): void {
+  state.effects = (state.effects ?? []).filter((e) => e !== effect);
 }
 
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */

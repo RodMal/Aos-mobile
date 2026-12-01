@@ -102,6 +102,10 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
                 : 'Pick the enemy unit to strike.',
           }
         : { title: `${who} Vengeance of Azyr`, hint: 'The opponent is choosing…' };
+    case 'packChoice':
+      return mine
+        ? { title: d.title, hint: d.prompt }
+        : { title: `${who} ${d.title}`, hint: 'The opponent is choosing…' };
     case 'fugitive':
       return mine
         ? { title: 'Pick the fugitive', hint: 'Burning for Vengeance: pick an enemy Hero.' }
