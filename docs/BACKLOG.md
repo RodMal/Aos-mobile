@@ -14,6 +14,38 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### B0 Bridge watcher (automatic agy pickup)
+
+- **Tier**: agy
+- **Touches**: scripts, docs
+- **Done when**: `scripts/agy-watch.ps1` (Windows PowerShell 5.1 compatible) does one pass and exits:
+  - Takes a lock file so that two runs never overlap, and removes a stale lock after 3 hours.
+  - Runs `git fetch origin`, then reads `docs/BACKLOG.md` from `origin/main`.
+  - Finds the first `## Ready` task with `Tier: agy` whose `task/<id>` branch does not exist on origin (`git ls-remote --heads`). If none exists, it logs "idle" and exits WITHOUT starting Claude.
+  - Otherwise, from the repo root, it runs the local Claude Code CLI headless: `claude -p "<brief>"`. The brief tells it to implement task <id> exactly as `docs/ANTIGRAVITY.md` describes, finishing with a pushed `task/<id>` branch and a PR (or the printed branch name if `gh` is missing).
+  - Uses a narrow tool allowlist (`--allowedTools`) covering Read/Edit/Write plus Bash for `git`, `pnpm`, `agy` and `gh pr create`. No `--dangerously-skip-permissions`. Check the exact CLI flags with `claude --help`.
+  - Logs each run with a timestamp to `%LOCALAPPDATA%\aos-agy\watch.log`.
+
+  `docs/ANTIGRAVITY.md` gains a "Running unattended" section, which covers:
+  - the one-line `schtasks /Create … /SC MINUTE /MO 15` command that registers the script for the current user (no admin), plus how to remove it;
+  - that it runs only while the PC is on and the user is logged in;
+  - how to read the log.
+
+  The script contains no secrets. Test it by hand: one idle pass, and one pass on a dummy branch name that you then delete.
+
+- **Notes**: The owner asked (2026-12-01) for the cloud session to delegate to the bridge without the owner in the middle. GitHub is the mailbox: the cloud session queues `Tier: agy` tasks by merging backlog PRs, and merges the bridge's PRs on green.
+
+### L4 List import (paste a list)
+
+- **Tier**: agy
+- **Touches**: data, ui/drawers
+- **Done when**:
+  - The list builder has an "Import list" action. It takes pasted text in the GW app's share format, and New Recruit's text export if it is easy to support. It resolves units, regiments, the general, enhancements, the formation, lores, battle tactics and terrain to BSData ids from `data/factions/*.json`. The result is a saved list (`aos.lists`) that `checkList` (`src/rules/army/legality.ts`) checks; legality problems show as they do for built lists.
+  - Anything it can't match is listed for the user, never silently dropped.
+  - The parser is pure (`src/data/`) and has unit tests. The test fixtures are the OTTD list from `docs/research/horton-ottd-list.md`, saved as a fixture, plus one Sylvaneth list. It must import to exactly the built-in "Seraphon – Sunclaw Starhost (Kroak)" list, at 2000 points.
+  - It works on a phone and on `desktop`, with an e2e test for paste → import → legal list.
+  - Never fetch anything from the web, and don't put real player names in `src/` or `data/` (`playerNames.test.ts`).
+
 ### M5l Learned search order and the opponent's reply
 
 - **Tier**: opus
@@ -66,7 +98,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- L3 data gaps (`docs/research/horton-ottd-list.md`): the Morbid Conjuration manifestation lore costs 20 points on the list but `data/lores.json` has no lore points. Ask the owner before L3 counts lore points.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
