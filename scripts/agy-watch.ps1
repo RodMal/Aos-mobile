@@ -21,6 +21,13 @@ $StateDir = Join-Path $env:LOCALAPPDATA 'aos-agy'
 $LogFile = Join-Path $StateDir 'watch.log'
 $LockFile = Join-Path $StateDir 'watch.lock'
 $StaleLockHours = 3
+$ClaimWindowHours = 24
+
+$script:RemoteHeads = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+$script:OwnerRepo = ''
+$script:GhUnavailable = $false
+$script:GhUnavailableLogged = $false
+$script:LockTimestampLine = ''
 
 if (-not (Test-Path -LiteralPath $StateDir)) {
     New-Item -ItemType Directory -Path $StateDir -Force | Out-Null
@@ -134,18 +141,285 @@ Hard rules: never push to main, never force-push, never merge; never send privat
     return $singleLine
 }
 
+function Get-OriginOwnerRepo {
+    $fallback = 'RodMal/Aos-mobile'
+    $urlLines = @()
+    $gitExit = 0
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $urlLines = @(& git -C $RepoRoot remote get-url origin 2>$null)
+        $gitExit = $LASTEXITCODE
+    } catch {
+        $gitExit = 1
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
+
+    if ($gitExit -ne 0 -or $urlLines.Count -eq 0 -or $null -eq $urlLines[0]) {
+        return $fallback
+    }
+
+    $url = $urlLines[0].ToString().Trim()
+    if ([string]::IsNullOrWhiteSpace($url)) {
+        return $fallback
+    }
+
+    if ($url -match '^(?:https?|ssh)://[^/]+/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$') {
+        return "$($Matches[1])/$($Matches[2])"
+    }
+    if ($url -match '^[^@:/\s]+@[^:/\s]+:([^/\s]+)/([^/\s]+?)(?:\.git)?/?$') {
+        return "$($Matches[1])/$($Matches[2])"
+    }
+
+    return $fallback
+}
+
+function Set-LockTask {
+    param([string]$TaskId)
+
+    $tsLine = $script:LockTimestampLine
+    if ([string]::IsNullOrWhiteSpace($tsLine) -and (Test-Path -LiteralPath $LockFile)) {
+        try {
+            $existingLines = @(Get-Content -LiteralPath $LockFile -Encoding UTF8)
+            if ($existingLines.Count -gt 0 -and $null -ne $existingLines[0] -and (-not [string]::IsNullOrWhiteSpace($existingLines[0]))) {
+                $tsLine = $existingLines[0].Trim()
+            }
+        } catch {
+            $tsLine = ''
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($tsLine)) {
+        $tsLine = (Get-Date).ToUniversalTime().ToString('o')
+    }
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllLines($LockFile, [string[]]@($tsLine, "task=$TaskId"), $utf8NoBom)
+}
+
+function Get-TaskClaim {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$TaskId
+    )
+
+    $nowUtc = (Get-Date).ToUniversalTime()
+    $window = [TimeSpan]::FromHours($ClaimWindowHours)
+
+    # a. Open PR via gh api
+    $ghCheckedOk = $false
+    if (-not $script:GhUnavailable) {
+        $ghCmd = Get-Command gh -ErrorAction SilentlyContinue
+        if ($null -eq $ghCmd) {
+            $script:GhUnavailable = $true
+            if (-not $script:GhUnavailableLogged) {
+                Write-Log 'gh unavailable, using 24-hour rule'
+                $script:GhUnavailableLogged = $true
+            }
+        } else {
+            $ghExe = $ghCmd.Source
+            if ([string]::IsNullOrWhiteSpace($ghExe)) {
+                $ghExe = $ghCmd.Name
+            }
+
+            $ownerRepo = $script:OwnerRepo
+            if ([string]::IsNullOrWhiteSpace($ownerRepo)) {
+                $ownerRepo = Get-OriginOwnerRepo
+                $script:OwnerRepo = $ownerRepo
+            }
+            $ownerParts = $ownerRepo -split '/', 2
+            $owner = $ownerParts[0]
+            $escapedTaskId = [System.Uri]::EscapeDataString($TaskId)
+            $apiPath = "repos/$ownerRepo/pulls?head=${owner}:task/$escapedTaskId&state=open"
+
+            $ghOutput = @()
+            $ghExit = 0
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                $ghOutput = @(& $ghExe api $apiPath --jq length 2>$null)
+                $ghExit = $LASTEXITCODE
+            } catch {
+                $ghExit = 1
+            } finally {
+                $ErrorActionPreference = $prevEap
+            }
+
+            $prCount = 0
+            $ghText = ($ghOutput -join '').Trim()
+            if ($ghExit -eq 0 -and [int]::TryParse($ghText, [ref]$prCount)) {
+                $ghCheckedOk = $true
+                if ($prCount -gt 0) {
+                    return [PSCustomObject]@{
+                        Claimed = $true
+                        Reason  = 'open PR'
+                    }
+                }
+            } else {
+                $script:GhUnavailable = $true
+                if (-not $script:GhUnavailableLogged) {
+                    Write-Log 'gh unavailable, using 24-hour rule'
+                    $script:GhUnavailableLogged = $true
+                }
+            }
+        }
+    }
+
+    # b. Fresh branch (tip commit committer date within last 24 hours)
+    $branchRef = "refs/heads/task/$TaskId"
+    $hasBranch = ($null -ne $script:RemoteHeads) -and $script:RemoteHeads.ContainsKey($branchRef)
+    $branchAge = $null
+    if ($hasBranch) {
+        $sha = $script:RemoteHeads[$branchRef]
+        $showOutput = @()
+        $showExit = 0
+        $prevEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $showOutput = @(& git -C $RepoRoot show -s --format=%ct $sha 2>$null)
+            $showExit = $LASTEXITCODE
+        } catch {
+            $showExit = 1
+        } finally {
+            $ErrorActionPreference = $prevEap
+        }
+
+        $commitEpoch = [long]0
+        $showText = ($showOutput -join '').Trim()
+        if ($showExit -ne 0 -or (-not [long]::TryParse($showText, [ref]$commitEpoch))) {
+            return [PSCustomObject]@{
+                Claimed = $true
+                Reason  = 'branch sha unreadable, treated as fresh'
+            }
+        }
+
+        $epochOrigin = New-Object System.DateTime(1970, 1, 1, 0, 0, 0, [System.DateTimeKind]::Utc)
+        $commitTimeUtc = $epochOrigin.AddSeconds($commitEpoch)
+        $branchAge = $nowUtc - $commitTimeUtc
+        if ($branchAge -le $window) {
+            if ($branchAge.TotalHours -lt 1) {
+                $mins = [int][Math]::Max(0, [Math]::Floor($branchAge.TotalMinutes))
+                $ageText = "${mins}m old"
+            } else {
+                $hrs = [int][Math]::Floor($branchAge.TotalHours)
+                $ageText = "${hrs}h old"
+            }
+            return [PSCustomObject]@{
+                Claimed = $true
+                Reason  = "branch $ageText"
+            }
+        }
+    }
+
+    # c. Own lock (watch.lock names the task)
+    if (Test-Path -LiteralPath $LockFile) {
+        $lockContentLines = @()
+        try {
+            $lockContentLines = @(Get-Content -LiteralPath $LockFile -Encoding UTF8)
+        } catch {
+            $lockContentLines = @()
+        }
+        foreach ($lockLine in $lockContentLines) {
+            if ($null -ne $lockLine -and $lockLine.Trim() -ceq "task=$TaskId") {
+                return [PSCustomObject]@{
+                    Claimed = $true
+                    Reason  = 'in watch.lock'
+                }
+            }
+        }
+    }
+
+    # d. Own log (starting task <id> within last 24h without later finished/error)
+    if (Test-Path -LiteralPath $LogFile) {
+        $logLines = @()
+        try {
+            $logLines = @(Get-Content -LiteralPath $LogFile -Encoding UTF8)
+        } catch {
+            $logLines = @()
+        }
+
+        $escapedId = [regex]::Escape($TaskId)
+        $startPattern = "^\[([^\]]+)\]\s+starting task\s+$escapedId\s*$"
+        $endPattern = "^\[([^\]]+)\]\s+(?:finished task\s+$escapedId|ERROR:\s+claude exited\b.*\bfor task\s+$escapedId)\s*$"
+
+        $activeStartUtc = $null
+        foreach ($rawLogLine in $logLines) {
+            if ($null -eq $rawLogLine) {
+                continue
+            }
+            $logLine = $rawLogLine.TrimEnd("`r")
+            if ($logLine -cmatch $startPattern) {
+                $parsedDto = [DateTimeOffset]::MinValue
+                $styles = [System.Globalization.DateTimeStyles]::RoundtripKind
+                if ([DateTimeOffset]::TryParse($Matches[1].Trim(), [System.Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$parsedDto)) {
+                    $activeStartUtc = $parsedDto.UtcDateTime
+                }
+            } elseif ($logLine -cmatch $endPattern) {
+                $activeStartUtc = $null
+            }
+        }
+
+        if ($null -ne $activeStartUtc -and ($nowUtc - $activeStartUtc) -le $window) {
+            return [PSCustomObject]@{
+                Claimed = $true
+                Reason  = 'started in watch.log within 24h'
+            }
+        }
+    }
+
+    # e. Local worktree ($WorktreeRoot\<id> exists)
+    $taskWorktree = Join-Path $WorktreeRoot $TaskId
+    if (Test-Path -LiteralPath $taskWorktree -PathType Container) {
+        return [PSCustomObject]@{
+            Claimed = $true
+            Reason  = 'local worktree exists'
+        }
+    }
+
+    # Free
+    if (-not $hasBranch) {
+        return [PSCustomObject]@{
+            Claimed = $false
+            Reason  = 'no branch'
+        }
+    }
+
+    $days = [int][Math]::Max(1, [Math]::Floor($branchAge.TotalDays))
+    $dayUnit = 'days'
+    if ($days -eq 1) {
+        $dayUnit = 'day'
+    }
+    if ($ghCheckedOk) {
+        $freeReason = "branch $days $dayUnit old, no open PR"
+    } else {
+        $freeReason = "branch $days $dayUnit old, gh unavailable"
+    }
+
+    return [PSCustomObject]@{
+        Claimed = $false
+        Reason  = $freeReason
+    }
+}
+
 function Invoke-WatchPass {
+    $script:RemoteHeads = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+    $script:OwnerRepo = ''
+    $script:GhUnavailable = $false
+    $script:GhUnavailableLogged = $false
+
     $gitCmd = Get-Command git -ErrorAction SilentlyContinue
     if ($null -eq $gitCmd) {
         Write-Log 'ERROR: git not found on PATH'
         return 1
     }
 
-    & git -C $RepoRoot fetch origin | Out-Null
+    & git -C $RepoRoot fetch origin --prune | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        Write-Log "ERROR: git fetch origin failed (exit code $LASTEXITCODE)"
+        Write-Log "ERROR: git fetch origin --prune failed (exit code $LASTEXITCODE)"
         return 1
     }
+
+    $script:OwnerRepo = Get-OriginOwnerRepo
 
     $backlogLines = @()
     if (-not [string]::IsNullOrWhiteSpace($BacklogPath)) {
@@ -174,21 +448,27 @@ function Invoke-WatchPass {
         return 1
     }
 
-    $remoteHeads = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::Ordinal)
     foreach ($rawLine in $lsRemoteOutput) {
         if ([string]::IsNullOrWhiteSpace($rawLine)) {
             continue
         }
         $trimmed = $rawLine.Trim()
-        if ($trimmed -match '^\S+\s+(refs/heads/.+)$') {
-            [void]$remoteHeads.Add($Matches[1])
+        if ($trimmed -match '^(\S+)\s+(refs/heads/.+)$') {
+            $script:RemoteHeads[$Matches[2]] = $Matches[1]
         }
     }
 
     $selectedTask = $null
     foreach ($task in $agyTasks) {
-        $branchRef = "refs/heads/task/$($task.Id)"
-        if (-not $remoteHeads.Contains($branchRef)) {
+        $claim = Get-TaskClaim -TaskId $task.Id
+        if ($claim.Claimed) {
+            $statusLine = "$($task.Id): claimed ($($claim.Reason))"
+            Write-Log $statusLine
+            Write-Host $statusLine
+        } else {
+            $statusLine = "$($task.Id): free ($($claim.Reason))"
+            Write-Log $statusLine
+            Write-Host $statusLine
             $selectedTask = $task
             break
         }
@@ -264,6 +544,7 @@ function Invoke-WatchPass {
         return 0
     }
 
+    Set-LockTask -TaskId $selectedTask.Id
     Write-Log "starting task $($selectedTask.Id)"
     Push-Location -LiteralPath $RepoRoot
     try {
@@ -297,11 +578,19 @@ if (Test-Path -LiteralPath $LockFile) {
         $rawLock = ''
     }
 
-    $lockTimeUtc = $null
+    $firstLockLine = ''
     if (-not [string]::IsNullOrWhiteSpace($rawLock)) {
+        $lockLines = $rawLock -split '\r?\n'
+        if ($lockLines.Count -gt 0) {
+            $firstLockLine = $lockLines[0].Trim()
+        }
+    }
+
+    $lockTimeUtc = $null
+    if (-not [string]::IsNullOrWhiteSpace($firstLockLine)) {
         $parsed = [DateTime]::MinValue
         $styles = [System.Globalization.DateTimeStyles]::RoundtripKind
-        if ([DateTime]::TryParse($rawLock.Trim(), [System.Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$parsed)) {
+        if ([DateTime]::TryParse($firstLockLine, [System.Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$parsed)) {
             $lockTimeUtc = $parsed.ToUniversalTime()
         }
     }
@@ -330,7 +619,8 @@ try {
     try {
         $writer = New-Object System.IO.StreamWriter($stream, (New-Object System.Text.UTF8Encoding($false)))
         try {
-            $writer.WriteLine((Get-Date).ToUniversalTime().ToString('o'))
+            $script:LockTimestampLine = (Get-Date).ToUniversalTime().ToString('o')
+            $writer.WriteLine($script:LockTimestampLine)
         } finally {
             $writer.Dispose()
         }

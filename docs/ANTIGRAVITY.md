@@ -21,6 +21,7 @@ The cloud loop never starts a `Tier: agy` task, and the local session never star
 - **Never send private content to Antigravity.** That means anything under `private/`, the new Seraphon pack (RodMal/new-seraphon), secrets, `.env*` files and tokens. This setup never clones the private pack.
 - **Never force-push, never push to `main`, never merge.** Push only `task/<id>` branches.
 - **One worktree per task**, so tasks never touch each other or the owner's own checkout.
+- **Never reuse an existing `task/<id>` branch id.** New task ids must never reuse an id that already has a `task/<id>` branch on `origin` (check with `git ls-remote --heads origin task/<id>`).
 
 ## One-time setup check (each new local session)
 
@@ -94,7 +95,7 @@ Leave the worktree in place and push nothing. Add a note under the task in `docs
 
 ## Running unattended
 
-`scripts/agy-watch.ps1` runs one pass and exits: it fetches `origin`, checks `docs/BACKLOG.md` on `origin/main` for the first `## Ready` task with `Tier: agy` that has no `task/<id>` branch on `origin`, and launches a headless local Claude Code pass only when one is waiting.
+`scripts/agy-watch.ps1` runs one pass and exits: it fetches `origin --prune`, checks `docs/BACKLOG.md` on `origin/main` for the first `## Ready` task with `Tier: agy` that is not already claimed (no open PR on `task/<id>`, no `task/<id>` branch commit in the last 24 hours, not named in `watch.lock` or started without finishing in `watch.log` in the last 24 hours, and no local worktree under `..\aos-wt\<id>`; if `gh` is missing or fails, it falls back to the 24-hour rule), and launches a headless local Claude Code pass only when one is waiting.
 
 - **Register** (from the repo root in Windows PowerShell; current user, no admin required):
 
