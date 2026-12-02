@@ -40,7 +40,7 @@ function placeUnitAt(
 }
 
 describe('Hidden Under Ash-Clouds battleplan (GHB 2026-27 section 6)', () => {
-  it('neutral territory is derived as board minus both territories; round start defaults to low-lying with no underdog; underdog chooses low-lying when it protects from shooting/charges and high otherwise', () => {
+  it('neutral territory is derived as board minus both territories; round start keeps the previous state with no underdog (both states); underdog chooses low-lying when it protects from shooting/charges and high otherwise', () => {
     // Neutral territory on Hidden Under Ash-Clouds is the exact centre rectangle x 15..45, y 11..33.
     const neutral = neutralTerritories(scenario.battlefield);
     expect(neutral).toHaveLength(1);
@@ -51,7 +51,7 @@ describe('Hidden Under Ash-Clouds battleplan (GHB 2026-27 section 6)', () => {
       [15, 33],
     ]);
 
-    // No underdog -> low-lying automatically, no battleplanChoice.
+    // No underdog -> clouds keep their previous state (owner, 2026-12-02), no battleplanChoice.
     const tied = cloneState(startGame(engine, 1));
     tied.round = 2;
     tied.players[0].vp = 4;
@@ -60,7 +60,11 @@ describe('Hidden Under Ash-Clouds battleplan (GHB 2026-27 section 6)', () => {
     tied.stack = [];
     beginRound({ scenario, s: tied, events: [], rng: new RngCursor(tied.rng) });
     expect(engine.decision(tied)?.kind).not.toBe('battleplanChoice');
-    expect(tied.ashCloudsLowLying).toBe(true);
+    expect(tied.ashCloudsLowLying).toBe(false);
+    const tiedLow = cloneState(tied);
+    tiedLow.ashCloudsLowLying = true;
+    beginRound({ scenario, s: tiedLow, events: [], rng: new RngCursor(tiedLow.rng) });
+    expect(tiedLow.ashCloudsLowLying).toBe(true);
 
     // Underdog (player 0) threatened by enemy ranged shooter across neutral territory -> NPC picks 'low'.
     const shootThreat = cloneState(startGame(engine, 1));

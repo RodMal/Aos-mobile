@@ -1,7 +1,7 @@
 /**
  * GHB 2026-27 Hidden Under Ash-Clouds (Table 1, section 6):
  * - Twist: At the start of each battle round the underdog chooses whether the ash-clouds are
- *   low-lying for that round; with no underdog they are low-lying (and during deployment).
+ *   low-lying for that round; with no underdog they keep their previous state (owner, 2026-12-02); they start low-lying during deployment.
  *   While low-lying, Rolling Ash-Clouds applies:
  *   - units and manifestations cannot be set up in neutral territory;
  *   - they cannot end a move in neutral territory unless the move started wholly in neutral
@@ -512,10 +512,13 @@ export const HIDDEN_UNDER_ASH_CLOUDS_RULES: BattleplanRules = {
   startOfRound(ctx) {
     const ud = underdog(ctx.s);
     if (ud === null) {
-      ctx.s.ashCloudsLowLying = true;
+      const low = ctx.s.ashCloudsLowLying ?? true;
+      ctx.s.ashCloudsLowLying = low;
       ctx.events.push({
         t: 'note',
-        text: `Hidden Under Ash-Clouds: no underdog, so the ash-clouds are low-lying for battle round ${ctx.s.round}.`,
+        text: `Hidden Under Ash-Clouds: no underdog, so the ash-clouds stay ${
+          low ? 'low-lying' : 'high'
+        } for battle round ${ctx.s.round}.`,
       });
       return;
     }

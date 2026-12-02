@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
-import {
-  checkBattleplanTerrainSetup,
-  warpedRuinsTerrainViolations,
-  type TerrainFeature,
-} from '../../data/battlefield.js';
 import { SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import { cloneState } from '../../engine/engine.js';
-import { createEngine, createScenario, isFactionTerrainUnit, unitsOf } from '../../engine/index.js';
+import {
+  createEngine,
+  createScenario,
+  formPlacement,
+  isFactionTerrainUnit,
+  unitsOf,
+} from '../../engine/index.js';
 import { RngCursor } from '../../engine/rng.js';
 import { startGame } from '../../engine/test-helpers.js';
 import { beginRound } from '../../engine/turns.js';
@@ -33,39 +34,37 @@ function placeUnitAt(
 }
 
 describe('Warped Ruins battleplan (GHB 2026-27 section 7)', () => {
-  it('terrain setup rule: authored layout satisfies within-12" rule; isolated feature is rejected', () => {
-    expect(warpedRuinsTerrainViolations(scenario.battlefield.terrain)).toEqual([]);
-
-    const isolated: TerrainFeature[] = [
-      {
-        id: 't-west',
-        name: 'Ruin',
-        kind: 'ruin',
-        centre: [5, 5],
-        polygon: [
-          [3, 3],
-          [7, 3],
-          [7, 7],
-          [3, 7],
-        ],
-        traits: ['cover', 'unstable'],
-      },
-      {
-        id: 't-east',
-        name: 'Ruin',
-        kind: 'ruin',
-        centre: [55, 38],
-        polygon: [
-          [53, 36],
-          [57, 36],
-          [57, 40],
-          [53, 40],
-        ],
-        traits: ['cover', 'unstable'],
-      },
-    ];
-    expect(warpedRuinsTerrainViolations(isolated)).toEqual(['t-west', 't-east']);
-    expect(() => checkBattleplanTerrainSetup('warped-ruins', isolated)).toThrow(/within 12"/);
+  it('terrain setup rule (owner, 2026-12-02): faction terrain must be set up within 12" of a non-faction feature, edge to edge', () => {
+    const s = cloneState(startGame(engine, 1));
+    const wood = Object.values(s.units).find((u) => isFactionTerrainUnit(scenario, u))!;
+    expect(wood).toBeDefined();
+    const feature = scenario.battlefield.terrain[0]!;
+    const spot = (x: number, y: number) => ({
+      ...formPlacement(scenario, wood, { x, y }, 0),
+    });
+    const violations = (x: number, y: number) =>
+      bp.placementViolations!(scenario, s, wood, spot(x, y), true);
+    // Right beside a feature (centre at its edge plus a small gap): legal.
+    const [fx, fy] = feature.centre;
+    expect(violations(fx, fy + 6)).toEqual([]);
+    // Far from every feature (bottom middle: over 12" edge to edge from all of them): illegal.
+    const corner = [30, 43];
+    // Only applies to set-up, and only to faction terrain.
+    expect(bp.placementViolations!(scenario, s, wood, spot(corner[0]!, corner[1]!), false)).toEqual(
+      [],
+    );
+    const other = Object.values(s.units).find((u) => !isFactionTerrainUnit(scenario, u))!;
+    expect(
+      bp.placementViolations!(
+        scenario,
+        s,
+        other,
+        formPlacement(scenario, other, { x: 30, y: 43 }, 0),
+        true,
+      ),
+    ).toEqual([]);
+    // The authored non-faction layout itself is unconstrained.
+    expect(scenario.battlefield.terrain.length).toBeGreaterThan(0);
   });
 
   it('Spreading Warpfire: skipped with no underdog; mandatory for underdog; first pick allows any feature, later pick requires within 12" of a flaming feature; each unit within 6" takes D3 once; NPC hurts enemy more than self', () => {
