@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import {
   ALL_MATCHUPS,
   GATE_SEEDS,
+  MIN_WIN_RATE_VS_MAIN,
+  NO_WORSE_MIN_WIN_RATE,
   judge,
   tally,
   type GameResult,
@@ -34,13 +36,31 @@ if (shards.some((s) => s.branchVersion !== branchVersion || s.bumped !== bumped)
   throw new Error('shards disagree about the champion version');
 }
 const results = shards.flatMap((s) => s.results);
+const fmtArmy = (sub: readonly GameResult[]) => {
+  const t = tally(sub);
+  const sign = t.meanVpMargin >= 0 ? '+' : '';
+  return `${t.wins}-${t.draws}-${t.losses} (${(100 * t.winRate).toFixed(1)}%, ${sign}${t.meanVpMargin.toFixed(2)} VP)`;
+};
 for (const m of ALL_MATCHUPS) {
-  const t = tally(results.filter((r) => r.matchup === m));
-  if (t.games) console.log(`${m} (${GATE_SEEDS} seeds x 2 sides): ${JSON.stringify(t)}`);
+  const sub = results.filter((r) => r.matchup === m);
+  const t = tally(sub);
+  if (t.games) {
+    console.log(`${m} (${GATE_SEEDS} seeds x 2 sides): ${JSON.stringify(t)}`);
+    console.log(
+      `  as Sylvaneth: ${fmtArmy(sub.filter((r) => !r.swapped))} | as Seraphon: ${fmtArmy(sub.filter((r) => r.swapped))}`,
+    );
+  }
 }
 const verdict = judge({ branchVersion, bumped, results, ladder: ladder.entries as LadderEntry[] });
+const minRate = verdict.rule === 'noWorse' ? NO_WORSE_MIN_WIN_RATE : MIN_WIN_RATE_VS_MAIN;
+const ruleInfo = `rule: ${verdict.rule} (>=${(100 * minRate).toFixed(0)}%, meanVpMargin > 0)`;
 if (!verdict.ok) {
+  console.error(
+    `gate failed (champion v${branchVersion}${bumped ? ', version bump' : ''}, ${ruleInfo})`,
+  );
   for (const p of verdict.problems) console.error(`FAIL: ${p}`);
   process.exit(1);
 }
-console.log(`gate passed (champion v${branchVersion}${bumped ? ', version bump' : ''})`);
+console.log(
+  `gate passed (champion v${branchVersion}${bumped ? ', version bump' : ''}, ${ruleInfo})`,
+);

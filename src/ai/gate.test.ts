@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   CI_SEARCH_NODES,
   GATE_SEEDS,
+  MIN_WIN_RATE_VS_MAIN,
+  NO_WORSE_MIN_WIN_RATE,
   judge,
   resolveMainChampion,
   tally,
   versionBumped,
   withCiBudget,
   type GameResult,
+  type LadderEntry,
   type Matchup,
 } from './gate.js';
 import { loadChampion } from './index.js';
@@ -42,7 +45,7 @@ describe('withCiBudget', () => {
 });
 
 describe('tally and judge', () => {
-  const ladder = [{ version: 1, ...tally(games('branchVsBaseline', 220, 1)) }];
+  const ladder: LadderEntry[] = [{ version: 1, ...tally(games('branchVsBaseline', 220, 1)) }];
   const base = (wins: number) => [
     ...games('branchVsBaseline', wins, 1),
     ...games('branchVsBaselineDeploy', wins, 1),
@@ -57,7 +60,9 @@ describe('tally and judge', () => {
   });
 
   it('passes a champion that holds its ladder score and needs no main comparison', () => {
-    expect(judge({ branchVersion: 1, bumped: false, results: base(220), ladder }).ok).toBe(true);
+    const v = judge({ branchVersion: 1, bumped: false, results: base(220), ladder });
+    expect(v.ok).toBe(true);
+    expect(v.rule).toBe('default');
   });
 
   it('does not gate deploy branch-vs-baseline against ladder.json, but requires full game count', () => {
@@ -81,8 +86,18 @@ describe('tally and judge', () => {
   });
 
   it('on a version bump needs 55% and a positive margin against main in quick-start and deploy', () => {
+    expect(MIN_WIN_RATE_VS_MAIN).toBe(0.55);
     const ok = [...base(220), ...games('vsMain', 220, 2), ...games('vsMainDeploy', 220, 2)];
-    expect(judge({ branchVersion: 1, bumped: true, results: ok, ladder }).ok).toBe(true);
+    const vOk = judge({ branchVersion: 1, bumped: true, results: ok, ladder });
+    expect(vOk.ok).toBe(true);
+    expect(vOk.rule).toBe('default');
+
+    // A normal version at 52% (208/400) still fails the 55% bar.
+    const at52 = [...base(220), ...games('vsMain', 208, 2), ...games('vsMainDeploy', 208, 2)];
+    const v52 = judge({ branchVersion: 1, bumped: true, results: at52, ladder });
+    expect(v52.ok).toBe(false);
+    expect(v52.rule).toBe('default');
+
     const lowRate = [...base(220), ...games('vsMain', 215, 2), ...games('vsMainDeploy', 220, 2)];
     expect(judge({ branchVersion: 1, bumped: true, results: lowRate, ladder }).ok).toBe(false);
     const lowDeployRate = [
@@ -108,6 +123,74 @@ describe('tally and judge', () => {
       false,
     );
     expect(judge({ branchVersion: 1, bumped: true, results: base(220), ladder }).ok).toBe(false);
+  });
+
+  it('applies per-version shipRule: noWorse (>=50% and positive VP margin in both game kinds)', () => {
+    expect(NO_WORSE_MIN_WIN_RATE).toBe(0.5);
+    const mixedLadder: LadderEntry[] = [
+      ...ladder,
+      { version: 4, ...tally(games('branchVsBaseline', 280, 10)), shipRule: 'noWorse' },
+      { version: 5, ...tally(games('branchVsBaseline', 280, 10)) },
+    ];
+
+    // Exact 50% (200/400) with positive margin in both game kinds passes under noWorse.
+    const passAt50 = [
+      ...base(280),
+      ...games('vsMain', 200, 0.5),
+      ...games('vsMainDeploy', 200, 0.25),
+    ];
+    const vPass = judge({
+      branchVersion: 4,
+      bumped: true,
+      results: passAt50,
+      ladder: mixedLadder,
+    });
+    expect(vPass.ok).toBe(true);
+    expect(vPass.rule).toBe('noWorse');
+
+    // 50% with zero margin in quick-start fails.
+    const zeroMargin = [...base(280), ...games('vsMain', 200, 0), ...games('vsMainDeploy', 208, 1)];
+    expect(
+      judge({ branchVersion: 4, bumped: true, results: zeroMargin, ladder: mixedLadder }).ok,
+    ).toBe(false);
+
+    // 50% with negative margin in deploy fails.
+    const negDeployMargin = [
+      ...base(280),
+      ...games('vsMain', 208, 1),
+      ...games('vsMainDeploy', 200, -0.5),
+    ];
+    expect(
+      judge({ branchVersion: 4, bumped: true, results: negDeployMargin, ladder: mixedLadder }).ok,
+    ).toBe(false);
+
+    // Quick-start below 50% fails even if deploy is strong.
+    const lowQuick = [...base(280), ...games('vsMain', 199, 2), ...games('vsMainDeploy', 240, 5)];
+    expect(
+      judge({ branchVersion: 4, bumped: true, results: lowQuick, ladder: mixedLadder }).ok,
+    ).toBe(false);
+
+    // Deploy below 50% fails even if quick-start is strong.
+    const lowDeploy = [...base(280), ...games('vsMain', 240, 5), ...games('vsMainDeploy', 199, 2)];
+    expect(
+      judge({ branchVersion: 4, bumped: true, results: lowDeploy, ladder: mixedLadder }).ok,
+    ).toBe(false);
+
+    // Ladder tolerance check is unchanged under noWorse.
+    const ladderRegression = [
+      ...base(200),
+      ...games('vsMain', 210, 2),
+      ...games('vsMainDeploy', 210, 2),
+    ];
+    expect(
+      judge({ branchVersion: 4, bumped: true, results: ladderRegression, ladder: mixedLadder }).ok,
+    ).toBe(false);
+
+    // Having shipRule: 'noWorse' on v4 never loosens v5: v5 at 52% still fails under default (55%).
+    const v5At52 = [...base(280), ...games('vsMain', 208, 2), ...games('vsMainDeploy', 208, 2)];
+    const v5 = judge({ branchVersion: 5, bumped: true, results: v5At52, ladder: mixedLadder });
+    expect(v5.ok).toBe(false);
+    expect(v5.rule).toBe('default');
   });
 });
 

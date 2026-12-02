@@ -13,6 +13,12 @@ export const GATE_SEEDS = 200;
 export const INVARIANT_SEEDS = 4;
 /** A new champion version must win at least this share of its games against main's champion. */
 export const MIN_WIN_RATE_VS_MAIN = 0.55;
+/**
+ * Per-version "no worse" win-rate bar (owner ruling): a version whose own `ladder.json` entry
+ * carries `shipRule: 'noWorse'` passes against main at >= 50% with a positive mean VP margin in
+ * both quick-start and deploy games. Every other version keeps `MIN_WIN_RATE_VS_MAIN`.
+ */
+export const NO_WORSE_MIN_WIN_RATE = 0.5;
 /** The branch's win rate against the baseline may fall this far below `ladder.json`. */
 export const LADDER_TOLERANCE = 0.05;
 /**
@@ -104,13 +110,22 @@ export function tally(results: readonly GameResult[]): Tally {
   };
 }
 
+/** Optional per-version ship rule recorded on a `ladder.json` entry. */
+export type ShipRule = 'noWorse';
+
+/** Gate rule applied to a version bump against main. */
+export type GateRule = 'default' | ShipRule;
+
 export interface LadderEntry extends Tally {
   version: number;
+  shipRule?: ShipRule;
 }
 
 export interface Verdict {
   ok: boolean;
   problems: string[];
+  /** Which vs-main rule applies to `branchVersion`. */
+  rule: GateRule;
 }
 
 const expectedGames = GATE_SEEDS * 2;
@@ -137,6 +152,9 @@ export function judge(input: {
     );
   }
   const recorded = ladder.find((e) => e.version === branchVersion);
+  const rule: GateRule = recorded?.shipRule === 'noWorse' ? 'noWorse' : 'default';
+  const minWinRate = rule === 'noWorse' ? NO_WORSE_MIN_WIN_RATE : MIN_WIN_RATE_VS_MAIN;
+
   if (!recorded) {
     problems.push(`ladder.json has no entry for champion version ${branchVersion}`);
   } else if (base.winRate < recorded.winRate - LADDER_TOLERANCE) {
@@ -151,9 +169,9 @@ export function judge(input: {
     if (main.games !== expectedGames) {
       problems.push(`vs main: ${main.games} games played, expected ${expectedGames}`);
     }
-    if (main.winRate < MIN_WIN_RATE_VS_MAIN) {
+    if (main.winRate < minWinRate) {
       problems.push(
-        `new champion wins ${pct(main.winRate)} against main's; ${pct(MIN_WIN_RATE_VS_MAIN)} needed`,
+        `new champion wins ${pct(main.winRate)} against main's; ${pct(minWinRate)} needed (${rule} rule)`,
       );
     }
     if (!(main.meanVpMargin > 0)) {
@@ -166,9 +184,9 @@ export function judge(input: {
         `vs main (deploy): ${mainDeploy.games} games played, expected ${expectedGames}`,
       );
     }
-    if (mainDeploy.winRate < MIN_WIN_RATE_VS_MAIN) {
+    if (mainDeploy.winRate < minWinRate) {
       problems.push(
-        `new champion wins ${pct(mainDeploy.winRate)} against main's (deploy); ${pct(MIN_WIN_RATE_VS_MAIN)} needed`,
+        `new champion wins ${pct(mainDeploy.winRate)} against main's (deploy); ${pct(minWinRate)} needed (${rule} rule)`,
       );
     }
     if (!(mainDeploy.meanVpMargin > 0)) {
@@ -177,5 +195,5 @@ export function judge(input: {
       );
     }
   }
-  return { ok: problems.length === 0, problems };
+  return { ok: problems.length === 0, problems, rule };
 }
