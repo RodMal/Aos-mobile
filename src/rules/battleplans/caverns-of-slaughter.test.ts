@@ -80,13 +80,45 @@ describe('Caverns of Slaughter battleplan (GHB 2026-27 section 4)', () => {
     // Picking 2 features removes all old tokens and places tokens on the chosen 2.
     const chosen = engine.apply(s, { t: 'choose', value: 'ruin-sw,outcrop-se' }).state;
     expect(chosen.hiddenPassageTerrain).toEqual(['ruin-sw', 'outcrop-se']);
+  });
 
-    // NPC chooses 2 distinct features: destination near a wanted objective (sun-seekers-2 at 45,33 -> outcrop-se or outcrop-ce).
-    const npcPick = chooseAction(engine, s);
-    expect(npcPick.t).toBe('choose');
-    const afterNpc = engine.apply(s, npcPick).state;
-    expect(afterNpc.hiddenPassageTerrain).toHaveLength(2);
-    expect(new Set(afterNpc.hiddenPassageTerrain).size).toBe(2);
+  it("Shifting Passages NPC (owner, 2026-12-02): places tokens only when its gain minus the opponent's gain is clearly positive; skips when a placement helps the opponent more", () => {
+    const setup = (heroOwner: 0 | 1) => {
+      const s = cloneState(startGame(engine, 1));
+      s.round = 2;
+      s.players[0].vp = 0;
+      s.players[1].vp = 6;
+      s.hiddenPassageTerrain = [];
+      s.stack = [];
+      for (const o of s.objectives) o.controller = null;
+      const hero = unitsOf(s, heroOwner).find(
+        (u) => !isFactionTerrainUnit(scenario, u) && u.models.length === 1,
+      )!;
+      for (const u of Object.values(s.units)) {
+        if (u.status === 'battlefield' && u.id !== hero.id) placeUnitAt(u, 57, 1);
+      }
+      // The hero stands wholly within 6" of ruin-sw, far from every objective.
+      placeUnitAt(hero, 7.5, 32);
+      beginRound({ scenario, s, events: [], rng: new RngCursor(s.rng) });
+      return s;
+    };
+
+    // Only the NPC (underdog, player 0) has a unit that can use a token on ruin-sw: place tokens there.
+    const own = setup(0);
+    expect(engine.decision(own)).toMatchObject({
+      kind: 'battleplanChoice',
+      key: SHIFTING_PASSAGES_KEY,
+    });
+    const pick = chooseAction(engine, own);
+    expect(pick.t).toBe('choose');
+    const afterOwn = engine.apply(own, pick).state;
+    expect(afterOwn.hiddenPassageTerrain).toHaveLength(2);
+    expect(afterOwn.hiddenPassageTerrain).toContain('ruin-sw');
+
+    // Only the opponent has a unit by ruin-sw: every pair with it favours the opponent -> no tokens.
+    const foe = setup(1);
+    expect(chooseAction(engine, foe)).toEqual({ t: 'pass' });
+    expect(engine.apply(foe, { t: 'pass' }).state.hiddenPassageTerrain).toEqual([]);
   });
 
   it('Navigate the Tunnels: requires wholly within 6" of token feature; enforces >9" from enemies, different token feature, once per turn per army, and no further move that phase', () => {

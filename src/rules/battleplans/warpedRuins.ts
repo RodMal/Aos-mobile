@@ -1,8 +1,7 @@
 /**
  * GHB 2026-27 Warped Ruins (Table 2, section 7):
- * - Setup rule: each non-Faction-Terrain feature must be within 12" of at least one other
- *   non-Faction-Terrain feature (enforced in `src/data/battlefield.ts` via
- *   `warpedRuinsTerrainViolations`).
+ * - Setup rule (owner, 2026-12-02): each FACTION terrain feature must be set up within 12" of at
+ *   least one non-Faction-Terrain feature, edge to edge (`placementViolations` below).
  * - Twist (mandatory for the underdog, once per battle round at round start): Spreading Warpfire.
  *   If no feature is flaming, pick any non-Faction-Terrain feature; otherwise pick a
  *   non-Faction-Terrain feature that is not flaming and is within 12" of a flaming one.
@@ -13,12 +12,13 @@
  *   objectives of the same kind (owner, 2026-12-01); 4 VP for more objectives than the opponent.
  */
 import { WARPED_RUINS_TERRAIN_GAP, type TerrainFeature } from '../../data/battlefield.js';
+import { footprintDistanceToPolygon } from '../../geom/index.js';
 import { polygonDistance } from '../../geom/polygon.js';
 import { illegal, rollD3 } from '../../engine/ctx.js';
 import { inflictMortalDamage } from '../../engine/damage.js';
-import { aliveIndices, DIST_EPS, opponent, profileOf } from '../../engine/query.js';
+import { aliveIndices, DIST_EPS, modelFootprint, opponent, profileOf } from '../../engine/query.js';
 import { unitWithinTerrain } from '../../engine/terrain.js';
-import type { GameState, Scenario, UnitState } from '../../engine/types.js';
+import type { GameState, Scenario, UnitState, Violation } from '../../engine/types.js';
 import { controlledCount } from '../core/objectives.js';
 import { underdog } from '../core/round.js';
 import { controlsSameKindPair } from './cavernsOfSlaughter.js';
@@ -81,6 +81,28 @@ export const WARPED_RUINS_RULES: BattleplanRules = {
 
   initState(_scenario, state) {
     state.flamingTerrain = [];
+  },
+
+  placementViolations(scenario, _state, unit, placement, isSetUp): Violation[] {
+    if (!isSetUp || !profileOf(scenario, unit).isFactionTerrain) return [];
+    const { terrain } = scenario.battlefield;
+    if (terrain.length === 0) return [];
+    const bad = placement.models
+      .filter((m) => {
+        const fp = modelFootprint(scenario, unit, m.i, m);
+        return !terrain.some(
+          (t) => footprintDistanceToPolygon(fp, t.polygon) <= WARPED_RUINS_TERRAIN_GAP + DIST_EPS,
+        );
+      })
+      .map((m) => m.i);
+    if (bad.length === 0) return [];
+    return [
+      {
+        code: 'BLOCKED',
+        message: `Faction terrain must be set up within ${WARPED_RUINS_TERRAIN_GAP}" of a non-faction terrain feature.`,
+        models: bad.sort((a, b) => a - b),
+      },
+    ];
   },
 
   startOfRound(ctx) {

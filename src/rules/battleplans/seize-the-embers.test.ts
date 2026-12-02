@@ -110,39 +110,46 @@ describe('Seize the Embers battleplan (GHB 2026-27 section 9)', () => {
       unit: bigUnit.id,
       abilityId: SEARCH_THE_RUIN_ID,
     }).state;
-    expect(engine.decision(afterUd)).toMatchObject({
-      kind: 'place',
-      player: 0,
-      unit: bigUnit.id,
-      allowance: 6,
-    });
 
-    // Ending within 3" of the enemy (still in combat) is illegal!
+    // Owner ruling 2026-12-02: a unit in combat cannot make this move; it stays put.
+    // (The scenario above has bigUnit in combat, so the underdog gets no place decision.)
+    expect(engine.decision(afterUd)).toEqual({ kind: 'main', player: 0, phase: 'end' });
+    expect(hasEmberstoneNugget(afterUd, bigUnit.id)).toBe(true);
+
+    // Not in combat: the underdog moves as before and cannot end within 3" of an enemy.
+    const free = cloneState(udState);
+    placeUnitAt(free.units[smallEnemy.id]!, sun1.x + 9, sun1.y);
+    const afterFree = engine.apply(free, {
+      t: 'ability',
+      unit: bigUnit.id,
+      abilityId: SEARCH_THE_RUIN_ID,
+    }).state;
+    expect(engine.decision(afterFree)).toMatchObject({ kind: 'place', unit: bigUnit.id });
     const inCombatSpot = formPlacement(
       scenario,
-      afterUd.units[bigUnit.id]!,
+      afterFree.units[bigUnit.id]!,
       {
-        x: sun1.x + 0.5,
+        x: sun1.x + 4,
         y: sun1.y,
       },
       0,
     );
     expect(
-      engine.checkPlacement(afterUd, inCombatSpot).some((v) => v.code === 'ENEMY_COMBAT_RANGE'),
+      engine.checkPlacement(afterFree, inCombatSpot).some((v) => v.code === 'ENEMY_COMBAT_RANGE'),
     ).toBe(true);
 
-    // Moving 5.5" away (outside 3" of enemy at sun1.x + 2) is legal!
+    // Moving 5.5" away is legal!
     const safeSpot = formPlacement(
       scenario,
-      afterUd.units[bigUnit.id]!,
+      afterFree.units[bigUnit.id]!,
       {
         x: sun1.x - 5.5,
         y: sun1.y,
       },
       0,
     );
-    expect(engine.checkPlacement(afterUd, safeSpot)).toEqual([]);
-    const moved = engine.apply(afterUd, { t: 'place', placement: safeSpot }).state;
+    expect(engine.checkPlacement(afterFree, safeSpot)).toEqual([]);
+    const moved = engine.apply(afterFree, { t: 'place', placement: safeSpot }).state;
     expect(engine.decision(moved)).toEqual({ kind: 'main', player: 0, phase: 'end' });
   });
 

@@ -70,7 +70,7 @@ Terrain: ruin large (37.5,5.5); obscuring large (15,11.5); obscuring large (6.5,
 
 ## 6. Hidden Under Ash-Clouds (Table 1) - id `hidden-under-ash-clouds`
 
-**Twist.** At the start of each battle round the underdog chooses whether the ash-clouds are _low-lying_ for that round; with no underdog they are low-lying. A passive ability, _Rolling Ash-Clouds_, applies while they are low-lying:
+**Twist.** At the start of each battle round the underdog chooses whether the ash-clouds are _low-lying_ for that round; with no underdog they keep their previous state (owner, 2026-12-02; low-lying during deployment). A passive ability, _Rolling Ash-Clouds_, applies while they are low-lying:
 
 - units and manifestations cannot be set up in neutral territory;
 - they cannot end a move in neutral territory unless the move started wholly in neutral territory;
@@ -85,7 +85,7 @@ Implementation note: the neutral-territory polygon must be derived (board minus 
 
 ## 7. Warped Ruins (Table 2) - id `warped-ruins`
 
-**Setup rule.** Each non-Faction-Terrain terrain feature must be set up within 12 in of at least one other non-Faction-Terrain feature (all printed layouts already satisfy this; it matters for randomised or user-edited layouts, and for a check in the terrain-setup code).
+**Setup rule (owner, 2026-12-02).** Each _faction_ terrain feature must be set up within 12 in of at least one non-Faction-Terrain feature, measured edge to edge. It is not a constraint between non-faction features.
 
 **Twist.** The underdog must use _Spreading Warpfire_ (once per battle round, at round start). Declare: if no feature is flaming, pick any non-Faction-Terrain feature; otherwise pick a non-Faction-Terrain feature that is not flaming and is within 12 in of a flaming one. Effect: the target is flaming for the rest of the battle; then every unit, friendly and enemy, within 6 in of any flaming feature suffers D3 mortal damage (each unit once, not once per feature).
 
@@ -107,7 +107,7 @@ Terrain: Place of Power large (9,16); obscuring small (22.5,14.5); ruin large (3
 
 **Twist.** Both players can use two abilities; units can carry an _emberstone nugget_ (a per-unit marker, lost on death).
 
-- _Search the Ruin_: at the end of your turn, target a friendly unit that has no nugget and is contesting a Sun Seekers objective. It gains a nugget. If you are the underdog, the target may immediately move up to 6 in, but cannot end that move in combat. The target cannot use _Back to Base Camp_ or _Power Through_ for the rest of the turn.
+- _Search the Ruin_: at the end of your turn, target a friendly unit that has no nugget and is contesting a Sun Seekers objective. It gains a nugget. If you are the underdog, the target may immediately move up to 6 in, but cannot end that move in combat, and a unit that is in combat cannot make the move at all (owner, 2026-12-02). The target cannot use _Back to Base Camp_ or _Power Through_ for the rest of the turn.
 - _Back to Base Camp_: once per turn per army, at the end of your turn. Target: a friendly unit with a nugget that was not set up this turn and is contesting a Golden Lions objective. Remove its nugget.
 - _Power Through_ is the core Power Through command (owner, 2026-12-01). The target cannot use it this turn.
 

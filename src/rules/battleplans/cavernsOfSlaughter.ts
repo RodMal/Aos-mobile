@@ -19,6 +19,7 @@ import {
   DIST_EPS,
   formPlacement,
   isFactionTerrainUnit,
+  opponent,
   profileOf,
   unitCentre,
   unitFootprints,
@@ -206,6 +207,97 @@ function findTunnelPlacement(
   return best;
 }
 
+/** Net value (inches of progress) the NPC needs from a token pair before it places tokens. */
+export const SHIFTING_PASSAGES_MIN_NET = 4;
+const TUNNEL_MIN_PROGRESS = 4;
+/** Distance within which a tunnelled unit threatens a charge (6" move gap + 12" charge). */
+const TUNNEL_THREAT_RANGE = 18;
+const TUNNEL_THREAT_VALUE = 4;
+
+/**
+ * What `player` gains if the hidden passage tokens sit on `pair`: for each of its units wholly
+ * within 6" of a token feature, the best progress (in inches) toward an objective it does not
+ * control by tunnelling to the other token feature, if at least 4", plus a bonus for each enemy
+ * unit it would newly bring within charge reach. Tunnels serve both players, so the NPC scores a
+ * pair as its own gain minus the opponent's gain.
+ */
+function tunnelGain(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  pair: readonly [TerrainFeature, TerrainFeature],
+): number {
+  const wanted = wantedObjectivesFor(scenario, state, player);
+  const foes = unitsOf(state, opponent(player)).filter(
+    (u) => !u.isManifestation && !isFactionTerrainUnit(scenario, u),
+  );
+  let total = 0;
+  for (const unit of unitsOf(state, player)) {
+    if (unit.isManifestation || isFactionTerrainUnit(scenario, unit)) continue;
+    const fps = unitFootprints(scenario, unit);
+    if (fps.length === 0) continue;
+    const sources = pair.filter((t) =>
+      whollyWithinFeature(
+        scenario,
+        { id: t.id, name: t.name, polygon: t.polygon },
+        fps,
+        TUNNEL_RANGE,
+      ),
+    );
+    if (sources.length === 0) continue;
+    const dests = sources.length === 1 ? pair.filter((t) => t.id !== sources[0]!.id) : [...pair];
+    const c = unitCentre(unit);
+    const cur = nearestWantedDist(wanted, c);
+    let best = 0;
+    for (const dest of dests) {
+      const at = { x: dest.centre[0], y: dest.centre[1] };
+      let value = 0;
+      const progress = cur - nearestWantedDist(wanted, at);
+      if (wanted.length > 0 && progress >= TUNNEL_MIN_PROGRESS) value += progress;
+      for (const foe of foes) {
+        const f = unitCentre(foe);
+        if (
+          Math.hypot(f.x - at.x, f.y - at.y) <= TUNNEL_THREAT_RANGE &&
+          Math.hypot(f.x - c.x, f.y - c.y) > TUNNEL_THREAT_RANGE
+        ) {
+          value += TUNNEL_THREAT_VALUE;
+        }
+      }
+      best = Math.max(best, value);
+    }
+    total += best;
+  }
+  return total;
+}
+
+/**
+ * The pair of terrain features with the best (own gain - opponent gain) for `player`, or null
+ * when none reaches `SHIFTING_PASSAGES_MIN_NET` (the NPC then places no tokens). Deterministic:
+ * ties break on feature ids.
+ */
+export function bestTokenPair(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): [string, string] | null {
+  const features = [...scenario.battlefield.terrain].sort((a, b) => (a.id < b.id ? -1 : 1));
+  let best: [string, string] | null = null;
+  let bestNet = SHIFTING_PASSAGES_MIN_NET - DIST_EPS;
+  for (let i = 0; i < features.length; i++) {
+    for (let j = i + 1; j < features.length; j++) {
+      const pair = [features[i]!, features[j]!] as const;
+      const net =
+        tunnelGain(scenario, state, player, pair) -
+        tunnelGain(scenario, state, opponent(player), pair);
+      if (net > bestNet) {
+        bestNet = net;
+        best = [pair[0].id, pair[1].id];
+      }
+    }
+  }
+  return best;
+}
+
 export const CAVERNS_OF_SLAUGHTER_RULES: BattleplanRules = {
   id: 'caverns-of-slaughter',
   name: 'Caverns of Slaughter',
@@ -326,41 +418,8 @@ export const CAVERNS_OF_SLAUGHTER_RULES: BattleplanRules = {
     const { scenario } = engine;
 
     if (d.kind === 'battleplanChoice' && d.key === SHIFTING_PASSAGES_KEY) {
-      const features = scenario.battlefield.terrain;
-      if (features.length < 2) return { t: 'pass' };
-      const wanted = wantedObjectivesFor(scenario, state, d.player);
-      const targets = wanted.length > 0 ? wanted : activeObjectives(scenario, state);
-      const ownUnits = unitsOf(state, d.player).filter(
-        (u) => !u.isManifestation && !isFactionTerrainUnit(scenario, u),
-      );
-      if (targets.length === 0 || ownUnits.length === 0) return { t: 'pass' };
-
-      // Destination feature: closest to a wanted objective.
-      const sortedDest = [...features].sort((a, b) => {
-        const da = nearestWantedDist(targets, { x: a.centre[0], y: a.centre[1] });
-        const db = nearestWantedDist(targets, { x: b.centre[0], y: b.centre[1] });
-        return da - db || (a.id < b.id ? -1 : 1);
-      });
-      const dest = sortedDest[0]!;
-
-      // Departure feature: different feature closest to a mobile friendly unit (preferring one not already holding an objective).
-      const mobile = ownUnits.filter((u) => !unitContestsHeldObjective(scenario, state, u));
-      const pool = mobile.length > 0 ? mobile : ownUnits;
-      const sortedDep = features
-        .filter((f) => f.id !== dest.id)
-        .sort((a, b) => {
-          const distUnit = (f: TerrainFeature) =>
-            Math.min(
-              ...pool.map((u) => {
-                const c = unitCentre(u);
-                return Math.hypot(c.x - f.centre[0], c.y - f.centre[1]);
-              }),
-            );
-          return distUnit(a) - distUnit(b) || (a.id < b.id ? -1 : 1);
-        });
-      const dep = sortedDep[0];
-      if (!dep) return { t: 'pass' };
-      return { t: 'choose', value: `${dep.id},${dest.id}` };
+      const pick = bestTokenPair(scenario, state, d.player);
+      return pick ? { t: 'choose', value: pick.join(',') } : { t: 'pass' };
     }
 
     if (d.kind === 'place' && d.reason === 'relocate') {

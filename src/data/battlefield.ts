@@ -23,7 +23,6 @@ import treacherousGroundTerrain from '../../data/terrain/treacherous-ground.json
 import warpedRuinsTerrain from '../../data/terrain/warped-ruins.json';
 import whatsYoursIsOursTerrain from '../../data/terrain/whats-yours-is-ours.json';
 import {
-  polygonDistance,
   shapeToPolygon,
   type Polygon,
   type ReadonlyPoint,
@@ -257,42 +256,13 @@ function buildTerrain(file: TerrainFile | undefined): TerrainFeature[] {
 }
 
 /**
- * Warped Ruins terrain set-up rule (GHB 2026-27 section 7): each non-Faction-Terrain feature
- * must be set up within 12" of at least one other non-Faction-Terrain feature. Returns the IDs
- * of features that violate the rule (empty when legal, or when no features are placed).
+ * Warped Ruins terrain set-up rule (GHB 2026-27 section 7; owner ruling 2026-12-02): each
+ * FACTION terrain feature must be set up within 12" of at least one NON-faction terrain feature,
+ * measured edge to edge. `battlefield.terrain` holds only non-faction features, so the layout
+ * itself is unconstrained; the rule is checked per faction-terrain model in the battleplan's
+ * `placementViolations` (`src/rules/battleplans/warpedRuins.ts`).
  */
 export const WARPED_RUINS_TERRAIN_GAP = 12;
-
-export function warpedRuinsTerrainViolations(terrain: readonly TerrainFeature[]): string[] {
-  if (terrain.length === 0) return [];
-  if (terrain.length === 1) return [terrain[0]!.id];
-  const bad: string[] = [];
-  for (const f of terrain) {
-    const hasNeighbour = terrain.some(
-      (o) => o.id !== f.id && polygonDistance(f.polygon, o.polygon) <= WARPED_RUINS_TERRAIN_GAP + 1e-6,
-    );
-    if (!hasNeighbour) bad.push(f.id);
-  }
-  return bad;
-}
-
-/**
- * Checks battleplan-specific terrain set-up rules on `terrain` for battleplan `id`, throwing
- * if a terrain feature breaks the battleplan's set-up constraints.
- */
-export function checkBattleplanTerrainSetup(
-  id: BattleplanId,
-  terrain: readonly TerrainFeature[],
-): void {
-  if (id === 'warped-ruins' && terrain.length > 0) {
-    const isolated = warpedRuinsTerrainViolations(terrain);
-    if (isolated.length > 0) {
-      throw new Error(
-        `Warped Ruins terrain setup invalid: feature(s) ${isolated.join(', ')} not within ${WARPED_RUINS_TERRAIN_GAP}" of another terrain feature.`,
-      );
-    }
-  }
-}
 
 /**
  * Builds a `Battlefield` for any of the 12 GHB 2026-27 battleplan ids from its ported map
@@ -309,7 +279,6 @@ export function battlefieldFor(id: string, terrainId?: string | null): Battlefie
   const terrainFile =
     terrainKey !== null && isBattleplanId(terrainKey) ? TERRAIN_BY_ID[terrainKey] : undefined;
   const terrain = buildTerrain(terrainFile);
-  checkBattleplanTerrainSetup(id, terrain);
   return {
     id,
     name: map.name,

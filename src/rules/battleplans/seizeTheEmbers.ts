@@ -19,6 +19,7 @@ import {
   currentPlacement,
   facingTowards,
   formPlacement,
+  inCombat,
   opponent,
   profileOf,
   shiftPlacement,
@@ -166,14 +167,17 @@ export const SEIZE_THE_EMBERS_RULES: BattleplanRules = {
       s.emberstoneNuggets = [...(s.emberstoneNuggets ?? []), unit.id];
       s.searchTheRuinBlocked = [...(s.searchTheRuinBlocked ?? []), unit.id];
       unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), SEARCH_THE_RUIN_ID];
+      // Owner ruling 2026-12-02: the underdog's 6" move cannot leave combat, so a unit in
+      // combat stays put; a unit not in combat moves but cannot end within 3" of an enemy.
       const isUnderdog = underdog(s) === unit.owner;
+      const moves = isUnderdog && !inCombat(scenario, s, unit);
       ctx.events.push({
         t: 'note',
         text: `Search the Ruin: ${unit.name} gains an emberstone nugget${
-          isUnderdog ? ' and may move up to 6" (cannot end in combat)' : ''
+          moves ? ' and may move up to 6" (cannot end in combat)' : ''
         }. It cannot use Back to Base Camp or Power Through for the rest of the turn.`,
       });
-      if (isUnderdog) {
+      if (moves) {
         s.stack.push({
           t: 'place',
           unit: unit.id,
