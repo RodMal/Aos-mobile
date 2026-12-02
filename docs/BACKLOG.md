@@ -25,14 +25,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - It works on a phone and on `desktop`, with an e2e test for paste â†’ import â†’ legal list.
   - Never fetch anything from the web, and don't put real player names in `src/` or `data/` (`playerNames.test.ts`).
 
-### M5l Learned search order and the opponent's reply
-
-- **Tier**: opus
-- **Touches**: ai
-- **Read**: `src/ai/search.ts`, `src/ai/train/`, `src/engine/turns.ts`
-- **Done when**: `pnpm train` also fits search-order priors (how often each kind of candidate, by phase and option type, is the one the search picks), and the search tries likely candidates first. Behind the `reply` switch, plans made at the end of movement and charge are scored after the opponent's next shooting and fight, with the opponent's choices from `opponentModel` (baseline by default), over K forked samples. Max time per decision and per turn stays within the M5g budget. Passes the gate as the next champion version.
-- **M5h result**: trained weights alone gave no gain: 41-49% vs baseline at the CI budget for every switch set but one (hand-set 46-50%). Player 0 (Sylvaneth) wins 31/40 baseline games, and re-rolled dice move results around without improving them. The charges-only trained config reached 55% on gate seeds 1-40 but 47.5% on 41-80, so it was not shipped. Look-ahead (the reply) is where the next gain should come from.
-
 ### M5o Game store service (Cloudflare Worker + D1)
 
 - **Tier**: opus
@@ -105,6 +97,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Waiting on the owner
 
+- M5l (2026-12-01): the search-order priors (`pnpm train`) and the `reply` look-ahead shipped behind the `reply` switch, but no challenger beat champion v3, so the champion stays v3 and `ladder.json` gets no entry. On self-play seeds the best variant (reply checks charges only, 1 sample) won 88/160 quick-start games against v3 (55.0%, +1.5 VP, luck-sized) and 38/80 deploy games (47.5%, -1.2 VP); other variants scored 47.5-50%. Checking planned moves too was too slow to measure (over 30 s a game). Options: drop the reply, or give it a better opponent model (M5m) and try again. See HANDOVER, "Search order and the reply (M5l)".
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).

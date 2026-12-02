@@ -52,10 +52,9 @@ const features =
   flags.features === undefined
     ? undefined
     : Object.fromEntries(
-        ['targets', 'fightOrder', 'charges', 'movement', 'heroPhase', 'deployment', 'reply'].map((f) => [
-          f,
-          flags.features!.split(',').includes(f),
-        ]),
+        ['targets', 'fightOrder', 'charges', 'movement', 'heroPhase', 'deployment', 'reply'].map(
+          (f) => [f, flags.features!.split(',').includes(f)],
+        ),
       );
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
