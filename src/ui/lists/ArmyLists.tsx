@@ -12,8 +12,9 @@ import {
 import { builtInLists, listPoints, type ArmyList } from '../../data/lists.js';
 import { checkList } from '../../rules/army/legality.js';
 import { blankList } from './draft.js';
+import { ImportListModal, type ImportReport } from './ImportListModal.js';
 import { ListBuilder } from './ListBuilder.js';
-import { exportText, importText, newListId, useSavedLists } from './savedLists.js';
+import { exportText, newListId, useSavedLists } from './savedLists.js';
 
 function Summary({ list }: { list: ArmyList }) {
   const legal = checkList(list).legal;
@@ -28,8 +29,9 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
   const saved = useSavedLists((s) => s.lists);
   const { save, remove, add } = useSavedLists.getState();
   const [editing, setEditing] = useState<ArmyList | null>(null);
+  const [importReport, setImportReport] = useState<ImportReport | null>(null);
+  const [importing, setImporting] = useState(false);
   const [exported, setExported] = useState<{ id: string; text: string } | null>(null);
-  const [paste, setPaste] = useState('');
   const [note, setNote] = useState<string | null>(null);
 
   if (editing) {
@@ -37,10 +39,16 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
       <div className="lists-overlay" role="dialog" aria-label="List builder">
         <ListBuilder
           initial={editing}
-          onCancel={() => setEditing(null)}
+          importReport={importReport}
+          onDismissImportReport={() => setImportReport(null)}
+          onCancel={() => {
+            setEditing(null);
+            setImportReport(null);
+          }}
           onSave={(list) => {
             save(list);
             setEditing(null);
+            setImportReport(null);
             setNote(`Saved "${list.title}".`);
           }}
         />
@@ -48,18 +56,32 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
     );
   }
 
-  const start = (faction: FactionSlug) => setEditing(blankList(faction, newListId()));
-  const copy = (list: ArmyList) =>
+  const start = (faction: FactionSlug) => {
+    setImportReport(null);
+    setEditing(blankList(faction, newListId()));
+  };
+  const copy = (list: ArmyList) => {
+    setImportReport(null);
     setEditing({ ...list, id: newListId(), title: `${list.title} (copy)`.slice(0, 100) });
+  };
 
   return (
     <div className="lists-overlay" role="dialog" aria-label="Army lists">
       <div className="lists" data-testid="army-lists">
         <header className="builder-head">
           <strong>Army lists</strong>
-          <button className="btn" onClick={onClose} data-testid="close-lists">
-            Done
-          </button>
+          <div className="builder-actions">
+            <button
+              className="btn primary"
+              data-testid="open-import-list"
+              onClick={() => setImporting(true)}
+            >
+              Import list
+            </button>
+            <button className="btn" onClick={onClose} data-testid="close-lists">
+              Done
+            </button>
+          </div>
         </header>
         <div className="builder-body">
           {note && (
@@ -160,40 +182,26 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
               </div>
             ))}
           </section>
-          <section className="builder-section">
-            <h3>Import</h3>
-            <textarea
-              className="record"
-              placeholder="Paste an exported list here"
-              aria-label="Paste an exported list"
-              data-testid="import-text"
-              value={paste}
-              onChange={(e) => setPaste(e.target.value)}
-            />
-            <button
-              className="btn"
-              data-testid="import-list"
-              disabled={!paste.trim()}
-              onClick={() => {
-                const result = importText(paste);
-                if (typeof result === 'string') {
-                  setNote(result);
-                  return;
-                }
-                add(result);
-                setPaste('');
-                setNote(
-                  result.length === 1
-                    ? `Imported "${result[0]!.title}".`
-                    : `Imported ${result.length} lists.`,
-                );
-              }}
-            >
-              Import
-            </button>
-          </section>
         </div>
       </div>
+      {importing && (
+        <ImportListModal
+          onClose={() => setImporting(false)}
+          onImported={(list, report) => {
+            save(list);
+            setImporting(false);
+            setImportReport(
+              report.unmatched.length > 0 || report.warnings.length > 0 ? report : null,
+            );
+            setEditing(list);
+          }}
+          onImportedMany={(lists) => {
+            add(lists);
+            setImporting(false);
+            setNote(`Imported ${lists.length} lists.`);
+          }}
+        />
+      )}
     </div>
   );
 }
