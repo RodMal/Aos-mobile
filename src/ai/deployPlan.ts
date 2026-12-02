@@ -63,6 +63,7 @@ import { contestedObjective } from '../rules/core/objectives.js';
 import { CHARGE_GAP, chooseAction, isRanged } from './baseline.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
+import { enemyListMonsterCount, hammerExposureAt, isMainHammer } from './heuristics.js';
 import type { NpcConfig } from './params/schema.js';
 import { forkChance, pickBest, RESOLVE_MAX_ACTIONS, searchBudget } from './search.js';
 import { twoDiceChance } from './sylvaneth.js';
@@ -717,6 +718,7 @@ export function plannedDeployAction(
   if (cap <= 0) return baseline;
 
   const pr = deployPriors(config);
+  const protectHammer = Boolean(config.features.protectHammer);
   const unit = state.units[d.unit]!;
   const player = d.player;
   const basePlacement = baseline.t === 'place' ? baseline.placement : null;
@@ -754,6 +756,60 @@ export function plannedDeployAction(
         }
         score -= pr.rangedThreatWeight * threat.rangedLoss;
         score += positionalScore(engine, state, after, unit, pr);
+        if (protectHammer && !profileOf(engine.scenario, placed).isFactionTerrain) {
+          const fastMonsters = enemyListMonsterCount(engine.scenario, player);
+          if (isMainHammer(engine.scenario, after, placed)) {
+            const c = unitCentre(placed);
+            const exp = hammerExposureAt(engine.scenario, after, placed, c);
+            if (exp.exposed) {
+              score -=
+                pr.threatWeight *
+                (pr.chargeThreatFloor * 0.8 + (exp.totalDamage / exp.woundsLeft) * 10);
+            } else if (fastMonsters >= 2 && !exp.screened) {
+              // Enemy has multiple fast Monsters (possibly still to deploy): hold the unscreened
+              // hammer back from the front deploy edge so it isn't caught alone in turn 1.
+              const enemyPolys =
+                engine.scenario.battlefield.territories[engine.scenario.sides[opponent(player)]];
+              const ptFp: Footprint = { kind: 'circle', cx: c.x, cy: c.y, r: 0 };
+              const enemyDist = enemyPolys.reduce(
+                (m, poly) => Math.min(m, footprintDistanceToPolygon(ptFp, poly)),
+                Infinity,
+              );
+              const frontBuffer = engine.scenario.battlefield.deployGapFromEnemyTerritory + 5;
+              if (enemyDist < frontBuffer) {
+                score -= (frontBuffer - enemyDist) * 1.2;
+              }
+            }
+          } else if (
+            fastMonsters >= 2 &&
+            !hasKeyword(engine.scenario, placed, 'HERO') &&
+            !hasKeyword(engine.scenario, placed, 'MONSTER')
+          ) {
+            // Reward placing non-Hero infantry ahead of an already-deployed main hammer to screen it.
+            const hammer = unitsOf(state, player).find(
+              (u) =>
+                u.id !== unit.id &&
+                u.status === 'battlefield' &&
+                isMainHammer(engine.scenario, state, u),
+            );
+            if (hammer) {
+              const hc = unitCentre(hammer);
+              const bc = {
+                x: engine.scenario.battlefield.width / 2,
+                y: engine.scenario.battlefield.height / 2,
+              };
+              const tx = bc.x - hc.x;
+              const ty = bc.y - hc.y;
+              const tLen = Math.hypot(tx, ty) || 1;
+              const ux = tx / tLen;
+              const uy = ty / tLen;
+              const pc = unitCentre(placed);
+              const along = (pc.x - hc.x) * ux + (pc.y - hc.y) * uy;
+              const perp = Math.abs(-(pc.x - hc.x) * uy + (pc.y - hc.y) * ux);
+              if (along >= 1.5 && along <= 8 && perp <= 6) score += 2.0;
+            }
+          }
+        }
         if (basePlacement && action.t === 'place' && action.placement === basePlacement) {
           score += pr.keepBonus;
         }

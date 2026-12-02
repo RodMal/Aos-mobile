@@ -26,6 +26,7 @@ import {
   enemiesInCombat,
   expectedAttacks,
   expectedDamage,
+  isFactionTerrainUnit,
   opponent,
   profileOf,
   unitsOf,
@@ -48,6 +49,12 @@ import { DECISION_NODES, type StepMeter } from './budget.js';
 import { plannedDeployAction, plannedPriorityAction } from './deployPlan.js';
 import { evaluate, features } from './evaluate.js';
 import { plannedHeroAction } from './heroPlan.js';
+import {
+  behaviourOpts,
+  supportHeroChargeUnsafe,
+  teleportFocusMultiplier,
+  type BehaviourOpts,
+} from './heuristics.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
 import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS, type Policy } from './search.js';
@@ -104,8 +111,9 @@ function playOut(
   action: Action,
   player: PlayerId,
   until: Until,
+  opts?: BehaviourOpts,
 ): GameState {
-  if (until === 'reply') return playReply(engine, state, action, player);
+  if (until === 'reply') return playReply(engine, state, action, player, opts);
   let s = engine.apply(state, action).state;
   for (let i = 0; i < RESOLVE_MAX_ACTIONS; i++) {
     const d = engine.decision(s);
@@ -115,7 +123,7 @@ function playOut(
       if (d.player !== player) return s;
       if (d.phase !== 'charge' && d.phase !== 'combat') return s;
     } else if (until === 'attack' && d.kind === 'fightPick') return s;
-    s = engine.apply(s, chooseAction(engine, s)).state;
+    s = engine.apply(s, chooseAction(engine, s, d.player === player ? opts : undefined)).state;
   }
   return s;
 }
@@ -129,7 +137,13 @@ const REPLY_MAX_ACTIONS = 4 * RESOLVE_MAX_ACTIONS;
  * stopping once that turn has ended, so its shooting, fights and end-of-turn scoring count.
  * A double turn for `player` in between is played too. Stops at the end of the game.
  */
-function playReply(engine: Engine, state: GameState, action: Action, player: PlayerId): GameState {
+function playReply(
+  engine: Engine,
+  state: GameState,
+  action: Action,
+  player: PlayerId,
+  opts?: BehaviourOpts,
+): GameState {
   const them = opponent(player);
   const start = turnKey(state);
   let theirs: number | null = null;
@@ -141,8 +155,8 @@ function playReply(engine: Engine, state: GameState, action: Action, player: Pla
     if (theirs !== null && k !== theirs) return s;
     if (k !== start && theirs === null && s.active === them && d.kind !== 'priority') theirs = k;
     if (k - start > 4) return s;
-    const model = d.player === player ? chooseAction : opponentModel;
-    s = engine.apply(s, model(engine, s)).state;
+    const act = d.player === player ? chooseAction(engine, s, opts) : opponentModel(engine, s);
+    s = engine.apply(s, act).state;
   }
   return s;
 }
@@ -253,6 +267,7 @@ function searchCandidates(
   const margin = prior(config, marginName, 0);
   const cap = meter ? meter.cap - meter.used : DECISION_NODES;
   const budget = searchBudget(Math.min(prior(config, 'nodes', 12), cap));
+  const opts = behaviourOpts(config);
   const scoreOf = (action: Action, to: Until, n: number, eng: boolean): number | null => {
     let total = 0;
     for (let k = 0; k < n; k++) {
@@ -260,7 +275,7 @@ function searchCandidates(
         total += value(
           config,
           engine,
-          playOut(engine, forkChance(state, salt, k), action, player, to),
+          playOut(engine, forkChance(state, salt, k), action, player, to, opts),
           player,
           eng,
         );
@@ -320,11 +335,12 @@ function replyVeto(
   if (left < 2) return chosen;
   if (meter) meter.used += 2;
   const n = Math.max(1, Math.floor(prior(config, 'replySamples', 1)));
+  const opts = behaviourOpts(config);
   const score = (action: Action): number | null => {
     let total = 0;
     for (let k = 0; k < n; k++) {
       try {
-        const after = playReply(engine, forkChance(state, salt, k), action, player);
+        const after = playReply(engine, forkChance(state, salt, k), action, player, opts);
         total += value(config, engine, after, player, false);
       } catch (e) {
         if (e instanceof IllegalActionError) return null;
@@ -348,6 +364,7 @@ function wholeUnitTargets(
   unit: UnitState,
   mode: 'shoot' | 'fight',
   max: number,
+  opts?: BehaviourOpts,
 ): Allocation[][] {
   const options = engine.targetOptions(state, unit.id, mode);
   if (options.length === 0) return [];
@@ -360,8 +377,14 @@ function wholeUnitTargets(
       else totals.set(id, totals.get(id)! + t.expectedDamage);
     }
   }
+  const rank = (id: string, dmg: number): number => {
+    const u = state.units[id]!;
+    if (opts?.deprioritiseTerrain && isFactionTerrainUnit(engine.scenario, u)) return dmg * 0.01;
+    if (opts?.focusTeleporters) return dmg * teleportFocusMultiplier(engine.scenario, u);
+    return dmg;
+  };
   return [...totals.entries()]
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .sort((a, b) => rank(b[0], b[1]) - rank(a[0], a[1]) || (a[0] < b[0] ? -1 : 1))
     .slice(0, max)
     .map(([id]) => options.map((w) => ({ weaponId: w.weaponId, target: id })));
 }
@@ -380,7 +403,8 @@ function attackCandidates(
   make: (allocations: Allocation[], allOutAttack: boolean) => Action,
   baseline: Action,
 ): { candidates: Action[]; kinds: string[] } {
-  const base = bestAllocations(engine, state, unit, mode);
+  const opts = behaviourOpts(config);
+  const base = bestAllocations(engine, state, unit, mode, opts);
   if (base.allocations.length === 0) return { candidates: [baseline], kinds: ['base'] };
   const baseAoa =
     (baseline.t === 'shoot' || baseline.t === 'targets') && baseline.allOutAttack === true;
@@ -391,7 +415,7 @@ function attackCandidates(
     kinds.push('aoa');
   }
   const max = Math.max(1, Math.floor(prior(config, 'maxCandidates', 5))) - out.length;
-  wholeUnitTargets(engine, state, unit, mode, max).forEach((alloc, i) => {
+  wholeUnitTargets(engine, state, unit, mode, max, opts).forEach((alloc, i) => {
     if (sameAllocations(alloc, base.allocations)) return;
     out.push(make(alloc, baseAoa));
     kinds.push(`whole${i + 1}`);
@@ -471,12 +495,13 @@ function fightOrderPlan(
   baseline: Action,
 ): SearchPlan | null {
   if (baseline.t !== 'fight') return null;
+  const opts = behaviourOpts(config);
   const max = Math.max(1, Math.floor(prior(config, 'fightCandidates', 3)));
   const others = unitsOf(state, d.player)
     .filter(
       (u) => u.id !== baseline.unit && engine.unitOptions(state, u.id).some((o) => o.t === 'fight'),
     )
-    .map((u) => ({ u, v: bestAllocations(engine, state, u, 'fight').value }))
+    .map((u) => ({ u, v: bestAllocations(engine, state, u, 'fight', opts).value }))
     .sort((a, b) => b.v - a.v || (a.u.id < b.u.id ? -1 : 1))
     .slice(0, max - 1)
     .map(({ u }): Action => ({ t: 'fight', unit: u.id }));
@@ -497,10 +522,14 @@ function chargePlan(
   player: PlayerId,
   baseline: Action,
 ): SearchPlan | null {
+  const opts = behaviourOpts(config);
   const max = Math.max(1, Math.floor(prior(config, 'chargeCandidates', 3)));
   const chargers = unitsOf(state, player)
     .filter((u) => engine.unitOptions(state, u.id).some((o) => o.t === 'charge'))
-    .map((u) => ({ u, gap: nearestEnemy(engine, state, u)?.gap ?? Infinity }))
+    .map((u) => {
+      const near = nearestEnemy(engine, state, u, Boolean(opts.deprioritiseTerrain));
+      return { u, near, gap: near?.gap ?? Infinity };
+    })
     // A 2D6 roll above 12 never succeeds; the nearest units first.
     .filter(({ gap }) => gap <= 12.5)
     .sort((a, b) => a.gap - b.gap || (a.u.id < b.u.id ? -1 : 1));
@@ -513,10 +542,13 @@ function chargePlan(
     kinds.push(kind);
   };
   // Kinds: `charge<n>` for the n-th nearest charger, `pass`.
-  chargers.forEach(({ u }, i) => {
+  chargers.forEach(({ u, near }, i) => {
     if (candidates.length >= max) return;
     // A ranged unit stays out of melee, as in the baseline.
     if (isRanged(engine, u) && !u.isManifestation) return;
+    if (opts.safeHeroes && near && supportHeroChargeUnsafe(engine.scenario, state, u, near.enemy)) {
+      return;
+    }
     add({ t: 'charge', unit: u.id }, `charge${i + 1}`);
   });
   if (candidates.length < max) add({ t: 'pass' }, 'pass');
@@ -604,7 +636,8 @@ function championChoice(engine: Engine, state: GameState, config: NpcConfig): Ac
     );
     if (bpAction) return bpAction;
   }
-  const baseline = chooseAction(engine, state);
+  const opts = behaviourOpts(config);
+  const baseline = chooseAction(engine, state, opts);
   if (config.features.deployment) {
     const d = engine.decision(state);
     if (d?.kind === 'place' && d.reason === 'deploy') {

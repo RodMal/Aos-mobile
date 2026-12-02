@@ -5,23 +5,30 @@
  * `engine.checkPlacement` accepts, or null.
  */
 import {
+  aliveIndices,
+  currentPlacement,
+  defaultFrontage,
   facingTowards,
   formPlacement,
+  isFactionTerrainUnit,
   modelFootprint,
   opponent,
+  profileOf,
   shiftPlacement,
-  currentPlacement,
   unitCentre,
+  unitDistance,
   unitFootprints,
   unitsOf,
-  aliveIndices,
   type Engine,
   type GameState,
   type Placement,
   type UnitId,
+  type UnitState,
 } from '../engine/index.js';
-import { footprintGap } from '../geom/index.js';
+import { footprintGap, footprintOuterRadius } from '../geom/index.js';
 import { mustMoveAlongBlade, passedAcross, SCYTHING_REACH, sweepKind } from '../engine/sweep.js';
+import { chargeRestriction } from '../engine/relocate.js';
+import type { BehaviourOpts } from './heuristics.js';
 
 interface PlaceInfo {
   unit: UnitId;
@@ -127,19 +134,35 @@ export function closestPairs(
   engine: Engine,
   state: GameState,
   unitId: UnitId,
-): { from: { x: number; y: number }; to: { x: number; y: number }; gap: number }[] {
+  opts?: { ignoreTerrain?: boolean; onlyUnits?: readonly UnitId[] },
+): {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  gap: number;
+  enemyId: UnitId;
+}[] {
   const unit = state.units[unitId]!;
-  const enemies = unitsOf(state, opponent(unit.owner)).flatMap((e) =>
-    unitFootprints(engine.scenario, e),
-  );
-  const pairs: { from: { x: number; y: number }; to: { x: number; y: number }; gap: number }[] = [];
+  const enemies = unitsOf(state, opponent(unit.owner))
+    .filter((e) => {
+      if (opts?.ignoreTerrain && isFactionTerrainUnit(engine.scenario, e)) return false;
+      if (opts?.onlyUnits && !opts.onlyUnits.includes(e.id)) return false;
+      return true;
+    })
+    .flatMap((e) => unitFootprints(engine.scenario, e).map((fp) => ({ enemyId: e.id, fp })));
+  const pairs: {
+    from: { x: number; y: number };
+    to: { x: number; y: number };
+    gap: number;
+    enemyId: UnitId;
+  }[] = [];
   for (const i of aliveIndices(unit)) {
     const fp = modelFootprint(engine.scenario, unit, i);
     for (const e of enemies) {
       pairs.push({
         from: { x: fp.cx, y: fp.cy },
-        to: { x: e.cx, y: e.cy },
-        gap: footprintGap(fp, e),
+        to: { x: e.fp.cx, y: e.fp.cy },
+        gap: footprintGap(fp, e.fp),
+        enemyId: e.enemyId,
       });
     }
   }
@@ -147,19 +170,355 @@ export function closestPairs(
 }
 
 /**
+ * Reassigns living models to the formation slots of `raw` to minimize maximum travel distance
+ * (only swapping models that share the exact same base shape), so front models take front slots
+ * and models do not cross each other or obstacles when re-forming.
+ */
+function assignModelsToSlots(engine: Engine, unit: UnitState, raw: Placement): Placement {
+  const models = raw.models;
+  if (models.length <= 1) return raw;
+  const profile = profileOf(engine.scenario, unit);
+  const baseKey = (i: number): string => JSON.stringify(profile.models[i]!.base);
+  const slotCoords = models.map((m) => ({ x: m.x, y: m.y, rot: m.rot }));
+  const assigned = models.map((m, idx) => ({ i: m.i, slot: idx, key: baseKey(m.i) }));
+  const dOf = (mIdx: number, slotIdx: number): number => {
+    const from = unit.models[mIdx]!;
+    const s = slotCoords[slotIdx]!;
+    return Math.hypot(s.x - from.x, s.y - from.y);
+  };
+  // Greedy nearest-slot within each base-shape group, then 2-opt swaps that reduce max travel.
+  const groups = new Map<string, number[]>();
+  assigned.forEach((a, idx) => {
+    const g = groups.get(a.key) ?? [];
+    g.push(idx);
+    groups.set(a.key, g);
+  });
+  for (const idxs of groups.values()) {
+    if (idxs.length <= 1) continue;
+    const freeSlots = new Set(idxs.map((k) => assigned[k]!.slot));
+    // Assign models furthest from the target centroid first so outer models claim the nearest edge.
+    const ordered = [...idxs].sort((a, b) => {
+      const ma = unit.models[assigned[a]!.i]!;
+      const mb = unit.models[assigned[b]!.i]!;
+      const sa = slotCoords[assigned[a]!.slot]!;
+      const sb = slotCoords[assigned[b]!.slot]!;
+      return Math.hypot(sb.x - mb.x, sb.y - mb.y) - Math.hypot(sa.x - ma.x, sa.y - ma.y);
+    });
+    for (const k of ordered) {
+      let bestSlot = -1;
+      let bestD = Infinity;
+      for (const s of freeSlots) {
+        const d = dOf(assigned[k]!.i, s);
+        if (d < bestD) {
+          bestD = d;
+          bestSlot = s;
+        }
+      }
+      if (bestSlot >= 0) {
+        assigned[k]!.slot = bestSlot;
+        freeSlots.delete(bestSlot);
+      }
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      let improved = false;
+      for (let a = 0; a < idxs.length; a++) {
+        for (let b = a + 1; b < idxs.length; b++) {
+          const ka = assigned[idxs[a]!]!;
+          const kb = assigned[idxs[b]!]!;
+          const curMax = Math.max(dOf(ka.i, ka.slot), dOf(kb.i, kb.slot));
+          const swapMax = Math.max(dOf(ka.i, kb.slot), dOf(kb.i, ka.slot));
+          const curSum = dOf(ka.i, ka.slot) + dOf(kb.i, kb.slot);
+          const swapSum = dOf(ka.i, kb.slot) + dOf(kb.i, ka.slot);
+          if (
+            swapMax < curMax - 1e-4 ||
+            (Math.abs(swapMax - curMax) <= 1e-4 && swapSum < curSum - 1e-4)
+          ) {
+            const tmp = ka.slot;
+            ka.slot = kb.slot;
+            kb.slot = tmp;
+            improved = true;
+          }
+        }
+      }
+      if (!improved) break;
+    }
+  }
+  return {
+    unit: raw.unit,
+    models: assigned.map((a) => {
+      const s = slotCoords[a.slot]!;
+      return { i: a.i, x: s.x, y: s.y, rot: s.rot };
+    }),
+  };
+}
+
+/** Max straight-line distance any model moves in `p` (fast pre-filter before full legality). */
+function maxFlatMove(unit: UnitState, p: Placement): number {
+  let best = 0;
+  for (const m of p.models) {
+    const from = unit.models[m.i]!;
+    const d = Math.hypot(m.x - from.x, m.y - from.y);
+    if (d > best) best = d;
+  }
+  return best;
+}
+
+/** Coherent frontages to try when re-forming a unit of `n` models for a charge. */
+function chargeFrontages(n: number): number[] {
+  if (n <= 1) return [1];
+  const raw =
+    n <= 6
+      ? [defaultFrontage(n), Math.min(n, 2), 1, n]
+      : [defaultFrontage(n), 2, 3, Math.ceil(n / 2)];
+  return [...new Set(raw.filter((f) => f >= 1 && f <= n))];
+}
+
+/**
+ * Re-forming & obstacle-routing charge placement (G2, behind `smartCharge`):
+ * 1. Tries rigid shifts across multiple reachable enemy units and wider detour angles (±55°).
+ * 2. Re-forms the unit across coherent frontages and orientations around angled perimeter contact
+ *    points of each reachable enemy (routing around blocking models and tall terrain), matching
+ *    models to nearest slots so models don't cross paths or exceed allowance.
+ * 3. Nudges 1–3 obstructed models on the closest near-miss placement if needed.
+ */
+function smartChargePlacement(
+  engine: Engine,
+  state: GameState,
+  unitId: UnitId,
+  allowance: number,
+  chargeOnly?: readonly UnitId[],
+): Placement | null {
+  const unit = state.units[unitId]!;
+  const base = currentPlacement(unit);
+  const MAX_CHECKS = 140;
+  let checks = 0;
+  let nearMiss: { placement: Placement; badModels: number[] } | null = null;
+
+  const tryCheck = (p: Placement): Placement | null => {
+    if (checks >= MAX_CHECKS) return null;
+    if (maxFlatMove(unit, p) > allowance + 1e-6) return null;
+    checks++;
+    const v = engine.checkPlacement(state, p);
+    if (v.length === 0) return p;
+    // Record compact near-misses (only overlap/blocked/too_far on <= 3 models, already in charge range).
+    const fixable =
+      v.every((x) => x.code === 'OVERLAP' || x.code === 'BLOCKED' || x.code === 'TOO_FAR') &&
+      !v.some((x) => !x.models || x.models.length === 0);
+    if (fixable) {
+      const bad = [...new Set(v.flatMap((x) => x.models ?? []))];
+      if (
+        bad.length > 0 &&
+        bad.length <= 3 &&
+        (!nearMiss || bad.length < nearMiss.badModels.length)
+      ) {
+        nearMiss = { placement: p, badModels: bad };
+      }
+    }
+    return null;
+  };
+
+  // 1. Diversified rigid shifts: up to 2 closest pairs per reachable enemy unit, wider angles.
+  const allPairs = closestPairs(engine, state, unitId, {
+    ignoreTerrain: true,
+    onlyUnits: chargeOnly,
+  }).filter((p) => p.gap <= allowance + 0.5);
+  const perEnemy = new Map<UnitId, number>();
+  const pairs: typeof allPairs = [];
+  for (const p of allPairs) {
+    const n = perEnemy.get(p.enemyId) ?? 0;
+    if (n >= 2) continue;
+    perEnemy.set(p.enemyId, n + 1);
+    pairs.push(p);
+    if (pairs.length >= 6) break;
+  }
+  for (const p of pairs) {
+    if (checks >= 28) break;
+    const dx = p.to.x - p.from.x;
+    const dy = p.to.y - p.from.y;
+    const len = Math.hypot(dx, dy);
+    if (len === 0) continue;
+    for (const end of [0.1, 0.35]) {
+      const baseStep = p.gap - end;
+      if (baseStep < 0 || baseStep > allowance) continue;
+      for (const deg of [0, 15, -15, 30, -30, 50, -50]) {
+        if (checks >= 28) break;
+        const a = (deg * Math.PI) / 180;
+        const ux = (dx / len) * Math.cos(a) - (dy / len) * Math.sin(a);
+        const uy = (dx / len) * Math.sin(a) + (dy / len) * Math.cos(a);
+        const ok = tryCheck(shiftPlacement(base, ux * baseStep, uy * baseStep));
+        if (ok) return ok;
+      }
+    }
+  }
+
+  // 2. Re-form the block around angled perimeter contact points of reachable enemy units.
+  //    Try primary facings across ALL angles first so flank/rear routes aren't starved of budget.
+  const ownCentre = unitCentre(unit);
+  const alive = aliveIndices(unit);
+  const frontages = chargeFrontages(alive.length);
+  const reachableEnemies = unitsOf(state, opponent(unit.owner))
+    .filter((e) => {
+      if (isFactionTerrainUnit(engine.scenario, e)) return false;
+      if (chargeOnly && !chargeOnly.includes(e.id)) return false;
+      return unitDistance(engine.scenario, unit, e) <= allowance + 0.5;
+    })
+    .sort((a, b) => unitDistance(engine.scenario, unit, a) - unitDistance(engine.scenario, unit, b))
+    .slice(0, 4);
+
+  const angleOffsets = [0, 25, -25, 50, -50, 75, -75, 105, -105, 135, -135, 180];
+  // Each pass chooses how the formation trails behind the contact point:
+  // 'back' trails back towards ownCentre (minimizes travel distance for rear models);
+  // 'radial' trails directly outward from the enemy.
+  const modes: { mode: 'back' | 'radial'; fOff: number }[] = [
+    { mode: 'back', fOff: 0 },
+    { mode: 'radial', fOff: 0 },
+    { mode: 'back', fOff: 90 },
+    { mode: 'radial', fOff: 45 },
+    { mode: 'radial', fOff: -45 },
+  ];
+
+  for (const enemy of reachableEnemies) {
+    if (checks >= MAX_CHECKS) break;
+    const ec = unitCentre(enemy);
+    const eFps = unitFootprints(engine.scenario, enemy);
+    const baseAngle = Math.atan2(ownCentre.y - ec.y, ownCentre.x - ec.x);
+
+    for (const { mode, fOff } of modes) {
+      if (checks >= MAX_CHECKS) break;
+      for (const offDeg of angleOffsets) {
+        if (checks >= MAX_CHECKS) break;
+        const theta = baseAngle + (offDeg * Math.PI) / 180;
+        const dirX = Math.cos(theta);
+        const dirY = Math.sin(theta);
+
+        // Contact point on the outer edge of `enemy` in direction `(dirX, dirY)`.
+        let bestProj = -Infinity;
+        let edgeX = ec.x;
+        let edgeY = ec.y;
+        for (const fp of eFps) {
+          const r = footprintOuterRadius(fp);
+          const proj = (fp.cx - ec.x) * dirX + (fp.cy - ec.y) * dirY + r;
+          if (proj > bestProj) {
+            bestProj = proj;
+            edgeX = fp.cx + dirX * (r + 0.25);
+            edgeY = fp.cy + dirY * (r + 0.25);
+          }
+        }
+
+        // Direction along which the rest of the formation trails behind the contact point.
+        let trailX = dirX;
+        let trailY = dirY;
+        if (mode === 'back') {
+          const bx = ownCentre.x - edgeX;
+          const by = ownCentre.y - edgeY;
+          const bLen = Math.hypot(bx, by);
+          if (bLen > 0.1) {
+            trailX = bx / bLen;
+            trailY = by / bLen;
+          }
+        }
+        const baseFacing =
+          mode === 'back'
+            ? facingTowards(ownCentre, { x: edgeX, y: edgeY })
+            : facingTowards({ x: edgeX, y: edgeY }, ec);
+
+        for (const frontage of frontages) {
+          if (checks >= MAX_CHECKS) break;
+          const facing = (baseFacing + fOff + 360) % 360;
+          const zeroed = formPlacement(engine.scenario, unit, { x: 0, y: 0 }, facing, frontage);
+          // Find how far the formation extends opposite `trail` so its front edge lands at `edge`.
+          let frontExtent = 0;
+          for (const m of zeroed.models) {
+            const fp = modelFootprint(engine.scenario, unit, m.i, m);
+            const r = footprintOuterRadius(fp);
+            const ext = -m.x * trailX - m.y * trailY + r;
+            if (ext > frontExtent) frontExtent = ext;
+          }
+          const cx = edgeX + trailX * frontExtent;
+          const cy = edgeY + trailY * frontExtent;
+          const formed = shiftPlacement(zeroed, cx, cy);
+          const matched = assignModelsToSlots(engine, unit, formed);
+          const ok = tryCheck(matched);
+          if (ok) return ok;
+        }
+      }
+    }
+  }
+
+  // 3. Try nudging the 1–3 violating models on the closest near-miss around their obstacle.
+  if (nearMiss) {
+    const nm = nearMiss as { placement: Placement; badModels: number[] };
+    const working = nm.placement.models.map((m) => ({ ...m }));
+    for (const badIdx of nm.badModels) {
+      const slot = working.find((m) => m.i === badIdx);
+      if (!slot) continue;
+      const from = unit.models[badIdx]!;
+      const vx = slot.x - from.x;
+      const vy = slot.y - from.y;
+      const vLen = Math.hypot(vx, vy) || 1;
+      const ux = vx / vLen;
+      const uy = vy / vLen;
+      const px = -uy;
+      const py = ux;
+      const origX = slot.x;
+      const origY = slot.y;
+      const nudges: [number, number][] = [
+        [-ux * 0.75, -uy * 0.75],
+        [-ux * 1.5, -uy * 1.5],
+        [px * 0.9, py * 0.9],
+        [-px * 0.9, -py * 0.9],
+        [px * 1.6 - ux * 0.6, py * 1.6 - uy * 0.6],
+        [-px * 1.6 - ux * 0.6, -py * 1.6 - uy * 0.6],
+      ];
+      let resolved = false;
+      for (const [nx, ny] of nudges) {
+        slot.x = origX + nx;
+        slot.y = origY + ny;
+        const cand: Placement = { unit: unit.id, models: working.map((m) => ({ ...m })) };
+        const v = engine.checkPlacement(state, cand);
+        if (v.length === 0) return cand;
+        if (!v.some((x) => x.models?.includes(badIdx))) {
+          resolved = true;
+          break;
+        }
+      }
+      if (!resolved) {
+        slot.x = origX;
+        slot.y = origY;
+      }
+    }
+    const finalCand: Placement = { unit: unit.id, models: working };
+    if (legal(engine, state, finalCand)) return finalCand;
+  }
+
+  return null;
+}
+
+/**
  * A charge placement: the whole unit slides towards one of the nearest enemy models until
- * that pair is within 1/2", trying the nearest few enemy models in turn.
+ * that pair is within 1/2", trying the nearest few enemy models in turn. When `smartCharge` is
+ * enabled, also re-forms the block and routes around blocking models and terrain.
  */
 export function chargePlacement(
   engine: Engine,
   state: GameState,
   unitId: UnitId,
+  opts?: BehaviourOpts,
 ): Placement | null {
   const info = placeInfo(engine, state, unitId);
   if (!info) return null;
   const unit = state.units[unitId]!;
+  const chargeOnly = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  if (opts?.smartCharge) {
+    return smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly);
+  }
   const base = currentPlacement(unit);
-  const pairs = closestPairs(engine, state, unitId)
+  const pairs = closestPairs(
+    engine,
+    state,
+    unitId,
+    opts?.deprioritiseTerrain ? { ignoreTerrain: true, onlyUnits: chargeOnly } : undefined,
+  )
     .filter((p) => p.gap <= info.allowance + 0.5)
     .slice(0, 10);
   for (const p of pairs) {
@@ -191,12 +550,19 @@ export function pileInPlacement(
   engine: Engine,
   state: GameState,
   unitId: UnitId,
+  opts?: BehaviourOpts,
 ): Placement | null {
   const info = placeInfo(engine, state, unitId);
   if (!info) return null;
   const unit = state.units[unitId]!;
   const base = currentPlacement(unit);
-  const nearest = closestPairs(engine, state, unitId)[0];
+  let nearest = opts?.deprioritiseTerrain
+    ? closestPairs(engine, state, unitId, { ignoreTerrain: true })[0]
+    : closestPairs(engine, state, unitId)[0];
+  if (opts?.deprioritiseTerrain && (!nearest || nearest.gap > info.allowance + 3)) {
+    // Only fall back to enemy faction terrain when no real enemy unit is in pile-in / combat reach.
+    nearest = closestPairs(engine, state, unitId)[0];
+  }
   if (!nearest || nearest.gap < 0.1) return null;
   const dx = nearest.to.x - nearest.from.x;
   const dy = nearest.to.y - nearest.from.y;

@@ -52,6 +52,7 @@ import {
   friendlyTerritories,
   unitWhollyWithinPolygons,
 } from '../rules/core/tactics/shared.js';
+import { hammerExposureAt, type BehaviourOpts } from './heuristics.js';
 
 export type SeraphonRole = 'slann' | 'hammer' | 'secondHammer' | 'anvil' | 'skirmisher' | 'support';
 
@@ -352,6 +353,47 @@ function offset(
 
 // ─── Movement ───────────────────────────────────────────────────────────────────
 
+/** Where `unit` would end up after moving up to `reach` inches along `goal`. */
+function projectedSpot(unit: UnitState, goal: Goal, reach: number): { x: number; y: number } {
+  const c = unitCentre(unit);
+  if (!goal) return c;
+  const dx = goal.x - c.x;
+  const dy = goal.y - c.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return c;
+  const step = Math.min(len, goal.distance, reach);
+  return { x: c.x + (dx / len) * step, y: c.y + (dy / len) * step };
+}
+
+/**
+ * Safe fallback goal when advancing the main hammer in turn 1 would expose it alone to multiple
+ * enemy Monsters / shooting: guard the Slann if unexposed, else hold behind the front line or
+ * step behind the nearest friendly screen.
+ */
+function safeHammerGoal(
+  scenario: Scenario,
+  state: GameState,
+  hammer: UnitState,
+  move: number,
+): Goal {
+  const guard = guardSlann(scenario, state, hammer);
+  if (
+    guard &&
+    !hammerExposureAt(scenario, state, hammer, projectedSpot(hammer, guard, move)).exposed
+  ) {
+    return guard;
+  }
+  const c = unitCentre(hammer);
+  if (!hammerExposureAt(scenario, state, hammer, c).exposed) return null;
+  // Already exposed where it stands: step behind a friendly screen or back away from Monsters.
+  const monsters = foes(scenario, state, hammer.owner).filter((e) =>
+    hasKeyword(scenario, e, 'MONSTER'),
+  );
+  const threat = nearestTo(monsters.length > 0 ? monsters : foes(scenario, state, hammer.owner), c);
+  if (!threat) return null;
+  return offset(hammer, c, unitCentre(threat), -move);
+}
+
 /**
  * Where a Seraphon unit's plan takes it this turn: a goal, null to stay put, or `undefined` when
  * the plan has no opinion (the baseline decides).
@@ -360,6 +402,7 @@ export function seraphonGoal(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
+  opts?: BehaviourOpts,
 ): Goal | undefined {
   const role = seraphonRole(scenario, state, unit);
   if (!role) return undefined;
@@ -378,7 +421,34 @@ export function seraphonGoal(
           !isBait(scenario, state, unit, e, plan),
       );
       const target = nearestFoe(scenario, unit, central, move + FIGHT_LOOK);
-      if (target) return approach(scenario, unit, target);
+      if (target) {
+        const goal = approach(scenario, unit, target);
+        if (opts?.protectHammer && state.round === 1) {
+          const endAt = projectedSpot(unit, goal, move);
+          const curGap = unitDistance(scenario, unit, target);
+          const moved = Math.hypot(endAt.x - unitCentre(unit).x, endAt.y - unitCentre(unit).y);
+          const canChargeNow = curGap - moved <= CHARGE_GAP;
+          if (!canChargeNow && hammerExposureAt(scenario, state, unit, endAt).exposed) {
+            return safeHammerGoal(scenario, state, unit, move);
+          }
+        }
+        return goal;
+      }
+      if (opts?.protectHammer && state.round === 1) {
+        const guard = guardSlann(scenario, state, unit);
+        if (
+          guard &&
+          hammerExposureAt(scenario, state, unit, projectedSpot(unit, guard, move)).exposed
+        ) {
+          return safeHammerGoal(scenario, state, unit, move);
+        }
+        return (
+          guard ??
+          (hammerExposureAt(scenario, state, unit, unitCentre(unit)).exposed
+            ? safeHammerGoal(scenario, state, unit, move)
+            : undefined)
+        );
+      }
       return guardSlann(scenario, state, unit) ?? undefined;
     }
     case 'secondHammer': {

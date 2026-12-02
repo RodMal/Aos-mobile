@@ -28,6 +28,7 @@ import {
 } from '../engine/index.js';
 import { remainingPowerLevel } from '../engine/abilities/magic.js';
 import { ARCANE_VASSAL_ID, hasSupremeMaster } from '../rules/factions/kroak.js';
+import { isTeleportThreat, type BehaviourOpts } from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 
 export const CELESTIAL_DELIVERANCE_ID = 'f7bf-5a9-2828-a74';
@@ -96,18 +97,26 @@ function woundsLeft(scenario: Scenario, u: UnitState): number {
 
 /**
  * The target of a mortal-wound spell: an enemy that holds back first, then the one with the
- * fewest wounds left on its last model, then the most points (ties: unit id).
+ * fewest wounds left on its last model, then (when `focusTeleporters` is on) a teleport-away
+ * threat, then the most points (ties: unit id).
  */
 export function mortalSpellTarget(
   scenario: Scenario,
   state: GameState,
   player: PlayerId,
   targets: readonly UnitId[],
+  focusTeleporters = false,
 ): UnitId | null {
   const rank = (id: UnitId): number[] => {
     const u = state.units[id]!;
     const last = aliveIndices(u).length === 1 && woundsLeft(scenario, u) <= 2 ? 1 : 0;
-    return [holdingBack(scenario, state, player, u) ? 1 : 0, last, profileOf(scenario, u).points];
+    const tele = focusTeleporters && isTeleportThreat(scenario, u) ? 1 : 0;
+    return [
+      holdingBack(scenario, state, player, u) ? 1 : 0,
+      last,
+      tele,
+      profileOf(scenario, u).points,
+    ];
   };
   let best: UnitId | null = null;
   let bestRank: number[] = [];
@@ -203,6 +212,7 @@ export function seraphonMagicAction(
   engine: Engine,
   state: GameState,
   player: PlayerId,
+  opts?: BehaviourOpts,
 ): Action | null {
   const { scenario } = engine;
   if (!isCoreSeraphonArmy(scenario, player)) return null;
@@ -218,7 +228,13 @@ export function seraphonMagicAction(
   if (vassal) return vassal;
   const cast = mortalCast(engine, state, player);
   if (!cast) return null;
-  const target = mortalSpellTarget(scenario, state, player, cast.option.targets);
+  const target = mortalSpellTarget(
+    scenario,
+    state,
+    player,
+    cast.option.targets,
+    Boolean(opts?.focusTeleporters),
+  );
   if (!target) return null;
   const t = state.units[target]!;
   const doomed = (state.effects ?? []).some(

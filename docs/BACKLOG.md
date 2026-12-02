@@ -29,6 +29,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - **CP spending:** don't spend Magical Intervention on low-odds banishes.
   - Drop anything that lowers the win rate (I127). Report per-army results. Whole-game tests need explicit timeouts.
 - **Notes**: from the audit of the owner's game (Sylvaneth beat the NPC's Seraphon 80–6); the full findings are in the PR that adds this task. Depends on nothing, but merge G1 first if both are ready.
+- **Result (G2 PR, 2026-12-02)**: all eight behaviours are in the code behind `NpcConfig.features` switches (`deprioritiseTerrain`, `smartCharge`, `tacticMovement`, `protectHammer`, `focusTeleporters`, `safeHeroes`, `smartAmbush`, `smartIntervention`), each tested, all off in the shipped champion (v3 stays; `pnpm game-hashes` IDENTICAL). Best set (1, 2, 3, 7, 8) against v3 on self-play seeds 1–80 (160 games each): deploy 54.4%, +3.95 VP; quick start 50.6%, +0.86 VP (as Sylvaneth 73/80, as Seraphon 8/80), so it does not meet the 55% bar in both game kinds and was not gated. Dropped (lowered the win rate): `focusTeleporters`, `protectHammer`, `safeHeroes`. A champion needs a quick-start gain for Seraphon; see HANDOVER "NPC fixes from the owner's game (G2)". Needs the owner or the cloud session to re-tier or re-scope before another attempt.
 
 ### M5o Game store service (Cloudflare Worker + D1)
 
