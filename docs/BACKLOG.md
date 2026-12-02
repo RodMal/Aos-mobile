@@ -14,18 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### G3 Ship G2's best set as champion v4 (owner's "no worse" rule)
-
-- **Tier**: agy
-- **Touches**: ai, scripts
-- **Done when**:
-  - `src/ai/params/champion.json` becomes v4: v3's switches plus G2's best set `deprioritiseTerrain`, `smartCharge`, `tacticMovement` (with its tuned `moveTacticVpWeight`), `smartAmbush` and `smartIntervention`. `protectHammer`, `focusTeleporters` and `safeHeroes` stay off; they lowered the win rate under I127.
-  - The strength gate (`src/ai/gate.ts`, `scripts/strength-verdict.ts`) supports the owner's ruling as a version flag, e.g. `ladder.json` entry `shipRule: "noWorse"`. Such a version passes against main when, in BOTH quick-start and deploy games on the held-out gate seeds, it wins ≥50% with a positive mean VP margin. Every other version keeps the normal 55% bar. The flag must be on the version itself, never a global loosening. Add tests for both rules.
-  - Run the full gate once (all shards plus `pnpm strength:verdict`), v4 against v3. Record the v4 ladder entry. Report per-army results, and the worst decision and turn times, which must stay within the M5g budget.
-  - If v4 fails even the no-worse rule, don't ship it. Report the numbers and leave champion v3.
-  - Record the owner ruling in docs/RULES-DECISIONS.md (next free I-number) and add a short HANDOVER note.
-- **Notes**: Owner ruling (2026-12-02): "yes if its no worse than v3". It applies to G2's owner-requested fixes. Self-play results with that set (G2, #126): quick start 50.6% (+0.86 VP), deploy 54.4% (+3.95 VP). Whole-game tests need explicit timeouts.
-
 ### G2 NPC: stop losing 6–80 (positioning, charges, targets, tactics)
 
 - **Tier**: agy
