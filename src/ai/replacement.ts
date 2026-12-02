@@ -7,6 +7,7 @@
  * only on the rare turns a command is available. A unit already replaced is never a target
  * (Core 24.2): the engine's eligibility lists leave it out.
  */
+import { activeObjectives } from '../rules/core/objectives.js';
 import {
   controlScores,
   formPlacement,
@@ -34,7 +35,7 @@ type CommandOption = Extract<UnitOption, { t: 'command' }>;
 function wantedObjectives(engine: Engine, state: GameState, player: PlayerId, from: UnitState) {
   const scores = controlScores(engine.scenario, state);
   const c = unitCentre(from);
-  return engine.scenario.battlefield.objectives
+  return activeObjectives(engine.scenario, state)
     .filter((o) => {
       const controller = state.objectives.find((x) => x.id === o.id)!.controller;
       const [a, b] = scores.get(o.id)!;

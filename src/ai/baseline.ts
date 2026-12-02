@@ -92,7 +92,9 @@ import {
   powerGroups,
 } from '../engine/factionTerrainActive.js';
 import { autoGrowthAnswer } from '../rules/factions/sylvaneth.js';
+import { activeObjectives } from '../rules/core/objectives.js';
 import { batteringRamOptions, has, lifebloomOptions } from '../engine/sylvanethActive.js';
+import { battleplanRules } from '../rules/battleplans/index.js';
 import { npcCreepingDreadTargets, npcSeason } from '../rules/factions/seasons.js';
 
 /** CP the NPC keeps in hand before it spends on optional commands. */
@@ -103,6 +105,8 @@ export const CHARGE_GAP = 7.5;
 export function chooseAction(engine: Engine, state: GameState): Action {
   const d = engine.decision(state);
   if (!d) throw new Error('The game has ended.');
+  const bpAction = battleplanRules(engine.scenario.battlefield.id).npcAction?.(engine, state, d);
+  if (bpAction) return bpAction;
   switch (d.kind) {
     case 'priority': {
       const me = state.players[d.player].vp;
@@ -279,6 +283,9 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       return engine.defaultAction(state);
     case 'packChoice':
       // A private pack's question: its NPC hook answers first; else the pack's own default.
+      return engine.defaultAction(state);
+    case 'battleplanChoice':
+      // A battleplan twist question: its npcAction hook answers first; else its own default.
       return engine.defaultAction(state);
     case 'main':
       return mainAction(engine, state, d.player, d.phase) ?? { t: 'pass' };
@@ -494,9 +501,11 @@ export function nearestEnemy(
   return best;
 }
 
-export function contesting(engine: Engine, unit: UnitState): boolean {
+export function contesting(engine: Engine, unit: UnitState, state?: GameState): boolean {
   if (unit.isManifestation) return false;
-  return aliveIndices(unit).some((i) => contestedObjective(engine.scenario, unit, i) !== null);
+  return aliveIndices(unit).some(
+    (i) => contestedObjective(engine.scenario, unit, i, state) !== null,
+  );
 }
 
 /**
@@ -520,10 +529,10 @@ export function destination(
     const distance = near.gap - 3.5;
     return distance >= 0.5 ? { ...unitCentre(near.enemy), distance } : null;
   }
-  if (unit.isManifestation || contesting(engine, unit)) return null;
+  if (unit.isManifestation || contesting(engine, unit, state)) return null;
   const c = unitCentre(unit);
   const scores = controlScores(engine.scenario, state);
-  const wanted = engine.scenario.battlefield.objectives.filter((o) => {
+  const wanted = activeObjectives(engine.scenario, state).filter((o) => {
     const controller = state.objectives.find((x) => x.id === o.id)!.controller;
     const [a, b] = scores.get(o.id)!;
     const mine = unit.owner === 0 ? a : b;

@@ -8,7 +8,11 @@ import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { Modal } from './Modal.js';
 
-export function PackChoicePrompt({ d }: { d: Extract<Decision, { kind: 'packChoice' }> }) {
+export function PackChoicePrompt({
+  d,
+}: {
+  d: Extract<Decision, { kind: 'packChoice' | 'battleplanChoice' }>;
+}) {
   const [picked, setPicked] = useState<string[]>([]);
   const single = d.min === 1 && d.max === 1;
   const toggle = (id: string) =>

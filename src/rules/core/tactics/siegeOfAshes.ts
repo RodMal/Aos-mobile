@@ -1,6 +1,6 @@
 import { DIST_EPS, inCombat, unitFootprints, unitsWithin } from '../../../engine/query.js';
 import type { GameState, PlayerId, Scenario } from '../../../engine/types.js';
-import { footprintToPoint } from '../objectives.js';
+import { activeObjectives, footprintToPoint } from '../objectives.js';
 import {
   type ActiveTacticTier,
   eligibleArmyUnits,
@@ -38,7 +38,7 @@ export function evaluateSiegeOfAshes(
     // Outpost Territory: control an objective within enemy territory contested by at least
     // 1 friendly unit that did not use a Move ability this turn and at least 1 other friendly
     // unit that charged this turn.
-    return scenario.battlefield.objectives.some((obj) => {
+    return activeObjectives(scenario, state).some((obj) => {
       const ctrl = state.objectives.find((o) => o.id === obj.id)?.controller;
       if (ctrl !== player) return false;
       if (!objectiveInEnemyTerritory(scenario, player, obj)) return false;

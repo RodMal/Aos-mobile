@@ -1,5 +1,6 @@
 import { enemiesWithin, hasKeyword, opponent } from '../../../engine/query.js';
 import type { GameState, PlayerId, Scenario } from '../../../engine/types.js';
+import { activeObjectives } from '../objectives.js';
 import {
   type ActiveTacticTier,
   eligibleArmyUnits,
@@ -41,7 +42,7 @@ export function evaluateLegendOfTheParch(
   // did not control at the start of the turn and a friendly Hero is contesting that objective.
   const heroes = friendlyUnits.filter((u) => hasKeyword(scenario, u, 'HERO'));
   if (heroes.length === 0) return false;
-  return scenario.battlefield.objectives.some((obj) => {
+  return activeObjectives(scenario, state).some((obj) => {
     const ctrl = state.objectives.find((o) => o.id === obj.id)?.controller;
     if (ctrl !== player) return false;
     if (!objectiveWhollyOutsideFriendlyTerritory(scenario, player, obj)) return false;

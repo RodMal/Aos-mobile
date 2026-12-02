@@ -103,6 +103,7 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
           }
         : { title: `${who} Vengeance of Azyr`, hint: 'The opponent is choosing…' };
     case 'packChoice':
+    case 'battleplanChoice':
       return mine
         ? { title: d.title, hint: d.prompt }
         : { title: `${who} ${d.title}`, hint: 'The opponent is choosing…' };

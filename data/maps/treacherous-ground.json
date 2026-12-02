@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "ghb-2026-27-treacherous-ground",
+  "name": "Treacherous Ground",
+  "placeholder": false,
+  "source": {
+    "book": "GHB 2026-27",
+    "battleplan": "Treacherous Ground",
+    "url": "https://wahapedia.ru/aos4/the-rules/general-s-handbook-2026-27/"
+  },
+  "board": {
+    "width": 60,
+    "height": 44
+  },
+  "territories": [
+    {
+      "side": "A",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [15, 22],
+          [45, 22],
+          [45, 33],
+          [60, 33],
+          [60, 44],
+          [0, 44],
+          [0, 33],
+          [15, 33]
+        ]
+      }
+    },
+    {
+      "side": "B",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [0, 0],
+          [60, 0],
+          [60, 11],
+          [45, 11],
+          [45, 22],
+          [15, 22],
+          [15, 11],
+          [0, 11]
+        ]
+      }
+    }
+  ],
+  "objectives": [
+    {
+      "id": "sun-seekers-1",
+      "x": 15,
+      "y": 11,
+      "kind": "sun-seekers",
+      "radius": 3.79
+    },
+    {
+      "id": "sun-seekers-2",
+      "x": 45,
+      "y": 11,
+      "kind": "sun-seekers",
+      "radius": 3.79
+    },
+    {
+      "id": "scions-of-the-comet",
+      "x": 7.5,
+      "y": 22,
+      "kind": "scions-of-the-comet",
+      "radius": 3.79
+    },
+    {
+      "id": "heldenhain",
+      "x": 52.5,
+      "y": 22,
+      "kind": "heldenhain",
+      "radius": 3.79
+    },
+    {
+      "id": "golden-lions-1",
+      "x": 15,
+      "y": 33,
+      "kind": "golden-lions",
+      "radius": 3.79
+    },
+    {
+      "id": "golden-lions-2",
+      "x": 45,
+      "y": 33,
+      "kind": "golden-lions",
+      "radius": 3.79
+    }
+  ],
+  "deploymentRules": {
+    "attackerSide": "B",
+    "firstToDeploy": "attacker",
+    "alternation": "regiment",
+    "minDistanceFromEnemyTerritory": 9,
+    "whollyWithin": true,
+    "remainingDeployAtOnce": true,
+    "reserves": {
+      "allowed": true,
+      "notes": "Only through DEPLOY abilities that allow it; the battleplan sets no limit. Units still in reserve at the start of battle round 4 are destroyed (Core Rules 24.1)."
+    },
+    "special": [
+      "GHB 2026-27: the roll-off winner chooses attacker or defender; the defender sets up the objectives and terrain, then the attacker picks a territory and begins deployment.",
+      "Core Rules 10.0: players alternate DEPLOY abilities; Deploy Regiment sets up a whole regiment without alternating.",
+      "Faction terrain is set up before units, starting with the player who deploys first."
+    ]
+  },
+  "notes": "GHB 2026-27 battleplan 10 (Table 2), transcribed from the Wahapedia map image, which has no dimension annotations. Territory edges follow the map's quarter grid (x = 15/30/45, y = 11/22/33), so they are exact. Objective centres were first measured from the image (about 0.15\" accuracy) and rounded to the nearest 0.5\"; all of them sit on quarter-grid points. Confirmed objective centres: the project owner checked them against the printed GHB 2026-27 (2026-10-27): the yellow (sun-seekers) and red (golden-lions) objectives sit 15\" from the nearest short edge and 11\" from the nearest long edge, and the other two 7.5\" from a short edge on the 22\" centre line: sun-seekers-1 (15, 11), sun-seekers-2 (45, 11), scions-of-the-comet (7.5, 22), heldenhain (52.5, 22), golden-lions-1 (15, 33) and golden-lions-2 (45, 33). The measured values already matched, so none changed. The \"16x11\" label that RodMal/aos-guru 4ba2dc6 records for its obj-2 and obj-6 (TRANSCRIPTION.md:50) was wrong; the book reads 15x11, which is where aos-guru already places them (x = 45). The 60x44 board scale is confirmed by owner from the printed GHB (2026-10-27). Objective radius 3.79\" = the 3\" control zone around a 40mm marker. The map labels the red territory (side B) as the attacker's and the blue one (side A) as the defender's; attackerSide follows those labels, although the GHB text lets the attacker pick either territory. The terrain locations on the map are an optional suggested layout, so they are not included."
+}

@@ -157,7 +157,7 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
       const alive = aliveIndices(self);
       if (alive.length === 0) return [];
       const every = alive.every((i) => {
-        const o = contestedObjective(scenario, self, i);
+        const o = contestedObjective(scenario, self, i, state);
         return o !== null && state.objectives.find((x) => x.id === o.id)?.controller === self.owner;
       });
       return every ? [{ stat: 'save', value: 1, source: 'Ordered Cohorts' }] : [];

@@ -7,6 +7,7 @@
  * shots at the melee unit Star-venom is worth using on. The rest of the Seraphon game plan is in
  * `seraphonPlan.ts` (movement and charges) and `seraphonMagic.ts` (spells and unbinds).
  */
+import { activeObjectives } from '../rules/core/objectives.js';
 import { controlScores } from '../engine/index.js';
 import { getAbility } from '../engine/abilities/effects.js';
 import {
@@ -119,7 +120,7 @@ export function npcStarVenomTarget(
 export function npcConduitHelps(scenario: Scenario, state: GameState, bearer: UnitState): boolean {
   if (!isCoreSeraphonArmy(scenario, bearer.owner)) return false;
   const scores = controlScores(scenario, state);
-  const wanted = scenario.battlefield.objectives.filter((o) => {
+  const wanted = activeObjectives(scenario, state).filter((o) => {
     const controller = state.objectives.find((x) => x.id === o.id)?.controller ?? null;
     const [a, b] = scores.get(o.id) ?? [0, 0];
     return controller !== bearer.owner || (bearer.owner === 0 ? a : b) === 0;
@@ -174,12 +175,11 @@ const DEFEND_REACH = 12;
 /** An enemy this close (centre to the objective's edge) is coming for it: a move and a charge. */
 const ATTACK_REACH = 14;
 
-/** The objectives whose centre is strictly inside `player`'s territory. */
-export function homeObjectives(scenario: Scenario, player: PlayerId) {
+/** The active objectives whose centre is strictly inside `player`'s territory. */
+export function homeObjectives(scenario: Scenario, player: PlayerId, state?: GameState) {
   const territory = friendlyTerritories(scenario, player);
-  return scenario.battlefield.objectives.filter((o) =>
-    territory.some((poly) => pointStrictlyInPolygon([o.x, o.y], poly)),
-  );
+  const objs = state ? activeObjectives(scenario, state) : scenario.battlefield.objectives;
+  return objs.filter((o) => territory.some((poly) => pointStrictlyInPolygon([o.x, o.y], poly)));
 }
 
 /**
@@ -201,7 +201,7 @@ export function defendingObjectives(
     const c = unitCentre(u);
     return Math.hypot(o.x - c.x, o.y - c.y) <= reach + o.radius;
   };
-  return homeObjectives(scenario, player).some(
+  return homeObjectives(scenario, player, state).some(
     (o) =>
       mine.some((u) => within(u, o, DEFEND_REACH)) &&
       rending.some((e) => within(e, o, ATTACK_REACH)),

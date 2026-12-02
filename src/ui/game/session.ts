@@ -6,6 +6,12 @@
 import { LEGACY_RULES_VERSION, RULES_VERSION } from './rulesVersion.js';
 export { LEGACY_RULES_VERSION, RULES_VERSION };
 import { z } from 'zod';
+import {
+  BATTLEPLAN_IDS,
+  DEFAULT_BATTLEPLAN_ID,
+  isBattleplanId,
+  type BattleplanId,
+} from '../../data/battlefield.js';
 import { ArmyListSchema } from '../../data/listSchema.js';
 import type { ArmyList } from '../../data/lists.js';
 import { packMismatch, packRefsFor } from '../../packs/install.js';
@@ -32,6 +38,8 @@ export interface Session {
   humanPlayer: PlayerId;
   /** The game started with interactive deployment (`newGame(seed, { deploy: true })`). */
   deploy?: true;
+  /** The battleplan played (e.g. `'into-the-fire'`). */
+  battleplan: BattleplanId;
   /** The two lists played (player 0 first), as the engine had them when the game began. */
   lists: [ArmyList, ArmyList];
   /** Events from setting the game up (round 1 start). */
@@ -49,6 +57,8 @@ export interface GameRecord {
   humanPlayer: PlayerId;
   /** Started with interactive deployment; absent for a quick-start game. */
   deploy?: true;
+  /** The battleplan played; absent in games saved before battleplans could be picked (`into-the-fire`). */
+  battleplan?: BattleplanId;
   /**
    * The full lists played, player 0 first (L3), so a replay never depends on saved lists.
    * Absent in a game saved before lists could be picked: those played `DEFAULT_LISTS`.
@@ -81,6 +91,7 @@ const RecordSchema = z.object({
   seed: z.number().int(),
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
+  battleplan: z.enum(BATTLEPLAN_IDS).optional(),
   lists: z.tuple([ArmyListSchema, ArmyListSchema]).optional(),
   packs: z
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
@@ -99,6 +110,7 @@ export function newSession(
     seed,
     humanPlayer,
     ...(options?.deploy ? { deploy: true as const } : {}),
+    battleplan: engine.scenario.battlefield.id as BattleplanId,
     lists: [engine.scenario.armies[0].list, engine.scenario.armies[1].list],
     startEvents: [
       { t: 'roundStart', round: 1 },
@@ -174,6 +186,7 @@ export function toRecord(session: Session): GameRecord {
     seed: session.seed,
     humanPlayer: session.humanPlayer,
     ...(session.deploy ? { deploy: true as const } : {}),
+    battleplan: session.battleplan,
     lists: session.lists,
     ...(packs.length > 0 ? { packs } : {}),
     actions: session.history.map((h) => h.action),
@@ -245,6 +258,8 @@ export interface UrlOptions {
   fresh: boolean;
   /** Interactive alternating deployment. */
   deploy?: boolean;
+  /** Chosen battleplan id. */
+  battleplan?: BattleplanId;
 }
 
 export function parseUrlOptions(search: string): UrlOptions {
@@ -254,22 +269,31 @@ export function parseUrlOptions(search: string): UrlOptions {
   const sideRaw = q.get('side');
   const side = sideRaw === '0' ? 0 : sideRaw === '1' ? 1 : null;
   const deploy = q.get('deploy') === '1' || q.get('deploy') === 'true' ? true : undefined;
+  const bpRaw = q.get('battleplan');
+  const battleplan = bpRaw && isBattleplanId(bpRaw) ? bpRaw : undefined;
   return {
     seed,
     side,
     fast: q.get('fast') === '1',
     fresh: q.get('new') === '1',
     ...(deploy !== undefined ? { deploy } : {}),
+    ...(battleplan !== undefined ? { battleplan } : {}),
   };
 }
 
 /**
  * Which saved game to resume, if any: none when the URL asks for a new game, or names a
- * seed or side the saved game does not have.
+ * seed, side or battleplan the saved game does not have.
  */
 export function shouldResume(record: GameRecord | null, opts: UrlOptions): record is GameRecord {
   if (!record || opts.fresh) return false;
   if (opts.seed !== null && opts.seed !== record.seed) return false;
   if (opts.side !== null && opts.side !== record.humanPlayer) return false;
+  if (
+    opts.battleplan !== undefined &&
+    opts.battleplan !== (record.battleplan ?? DEFAULT_BATTLEPLAN_ID)
+  ) {
+    return false;
+  }
   return true;
 }

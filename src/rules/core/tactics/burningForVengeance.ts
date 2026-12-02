@@ -7,7 +7,7 @@ import {
   unitsWithin,
 } from '../../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitId } from '../../../engine/types.js';
-import { footprintToPoint } from '../objectives.js';
+import { activeObjectives, footprintToPoint } from '../objectives.js';
 import {
   type ActiveTacticTier,
   eligibleArmyUnits,
@@ -103,7 +103,7 @@ export function evaluateBurningForVengeance(
       3
     );
   }
-  return scenario.battlefield.objectives.some(
+  return activeObjectives(scenario, state).some(
     (obj) =>
       objectiveWhollyOutsideFriendlyTerritory(scenario, player, obj) &&
       friendlyUnits.filter((u) => unitContestsObjective(scenario, u, obj)).length >= 3,

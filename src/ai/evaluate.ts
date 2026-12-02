@@ -51,7 +51,7 @@ function turnsLeft(scenario: Scenario, state: GameState, player: PlayerId): numb
 function objectiveVp(state: GameState, player: PlayerId, scenario: Scenario): number {
   const bp = battleplanRules(scenario.battlefield.id);
   let vp = 0;
-  for (const line of bp.endOfTurnScore(state, player)) vp += line.vp;
+  for (const line of bp.endOfTurnScore(state, player, scenario)) vp += line.vp;
   return vp * turnsLeft(scenario, state, player);
 }
 

@@ -78,6 +78,7 @@ export function startTurn(ctx: Ctx): void {
   ctx.events.push({ t: 'phaseStart', phase: s.phase, player: s.active });
   runPackHooks(ctx, 'startOfPhase');
   runPackHooks(ctx, 'startOfTurn');
+  battleplanRules(scenario.battlefield.id).startOfTurn?.(ctx);
   offerCreepingDread(ctx);
   offerPlacesOfPower(ctx);
 }
@@ -138,13 +139,22 @@ export function offerPlacesOfPower(ctx: Ctx): void {
 
 /** After priority: command points (with the underdog's extra point), then the first turn. */
 export function beginRound(ctx: Ctx): void {
-  const { s } = ctx;
+  const { s, scenario } = ctx;
   for (const p of [0, 1] as PlayerId[]) {
     s.players[p].cp = roundCommandPoints(s, p);
     ctx.events.push({ t: 'commandPoints', player: p, cp: s.players[p].cp });
   }
   s.turnIndex = 0;
   s.active = s.firstPlayer;
+  const bp = battleplanRules(scenario.battlefield.id);
+  if (bp.startOfRound) {
+    const before = s.stack.length;
+    bp.startOfRound(ctx);
+    if (s.stack.length > before) {
+      s.stack.splice(before, 0, { t: 'roundBegin' });
+      return;
+    }
+  }
   startTurn(ctx);
 }
 
@@ -309,7 +319,7 @@ export function endTurn(ctx: Ctx): void {
     ctx.events.push({ t: 'objective', objective: change.id, controller: change.controller });
   }
   const player = s.active;
-  for (const line of battleplanRules(scenario.battlefield.id).endOfTurnScore(s, player)) {
+  for (const line of battleplanRules(scenario.battlefield.id).endOfTurnScore(s, player, scenario)) {
     s.players[player].vp += line.vp;
     s.players[player].vpByRound[s.round - 1] =
       (s.players[player].vpByRound[s.round - 1] ?? 0) + line.vp;

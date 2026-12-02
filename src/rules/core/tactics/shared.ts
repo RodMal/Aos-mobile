@@ -41,7 +41,7 @@ import type {
   UnitId,
   UnitState,
 } from '../../../engine/types.js';
-import { footprintToPoint } from '../objectives.js';
+import { footprintToPoint, isObjectiveRemoved } from '../objectives.js';
 
 export const BATTLE_TACTIC_STEP_VP = 5;
 export const BATTLE_TACTIC_VP = BATTLE_TACTIC_STEP_VP;
@@ -350,7 +350,7 @@ export function suggestFugitive(
 export function recordTurnStartForTactics(scenario: Scenario, state: GameState): void {
   const objSnap: Record<string, PlayerId | null> = {};
   for (const o of state.objectives) {
-    objSnap[o.id] = o.controller;
+    objSnap[o.id] = isObjectiveRemoved(state, o.id) ? null : o.controller;
   }
   state.turnStartObjectives = objSnap;
   state.turnStartInCombat = state.unitOrder.filter((id) => {

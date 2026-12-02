@@ -7,6 +7,7 @@
  * and a stuck worker is restarted.
  */
 import { chooseAction } from '../../ai/baseline.js';
+import type { BattleplanId } from '../../data/battlefield.js';
 import { packOrFallback } from '../../engine/extensions.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
 import type { NpcRequest, NpcResponse } from '../../worker/npc.worker.js';
@@ -142,12 +143,13 @@ export function createNpcClient(
       return new Promise<Action>((resolve, reject) => {
         const timer = setTimeout(() => onWatchdog(id), watchdogMs);
         pending.set(id, { state, resolve, reject, timer });
-        const { armies } = engineNow().scenario;
+        const { armies, battlefield } = engineNow().scenario;
         const request: NpcRequest = {
           id,
           state,
           npc: which,
           lists: [armies[0].list, armies[1].list],
+          battleplan: battlefield.id as BattleplanId,
           ...(stallMs ? { stallMs } : {}),
         };
         worker!.postMessage(request);

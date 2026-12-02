@@ -62,18 +62,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
-### BP1 Battleplan framework and picker (3 battleplans)
-
-- **Tier**: agy
-- **Touches**: rules, data, ui/drawers
-- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
-- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan. Ids BP1–BP3, not B1–B3: old `task/B1`/`task/B2` branches exist on origin.
-- **Done when**:
-  - `src/rules/battleplans` is generalised so that each battleplan supplies its twist abilities (using the existing ability and decision mechanisms), its end-of-turn scoring and its terrain; `battleplanRules(id)` no longer falls back silently for a known plan. Into the Fire stays identical: `pnpm game-hashes --save` before, `pnpm game-hashes` after prints IDENTICAL.
-  - The new-game form has a battleplan picker (default Into the Fire, saved choice in the existing settings); the scenario uses the chosen map and terrain, the board draws them, and the NPC plays it.
-  - All 12 maps are ported from BSData-parser `packages/aos-maps/maps/ghb-2026-27-*.json` into `data/maps/<id>.json` (id without the `ghb-2026-27-` prefix as in the research doc), with the attacker side normalised as the research doc says, and `data/SOURCE.md` records the source and commit as for Into the Fire. Terrain files `data/terrain/<id>.json` are authored from the research doc's layouts for the three plans below (the other nine may follow in BP2-BP4 with their plan).
-  - Implemented fully: Bloodstained Coasts, What's Yours Is Ours, Escape from the Coast. One test per twist ability (including the underdog and non-underdog branches) and one per scoring rule.
-
 ### BP2 Battleplans: Avalanche of Ash, Power of the Realms, Treacherous Ground, Curse of the Gnaw
 
 - **Depends on**: BP1 (framework and picker; do not start before it has merged)

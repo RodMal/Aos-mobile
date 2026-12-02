@@ -19,16 +19,30 @@ export function footprintToPoint(fp: Footprint, x: number, y: number): number {
   return footprintGap(fp, { kind: 'circle', cx: x, cy: y, r: 0 });
 }
 
-/** The objective model `i` of `unit` contests, or null. */
+/** True when `objectiveId` has been removed from the battlefield by a battleplan twist. */
+export function isObjectiveRemoved(state: GameState, objectiveId: string): boolean {
+  return state.removedObjectives?.includes(objectiveId) ?? false;
+}
+
+/** Objectives currently on the battlefield (excluding any removed by a battleplan twist). */
+export function activeObjectives(scenario: Scenario, state: GameState): ObjectiveSpec[] {
+  const removed = state.removedObjectives;
+  if (!removed || removed.length === 0) return scenario.battlefield.objectives;
+  return scenario.battlefield.objectives.filter((o) => !removed.includes(o.id));
+}
+
+/** The objective model `i` of `unit` contests, or null. Ignores removed objectives when `state` is given. */
 export function contestedObjective(
   scenario: Scenario,
   unit: UnitState,
   i: number,
+  state?: GameState,
 ): ObjectiveSpec | null {
   const fp = modelFootprint(scenario, unit, i);
+  const objs = state ? activeObjectives(scenario, state) : scenario.battlefield.objectives;
   let best: ObjectiveSpec | null = null;
   let bestDist = Infinity;
-  for (const o of scenario.battlefield.objectives) {
+  for (const o of objs) {
     const d = footprintToPoint(fp, o.x, o.y);
     if (d <= o.radius + DIST_EPS && d < bestDist) {
       best = o;
@@ -38,10 +52,11 @@ export function contestedObjective(
   return best;
 }
 
-/** Control scores per objective id: [player 0, player 1]. */
+/** Control scores per active objective id: [player 0, player 1]. */
 export function controlScores(scenario: Scenario, state: GameState): Map<string, [number, number]> {
   const scores = new Map<string, [number, number]>();
-  for (const o of scenario.battlefield.objectives) scores.set(o.id, [0, 0]);
+  const active = activeObjectives(scenario, state);
+  for (const o of active) scores.set(o.id, [0, 0]);
   const bp = battleplanRules(scenario.battlefield.id);
   for (const id of state.unitOrder) {
     const unit = state.units[id]!;
@@ -52,7 +67,7 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const contributed = new Map<string, number>();
     unit.models.forEach((m, i) => {
       if (!m.alive) return;
-      const o = contestedObjective(scenario, unit, i);
+      const o = contestedObjective(scenario, unit, i, state);
       if (o) {
         contestingObjectives.add(o.id);
         scores.get(o.id)![unit.owner] += profile.control;
@@ -72,7 +87,7 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     }
     if (bp.controlBonus && contestingObjectives.size > 0) {
       for (const objId of contestingObjectives) {
-        const obj = scenario.battlefield.objectives.find((o) => o.id === objId)!;
+        const obj = active.find((o) => o.id === objId)!;
         const bonus = bp.controlBonus(scenario, state, unit, obj);
         if (bonus > 0) {
           scores.get(objId)![unit.owner] += bonus;
@@ -91,6 +106,10 @@ export function resolveControl(
   const scores = controlScores(scenario, state);
   const changes: { id: string; controller: PlayerId | null }[] = [];
   for (const o of state.objectives) {
+    if (isObjectiveRemoved(state, o.id)) {
+      if (o.controller !== null) changes.push({ id: o.id, controller: null });
+      continue;
+    }
     const [a, b] = scores.get(o.id) ?? [0, 0];
     const next: PlayerId | null = a > b ? 0 : b > a ? 1 : o.controller;
     if (next !== o.controller) changes.push({ id: o.id, controller: next });
@@ -99,5 +118,6 @@ export function resolveControl(
 }
 
 export function controlledCount(state: GameState, player: PlayerId): number {
-  return state.objectives.filter((o) => o.controller === player).length;
+  return state.objectives.filter((o) => !isObjectiveRemoved(state, o.id) && o.controller === player)
+    .length;
 }

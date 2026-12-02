@@ -23,6 +23,7 @@
  *
  * Pure: no DOM, React, clock or `Math.random`; never reads `state.rng` and never mutates `state`.
  */
+import { activeObjectives } from '../rules/core/objectives.js';
 import {
   ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
@@ -520,7 +521,7 @@ function sideEffectsValue(
         const helped = mine.some(
           (u) =>
             (u.id === bearer.id || unitWhollyWithin(scenario, bearer, u, 12)) &&
-            scenario.battlefield.objectives.some((o) => {
+            activeObjectives(scenario, state).some((o) => {
               const c = unitCentre(u);
               return Math.hypot(o.x - c.x, o.y - c.y) <= 12 + o.radius;
             }),
@@ -1122,7 +1123,7 @@ export function redeployPlacementAction(
   const c = unitCentre(unit);
   const candidates: Action[] = [];
 
-  const wantedObj = scenario.battlefield.objectives
+  const wantedObj = activeObjectives(scenario, state)
     .filter((o) => state.objectives.find((x) => x.id === o.id)?.controller !== d.player)
     .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
   if (wantedObj) {
@@ -1187,7 +1188,7 @@ function powerThroughPlacementAction(
 ): Action | null {
   const unit = state.units[d.unit];
   if (!unit || unit.status !== 'battlefield') return null;
-  if (contesting(engine, unit)) {
+  if (contesting(engine, unit, state)) {
     const cur = currentPlacement(unit);
     if (engine.checkPlacement(state, cur).length === 0) {
       return { t: 'place', placement: cur };
@@ -1195,7 +1196,7 @@ function powerThroughPlacementAction(
     return { t: 'pass' };
   }
   const c = unitCentre(unit);
-  const wantedObj = engine.scenario.battlefield.objectives
+  const wantedObj = activeObjectives(engine.scenario, state)
     .filter((o) => state.objectives.find((x) => x.id === o.id)?.controller !== d.player)
     .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
   if (wantedObj) {
@@ -1438,7 +1439,7 @@ function reactionChoice(
         const u = state.units[o.unit]!;
         const gap = nearestEnemy(engine, state, u)?.gap ?? Infinity;
         const c = unitCentre(u);
-        const nearUnheldObj = scenario.battlefield.objectives.some(
+        const nearUnheldObj = activeObjectives(scenario, state).some(
           (obj) =>
             state.objectives.find((x) => x.id === obj.id)?.controller !== d.player &&
             Math.hypot(obj.x - c.x, obj.y - c.y) <= 9.5 + obj.radius,

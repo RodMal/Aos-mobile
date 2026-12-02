@@ -63,6 +63,9 @@ export function DecisionPrompts() {
   if (d.kind === 'packChoice') {
     return <PackChoicePrompt key={`${d.packId}:${d.key}:${state.stack.length}`} d={d} />;
   }
+  if (d.kind === 'battleplanChoice') {
+    return <PackChoicePrompt key={`${d.battleplanId}:${d.key}:${state.stack.length}`} d={d} />;
+  }
   if (d.kind === 'creepingDread') {
     return <CreepingDreadPrompt key={state.round * 10 + state.turnIndex} d={d} />;
   }

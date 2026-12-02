@@ -69,6 +69,29 @@ describe('picked lists (L3)', () => {
     expect(engine.scenario.armies.map((a) => a.list)).toEqual(DEFAULT_LISTS);
   });
 
+  it('saves battleplan in the record and defaults legacy saves without battleplan to into-the-fire', () => {
+    stubStorage(undefined);
+    const store = createGameStore(initialSession(bare), true);
+    store.getState().newGame(3, 0, { battleplan: 'bloodstained-coasts' });
+    expect(store.getState().session.battleplan).toBe('bloodstained-coasts');
+    expect(engine.scenario.battlefield.id).toBe('bloodstained-coasts');
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY)!);
+    expect(saved.battleplan).toBe('bloodstained-coasts');
+
+    // Resuming the saved game restores Bloodstained Coasts.
+    const resumedBp = initialSession(bare);
+    expect(resumedBp.canContinue).toBe(true);
+    expect(resumedBp.session.battleplan).toBe('bloodstained-coasts');
+    expect(engine.scenario.battlefield.id).toBe('bloodstained-coasts');
+
+    // Legacy save with no battleplan field still resumes on into-the-fire.
+    stubStorage({ v: 1, rules: RULES_VERSION, seed: 5, humanPlayer: 0, actions: [] });
+    const resumed = initialSession(bare);
+    expect(resumed.canContinue).toBe(true);
+    expect(resumed.session.battleplan).toBe('into-the-fire');
+    expect(engine.scenario.battlefield.id).toBe('into-the-fire');
+  });
+
   it('continuing a saved game plays the lists in its record', () => {
     stubStorage({
       v: 1,

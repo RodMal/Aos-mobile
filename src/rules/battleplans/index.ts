@@ -1,108 +1,57 @@
 /**
- * Battleplan-specific rules (GHB 2026-27). Each battleplan defines scoring and twist abilities.
+ * Registry of implemented GHB 2026-27 battleplans and shared helpers for battleplan choice frames.
  */
-import type { ObjectiveSpec } from '../../data/battlefield.js';
-import { terrainController } from '../../engine/terrain.js';
-import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
-import type { AttackSituation, Modifier } from '../core/modifiers.js';
-import { contestedObjective, controlledCount } from '../core/objectives.js';
-import { underdog } from '../core/round.js';
-import { enemyTerritories, unitWhollyOutsidePolygons } from '../core/battleTactics.js';
+import { battlefieldFor, type Battlefield } from '../../data/battlefield.js';
+import { illegal, type Ctx } from '../../engine/ctx.js';
+import type { Action } from '../../engine/types.js';
+import { BLOODSTAINED_COASTS_RULES } from './bloodstainedCoasts.js';
+import { defaultBattleplanChoice, parseBattleplanChoice, pushBattleplanChoice } from './choice.js';
+import { ESCAPE_FROM_THE_COAST_RULES } from './escapeFromTheCoast.js';
+import { INTO_THE_FIRE_RULES } from './intoTheFire.js';
+import type { BattleplanRules } from './types.js';
+import { WHATS_YOURS_IS_OURS_RULES } from './whatsYoursIsOurs.js';
 
-export interface ScoreLine {
-  vp: number;
-  reason: string;
-}
+export type { BattleplanRules, ScoreLine } from './types.js';
+export { BLOODSTAINED_COASTS_RULES } from './bloodstainedCoasts.js';
+export { ESCAPE_FROM_THE_COAST_RULES } from './escapeFromTheCoast.js';
+export { INTO_THE_FIRE_RULES } from './intoTheFire.js';
+export { WHATS_YOURS_IS_OURS_RULES } from './whatsYoursIsOurs.js';
+export { defaultBattleplanChoice, parseBattleplanChoice, pushBattleplanChoice };
 
-export interface BattleplanRules {
-  id: string;
-  name: string;
-  /** VP the player whose turn is ending scores, given objective control at that moment. */
-  endOfTurnScore(state: GameState, player: PlayerId): ScoreLine[];
-  /** Attack modifiers for battleplan twists (e.g. Secure the Gateway). */
-  attackModifiers?(scenario: Scenario, state: GameState, a: AttackSituation): Modifier[];
-  /** Control bonus for battleplan twists (e.g. Determined Defenders). */
-  controlBonus?(
-    scenario: Scenario,
-    state: GameState,
-    unit: UnitState,
-    objective: ObjectiveSpec,
-  ): number;
+const BATTLEPLAN_REGISTRY: Record<string, BattleplanRules> = {
+  [INTO_THE_FIRE_RULES.id]: INTO_THE_FIRE_RULES,
+  [BLOODSTAINED_COASTS_RULES.id]: BLOODSTAINED_COASTS_RULES,
+  [WHATS_YOURS_IS_OURS_RULES.id]: WHATS_YOURS_IS_OURS_RULES,
+  [ESCAPE_FROM_THE_COAST_RULES.id]: ESCAPE_FROM_THE_COAST_RULES,
+};
+
+/** True when a rules implementation is registered for `battlefieldId`. */
+export function hasBattleplanRules(battlefieldId: string): boolean {
+  return Object.prototype.hasOwnProperty.call(BATTLEPLAN_REGISTRY, battlefieldId);
 }
 
 /**
- * GHB 2026-27 Into the Fire (card 1-1):
- * - Scoring: 3VP for at least 1 objective, 3VP for 2 or more, 4VP for more objectives than opponent.
- * - Secure the Gateway: While you control the Place of Power wholly within friendly territory,
- *   friendly units' melee weapons have Anti-charge (+1 Rend) while contesting an objective you control.
- * - Determined Defenders: While you are the underdog, add 3 to control scores of friendly units
- *   wholly outside enemy territory.
+ * The rules for a battleplan id. Throws if no rules are registered for that id (never silently
+ * falls back to Into the Fire).
  */
-export const INTO_THE_FIRE_RULES: BattleplanRules = {
-  id: 'into-the-fire',
-  name: 'Into the Fire',
-  endOfTurnScore(state, player) {
-    const mine = controlledCount(state, player);
-    const theirs = controlledCount(state, player === 0 ? 1 : 0);
-    const out: ScoreLine[] = [];
-    const held = `${mine} held`;
-    if (mine >= 1) out.push({ vp: 3, reason: `Controlled at least 1 objective (${held})` });
-    if (mine >= 2) out.push({ vp: 3, reason: `Controlled 2 or more objectives (${held})` });
-    if (mine > theirs) {
-      out.push({
-        vp: 4,
-        reason: `Controlled more objectives than the opponent (${mine} to ${theirs})`,
-      });
-    }
-    return out;
-  },
-
-  attackModifiers(scenario, state, a) {
-    if (a.mode !== 'fight' || !a.target.charged) return [];
-    const player = a.attacker.owner;
-
-    // Place of power wholly in friendly territory:
-    // Player 0 (Side B) -> 'spire-w'; Player 1 (Side A) -> 'spire-e'
-    const popId = scenario.sides[player] === 'B' ? 'spire-w' : 'spire-e';
-    const pop = scenario.battlefield.terrain.find((t) => t.id === popId);
-    if (!pop || terrainController(scenario, state, pop) !== player) return [];
-
-    // Friendly unit must be contesting an objective that player controls
-    const contestsControlledObjective = a.attacker.models.some((m, idx) => {
-      if (!m.alive) return false;
-      const obj = contestedObjective(scenario, a.attacker, idx);
-      if (!obj) return false;
-      return state.objectives.find((o) => o.id === obj.id)?.controller === player;
-    });
-
-    if (!contestsControlledObjective) return [];
-
-    return [
-      {
-        stat: 'rend',
-        value: 1,
-        source: 'Secure the Gateway (Anti-charge)',
-        appliesToCompanion: true,
-      },
-    ];
-  },
-
-  controlBonus(scenario, state, unit, _objective) {
-    if (underdog(state) !== unit.owner) return 0;
-    const enemyPolys = enemyTerritories(scenario, unit.owner);
-    // Wholly outside enemy territory
-    if (unitWhollyOutsidePolygons(scenario, unit, enemyPolys)) {
-      return 3;
-    }
-    return 0;
-  },
-};
-
-const BATTLEPLANS: Record<string, BattleplanRules> = {
-  [INTO_THE_FIRE_RULES.id]: INTO_THE_FIRE_RULES,
-};
-
-/** The rules for a battlefield id; falls back to Into the Fire's. */
 export function battleplanRules(battlefieldId: string): BattleplanRules {
-  return BATTLEPLANS[battlefieldId] ?? INTO_THE_FIRE_RULES;
+  if (!hasBattleplanRules(battlefieldId)) {
+    throw new Error(`No rules registered for battleplan "${battlefieldId}".`);
+  }
+  return BATTLEPLAN_REGISTRY[battlefieldId]!;
+}
+
+/** Builds the `Battlefield` for an implemented battleplan using the terrain layout its rules specify. */
+export function battlefieldForPlan(battlefieldId: string): Battlefield {
+  const rules = battleplanRules(battlefieldId);
+  return battlefieldFor(rules.id, rules.terrainId);
+}
+
+/** Answers the battleplan twist question on top of the stack: pops it and calls `onChoice`. */
+export function answerBattleplanChoice(ctx: Ctx, action: Action): void {
+  const frame = ctx.s.stack[ctx.s.stack.length - 1];
+  if (frame?.t !== 'battleplanChoice') illegal('There is no battleplan choice to answer.');
+  const ids = parseBattleplanChoice(frame, action);
+  ctx.s.stack.pop();
+  battleplanRules(frame.battleplanId).onChoice?.(ctx, frame, ids);
 }

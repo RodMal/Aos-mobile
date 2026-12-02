@@ -46,7 +46,7 @@ import {
 import type { ObjectiveSpec } from '../data/battlefield.js';
 import { pointStrictlyInPolygon, type Polygon } from '../geom/polygon.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
-import { contestedObjective } from '../rules/core/objectives.js';
+import { activeObjectives, contestedObjective } from '../rules/core/objectives.js';
 import {
   enemyTerritories,
   friendlyTerritories,
@@ -189,26 +189,28 @@ export function planObjectives(
 ): ObjectiveSpec[] {
   const own = friendlyTerritories(scenario, player);
   const theirs = enemyTerritories(scenario, player);
+  const active = activeObjectives(scenario, state);
   const centre = centralObjective(scenario);
-  const home = scenario.battlefield.objectives.filter((o) => inside(o, own));
+  const activeCentre = centre && active.some((o) => o.id === centre.id) ? centre : null;
+  const home = active.filter((o) => inside(o, own));
   const mid = armyCentre(scenario, state, player);
-  const flanks = scenario.battlefield.objectives
-    .filter((o) => o !== centre && !inside(o, own) && !inside(o, theirs))
+  const flanks = active
+    .filter((o) => o !== activeCentre && !inside(o, own) && !inside(o, theirs))
     .sort(
       (a, b) =>
         Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y) ||
         (a.id < b.id ? -1 : 1),
     );
   const out = [...home];
-  if (centre && !out.includes(centre)) out.push(centre);
+  if (activeCentre && !out.includes(activeCentre)) out.push(activeCentre);
   if (flanks[0] && !out.includes(flanks[0])) out.push(flanks[0]);
   return out;
 }
 
-/** The objective one of the unit's models contests, if any. */
-function contested(scenario: Scenario, unit: UnitState): ObjectiveSpec | null {
+/** The active objective one of the unit's models contests, if any. */
+function contested(scenario: Scenario, state: GameState, unit: UnitState): ObjectiveSpec | null {
   for (const i of aliveIndices(unit)) {
-    const o = contestedObjective(scenario, unit, i);
+    const o = contestedObjective(scenario, unit, i, state);
     if (o) return o;
   }
   return null;
@@ -250,7 +252,7 @@ export function objectiveSecure(
 function mainHolder(scenario: Scenario, state: GameState, unit: UnitState, o: ObjectiveSpec) {
   const oc = (u: UnitState) => aliveIndices(u).length * profileOf(scenario, u).control;
   return !army(scenario, state, unit.owner).some(
-    (u) => u.id !== unit.id && contested(scenario, u)?.id === o.id && oc(u) >= oc(unit),
+    (u) => u.id !== unit.id && contested(scenario, state, u)?.id === o.id && oc(u) >= oc(unit),
   );
 }
 
@@ -275,7 +277,7 @@ export function inCentralFight(
 ): boolean {
   const centre = centralObjective(scenario);
   if (centre && gapToObjective(scenario, enemy, centre) <= CENTRAL_REACH) return true;
-  const o = contested(scenario, enemy);
+  const o = contested(scenario, state, enemy);
   return !!o && plan.some((p) => p.id === o.id);
 }
 
@@ -390,7 +392,7 @@ export function seraphonGoal(
     case 'slann':
       return behindHammer(scenario, state, unit);
     case 'skirmisher': {
-      if (contested(scenario, unit)) return null;
+      if (contested(scenario, state, unit)) return null;
       const o = forwardObjective(scenario, state, unit);
       return o ? toObjective(unit, o) : undefined;
     }
@@ -409,7 +411,9 @@ export function forwardObjective(
   unit: UnitState,
 ): ObjectiveSpec | null {
   const own = friendlyTerritories(scenario, unit.owner);
-  const enemyOn = new Set(foes(scenario, state, unit.owner).map((e) => contested(scenario, e)?.id));
+  const enemyOn = new Set(
+    foes(scenario, state, unit.owner).map((e) => contested(scenario, state, e)?.id),
+  );
   const c = unitCentre(unit);
   const pool = scenario.battlefield.objectives.filter(
     (o) =>
@@ -512,7 +516,7 @@ function friendCanJoin(scenario: Scenario, state: GameState, unit: UnitState, en
  * control) that is not secure (not yet the army's, or an enemy is about to walk onto it).
  */
 export function parked(scenario: Scenario, state: GameState, unit: UnitState): boolean {
-  const on = contested(scenario, unit);
+  const on = contested(scenario, state, unit);
   return (
     !!on &&
     mainHolder(scenario, state, unit, on) &&

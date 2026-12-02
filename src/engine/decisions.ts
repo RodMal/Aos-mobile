@@ -1,4 +1,5 @@
 import { hasExtensions, packUnitOptions } from './extensions.js';
+import { battleplanRules } from '../rules/battleplans/index.js';
 import { getAbility, unitGrants } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
@@ -208,6 +209,18 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           max: top.max,
           ...(top.units ? { units: true } : {}),
         };
+      case 'battleplanChoice':
+        return {
+          kind: 'battleplanChoice',
+          player: top.player,
+          battleplanId: top.battleplanId,
+          key: top.key,
+          title: top.title,
+          prompt: top.prompt,
+          options: top.options,
+          min: top.min,
+          max: top.max,
+        };
       case 'vengeance': {
         if (top.stage === 'pick') {
           return {
@@ -251,7 +264,8 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
             };
       }
       case 'turnEnd':
-        throw new Error('internal: unresolved turnEnd frame on top of the stack');
+      case 'roundBegin':
+        throw new Error(`internal: unresolved ${top.t} frame on top of the stack`);
       case 'resolve':
       case 'allocate':
       case 'spell':
@@ -278,8 +292,12 @@ export function unitOptions(scenario: Scenario, state: GameState, unitId: UnitId
   const unit = state.units[unitId];
   if (!d || !unit || unit.owner !== d.player) return [];
   const core = coreUnitOptions(scenario, state, unit, d);
-  if (!hasExtensions() || (d.kind !== 'main' && d.kind !== 'fightPick')) return core;
-  return [...core, ...packUnitOptions(scenario, state, unit, d)];
+  if (d.kind !== 'main' && d.kind !== 'fightPick') return core;
+  const bpOptions =
+    battleplanRules(scenario.battlefield.id).unitOptions?.(scenario, state, unit, d) ?? [];
+  const packOptions = hasExtensions() ? packUnitOptions(scenario, state, unit, d) : [];
+  if (bpOptions.length === 0 && packOptions.length === 0) return core;
+  return [...core, ...bpOptions, ...packOptions];
 }
 
 function coreUnitOptions(
