@@ -7,7 +7,7 @@ import { LEGACY_RULES_VERSION, RULES_VERSION } from './rulesVersion.js';
 export { LEGACY_RULES_VERSION, RULES_VERSION };
 import { z } from 'zod';
 import {
-  BATTLEPLAN_IDS,
+  BATTLEPLANS,
   DEFAULT_BATTLEPLAN_ID,
   isBattleplanId,
   type BattleplanId,
@@ -85,13 +85,22 @@ export function packProblem(record: GameRecord): string | null {
   return packMismatch(record.packs);
 }
 
+/** True for a battleplan with both terrain and rules (the only ones a game can be played on). */
+function isPlayablePlan(id: string): boolean {
+  return BATTLEPLANS.some((b) => b.id === id && b.implemented);
+}
+
 const RecordSchema = z.object({
   v: z.literal(1),
   rules: z.number().int().min(1).default(LEGACY_RULES_VERSION),
   seed: z.number().int(),
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
-  battleplan: z.enum(BATTLEPLAN_IDS).optional(),
+  battleplan: z
+    .string()
+    .refine(isBattleplanId, { message: 'Unknown battleplan.' })
+    .refine(isPlayablePlan, { message: 'This battleplan is not playable yet.' })
+    .optional(),
   lists: z.tuple([ArmyListSchema, ArmyListSchema]).optional(),
   packs: z
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
@@ -198,7 +207,11 @@ export function parseRecord(json: string | null): GameRecord | null {
   if (!json) return null;
   try {
     const parsed = RecordSchema.safeParse(JSON.parse(json));
-    return parsed.success ? (parsed.data as unknown as GameRecord) : null;
+    if (!parsed.success) {
+      console.warn(`Saved game ignored: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
+      return null;
+    }
+    return parsed.data as unknown as GameRecord;
   } catch {
     return null;
   }
@@ -270,7 +283,7 @@ export function parseUrlOptions(search: string): UrlOptions {
   const side = sideRaw === '0' ? 0 : sideRaw === '1' ? 1 : null;
   const deploy = q.get('deploy') === '1' || q.get('deploy') === 'true' ? true : undefined;
   const bpRaw = q.get('battleplan');
-  const battleplan = bpRaw && isBattleplanId(bpRaw) ? bpRaw : undefined;
+  const battleplan = bpRaw && isBattleplanId(bpRaw) && isPlayablePlan(bpRaw) ? bpRaw : undefined;
   return {
     seed,
     side,

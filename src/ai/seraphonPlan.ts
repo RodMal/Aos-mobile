@@ -415,7 +415,7 @@ export function forwardObjective(
     foes(scenario, state, unit.owner).map((e) => contested(scenario, state, e)?.id),
   );
   const c = unitCentre(unit);
-  const pool = scenario.battlefield.objectives.filter(
+  const pool = activeObjectives(scenario, state).filter(
     (o) =>
       !inside(o, own) && state.objectives.find((x) => x.id === o.id)?.controller !== unit.owner,
   );
