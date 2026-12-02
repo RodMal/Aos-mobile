@@ -1,0 +1,14 @@
+{
+  "battleplan": "caverns-of-slaughter",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 4 (Caverns of Slaughter). Positions match the card icons; sizes follow the guide (large ruin/outcrop 7x4, small outcrop 3x3, small spire 3x3).",
+  "features": [
+    { "id": "outcrop-nw", "name": "Outcrop", "kind": "outcrop", "x": 7.5, "y": 5.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "spire-n", "name": "Place of Power", "kind": "spire", "x": 37.5, "y": 5.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "ruin-ne", "name": "Ruin", "kind": "ruin", "x": 52.5, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-cw", "name": "Outcrop", "kind": "outcrop", "x": 20.5, "y": 21.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-ce", "name": "Outcrop", "kind": "outcrop", "x": 39, "y": 21.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-sw", "name": "Ruin", "kind": "ruin", "x": 7.5, "y": 32, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-s", "name": "Place of Power", "kind": "spire", "x": 22.5, "y": 38, "w": 3, "h": 3, "rot": 0 },
+    { "id": "outcrop-se", "name": "Outcrop", "kind": "outcrop", "x": 52.5, "y": 38, "w": 3, "h": 3, "rot": 0 }
+  ]
+}

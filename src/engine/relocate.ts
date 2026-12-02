@@ -64,6 +64,9 @@ export const HUNTMASTER_GAP = 6;
 export const OVERGROWTH_SET_UP_GAP = 9;
 /** Chameleon Ambush: "more than 9\" from all enemy units". */
 export const CHAMELEON_GAP = 9;
+/** Navigate the Tunnels (Caverns of Slaughter): "wholly within 6\" of a different terrain feature with a token" and > 9" from enemies. */
+export const TUNNEL_RANGE = 6;
+export const TUNNEL_GAP = 9;
 /** Rhythm of the Chase: "within 1\" of the target". */
 export const RHYTHM_RANGE = 1;
 
@@ -354,6 +357,21 @@ export function relocateViolations(
       }
       break;
     }
+    case 'tunnel': {
+      const allowed = relocate.allowedTerrains ?? [];
+      const destinations = scenario.battlefield.terrain
+        .filter((t) => allowed.includes(t.id))
+        .map((t) => ({ id: t.id, name: t.name, polygon: t.polygon }));
+      if (!destinations.some((f) => whollyWithinFeature(scenario, f, fps, TUNNEL_RANGE))) {
+        out.push({
+          code: 'TOO_FAR',
+          message:
+            'Must be set up wholly within 6" of a different terrain feature with a hidden passage token.',
+          models: all(),
+        });
+      }
+      break;
+    }
   }
   return out;
 }
@@ -368,6 +386,8 @@ export function relocateGap(kind: Relocation['kind']): number {
       return OVERGROWTH_SET_UP_GAP;
     case 'chameleon':
       return CHAMELEON_GAP;
+    case 'tunnel':
+      return TUNNEL_GAP;
     default:
       return 0;
   }

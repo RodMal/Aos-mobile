@@ -3,6 +3,7 @@
  * looking up `scenario.battlefield.id` in the registry (`index.ts`), never special-casing ids.
  */
 import type { BattleplanId, ObjectiveSpec, TerrainFeature } from '../../data/battlefield.js';
+import type { Footprint } from '../../geom/index.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type {
   Action,
@@ -10,10 +11,12 @@ import type {
   Decision,
   Engine,
   GameState,
+  Placement,
   PlayerId,
   Scenario,
   UnitOption,
   UnitState,
+  Violation,
 } from '../../engine/types.js';
 import type { AttackSituation, Modifier } from '../core/modifiers.js';
 
@@ -65,6 +68,23 @@ export interface BattleplanRules {
   onUnitDestroyed?(ctx: Ctx, unit: UnitState): void;
   /** Called when either player uses the core Activate Place of Power ability. */
   onPlaceOfPower?(ctx: Ctx, unit: UnitState, terrain: TerrainFeature): void;
+  /** Extra placement violations imposed by a battleplan passive (e.g. Rolling Ash-Clouds). */
+  placementViolations?(
+    scenario: Scenario,
+    state: GameState,
+    unit: UnitState,
+    placement: Placement,
+    isSetUp: boolean,
+  ): Violation[];
+  /** True when a single footprint cannot be set up at its position under a battleplan passive. */
+  isFootprintBlockedForSetUp?(scenario: Scenario, state: GameState, fp: Footprint): boolean;
+  /** True when a battleplan passive blocks visibility between two living model footprints. */
+  blocksModelVisibility?(
+    scenario: Scenario,
+    state: GameState,
+    attackerFp: Footprint,
+    targetFp: Footprint,
+  ): boolean;
   /** Optional NPC policy for this battleplan's twist decisions and abilities; null falls back to baseline. */
   npcAction?(engine: Engine, state: GameState, decision: Decision): Action | null;
 }

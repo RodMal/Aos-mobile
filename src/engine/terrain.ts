@@ -16,8 +16,8 @@ import {
   type Polygon,
   type ReadonlyPoint,
 } from '../geom/index.js';
+import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import { addEffect, hasEffectiveKeyword } from './abilities/effects.js';
-import { battleplanRules } from '../rules/battleplans/index.js';
 import { illegal, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -324,6 +324,21 @@ export function isModelVisibleToModel(
   const aPos = attacker.models[attackerModelIdx];
   const tPos = target.models[targetModelIdx];
   if (!aPos?.alive || !tPos?.alive) return false;
+
+  if (hasBattleplanRules(scenario.battlefield.id)) {
+    const blocks = battleplanRules(scenario.battlefield.id).blocksModelVisibility;
+    if (
+      blocks &&
+      blocks(
+        scenario,
+        state,
+        modelFootprint(scenario, attacker, attackerModelIdx),
+        modelFootprint(scenario, target, targetModelIdx),
+      )
+    ) {
+      return false;
+    }
+  }
 
   if (
     hasEffectiveKeyword(scenario, state, target, 'MONSTER') ||

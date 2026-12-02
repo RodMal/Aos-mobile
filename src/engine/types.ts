@@ -298,6 +298,8 @@ export type Frame =
       replacement?: { undo: { unit: UnitState; player: PlayerState }; damage?: number };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
+      /** For a battleplan-triggered move (e.g. Seize the Embers Search the Ruin underdog 6" move). */
+      battleplanMove?: string;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -527,12 +529,14 @@ export type GrowthAsk =
  * it stands; with `undo` it also takes the use back (the army as it was before).
  */
 export interface Relocation {
-  kind: 'huntmaster' | 'rhythm' | 'ambush' | 'shadowcreep' | 'realmroot' | 'chameleon';
+  kind: 'huntmaster' | 'rhythm' | 'ambush' | 'shadowcreep' | 'realmroot' | 'chameleon' | 'tunnel';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
   /** Rhythm of the Chase: the enemy unit to set up within 1" of. */
   target?: UnitId;
+  /** Caverns of Slaughter (Navigate the Tunnels): token terrain feature IDs legal as destinations. */
+  allowedTerrains?: string[];
 }
 
 export type PlaceReason =
@@ -673,6 +677,18 @@ export interface GameState {
   removedObjectives?: string[];
   /** Curse of the Gnaw: instability level (1..6), raised by Activate Place of Power and reset to 1 by Echoes of Blight City. */
   instabilityLevel?: number;
+  /** Caverns of Slaughter: non-Faction-Terrain feature IDs currently bearing a hidden passage token. */
+  hiddenPassageTerrain?: string[];
+  /** Warped Ruins: non-Faction-Terrain feature IDs that are flaming for the rest of the battle. */
+  flamingTerrain?: string[];
+  /** Seize the Embers: living unit IDs currently carrying an emberstone nugget (cleared on death). */
+  emberstoneNuggets?: UnitId[];
+  /** Seize the Embers: players who used Back to Base Camp this turn (cleared at start of turn). */
+  backToBaseCampUsed?: PlayerId[];
+  /** Seize the Embers: units targeted by Search the Ruin this turn (cannot use Back to Base Camp or Power Through). */
+  searchTheRuinBlocked?: UnitId[];
+  /** Hidden Under Ash-Clouds: whether the ash-clouds are low-lying (Rolling Ash-Clouds active). */
+  ashCloudsLowLying?: boolean;
 }
 
 // ─── Decisions ──────────────────────────────────────────────────────────────────

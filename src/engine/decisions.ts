@@ -496,6 +496,9 @@ export function checkPlacement(
       ? { minEnemyGap: top.minEnemyGap }
       : {}),
     ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
+    ...(top?.t === 'place' && top.battleplanMove === 'search-the-ruin'
+      ? { allowLeaveCombat: true }
+      : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   });
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {
