@@ -14,6 +14,27 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### W2 Smarter agy watcher claims
+
+- **Tier**: agy
+- **Touches**: scripts, docs
+- **Done when**: `scripts/agy-watch.ps1` decides a task is claimed only if any of these holds:
+  - there is an OPEN PR from `task/<id>`;
+  - the remote branch `task/<id>` has a commit from the last 24 hours;
+  - its own lock or log says that task is in progress.
+
+  An old `task/<id>` branch whose PR was merged or closed does not block the task. The PR lookup uses `gh api` REST (`repos/{owner}/{repo}/pulls?head=RodMal:task/<id>&state=open`); without `gh`, it falls back to the 24-hour rule.
+
+  `docs/ANTIGRAVITY.md` says, in the backlog rules, that new task ids must never reuse an id that already has a `task/<id>` branch on origin.
+
+  Test by hand, with dry runs (`-DryRun`):
+  - an old merged branch is treated as free;
+  - a fresh branch is treated as claimed.
+
+  Windows PowerShell 5.1 compatible. Save files as UTF-8 so non-ASCII characters (– → …) are not garbled.
+
+- **Notes**: Owner asked 2026-12-02. Old `task/B1`/`task/B2` branches from November blocked the battleplan tasks (renamed BP1–BP3 as a workaround). An earlier bridge PR also garbled `–`/`→` in BACKLOG.md through an encoding mismatch; keep files UTF-8.
+
 ### M5o Game store service (Cloudflare Worker + D1)
 
 - **Tier**: opus
