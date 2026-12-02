@@ -438,8 +438,9 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
       const nearbyEnemies = unitsOf(ctx.s, target.owner).filter(
         (e) => e.id !== target.id && unitsWithin(ctx.scenario, target, e, 6),
       );
-      const dice = d6s(ctx, 2);
-      const dmg = Math.ceil(dice[0]! / 2) + Math.ceil(dice[1]! / 2);
+      const raw = d6s(ctx, 2);
+      const dice = [Math.ceil(raw[0]! / 2), Math.ceil(raw[1]! / 2)];
+      const dmg = dice[0]! + dice[1]!;
       ctx.events.push({
         t: 'roll',
         player: unit.owner,

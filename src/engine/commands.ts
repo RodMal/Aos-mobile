@@ -6,6 +6,7 @@ import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
 import {
   CHARGE_END_RANGE,
   enemiesInCombat,
+  isFactionTerrainUnit,
   opponent,
   profileOf,
   unitById,
@@ -208,7 +209,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
   const success =
     roll > 0 &&
     unitsOf(s, opponent(unit.owner))
-      .filter((e) => !only || only.includes(e.id))
+      .filter((e) => !isFactionTerrainUnit(ctx.scenario, e) && (!only || only.includes(e.id)))
       .some((e) => unitsWithin(ctx.scenario, unit, e, roll + CHARGE_END_RANGE));
   ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success });
   if (success) {

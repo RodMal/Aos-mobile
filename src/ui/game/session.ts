@@ -121,11 +121,13 @@ export function newSession(
     ...(options?.deploy ? { deploy: true as const } : {}),
     battleplan: engine.scenario.battlefield.id as BattleplanId,
     lists: [engine.scenario.armies[0].list, engine.scenario.armies[1].list],
-    startEvents: [
-      { t: 'roundStart', round: 1 },
-      { t: 'turnStart', player: state.active, round: 1 },
-      { t: 'phaseStart', phase: state.phase, player: state.active },
-    ],
+    startEvents: options?.deploy
+      ? [{ t: 'deploymentStart' }]
+      : [
+          { t: 'roundStart', round: 1 },
+          { t: 'turnStart', player: state.active, round: 1 },
+          { t: 'phaseStart', phase: state.phase, player: state.active },
+        ],
     state,
     history: [],
   };
