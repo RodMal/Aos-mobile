@@ -49,6 +49,14 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
 - **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to Â±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to Â±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
+### M5l2 Retry the reply look-ahead with the learned opponent model
+
+- **Tier**: opus
+- **Touches**: ai
+- **Blocked until M5m is merged** (needs `opponentModel` learned from the owner's games).
+- **Done when**: with `reply` on and `replyModel` set to M5m's learned opponent model, a challenger beats the current champion at ≥55% with a positive VP margin in both quick-start and deploy games on the gate. Tune on self-play seeds only; run the gate once. Keep within the M5g per-decision budget, which champion v3 already exceeds at worst (955 ms vs about 750 ms); fix that first if needed. If no variant passes, record why and leave `reply` off.
+- **Notes**: Owner ruling 2026-12-02: "Retry after M5m". M5l result (#118): with the baseline as opponent model the best variant scored 55.0% quick start (luck-sized) and 47.5% in deploy games; see HANDOVER "Search order and the reply (M5l)" and I135.
+
 ### M5x NPC uses Seraphon reactions and Carnosaur abilities
 
 - **Tier**: sonnet+review
@@ -107,7 +115,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Waiting on the owner
 
-- M5l (2026-12-01): the search-order priors (`pnpm train`) and the `reply` look-ahead shipped behind the `reply` switch, but no challenger beat champion v3, so the champion stays v3 and `ladder.json` gets no entry. On self-play seeds the best variant (reply checks charges only, 1 sample) won 88/160 quick-start games against v3 (55.0%, +1.5 VP, luck-sized) and 38/80 deploy games (47.5%, -1.2 VP); other variants scored 47.5-50%. Checking planned moves too was too slow to measure (over 30 s a game). Options: drop the reply, or give it a better opponent model (M5m) and try again. See HANDOVER, "Search order and the reply (M5l)".
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
