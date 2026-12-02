@@ -1065,6 +1065,7 @@ export interface Violation {
 
 /** What happened when an action was applied, for the log and for animation. */
 export type GameEvent =
+  | { t: 'deploymentStart' }
   | { t: 'roundStart'; round: number }
   | { t: 'priority'; rolls: [number, number]; winner: PlayerId }
   | { t: 'turnStart'; player: PlayerId; round: number }

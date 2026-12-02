@@ -233,7 +233,9 @@ export function coveringFireAllocations(
   if (unit.moved === 'run' && !unitGrants(scenario, state, unit).runAndShoot) return [];
   const wts = weaponTargets(scenario, state, unit, 'shoot');
   if (wts.length === 0) return [];
-  const allEnemies = unitsOf(state, opponent(unit.owner));
+  const allEnemies = unitsOf(state, opponent(unit.owner)).filter(
+    (e) => !isFactionTerrainUnit(scenario, e),
+  );
   if (allEnemies.length === 0) return [];
   let minDist = Infinity;
   for (const e of allEnemies) {

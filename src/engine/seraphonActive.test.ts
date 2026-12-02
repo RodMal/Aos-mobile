@@ -379,6 +379,36 @@ describe('Armour Cruncher (f6fe-3e8d-dd90-00b8)', () => {
     clearExpiredEffects(over, 'turn');
     expect(saves(over)).toEqual([]);
   });
+
+  it('logs Armour Cruncher as the source of the -1 to save rolls (both spend and roll)', () => {
+    // Spending a rage dice with equal fury levels emits only the -1 save note: it must name Armour Cruncher.
+    const even = field();
+    even.players[1].furyLevel = even.players[0].furyLevel;
+    const spent = engine.apply(even, cruncher());
+    const spendNote = spent.events.find(
+      (e) => e.t === 'note' && e.text.includes('-1 to save rolls'),
+    );
+    expect(spendNote?.t).toBe('note');
+    if (spendNote?.t === 'note') {
+      expect(spendNote.text).toContain('Armour Cruncher');
+      expect(spendNote.text).toContain(even.units[DRYADS]!.name);
+    }
+
+    // Rolling a dice and succeeding also names Armour Cruncher on the -1 save note.
+    const save = profileOf(scenario, field().units[DRYADS]!).save;
+    const hit = applyUntil(
+      engine,
+      field(),
+      rolled(),
+      (x) => rolls(x.events, 'Armour Cruncher')[0]! >= save,
+    );
+    const rollNote = hit.events.find((e) => e.t === 'note' && e.text.includes('-1 to save rolls'));
+    expect(rollNote?.t).toBe('note');
+    if (rollNote?.t === 'note') {
+      expect(rollNote.text).toContain('Armour Cruncher');
+      expect(rollNote.text).toContain(hit.state.units[DRYADS]!.name);
+    }
+  });
 });
 
 describe('Star-venom (c71d-2217-fcf1-6110)', () => {

@@ -485,7 +485,7 @@ export function armourCruncher(ctx: Ctx, unit: UnitState, target: UnitState, spe
   });
   ctx.events.push({
     t: 'note',
-    text: `${target.name} has -1 to save rolls for the rest of the turn.`,
+    text: `${unit.name}: Armour Cruncher gives ${target.name} -1 to save rolls for the rest of the turn.`,
   });
 }
 

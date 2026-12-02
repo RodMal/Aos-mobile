@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { coveringFireAllocations } from './eligibility.js';
 import {
   createEngine,
   createScenario,
@@ -10,6 +11,7 @@ import {
   type GameState,
 } from './index.js';
 import { editable, keepOnly, passTo, placeUnit, startGame } from './test-helpers.js';
+import { eventLine } from '../ui/game/eventText.js';
 import { WYLDWOOD_OUTLINES, WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import {
   baseFootprint,
@@ -162,5 +164,80 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     placeUnit(scenario, passed, '1:1', kx, ky + 4.2);
     expect(inCombat(scenario, passed, passed.units[dryads.id]!)).toBe(true);
     expect(engine.unitOptions(passed, dryads.id)).toContainEqual({ t: 'fight' });
+  });
+
+  it('ignores enemy faction terrain when checking whether a charge roll is in range', () => {
+    const s = nearEngine();
+    const dryads = named(s, 'Dryads');
+    // Put the nearest real enemy 11.6" away while the Realmshaper Engine stays 1.5" away.
+    placeUnit(scenario, s, '1:1', 6, 22);
+    for (let k = 0; k < 3; k++) {
+      const enemyGap = unitDistance(scenario, dryads, s.units['1:1']!);
+      for (const m of s.units['1:1']!.models) m.x += enemyGap - 11.6;
+    }
+    expect(unitDistance(scenario, dryads, s.units[REALMSHAPER]!)).toBeCloseTo(1.5, 1);
+    expect(unitDistance(scenario, dryads, s.units['1:1']!)).toBeCloseTo(11.6, 1);
+
+    const charge = passTo(engine, s, 'charge');
+    expect(engine.unitOptions(charge, dryads.id)).toContainEqual({ t: 'charge' });
+
+    const logCtx = {
+      unitName: (id: string) => charge.units[id]?.name ?? id,
+      playerName: (p: 0 | 1) => (p === 0 ? 'Sylvaneth' : 'Seraphon'),
+      weaponName: (_a: string, w: string) => w,
+      objectiveName: (id: string) => id,
+    };
+
+    const seenFailed = new Set<number>();
+    let sawTwelveSuccess = false;
+    for (let rng = 1; rng <= 500 && (seenFailed.size < 6 || !sawTwelveSuccess); rng++) {
+      const res = engine.apply({ ...charge, rng }, { t: 'charge', unit: dryads.id });
+      const roll = res.events.find((e) => e.t === 'chargeRoll');
+      expect(roll?.t).toBe('chargeRoll');
+      if (roll?.t !== 'chargeRoll') continue;
+      const total = roll.dice[0] + roll.dice[1];
+      if (total >= 5 && total <= 10) {
+        seenFailed.add(total);
+        expect(roll.success).toBe(false);
+        expect(eventLine(roll, logCtx)?.text).toMatch(/failed$/);
+        expect(res.state.stack).toEqual([]);
+        expect(engine.decision(res.state)).toMatchObject({ kind: 'main', phase: 'charge' });
+      } else if (total === 12) {
+        sawTwelveSuccess = true;
+        expect(roll.success).toBe(true);
+        expect(engine.decision(res.state)).toMatchObject({
+          kind: 'place',
+          reason: 'charge',
+          unit: dryads.id,
+        });
+      }
+    }
+    expect([...seenFailed].sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10]);
+    expect(sawTwelveSuccess).toBe(true);
+  });
+
+  it('Covering Fire ignores enemy faction terrain when picking the closest enemy target', () => {
+    const s = editable(startGame(engine, 1));
+    const alarielle = named(s, 'Alarielle the Everqueen');
+    keepOnly(s, [alarielle.id, WYLDWOOD, REALMSHAPER, '1:1']);
+    placeUnit(scenario, s, WYLDWOOD, 4, 4);
+    placeUnit(scenario, s, alarielle.id, 24, 22);
+    // Realmshaper Engine is closer (4") than the real enemy unit (9", within 18" Spear of Kurnoth).
+    placeUnit(scenario, s, REALMSHAPER, 32, 22);
+    const terrainGap = unitDistance(scenario, alarielle, s.units[REALMSHAPER]!);
+    for (const m of s.units[REALMSHAPER]!.models) m.x -= terrainGap - 4;
+    placeUnit(scenario, s, '1:1', 12, 22);
+    const enemyGap = unitDistance(scenario, alarielle, s.units['1:1']!);
+    for (const m of s.units['1:1']!.models) m.x += enemyGap - 9;
+    expect(unitDistance(scenario, alarielle, s.units[REALMSHAPER]!)).toBeLessThan(
+      unitDistance(scenario, alarielle, s.units['1:1']!),
+    );
+
+    s.active = 1;
+    s.phase = 'shooting';
+    s.players[0].cp = 4;
+    const allocs = coveringFireAllocations(scenario, s, s.units[alarielle.id]!);
+    expect(allocs.length).toBeGreaterThan(0);
+    expect(allocs.every((a) => a.target === '1:1')).toBe(true);
   });
 });

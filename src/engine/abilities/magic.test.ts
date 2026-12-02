@@ -1516,6 +1516,40 @@ describe('Warscroll Spells (Wizard-Specific)', () => {
     expect(res.state.overgrown?.[0]).toHaveLength(tokensBefore + 1);
   });
 
+  it('Metamorphosis logs the halved D3 values for its 2D3 roll and applies their sum', () => {
+    const s = baseArena([ALARIELLE, SAURUS_GUARD]);
+    placeUnit(scenario, s, ALARIELLE, 20, 22);
+    placeUnit(scenario, s, SAURUS_GUARD, 28, 22);
+    s.players[1].rageDice = 0;
+
+    let checked = 0;
+    const seen = new Set<number>();
+    for (let rng = 1; rng <= 200 && (checked < 20 || seen.size < 3); rng++) {
+      const res = engine.apply(
+        { ...s, rng },
+        { t: 'ability', unit: ALARIELLE, abilityId: METAMORPHOSIS, target: SAURUS_GUARD },
+      );
+      if (!res.events.some((e) => e.t === 'cast' && e.success)) continue;
+      const roll = res.events.find((e) => e.t === 'roll' && e.label === 'Metamorphosis damage');
+      expect(roll?.t).toBe('roll');
+      if (roll?.t !== 'roll') continue;
+      expect(roll.dice).toHaveLength(2);
+      for (const d of roll.dice) {
+        expect(d).toBeGreaterThanOrEqual(1);
+        expect(d).toBeLessThanOrEqual(3);
+        seen.add(d);
+      }
+      const dmg = res.events.find((e) => e.t === 'damage' && e.source === 'Metamorphosis');
+      expect(dmg?.t).toBe('damage');
+      if (dmg?.t === 'damage') {
+        expect(dmg.amount).toBe(roll.dice[0]! + roll.dice[1]!);
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThanOrEqual(20);
+    expect([...seen].sort((a, b) => a - b)).toEqual([1, 2, 3]);
+  });
+
   it('Metamorphosis: its main hit offers Fight Through the Pain, and the overgrowth follows the outcome (owner, 2026-11-18)', () => {
     const s = baseArena([ALARIELLE, SAURUS_GUARD]);
     placeUnit(scenario, s, ALARIELLE, 20, 22);

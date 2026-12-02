@@ -152,6 +152,13 @@ describe('session', () => {
     expect(toRecord(newSession(engine, 5, 1)).deploy).toBeUndefined();
   });
 
+  it('starts deploy games with a Deployment heading instead of round 1 / Hero phase', () => {
+    const dep = newSession(engine, 5, 0, { deploy: true });
+    expect(dep.startEvents).toEqual([{ t: 'deploymentStart' }]);
+    const quick = newSession(engine, 5, 0);
+    expect(quick.startEvents.map((e) => e.t)).toEqual(['roundStart', 'turnStart', 'phaseStart']);
+  });
+
   it('versions records: new saves carry the current rules version, old ones read as legacy', () => {
     const s = toMovement();
     expect(parseRecord(JSON.stringify(toRecord(s)))!.rules).toBe(RULES_VERSION);
