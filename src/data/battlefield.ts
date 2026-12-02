@@ -1,5 +1,19 @@
-import mapJson from '../../data/maps/into-the-fire.json';
-import terrainJson from '../../data/terrain/into-the-fire.json';
+import avalancheOfAshMap from '../../data/maps/avalanche-of-ash.json';
+import bloodstainedCoastsMap from '../../data/maps/bloodstained-coasts.json';
+import cavernsOfSlaughterMap from '../../data/maps/caverns-of-slaughter.json';
+import curseOfTheGnawMap from '../../data/maps/curse-of-the-gnaw.json';
+import escapeFromTheCoastMap from '../../data/maps/escape-from-the-coast.json';
+import hiddenUnderAshCloudsMap from '../../data/maps/hidden-under-ash-clouds.json';
+import intoTheFireMap from '../../data/maps/into-the-fire.json';
+import powerOfTheRealmsMap from '../../data/maps/power-of-the-realms.json';
+import seizeTheEmbersMap from '../../data/maps/seize-the-embers.json';
+import treacherousGroundMap from '../../data/maps/treacherous-ground.json';
+import warpedRuinsMap from '../../data/maps/warped-ruins.json';
+import whatsYoursIsOursMap from '../../data/maps/whats-yours-is-ours.json';
+import bloodstainedCoastsTerrain from '../../data/terrain/bloodstained-coasts.json';
+import escapeFromTheCoastTerrain from '../../data/terrain/escape-from-the-coast.json';
+import intoTheFireTerrain from '../../data/terrain/into-the-fire.json';
+import whatsYoursIsOursTerrain from '../../data/terrain/whats-yours-is-ours.json';
 import { shapeToPolygon, type Polygon, type ReadonlyPoint } from '../geom/polygon.js';
 import { BattleMapSchema, objectiveRadius, territoriesFor, type Side } from './map-schema.js';
 
@@ -49,6 +63,33 @@ export interface Battlefield {
    * use `LOW_TERRAIN_KINDS`.
    */
   lowTerrainKinds?: readonly TerrainKind[];
+}
+
+/** All 12 GHB 2026-27 battleplan ids, in book order. */
+export const BATTLEPLAN_IDS = [
+  'into-the-fire',
+  'bloodstained-coasts',
+  'avalanche-of-ash',
+  'caverns-of-slaughter',
+  'whats-yours-is-ours',
+  'hidden-under-ash-clouds',
+  'warped-ruins',
+  'curse-of-the-gnaw',
+  'seize-the-embers',
+  'treacherous-ground',
+  'escape-from-the-coast',
+  'power-of-the-realms',
+] as const;
+
+export type BattleplanId = (typeof BATTLEPLAN_IDS)[number];
+
+export const DEFAULT_BATTLEPLAN_ID: BattleplanId = 'into-the-fire';
+
+export interface BattleplanInfo {
+  id: BattleplanId;
+  name: string;
+  /** True only when both an authored terrain layout and rules implementation exist. */
+  implemented: boolean;
 }
 
 /**
@@ -107,6 +148,57 @@ interface TerrainJson {
   rot: number;
 }
 
+export interface TerrainFile {
+  battleplan: string;
+  note?: string;
+  features: TerrainJson[];
+}
+
+const MAPS_BY_ID: Record<BattleplanId, { name: string }> = {
+  'into-the-fire': intoTheFireMap,
+  'bloodstained-coasts': bloodstainedCoastsMap,
+  'avalanche-of-ash': avalancheOfAshMap,
+  'caverns-of-slaughter': cavernsOfSlaughterMap,
+  'whats-yours-is-ours': whatsYoursIsOursMap,
+  'hidden-under-ash-clouds': hiddenUnderAshCloudsMap,
+  'warped-ruins': warpedRuinsMap,
+  'curse-of-the-gnaw': curseOfTheGnawMap,
+  'seize-the-embers': seizeTheEmbersMap,
+  'treacherous-ground': treacherousGroundMap,
+  'escape-from-the-coast': escapeFromTheCoastMap,
+  'power-of-the-realms': powerOfTheRealmsMap,
+};
+
+const TERRAIN_BY_ID: Partial<Record<BattleplanId, TerrainFile>> = {
+  'into-the-fire': intoTheFireTerrain,
+  'bloodstained-coasts': bloodstainedCoastsTerrain,
+  'whats-yours-is-ours': whatsYoursIsOursTerrain,
+  'escape-from-the-coast': escapeFromTheCoastTerrain,
+};
+
+/** Battleplans whose rules are implemented (kept in lockstep with `src/rules/battleplans`). */
+const RULES_IMPLEMENTED = new Set<BattleplanId>([
+  'into-the-fire',
+  'bloodstained-coasts',
+  'whats-yours-is-ours',
+  'escape-from-the-coast',
+]);
+
+export function isBattleplanId(id: string): id is BattleplanId {
+  return Object.prototype.hasOwnProperty.call(MAPS_BY_ID, id);
+}
+
+export function hasTerrain(id: string): boolean {
+  return isBattleplanId(id) && TERRAIN_BY_ID[id] !== undefined;
+}
+
+/** Every GHB 2026-27 battleplan with its name and whether it is playable (terrain + rules). */
+export const BATTLEPLANS: readonly BattleplanInfo[] = BATTLEPLAN_IDS.map((id) => ({
+  id,
+  name: MAPS_BY_ID[id].name,
+  implemented: TERRAIN_BY_ID[id] !== undefined && RULES_IMPLEMENTED.has(id),
+}));
+
 function rotatedRect(f: TerrainJson): Polygon {
   const t = (f.rot * Math.PI) / 180;
   const c = Math.cos(t);
@@ -120,11 +212,37 @@ function rotatedRect(f: TerrainJson): Polygon {
   return corners.map(([lx, ly]) => [f.x + lx * c - ly * s, f.y + lx * s + ly * c] as const);
 }
 
-function build(): Battlefield {
-  const map = BattleMapSchema.parse(mapJson);
+function buildTerrain(file: TerrainFile | undefined): TerrainFeature[] {
+  if (!file) return [];
+  return file.features.map((f) => {
+    const kind = f.kind as TerrainKind;
+    return {
+      id: f.id,
+      name: f.name,
+      kind,
+      polygon: rotatedRect(f),
+      centre: [f.x, f.y] as const,
+      traits: TRAITS[kind],
+    };
+  });
+}
+
+/**
+ * Builds a `Battlefield` for any of the 12 GHB 2026-27 battleplan ids from its ported map
+ * plus an optional terrain layout (`data/terrain/<id>.json`). Pass `terrainId: null` to build
+ * without terrain, or a specific id to pick a different terrain file.
+ */
+export function battlefieldFor(id: string, terrainId?: string | null): Battlefield {
+  if (!isBattleplanId(id)) {
+    throw new Error(`Unknown battleplan id: "${id}"`);
+  }
+  const map = BattleMapSchema.parse(MAPS_BY_ID[id]);
   const side = (s: Side): Polygon[] => territoriesFor(map, s).map((shape) => shapeToPolygon(shape));
+  const terrainKey = terrainId === undefined ? id : terrainId;
+  const terrainFile =
+    terrainKey !== null && isBattleplanId(terrainKey) ? TERRAIN_BY_ID[terrainKey] : undefined;
   return {
-    id: 'into-the-fire',
+    id,
     name: map.name,
     width: map.board.width,
     height: map.board.height,
@@ -138,19 +256,9 @@ function build(): Battlefield {
       y: o.y,
       radius: objectiveRadius(o),
     })),
-    terrain: (terrainJson.features as TerrainJson[]).map((f) => {
-      const kind = f.kind as TerrainKind;
-      return {
-        id: f.id,
-        name: f.name,
-        kind,
-        polygon: rotatedRect(f),
-        centre: [f.x, f.y] as const,
-        traits: TRAITS[kind],
-      };
-    }),
+    terrain: buildTerrain(terrainFile),
   };
 }
 
 /** GHB 2026-27 battleplan "Into the Fire" with an authored terrain layout. */
-export const INTO_THE_FIRE: Battlefield = build();
+export const INTO_THE_FIRE: Battlefield = battlefieldFor('into-the-fire');

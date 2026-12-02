@@ -19,6 +19,7 @@
  * Tunables live in `config.priors` (samples, maxCandidates, fightCandidates, chargeCandidates, nodes, switchMargin, cpValue) and
  * `config.weights`. Pure: no clock, no `Math.random`.
  */
+import { battleplanRules } from '../rules/battleplans/index.js';
 import {
   IllegalActionError,
   aliveCount,
@@ -594,6 +595,15 @@ export function championAction(
 }
 
 function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
+  const decision = engine.decision(state);
+  if (decision) {
+    const bpAction = battleplanRules(engine.scenario.battlefield.id).npcAction?.(
+      engine,
+      state,
+      decision,
+    );
+    if (bpAction) return bpAction;
+  }
   const baseline = chooseAction(engine, state);
   if (config.features.deployment) {
     const d = engine.decision(state);

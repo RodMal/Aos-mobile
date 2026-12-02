@@ -12,6 +12,11 @@ import {
   runPackHooks,
   usePackAbility,
 } from './extensions.js';
+import {
+  answerBattleplanChoice,
+  battleplanRules,
+  defaultBattleplanChoice,
+} from '../rules/battleplans/index.js';
 import { attackerOf, isFactionTerrainUnit, profileOf, unitById } from './query.js';
 import { autoSweepPicks } from './sweep.js';
 import { RngCursor, rngFromSeed } from './rng.js';
@@ -174,6 +179,11 @@ export function createEngine(scenario: Scenario): Engine {
           }
         } else if (action.t === 'ability' && usePackAbility(ctx, d.player, action)) {
           // A private pack's own ability, resolved by the pack.
+        } else if (
+          action.t === 'ability' &&
+          battleplanRules(scenario.battlefield.id).useAbility?.(ctx, action)
+        ) {
+          // A battleplan twist ability, resolved by the battleplan.
         } else if (action.t === 'move') {
           declareMove(ctx, action.unit, action.kind, action.atTheDouble);
         } else if (action.t === 'ability' && action.abilityId === WYLDWOOD_SETUP_ID) {
@@ -324,6 +334,11 @@ export function createEngine(scenario: Scenario): Engine {
         if (action.t === 'fight') declareFight(ctx, d.player, action.unit);
         else if (action.t === 'ability' && usePackAbility(ctx, d.player, action)) {
           // A private pack's own ability, resolved by the pack.
+        } else if (
+          action.t === 'ability' &&
+          battleplanRules(scenario.battlefield.id).useAbility?.(ctx, action)
+        ) {
+          // A battleplan twist ability, resolved by the battleplan.
         } else if (action.t === 'ability' && SERAPHON_ACTIVATED_IDS.includes(action.abilityId)) {
           useSeraphonAbility(ctx, action);
         } else if (action.t === 'ability' && SYLVANETH_ACTIVATED_IDS.includes(action.abilityId)) {
@@ -432,6 +447,9 @@ export function createEngine(scenario: Scenario): Engine {
       case 'packChoice':
         answerPackChoice(ctx, action);
         break;
+      case 'battleplanChoice':
+        answerBattleplanChoice(ctx, action);
+        break;
       case 'creepingDread':
         if (action.t === 'pass') s.stack.pop();
         else if (action.t === 'choose') chooseCreepingDread(ctx, action.value);
@@ -535,6 +553,10 @@ export function createEngine(scenario: Scenario): Engine {
       case 'packChoice': {
         const top = state.stack[state.stack.length - 1];
         return top?.t === 'packChoice' ? defaultPackChoice(top) : { t: 'pass' };
+      }
+      case 'battleplanChoice': {
+        const top = state.stack[state.stack.length - 1];
+        return top?.t === 'battleplanChoice' ? defaultBattleplanChoice(top) : { t: 'pass' };
       }
       case 'reaction': {
         // A Glamourweave re-roll goes to the attack with the most potential damage, as the NPC's.

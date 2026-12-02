@@ -1,6 +1,6 @@
 import { DIST_EPS, hasKeyword, opponent, unitFootprints } from '../../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitId } from '../../../engine/types.js';
-import { footprintToPoint } from '../objectives.js';
+import { activeObjectives, footprintToPoint } from '../objectives.js';
 import {
   type ActiveTacticTier,
   controlsTerrain,
@@ -32,7 +32,7 @@ export function evaluateFlankingFirestorm(
     if (eligible.length < 2) return false;
 
     const targetContesting: UnitId[][] = [];
-    for (const objSpec of scenario.battlefield.objectives) {
+    for (const objSpec of activeObjectives(scenario, state)) {
       const ctrl = state.objectives.find((o) => o.id === objSpec.id)?.controller;
       if (ctrl !== player) continue;
       const units = eligible

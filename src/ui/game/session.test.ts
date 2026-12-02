@@ -293,6 +293,20 @@ describe('url options', () => {
     });
   });
 
+  it('accepts only implemented battleplans', () => {
+    expect(parseUrlOptions('?battleplan=avalanche-of-ash').battleplan).toBeUndefined();
+    expect(parseUrlOptions('?battleplan=nonsense').battleplan).toBeUndefined();
+    expect(parseUrlOptions('?battleplan=escape-from-the-coast').battleplan).toBe(
+      'escape-from-the-coast',
+    );
+  });
+
+  it('ignores a saved game on an unimplemented battleplan without throwing', () => {
+    const s = newSession(engine, 5, 0);
+    const json = JSON.stringify({ ...toRecord(s), battleplan: 'avalanche-of-ash' });
+    expect(parseRecord(json)).toBeNull();
+  });
+
   it('resumes only a matching saved game', () => {
     const record = {
       v: 1 as const,

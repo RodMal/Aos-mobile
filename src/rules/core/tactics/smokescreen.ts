@@ -1,3 +1,4 @@
+import { activeObjectives } from '../objectives.js';
 import { opponent } from '../../../engine/query.js';
 import type { GameState, PlayerId, Scenario } from '../../../engine/types.js';
 import {
@@ -18,7 +19,7 @@ export function evaluateSmokescreen(
   if (tier === 'affray') {
     // Keep the Enemy Close: control an objective that is contested by at least 1 enemy unit.
     const enemyUnits = eligibleArmyUnits(scenario, state, opp);
-    return scenario.battlefield.objectives.some((obj) => {
+    return activeObjectives(scenario, state).some((obj) => {
       const ctrl = state.objectives.find((o) => o.id === obj.id)?.controller;
       if (ctrl !== player) return false;
       return enemyUnits.some((e) => unitContestsObjective(scenario, e, obj));
@@ -34,7 +35,7 @@ export function evaluateSmokescreen(
   }
 
   // Domination — Execute the Plan: control each objective within enemy territory.
-  const enemyObjs = scenario.battlefield.objectives.filter((obj) =>
+  const enemyObjs = activeObjectives(scenario, state).filter((obj) =>
     objectiveInEnemyTerritory(scenario, player, obj),
   );
   if (enemyObjs.length === 0) return false;

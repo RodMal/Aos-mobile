@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "ghb-2026-27-power-of-the-realms",
+  "name": "Power of the Realms",
+  "placeholder": false,
+  "source": {
+    "book": "GHB 2026-27",
+    "battleplan": "Power of the Realms",
+    "url": "https://wahapedia.ru/aos4/the-rules/general-s-handbook-2026-27/"
+  },
+  "board": {
+    "width": 60,
+    "height": 44
+  },
+  "territories": [
+    {
+      "side": "A",
+      "shape": {
+        "type": "rect",
+        "x": 0,
+        "y": 22,
+        "w": 60,
+        "h": 22
+      }
+    },
+    {
+      "side": "B",
+      "shape": {
+        "type": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 60,
+        "h": 22
+      }
+    }
+  ],
+  "objectives": [
+    {
+      "id": "golden-lions-1",
+      "x": 30,
+      "y": 11,
+      "kind": "golden-lions",
+      "radius": 3.79
+    },
+    {
+      "id": "scions-of-the-comet",
+      "x": 15,
+      "y": 22,
+      "kind": "scions-of-the-comet",
+      "radius": 3.79
+    },
+    {
+      "id": "sun-seekers",
+      "x": 30,
+      "y": 22,
+      "kind": "sun-seekers",
+      "radius": 3.79
+    },
+    {
+      "id": "heldenhain",
+      "x": 45,
+      "y": 22,
+      "kind": "heldenhain",
+      "radius": 3.79
+    },
+    {
+      "id": "golden-lions-2",
+      "x": 30,
+      "y": 33,
+      "kind": "golden-lions",
+      "radius": 3.79
+    }
+  ],
+  "deploymentRules": {
+    "attackerSide": "B",
+    "firstToDeploy": "attacker",
+    "alternation": "regiment",
+    "minDistanceFromEnemyTerritory": 9,
+    "whollyWithin": true,
+    "remainingDeployAtOnce": true,
+    "reserves": {
+      "allowed": true,
+      "notes": "Only through DEPLOY abilities that allow it; the battleplan sets no limit. Units still in reserve at the start of battle round 4 are destroyed (Core Rules 24.1)."
+    },
+    "special": [
+      "GHB 2026-27: the roll-off winner chooses attacker or defender; the defender sets up the objectives and terrain, then the attacker picks a territory and begins deployment.",
+      "Core Rules 10.0: players alternate DEPLOY abilities; Deploy Regiment sets up a whole regiment without alternating.",
+      "Faction terrain is set up before units, starting with the player who deploys first."
+    ]
+  },
+  "notes": "GHB 2026-27 battleplan 12 (Table 2), transcribed from the Wahapedia map image, which has no dimension annotations. Territory edges follow the map's quarter grid (x = 15/30/45, y = 11/22/33), so they are exact. Objective centres were measured from the image (about 0.15\" accuracy) and rounded to the nearest 0.5\"; all of them sit on quarter-grid points. Objective radius 3.79\" = the 3\" control zone around a 40mm marker. The map labels the red territory (side B) as the attacker's and the blue one (side A) as the defender's; attackerSide follows those labels, although the GHB text lets the attacker pick either territory. The terrain locations on the map are an optional suggested layout, so they are not included."
+}

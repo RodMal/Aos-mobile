@@ -47,7 +47,7 @@ import {
 
 /** The width at which styles.css puts the sheet beside the board. */
 const WIDE_LAYOUT = '(min-width: 820px)';
-const TABLE = { w: scenario.battlefield.width, h: scenario.battlefield.height };
+const tableSize = () => ({ w: scenario.battlefield.width, h: scenario.battlefield.height });
 /** Finger slop for picking, in screen pixels. */
 const SLOP_PX = 22;
 /** Zoom used when the camera flies to a unit. */
@@ -74,7 +74,10 @@ function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
     .map((u) => ({ key: u.id, footprints: unitFootprints(scenario, u) }));
   const hit = hitTest(units, at, slop)[0];
   if (hit) return { kind: 'unit', id: hit.key };
-  const p = snapPoint(TABLE, scenario.battlefield.objectives, at, slop * 1.5);
+  const activeObjs = state.removedObjectives?.length
+    ? scenario.battlefield.objectives.filter((o) => !state.removedObjectives!.includes(o.id))
+    : scenario.battlefield.objectives;
+  const p = snapPoint(tableSize(), activeObjs, at, slop * 1.5);
   return { kind: 'point', x: p.x, y: p.y };
 }
 
@@ -95,6 +98,12 @@ export function Board() {
   const userMoved = useRef(false);
   const pendingDrag = useRef({ kind: 'ghost' as 'ghost' | 'model', dx: 0, dy: 0, raf: 0 });
 
+  const battlefieldId = scenario.battlefield.id;
+  const table = useMemo(
+    () => ({ w: scenario.battlefield.width, h: scenario.battlefield.height }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [battlefieldId],
+  );
   const refs = useMemo<GestureRefs>(() => {
     const apply = () => {
       frame.current = 0;
@@ -111,18 +120,18 @@ export function Board() {
     return {
       view: viewRef,
       viewport: vpRef,
-      table: TABLE,
+      table,
       handlers: handlersRef,
       schedule: () => {
         if (!frame.current) frame.current = requestAnimationFrame(apply);
       },
     };
-  }, []);
+  }, [table]);
 
   const setView = (v: View, animate = false) => {
     cancelAnimationFrame(anim.current);
     const vp = vpRef.current;
-    const target = vp ? clampView(v, vp, TABLE) : v;
+    const target = vp ? clampView(v, vp, table) : v;
     const from = viewRef.current;
     if (!animate || !from || useGame.getState().fast) {
       viewRef.current = target;
@@ -301,17 +310,17 @@ export function Board() {
       vpRef.current = vp;
       const v = viewRef.current;
       if (!v || !userMoved.current || v.rot !== rot) {
-        viewRef.current = fitView(vp, TABLE, rot);
+        viewRef.current = fitView(vp, table, rot);
       } else if (prevVp && (Math.abs(prevVp.w - vp.w) > 1 || Math.abs(prevVp.h - vp.h) > 1)) {
         const focus = screenToTable(v, visibleCentre(prevVp));
-        const ratio = fitScale(vp, TABLE, rot) / Math.max(1e-6, fitScale(prevVp, TABLE, rot));
-        const scale = clampScale(v.scale * ratio, vp, TABLE, rot);
-        viewRef.current = clampView(centreOn(v, focus, vp, scale), vp, TABLE);
+        const ratio = fitScale(vp, table, rot) / Math.max(1e-6, fitScale(prevVp, table, rot));
+        const scale = clampScale(v.scale * ratio, vp, table, rot);
+        viewRef.current = clampView(centreOn(v, focus, vp, scale), vp, table);
       } else {
         viewRef.current = clampView(
-          { ...v, scale: clampScale(v.scale, vp, TABLE, rot) },
+          { ...v, scale: clampScale(v.scale, vp, table, rot) },
           vp,
-          TABLE,
+          table,
         );
       }
       refs.schedule();
@@ -326,7 +335,7 @@ export function Board() {
       ro.disconnect();
       unsub();
     };
-  }, [rot, refs]);
+  }, [rot, refs, table]);
 
   // Camera requests from the rest of the UI.
   const camera = useUi((s) => s.camera);
@@ -336,10 +345,10 @@ export function Board() {
     if (!camera || !v || !vp) return;
     if (camera.kind === 'fit') {
       userMoved.current = false;
-      setView(fitView(vp, TABLE, rot), true);
+      setView(fitView(vp, table, rot), true);
     } else if (camera.kind === 'zoom') {
       userMoved.current = true;
-      setView(zoomAbout(v, camera.factor, visibleCentre(vp), vp, TABLE), true);
+      setView(zoomAbout(v, camera.factor, visibleCentre(vp), vp, table), true);
     } else if (camera.kind === 'frame') {
       const units = useGame.getState().session.state.units;
       const points = camera.units.flatMap((id) => {
@@ -349,7 +358,7 @@ export function Board() {
       if (points.length === 0) return;
       userMoved.current = true;
       const framed = frameView(v, points, vp, FOCUS_SCALE);
-      const scale = clampScale(framed.scale, vp, TABLE, rot);
+      const scale = clampScale(framed.scale, vp, table, rot);
       // Clamping can only zoom in (to the minimum scale); re-centre on the same middle point.
       setView(scale === framed.scale ? framed : frameView(v, points, vp, scale, 0), true);
     } else {
@@ -359,13 +368,13 @@ export function Board() {
       if (camera.onlyIfHidden && isVisible(v, c, vp)) return;
       userMoved.current = true;
       const scale = camera.zoom
-        ? clampScale(Math.max(v.scale, FOCUS_SCALE), vp, TABLE, rot)
+        ? clampScale(Math.max(v.scale, FOCUS_SCALE), vp, table, rot)
         : v.scale;
       setView(centreOn(v, c, vp, scale), true);
     }
     // setView only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera, rot]);
+  }, [camera, rot, table]);
 
   return (
     <svg
@@ -378,7 +387,7 @@ export function Board() {
     >
       <Defs />
       <g ref={gRef}>
-        <TableLayer human={human} />
+        <TableLayer human={human} battlefieldId={battlefieldId} />
         <ObjectivesLayer />
         <OvergrowthReachLayer />
         <OvergrowthLayer />

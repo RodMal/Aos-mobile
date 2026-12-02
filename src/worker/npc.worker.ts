@@ -9,6 +9,7 @@ import '../packs/discover.js';
 import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
 import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';
+import type { BattleplanId } from '../data/battlefield.js';
 import type { ArmyList } from '../data/lists.js';
 import { packOrFallback } from '../engine/extensions.js';
 import type { Action, GameState } from '../engine/index.js';
@@ -21,6 +22,8 @@ export interface NpcRequest {
   npc: 'champion' | 'baseline';
   /** The game's two lists, player 0 first (L3). */
   lists: [ArmyList, ArmyList];
+  /** The game's battleplan id; defaults to Into the Fire. */
+  battleplan?: BattleplanId;
   /** Test-only (`?e2e&think=ms`): the worker stays busy this long before answering. */
   stallMs?: number;
 }
@@ -36,9 +39,9 @@ const scope = self as unknown as {
 const turn = createTurnBudget();
 
 scope.onmessage = (event) => {
-  const { id, state, npc, stallMs, lists } = event.data;
+  const { id, state, npc, stallMs, lists, battleplan } = event.data;
   try {
-    const engine = playLists(lists);
+    const engine = playLists(lists, battleplan);
     if (stallMs) for (const end = Date.now() + stallMs; Date.now() < end;);
     const { action, nodes } =
       npc === 'baseline'

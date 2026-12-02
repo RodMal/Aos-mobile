@@ -22,13 +22,12 @@ import { rotate, unrotate, type Rot } from './view.js';
 import { declutter, estimateTextWidth } from './declutter.js';
 import { Shape } from './Shape.js';
 
-const { battlefield } = scenario;
-
 function points(poly: readonly (readonly [number, number])[]): string {
   return poly.map((p) => `${p[0]},${p[1]}`).join(' ');
 }
 
 export function Defs() {
+  const { battlefield } = scenario;
   return (
     <defs>
       <clipPath id="table-clip">
@@ -63,7 +62,15 @@ export function Defs() {
 }
 
 /** Table, grid, territories and terrain: never changes during a game. */
-export const TableLayer = memo(function TableLayer({ human }: { human: 0 | 1 }) {
+export const TableLayer = memo(function TableLayer({
+  human,
+  battlefieldId,
+}: {
+  human: 0 | 1;
+  battlefieldId: string;
+}) {
+  void battlefieldId;
+  const { battlefield } = scenario;
   const grid: number[] = [];
   for (let x = 6; x < battlefield.width; x += 6) grid.push(x);
   const gridY: number[] = [];
@@ -108,20 +115,24 @@ export const TableLayer = memo(function TableLayer({ human }: { human: 0 | 1 }) 
 });
 
 export function ObjectivesLayer() {
-  const objectives = useGameState().objectives;
+  const { battlefield } = scenario;
+  const state = useGameState();
+  const { objectives, removedObjectives } = state;
   const human = useHuman();
   return (
     <g className="layer-objectives">
-      {battlefield.objectives.map((o) => {
-        const controller = objectives.find((s) => s.id === o.id)?.controller ?? null;
-        const cls = controller === null ? 'neutral' : controller === human ? 'friendly' : 'enemy';
-        return (
-          <g key={o.id} className={`objective ${cls}`} data-objective={o.id}>
-            <circle cx={o.x} cy={o.y} r={o.radius} className="objective-range" />
-            <circle cx={o.x} cy={o.y} r={0.787} className="objective-marker" />
-          </g>
-        );
-      })}
+      {battlefield.objectives
+        .filter((o) => !removedObjectives?.includes(o.id))
+        .map((o) => {
+          const controller = objectives.find((s) => s.id === o.id)?.controller ?? null;
+          const cls = controller === null ? 'neutral' : controller === human ? 'friendly' : 'enemy';
+          return (
+            <g key={o.id} className={`objective ${cls}`} data-objective={o.id}>
+              <circle cx={o.x} cy={o.y} r={o.radius} className="objective-range" />
+              <circle cx={o.x} cy={o.y} r={0.787} className="objective-marker" />
+            </g>
+          );
+        })}
     </g>
   );
 }
@@ -180,6 +191,7 @@ export function OvergrowthLayer({ onUnits = false }: { onUnits?: boolean }) {
 
 /** Outlines the battlefield terrain a prompt points out (The Burgeoning's candidates). */
 export function FlaggedTerrainLayer() {
+  const { battlefield } = scenario;
   const ids = useUi((s) => s.flaggedTerrain);
   if (ids.length === 0) return null;
   return (
@@ -205,6 +217,7 @@ export function FlaggedTerrainLayer() {
  * player with a single opacity, so overlapping reaches do not darken.
  */
 export function OvergrowthReachLayer() {
+  const { battlefield } = scenario;
   const state = useGameState();
   const human = useHuman();
   const show = useUi((s) => s.showOvergrowth);

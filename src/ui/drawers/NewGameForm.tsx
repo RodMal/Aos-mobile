@@ -3,6 +3,7 @@
  * optional seed), shared by the menu and the start screen. An illegal list can't be started.
  */
 import { useMemo, useState } from 'react';
+import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
 import { checkList } from '../../rules/army/legality.js';
@@ -52,8 +53,13 @@ function ListSelect({
 export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   const newGame = useGame((s) => s.newGame);
   const played = useGame((s) => s.session.lists);
+  const playedPlan = useGame((s) => s.session.battleplan);
   const saved = useSavedLists((s) => s.lists);
   const lists = useMemo(() => pickableLists(saved), [saved]);
+  const implementedPlans = useMemo(() => BATTLEPLANS.filter((p) => p.implemented), []);
+  const [battleplan, setBattleplan] = useState<BattleplanId>(() =>
+    implementedPlans.some((p) => p.id === playedPlan) ? playedPlan : DEFAULT_BATTLEPLAN_ID,
+  );
   const [side, setSide] = useState<PlayerId>(initialSide);
   const [deploy, setDeploy] = useState<boolean>(true);
   const [seed, setSeed] = useState('');
@@ -82,6 +88,7 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
     newGame(n, side, {
       deploy: effectiveDeploy,
       lists: side === 0 ? [mine, theirs] : [theirs, mine],
+      battleplan,
     });
     ui.moveCamera({ kind: 'fit' });
   };
@@ -89,6 +96,22 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   return (
     <section className="menu-section">
       <h3>New game</h3>
+      <label className="field">
+        <span className="muted small">Battleplan</span>
+        <select
+          className="select"
+          aria-label="Battleplan"
+          data-testid="pick-battleplan"
+          value={battleplan}
+          onChange={(e) => setBattleplan(e.target.value as BattleplanId)}
+        >
+          {implementedPlans.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <ListSelect
         label="Your army"
         testId="pick-mine"

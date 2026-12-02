@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "ghb-2026-27-escape-from-the-coast",
+  "name": "Escape from the Coast",
+  "placeholder": false,
+  "source": {
+    "book": "GHB 2026-27",
+    "battleplan": "Escape from the Coast",
+    "url": "https://wahapedia.ru/aos4/the-rules/general-s-handbook-2026-27/"
+  },
+  "board": {
+    "width": 60,
+    "height": 44
+  },
+  "territories": [
+    {
+      "side": "A",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [0, 22],
+          [30, 22],
+          [30, 33],
+          [60, 33],
+          [60, 44],
+          [0, 44]
+        ]
+      }
+    },
+    {
+      "side": "B",
+      "shape": {
+        "type": "polygon",
+        "points": [
+          [0, 0],
+          [60, 0],
+          [60, 11],
+          [30, 11],
+          [30, 22],
+          [0, 22]
+        ]
+      }
+    }
+  ],
+  "objectives": [
+    {
+      "id": "golden-lions-1",
+      "x": 7.5,
+      "y": 11,
+      "kind": "golden-lions",
+      "radius": 3.79
+    },
+    {
+      "id": "sun-seekers-1",
+      "x": 45,
+      "y": 11,
+      "kind": "sun-seekers",
+      "radius": 3.79
+    },
+    {
+      "id": "scions-of-the-comet",
+      "x": 22.5,
+      "y": 22,
+      "kind": "scions-of-the-comet",
+      "radius": 3.79
+    },
+    {
+      "id": "heldenhain",
+      "x": 45,
+      "y": 22,
+      "kind": "heldenhain",
+      "radius": 3.79
+    },
+    {
+      "id": "golden-lions-2",
+      "x": 7.5,
+      "y": 33,
+      "kind": "golden-lions",
+      "radius": 3.79
+    },
+    {
+      "id": "sun-seekers-2",
+      "x": 45,
+      "y": 33,
+      "kind": "sun-seekers",
+      "radius": 3.79
+    }
+  ],
+  "deploymentRules": {
+    "attackerSide": "B",
+    "firstToDeploy": "attacker",
+    "alternation": "regiment",
+    "minDistanceFromEnemyTerritory": 9,
+    "whollyWithin": true,
+    "remainingDeployAtOnce": true,
+    "reserves": {
+      "allowed": true,
+      "notes": "Only through DEPLOY abilities that allow it; the battleplan sets no limit. Units still in reserve at the start of battle round 4 are destroyed (Core Rules 24.1)."
+    },
+    "special": [
+      "GHB 2026-27: the roll-off winner chooses attacker or defender; the defender sets up the objectives and terrain, then the attacker picks a territory and begins deployment.",
+      "Core Rules 10.0: players alternate DEPLOY abilities; Deploy Regiment sets up a whole regiment without alternating.",
+      "Faction terrain is set up before units, starting with the player who deploys first."
+    ]
+  },
+  "notes": "GHB 2026-27 battleplan 11 (Table 2), transcribed from the Wahapedia map image, which has no dimension annotations. Territory edges follow the map's quarter grid (x = 15/30/45, y = 11/22/33), so they are exact; they match the community cheat sheet by TheProducer, Barker and Oldtown Throwdown, via RodMal/aos-guru commit 4ba2dc6 (data/curated/battleplans/ghb-2026-27/escape-from-the-coast.json). Stated objective centres (M5-T13), taken from the dimension labels printed on that cheat sheet (aos-guru escape-from-the-coast.json:74-78,88-92, labelSeen; TRANSCRIPTION.md:19-24): golden-lions-1 (7.5, 11) and golden-lions-2 (7.5, 33), from the printed \"7.5x11\" labels; measuring had rounded both to x = 8. The other objective centres were measured from the Wahapedia image (about 0.15\" accuracy) and rounded to the nearest 0.5\": sun-seekers-1 (45, 11), scions-of-the-comet (22.5, 22), heldenhain (45, 22) and sun-seekers-2 (45, 33); each agrees with its printed cheat-sheet label. Both sources use the 60x44 board scale, confirmed by owner from the printed GHB (2026-10-27). Objective radius 3.79\" = the 3\" control zone around a 40mm marker. The map labels the red territory (side B) as the attacker's and the blue one (side A) as the defender's; attackerSide follows those labels, although the GHB text lets the attacker pick either territory. The terrain locations on the map are an optional suggested layout, so they are not included."
+}

@@ -202,4 +202,12 @@ describe('Skinks go to forward objectives (M5t)', () => {
     placeUnit(scenario, s, DRYADS, SOUTH.x, SOUTH.y);
     expect(forwardObjective(scenario, s, hunters)!.id).not.toBe(SOUTH.id);
   });
+
+  it('never picks a removed objective', () => {
+    const s = arena({ [HUNTERS]: [20, 36], [DRYADS]: [55, 4] });
+    const hunters = s.units[HUNTERS]!;
+    expect(forwardObjective(scenario, s, hunters)!.id).toBe(SOUTH.id);
+    s.removedObjectives = [SOUTH.id];
+    expect(forwardObjective(scenario, s, hunters)?.id).not.toBe(SOUTH.id);
+  });
 });

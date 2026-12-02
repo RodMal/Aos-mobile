@@ -71,6 +71,25 @@ export interface PackChoiceFrame {
   data?: { [key: string]: PackJson };
 }
 
+/**
+ * A question a battleplan twist asks one player (`pushBattleplanChoice` in `src/rules/battleplans`):
+ * pick `min` to `max` of `options`. The battleplan's `onChoice` hook gets the answer.
+ */
+export interface BattleplanChoiceFrame {
+  t: 'battleplanChoice';
+  battleplanId: string;
+  player: PlayerId;
+  key: string;
+  title: string;
+  prompt: string;
+  options: PackChoiceOption[];
+  min: number;
+  max: number;
+  /** What `defaultAction` (and an engine-driven game) answers: these ids, else a pass or the first `min`. */
+  defaults?: string[];
+  data?: { [key: string]: PackJson };
+}
+
 // ─── Static data ────────────────────────────────────────────────────────────────
 
 /** Everything about a game that never changes while it is played. */
@@ -412,6 +431,13 @@ export type Frame =
   | { t: 'asterism'; player: PlayerId; stage: 'great' | 'further' }
   /** A private faction pack's question (`PackChoiceFrame`). */
   | PackChoiceFrame
+  /** A battleplan twist question (`BattleplanChoiceFrame`). */
+  | BattleplanChoiceFrame
+  /**
+   * Marker pushed under a round-start battleplan twist choice so `startTurn` runs once the
+   * choice settles. Never the top frame when a decision is asked for.
+   */
+  | { t: 'roundBegin' }
   /** Scry the Stars: `successes` dice were 3+; the player picks the units that get Ward (5+) (R12). */
   | {
       t: 'scry';
@@ -632,6 +658,15 @@ export interface GameState {
    * already declared a command (the extra CP applies to the first command only).
    */
   creepingDread?: { player: PlayerId; targets: UnitId[]; spent: UnitId[] } | null;
+  /** Bloodstained Coasts: emberstone slivers carried by each unit (cleared on unit death). */
+  emberstoneSlivers?: Record<UnitId, number>;
+  /**
+   * What's Yours Is Ours: coveted pair override chosen via All the Rage for the given battle round.
+   * Overrides the default odd=golden-lions / even=sun-seekers pairing for that round only.
+   */
+  covetedPairOverride?: { round: number; kind: 'golden-lions' | 'sun-seekers' } | null;
+  /** Objective IDs removed from the battlefield for the rest of the game (e.g. Escape from the Coast). */
+  removedObjectives?: string[];
 }
 
 // ─── Decisions ──────────────────────────────────────────────────────────────────
@@ -799,6 +834,21 @@ export type Decision =
       min: number;
       max: number;
       units?: boolean;
+    }
+  /**
+   * A battleplan twist question: answer `choose` with `min` to `max` distinct option ids
+   * joined by commas, or `pass` when `min` is 0 (nothing picked).
+   */
+  | {
+      kind: 'battleplanChoice';
+      player: PlayerId;
+      battleplanId: string;
+      key: string;
+      title: string;
+      prompt: string;
+      options: PackChoiceOption[];
+      min: number;
+      max: number;
     };
 
 export type DecisionKind = Decision['kind'];

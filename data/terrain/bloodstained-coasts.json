@@ -1,0 +1,14 @@
+{
+  "battleplan": "bloodstained-coasts",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 2 (Bloodstained Coasts). Positions match the card icons; sizes follow the guide (large ruin/outcrop 7x4, small outcrop 3x3, large spire 5x5, small spire 3x3).",
+  "features": [
+    { "id": "ruin-n", "name": "Ruin", "kind": "ruin", "x": 30, "y": 6, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-nw", "name": "Outcrop", "kind": "outcrop", "x": 15, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-s", "name": "Ruin", "kind": "ruin", "x": 30, "y": 39, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-sw", "name": "Outcrop", "kind": "outcrop", "x": 15, "y": 33.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-c", "name": "Outcrop", "kind": "outcrop", "x": 37, "y": 22, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-w", "name": "Place of Power", "kind": "spire", "x": 6.5, "y": 22, "w": 5, "h": 5, "rot": 0 },
+    { "id": "spire-c", "name": "Place of Power", "kind": "spire", "x": 22.5, "y": 22.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "outcrop-e", "name": "Outcrop", "kind": "outcrop", "x": 54, "y": 22, "w": 3, "h": 3, "rot": 0 }
+  ]
+}

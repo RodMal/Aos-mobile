@@ -7,7 +7,7 @@ import { canUsePlaceOfPower } from './terrain.js';
 import { type Action, type PlayerId, type UnitId } from './types.js';
 import { currentFightTier, eligibleFighters } from './eligibility.js';
 import { advanceEndlessGrowth } from '../rules/factions/sylvaneth.js';
-import { advancePhase, finishTurn } from './turns.js';
+import { advancePhase, finishTurn, startTurn } from './turns.js';
 import { vengeanceCandidates } from '../rules/factions/kroak.js';
 import { advanceVengeance } from './vengeance.js';
 import { startOfCombatOptions, unitOptions } from './decisions.js';
@@ -97,6 +97,11 @@ export function settle(ctx: Ctx): void {
       if ((s.pendingMortal?.length ?? 0) > 0) break;
       if (advanceEndlessGrowth(ctx, top)) break; // waiting for the player's choice
       s.stack.pop();
+      continue;
+    }
+    if (top.t === 'roundBegin') {
+      s.stack.pop();
+      startTurn(ctx);
       continue;
     }
     if (top.t === 'turnEnd') {

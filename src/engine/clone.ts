@@ -78,5 +78,8 @@ export function cloneState(state: GameState): GameState {
       : {}),
     ...(state.pendingMortal ? { pendingMortal: [...state.pendingMortal] } : {}),
     ...(state.alarielleSeason ? { alarielleSeason: { ...state.alarielleSeason } } : {}),
+    ...(state.emberstoneSlivers ? { emberstoneSlivers: { ...state.emberstoneSlivers } } : {}),
+    ...(state.covetedPairOverride ? { covetedPairOverride: { ...state.covetedPairOverride } } : {}),
+    ...(state.removedObjectives ? { removedObjectives: [...state.removedObjectives] } : {}),
   };
 }

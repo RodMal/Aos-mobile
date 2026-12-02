@@ -6,8 +6,9 @@ import {
   type GameEvent,
   type PlayerId,
 } from '../../engine/index.js';
+import type { BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
-import { DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
+import { DEFAULT_BATTLEPLAN_ID, DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
 import { eventLine, toastLine, type LogLine } from './eventText.js';
 import {
   applyToSession,
@@ -52,7 +53,7 @@ interface GameStore {
   newGame(
     seed: number,
     humanPlayer: PlayerId,
-    options?: { deploy?: boolean; lists?: [ArmyList, ArmyList] },
+    options?: { deploy?: boolean; lists?: [ArmyList, ArmyList]; battleplan?: BattleplanId },
   ): void;
   /** False while the start screen shows; the game (and the computer) wait for it. */
   started: boolean;
@@ -105,7 +106,12 @@ export interface Start {
  * a bare URL shows the start screen, with Continue if the saved game replays.
  */
 export function initialSession(opts: UrlOptions): Start {
-  const direct = opts.seed !== null || opts.side !== null || opts.fresh || opts.deploy === true;
+  const direct =
+    opts.seed !== null ||
+    opts.side !== null ||
+    opts.fresh ||
+    opts.deploy === true ||
+    opts.battleplan !== undefined;
   const record = loadSaved();
   const resumable = !!record && (!direct || shouldResume(record, opts));
   const packIssue = resumable ? packProblem(record) : null;
@@ -123,7 +129,10 @@ export function initialSession(opts: UrlOptions): Start {
   if (resumable) {
     try {
       return {
-        session: replay(playLists(record.lists ?? DEFAULT_LISTS), record),
+        session: replay(
+          playLists(record.lists ?? DEFAULT_LISTS, record.battleplan ?? DEFAULT_BATTLEPLAN_ID),
+          record,
+        ),
         started: direct,
         canContinue: true,
       };
@@ -140,7 +149,7 @@ export function initialSession(opts: UrlOptions): Start {
 
 function placeholder(opts: UrlOptions): Session {
   return newSession(
-    playLists(DEFAULT_LISTS),
+    playLists(DEFAULT_LISTS, opts.battleplan ?? DEFAULT_BATTLEPLAN_ID),
     opts.seed ?? randomSeed(),
     opts.side ?? 0,
     opts.deploy ? { deploy: true } : undefined,
@@ -209,9 +218,9 @@ export function createGameStore(initial: Start, fast: boolean) {
       set({ session: next, toast: { id: ++toastId, text: 'Undone', tone: 'info' } });
     },
     newGame(seed, humanPlayer, options) {
-      const { lists, ...setup } = options ?? {};
+      const { lists, battleplan, ...setup } = options ?? {};
       const session = newSession(
-        playLists(lists ?? DEFAULT_LISTS),
+        playLists(lists ?? DEFAULT_LISTS, battleplan ?? DEFAULT_BATTLEPLAN_ID),
         seed,
         humanPlayer,
         options ? setup : undefined,

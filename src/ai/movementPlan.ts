@@ -30,6 +30,7 @@
  * Tunables are priors (`move*`) in `NpcConfig.priors`. Pure: no clock, no `Math.random`, never
  * reads `state.rng`.
  */
+import { activeObjectives, isObjectiveRemoved } from '../rules/core/objectives.js';
 import {
   aliveCount,
   controlScores,
@@ -341,7 +342,7 @@ function controlAt(ctx: Ctx, m: Side, at: Point): Map<string, number> {
   if (p.control <= 0) return out;
   const n = aliveCount(m.unit);
   let best: { id: string; d: number; radius: number } | null = null;
-  for (const o of ctx.engine.scenario.battlefield.objectives) {
+  for (const o of activeObjectives(ctx.engine.scenario, ctx.state)) {
     const d = dist(at, o);
     if (!best || d < best.d) best = { id: o.id, d, radius: o.radius };
   }
@@ -363,7 +364,7 @@ function controlNow(ctx: Ctx, unit: UnitState): Map<string, number> {
   if (p.control <= 0) return out;
   unit.models.forEach((model, i) => {
     if (!model.alive) return;
-    const o = contestedObjective(ctx.engine.scenario, unit, i);
+    const o = contestedObjective(ctx.engine.scenario, unit, i, ctx.state);
     if (o) out.set(o.id, (out.get(o.id) ?? 0) + p.control);
   });
   if (ctx.underdog) for (const k of out.keys()) out.set(k, out.get(k)! + 3);
@@ -442,7 +443,7 @@ function candidates(
   // move already sets up a charge.
   const monster = (profileOf(engine.scenario, unit).keywords ?? []).includes('MONSTER');
   if (!charges && (pr.monsterObjectives || !monster)) {
-    for (const o of engine.scenario.battlefield.objectives) {
+    for (const o of activeObjectives(engine.scenario, state)) {
       if ((ctx.enemyControl.get(o.id) ?? 0) > 0) continue;
       const d = dist(m.c, o);
       if (d < 0.5) continue;
@@ -554,6 +555,7 @@ function objectiveTerm(ctx: Ctx, own: Map<string, number>, enemy: Map<string, nu
   let mine = 0;
   let theirs = 0;
   for (const o of ctx.state.objectives) {
+    if (isObjectiveRemoved(ctx.state, o.id)) continue;
     const a = own.get(o.id) ?? 0;
     const b = enemy.get(o.id) ?? 0;
     const controller = a > b ? ctx.player : b > a ? opponent(ctx.player) : o.controller;

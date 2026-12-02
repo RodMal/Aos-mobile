@@ -21,4 +21,12 @@ declare global {
   }
 }
 
-window.__aosTest = { engine, chooseAction, unitDistance, isFactionTerrainUnit, game: useGame };
+window.__aosTest = {
+  get engine() {
+    return engine;
+  },
+  chooseAction,
+  unitDistance,
+  isFactionTerrainUnit,
+  game: useGame,
+};

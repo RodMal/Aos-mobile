@@ -6,7 +6,13 @@ import { LORES, UNIVERSAL } from '../../data/catalog.js';
 import type { Ability } from '../../data/schema/index.js';
 import { profileOf, type PlayerId, type UnitState } from '../../engine/index.js';
 import { engine, scenario } from '../../game.js';
-export { currentLists, DEFAULT_LISTS, playLists } from '../../game.js';
+export {
+  currentBattleplan,
+  currentLists,
+  DEFAULT_BATTLEPLAN_ID,
+  DEFAULT_LISTS,
+  playLists,
+} from '../../game.js';
 import { objectiveLabel, type LogContext } from './eventText.js';
 
 export { engine, scenario };

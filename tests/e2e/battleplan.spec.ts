@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test';
+
+const KEY = 'aos-mobile:game';
+
+test('picking Bloodstained Coasts in the new-game form starts on its battlefield and persists', async ({
+  page,
+}) => {
+  await page.goto('./?fast=1');
+  await expect(page.getByTestId('start-screen')).toBeVisible();
+
+  const picker = page.getByTestId('pick-battleplan');
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveValue('into-the-fire');
+  await expect(picker.locator('option')).toHaveText([
+    'Into the Fire',
+    'Bloodstained Coasts',
+    "What's Yours Is Ours",
+    'Escape from the Coast',
+  ]);
+
+  await picker.selectOption('bloodstained-coasts');
+  await page.getByTestId('pick-mine').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+  await page.getByTestId('pick-theirs').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+  await page.getByRole('radio', { name: 'Quick start' }).click();
+  await page.getByTestId('start-new-game').click();
+
+  await expect(page.getByTestId('board')).toBeVisible();
+  // Bloodstained Coasts has 6 objectives (unlike Into the Fire's 5) and 8 terrain features.
+  await expect(page.locator('[data-objective]')).toHaveCount(6);
+  await expect(page.locator('[data-objective="sun-seekers-2"]')).toBeVisible();
+  await expect(page.locator('[data-terrain]')).toHaveCount(8);
+
+  const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
+  expect(rec.battleplan).toBe('bloodstained-coasts');
+
+  // Reloading keeps Bloodstained Coasts selected in the new-game form.
+  await page.goto('./?fast=1');
+  await expect(page.getByTestId('start-screen')).toBeVisible();
+  await expect(page.getByTestId('pick-battleplan')).toHaveValue('bloodstained-coasts');
+});

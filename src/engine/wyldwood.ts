@@ -16,7 +16,7 @@ import {
   footprintInsidePolygon,
   footprintsOverlap,
 } from '../geom/index.js';
-import { footprintToPoint } from '../rules/core/objectives.js';
+import { activeObjectives, footprintToPoint } from '../rules/core/objectives.js';
 import { TRUNK_INSET } from '../data/wyldwood.js';
 import { boardPolygon } from './movement.js';
 import { isAwakenedWyldwood } from './overgrowth.js';
@@ -137,6 +137,8 @@ interface Obstacles {
   wyldwoods: Obstacle[];
   /** Other faction terrain (either army): a terrain feature, more than 1". */
   factionTerrain: Obstacle[];
+  /** Objectives still on the battlefield: more than 3" from the marker edge. */
+  objectives: Scenario['battlefield']['objectives'];
   /** Friendly units: the piece may not overlap them. */
   friends: Obstacle[];
 }
@@ -147,6 +149,7 @@ function obstaclesFor(scenario: Scenario, state: GameState, unit: UnitState): Ob
     enemies: [],
     wyldwoods: [],
     factionTerrain: [],
+    objectives: activeObjectives(scenario, state),
     friends: [],
   };
   for (const id of state.unitOrder) {
@@ -190,7 +193,7 @@ function setUpViolations(
     });
     if (firstOnly) return out;
   }
-  const obj = scenario.battlefield.objectives.find(
+  const obj = obstacles.objectives.find(
     (o) =>
       footprintToPoint(fp, o.x, o.y) - OBJECTIVE_MARKER_RADIUS <= WYLDWOOD_GAP_OBJECTIVE - DIST_EPS,
   );
@@ -231,7 +234,8 @@ export function suggestWyldwoodSetUp(
   state: GameState,
   unit: UnitState,
 ): Placement | null {
-  const { width, height, objectives, terrain } = scenario.battlefield;
+  const { width, height, terrain } = scenario.battlefield;
+  const objectives = activeObjectives(scenario, state);
   // Model and feature centres, for a quick rejection (a heuristic: it may skip a few legal
   // spots next to a crescent's hollow, which only matters for the suggestion).
   const centres: { x: number; y: number; r: number }[] = [];
@@ -250,7 +254,10 @@ export function suggestWyldwoodSetUp(
   const spots: { x: number; y: number; key: number }[] = [];
   for (let x = 2; x <= width - 2; x += 2) {
     for (let y = 2; y <= height - 2; y += 2) {
-      const key = Math.min(...objectives.map((o) => Math.hypot(o.x - x, o.y - y)));
+      const key =
+        objectives.length > 0
+          ? Math.min(...objectives.map((o) => Math.hypot(o.x - x, o.y - y)))
+          : Infinity;
       // The piece's centre cannot be that close to an objective or to a model's or feature's
       // centre: skip those without the full check.
       if (key <= WYLDWOOD_GAP_OBJECTIVE + OBJECTIVE_MARKER_RADIUS) continue;

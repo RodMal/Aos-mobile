@@ -38,6 +38,7 @@ import {
   recordDamageAllocatedForTactics,
   recordUnitDestroyedForTactics,
 } from '../rules/core/battleTactics.js';
+import { battleplanRules } from '../rules/battleplans/index.js';
 
 export type StepCtx = Ctx;
 
@@ -85,6 +86,7 @@ export function allocateDamage(
   const destroyed = !onBattlefield();
   if (destroyed) {
     recordUnitDestroyedForTactics(ctx.scenario, ctx.s, unit);
+    battleplanRules(ctx.scenario.battlefield.id).onUnitDestroyed?.(ctx, unit);
   }
   if (slain > 0 && !destroyed) noteSlain(ctx, unit);
   ctx.events.push({ t: 'damage', unit: unit.id, amount, slain, destroyed, source });
@@ -219,6 +221,7 @@ export function healUnit(ctx: Ctx, unit: UnitState, amount: number, source: stri
 export function destroyUnit(ctx: Ctx, unit: UnitState, source: string): void {
   if (unit.status !== 'battlefield' && !(unit.status === 'reserve' && unit.inAmbush)) return;
   recordUnitDestroyedForTactics(ctx.scenario, ctx.s, unit);
+  battleplanRules(ctx.scenario.battlefield.id).onUnitDestroyed?.(ctx, unit);
   let slain = 0;
   for (const m of unit.models) {
     if (m.alive) {

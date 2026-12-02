@@ -1,0 +1,14 @@
+{
+  "battleplan": "whats-yours-is-ours",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 5 (What's Yours Is Ours). Positions match the card icons; sizes follow the guide (large ruin/outcrop 7x4, small outcrop 3x3, large spire 5x5, small spire 3x3).",
+  "features": [
+    { "id": "ruin-n", "name": "Ruin", "kind": "ruin", "x": 37.5, "y": 5.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-nw", "name": "Outcrop", "kind": "outcrop", "x": 15, "y": 11.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-w", "name": "Outcrop", "kind": "outcrop", "x": 6.5, "y": 22.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-c", "name": "Place of Power", "kind": "spire", "x": 22.5, "y": 22.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "outcrop-c", "name": "Outcrop", "kind": "outcrop", "x": 37.5, "y": 22.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "spire-e", "name": "Place of Power", "kind": "spire", "x": 52.5, "y": 23, "w": 5, "h": 5, "rot": 0 },
+    { "id": "outcrop-sw", "name": "Outcrop", "kind": "outcrop", "x": 15, "y": 33.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-s", "name": "Ruin", "kind": "ruin", "x": 37.5, "y": 39, "w": 7, "h": 4, "rot": 0 }
+  ]
+}
