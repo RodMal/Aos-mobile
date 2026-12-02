@@ -2,7 +2,7 @@
  * Contract implemented by every GHB 2026-27 battleplan. The engine invokes these hooks by
  * looking up `scenario.battlefield.id` in the registry (`index.ts`), never special-casing ids.
  */
-import type { BattleplanId, ObjectiveSpec } from '../../data/battlefield.js';
+import type { BattleplanId, ObjectiveSpec, TerrainFeature } from '../../data/battlefield.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type {
   Action,
@@ -27,6 +27,8 @@ export interface BattleplanRules {
   name: string;
   /** Terrain layout id (`data/terrain/<terrainId>.json`) used by this battleplan. */
   terrainId: BattleplanId;
+  /** Initializes battleplan-specific state at the start of the battle (before deployment / round 1). */
+  initState?(scenario: Scenario, state: GameState): void;
   /** VP the player whose turn is ending scores, given objective control at that moment. */
   endOfTurnScore(state: GameState, player: PlayerId, scenario?: Scenario): ScoreLine[];
   /** Attack modifiers for battleplan twists (e.g. Secure the Gateway, Emberstone). */
@@ -61,6 +63,8 @@ export interface BattleplanRules {
   onChoice?(ctx: Ctx, frame: BattleplanChoiceFrame, ids: string[]): void;
   /** Called when a unit is destroyed (e.g. to clear per-unit battleplan tokens). */
   onUnitDestroyed?(ctx: Ctx, unit: UnitState): void;
+  /** Called when either player uses the core Activate Place of Power ability. */
+  onPlaceOfPower?(ctx: Ctx, unit: UnitState, terrain: TerrainFeature): void;
   /** Optional NPC policy for this battleplan's twist decisions and abilities; null falls back to baseline. */
   npcAction?(engine: Engine, state: GameState, decision: Decision): Action | null;
 }

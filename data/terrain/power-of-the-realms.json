@@ -1,0 +1,14 @@
+{
+  "battleplan": "power-of-the-realms",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 12 (Power of the Realms). Positions match the card icons; sizes follow the guide (large ruin 7x4, small outcrop 3x3, large spire 5x5).",
+  "features": [
+    { "id": "outcrop-n", "name": "Outcrop", "kind": "outcrop", "x": 22.5, "y": 5.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "ruin-nw", "name": "Ruin", "kind": "ruin", "x": 15, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-ne", "name": "Ruin", "kind": "ruin", "x": 45, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-w", "name": "Place of Power", "kind": "spire", "x": 4.5, "y": 22, "w": 5, "h": 5, "rot": 0 },
+    { "id": "spire-e", "name": "Place of Power", "kind": "spire", "x": 55.5, "y": 22, "w": 5, "h": 5, "rot": 0 },
+    { "id": "ruin-sw", "name": "Ruin", "kind": "ruin", "x": 15, "y": 33, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-se", "name": "Ruin", "kind": "ruin", "x": 45, "y": 33, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-s", "name": "Outcrop", "kind": "outcrop", "x": 37.5, "y": 39, "w": 3, "h": 3, "rot": 0 }
+  ]
+}

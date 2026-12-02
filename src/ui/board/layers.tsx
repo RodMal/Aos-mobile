@@ -124,10 +124,19 @@ export function ObjectivesLayer() {
       {battlefield.objectives
         .filter((o) => !removedObjectives?.includes(o.id))
         .map((o) => {
-          const controller = objectives.find((s) => s.id === o.id)?.controller ?? null;
+          const objState = objectives.find((s) => s.id === o.id);
+          const controller = objState?.controller ?? null;
           const cls = controller === null ? 'neutral' : controller === human ? 'friendly' : 'enemy';
+          const unstable = objState?.stable === false;
+          const primary = objState?.primary === true;
           return (
-            <g key={o.id} className={`objective ${cls}`} data-objective={o.id}>
+            <g
+              key={o.id}
+              className={`objective ${cls}${unstable ? ' unstable' : ''}${primary ? ' primary' : ''}`}
+              data-objective={o.id}
+              data-stable={objState?.stable !== undefined ? String(objState.stable) : undefined}
+              data-primary={objState?.primary !== undefined ? String(objState.primary) : undefined}
+            >
               <circle cx={o.x} cy={o.y} r={o.radius} className="objective-range" />
               <circle cx={o.x} cy={o.y} r={0.787} className="objective-marker" />
             </g>

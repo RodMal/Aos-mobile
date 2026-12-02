@@ -189,9 +189,12 @@ export function planObjectives(
 ): ObjectiveSpec[] {
   const own = friendlyTerritories(scenario, player);
   const theirs = enemyTerritories(scenario, player);
-  const active = activeObjectives(scenario, state);
+  const active = activeObjectives(scenario, state).filter(
+    (o) => state.objectives.find((x) => x.id === o.id)?.stable !== false,
+  );
   const centre = centralObjective(scenario);
   const activeCentre = centre && active.some((o) => o.id === centre.id) ? centre : null;
+  const primary = active.find((o) => state.objectives.find((x) => x.id === o.id)?.primary === true);
   const home = active.filter((o) => inside(o, own));
   const mid = armyCentre(scenario, state, player);
   const flanks = active
@@ -202,6 +205,7 @@ export function planObjectives(
         (a.id < b.id ? -1 : 1),
     );
   const out = [...home];
+  if (primary && !out.includes(primary)) out.push(primary);
   if (activeCentre && !out.includes(activeCentre)) out.push(activeCentre);
   if (flanks[0] && !out.includes(flanks[0])) out.push(flanks[0]);
   return out;
@@ -415,14 +419,16 @@ export function forwardObjective(
     foes(scenario, state, unit.owner).map((e) => contested(scenario, state, e)?.id),
   );
   const c = unitCentre(unit);
-  const pool = activeObjectives(scenario, state).filter(
-    (o) =>
-      !inside(o, own) && state.objectives.find((x) => x.id === o.id)?.controller !== unit.owner,
-  );
+  const pool = activeObjectives(scenario, state).filter((o) => {
+    const os = state.objectives.find((x) => x.id === o.id);
+    return os?.stable !== false && !inside(o, own) && os?.controller !== unit.owner;
+  });
   return (
     pool.sort(
       (a, b) =>
         Number(enemyOn.has(a.id)) - Number(enemyOn.has(b.id)) ||
+        Number(state.objectives.find((x) => x.id === b.id)?.primary === true) -
+          Number(state.objectives.find((x) => x.id === a.id)?.primary === true) ||
         Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y) ||
         (a.id < b.id ? -1 : 1),
     )[0] ?? null
@@ -519,6 +525,7 @@ export function parked(scenario: Scenario, state: GameState, unit: UnitState): b
   const on = contested(scenario, state, unit);
   return (
     !!on &&
+    state.objectives.find((x) => x.id === on.id)?.stable !== false &&
     mainHolder(scenario, state, unit, on) &&
     !objectiveSecure(scenario, state, unit.owner, on)
   );

@@ -46,6 +46,7 @@ import {
 import { diceMean } from '../data/profile.js';
 import { getAbility, wardRollModifier } from '../engine/abilities/effects.js';
 import { npcDeployPlacement } from '../engine/deployment.js';
+import { terrainController } from '../engine/terrain.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
 import {
@@ -503,9 +504,11 @@ export function nearestEnemy(
 
 export function contesting(engine: Engine, unit: UnitState, state?: GameState): boolean {
   if (unit.isManifestation) return false;
-  return aliveIndices(unit).some(
-    (i) => contestedObjective(engine.scenario, unit, i, state) !== null,
-  );
+  return aliveIndices(unit).some((i) => {
+    const o = contestedObjective(engine.scenario, unit, i, state);
+    if (!o) return false;
+    return state?.objectives.find((x) => x.id === o.id)?.stable !== false;
+  });
 }
 
 /**
@@ -533,13 +536,30 @@ export function destination(
   const c = unitCentre(unit);
   const scores = controlScores(engine.scenario, state);
   const wanted = activeObjectives(engine.scenario, state).filter((o) => {
-    const controller = state.objectives.find((x) => x.id === o.id)!.controller;
+    const objState = state.objectives.find((x) => x.id === o.id)!;
+    if (objState.stable === false) return false;
+    const controller = objState.controller;
     const [a, b] = scores.get(o.id)!;
     const mine = unit.owner === 0 ? a : b;
     return controller !== unit.owner || mine === 0;
   });
-  const goal = maxBy(wanted, (o) => -Math.hypot(o.x - c.x, o.y - c.y));
-  if (!goal) return null;
+  const goal = maxBy(wanted, (o) => {
+    const primaryBonus = state.objectives.find((x) => x.id === o.id)?.primary ? 8 : 0;
+    return primaryBonus - Math.hypot(o.x - c.x, o.y - c.y);
+  });
+  if (!goal) {
+    if (activeObjectives(engine.scenario, state).length === 0) {
+      const wantTerrain = engine.scenario.battlefield.terrain.filter(
+        (t) => terrainController(engine.scenario, state, t) !== unit.owner,
+      );
+      const tGoal = maxBy(wantTerrain, (t) => -Math.hypot(t.centre[0] - c.x, t.centre[1] - c.y));
+      if (tGoal) {
+        const d = Math.hypot(tGoal.centre[0] - c.x, tGoal.centre[1] - c.y) - 1.5;
+        return d >= 0.5 ? { x: tGoal.centre[0], y: tGoal.centre[1], distance: d } : null;
+      }
+    }
+    return null;
+  }
   const distance = Math.hypot(goal.x - c.x, goal.y - c.y) - goal.radius / 2;
   return distance >= 0.5 ? { x: goal.x, y: goal.y, distance } : null;
 }

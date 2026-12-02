@@ -294,16 +294,17 @@ describe('url options', () => {
   });
 
   it('accepts only implemented battleplans', () => {
-    expect(parseUrlOptions('?battleplan=avalanche-of-ash').battleplan).toBeUndefined();
+    expect(parseUrlOptions('?battleplan=caverns-of-slaughter').battleplan).toBeUndefined();
     expect(parseUrlOptions('?battleplan=nonsense').battleplan).toBeUndefined();
     expect(parseUrlOptions('?battleplan=escape-from-the-coast').battleplan).toBe(
       'escape-from-the-coast',
     );
+    expect(parseUrlOptions('?battleplan=avalanche-of-ash').battleplan).toBe('avalanche-of-ash');
   });
 
   it('ignores a saved game on an unimplemented battleplan without throwing', () => {
     const s = newSession(engine, 5, 0);
-    const json = JSON.stringify({ ...toRecord(s), battleplan: 'avalanche-of-ash' });
+    const json = JSON.stringify({ ...toRecord(s), battleplan: 'caverns-of-slaughter' });
     expect(parseRecord(json)).toBeNull();
   });
 
