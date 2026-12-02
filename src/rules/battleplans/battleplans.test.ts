@@ -298,10 +298,11 @@ describe('GHB 2026-27 ported battleplan maps (BP1)', () => {
 });
 
 describe('battleplan registry and metadata (BP1)', () => {
-  it('lists all 12 plans with implemented matching having both terrain and rules', () => {
+  it('lists all 12 plans as implemented, each having both terrain and rules', () => {
     expect(BATTLEPLANS).toHaveLength(12);
     for (const plan of BATTLEPLANS) {
-      expect(plan.implemented).toBe(hasTerrain(plan.id) && hasBattleplanRules(plan.id));
+      expect(plan.implemented).toBe(true);
+      expect(hasTerrain(plan.id) && hasBattleplanRules(plan.id)).toBe(true);
     }
     expect(BATTLEPLANS.find((p) => p.id === 'into-the-fire')?.implemented).toBe(true);
   });
@@ -310,9 +311,8 @@ describe('battleplan registry and metadata (BP1)', () => {
     expect(battlefieldForPlan('into-the-fire')).toEqual(INTO_THE_FIRE);
   });
 
-  it('throws for unknown or unimplemented battleplan ids instead of falling back', () => {
+  it('throws for unknown battleplan ids instead of falling back', () => {
     expect(() => battleplanRules('no-such-plan')).toThrow();
-    expect(() => battleplanRules('caverns-of-slaughter')).toThrow();
     expect(() => battlefieldFor('no-such-plan')).toThrow();
   });
 });

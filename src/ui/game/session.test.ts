@@ -301,17 +301,24 @@ describe('url options', () => {
   });
 
   it('accepts only implemented battleplans', () => {
-    expect(parseUrlOptions('?battleplan=caverns-of-slaughter').battleplan).toBeUndefined();
     expect(parseUrlOptions('?battleplan=nonsense').battleplan).toBeUndefined();
+    expect(parseUrlOptions('?battleplan=caverns-of-slaughter').battleplan).toBe(
+      'caverns-of-slaughter',
+    );
+    expect(parseUrlOptions('?battleplan=hidden-under-ash-clouds').battleplan).toBe(
+      'hidden-under-ash-clouds',
+    );
+    expect(parseUrlOptions('?battleplan=warped-ruins').battleplan).toBe('warped-ruins');
+    expect(parseUrlOptions('?battleplan=seize-the-embers').battleplan).toBe('seize-the-embers');
     expect(parseUrlOptions('?battleplan=escape-from-the-coast').battleplan).toBe(
       'escape-from-the-coast',
     );
     expect(parseUrlOptions('?battleplan=avalanche-of-ash').battleplan).toBe('avalanche-of-ash');
   });
 
-  it('ignores a saved game on an unimplemented battleplan without throwing', () => {
+  it('ignores a saved game on an unknown battleplan without throwing', () => {
     const s = newSession(engine, 5, 0);
-    const json = JSON.stringify({ ...toRecord(s), battleplan: 'caverns-of-slaughter' });
+    const json = JSON.stringify({ ...toRecord(s), battleplan: 'no-such-battleplan' });
     expect(parseRecord(json)).toBeNull();
   });
 

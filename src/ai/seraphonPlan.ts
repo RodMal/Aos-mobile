@@ -48,6 +48,11 @@ import { pointStrictlyInPolygon, type Polygon } from '../geom/polygon.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
 import { activeObjectives, contestedObjective } from '../rules/core/objectives.js';
 import {
+  ashCloudsBlocksEntry,
+  enemyChargeableOutsideNeutral,
+  objectiveReachableOutsideNeutral,
+} from '../rules/battleplans/hiddenUnderAshClouds.js';
+import {
   enemyTerritories,
   friendlyTerritories,
   unitWhollyWithinPolygons,
@@ -190,7 +195,11 @@ export function planObjectives(
   const own = friendlyTerritories(scenario, player);
   const theirs = enemyTerritories(scenario, player);
   const active = activeObjectives(scenario, state).filter(
-    (o) => state.objectives.find((x) => x.id === o.id)?.stable !== false,
+    (o) =>
+      state.objectives.find((x) => x.id === o.id)?.stable !== false &&
+      (!state.ashCloudsLowLying ||
+        scenario.battlefield.id !== 'hidden-under-ash-clouds' ||
+        objectiveReachableOutsideNeutral(scenario.battlefield, o)),
   );
   const centre = centralObjective(scenario);
   const activeCentre = centre && active.some((o) => o.id === centre.id) ? centre : null;
@@ -419,8 +428,10 @@ export function forwardObjective(
     foes(scenario, state, unit.owner).map((e) => contested(scenario, state, e)?.id),
   );
   const c = unitCentre(unit);
+  const ashBlocked = ashCloudsBlocksEntry(scenario, state, unit);
   const pool = activeObjectives(scenario, state).filter((o) => {
     const os = state.objectives.find((x) => x.id === o.id);
+    if (ashBlocked && !objectiveReachableOutsideNeutral(scenario.battlefield, o)) return false;
     return os?.stable !== false && !inside(o, own) && os?.controller !== unit.owner;
   });
   return (
@@ -541,6 +552,12 @@ export function seraphonChargeOk(
   unit: UnitState,
   enemy: UnitState,
 ): boolean | undefined {
+  if (
+    ashCloudsBlocksEntry(scenario, state, unit) &&
+    !enemyChargeableOutsideNeutral(scenario, enemy)
+  ) {
+    return false;
+  }
   const role = seraphonRole(scenario, state, unit);
   if (!role) return undefined;
   // An anvil holding an objective lets the enemy come to it.

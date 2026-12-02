@@ -81,5 +81,14 @@ export function cloneState(state: GameState): GameState {
     ...(state.emberstoneSlivers ? { emberstoneSlivers: { ...state.emberstoneSlivers } } : {}),
     ...(state.covetedPairOverride ? { covetedPairOverride: { ...state.covetedPairOverride } } : {}),
     ...(state.removedObjectives ? { removedObjectives: [...state.removedObjectives] } : {}),
+    ...(state.hiddenPassageTerrain
+      ? { hiddenPassageTerrain: [...state.hiddenPassageTerrain] }
+      : {}),
+    ...(state.flamingTerrain ? { flamingTerrain: [...state.flamingTerrain] } : {}),
+    ...(state.emberstoneNuggets ? { emberstoneNuggets: [...state.emberstoneNuggets] } : {}),
+    ...(state.backToBaseCampUsed ? { backToBaseCampUsed: [...state.backToBaseCampUsed] } : {}),
+    ...(state.searchTheRuinBlocked
+      ? { searchTheRuinBlocked: [...state.searchTheRuinBlocked] }
+      : {}),
   };
 }

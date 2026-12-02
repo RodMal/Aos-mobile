@@ -96,6 +96,11 @@ import { autoGrowthAnswer } from '../rules/factions/sylvaneth.js';
 import { activeObjectives } from '../rules/core/objectives.js';
 import { batteringRamOptions, has, lifebloomOptions } from '../engine/sylvanethActive.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
+import {
+  ashCloudsBlocksEntry,
+  enemyChargeableOutsideNeutral,
+  objectiveReachableOutsideNeutral,
+} from '../rules/battleplans/hiddenUnderAshClouds.js';
 import { npcCreepingDreadTargets, npcSeason } from '../rules/factions/seasons.js';
 
 /** CP the NPC keeps in hand before it spends on optional commands. */
@@ -527,8 +532,14 @@ export function destination(
   if (unit.id.endsWith(MALEVOLENT_MAELSTROM_WARSCROLL_ID))
     return maelstromGoal(engine, state, unit);
   const profile = profileOf(engine.scenario, unit);
+  const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
   const near = nearestEnemy(engine, state, unit);
-  if (near && (!isRanged(engine, unit) || unit.isManifestation) && near.gap <= profile.move + 12) {
+  if (
+    near &&
+    (!isRanged(engine, unit) || unit.isManifestation) &&
+    near.gap <= profile.move + 12 &&
+    (!ashBlocked || enemyChargeableOutsideNeutral(engine.scenario, near.enemy))
+  ) {
     const distance = near.gap - 3.5;
     return distance >= 0.5 ? { ...unitCentre(near.enemy), distance } : null;
   }
@@ -538,6 +549,9 @@ export function destination(
   const wanted = activeObjectives(engine.scenario, state).filter((o) => {
     const objState = state.objectives.find((x) => x.id === o.id)!;
     if (objState.stable === false) return false;
+    if (ashBlocked && !objectiveReachableOutsideNeutral(engine.scenario.battlefield, o)) {
+      return false;
+    }
     const controller = objState.controller;
     const [a, b] = scores.get(o.id)!;
     const mine = unit.owner === 0 ? a : b;
@@ -1003,7 +1017,18 @@ function mainAction(
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (isRanged(engine, unit) && !unit.isManifestation) continue;
-        const near = nearestEnemy(engine, state, unit);
+        const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
+        const near = ashBlocked
+          ? (() => {
+              let best: { enemy: UnitState; gap: number } | null = null;
+              for (const e of unitsOf(state, opponent(unit.owner))) {
+                if (!enemyChargeableOutsideNeutral(engine.scenario, e)) continue;
+                const gap = unitDistance(engine.scenario, unit, e);
+                if (!best || gap < best.gap) best = { enemy: e, gap };
+              }
+              return best;
+            })()
+          : nearestEnemy(engine, state, unit);
         if (!near || near.gap > CHARGE_GAP) continue;
         if (seraphonChargeOk(engine.scenario, state, unit, near.enemy) === false) continue;
         return { t: 'charge', unit: unit.id };
@@ -1074,7 +1099,13 @@ export function movementAction(engine: Engine, state: GameState, unit: UnitState
     options.some((o) => o.t === 'move' && o.kind === 'run')
   ) {
     const near = nearestEnemy(engine, state, unit);
-    if (!near || near.gap > move + CHARGE_GAP) return { t: 'move', unit: unit.id, kind: 'run' };
+    if (!near || near.gap > move + CHARGE_GAP) {
+      if (ashCloudsBlocksEntry(engine.scenario, state, unit)) {
+        const probe = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
+        if (!moveTowards(engine, probe, unit.id, goal, goal.distance)) return null;
+      }
+      return { t: 'move', unit: unit.id, kind: 'run' };
+    }
   }
   const declared = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
   return moveTowards(engine, declared, unit.id, goal, goal.distance)

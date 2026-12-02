@@ -8,6 +8,7 @@ import {
   type Footprint,
   type Polygon,
 } from '../geom/index.js';
+import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import { hasEffectiveKeyword } from './abilities/effects.js';
 import {
   aliveIndices,
@@ -65,6 +66,8 @@ export interface PlaceRules {
   engagedWith?: readonly UnitId[];
   /** Guardian Of The Glades: the charge must end within 1/2" of one of these enemy units. */
   chargeOnly?: readonly UnitId[];
+  /** Search the Ruin underdog 6" move: may start in combat and leave it, but cannot end in combat. */
+  allowLeaveCombat?: boolean;
 }
 
 /**
@@ -309,9 +312,15 @@ export function checkMovePlacement(
         endsInRange.push(m.i);
         continue;
       }
-      // A retreating or Power Through unit starts inside combat range, and a flying unit
-      // ignores it on the way, so only the end position matters for them.
-      if (rules.reason === 'retreat' || rules.reason === 'powerThrough' || fly) continue;
+      // A retreating, Power Through, or leave-combat move may start inside combat range, and a
+      // flying unit ignores it on the way, so only the end position matters for them.
+      if (
+        rules.reason === 'retreat' ||
+        rules.reason === 'powerThrough' ||
+        rules.allowLeaveCombat ||
+        fly
+      )
+        continue;
       const from = unit.models[m.i]!;
       const dist = Math.hypot(m.x - from.x, m.y - from.y);
       const steps = Math.floor(dist / PATH_STEP);
@@ -367,6 +376,17 @@ export function checkMovePlacement(
         models: blocked,
       });
     }
+  }
+
+  if (hasBattleplanRules(scenario.battlefield.id)) {
+    const bpViolations = battleplanRules(scenario.battlefield.id).placementViolations?.(
+      scenario,
+      state,
+      unit,
+      placement,
+      setUp,
+    );
+    if (bpViolations && bpViolations.length > 0) violations.push(...bpViolations);
   }
 
   return violations;

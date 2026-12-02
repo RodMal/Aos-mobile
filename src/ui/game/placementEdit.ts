@@ -265,6 +265,9 @@ export function setUpLimits(
     case 'chameleon':
       limits.push('Anywhere on the battlefield');
       break;
+    case 'tunnel':
+      limits.push('Wholly within 6" of another terrain feature with a hidden passage token');
+      break;
     default:
       limits.push('Wholly within your creeping overgrowth');
   }

@@ -78,15 +78,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - `RULES_VERSION` is bumped.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
-### BP3 Battleplans: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds
-
-- **Depends on**: BP1 (framework and picker; do not start before it has merged), and BP2 (same files)
-- **Tier**: agy
-- **Touches**: rules, data, ui/drawers
-- **Read**: `docs/research/ghb-2026-27-battleplans.md` (the spec for every plan: twist, scoring, layout, and the BSData-parser comparison), `src/rules/battleplans/index.ts`, `src/rules/battleplans/intoTheFire.test.ts`, `src/data/battlefield.ts`, `src/engine/scenario.ts`, `data/SOURCE.md`
-- **Notes**: Behaviour is hand-written and tested: one test per twist ability and one per scoring rule, no behaviour generated from text, no web fetches. Record each ruling marked "owner, 2026-12-01" in the spec in `docs/RULES-DECISIONS.md` as "Confirmed by the owner, 2026-12-01" when you implement it. The NPC must still play every battleplan to the end without crashing: add a smoke test that plays seeded NPC-vs-NPC games on each implemented plan.
-- **Done when**: Seize the Embers, Caverns of Slaughter, Warped Ruins, Hidden Under Ash-Clouds are implemented per the research doc, each registered in the picker, with terrain files, one test per twist ability and per scoring rule, and the NPC smoke test covering them. Into the Fire and earlier plans are unchanged (`pnpm game-hashes` IDENTICAL for them). Hidden Under Ash-Clouds needs the neutral-territory set-up, end-of-move and visibility limits wired into the movement and line-of-sight code and the NPC's move filters.
-
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
