@@ -1124,8 +1124,16 @@ export function redeployPlacementAction(
   const candidates: Action[] = [];
 
   const wantedObj = activeObjectives(scenario, state)
-    .filter((o) => state.objectives.find((x) => x.id === o.id)?.controller !== d.player)
-    .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    .filter((o) => {
+      const os = state.objectives.find((x) => x.id === o.id);
+      return os?.stable !== false && os?.controller !== d.player;
+    })
+    .sort(
+      (a, b) =>
+        Number(state.objectives.find((x) => x.id === b.id)?.primary === true) -
+          Number(state.objectives.find((x) => x.id === a.id)?.primary === true) ||
+        Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y),
+    )[0];
   if (wantedObj) {
     const dist = Math.hypot(wantedObj.x - c.x, wantedObj.y - c.y);
     if (dist <= d.allowance + wantedObj.radius + 3.8) {
@@ -1197,8 +1205,16 @@ function powerThroughPlacementAction(
   }
   const c = unitCentre(unit);
   const wantedObj = activeObjectives(engine.scenario, state)
-    .filter((o) => state.objectives.find((x) => x.id === o.id)?.controller !== d.player)
-    .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+    .filter((o) => {
+      const os = state.objectives.find((x) => x.id === o.id);
+      return os?.stable !== false && os?.controller !== d.player;
+    })
+    .sort(
+      (a, b) =>
+        Number(state.objectives.find((x) => x.id === b.id)?.primary === true) -
+          Number(state.objectives.find((x) => x.id === a.id)?.primary === true) ||
+        Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y),
+    )[0];
   if (wantedObj) {
     const dist = Math.hypot(wantedObj.x - c.x, wantedObj.y - c.y);
     if (dist <= d.allowance + wantedObj.radius + 3.8) {

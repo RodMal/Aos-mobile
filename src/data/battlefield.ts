@@ -10,9 +10,13 @@ import seizeTheEmbersMap from '../../data/maps/seize-the-embers.json';
 import treacherousGroundMap from '../../data/maps/treacherous-ground.json';
 import warpedRuinsMap from '../../data/maps/warped-ruins.json';
 import whatsYoursIsOursMap from '../../data/maps/whats-yours-is-ours.json';
+import avalancheOfAshTerrain from '../../data/terrain/avalanche-of-ash.json';
 import bloodstainedCoastsTerrain from '../../data/terrain/bloodstained-coasts.json';
+import curseOfTheGnawTerrain from '../../data/terrain/curse-of-the-gnaw.json';
 import escapeFromTheCoastTerrain from '../../data/terrain/escape-from-the-coast.json';
 import intoTheFireTerrain from '../../data/terrain/into-the-fire.json';
+import powerOfTheRealmsTerrain from '../../data/terrain/power-of-the-realms.json';
+import treacherousGroundTerrain from '../../data/terrain/treacherous-ground.json';
 import whatsYoursIsOursTerrain from '../../data/terrain/whats-yours-is-ours.json';
 import { shapeToPolygon, type Polygon, type ReadonlyPoint } from '../geom/polygon.js';
 import { BattleMapSchema, objectiveRadius, territoriesFor, type Side } from './map-schema.js';
@@ -172,16 +176,24 @@ const MAPS_BY_ID: Record<BattleplanId, { name: string }> = {
 const TERRAIN_BY_ID: Partial<Record<BattleplanId, TerrainFile>> = {
   'into-the-fire': intoTheFireTerrain,
   'bloodstained-coasts': bloodstainedCoastsTerrain,
+  'avalanche-of-ash': avalancheOfAshTerrain,
   'whats-yours-is-ours': whatsYoursIsOursTerrain,
+  'curse-of-the-gnaw': curseOfTheGnawTerrain,
+  'treacherous-ground': treacherousGroundTerrain,
   'escape-from-the-coast': escapeFromTheCoastTerrain,
+  'power-of-the-realms': powerOfTheRealmsTerrain,
 };
 
 /** Battleplans whose rules are implemented (kept in lockstep with `src/rules/battleplans`). */
 const RULES_IMPLEMENTED = new Set<BattleplanId>([
   'into-the-fire',
   'bloodstained-coasts',
+  'avalanche-of-ash',
   'whats-yours-is-ours',
+  'curse-of-the-gnaw',
+  'treacherous-ground',
   'escape-from-the-coast',
+  'power-of-the-realms',
 ]);
 
 export function isBattleplanId(id: string): id is BattleplanId {

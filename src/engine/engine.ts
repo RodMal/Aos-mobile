@@ -510,6 +510,7 @@ export function createEngine(scenario: Scenario): Engine {
     s.active = attackerOf(scenario);
     s.firstPlayer = attackerOf(scenario);
     initPackState(scenario, s);
+    battleplanRules(scenario.battlefield.id).initState?.(scenario, s);
     const ctx: Ctx = { scenario, s, events: [], rng: new RngCursor(s.rng) };
     if (isDeployMode) {
       s.stack = buildDeploymentFrames(scenario, s.units);

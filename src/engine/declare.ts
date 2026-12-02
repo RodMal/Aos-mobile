@@ -100,6 +100,7 @@ export function settle(ctx: Ctx): void {
       continue;
     }
     if (top.t === 'roundBegin') {
+      if ((s.pendingMortal?.length ?? 0) > 0) break;
       s.stack.pop();
       startTurn(ctx);
       continue;

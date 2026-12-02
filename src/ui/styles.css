@@ -568,6 +568,18 @@ button {
 .objective.enemy .objective-marker {
   stroke: var(--enemy);
 }
+.objective.unstable {
+  opacity: 0.4;
+}
+.objective.unstable .objective-range {
+  stroke-dasharray: 2 5;
+}
+.objective.primary .objective-range {
+  stroke-width: 2.6px;
+}
+.objective.primary .objective-marker {
+  fill: var(--accent);
+}
 
 /* Models: friendly are solid blue with a light rim; enemy are hatched orange with a dashed rim. */
 .model {
