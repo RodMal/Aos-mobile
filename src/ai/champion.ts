@@ -49,15 +49,33 @@ import { evaluate, features } from './evaluate.js';
 import { plannedHeroAction } from './heroPlan.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
-import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS } from './search.js';
+import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS, type Policy } from './search.js';
 
-/** Where a candidate's resolution stops (beyond the end of the game). */
-type Until = 'attack' | 'fightPhase';
+/**
+ * Where a candidate's resolution stops (beyond the end of the game). `reply` (M5l) plays on
+ * through the opponent's next turn (its shooting and fight phases and its end-of-turn scoring).
+ */
+type Until = 'attack' | 'fightPhase' | 'reply';
 
 /** The meter of the decision being made (set by `championAction`; the search is synchronous). */
 let meter: StepMeter | null = null;
 
-const SALT = { targets: 101, fightOrder: 202, charges: 303, pileIn: 404 } as const;
+/** Who answers the opponent's decisions in a `reply` look-ahead (set by `championAction`). */
+let opponentModel: Policy = chooseAction;
+
+/**
+ * Called after each search that compared candidates, with what was offered and what was picked
+ * (training counts these into the search-order priors; M5l). Null outside training.
+ */
+export type SearchObserver = (group: string, kinds: readonly string[], picked: number) => void;
+let observer: SearchObserver | null = null;
+
+/** Sets (or clears, with null) the search observer. */
+export function observeSearch(fn: SearchObserver | null): void {
+  observer = fn;
+}
+
+const SALT = { targets: 101, fightOrder: 202, charges: 303, pileIn: 404, reply: 505 } as const;
 
 function prior(config: NpcConfig, name: string, fallback: number): number {
   return config.priors[name] ?? fallback;
@@ -69,11 +87,15 @@ function hashId(id: string): number {
   return h;
 }
 
+/** A turn's place in the game: two per battle round. */
+const turnKey = (s: GameState): number => 2 * s.round + s.turnIndex;
+
 /**
  * Applies `action`, then answers every decision with the baseline until `until`: an attack
  * ends at the next `main` or `fightPick` (anyone's); the fight phase ends at the next `main`
- * decision that is not `player`'s own charge or combat phase. A turn never rolls over, so the
- * opponent's next turn is never played.
+ * decision that is not `player`'s own charge or combat phase. With those two a turn never rolls
+ * over, so the opponent's next turn is never played. `reply` plays on until the opponent's next
+ * turn has ended (its decisions answered by `opponentModel`, `player`'s by the baseline).
  */
 function playOut(
   engine: Engine,
@@ -82,6 +104,7 @@ function playOut(
   player: PlayerId,
   until: Until,
 ): GameState {
+  if (until === 'reply') return playReply(engine, state, action, player);
   let s = engine.apply(state, action).state;
   for (let i = 0; i < RESOLVE_MAX_ACTIONS; i++) {
     const d = engine.decision(s);
@@ -92,6 +115,33 @@ function playOut(
       if (d.phase !== 'charge' && d.phase !== 'combat') return s;
     } else if (until === 'attack' && d.kind === 'fightPick') return s;
     s = engine.apply(s, chooseAction(engine, s)).state;
+  }
+  return s;
+}
+
+/** Actions a `reply` look-ahead may answer before it stops (a loop guard over two turns). */
+const REPLY_MAX_ACTIONS = 4 * RESOLVE_MAX_ACTIONS;
+
+/**
+ * The `reply` look-ahead (M5l): applies `action`, then plays the rest of `player`'s turn with
+ * the baseline and the opponent's next turn with `opponentModel` (the baseline by default),
+ * stopping once that turn has ended, so its shooting, fights and end-of-turn scoring count.
+ * A double turn for `player` in between is played too. Stops at the end of the game.
+ */
+function playReply(engine: Engine, state: GameState, action: Action, player: PlayerId): GameState {
+  const them = opponent(player);
+  const start = turnKey(state);
+  let theirs: number | null = null;
+  let s = engine.apply(state, action).state;
+  for (let i = 0; i < REPLY_MAX_ACTIONS; i++) {
+    const d = engine.decision(s);
+    if (!d) return s;
+    const k = turnKey(s);
+    if (theirs !== null && k !== theirs) return s;
+    if (k !== start && theirs === null && s.active === them && d.kind !== 'priority') theirs = k;
+    if (k - start > 4) return s;
+    const model = d.player === player ? chooseAction : opponentModel;
+    s = engine.apply(s, model(engine, s)).state;
   }
   return s;
 }
@@ -153,11 +203,34 @@ export interface SearchPlan {
   salt: number;
   engaged?: boolean;
   marginName?: string;
+  /** The kind of decision (phase and option type), for the search-order priors (M5l). */
+  group?: string;
+  /** Each candidate's kind within `group` (parallel to `candidates`). */
+  kinds?: string[];
+}
+
+/** The prior key of a candidate kind's pick rate: `order.<group>.<kind>`. */
+export const orderKey = (group: string, kind: string): string => `order.${group}.${kind}`;
+
+/**
+ * The plan's candidates in search order (M5l): the baseline's choice stays first (the others are
+ * measured against it), the rest by the pick rate learned for their kind
+ * (`priors['order.<group>.<kind>']`, fitted by `pnpm train`), highest first; ties and kinds
+ * without a prior keep the plan's order.
+ */
+export function orderedCandidates(config: NpcConfig, plan: SearchPlan): Action[] {
+  const { candidates, group, kinds } = plan;
+  if (!group || !kinds || candidates.length < 3) return candidates;
+  const rate = (i: number) => config.priors[orderKey(group, kinds[i]!)] ?? 0;
+  const rest = candidates.slice(1).map((c, j) => ({ c, i: j + 1, r: rate(j + 1) }));
+  rest.sort((a, b) => b.r - a.r || a.i - b.i);
+  return [candidates[0]!, ...rest.map((x) => x.c)];
 }
 
 /**
  * The best of `candidates` (the baseline's choice first), by the mean value over forked
- * samples; a later candidate must beat the first by `switchMargin`.
+ * samples; a later candidate must beat the first by `switchMargin`. With the `reply` switch a
+ * charge is scored after the opponent's next turn instead (M5l).
  */
 function searchCandidates(
   engine: Engine,
@@ -165,7 +238,9 @@ function searchCandidates(
   config: NpcConfig,
   plan: SearchPlan,
 ): Action {
-  const { player, candidates, until, salt, engaged = false, marginName = 'switchMargin' } = plan;
+  const { player, salt, marginName = 'switchMargin' } = plan;
+  const { until, engaged = false } = plan;
+  const candidates = orderedCandidates(config, plan);
   const first = candidates[0]!;
   if (candidates.length < 2) return first;
   const samplesName = engaged
@@ -177,30 +252,92 @@ function searchCandidates(
   const margin = prior(config, marginName, 0);
   const cap = meter ? meter.cap - meter.used : DECISION_NODES;
   const budget = searchBudget(Math.min(prior(config, 'nodes', 12), cap));
+  const scoreOf = (action: Action, to: Until, n: number, eng: boolean): number | null => {
+    let total = 0;
+    for (let k = 0; k < n; k++) {
+      try {
+        total += value(
+          config,
+          engine,
+          playOut(engine, forkChance(state, salt, k), action, player, to),
+          player,
+          eng,
+        );
+      } catch (e) {
+        if (e instanceof IllegalActionError) return null;
+        throw e;
+      }
+    }
+    return total / n;
+  };
   const picked = pickBest(
     candidates,
     (action) => {
-      let total = 0;
-      for (let k = 0; k < samples; k++) {
-        try {
-          total += value(
-            config,
-            engine,
-            playOut(engine, forkChance(state, salt, k), action, player, until),
-            player,
-            engaged,
-          );
-        } catch (e) {
-          if (e instanceof IllegalActionError) return null;
-          throw e;
-        }
-      }
-      return total / samples - (action === first ? 0 : margin);
+      const v = scoreOf(action, until, samples, engaged);
+      return v === null ? null : v - (action === first ? 0 : margin);
     },
     budget,
   );
   if (meter) meter.used += budget.used;
-  return picked.best ?? first;
+  let best = picked.best ?? first;
+  if (engaged && best !== first) {
+    best = replyVeto(engine, state, config, player, best, first, 'charge', salt);
+  }
+  if (observer && plan.group && plan.kinds) {
+    observer(plan.group, plan.kinds, plan.candidates.indexOf(best));
+  }
+  return best;
+}
+
+/** Bits of `priors.replyOff` that switch the `reply` look-ahead off for one kind of plan. */
+const REPLY_OFF = { charge: 1, move: 2 } as const;
+
+/**
+ * The `reply` switch (M5l): a plan made at the end of movement (a planned move's placement) or
+ * in the charge phase (a charge declaration) that departs from the baseline's choice must also
+ * be better after the opponent's next turn (its shooting and fights, by `opponentModel`),
+ * averaged over `replySamples` forked samples; otherwise the baseline's choice stands. Costs two
+ * search steps; with fewer left in the decision's budget, `chosen` stands unchecked.
+ */
+function replyVeto(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  player: PlayerId,
+  chosen: Action,
+  baseline: Action,
+  kind: keyof typeof REPLY_OFF,
+  salt: number = SALT.reply,
+): Action {
+  if (!config.features.reply) return chosen;
+  if (Math.floor(prior(config, 'replyOff', 0)) & REPLY_OFF[kind]) return chosen;
+  if (JSON.stringify(chosen) === JSON.stringify(baseline)) return chosen;
+  const left = Math.min(
+    meter ? meter.cap - meter.used : DECISION_NODES,
+    prior(config, 'nodes', 12),
+  );
+  if (left < 2) return chosen;
+  if (meter) meter.used += 2;
+  const n = Math.max(1, Math.floor(prior(config, 'replySamples', 1)));
+  const score = (action: Action): number | null => {
+    let total = 0;
+    for (let k = 0; k < n; k++) {
+      try {
+        const after = playReply(engine, forkChance(state, salt, k), action, player);
+        total += value(config, engine, after, player, false);
+      } catch (e) {
+        if (e instanceof IllegalActionError) return null;
+        throw e;
+      }
+    }
+    return total / n;
+  };
+  const mine = score(chosen);
+  if (mine === null) return baseline;
+  const theirs = score(baseline);
+  if (theirs === null) return chosen;
+  const margin = prior(config, kind === 'move' ? 'replyMoveMargin' : 'replyMargin', 0);
+  return mine < theirs + margin ? baseline : chosen;
 }
 
 /** Whole-unit allocations: every weapon at one enemy, for the enemies all weapons can reach. */
@@ -241,18 +378,24 @@ function attackCandidates(
   mode: 'shoot' | 'fight',
   make: (allocations: Allocation[], allOutAttack: boolean) => Action,
   baseline: Action,
-): Action[] {
+): { candidates: Action[]; kinds: string[] } {
   const base = bestAllocations(engine, state, unit, mode);
-  if (base.allocations.length === 0) return [baseline];
+  if (base.allocations.length === 0) return { candidates: [baseline], kinds: ['base'] };
   const baseAoa =
     (baseline.t === 'shoot' || baseline.t === 'targets') && baseline.allOutAttack === true;
   const out: Action[] = [baseline];
-  if (canAllOutAttack(state, unit)) out.push(make(base.allocations, !baseAoa));
-  const max = Math.max(1, Math.floor(prior(config, 'maxCandidates', 5))) - out.length;
-  for (const alloc of wholeUnitTargets(engine, state, unit, mode, max)) {
-    if (!sameAllocations(alloc, base.allocations)) out.push(make(alloc, baseAoa));
+  const kinds = ['base'];
+  if (canAllOutAttack(state, unit)) {
+    out.push(make(base.allocations, !baseAoa));
+    kinds.push('aoa');
   }
-  return out;
+  const max = Math.max(1, Math.floor(prior(config, 'maxCandidates', 5))) - out.length;
+  wholeUnitTargets(engine, state, unit, mode, max).forEach((alloc, i) => {
+    if (sameAllocations(alloc, base.allocations)) return;
+    out.push(make(alloc, baseAoa));
+    kinds.push(`whole${i + 1}`);
+  });
+  return { candidates: out, kinds };
 }
 
 function shootPlan(
@@ -264,7 +407,7 @@ function shootPlan(
 ): SearchPlan | null {
   if (baseline.t !== 'shoot') return null;
   const unit = state.units[baseline.unit]!;
-  const candidates = attackCandidates(
+  const { candidates, kinds } = attackCandidates(
     engine,
     state,
     config,
@@ -278,7 +421,14 @@ function shootPlan(
     }),
     baseline,
   );
-  return { player, candidates, until: 'attack', salt: SALT.targets + hashId(unit.id) };
+  return {
+    player,
+    candidates,
+    until: 'attack',
+    salt: SALT.targets + hashId(unit.id),
+    group: 'shoot',
+    kinds,
+  };
 }
 
 function fightTargetsPlan(
@@ -289,7 +439,7 @@ function fightTargetsPlan(
   baseline: Action,
 ): SearchPlan {
   const unit = state.units[d.unit]!;
-  const candidates = attackCandidates(
+  const { candidates, kinds } = attackCandidates(
     engine,
     state,
     config,
@@ -302,7 +452,14 @@ function fightTargetsPlan(
     }),
     baseline,
   );
-  return { player: d.player, candidates, until: 'attack', salt: SALT.targets + hashId(unit.id) };
+  return {
+    player: d.player,
+    candidates,
+    until: 'attack',
+    salt: SALT.targets + hashId(unit.id),
+    group: d.mode === 'shoot' ? 'shootTargets' : 'fightTargets',
+    kinds,
+  };
 }
 
 function fightOrderPlan(
@@ -327,6 +484,8 @@ function fightOrderPlan(
     candidates: [baseline, ...others],
     until: 'fightPhase',
     salt: SALT.fightOrder,
+    group: 'fightOrder',
+    kinds: ['base', ...others.map((_, i) => `alt${i + 1}`)],
   };
 }
 
@@ -346,17 +505,29 @@ function chargePlan(
     .sort((a, b) => a.gap - b.gap || (a.u.id < b.u.id ? -1 : 1));
   if (chargers.length === 0) return null;
   const candidates: Action[] = [baseline];
-  const add = (a: Action): void => {
-    if (!candidates.some((c) => JSON.stringify(c) === JSON.stringify(a))) candidates.push(a);
+  const kinds = ['base'];
+  const add = (a: Action, kind: string): void => {
+    if (candidates.some((c) => JSON.stringify(c) === JSON.stringify(a))) return;
+    candidates.push(a);
+    kinds.push(kind);
   };
-  for (const { u } of chargers) {
-    if (candidates.length >= max) break;
+  // Kinds: `charge<n>` for the n-th nearest charger, `pass`.
+  chargers.forEach(({ u }, i) => {
+    if (candidates.length >= max) return;
     // A ranged unit stays out of melee, as in the baseline.
-    if (isRanged(engine, u) && !u.isManifestation) continue;
-    add({ t: 'charge', unit: u.id });
-  }
-  if (candidates.length < max) add({ t: 'pass' });
-  return { player, candidates, until: 'attack', salt: SALT.charges, engaged: true };
+    if (isRanged(engine, u) && !u.isManifestation) return;
+    add({ t: 'charge', unit: u.id }, `charge${i + 1}`);
+  });
+  if (candidates.length < max) add({ t: 'pass' }, 'pass');
+  return {
+    player,
+    candidates,
+    until: 'attack',
+    salt: SALT.charges,
+    engaged: true,
+    group: 'charge',
+    kinds,
+  };
 }
 
 function pileInPlan(d: Extract<Decision, { kind: 'place' }>, baseline: Action): SearchPlan | null {
@@ -367,6 +538,8 @@ function pileInPlan(d: Extract<Decision, { kind: 'place' }>, baseline: Action): 
     until: 'attack',
     salt: SALT.pileIn + hashId(d.unit),
     marginName: 'pileInMargin',
+    group: 'pileIn',
+    kinds: ['base', 'pass'],
   };
 }
 
@@ -408,12 +581,15 @@ export function championAction(
   state: GameState,
   config: NpcConfig,
   steps?: StepMeter,
+  replyModel: Policy = chooseAction,
 ): Action {
   meter = steps ?? null;
+  opponentModel = replyModel;
   try {
     return championChoice(engine, state, config);
   } finally {
     meter = null;
+    opponentModel = chooseAction;
   }
 }
 
@@ -439,7 +615,7 @@ function championChoice(engine: Engine, state: GameState, config: NpcConfig): Ac
     }
     if (d?.kind === 'place') {
       const placed = plannedPlacement(engine, state, config, d);
-      if (placed) return placed;
+      if (placed) return replyVeto(engine, state, config, d.player, placed, baseline, 'move');
     }
   }
   const plan = searchPlan(engine, state, config, baseline);

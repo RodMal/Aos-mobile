@@ -11,6 +11,9 @@
  * the `GAMES` environment variable) adds the owner's games from a JSON file (see
  * `src/ai/train/games.ts`); `GAMES=remote` (the game store) arrives with M5o.
  *
+ * The challenger also gets search-order priors (`order.<group>.<kind>`, M5l): how often the
+ * champion's search picked each kind of candidate in these games.
+ *
  * Other options: `--explore 0.15` (chance of an exploration move), `--topk 3`, `--l2 0.01`.
  * Check a challenger with `pnpm selfplay A=<file> B=champion` and the gate (HANDOVER).
  */
@@ -49,10 +52,9 @@ const features =
   flags.features === undefined
     ? undefined
     : Object.fromEntries(
-        ['targets', 'fightOrder', 'charges', 'movement', 'heroPhase', 'deployment'].map((f) => [
-          f,
-          flags.features!.split(',').includes(f),
-        ]),
+        ['targets', 'fightOrder', 'charges', 'movement', 'heroPhase', 'deployment', 'reply'].map(
+          (f) => [f, flags.features!.split(',').includes(f)],
+        ),
       );
 const engine = createEngine(
   createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),

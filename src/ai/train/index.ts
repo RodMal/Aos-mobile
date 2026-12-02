@@ -10,17 +10,27 @@
  *    weights are then scaled by one factor, fitted by least squares to the final VP margin, so
  *    the weights are in VP as the search's margins (`switchMargin`) and `cpValue` expect.
  *
- * The challenger is the champion with the fitted weights and `cpValue`, a new version and the
- * chosen feature switches. Pure and deterministic: the same inputs give the same config.
+ * 4. The search-order priors (M5l): for each kind of search candidate, by phase and option type
+ *    (`order.<group>.<kind>`), the share of the searches offering it that picked it, smoothed
+ *    (`(picked + 1) / (offered + 2)`). The search tries the likelier kinds first.
+ *
+ * The challenger is the champion with the fitted weights, `cpValue` and search-order priors, a
+ * new version and the chosen feature switches. Pure and deterministic: the same inputs give the same config.
  */
 import type { Engine } from '../../engine/index.js';
 import { FEATURE_NAMES } from '../evaluate.js';
 import type { NpcConfig } from '../params/schema.js';
 import { fitLogistic, scaleTo } from './fit.js';
-import { selfPlayPositions, type Position, type SelfPlayOptions } from './positions.js';
+import { selfPlay, type OrderCounts, type Position, type SelfPlayOptions } from './positions.js';
 
 export { ownerGamePositions, parseOwnerGames, type OwnerRecord } from './games.js';
-export { selfPlayPositions, trainingGameSeed, type Position } from './positions.js';
+export {
+  selfPlay,
+  selfPlayPositions,
+  trainingGameSeed,
+  type OrderCounts,
+  type Position,
+} from './positions.js';
 
 export interface TrainOptions extends Omit<SelfPlayOptions, 'champion'> {
   /** The config playing the self-play games, and the base of the challenger. */
@@ -76,17 +86,37 @@ export function fitWeights(
   };
 }
 
+/**
+ * The search-order priors from the counts: each kind's smoothed pick rate,
+ * `(picked + 1) / (offered + 2)`, in key order. The baseline's own choice (`base`) is always
+ * searched first, so it gets none.
+ */
+export function fitOrderPriors(counts: OrderCounts): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const key of Object.keys(counts).sort()) {
+    if (key.endsWith('.base')) continue;
+    const c = counts[key]!;
+    out[key] = round((c.picked + 1) / (c.offered + 2));
+  }
+  return out;
+}
+
 /** Plays the self-play games, fits, and returns the challenger config. */
 export function train(
   engine: Engine,
   opts: TrainOptions,
 ): { config: NpcConfig; report: TrainReport } {
-  const positions = [...selfPlayPositions(engine, opts), ...(opts.extra ?? [])];
+  const played = selfPlay(engine, opts);
+  const positions = [...played.positions, ...(opts.extra ?? [])];
   const fit = fitWeights(positions, opts.l2);
+  // The champion's old search-order priors are replaced by those fitted from these games.
+  const priors = Object.fromEntries(
+    Object.entries(opts.champion.priors).filter(([k]) => !k.startsWith('order.')),
+  );
   const config: NpcConfig = {
     version: opts.version ?? opts.champion.version + 1,
     weights: fit.weights,
-    priors: { ...opts.champion.priors, cpValue: fit.cpValue },
+    priors: { ...priors, cpValue: fit.cpValue, ...fitOrderPriors(played.order) },
     features: { ...(opts.features ?? opts.champion.features) },
   };
   return { config, report: fit.report };
