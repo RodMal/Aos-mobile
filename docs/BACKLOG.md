@@ -14,27 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### W2 Smarter agy watcher claims
-
-- **Tier**: agy
-- **Touches**: scripts, docs
-- **Done when**: `scripts/agy-watch.ps1` decides a task is claimed only if any of these holds:
-  - there is an OPEN PR from `task/<id>`;
-  - the remote branch `task/<id>` has a commit from the last 24 hours;
-  - its own lock or log says that task is in progress.
-
-  An old `task/<id>` branch whose PR was merged or closed does not block the task. The PR lookup uses `gh api` REST (`repos/{owner}/{repo}/pulls?head=RodMal:task/<id>&state=open`); without `gh`, it falls back to the 24-hour rule.
-
-  `docs/ANTIGRAVITY.md` says, in the backlog rules, that new task ids must never reuse an id that already has a `task/<id>` branch on origin.
-
-  Test by hand, with dry runs (`-DryRun`):
-  - an old merged branch is treated as free;
-  - a fresh branch is treated as claimed.
-
-  Windows PowerShell 5.1 compatible. Save files as UTF-8 so non-ASCII characters (– → …) are not garbled.
-
-- **Notes**: Owner asked 2026-12-02. Old `task/B1`/`task/B2` branches from November blocked the battleplan tasks (renamed BP1–BP3 as a workaround). An earlier bridge PR also garbled `–`/`→` in BACKLOG.md through an encoding mismatch; keep files UTF-8.
-
 ### M5o Game store service (Cloudflare Worker + D1)
 
 - **Tier**: opus
@@ -47,7 +26,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: opus
 - **Touches**: ai, ui/npc, ui/drawers
 - **Read**: `src/ai/params/schema.ts`, `src/ai/train/`, `src/ui/game/session.ts`, `src/ui/game/store.ts`, `src/ui/drawers/Menu.tsx`, `src/worker/npc.worker.ts`
-- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to Â±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to Â±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
+- **Done when**: plain JSON in localStorage under `aos.npc.memory` holds `{ npcVersion, rulesVersion, games, opponentModel, weightDelta }`. At game end the worker updates, outside any game, an opponent model of the owner (charge rate by distance, which targets the owner attacks, how the owner spends commands), used by `resolve` for the owner's replies, and a small weight adjustment fitted from the game's positions. Bounds: the adjustment is clamped to ±15% of each champion weight and pulled back toward the champion; only the last 50 games count (decaying counts); the stored memory is under 20 KB. The memory is read when a new game starts and stays fixed for that game; the memory is never reset or discarded, and the app has no reset control. When a new champion ships (`npcVersion` changes), the memory is migrated: the opponent model is kept, and `weightDelta` is re-fitted against the new champion's weights from the stored game positions (or kept as a relative adjustment, still clamped to ±15%). When `rulesVersion` changes, the memory is migrated the same way; parts that cannot be carried over are re-derived, not wiped. Add a test: memory written under champion vN still loads and is applied under vN+1. The game record gets an optional `npc: { version, memoryHash }`; replays never consult the NPC, and a test replays a save after the memory has changed. Offline test: against a scripted owner stand-in (the baseline with a quirk, e.g. it always charges) the adapted NPC wins more over 20 seeds than the champion, and does not fall more than 5 points below the champion against the plain baseline. e2e on a phone and desktop: finish a game, memory exists.
 
 ### M5l2 Retry the reply look-ahead with the learned opponent model
 
