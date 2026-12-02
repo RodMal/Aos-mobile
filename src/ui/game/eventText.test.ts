@@ -74,6 +74,102 @@ describe('eventLine', () => {
     expect(
       eventLine({ t: 'objective', objective: 'golden-lions-1', controller: 0 }, ctx)?.text,
     ).toBe('Sylvaneth control Golden Lions 1');
+    expect(eventLine({ t: 'deploymentStart' }, ctx)).toEqual({
+      text: 'Deployment',
+      kind: 'heading',
+    });
+  });
+
+  it('shows the modifier in casting, unbind and banish roll log text', () => {
+    expect(
+      eventLine(
+        {
+          t: 'cast',
+          unit: 'k',
+          ability: 'Celestial Deliverance',
+          dice: [2, 1],
+          total: 6,
+          targetValue: 7,
+          success: false,
+          miscast: false,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos fails to cast Celestial Deliverance (2+1+3=6 vs 7+).');
+    expect(
+      eventLine(
+        {
+          t: 'cast',
+          unit: 'k',
+          ability: 'Jade Thorns',
+          dice: [4, 3],
+          total: 6,
+          targetValue: 7,
+          success: false,
+          miscast: false,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos fails to cast Jade Thorns (4+3-1=6 vs 7+).');
+    expect(
+      eventLine(
+        {
+          t: 'cast',
+          unit: 'k',
+          ability: 'Jade Thorns',
+          dice: [4, 3],
+          total: 7,
+          targetValue: 7,
+          success: true,
+          miscast: false,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos casts Jade Thorns (4+3=7 vs 7+).');
+    expect(
+      eventLine(
+        {
+          t: 'cast',
+          unit: 'k',
+          ability: 'Jade Thorns',
+          dice: [1, 1],
+          total: 4,
+          targetValue: 6,
+          success: false,
+          miscast: true,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos miscasts Jade Thorns (1+1+2=4).');
+    expect(
+      eventLine(
+        {
+          t: 'unbind',
+          unit: 'k',
+          caster: 'b',
+          ability: 'Jade Thorns',
+          dice: [3, 4],
+          total: 9,
+          castTotal: 8,
+          unbound: true,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos unbinds Jade Thorns (3+4+2=9 vs 8).');
+    expect(
+      eventLine(
+        {
+          t: 'banish',
+          unit: 'k',
+          target: 'b',
+          dice: [3, 3],
+          total: 8,
+          targetValue: 7,
+          banished: true,
+        },
+        ctx,
+      )?.text,
+    ).toBe('Belthanos banishes Saurus Warriors (3+3+2=8 vs 7+).');
   });
 
   it('picks the last major line for a toast', () => {

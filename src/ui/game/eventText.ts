@@ -73,8 +73,16 @@ function diceList(d: readonly number[]): string {
   return d.length === 0 ? '–' : d.join(' ');
 }
 
+function rollExpr(dice: readonly [number, number], total: number): string {
+  const mod = total - (dice[0] + dice[1]);
+  const suffix = mod > 0 ? `+${mod}` : mod < 0 ? `${mod}` : '';
+  return `${dice[0]}+${dice[1]}${suffix}=${total}`;
+}
+
 export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
   switch (ev.t) {
+    case 'deploymentStart':
+      return { text: 'Deployment', kind: 'heading' };
     case 'roundStart':
       return { text: `Battle round ${ev.round}`, kind: 'heading' };
     case 'priority':
@@ -150,17 +158,17 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     case 'cast':
       if (ev.miscast) {
         return {
-          text: `${ctx.unitName(ev.unit)} miscasts ${ev.ability} (${ev.dice[0]}+${ev.dice[1]}=${ev.total}).`,
+          text: `${ctx.unitName(ev.unit)} miscasts ${ev.ability} (${rollExpr(ev.dice, ev.total)}).`,
           kind: 'major',
         };
       }
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (${ev.dice[0]}+${ev.dice[1]}=${ev.total} vs ${ev.targetValue}+).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (${rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
         kind: 'major',
       };
     case 'unbind':
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.unbound ? 'unbinds' : 'fails to unbind'} ${ev.ability} (${ev.dice[0]}+${ev.dice[1]}=${ev.total} vs ${ev.castTotal}).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.unbound ? 'unbinds' : 'fails to unbind'} ${ev.ability} (${rollExpr(ev.dice, ev.total)} vs ${ev.castTotal}).`,
         kind: 'major',
       };
     case 'chant':
@@ -170,7 +178,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
       };
     case 'banish':
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.banished ? 'banishes' : 'fails to banish'} ${ctx.unitName(ev.target)} (${ev.dice[0]}+${ev.dice[1]}=${ev.total} vs ${ev.targetValue}+).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.banished ? 'banishes' : 'fails to banish'} ${ctx.unitName(ev.target)} (${rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
         kind: 'major',
       };
     case 'roll':

@@ -14,20 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### G1 Rules and log fixes from the owner's 6–80 game
-
-- **Tier**: agy
-- **Touches**: engine, ui
-- **Done when**:
-  - **Charge "in range" ignores faction terrain:** `src/engine/commands.ts:208-212` (`rollAndPushCharge`) uses `unitsOf(opponent)` to decide in range, but placement (`movement.ts:406`) and `canCharge` (`query.ts:222`) ignore faction terrain. Filter `!isFactionTerrainUnit` in the in-range test, so a charge is never logged "in range" and then fails only because enemy faction terrain was close. Test: a unit 1.5" from an enemy Realmshaper Engine with the nearest real enemy 11.6" away; rolls of 5–10 must log "failed" and push no charge frame.
-  - **Covering Fire:** `src/engine/eligibility.ts:236-246` finds the closest enemy from a list that includes faction terrain, which can never be shot, so Covering Fire can end up with no target. Leave terrain out of `allEnemies`, and add a test.
-  - **Log, deployment:** `src/ui/game/session.ts:103-107` writes "Battle round 1 / turn / Hero phase" headings in deploy games. Write a "Deployment" heading instead.
-  - **Log, casting rolls:** show the modifier, e.g. "2+1+3=6 vs 7+" (`src/engine/eventText.ts:158`).
-  - **Log, 2D3:** Metamorphosis (`src/engine/abilities/lores.ts:441-448`) logs raw D6s for 2D3. Log the halved values; the damage applied is already right.
-  - **Log, save modifiers:** every effect that gives "-1 to save rolls" logs its source ability. In the owner's game, "Alarielle has -1 to save rolls" appeared with no source line, probably Armour Cruncher; find it and fix it.
-  - `RULES_VERSION` is bumped only if replay changes. The charge fix may change it.
-- **Notes**: owner ruling (2026-12-02): faction terrain IS attackable and is a legal combat target; record this in docs/RULES-DECISIONS.md. Source: the audit of the owner's game log, 2026-12-02.
-
 ### G2 NPC: stop losing 6–80 (positioning, charges, targets, tactics)
 
 - **Tier**: agy
