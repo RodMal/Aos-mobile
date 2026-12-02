@@ -16,6 +16,7 @@ import {
   footprintInsidePolygon,
   footprintsOverlap,
 } from '../geom/index.js';
+import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import { activeObjectives, footprintToPoint } from '../rules/core/objectives.js';
 import { TRUNK_INSET } from '../data/wyldwood.js';
 import { boardPolygon } from './movement.js';
@@ -169,6 +170,7 @@ const near = (fp: Footprint, list: Obstacle[], gap: number) =>
 
 function setUpViolations(
   scenario: Scenario,
+  state: GameState,
   unit: UnitState,
   placement: Placement,
   obstacles: Obstacles,
@@ -210,7 +212,19 @@ function setUpViolations(
     ) || !!near(fp, obstacles.factionTerrain, WYLDWOOD_GAP_TERRAIN);
   if (terrainHit && add('Set it up more than 1" from every other terrain feature.')) return out;
   const friend = obstacles.friends.find((f) => f.fps.some((o) => footprintsOverlap(fp, o)));
-  if (friend) add(`The piece cannot overlap ${friend.name}.`);
+  if (friend) {
+    if (add(`The piece cannot overlap ${friend.name}.`)) return out;
+  }
+  if (hasBattleplanRules(scenario.battlefield.id)) {
+    const bpViolations = battleplanRules(scenario.battlefield.id).placementViolations?.(
+      scenario,
+      state,
+      unit,
+      placement,
+      true,
+    );
+    if (bpViolations && bpViolations.length > 0) out.push(...bpViolations);
+  }
   return out;
 }
 
@@ -221,7 +235,14 @@ export function checkWyldwoodSetUp(
   unit: UnitState,
   placement: Placement,
 ): Violation[] {
-  return setUpViolations(scenario, unit, placement, obstaclesFor(scenario, state, unit), false);
+  return setUpViolations(
+    scenario,
+    state,
+    unit,
+    placement,
+    obstaclesFor(scenario, state, unit),
+    false,
+  );
 }
 
 /**
@@ -270,7 +291,7 @@ export function suggestWyldwoodSetUp(
   for (const rot of [0, 90]) {
     for (const s of spots) {
       const placement: Placement = { unit: unit.id, models: [{ i: 0, x: s.x, y: s.y, rot }] };
-      if (setUpViolations(scenario, unit, placement, obstacles, true).length === 0)
+      if (setUpViolations(scenario, state, unit, placement, obstacles, true).length === 0)
         return placement;
     }
   }

@@ -8,6 +8,7 @@ import {
   type Footprint,
 } from '../../geom/index.js';
 import { canStandOn } from '../../data/battlefield.js';
+import { battleplanRules, hasBattleplanRules } from '../../rules/battleplans/index.js';
 import { NECROTIC_VORTEX_ID, vortexCast } from './manifestations.js';
 import { reapingBonus } from '../../rules/factions/seasons.js';
 import {
@@ -176,7 +177,9 @@ function summonKey(
   range: number,
   minEnemyGap: number,
 ): string {
-  const parts = [caster.id, caster.owner, warscrollId, range, minEnemyGap].join('|');
+  const ash =
+    state.ashCloudsLowLying !== undefined ? `|ash=${state.ashCloudsLowLying ? 1 : 0}` : '';
+  const parts = `${caster.id}|${caster.owner}|${warscrollId}|${range}|${minEnemyGap}${ash}`;
   let units = '';
   for (const id of state.unitOrder) {
     const u = state.units[id]!;
@@ -291,6 +294,12 @@ function searchSummonPlacement(
       scenario.battlefield.terrain.some(
         (f) => !canStandOn(scenario.battlefield, f) && footprintOverlapsPolygon(fp, f.polygon),
       )
+    ) {
+      return false;
+    }
+    if (
+      hasBattleplanRules(scenario.battlefield.id) &&
+      battleplanRules(scenario.battlefield.id).isFootprintBlockedForSetUp?.(scenario, state, fp)
     ) {
       return false;
     }

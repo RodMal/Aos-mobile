@@ -1,0 +1,14 @@
+{
+  "battleplan": "hidden-under-ash-clouds",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 6 (Hidden Under Ash-Clouds). Positions match the card icons; sizes follow the guide (large ruin 7x4, small outcrop 3x3, large spire 5x5).",
+  "features": [
+    { "id": "spire-nw", "name": "Place of Power", "kind": "spire", "x": 7.5, "y": 11.5, "w": 5, "h": 5, "rot": 0 },
+    { "id": "ruin-cn", "name": "Ruin", "kind": "ruin", "x": 22.5, "y": 14, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-ne", "name": "Ruin", "kind": "ruin", "x": 46.5, "y": 11.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-ce", "name": "Outcrop", "kind": "outcrop", "x": 37.5, "y": 17.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "outcrop-cw", "name": "Outcrop", "kind": "outcrop", "x": 22.5, "y": 26.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "ruin-cs", "name": "Ruin", "kind": "ruin", "x": 37.5, "y": 30, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-sw", "name": "Ruin", "kind": "ruin", "x": 13, "y": 33.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-se", "name": "Place of Power", "kind": "spire", "x": 53, "y": 33.5, "w": 5, "h": 5, "rot": 0 }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "battleplan": "seize-the-embers",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 9 (Seize the Embers). Positions match the card icons; sizes follow the guide (large ruin/outcrop 7x4, small outcrop/spire 3x3).",
+  "features": [
+    { "id": "outcrop-nw", "name": "Outcrop", "kind": "outcrop", "x": 7, "y": 5.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "ruin-cn", "name": "Ruin", "kind": "ruin", "x": 22.5, "y": 16, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-ne", "name": "Outcrop", "kind": "outcrop", "x": 36, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "spire-w", "name": "Place of Power", "kind": "spire", "x": 12, "y": 22, "w": 3, "h": 3, "rot": 0 },
+    { "id": "spire-e", "name": "Place of Power", "kind": "spire", "x": 49, "y": 22, "w": 3, "h": 3, "rot": 0 },
+    { "id": "ruin-cs", "name": "Ruin", "kind": "ruin", "x": 37.5, "y": 27.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-sw", "name": "Outcrop", "kind": "outcrop", "x": 23.5, "y": 32.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-se", "name": "Outcrop", "kind": "outcrop", "x": 52.5, "y": 39, "w": 3, "h": 3, "rot": 0 }
+  ]
+}

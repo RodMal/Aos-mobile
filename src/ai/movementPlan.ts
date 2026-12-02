@@ -32,6 +32,12 @@
  */
 import { activeObjectives, isObjectiveRemoved } from '../rules/core/objectives.js';
 import {
+  ashCloudsBlocksEntry,
+  enemyChargeableOutsideNeutral,
+  objectiveReachableOutsideNeutral,
+  pointStrictlyInNeutralTerritory,
+} from '../rules/battleplans/hiddenUnderAshClouds.js';
+import {
   aliveCount,
   controlScores,
   enemiesInCombat,
@@ -454,6 +460,7 @@ function candidates(
   const frail = fragile(engine, unit);
   const hammerT1 =
     pr.protectHammer && state.round === 1 && isMainHammer(engine.scenario, state, unit);
+  const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
   const out: Candidate[] = [];
   const add = (
     why: Why,
@@ -467,6 +474,14 @@ function candidates(
     const reach = kind === 'run' ? (allowance.run ?? 0) : kind === 'normal' ? allowance.normal : 0;
     const at = kind === 'hold' ? m.c : reachTowards(m.c, target, distance, reach);
     if (kind !== 'hold' && dist(at, m.c) < 0.5) return;
+    if (
+      ashBlocked &&
+      kind !== 'hold' &&
+      !base &&
+      pointStrictlyInNeutralTerritory(engine.scenario.battlefield, [at.x, at.y])
+    ) {
+      return;
+    }
     let exposurePenalty = 0;
     if (hammerT1) {
       const canChargeHere =
@@ -510,6 +525,9 @@ function candidates(
   if (!charges && (pr.monsterObjectives || !monster)) {
     for (const o of activeObjectives(engine.scenario, state)) {
       if (state.objectives.find((x) => x.id === o.id)?.stable === false) continue;
+      if (ashBlocked && !objectiveReachableOutsideNeutral(engine.scenario.battlefield, o)) {
+        continue;
+      }
       const enemyCtrl = ctx.enemyControl.get(o.id) ?? 0;
       let targetPt: Point = o;
       if (enemyCtrl > 0) {
@@ -587,6 +605,7 @@ function candidates(
     // Charge set-up: towards the enemy it hurts most, stopping 3.5" short (as the baseline).
     let best: { f: Side; v: number } | null = null;
     for (const f of ctx.foes) {
+      if (ashBlocked && !enemyChargeableOutsideNeutral(engine.scenario, f.unit)) continue;
       const gap = dist(m.c, f.c) - m.r - f.r;
       if (gap > allowance.normal + CHARGE_GAP) continue;
       const v = meleeFoe(f);

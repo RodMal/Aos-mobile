@@ -17,6 +17,7 @@ import {
   type Footprint,
   type Polygon,
 } from '../geom/index.js';
+import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import { boardPolygon, trunkViolations } from './movement.js';
 import { canStandOn } from '../data/battlefield.js';
 import {
@@ -355,6 +356,17 @@ export function checkDeployPlacement(
           : 'Each model must be within ½" of another model in its unit.',
       models: coherency.lacking.map((k) => alive[k]!),
     });
+  }
+
+  if (hasBattleplanRules(scenario.battlefield.id)) {
+    const bpViolations = battleplanRules(scenario.battlefield.id).placementViolations?.(
+      scenario,
+      state,
+      unit,
+      placement,
+      true,
+    );
+    if (bpViolations && bpViolations.length > 0) violations.push(...bpViolations);
   }
 
   return violations;
