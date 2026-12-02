@@ -25,6 +25,7 @@ import {
   currentPlacement,
   enemiesInCombat,
   expectedDamage,
+  isFactionTerrainUnit,
   npcGlamourweaveReroll,
   opponent,
   profileOf,
@@ -61,6 +62,17 @@ import {
 } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
+import {
+  DEFAULT_MIN_BANISH_CHANCE,
+  interventionHasGoodOption,
+  isLowOddsBanish,
+  isTeleportThreat,
+  supportHeroChargeUnsafe,
+  teleportFocusMultiplier,
+  terrainClearlyMatters,
+  woundsRemaining,
+  type BehaviourOpts,
+} from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 import { replacementAction, replacementPlacement } from './replacement.js';
 import { chameleonPlacement, npcChameleonAction, npcHiddenHunters } from './reserve.js';
@@ -108,7 +120,7 @@ const SPARE_CP = 2;
 /** The NPC charges when the closest enemy is at most this far away (a 2D6 roll of 7). */
 export const CHARGE_GAP = 7.5;
 
-export function chooseAction(engine: Engine, state: GameState): Action {
+export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourOpts): Action {
   const d = engine.decision(state);
   if (!d) throw new Error('The game has ended.');
   const bpAction = battleplanRules(engine.scenario.battlefield.id).npcAction?.(engine, state, d);
@@ -154,7 +166,7 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       }
       // "Any phase" abilities and the start-of-combat abilities (R13, R14, I108): each is free
       // and helps when it has a target, so the NPC takes them; Lifebloom only when hurt.
-      const anyPhase = anyPhaseReaction(engine, state, d.options);
+      const anyPhase = anyPhaseReaction(engine, state, d.options, opts);
       if (anyPhase) return anyPhase;
       // Scything Blade in the enemy's movement phase (M4o): only when a move crosses an enemy unit.
       for (const o of d.options) {
@@ -199,6 +211,14 @@ export function chooseAction(engine: Engine, state: GameState): Action {
         }
         if (o.command === 'magicalIntervention') {
           const u = state.units[o.unit]!;
+          if (opts?.smartIntervention) {
+            return interventionHasGoodOption(
+              engine,
+              state,
+              u,
+              opts.interventionMinBanishChance ?? DEFAULT_MIN_BANISH_CHANCE,
+            );
+          }
           if (!nearOwnMaelstrom(engine.scenario, state, u)) return true;
           return (
             (profileOf(engine.scenario, u).priest ?? 0) > 0 ||
@@ -217,18 +237,18 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       return { t: 'command', command: best.command!, unit: best.unit };
     }
     case 'place':
-      return placeAction(engine, state, d) ?? { t: 'pass' };
+      return placeAction(engine, state, d, opts) ?? { t: 'pass' };
     case 'fightPick': {
       const units = unitsOf(state, d.player).filter((u) =>
         engine.unitOptions(state, u.id).some((o) => o.t === 'fight'),
       );
-      const best = maxBy(units, (u) => bestAllocations(engine, state, u, 'fight').value);
+      const best = maxBy(units, (u) => bestAllocations(engine, state, u, 'fight', opts).value);
       if (!best) return engine.defaultAction(state);
       return { t: 'fight', unit: best.id };
     }
     case 'targets': {
       const unit = state.units[d.unit]!;
-      const { allocations, value } = bestAllocations(engine, state, unit, d.mode);
+      const { allocations, value } = bestAllocations(engine, state, unit, d.mode, opts);
       const allOutAttack = allocations.length > 0 && value >= 2 && canAllOutAttack(state, unit);
       return { t: 'targets', allocations, ...(allOutAttack ? { allOutAttack } : {}) };
     }
@@ -294,7 +314,7 @@ export function chooseAction(engine: Engine, state: GameState): Action {
       // A battleplan twist question: its npcAction hook answers first; else its own default.
       return engine.defaultAction(state);
     case 'main':
-      return mainAction(engine, state, d.player, d.phase) ?? { t: 'pass' };
+      return mainAction(engine, state, d.player, d.phase, opts) ?? { t: 'pass' };
   }
 }
 
@@ -369,6 +389,7 @@ function anyPhaseReaction(
   engine: Engine,
   state: GameState,
   options: readonly ReactionOption[],
+  opts?: BehaviourOpts,
 ): Action | null {
   for (const o of options) {
     const abilityId = o.ability && ANY_PHASE_IDS[o.ability as keyof typeof ANY_PHASE_IDS];
@@ -379,12 +400,15 @@ function anyPhaseReaction(
       const t = state.units[id]!;
       return profileOf(engine.scenario, t).health * aliveIndices(t).length - t.damage;
     };
+    const pts = (id: string): number => {
+      const base = points(engine, state, id);
+      return opts?.focusTeleporters && isTeleportThreat(engine.scenario, state.units[id]!)
+        ? base * 1.5
+        : base;
+    };
     const mortal = o.ability !== 'groundshaker';
     const ranked = [...(o.targets ?? [])].sort(
-      (a, b) =>
-        (mortal ? left(a) - left(b) : 0) ||
-        points(engine, state, b) - points(engine, state, a) ||
-        (a < b ? -1 : 1),
+      (a, b) => (mortal ? left(a) - left(b) : 0) || pts(b) - pts(a) || (a < b ? -1 : 1),
     );
     // Free, and Vengeful Forest Spirits hits every enemy within 3 inches (no choice).
     if (o.ability === 'lifebloom' || o.ability === 'vengefulForestSpirits') {
@@ -467,19 +491,63 @@ export function canAllOutAttack(state: GameState, unit: UnitState): boolean {
   );
 }
 
-/** Each weapon at the target with the best expected damage. */
+/**
+ * Each weapon at the target with the best expected damage. When `opts.deprioritiseTerrain` is on,
+ * enemy faction terrain ranks last unless no real enemy unit is in reach or destroying the
+ * terrain clearly matters. When `opts.focusTeleporters` is on, teleport-away threats (e.g.
+ * Huntmaster's Strike) receive a target priority multiplier.
+ */
 export function bestAllocations(
   engine: Engine,
   state: GameState,
   unit: UnitState,
   mode: AttackMode,
+  opts?: BehaviourOpts,
 ): { allocations: Allocation[]; value: number } {
   const allocations: Allocation[] = [];
   let value = 0;
+  const deprio = Boolean(opts?.deprioritiseTerrain);
+  const focusTele = Boolean(opts?.focusTeleporters);
   for (const w of engine.targetOptions(state, unit.id, mode)) {
-    const best = maxBy(w.targets, (t) => t.expectedDamage)!;
+    const scoreOf = (t: (typeof w.targets)[number]): number => {
+      const target = state.units[t.unit]!;
+      return focusTele
+        ? t.expectedDamage * teleportFocusMultiplier(engine.scenario, target)
+        : t.expectedDamage;
+    };
+    let best: (typeof w.targets)[number];
+    let terrainOnly = false;
+    if (deprio) {
+      const real = w.targets.filter(
+        (t) => !isFactionTerrainUnit(engine.scenario, state.units[t.unit]!),
+      );
+      const terrain = w.targets.filter((t) =>
+        isFactionTerrainUnit(engine.scenario, state.units[t.unit]!),
+      );
+      if (real.length > 0) {
+        const bestReal = maxBy(real, scoreOf)!;
+        const bestRealUnit = state.units[bestReal.unit]!;
+        const bestRealWounds = woundsRemaining(engine.scenario, bestRealUnit);
+        const urgentTerrain = terrain.find((t) =>
+          terrainClearlyMatters(
+            engine.scenario,
+            state.units[t.unit]!,
+            t.expectedDamage,
+            bestReal.expectedDamage,
+            bestRealWounds,
+          ),
+        );
+        best = urgentTerrain ?? bestReal;
+      } else {
+        best = maxBy(w.targets, scoreOf)!;
+        terrainOnly = true;
+      }
+    } else {
+      best = maxBy(w.targets, scoreOf)!;
+    }
     allocations.push({ weaponId: w.weaponId, target: best.unit });
-    value += best.expectedDamage;
+    const contribution = terrainOnly ? best.expectedDamage * 0.05 : scoreOf(best);
+    value += contribution;
   }
   return { allocations, value };
 }
@@ -498,9 +566,11 @@ export function nearestEnemy(
   engine: Engine,
   state: GameState,
   unit: UnitState,
+  ignoreTerrain = false,
 ): { enemy: UnitState; gap: number } | null {
   let best: { enemy: UnitState; gap: number } | null = null;
   for (const e of unitsOf(state, opponent(unit.owner))) {
+    if (ignoreTerrain && isFactionTerrainUnit(engine.scenario, e)) continue;
     const gap = unitDistance(engine.scenario, unit, e);
     if (!best || gap < best.gap) best = { enemy: e, gap };
   }
@@ -525,15 +595,16 @@ export function destination(
   engine: Engine,
   state: GameState,
   unit: UnitState,
+  opts?: BehaviourOpts,
 ): { x: number; y: number; distance: number } | null {
   // The Seraphon game plan (M5t), for the units it has a plan for.
-  const plan = seraphonGoal(engine.scenario, state, unit);
+  const plan = seraphonGoal(engine.scenario, state, unit, opts);
   if (plan !== undefined) return plan;
   if (unit.id.endsWith(MALEVOLENT_MAELSTROM_WARSCROLL_ID))
     return maelstromGoal(engine, state, unit);
   const profile = profileOf(engine.scenario, unit);
   const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
-  const near = nearestEnemy(engine, state, unit);
+  const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
   if (
     near &&
     (!isRanged(engine, unit) || unit.isManifestation) &&
@@ -591,6 +662,7 @@ function placeAction(
   engine: Engine,
   state: GameState,
   d: Extract<Decision, { kind: 'place' }>,
+  opts?: BehaviourOpts,
 ): Action | null {
   const unit = state.units[d.unit]!;
   if (d.reason === 'deploy') {
@@ -613,7 +685,7 @@ function placeAction(
     const top = state.stack[state.stack.length - 1];
     const placement =
       top?.t === 'place' && top.relocate?.kind === 'chameleon'
-        ? chameleonPlacement(engine, state, unit)
+        ? chameleonPlacement(engine, state, unit, false, opts)
         : relocatePlacement(engine, state, unit);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
@@ -625,10 +697,10 @@ function placeAction(
     return null;
   }
   let placement = null;
-  if (d.reason === 'charge') placement = chargePlacement(engine, state, d.unit);
-  else if (d.reason === 'pileIn') placement = pileInPlacement(engine, state, d.unit);
+  if (d.reason === 'charge') placement = chargePlacement(engine, state, d.unit, opts);
+  else if (d.reason === 'pileIn') placement = pileInPlacement(engine, state, d.unit, opts);
   else if (d.reason === 'retreat' || d.reason === 'powerThrough') {
-    const near = nearestEnemy(engine, state, unit);
+    const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
     if (near) {
       const c = unitCentre(unit);
       const e = unitCentre(near.enemy);
@@ -640,7 +712,7 @@ function placeAction(
     // Scything Blade, End Given Form, Pulled to the Grave: move across enemy units.
     placement = sweepPlacement(engine, state, d.unit);
   } else {
-    const goal = destination(engine, state, unit);
+    const goal = destination(engine, state, unit, opts);
     if (goal) placement = moveTowards(engine, state, d.unit, goal, goal.distance);
   }
   return placement ? { t: 'place', placement } : null;
@@ -755,17 +827,19 @@ export function maelstromSpotIsHostile(
 }
 
 /** A unit D3 mortal damage could finish off ranks first, then by points. */
-function finishScore(engine: Engine, state: GameState, tid: string): number {
+function finishScore(engine: Engine, state: GameState, tid: string, opts?: BehaviourOpts): number {
   const u = state.units[tid]!;
   const lastModel = u.models.filter((m) => m.alive).length === 1;
   const left = profileOf(engine.scenario, u).health - u.damage;
-  return (lastModel && left <= 2 ? 1000 : 0) + points(engine, state, tid);
+  const teleBonus = opts?.focusTeleporters && isTeleportThreat(engine.scenario, u) ? 400 : 0;
+  return (lastModel && left <= 2 ? 1000 : 0) + teleBonus + points(engine, state, tid);
 }
 
 function chooseHeroAbilityAction(
   engine: Engine,
   state: GameState,
   units: UnitState[],
+  opts?: BehaviourOpts,
 ): Action | null {
   // Worked out once, when the first unit gets past its free abilities.
   let magic: Action | null | undefined;
@@ -838,18 +912,36 @@ function chooseHeroAbilityAction(
     }
 
     // The Seraphon wizards' plan (M5t): Arcane Vassal, Celestial Doom, then the mortal spells.
-    if (magic === undefined) magic = seraphonMagicAction(engine, state, unit.owner);
+    if (magic === undefined) magic = seraphonMagicAction(engine, state, unit.owner, opts);
     if (magic) return magic;
 
-    // 1. Banish enemy manifestations first
+    // 1. Banish enemy manifestations first (skip low-odds banishes during Magical Intervention).
+    const inIntervention = state.stack[state.stack.length - 1]?.t === 'magicalIntervention';
     const banish = abilOpts.find((o) => o.kind === 'banish');
     if (banish && banish.targets.length > 0) {
-      return {
-        t: 'ability',
-        unit: unit.id,
-        abilityId: banish.abilityId,
-        target: banish.targets[0],
-      };
+      const banishTargets =
+        opts?.smartIntervention && inIntervention
+          ? banish.targets.filter((tid) => {
+              const t = state.units[tid];
+              return (
+                t !== undefined &&
+                !isLowOddsBanish(
+                  engine.scenario,
+                  unit,
+                  t,
+                  opts.interventionMinBanishChance ?? DEFAULT_MIN_BANISH_CHANCE,
+                )
+              );
+            })
+          : banish.targets;
+      if (banishTargets.length > 0) {
+        return {
+          t: 'ability',
+          unit: unit.id,
+          abilityId: banish.abilityId,
+          target: banishTargets[0],
+        };
+      }
     }
 
     // M5w2 (I130): do not cast spells (summons included) within 12" of our own Malevolent
@@ -863,7 +955,7 @@ function chooseHeroAbilityAction(
     if (multi) {
       const opt = multi;
       // Up to the maximum: a unit D3 mortal damage could finish off first, then by points.
-      const score = (tid: string) => finishScore(engine, state, tid);
+      const score = (tid: string) => finishScore(engine, state, tid, opts);
       const ranked = [...opt.targets].sort((x, y) => score(y) - score(x));
       return {
         t: 'ability',
@@ -880,7 +972,7 @@ function chooseHeroAbilityAction(
           abilOpts.find((o) => o.abilityId === id && o.targets.length > 0),
         ).find((o) => o !== undefined);
     if (volley) {
-      const target = maxBy(volley.targets, (tid) => finishScore(engine, state, tid))!;
+      const target = maxBy(volley.targets, (tid) => finishScore(engine, state, tid, opts))!;
       return { t: 'ability', unit: unit.id, abilityId: volley.abilityId, target };
     }
     // 2. Summon manifestations. A Malevolent Maelstrom detonates on friend and foe alike, so it
@@ -938,6 +1030,7 @@ function mainAction(
   state: GameState,
   player: PlayerId,
   phase: GameState['phase'],
+  opts?: BehaviourOpts,
 ): Action | null {
   const units = unitsOf(state, player);
   const cp = state.players[player].cp;
@@ -946,7 +1039,7 @@ function mainAction(
       // Lifebloom heals Alarielle for 2D6 whenever she is hurt.
       const lifebloom = ownAbilityAction(engine, state, player, LIFEBLOOM_ID);
       if (lifebloom) return lifebloom;
-      const abilityAct = chooseHeroAbilityAction(engine, state, units);
+      const abilityAct = chooseHeroAbilityAction(engine, state, units, opts);
       if (abilityAct) return abilityAct;
       if (cp < SPARE_CP) return null;
       const hurt = units.filter((u) =>
@@ -958,14 +1051,14 @@ function mainAction(
       return best && lost(best) >= 2 ? { t: 'command', command: 'rally', unit: best.id } : null;
     }
     case 'movement': {
-      const ambush = npcChameleonAction(engine, state, player);
+      const ambush = npcChameleonAction(engine, state, player, opts);
       if (ambush) return ambush;
       const goddess = replacementAction(engine, state, player, phase);
       if (goddess) return goddess;
       const setUp = sylvanethMovementAction(engine, state, player, planHelpers(engine));
       if (setUp) return setUp;
       for (const unit of units) {
-        const action = movementAction(engine, state, unit);
+        const action = movementAction(engine, state, unit, opts);
         if (action) return action;
       }
       return null;
@@ -987,7 +1080,7 @@ function mainAction(
         // Skinks shoot the melee unit Star-venom is worth using on (M5t).
         const venomAim = venomShot(engine, state, unit);
         if (venomAim) return { t: 'shoot', unit: unit.id, allocations: venomAim.allocations };
-        const { allocations, value } = bestAllocations(engine, state, unit, 'shoot');
+        const { allocations, value } = bestAllocations(engine, state, unit, 'shoot', opts);
         if (allocations.length === 0) continue;
         const allOutAttack = value >= 2 && canAllOutAttack(state, unit);
         return {
@@ -1023,13 +1116,17 @@ function mainAction(
               let best: { enemy: UnitState; gap: number } | null = null;
               for (const e of unitsOf(state, opponent(unit.owner))) {
                 if (!enemyChargeableOutsideNeutral(engine.scenario, e)) continue;
+                if (opts?.deprioritiseTerrain && isFactionTerrainUnit(engine.scenario, e)) continue;
                 const gap = unitDistance(engine.scenario, unit, e);
                 if (!best || gap < best.gap) best = { enemy: e, gap };
               }
               return best;
             })()
-          : nearestEnemy(engine, state, unit);
+          : nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
         if (!near || near.gap > CHARGE_GAP) continue;
+        if (opts?.safeHeroes && supportHeroChargeUnsafe(engine.scenario, state, unit, near.enemy)) {
+          continue;
+        }
         if (seraphonChargeOk(engine.scenario, state, unit, near.enemy) === false) continue;
         return { t: 'charge', unit: unit.id };
       }
@@ -1071,16 +1168,21 @@ function mainAction(
  * A move for this unit, or null to leave it. A normal move is declared only once a legal
  * placement for it is known, so the NPC never declares a move it then has to cancel.
  */
-export function movementAction(engine: Engine, state: GameState, unit: UnitState): Action | null {
+export function movementAction(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  opts?: BehaviourOpts,
+): Action | null {
   const options = engine.unitOptions(state, unit.id);
   if (options.some((o) => o.t === 'move' && o.kind === 'retreat')) {
-    const weak = bestAllocations(engine, state, unit, 'fight').value < 1;
+    const weak = bestAllocations(engine, state, unit, 'fight', opts).value < 1;
     const enemies = enemiesInCombat(engine.scenario, state, unit);
     if (!weak || enemies.length === 0 || contesting(engine, unit)) return null;
     const retreat: Action = { t: 'move', unit: unit.id, kind: 'retreat' };
     const declared = engine.apply(state, retreat).state;
     const d = engine.decision(declared);
-    return d?.kind === 'place' && placeAction(engine, declared, d) ? retreat : null;
+    return d?.kind === 'place' && placeAction(engine, declared, d, opts) ? retreat : null;
   }
   if (!options.some((o) => o.t === 'move' && o.kind === 'normal')) return null;
   if (sweepKind(engine.scenario, unit)) {
@@ -1089,7 +1191,7 @@ export function movementAction(engine: Engine, state: GameState, unit: UnitState
       ? { t: 'move', unit: unit.id, kind: 'normal' }
       : null;
   }
-  const goal = destination(engine, state, unit);
+  const goal = destination(engine, state, unit, opts);
   if (!goal) return null;
   const move = profileOf(engine.scenario, unit).move;
   // Run when the goal is beyond a normal move and the unit will not charge this turn.
@@ -1098,7 +1200,7 @@ export function movementAction(engine: Engine, state: GameState, unit: UnitState
     !isRanged(engine, unit) &&
     options.some((o) => o.t === 'move' && o.kind === 'run')
   ) {
-    const near = nearestEnemy(engine, state, unit);
+    const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
     if (!near || near.gap > move + CHARGE_GAP) {
       if (ashCloudsBlocksEntry(engine.scenario, state, unit)) {
         const probe = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;

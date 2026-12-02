@@ -85,7 +85,7 @@ import { npcOubliettePicks } from '../engine/manifestations.js';
 import { inCreepingOvergrowth } from '../engine/overgrowth.js';
 import { ARMOUR_CRUNCHER_ROLL_ID } from '../engine/seraphonActive.js';
 import { SCYTHING_BLADE_ID } from '../engine/sweep.js';
-import { ARCANE_VASSAL_ID } from '../rules/factions/kroak.js';
+import { ARCANE_VASSAL_ID, supremeUnbindBonus } from '../rules/factions/kroak.js';
 import {
   MAELSTROM_SUMMON_ENABLED,
   bestAllocations,
@@ -95,6 +95,15 @@ import {
   maelstromSpotIsHostile,
   nearestEnemy,
 } from './baseline.js';
+import {
+  DEFAULT_MIN_BANISH_CHANCE,
+  behaviourOpts,
+  interventionHasGoodOption,
+  isLowOddsBanish,
+  isTeleportThreat,
+  supportHeroChargeUnsafe,
+  type BehaviourOpts,
+} from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
@@ -715,18 +724,21 @@ function resolveHeroMagic(
   isIntervention: boolean,
   playFollowUp: boolean,
   budget: SearchBudget,
+  opts?: BehaviourOpts,
 ): GameState {
   if (isIntervention) {
-    return resolveStep(engine, fork, action, player);
+    return resolveStep(engine, fork, action, player, opts);
   }
-  let s = resolve(engine, fork, action, player, chooseAction);
+  const policy = (e: Engine, st: GameState) =>
+    chooseAction(e, st, engine.decision(st)?.player === player ? opts : undefined);
+  let s = resolve(engine, fork, action, player, policy);
   if (!playFollowUp || budget.used >= budget.nodes) return s;
   const d = engine.decision(s);
   if (!d || d.kind !== 'main' || d.phase !== 'hero' || d.player !== player) return s;
-  const next = chooseAction(engine, s);
+  const next = policy(engine, s);
   if (next.t === 'pass' || next.t === 'command') return s;
   budget.used++;
-  s = resolve(engine, s, next, player, chooseAction);
+  s = resolve(engine, s, next, player, policy);
   return s;
 }
 
@@ -735,7 +747,13 @@ function resolveHeroMagic(
  * damage allocation, spell or placement finishes and control returns to `main`, `fightPick`,
  * a phase-level reaction window, or the next phase (never playing out the opponent's full turn).
  */
-function resolveStep(engine: Engine, fork: GameState, action: Action, player: PlayerId): GameState {
+function resolveStep(
+  engine: Engine,
+  fork: GameState,
+  action: Action,
+  player: PlayerId,
+  opts?: BehaviourOpts,
+): GameState {
   const startStack = fork.stack.length;
   const startPhase = fork.phase;
   const startActive = fork.active;
@@ -761,7 +779,10 @@ function resolveStep(engine: Engine, fork: GameState, action: Action, player: Pl
     } else if (d.kind === 'place' && d.reason === 'powerThrough' && d.player === player) {
       next = powerThroughPlacementAction(engine, s, d);
     }
-    s = engine.apply(s, next ?? chooseAction(engine, s)).state;
+    s = engine.apply(
+      s,
+      next ?? chooseAction(engine, s, d.player === player ? opts : undefined),
+    ).state;
   }
   return s;
 }
@@ -842,6 +863,7 @@ function staticTargetScore(
   state: GameState,
   abilityId: string,
   targetId: UnitId,
+  focusTeleporters = false,
 ): number {
   const { scenario } = engine;
   const u = state.units[targetId];
@@ -853,20 +875,21 @@ function staticTargetScore(
     (e) => e.id === abilityId && e.targetUnit === targetId,
   );
   const dupPenalty = already ? -5000 : 0;
+  const teleBonus = focusTeleporters && isTeleportThreat(scenario, u) ? 450 : 0;
 
   if (abilityId === COMETS_CALL_ID) {
-    return dupPenalty + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
+    return dupPenalty + teleBonus + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
   }
   if (
     abilityId === CELESTIAL_DELIVERANCE_ID ||
     abilityId === METAMORPHOSIS_ID ||
     abilityId === ENRAGE_THE_SPITES_ID
   ) {
-    return dupPenalty + (n === 1 && left <= 3 ? 1000 : 0) + p.points;
+    return dupPenalty + teleBonus + (n === 1 && left <= 3 ? 1000 : 0) + p.points;
   }
   if (abilityId === CELESTIAL_DOOM_ID) {
     const ward = p.ward ?? unitGrants(scenario, state, u).ward;
-    return dupPenalty + (ward != null ? 1500 : -500) + p.points;
+    return dupPenalty + teleBonus + (ward != null ? 1500 : -500) + p.points;
   }
   if (abilityId === JADE_THORNS_ID || abilityId === SONG_OF_WAR_ID) {
     const engaged = inCombat(scenario, state, u);
@@ -882,10 +905,10 @@ function staticTargetScore(
   }
   if (abilityId === GRASPING_ROOTS_ID) {
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;
-    return dupPenalty + baselineMeleeOutput(scenario, u) * 30 + p.points * 0.2;
+    return dupPenalty + teleBonus + baselineMeleeOutput(scenario, u) * 30 + p.points * 0.2;
   }
   if (abilityId === MYSTICAL_UNFORGING_ID) {
-    return dupPenalty + rendingMeleeOutput(scenario, u) * 35 + p.points * 0.2;
+    return dupPenalty + teleBonus + rendingMeleeOutput(scenario, u) * 35 + p.points * 0.2;
   }
   if (abilityId === SONG_OF_THE_LOST_ID) {
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
@@ -904,10 +927,14 @@ function magicCandidates(
   player: PlayerId,
   baseline: Action,
   max: number,
+  bopts?: BehaviourOpts,
+  isIntervention = false,
 ): Action[] {
   const { scenario } = engine;
   type Ranked = { action: Action; score: number; kind: string; abilityId: string };
   const ranked: Ranked[] = [];
+  const focusTele = Boolean(bopts?.focusTeleporters);
+  const minBanish = bopts?.interventionMinBanishChance ?? DEFAULT_MIN_BANISH_CHANCE;
 
   for (const unit of unitsOf(state, player)) {
     if (unit.status !== 'battlefield') continue;
@@ -955,6 +982,10 @@ function magicCandidates(
 
       if (o.kind === 'banish') {
         for (const tid of o.targets) {
+          if (bopts?.smartIntervention && isIntervention) {
+            const tgt = state.units[tid];
+            if (tgt && isLowOddsBanish(scenario, unit, tgt, minBanish)) continue;
+          }
           ranked.push({
             action: { t: 'ability', unit: unit.id, abilityId: 'banish', target: tid },
             score: 850,
@@ -990,21 +1021,22 @@ function magicCandidates(
 
       const sortedTargets = [...o.targets].sort(
         (a, b) =>
-          staticTargetScore(engine, state, o.abilityId, b) -
-            staticTargetScore(engine, state, o.abilityId, a) || (a < b ? -1 : 1),
+          staticTargetScore(engine, state, o.abilityId, b, focusTele) -
+            staticTargetScore(engine, state, o.abilityId, a, focusTele) || (a < b ? -1 : 1),
       );
 
       if ((o.maxTargets ?? 1) > 1) {
         const bestMulti = sortedTargets.slice(0, o.maxTargets ?? 1);
         ranked.push({
           action: { t: 'ability', unit: unit.id, abilityId: o.abilityId, targets: bestMulti },
-          score: 950 + staticTargetScore(engine, state, o.abilityId, bestMulti[0]!) * 0.2,
+          score:
+            950 + staticTargetScore(engine, state, o.abilityId, bestMulti[0]!, focusTele) * 0.2,
           kind: o.kind,
           abilityId: o.abilityId,
         });
       } else {
         for (const tid of sortedTargets.slice(0, 2)) {
-          const s = staticTargetScore(engine, state, o.abilityId, tid);
+          const s = staticTargetScore(engine, state, o.abilityId, tid, focusTele);
           const damageBoost =
             o.abilityId === CELESTIAL_DELIVERANCE_ID ||
             o.abilityId === COMETS_CALL_ID ||
@@ -1369,6 +1401,7 @@ function reactionChoice(
   if (d.trigger.startsWith('ambush:')) return baseline;
 
   const { scenario } = engine;
+  const opts = behaviourOpts(config);
   const maxCands = Math.max(2, Math.min(Math.floor(prior(config, 'maxCandidates', 8)), 4));
   const samples = Math.max(
     1,
@@ -1400,7 +1433,7 @@ function reactionChoice(
         salt: SALT.allOutDefence + hashId(d.trigger),
         samples: aodSamples,
         margin: prior(config, 'heroCommandMargin', 0.05),
-        rollout: (fork, a) => resolveStep(engine, fork, a, d.player),
+        rollout: (fork, a) => resolveStep(engine, fork, a, d.player, opts),
       },
       meter,
     );
@@ -1413,11 +1446,16 @@ function reactionChoice(
       .filter((o) => o.command === 'counterCharge')
       .map((o) => {
         const u = state.units[o.unit]!;
-        const gap = nearestEnemy(engine, state, u)?.gap ?? Infinity;
+        const near = nearestEnemy(engine, state, u, Boolean(opts.deprioritiseTerrain));
+        const gap = near?.gap ?? Infinity;
         const dmg = baselineMeleeOutput(scenario, u);
-        return { o, gap, dmg, ranged: isRanged(engine, u) && !u.isManifestation };
+        const unsafeHero =
+          Boolean(opts.safeHeroes) &&
+          near !== null &&
+          supportHeroChargeUnsafe(scenario, state, u, near.enemy);
+        return { o, gap, dmg, ranged: isRanged(engine, u) && !u.isManifestation, unsafeHero };
       })
-      .filter((x) => !x.ranged && x.dmg > 0 && x.gap <= 8.5)
+      .filter((x) => !x.ranged && !x.unsafeHero && x.dmg > 0 && x.gap <= 8.5)
       .sort((a, b) => b.dmg / Math.max(2, b.gap) - a.dmg / Math.max(2, a.gap));
     // Skip search when no melee unit is in realistic range and baseline already passes.
     if (ranked.length === 0 && baseline.t === 'pass') return baseline;
@@ -1438,7 +1476,7 @@ function reactionChoice(
         salt: SALT.counterCharge,
         samples: ccSamples,
         margin: prior(config, 'heroCommandMargin', 0.05),
-        rollout: (fork, a) => resolveStep(engine, fork, a, d.player),
+        rollout: (fork, a) => resolveStep(engine, fork, a, d.player, opts),
         scoreOpts: () => ({ counterCharge: true }),
       },
       meter,
@@ -1547,8 +1585,28 @@ function reactionChoice(
       acts.push(...rallies);
     }
     if (!isOff(config, HERO_OFF.reactions)) {
-      const interventions = d.options
-        .filter((o) => o.command === 'magicalIntervention')
+      const minBanish = opts.interventionMinBanishChance ?? DEFAULT_MIN_BANISH_CHANCE;
+      const miOpts = d.options.filter((o) => {
+        if (o.command !== 'magicalIntervention') return false;
+        if (!opts.smartIntervention) return true;
+        return interventionHasGoodOption(engine, state, state.units[o.unit]!, minBanish);
+      });
+      if (opts.smartIntervention && miOpts.length > 1) {
+        miOpts.sort((a, b) => {
+          const ua = state.units[a.unit]!;
+          const ub = state.units[b.unit]!;
+          const ba = supremeUnbindBonus(scenario, ua);
+          const bb = supremeUnbindBonus(scenario, ub);
+          const pa = profileOf(scenario, ua);
+          const pb = profileOf(scenario, ub);
+          return (
+            bb - ba ||
+            Math.max(pb.wizard ?? 0, pb.priest ?? 0) - Math.max(pa.wizard ?? 0, pa.priest ?? 0) ||
+            pb.points - pa.points
+          );
+        });
+      }
+      const interventions = miOpts
         .slice(0, 1)
         .map((o): Action => ({ t: 'command', command: 'magicalIntervention', unit: o.unit }));
       acts.push(...interventions);
@@ -1565,7 +1623,7 @@ function reactionChoice(
         salt: SALT.rally + 1,
         samples,
         margin: prior(config, 'heroCommandMargin', 0.05),
-        rollout: (fork, a) => resolveStep(engine, fork, a, d.player),
+        rollout: (fork, a) => resolveStep(engine, fork, a, d.player, opts),
       },
       meter,
     );
@@ -1633,6 +1691,7 @@ export function plannedHeroAction(
   const d = engine.decision(state);
   if (!d) return null;
 
+  const opts = behaviourOpts(config);
   const maxCands = Math.max(2, Math.min(Math.floor(prior(config, 'maxCandidates', 8)), 4));
   const samples = Math.max(
     1,
@@ -1667,7 +1726,15 @@ export function plannedHeroAction(
       }
 
       const magicCap = Math.min(maxCands, Math.floor(prior(config, 'heroCandidates', 3)));
-      const cands = magicCandidates(engine, state, d.player, baseline, magicCap);
+      const cands = magicCandidates(
+        engine,
+        state,
+        d.player,
+        baseline,
+        magicCap,
+        opts,
+        isIntervention,
+      );
       if (cands.length >= 2) {
         const magicSamples = Math.max(1, Math.floor(prior(config, 'heroMagicSamples', samples)));
         return searchBest(
@@ -1684,7 +1751,7 @@ export function plannedHeroAction(
               const followUp =
                 a.t === 'ability' &&
                 (a.abilityId === CELESTIAL_DOOM_ID || a.abilityId === ARCANE_VASSAL_ID);
-              return resolveHeroMagic(engine, fork, a, d.player, isIntervention, followUp, b);
+              return resolveHeroMagic(engine, fork, a, d.player, isIntervention, followUp, b, opts);
             },
           },
           meter,
@@ -1730,7 +1797,7 @@ export function plannedHeroAction(
     if (!commandBlocker(engine.scenario, state, d.player, 'allOutAttack', unit)) {
       const baseAoa = baseline.allOutAttack === true;
       // Skip search for trivial shooting attacks (< 2 expected damage) when baseline skips AoA.
-      if (!baseAoa && bestAllocations(engine, state, unit, 'shoot').value < 2) {
+      if (!baseAoa && bestAllocations(engine, state, unit, 'shoot', opts).value < 2) {
         return baseline;
       }
       const alt: Action = {
@@ -1769,7 +1836,7 @@ export function plannedHeroAction(
     const unit = state.units[d.unit]!;
     if (!commandBlocker(engine.scenario, state, d.player, 'allOutAttack', unit)) {
       const baseAoa = baseline.allOutAttack === true;
-      if (!baseAoa && bestAllocations(engine, state, unit, d.mode).value < 2) {
+      if (!baseAoa && bestAllocations(engine, state, unit, d.mode, opts).value < 2) {
         return baseline;
       }
       const alt: Action = {

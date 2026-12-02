@@ -60,14 +60,28 @@ import { sweepKind } from '../engine/sweep.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { underdog } from '../rules/core/round.js';
 import { CHARGE_GAP, destination, isRanged, movementAction, nearestEnemy } from './baseline.js';
+import {
+  behaviourOpts,
+  hammerExposureAt,
+  isMainHammer,
+  teleportFocusMultiplier,
+  type BehaviourOpts,
+} from './heuristics.js';
 import type { NpcConfig } from './params/schema.js';
 import { moveTowards } from './placement.js';
-import { seraphonGoal } from './seraphonPlan.js';
+import { seraphonGoal, seraphonRole } from './seraphonPlan.js';
 import { twoDiceChance } from './sylvaneth.js';
+import {
+  buildTacticPlanCtx,
+  tacticCandidates,
+  tacticPlanScore,
+  type PlanUnitPos,
+  type TacticPlanCtx,
+} from './tacticPlan.js';
 
 type Point = { x: number; y: number };
 type Kind = 'hold' | 'normal' | 'run';
-type Why = 'hold' | 'default' | 'objective' | 'away' | 'kite' | 'setUp' | 'screen';
+type Why = 'hold' | 'default' | 'objective' | 'away' | 'kite' | 'setUp' | 'screen' | 'tactic';
 
 interface Candidate {
   why: Why;
@@ -122,6 +136,17 @@ function priors(config: NpcConfig) {
     monsterObjectives: (p.moveMonsterObjectives ?? 0) > 0,
     /** Candidate kinds switched off (bit per `Why`, for measuring each one). */
     off: Math.floor(p.moveOff ?? 0),
+    /** Battle-tactic and contested-objective movement planning (G2). */
+    tacticMovement: Boolean(config.features.tacticMovement),
+    /** Weight in VP of completing a Battle Tactic tier (default 5 VP). */
+    tacticVpWeight: p.moveTacticVpWeight ?? 5,
+    /** Protect main hammer from turn-1 multi-Monster + shooting exposure (G2). */
+    protectHammer: Boolean(config.features.protectHammer),
+    /** Focus teleport-away threats (G2). */
+    focusTeleporters: Boolean(config.features.focusTeleporters),
+    /** Deprioritise faction terrain (G2). */
+    deprioritiseTerrain: Boolean(config.features.deprioritiseTerrain),
+    opts: behaviourOpts(config),
   };
 }
 
@@ -133,6 +158,7 @@ const OFF_BITS: Partial<Record<Why, number>> = {
   kite: 4,
   setUp: 8,
   screen: 16,
+  tactic: 32,
 };
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -215,8 +241,18 @@ function plannable(engine: Engine, state: GameState, unit: UnitState): boolean {
 }
 
 /** True when the Seraphon plan has an opinion on this unit's move (it then keeps it). */
-function fixedByPlan(engine: Engine, state: GameState, unit: UnitState): boolean {
-  return seraphonGoal(engine.scenario, state, unit) !== undefined;
+function fixedByPlan(engine: Engine, state: GameState, unit: UnitState, pr: Priors): boolean {
+  const goal = seraphonGoal(engine.scenario, state, unit, pr.opts);
+  if (goal === undefined) return false;
+  // When battle-tactic planning is on, unparked Skink skirmishers may detour for 5 VP tactics.
+  if (
+    pr.tacticMovement &&
+    seraphonRole(engine.scenario, state, unit) === 'skirmisher' &&
+    goal !== null
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /** The baseline's move kind for a goal (its run rule), as `movementAction` decides it. */
@@ -226,10 +262,11 @@ function baselineKind(
   unit: UnitState,
   goalDistance: number,
   canRun: boolean,
+  opts?: BehaviourOpts,
 ): Kind {
   const move = profileOf(engine.scenario, unit).move;
   if (goalDistance > move + 2 && !isRanged(engine, unit) && canRun) {
-    const near = nearestEnemy(engine, state, unit);
+    const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
     if (!near || near.gap > move + CHARGE_GAP) return 'run';
   }
   return 'normal';
@@ -249,6 +286,8 @@ interface Ctx {
   ownControl: Map<string, number>;
   enemyControl: Map<string, number>;
   underdog: boolean;
+  /** Active battle-tactic planning context when `tacticMovement` is enabled. */
+  tactic: TacticPlanCtx | null;
 }
 
 function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors): Ctx {
@@ -280,6 +319,16 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
     ownControl.set(id, s[player]);
     enemyControl.set(id, s[opponent(player)]);
   }
+  const tactic = pr.tacticMovement
+    ? buildTacticPlanCtx(
+        engine,
+        state,
+        player,
+        foes.map((f) => ({ at: f.c, r: f.r, reach: f.engaged ? 0 : f.move + CHARGE_GAP })),
+        pr.vpPoints,
+        pr.tacticVpWeight,
+      )
+    : null;
   return {
     engine,
     state,
@@ -292,6 +341,7 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
     ownControl,
     enemyControl,
     underdog: underdog(state) === player,
+    tactic,
   };
 }
 
@@ -336,7 +386,8 @@ function attackValue(ctx: Ctx, m: Side, at: Point, kind: Kind): number {
     if (!ranged && d.melee > 0 && gap <= CHARGE_GAP) {
       v += twoDiceChance(Math.max(2, Math.ceil(gap - 0.5))) * Math.min(d.melee, f.woundsLeft);
     }
-    best = Math.max(best, v * f.perWound);
+    const mult = ctx.pr.focusTeleporters ? teleportFocusMultiplier(ctx.engine.scenario, f.unit) : 1;
+    best = Math.max(best, v * f.perWound * mult);
   }
   return best;
 }
@@ -407,6 +458,8 @@ function candidates(
   const { engine, state, pr } = ctx;
   const unit = m.unit;
   const frail = fragile(engine, unit);
+  const hammerT1 =
+    pr.protectHammer && state.round === 1 && isMainHammer(engine.scenario, state, unit);
   const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
   const out: Candidate[] = [];
   const add = (
@@ -429,19 +482,28 @@ function candidates(
     ) {
       return;
     }
+    let exposurePenalty = 0;
+    if (hammerT1) {
+      const canChargeHere =
+        kind !== 'run' && ctx.foes.some((f) => dist(at, f.c) - m.r - f.r <= CHARGE_GAP);
+      if (!canChargeHere && hammerExposureAt(engine.scenario, state, unit, at).exposed) {
+        exposurePenalty = 250;
+      }
+    }
     // Only a fragile unit weighs the enemy's threat: the others play the baseline's aggression.
     const score =
       pr.attack * attackValue(ctx, m, at, kind) -
-      (frail ? pr.threat * threatCost(ctx, m, at) : 0) +
+      (frail ? pr.threat * threatCost(ctx, m, at) : 0) -
+      exposurePenalty +
       bonus;
     out.push({ why, kind, target, distance, at, score, control: controlAt(ctx, m, at), base });
   };
   const canRun = allowance.run !== null;
   // The baseline's own choice (its move, or holding where it would not move).
-  const goal = destination(engine, state, unit);
+  const goal = destination(engine, state, unit, pr.opts);
   let charges = false;
   if (goal) {
-    const kind = baselineKind(engine, state, unit, goal.distance, canRun);
+    const kind = baselineKind(engine, state, unit, goal.distance, canRun, pr.opts);
     add('default', kind, goal, goal.distance, pr.keep, true);
     if (!fixed) add('hold', 'hold', m.c, 0);
     const end = out[0]?.at;
@@ -454,23 +516,41 @@ function candidates(
   if (!out.some((c) => c.base)) add('hold', 'hold', m.c, 0, pr.keep, true);
   if (fixed) return out.filter((c) => c.base);
 
-  // Each objective within a normal move or a run that no enemy contests, unless the baseline's
-  // move already sets up a charge.
-  const monster = (profileOf(engine.scenario, unit).keywords ?? []).includes('MONSTER');
+  // Each objective within a normal move or a run that no enemy contests (or, when `tacticMovement`
+  // is on, an enemy-contested objective this unit can out-control), unless the baseline's move
+  // already sets up a charge.
+  const unitProf = profileOf(engine.scenario, unit);
+  const monster = (unitProf.keywords ?? []).includes('MONSTER');
+  const unitMaxControl = aliveCount(unit) * unitProf.control + (ctx.underdog ? 3 : 0);
   if (!charges && (pr.monsterObjectives || !monster)) {
     for (const o of activeObjectives(engine.scenario, state)) {
       if (state.objectives.find((x) => x.id === o.id)?.stable === false) continue;
       if (ashBlocked && !objectiveReachableOutsideNeutral(engine.scenario.battlefield, o)) {
         continue;
       }
-      if ((ctx.enemyControl.get(o.id) ?? 0) > 0) continue;
-      const d = dist(m.c, o);
+      const enemyCtrl = ctx.enemyControl.get(o.id) ?? 0;
+      let targetPt: Point = o;
+      if (enemyCtrl > 0) {
+        if (!pr.tacticMovement) continue;
+        const curOwn = ctx.ownControl.get(o.id) ?? 0;
+        const alreadyHeld = state.objectives.find((x) => x.id === o.id)?.controller === ctx.player;
+        const needed = alreadyHeld ? enemyCtrl : enemyCtrl + 1;
+        if (curOwn + unitMaxControl < needed) continue;
+        // Aim at the friendly rim of the objective so we can contest without entering 3" combat.
+        const dCenter = dist(m.c, o) || 1;
+        const pull = Math.min(o.radius * 0.65, dCenter * 0.5);
+        targetPt = {
+          x: o.x + ((m.c.x - o.x) / dCenter) * pull,
+          y: o.y + ((m.c.y - o.y) / dCenter) * pull,
+        };
+      }
+      const d = dist(m.c, targetPt);
       if (d < 0.5) continue;
       // The nearer of two objectives worth the same is taken (a tie-break, not a cost).
       const near = -0.1 * d;
-      if (d - o.radius - m.r <= allowance.normal) add('objective', 'normal', o, d, near);
+      if (d - o.radius - m.r <= allowance.normal) add('objective', 'normal', targetPt, d, near);
       else if (canRun && d - o.radius - m.r <= allowance.run!) {
-        add('objective', 'run', o, d, near);
+        add('objective', 'run', targetPt, d, near);
       }
     }
   }
@@ -496,7 +576,8 @@ function candidates(
   const ranged = isRanged(engine, unit);
   const meleeFoe = (f: Side): number => {
     const d = ctx.out.get(unit.id)!.get(f.unit.id)!;
-    return Math.min(d.melee, f.woundsLeft) * f.perWound;
+    const mult = pr.focusTeleporters ? teleportFocusMultiplier(engine.scenario, f.unit) : 1;
+    return Math.min(d.melee, f.woundsLeft) * f.perWound * mult;
   };
   if (ranged && frail) {
     // Kite: in range of the best target, beyond the likely charge of the nearest enemy.
@@ -560,7 +641,27 @@ function candidates(
         y: friend.c.y + ((foe.c.y - friend.c.y) / len) * off,
       };
       const d = dist(m.c, spot);
-      if (d <= allowance.normal + 0.25) add('screen', 'normal', spot, d, pr.screen * ward.cost);
+      const screenMult =
+        pr.protectHammer && state.round === 1 && isMainHammer(engine.scenario, state, friend.unit)
+          ? 1.5
+          : 1;
+      if (d <= allowance.normal + 0.25) {
+        add('screen', 'normal', spot, d, pr.screen * screenMult * ward.cost);
+      }
+    }
+  }
+
+  // Battle-tactic movement spots (G2, behind `tacticMovement`).
+  if (ctx.tactic) {
+    const allPos: PlanUnitPos[] = ctx.mine.map((x) => ({
+      unit: x.unit,
+      at: x.c,
+      r: x.r,
+      engaged: x.engaged,
+      control: aliveCount(x.unit) * profileOf(engine.scenario, x.unit).control,
+    }));
+    for (const spot of tacticCandidates(ctx.tactic, unit, m.c, m.r, allowance, allPos)) {
+      add('tactic', spot.kind, spot.target, spot.distance, spot.bonus);
     }
   }
   return out;
@@ -621,13 +722,33 @@ function planned(
   allowance: { normal: number; run: number | null },
 ): Planned {
   const m = ctx.mine.find((x) => x.unit.id === unit.id) ?? side(ctx.engine, ctx.state, unit);
-  const fixed = fixedByPlan(ctx.engine, ctx.state, unit);
+  const fixed = fixedByPlan(ctx.engine, ctx.state, unit, ctx.pr);
   return {
     unit,
     fixed,
     candidates: candidates(ctx, m, fixed, allowance),
     current: controlNow(ctx, unit),
   };
+}
+
+/** Builds the joint planned unit positions for battle-tactic scoring in `beam`. */
+function plannedPositions(
+  ctx: Ctx,
+  units: readonly Planned[],
+  steps: readonly { unit: number; cand: number }[],
+): PlanUnitPos[] {
+  const overrides = new Map<string, Point>();
+  for (const s of steps) {
+    const p = units[s.unit]!;
+    overrides.set(p.unit.id, p.candidates[s.cand]!.at);
+  }
+  return ctx.mine.map((m) => ({
+    unit: m.unit,
+    at: overrides.get(m.unit.id) ?? m.c,
+    r: m.r,
+    engaged: m.engaged,
+    control: aliveCount(m.unit) * profileOf(ctx.engine.scenario, m.unit).control,
+  }));
 }
 
 /** Moves `units[forced]` first when given; returns the steps of the best plan. */
@@ -639,12 +760,21 @@ function beam(ctx: Ctx, units: Planned[], forced?: number): Node['steps'] {
     return h ? h.score : Math.max(...p.candidates.map((c) => c.score));
   };
   const base = units.reduce((s, p) => s + holdScore(p), 0);
+  const initialTactic = ctx.tactic
+    ? tacticPlanScore(ctx.tactic, plannedPositions(ctx, units, []), own, enemy, units.length > 0)
+    : 0;
   let frontier: Node[] = [
-    { steps: [], done: new Set(), own, score: base + objectiveTerm(ctx, own, enemy) },
+    {
+      steps: [],
+      done: new Set(),
+      own,
+      score: base + objectiveTerm(ctx, own, enemy) + initialTactic,
+    },
   ];
   for (let depth = 0; depth < units.length; depth++) {
     const children: Node[] = [];
     const seen = new Set<string>();
+    const partial = depth < units.length - 1;
     for (const node of frontier) {
       units.forEach((p, ui) => {
         if (node.done.has(ui)) return;
@@ -667,11 +797,14 @@ function beam(ctx: Ctx, units: Planned[], forced?: number): Node['steps'] {
             const q = units[s.unit]!;
             unitsScore += q.candidates[s.cand]!.score - holdScore(q);
           }
+          const tacticScore = ctx.tactic
+            ? tacticPlanScore(ctx.tactic, plannedPositions(ctx, units, steps), next, enemy, partial)
+            : 0;
           children.push({
             steps,
             done,
             own: next,
-            score: unitsScore + objectiveTerm(ctx, next, enemy),
+            score: unitsScore + objectiveTerm(ctx, next, enemy) + tacticScore,
           });
         });
       });
@@ -754,7 +887,7 @@ function nextMove(
     for (const unit of unitsOf(state, player)) {
       const c = chosen.get(unit.id);
       if (!c || c.base) {
-        const action = movementAction(engine, state, unit);
+        const action = movementAction(engine, state, unit, pr.opts);
         if (action) return { unit, c: null, action };
         continue;
       }
