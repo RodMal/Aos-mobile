@@ -17,6 +17,7 @@ import {
   type ReadonlyPoint,
 } from '../geom/index.js';
 import { addEffect, hasEffectiveKeyword } from './abilities/effects.js';
+import { battleplanRules } from '../rules/battleplans/index.js';
 import { illegal, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -565,6 +566,7 @@ export function resolvePlaceOfPower(
 
   ctx.s.placeOfPowerUsedBy = [...(ctx.s.placeOfPowerUsedBy ?? []), unit.owner];
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), PLACE_OF_POWER_ID];
+  battleplanRules(ctx.scenario.battlefield.id).onPlaceOfPower?.(ctx, unit, terrain);
 
   const roll = ctx.rng.int(1, 6);
   ctx.events.push({

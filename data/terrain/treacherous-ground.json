@@ -1,0 +1,14 @@
+{
+  "battleplan": "treacherous-ground",
+  "note": "Authored from docs/research/ghb-2026-27-battleplans.md section 10 (Treacherous Ground). Positions match the card icons; sizes follow the guide (large ruin/outcrop 7x4, small outcrop 3x3, small spire 3x3).",
+  "features": [
+    { "id": "ruin-nw", "name": "Ruin", "kind": "ruin", "x": 6, "y": 11, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-n", "name": "Outcrop", "kind": "outcrop", "x": 25, "y": 11.5, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-ne", "name": "Outcrop", "kind": "outcrop", "x": 52.5, "y": 5.5, "w": 3, "h": 3, "rot": 0 },
+    { "id": "spire-w", "name": "Place of Power", "kind": "spire", "x": 22.5, "y": 22, "w": 3, "h": 3, "rot": 0 },
+    { "id": "spire-e", "name": "Place of Power", "kind": "spire", "x": 37.5, "y": 22, "w": 3, "h": 3, "rot": 0 },
+    { "id": "outcrop-s", "name": "Outcrop", "kind": "outcrop", "x": 34.5, "y": 33, "w": 7, "h": 4, "rot": 0 },
+    { "id": "ruin-se", "name": "Ruin", "kind": "ruin", "x": 53.5, "y": 33, "w": 7, "h": 4, "rot": 0 },
+    { "id": "outcrop-sw", "name": "Outcrop", "kind": "outcrop", "x": 7.5, "y": 38.5, "w": 3, "h": 3, "rot": 0 }
+  ]
+}

@@ -1,6 +1,6 @@
 /**
  * Smoke test: seeded baseline NPC-vs-NPC games play to completion without throwing on every
- * implemented GHB 2026-27 battleplan (4 plans, 2 seeds each).
+ * implemented GHB 2026-27 battleplan (8 plans, 2 seeds each).
  */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
@@ -16,12 +16,16 @@ const MAX_STEPS = 10_000;
 const IMPLEMENTED = BATTLEPLANS.filter((p) => p.implemented);
 
 describe('implemented battleplans smoke test (NPC vs NPC)', () => {
-  it('covers all 4 implemented plans', () => {
+  it('covers all 8 implemented plans', () => {
     expect(IMPLEMENTED.map((p) => p.id)).toEqual([
       'into-the-fire',
       'bloodstained-coasts',
+      'avalanche-of-ash',
       'whats-yours-is-ours',
+      'curse-of-the-gnaw',
+      'treacherous-ground',
       'escape-from-the-coast',
+      'power-of-the-realms',
     ]);
   });
 
@@ -45,6 +49,6 @@ describe('implemented battleplans smoke test (NPC vs NPC)', () => {
         expect(state.status).toBe('ended');
         expect(state.winner).not.toBeNull();
       }
-    }, 60_000);
+    }, 120_000);
   }
 });

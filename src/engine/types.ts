@@ -245,6 +245,10 @@ export interface PlayerState {
 export interface ObjectiveState {
   id: string;
   controller: PlayerId | null;
+  /** Treacherous Ground: whether this objective is currently stable (set only on plans that use it). */
+  stable?: boolean;
+  /** Power of the Realms: whether this objective is currently the primary objective. */
+  primary?: boolean;
 }
 
 export type EffectExpiry = 'attack' | 'phase' | 'turn' | 'startOfNextTurn' | 'battle';
@@ -665,8 +669,10 @@ export interface GameState {
    * Overrides the default odd=golden-lions / even=sun-seekers pairing for that round only.
    */
   covetedPairOverride?: { round: number; kind: 'golden-lions' | 'sun-seekers' } | null;
-  /** Objective IDs removed from the battlefield for the rest of the game (e.g. Escape from the Coast). */
+  /** Objective IDs removed from the battlefield for the rest of the game (e.g. Escape from the Coast, Avalanche of Ash). */
   removedObjectives?: string[];
+  /** Curse of the Gnaw: instability level (1..6), raised by Activate Place of Power and reset to 1 by Echoes of Blight City. */
+  instabilityLevel?: number;
 }
 
 // ─── Decisions ──────────────────────────────────────────────────────────────────

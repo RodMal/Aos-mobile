@@ -509,6 +509,7 @@ function candidates(
   const unitMaxControl = aliveCount(unit) * unitProf.control + (ctx.underdog ? 3 : 0);
   if (!charges && (pr.monsterObjectives || !monster)) {
     for (const o of activeObjectives(engine.scenario, state)) {
+      if (state.objectives.find((x) => x.id === o.id)?.stable === false) continue;
       const enemyCtrl = ctx.enemyControl.get(o.id) ?? 0;
       let targetPt: Point = o;
       if (enemyCtrl > 0) {
@@ -653,10 +654,39 @@ function objectiveVp(mine: number, theirs: number): number {
 }
 
 function objectiveTerm(ctx: Ctx, own: Map<string, number>, enemy: Map<string, number>): number {
+  const hasPrimary = ctx.state.objectives.some((o) => o.primary !== undefined);
+  if (hasPrimary) {
+    let mineTotal = 0;
+    let theirsTotal = 0;
+    let mineSecondary = 0;
+    let theirsSecondary = 0;
+    let minePrimary = false;
+    let theirsPrimary = false;
+    for (const o of ctx.state.objectives) {
+      if (isObjectiveRemoved(ctx.state, o.id)) continue;
+      const a = own.get(o.id) ?? 0;
+      const b = enemy.get(o.id) ?? 0;
+      const controller = a > b ? ctx.player : b > a ? opponent(ctx.player) : o.controller;
+      if (controller === ctx.player) {
+        mineTotal++;
+        if (o.primary) minePrimary = true;
+        else mineSecondary++;
+      } else if (controller !== null && controller !== undefined) {
+        theirsTotal++;
+        if (o.primary) theirsPrimary = true;
+        else theirsSecondary++;
+      }
+    }
+    const myVp =
+      (minePrimary ? 3 : 0) + (mineSecondary >= 2 ? 3 : 0) + (mineTotal > theirsTotal ? 4 : 0);
+    const theirVp =
+      (theirsPrimary ? 3 : 0) + (theirsSecondary >= 2 ? 3 : 0) + (theirsTotal > mineTotal ? 4 : 0);
+    return ctx.pr.vpPoints * (myVp - ctx.pr.deny * theirVp);
+  }
   let mine = 0;
   let theirs = 0;
   for (const o of ctx.state.objectives) {
-    if (isObjectiveRemoved(ctx.state, o.id)) continue;
+    if (isObjectiveRemoved(ctx.state, o.id) || o.stable === false) continue;
     const a = own.get(o.id) ?? 0;
     const b = enemy.get(o.id) ?? 0;
     const controller = a > b ? ctx.player : b > a ? opponent(ctx.player) : o.controller;

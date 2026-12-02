@@ -14,8 +14,12 @@ test('picking Bloodstained Coasts in the new-game form starts on its battlefield
   await expect(picker.locator('option')).toHaveText([
     'Into the Fire',
     'Bloodstained Coasts',
+    'Avalanche of Ash',
     "What's Yours Is Ours",
+    'Curse of the Gnaw',
+    'Treacherous Ground',
     'Escape from the Coast',
+    'Power of the Realms',
   ]);
 
   await picker.selectOption('bloodstained-coasts');
@@ -37,4 +41,22 @@ test('picking Bloodstained Coasts in the new-game form starts on its battlefield
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
   await expect(page.getByTestId('pick-battleplan')).toHaveValue('bloodstained-coasts');
+});
+
+test('picking Power of the Realms reaches its battlefield with primary objective and terrain', async ({
+  page,
+}) => {
+  await page.goto('./?fast=1');
+  await expect(page.getByTestId('start-screen')).toBeVisible();
+
+  await page.getByTestId('pick-battleplan').selectOption('power-of-the-realms');
+  await page.getByTestId('pick-mine').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+  await page.getByTestId('pick-theirs').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+  await page.getByRole('radio', { name: 'Quick start' }).click();
+  await page.getByTestId('start-new-game').click();
+
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.locator('[data-objective]')).toHaveCount(5);
+  await expect(page.locator('[data-objective="sun-seekers"][data-primary="true"]')).toBeVisible();
+  await expect(page.locator('[data-terrain]')).toHaveCount(8);
 });

@@ -121,3 +121,27 @@ export function controlledCount(state: GameState, player: PlayerId): number {
   return state.objectives.filter((o) => !isObjectiveRemoved(state, o.id) && o.controller === player)
     .length;
 }
+
+/**
+ * Living non-manifestation, non-faction-terrain units on the battlefield that have at least one
+ * model contesting `objectiveId` (ignoring removed objectives).
+ */
+export function unitsContestingObjective(
+  scenario: Scenario,
+  state: GameState,
+  objectiveId: string,
+): UnitState[] {
+  if (isObjectiveRemoved(state, objectiveId)) return [];
+  const out: UnitState[] = [];
+  for (const id of state.unitOrder) {
+    const unit = state.units[id]!;
+    if (unit.status !== 'battlefield' || unit.isManifestation) continue;
+    const profile = profileOf(scenario, unit);
+    if (profile.isFactionTerrain || profile.isManifestation) continue;
+    const contests = unit.models.some(
+      (m, i) => m.alive && contestedObjective(scenario, unit, i, state)?.id === objectiveId,
+    );
+    if (contests) out.push(unit);
+  }
+  return out;
+}

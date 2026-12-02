@@ -312,7 +312,7 @@ describe('battleplan registry and metadata (BP1)', () => {
 
   it('throws for unknown or unimplemented battleplan ids instead of falling back', () => {
     expect(() => battleplanRules('no-such-plan')).toThrow();
-    expect(() => battleplanRules('power-of-the-realms')).toThrow();
+    expect(() => battleplanRules('caverns-of-slaughter')).toThrow();
     expect(() => battlefieldFor('no-such-plan')).toThrow();
   });
 });
