@@ -80,6 +80,10 @@ export interface TacticPlanCtx {
   foes: { at: TacticPoint; r: number; reach: number }[];
   vpPoints: number;
   tacticVp: number;
+  /** Reliable affray spots (behind `tacticSpots`): per-unit nearest qualifying spots and pairing. */
+  spots: boolean;
+  /** Grid points (1") in the 0–6" strip outside friendly territory, with their distance to it. */
+  strip: { x: number; y: number; d: number }[];
 }
 
 const dist = (a: TacticPoint, b: TacticPoint): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -164,6 +168,7 @@ export function buildTacticPlanCtx(
   foes: readonly { at: TacticPoint; r: number; reach: number }[],
   vpPoints: number,
   tacticVpWeight: number,
+  spots = false,
 ): TacticPlanCtx | null {
   // Seizing the initiative forfeits battle tactic scoring this turn.
   if (state.seizedThisRound === player && state.turnIndex === 0) return null;
@@ -199,7 +204,107 @@ export function buildTacticPlanCtx(
     foes: [...foes],
     vpPoints,
     tacticVp: tacticVpWeight * vpPoints,
+    spots,
+    strip:
+      spots && cards.some((c) => c.id === SIEGE_OF_ASHES_ID && c.tier === 'affray')
+        ? computeStrip(w, h, ownPolys)
+        : [],
   };
+}
+
+/** Grid points (1" apart) outside friendly territory and within 6" of it, with their distance. */
+function computeStrip(
+  w: number,
+  h: number,
+  ownPolys: readonly Polygon[],
+): { x: number; y: number; d: number }[] {
+  const out: { x: number; y: number; d: number }[] = [];
+  for (let x = 0.5; x < w; x += 1) {
+    for (let y = 0.5; y < h; y += 1) {
+      const pt: ReadonlyPoint = [x, y];
+      if (insideAny(pt, ownPolys)) continue;
+      const d = minDistToPolys(pt, ownPolys);
+      if (d > 0.2 && d < 5.9) out.push({ x, y, d });
+    }
+  }
+  return out;
+}
+
+/**
+ * The 1" grid point within `window` of `around` nearest `from` that satisfies `ok` and is on the
+ * board and clear of enemy units, for a unit of radius `r`.
+ */
+function nearestGridSpot(
+  tctx: TacticPlanCtx,
+  from: TacticPoint,
+  r: number,
+  around: TacticPoint,
+  window: number,
+  ok: (p: TacticPoint) => boolean,
+): TacticPoint | null {
+  const { width: w, height: h } = tctx.engine.scenario.battlefield;
+  let best: TacticPoint | null = null;
+  let bestD = Infinity;
+  const x0 = Math.max(r + 0.5, Math.floor(around.x - window) + 0.5);
+  const x1 = Math.min(w - r - 0.5, around.x + window);
+  const y0 = Math.max(r + 0.5, Math.floor(around.y - window) + 0.5);
+  const y1 = Math.min(h - r - 0.5, around.y + window);
+  for (let x = x0; x <= x1; x += 1) {
+    for (let y = y0; y <= y1; y += 1) {
+      const p = { x, y };
+      const d = dist(p, from);
+      if (d >= bestD || !ok(p) || !clearOfFoes(p, r, tctx.foes)) continue;
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * For each active objective whose control range reaches the strip: the strip spot nearest its
+ * centre for a unit of radius `r` (contesting it), and a second spot beside the first.
+ */
+function objectiveStripSpots(tctx: TacticPlanCtx, r: number): TacticPoint[] {
+  const out: TacticPoint[] = [];
+  for (const o of activeObjectives(tctx.engine.scenario, tctx.state)) {
+    const first = nearestStripSpot(tctx, o, r);
+    if (!first || dist(first, o) > o.radius) continue;
+    out.push(first);
+    const second = nearestStripSpot(tctx, o, r, { at: first, lo: 2 * r + 0.3, hi: 2 * r + 2.6 });
+    if (second && dist(second, o) <= o.radius + r) out.push(second);
+  }
+  return out;
+}
+
+/**
+ * The strip point nearest `from` where a unit of radius `r` stands wholly outside friendly
+ * territory and wholly within 6" of it, clear of enemy units; with `near`, only points whose
+ * centre is `lo`..`hi` from it (to stand beside a partner).
+ */
+function nearestStripSpot(
+  tctx: TacticPlanCtx,
+  from: TacticPoint,
+  r: number,
+  near?: { at: TacticPoint; lo: number; hi: number },
+): TacticPoint | null {
+  const { width: w, height: h } = tctx.engine.scenario.battlefield;
+  let best: TacticPoint | null = null;
+  let bestD = Infinity;
+  for (const p of tctx.strip) {
+    if (p.d < r + 0.1 || p.d + r > 5.9) continue;
+    if (p.x < r + 0.5 || p.y < r + 0.5 || p.x > w - r - 0.5 || p.y > h - r - 0.5) continue;
+    if (near) {
+      const dn = dist(p, near.at);
+      if (dn < near.lo || dn > near.hi) continue;
+    }
+    const d = dist(p, from);
+    if (d >= bestD) continue;
+    if (!clearOfFoes(p, r, tctx.foes)) continue;
+    best = { x: p.x, y: p.y };
+    bestD = d;
+  }
+  return best;
 }
 
 /** Quarter index 0..3 if a unit of radius `r` centred at `at` qualifies for Search Every Inch. */
@@ -339,6 +444,29 @@ export function tacticCandidates(
       if (card.tier === 'affray') {
         // Form a Wall: 2+ units wholly outside friendly territory, wholly within 6" of it,
         // and within 3" of each other.
+        if (r <= 2.8 && !isMonster && tctx.spots) {
+          // The nearest strip spot, and a spot beside each partner's nearest strip spot, so two
+          // units planned one after the other meet in the strip.
+          // Strip spots that also contest an objective come first (the wall then holds it).
+          for (const o of objectiveStripSpots(tctx, r)) push(o, 1.5);
+          const own = nearestStripSpot(tctx, from, r);
+          if (own) push(own, 0.5);
+          for (const f of allMine) {
+            if (f.unit.id === unit.id || f.engaged || f.r > 2.8) continue;
+            if (hasKeyword(scenario, f.unit, 'MONSTER') || !isTacticUnit(scenario, f.unit))
+              continue;
+            const theirs = inWallStrip(f.at, f.r, tctx.ownPolys)
+              ? f.at
+              : nearestStripSpot(tctx, f.at, f.r);
+            if (!theirs || dist(theirs, f.at) > 14) continue;
+            const beside = nearestStripSpot(tctx, from, r, {
+              at: theirs,
+              lo: r + f.r + 0.3,
+              hi: r + f.r + 2.6,
+            });
+            if (beside) push(beside, 1);
+          }
+        }
         if (r <= 2.8 && !isMonster) {
           // If another friendly unit is already in the strip, join within 2.5" of it first.
           const existing = allMine.filter(
@@ -378,6 +506,39 @@ export function tacticCandidates(
         }
       }
     } else if (card.id === FLANKING_FIRESTORM_ID) {
+      if (card.tier === 'affray' && !unit.setUpThisTurn && tctx.spots) {
+        // The nearest spot contesting each objective or terrain feature from more than 6" from
+        // friendly territory (the side of a flank objective away from home counts).
+        for (const o of activeObjectives(scenario, state)) {
+          const spot = nearestGridSpot(
+            tctx,
+            from,
+            r,
+            o,
+            o.radius + r + 1,
+            (p) =>
+              dist(p, o) <= o.radius + r - 0.3 &&
+              minDistToPolys([p.x, p.y], tctx.ownPolys) > 6.3 + r,
+          );
+          if (spot) push(spot, 0.5);
+        }
+        for (const t of scenario.battlefield.terrain) {
+          const tc = { x: t.centre[0], y: t.centre[1] };
+          const spot = nearestGridSpot(
+            tctx,
+            from,
+            r,
+            tc,
+            8 + r,
+            (p) =>
+              !pointInPolygon([p.x, p.y], t.polygon) &&
+              distancePointToBoundary([p.x, p.y], t.polygon) <= 2.7 + r &&
+              dist(p, tc) <= 4.4 + r &&
+              minDistToPolys([p.x, p.y], tctx.ownPolys) > 6.3 + r,
+          );
+          if (spot) push(spot, 0.3);
+        }
+      }
       if (card.tier === 'affray' && !unit.setUpThisTurn) {
         // Ambuscade: 2+ controlled objectives or terrain features >6" from friendly territory.
         const objs = activeObjectives(scenario, state).filter(
@@ -463,7 +624,7 @@ export function tacticCandidates(
     }
   }
 
-  return spots.slice(0, 4);
+  return spots.slice(0, tctx.spots ? 6 : 4);
 }
 
 /**

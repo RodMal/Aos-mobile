@@ -3,7 +3,8 @@
  *
  * At each movement-phase decision the NPC plans the phase for the units it may move freely (not
  * in combat, not manifestations or faction terrain). Units the Seraphon plan directs
- * (`seraphonGoal`, I127) keep that plan: their only candidate is the baseline's move.
+ * (`seraphonGoal`, I127) keep that plan: their only candidate is the baseline's move (with the
+ * `seraphonPlanner` switch they are planned like the others, that move as their default).
  *
  * 1. Each unit gets candidate destinations: the baseline's own move (normal or run, as the
  *    baseline decides), hold, each objective no enemy contests within a normal move or a run
@@ -140,6 +141,13 @@ function priors(config: NpcConfig) {
     tacticMovement: Boolean(config.features.tacticMovement),
     /** Weight in VP of completing a Battle Tactic tier (default 5 VP). */
     tacticVpWeight: p.moveTacticVpWeight ?? 5,
+    /** Reliable affray tactic spots (nearest qualifying spots and pairing; needs `tacticMovement`). */
+    tacticSpots: Boolean(config.features.tacticSpots),
+    /**
+     * The planner also plans the units the Seraphon plan moves; that plan's move stays their
+     * default candidate (with the keep bonus), so they depart from it only for a better plan.
+     */
+    seraphonPlanner: Boolean(config.features.seraphonPlanner),
     /** Protect main hammer from turn-1 multi-Monster + shooting exposure (G2). */
     protectHammer: Boolean(config.features.protectHammer),
     /** Focus teleport-away threats (G2). */
@@ -240,8 +248,13 @@ function plannable(engine: Engine, state: GameState, unit: UnitState): boolean {
   return enemiesInCombat(engine.scenario, state, unit).length === 0;
 }
 
-/** True when the Seraphon plan has an opinion on this unit's move (it then keeps it). */
+/**
+ * True when the Seraphon plan has an opinion on this unit's move (it then keeps it). With
+ * `seraphonPlanner` no unit is fixed: the plan's move is the default candidate, kept unless the
+ * plan as a whole scores better elsewhere.
+ */
 function fixedByPlan(engine: Engine, state: GameState, unit: UnitState, pr: Priors): boolean {
+  if (pr.seraphonPlanner) return false;
   const goal = seraphonGoal(engine.scenario, state, unit, pr.opts);
   if (goal === undefined) return false;
   // When battle-tactic planning is on, unparked Skink skirmishers may detour for 5 VP tactics.
@@ -327,6 +340,7 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
         foes.map((f) => ({ at: f.c, r: f.r, reach: f.engaged ? 0 : f.move + CHARGE_GAP })),
         pr.vpPoints,
         pr.tacticVpWeight,
+        pr.tacticSpots,
       )
     : null;
   return {
