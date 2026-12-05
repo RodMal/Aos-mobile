@@ -19,9 +19,9 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: v3, deployment, heroPhase, movement and charges on (M5k)', () => {
+  it('loads the champion: v4, v3 plus the G2 switches it ships (G2)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(3);
+    expect(c.version).toBe(4);
     expect(c.features).toEqual({
       targets: false,
       fightOrder: false,
@@ -29,7 +29,16 @@ describe('NpcConfig schema', () => {
       movement: true,
       heroPhase: true,
       deployment: true,
+      deprioritiseTerrain: true,
+      smartCharge: true,
+      tacticMovement: true,
+      smartAmbush: true,
+      smartIntervention: true,
+      tacticSpots: true,
+      seraphonPlanner: true,
     });
+    expect(c.priors.moveTacticVpWeight).toBe(3);
+    expect(c.priors.interventionMinBanishChance).toBe(0.65);
   });
 });
 

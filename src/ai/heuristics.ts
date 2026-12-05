@@ -1,7 +1,8 @@
 /**
  * Configurable tactical heuristics (G2), each behind a boolean switch in `NpcConfig.features`
  * (and optional tuning priors in `NpcConfig.priors`) so every behaviour can be measured and
- * switched off independently without changing baseline v0 or champion v3.
+ * switched off independently without changing baseline v0 or champions v1–v3. Champion v4 turns on
+ * 1, 2, 3, 7 and 8 (plus `tacticSpots` and `seraphonPlanner` in `movementPlan.ts`).
  *
  * Pure: no DOM, React, clock or `Math.random`; never reads `state.rng` and never mutates `state`.
  */

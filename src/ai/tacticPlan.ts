@@ -212,13 +212,19 @@ export function buildTacticPlanCtx(
   };
 }
 
+/** Strips by territory (the battlefield's polygon arrays are fixed), so each is built once. */
+const STRIPS = new WeakMap<readonly Polygon[], { x: number; y: number; d: number }[]>();
+
 /** Grid points (1" apart) outside friendly territory and within 6" of it, with their distance. */
 function computeStrip(
   w: number,
   h: number,
   ownPolys: readonly Polygon[],
 ): { x: number; y: number; d: number }[] {
+  const cached = STRIPS.get(ownPolys);
+  if (cached) return cached;
   const out: { x: number; y: number; d: number }[] = [];
+  STRIPS.set(ownPolys, out);
   for (let x = 0.5; x < w; x += 1) {
     for (let y = 0.5; y < h; y += 1) {
       const pt: ReadonlyPoint = [x, y];
