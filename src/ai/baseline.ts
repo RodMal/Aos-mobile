@@ -12,6 +12,7 @@
  * - Seraphon units follow the Seraphon game plan (M5t) where it has an opinion: `seraphon.ts`,
  *   `seraphonPlan.ts`, `seraphonMagic.ts`.
  */
+import { BLOOD_FRENZY_ID } from '../engine/abilities/seraphon.js';
 import {
   ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
@@ -328,6 +329,7 @@ export function eruptionAction(
   state: GameState,
   unit: UnitState,
   option: Extract<UnitOption, { t: 'ability' }>,
+  opts?: BehaviourOpts,
 ): Action {
   const profile = profileOf(engine.scenario, unit);
   let best: { target: string; weaponId: string; value: number } | null = null;
@@ -344,7 +346,7 @@ export function eruptionAction(
   }
   const max = option.maxRageDice ?? 1;
   const woundsLeft = profile.health * aliveIndices(unit).length - unit.damage;
-  const rageDice = woundsLeft <= 3 ? 1 : max;
+  const rageDice = woundsLeft <= 3 && !opts?.doomedRage ? 1 : max;
   return {
     t: 'ability',
     unit: unit.id,
@@ -380,6 +382,9 @@ const ANY_PHASE_IDS = {
   oubliette: BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
 } as const;
 
+/** Reactions taken only behind a switch (M5x). */
+const SWITCHED_ANY_PHASE_IDS = { bloodFrenzy: BLOOD_FRENZY_ID } as const;
+
 /**
  * The reactions of Lifebloom (the unit is hurt), Living Battering Ram, Groundshaker, Venomite
  * Swarm and Ark of Sotek: free, so used whenever offered; the target worth the most points (the
@@ -392,6 +397,9 @@ function anyPhaseReaction(
   opts?: BehaviourOpts,
 ): Action | null {
   for (const o of options) {
+    if (opts?.bloodFrenzy && o.ability === 'bloodFrenzy') {
+      return { t: 'ability', unit: o.unit, abilityId: SWITCHED_ANY_PHASE_IDS.bloodFrenzy };
+    }
     const abilityId = o.ability && ANY_PHASE_IDS[o.ability as keyof typeof ANY_PHASE_IDS];
     if (!abilityId) continue;
     // Mortal damage (Venomite Swarm, Ark of Sotek, the Ram) goes at the enemy it is likeliest to
@@ -1138,7 +1146,7 @@ function mainAction(
           .unitOptions(state, unit.id)
           .find((o) => o.t === 'ability' && o.abilityId === 'eruption-of-fury');
         if (eruption && eruption.t === 'ability') {
-          return eruptionAction(engine, state, unit, eruption);
+          return eruptionAction(engine, state, unit, eruption, opts);
         }
       }
       const awakens = replacementAction(engine, state, player, phase);
@@ -1149,11 +1157,14 @@ function mainAction(
           .unitOptions(state, unit.id)
           .find((o) => o.t === 'command' && o.command === 'powerThrough');
         if (pt && pt.t === 'command' && pt.targets && pt.targets.length > 0) {
+          const shooter = opts?.powerThroughTag
+            ? pt.targets.find((id) => isRanged(engine, state.units[id]!))
+            : undefined;
           return {
             t: 'command',
             command: 'powerThrough',
             unit: unit.id,
-            target: pt.targets[0],
+            target: shooter ?? pt.targets[0],
           };
         }
       }

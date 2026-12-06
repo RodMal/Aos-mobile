@@ -1089,6 +1089,7 @@ function ownRallyCandidates(
   player: PlayerId,
   baseline: Action,
   max: number,
+  tagShooters = false,
 ): Action[] {
   if (state.players[player].cp < 1) return [];
   const { scenario } = engine;
@@ -1114,6 +1115,7 @@ function ownPowerThroughCandidates(
   player: PlayerId,
   baseline: Action,
   max: number,
+  tagShooters = false,
 ): Action[] {
   if (state.players[player].cp < 1) return [];
   const { scenario } = engine;
@@ -1125,7 +1127,8 @@ function ownPowerThroughCandidates(
       const t = state.units[tid]!;
       const tp = profileOf(scenario, t);
       const left = tp.health * aliveCount(t) - t.damage;
-      const score = (left <= 3 ? 1000 : 0) + tp.points;
+      const score =
+        (left <= 3 ? 1000 : 0) + (tagShooters && isRanged(engine, t) ? 500 : 0) + tp.points;
       pairs.push({
         action: { t: 'command', command: 'powerThrough', unit: unit.id, target: tid },
         score,
@@ -1455,7 +1458,10 @@ function reactionChoice(
           supportHeroChargeUnsafe(scenario, state, u, near.enemy);
         return { o, gap, dmg, ranged: isRanged(engine, u) && !u.isManifestation, unsafeHero };
       })
-      .filter((x) => !x.ranged && !x.unsafeHero && x.dmg > 0 && x.gap <= 8.5)
+      .filter(
+        (x) =>
+          !x.ranged && !x.unsafeHero && x.dmg > 0 && x.gap <= (opts.tempoCounterCharge ? 10 : 8.5),
+      )
       .sort((a, b) => b.dmg / Math.max(2, b.gap) - a.dmg / Math.max(2, a.gap));
     // Skip search when no melee unit is in realistic range and baseline already passes.
     if (ranked.length === 0 && baseline.t === 'pass') return baseline;
@@ -1871,7 +1877,14 @@ export function plannedHeroAction(
     ) {
       return baseline;
     }
-    const cands = ownPowerThroughCandidates(engine, state, d.player, baseline, 3);
+    const cands = ownPowerThroughCandidates(
+      engine,
+      state,
+      d.player,
+      baseline,
+      3,
+      Boolean(opts.powerThroughTag),
+    );
     if (cands.length >= 2) {
       return searchBest(
         engine,

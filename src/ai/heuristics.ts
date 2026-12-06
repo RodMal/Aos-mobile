@@ -63,6 +63,14 @@ export interface BehaviourOpts {
   smartAmbush?: boolean;
   /** 8. Do not spend Magical Intervention on low-odds banishes. */
   smartIntervention?: boolean;
+  /** 9. M5x: the baseline uses Blood Frenzy whenever it is offered (free; the Oldblood's Strike-first). */
+  bloodFrenzy?: boolean;
+  /** 10. M5x: Eruption of Fury spends the most rage dice even on a unit about to die. */
+  doomedRage?: boolean;
+  /** 11. M5x: Power Through prefers tagging an enemy shooter. */
+  powerThroughTag?: boolean;
+  /** 12. M5x: tempo counter-charges reach a little further and prefer shooters. */
+  tempoCounterCharge?: boolean;
   /** Minimum 2D6 banish probability for Magical Intervention (default 0.65). */
   interventionMinBanishChance?: number;
 }
@@ -86,6 +94,10 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     safeHeroes: Boolean(f.safeHeroes),
     smartAmbush: Boolean(f.smartAmbush),
     smartIntervention: Boolean(f.smartIntervention),
+    bloodFrenzy: Boolean(f.bloodFrenzy),
+    doomedRage: Boolean(f.doomedRage),
+    powerThroughTag: Boolean(f.powerThroughTag),
+    tempoCounterCharge: Boolean(f.tempoCounterCharge),
     ...(config.priors.interventionMinBanishChance !== undefined
       ? { interventionMinBanishChance: config.priors.interventionMinBanishChance }
       : {}),
