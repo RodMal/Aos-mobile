@@ -240,10 +240,20 @@ function searchSummonPlacement(
   const boardH = scenario.battlefield.height;
 
   const radii = [2, 3.5, 5, 6.5, 8, 9.5, 11, 13, 15, 17].filter((r) => r <= range);
-  // Only bases near enough to the caster can touch a candidate position; drop the rest once
-  // instead of testing them against every candidate.
+  // A manifestation with several parts (Soulsnare Shackles) is set up as a cluster: each part
+  // within 3" of another, here side by side, touching distance apart.
+  const parts = profile.models.length;
+  const pitch = 2 * footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.2;
+  const offsets = Array.from({ length: parts }, (_, k) => ({
+    dx: k === 2 ? pitch / 2 : k * pitch,
+    dy: k === 2 ? pitch * 0.866 : 0,
+  }));
+  const clusterReach = Math.max(...offsets.map((o) => Math.hypot(o.dx, o.dy)));
+  // Only bases near enough to the caster can touch a candidate position (any part of the
+  // cluster); drop the rest once instead of testing them against every candidate.
   const maxRadius = radii[radii.length - 1] ?? 0;
-  const candidateReach = maxRadius + footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.05;
+  const candidateReach =
+    maxRadius + clusterReach + footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.05;
   const nearbyFps = otherFps.filter(
     (o) =>
       Math.hypot(o.cx - c.x, o.cy - c.y) - footprintOuterRadius(o) <= candidateReach + DIST_EPS,
@@ -302,14 +312,6 @@ function searchSummonPlacement(
     }
     return !nearbyFps.some((ofp) => !footprintGapAtLeast(fp, ofp, 0.05));
   };
-  // A manifestation with several parts (Soulsnare Shackles) is set up as a cluster: each part
-  // within 3" of another, here side by side, touching distance apart.
-  const parts = profile.models.length;
-  const pitch = 2 * footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.2;
-  const offsets = Array.from({ length: parts }, (_, k) => ({
-    dx: k === 2 ? pitch / 2 : k * pitch,
-    dy: k === 2 ? pitch * 0.866 : 0,
-  }));
   for (const { x, y } of positions) {
     for (const rot of [0, 90]) {
       const fps = offsets.map((o) => baseFootprint(base, x + o.dx, y + o.dy, rot));
