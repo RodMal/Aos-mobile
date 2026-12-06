@@ -7,5 +7,8 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/sim/**/*.test.ts'],
     testTimeout: 600_000,
+    // Run test files one at a time: the wall-clock budget test in full-game.test.ts must not
+    // share the CPU with the long, CPU-heavy npc-memory sims.
+    fileParallelism: false,
   },
 });
