@@ -6,9 +6,14 @@
 import type { Engine, GameState, PlayerId } from '../engine/index.js';
 import { chooseAction } from './baseline.js';
 import { chooseNpcAction, type NpcConfig } from './index.js';
+import type { Policy } from './search.js';
 
-/** `'baseline'` is the plain baseline; a config is played through `chooseNpcAction`. */
-export type NpcSpec = 'baseline' | NpcConfig;
+/**
+ * `'baseline'` is the plain baseline; a config is played through `chooseNpcAction`; a policy
+ * (for example a scripted owner stand-in, or a champion with a learned opponent model, M5m)
+ * answers directly.
+ */
+export type NpcSpec = 'baseline' | NpcConfig | Policy;
 
 export interface MatchOptions {
   /** Milliseconds, monotonic (for example `performance.now`). Absent: no timings are recorded. */
@@ -65,7 +70,11 @@ export function playMatch(
     const npc = npcs[d.player];
     const t0 = now?.() ?? 0;
     const action =
-      npc === 'baseline' ? chooseAction(engine, state) : chooseNpcAction(engine, state, npc);
+      npc === 'baseline'
+        ? chooseAction(engine, state)
+        : typeof npc === 'function'
+          ? npc(engine, state)
+          : chooseNpcAction(engine, state, npc);
     if (now) {
       const ms = now() - t0;
       side.decisionMs.push(ms);

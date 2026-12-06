@@ -9,6 +9,7 @@ import {
 import type { BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
 import { DEFAULT_BATTLEPLAN_ID, DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
+import { beginGameMemory } from '../npc/memory.js';
 import { eventLine, toastLine, type LogLine } from './eventText.js';
 import {
   applyToSession,
@@ -128,11 +129,15 @@ export function initialSession(opts: UrlOptions): Start {
   }
   if (resumable) {
     try {
+      const session = replay(
+        playLists(record.lists ?? DEFAULT_LISTS, record.battleplan ?? DEFAULT_BATTLEPLAN_ID),
+        record,
+      );
+      // The NPC plays on with the memory the game started with (M5m), or, when that snapshot is
+      // gone, with the memory as it is now and a new stamp.
+      const npc = beginGameMemory(undefined, session.npc);
       return {
-        session: replay(
-          playLists(record.lists ?? DEFAULT_LISTS, record.battleplan ?? DEFAULT_BATTLEPLAN_ID),
-          record,
-        ),
+        session: { ...session, npc },
         started: direct,
         canContinue: true,
       };
@@ -148,12 +153,13 @@ export function initialSession(opts: UrlOptions): Start {
 }
 
 function placeholder(opts: UrlOptions): Session {
-  return newSession(
+  const session = newSession(
     playLists(DEFAULT_LISTS, opts.battleplan ?? DEFAULT_BATTLEPLAN_ID),
     opts.seed ?? randomSeed(),
     opts.side ?? 0,
     opts.deploy ? { deploy: true } : undefined,
   );
+  return { ...session, npc: beginGameMemory() };
 }
 
 function focusUnit(events: GameEvent[]): string | null {
@@ -219,12 +225,16 @@ export function createGameStore(initial: Start, fast: boolean) {
     },
     newGame(seed, humanPlayer, options) {
       const { lists, battleplan, ...setup } = options ?? {};
-      const session = newSession(
-        playLists(lists ?? DEFAULT_LISTS, battleplan ?? DEFAULT_BATTLEPLAN_ID),
-        seed,
-        humanPlayer,
-        options ? setup : undefined,
-      );
+      const session: Session = {
+        ...newSession(
+          playLists(lists ?? DEFAULT_LISTS, battleplan ?? DEFAULT_BATTLEPLAN_ID),
+          seed,
+          humanPlayer,
+          options ? setup : undefined,
+        ),
+        // The learned memory is read now and stays fixed for this game (M5m).
+        npc: beginGameMemory(),
+      };
       save(session);
       set((s) => ({
         session,

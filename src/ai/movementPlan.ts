@@ -68,6 +68,7 @@ import {
   teleportFocusMultiplier,
   type BehaviourOpts,
 } from './heuristics.js';
+import { opponentChargeRate } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
 import { moveTowards } from './placement.js';
 import { seraphonGoal, seraphonRole } from './seraphonPlan.js';
@@ -378,7 +379,8 @@ function threatCost(ctx: Ctx, m: Side, at: Point): number {
     const reply = Math.min(back.melee, f.woundsLeft) * f.perWound;
     if (d.melee > 0) {
       const need = gap - (f.engaged ? 0 : f.move);
-      const p = need <= 2 ? 1 : twoDiceChance(Math.ceil(need));
+      // Scaled by how often the owner charges from that far (M5m; 1 without a model).
+      const p = (need <= 2 ? 1 : twoDiceChance(Math.ceil(need))) * opponentChargeRate(need);
       const lost = Math.min(d.melee, m.woundsLeft) * m.perWound;
       cost += p * Math.max(0, lost - reply);
     }
@@ -643,7 +645,8 @@ function candidates(
       const gap = dist(friend.c, f.c) - friend.r - f.r;
       const need = gap - f.move;
       if (d.melee <= 0 || need > 12) continue;
-      const p = need <= 2 ? 1 : twoDiceChance(Math.ceil(need));
+      // Scaled by how often the owner charges from that far (M5m; 1 without a model).
+      const p = (need <= 2 ? 1 : twoDiceChance(Math.ceil(need))) * opponentChargeRate(need);
       const cost = Math.min(p * d.melee, friend.woundsLeft) * friend.perWound;
       if (!ward || cost > ward.cost) ward = { friend, foe: f, cost };
     }

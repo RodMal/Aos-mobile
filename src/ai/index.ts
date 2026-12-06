@@ -7,6 +7,7 @@ import { packNpcAction } from '../engine/extensions.js';
 import { chooseAction } from './baseline.js';
 import type { StepMeter, TurnBudget } from './budget.js';
 import { championAction } from './champion.js';
+import { withOpponent, type OpponentContext } from './opponent.js';
 import championJson from './params/champion.json';
 import { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 
@@ -20,13 +21,22 @@ export function loadChampion(): NpcConfig {
   return champion;
 }
 
-export function chooseNpcAction(engine: Engine, state: GameState, config: NpcConfig): Action {
+/**
+ * `opponent` (M5m) is the learned model of the owner (`src/ai/memory.ts`): the champion's
+ * look-aheads answer the owner's decisions with it. Without it the opponent is the baseline.
+ */
+export function chooseNpcAction(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  opponent?: OpponentContext | null,
+): Action {
   // A private faction pack's NPC hook answers first for its own army (P1); null without a pack.
   const packed = packNpcAction(engine, state);
   if (packed) return packed;
   // A config with no feature switched on (version 0) plays the baseline.
   return Object.values(config.features).some(Boolean)
-    ? championAction(engine, state, config)
+    ? withOpponent(opponent, () => championAction(engine, state, config))
     : chooseAction(engine, state);
 }
 
@@ -39,6 +49,7 @@ export function chooseNpcWithBudget(
   state: GameState,
   config: NpcConfig,
   turn?: TurnBudget,
+  opponent?: OpponentContext | null,
 ): { action: Action; nodes: number } {
   const packed = packNpcAction(engine, state);
   if (packed) return { action: packed, nodes: 0 };
@@ -46,7 +57,7 @@ export function chooseNpcWithBudget(
     return { action: chooseAction(engine, state), nodes: 0 };
   }
   const meter: StepMeter | undefined = turn?.begin(state);
-  const action = championAction(engine, state, config, meter);
+  const action = withOpponent(opponent, () => championAction(engine, state, config, meter));
   if (turn && meter) turn.end(state, meter);
   return { action, nodes: meter?.used ?? 0 };
 }
