@@ -1,23 +1,17 @@
 /**
  * M4m (owner ruling I74): faction terrain acts through its abilities only. One block per ability:
- * Vengeful Forest Spirits (Awakened Wyldwood), Fierce Guardians and Power Unleashed (Realmshaper
- * Engine). The terrain still never moves or fights (`factionTerrain.test.ts`).
+ * Vengeful Forest Spirits (Awakened Wyldwood) and Sacred Edifice (Realmshaper Engine; Fierce
+ * Guardians and Power Unleashed until D1). The terrain still never moves or fights (`factionTerrain.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../ai/baseline.js';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import { attackModifiers } from '../rules/core/modifiers.js';
-import {
-  createEngine,
-  createScenario,
-  IllegalActionError,
-  unitDistance,
-  type GameState,
-} from './index.js';
+import { createEngine, createScenario, unitDistance, type GameState } from './index.js';
 import {
   FIERCE_GUARDIANS_ID,
   POWER_UNLEASHED_ID,
-  powerGroups,
+  SACRED_EDIFICE_ID,
   VENGEFUL_FOREST_SPIRITS_ID,
 } from './factionTerrainActive.js';
 import { profileOf } from './query.js';
@@ -41,8 +35,6 @@ const WARRIORS = '0:5';
 const BASTILADON = '0:7';
 const BELTHANOS = '1:1';
 const DRYADS = '1:6';
-const DRYADS2 = '1:7';
-const SPITES = '1:4';
 
 function arena(
   at: Record<string, [number, number, number?]>,
@@ -168,7 +160,7 @@ describe('Vengeful Forest Spirits (5dd6-a023-8cdb-5cb1), the Awakened Wyldwood',
   });
 });
 
-describe('Fierce Guardians (bf4d-2061-b8d1-193), the Realmshaper Engine', () => {
+describe('Sacred Edifice (a2c5-1d2c-f359-001d), the Realmshaper Engine (D1)', () => {
   const hit = (s: GameState, attacker: UnitId, target: UnitId) => {
     const weapon = profileOf(scenario, s.units[attacker]!).weapons.find((w) => w.kind === 'melee')!;
     return attackModifiers(scenario, s, {
@@ -176,7 +168,7 @@ describe('Fierce Guardians (bf4d-2061-b8d1-193), the Realmshaper Engine', () => 
       target: s.units[target]!,
       weapon,
       mode: 'fight',
-    }).filter((m) => m.source === 'Fierce Guardians');
+    }).filter((m) => m.source === 'Sacred Edifice');
   };
   function field(gap: number): GameState {
     const s = arena(
@@ -187,25 +179,22 @@ describe('Fierce Guardians (bf4d-2061-b8d1-193), the Realmshaper Engine', () => 
     return s;
   }
 
-  it('adds 1 to hit for a Saurus attacking an enemy within 9" of the terrain', () => {
+  it('adds 1 to hit for any friendly Seraphon unit attacking an enemy within 9" of the terrain', () => {
     expect(hit(field(8), WARRIORS, DRYADS)).toEqual([
-      { stat: 'hit', value: 1, source: 'Fierce Guardians' },
+      { stat: 'hit', value: 1, source: 'Sacred Edifice' },
+    ]);
+    // Not only Saurus or Kroxigor now: the Bastiladon too.
+    expect(hit(field(8), BASTILADON, DRYADS)).toEqual([
+      { stat: 'hit', value: 1, source: 'Sacred Edifice' },
     ]);
   });
 
-  it('not when the enemy is further than 9", the attacker is not Saurus or Kroxigor, or the shot is ranged', () => {
+  it('not when the enemy is further than 9", for the enemy, or outside the combat phase', () => {
     expect(hit(field(10), WARRIORS, DRYADS)).toEqual([]);
-    expect(hit(field(8), BASTILADON, DRYADS)).toEqual([]);
+    expect(hit(field(8), DRYADS, WARRIORS)).toEqual([]);
     const s = field(8);
-    const weapon = profileOf(scenario, s.units[WARRIORS]!).weapons[0]!;
-    expect(
-      attackModifiers(scenario, s, {
-        attacker: s.units[WARRIORS]!,
-        target: s.units[DRYADS]!,
-        weapon,
-        mode: 'shoot',
-      }).filter((m) => m.source === 'Fierce Guardians'),
-    ).toEqual([]);
+    s.phase = 'shooting';
+    expect(hit(s, WARRIORS, DRYADS)).toEqual([]);
   });
 
   it('is lost with the terrain', () => {
@@ -214,180 +203,17 @@ describe('Fierce Guardians (bf4d-2061-b8d1-193), the Realmshaper Engine', () => 
     expect(hit(s, WARRIORS, DRYADS)).toEqual([]);
   });
 
-  it('has the ability on the terrain warscroll', () => {
-    expect(
-      profileOf(scenario, startGame(engine, 1).units[ENGINE_T]!).abilities.map((a) => a.id),
-    ).toEqual(expect.arrayContaining([FIERCE_GUARDIANS_ID, POWER_UNLEASHED_ID]));
-  });
-});
-
-describe('Power Unleashed (aa75-204a-4256-8c68), the Realmshaper Engine', () => {
-  const features = scenario.battlefield.terrain;
-  const [cx, cy] = features[0]!.centre;
-
-  /** A board feature `a`, the engine beside it, the Starseer 2" from the engine, enemies at `a`. */
-  function field(): GameState {
-    const s = arena(
-      {
-        [ENGINE_T]: [cx + 12, cy],
-        [STARSEER]: [cx + 20, cy],
-        [DRYADS]: [cx, cy],
-        [DRYADS2]: [cx, cy],
-        [SPITES]: [cx, cy],
-        [BELTHANOS]: [cx, cy],
-      },
-      'hero',
+  it('is on the terrain warscroll; Fierce Guardians and Power Unleashed are gone', () => {
+    const ids = profileOf(scenario, startGame(engine, 1).units[ENGINE_T]!).abilities.map(
+      (a) => a.id,
     );
-    gapTo(s, STARSEER, ENGINE_T, 2);
-    // The enemies stand on the feature's edge, within 3" of it.
-    for (const [i, id] of [DRYADS, DRYADS2, SPITES, BELTHANOS].entries()) {
-      placeUnit(scenario, s, id, cx, cy + i * 3 - 4);
-    }
-    return s;
-  }
+    expect(ids).toContain(SACRED_EDIFICE_ID);
+    expect(ids).not.toContain(FIERCE_GUARDIANS_ID);
+    expect(ids).not.toContain(POWER_UNLEASHED_ID);
+  });
 
-  it('is offered in the hero phase when a friendly Seraphon Wizard is within 3" of the terrain', () => {
-    const s = field();
-    const o = option(s, ENGINE_T, POWER_UNLEASHED_ID);
-    expect(o).toMatchObject({ maxTargets: 3 });
-    expect(o?.t === 'ability' && o.targets.length).toBeGreaterThanOrEqual(1);
-    gapTo(s, STARSEER, ENGINE_T, 4);
+  it('Power Unleashed (aa75-204a-4256-8c68) is not offered any more', () => {
+    const s = arena({ [ENGINE_T]: [10, 30], [WARRIORS]: [12, 36], [DRYADS]: [40, 30] }, 'hero');
     expect(option(s, ENGINE_T, POWER_UNLEASHED_ID)).toBeUndefined();
-  });
-
-  it('is offered only in your own hero phase', () => {
-    const s = field();
-    s.phase = 'shooting';
-    expect(option(s, ENGINE_T, POWER_UNLEASHED_ID)).toBeUndefined();
-  });
-
-  it('rolls a D3 for each of up to 3 targets, mortal damage on a 2+, once a turn', () => {
-    const s = field();
-    const o = option(s, ENGINE_T, POWER_UNLEASHED_ID);
-    if (!o || o.t !== 'ability') throw new Error('not offered');
-    const picks = o.targets.slice(0, 2);
-    const r = applyUntil(engine, s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: picks }), (x) => {
-      const d = rolls(x.events, 'Power Unleashed');
-      return d.length === 2 && d[0]! >= 2 && d[1] === 1;
-    });
-    const dice = rolls(r.events, 'Power Unleashed');
-    expect(r.state.units[picks[0]!]!.damage).toBe(dice[0]);
-    expect(r.state.units[picks[1]!]!.damage).toBe(0);
-    expect(option(r.state, ENGINE_T, POWER_UNLEASHED_ID)).toBeUndefined();
-    expect(() =>
-      engine.apply(r.state, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: picks })),
-    ).toThrow();
-  });
-
-  it('refuses a 4th target, a repeated one, none, or targets not around one feature', () => {
-    const s = field();
-    const o = option(s, ENGINE_T, POWER_UNLEASHED_ID);
-    if (!o || o.t !== 'ability') throw new Error('not offered');
-    const all = [DRYADS, DRYADS2, SPITES, BELTHANOS];
-    expect(() => engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: all }))).toThrow();
-    expect(() =>
-      engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [DRYADS, DRYADS] })),
-    ).toThrow();
-    expect(() => engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [] }))).toThrow();
-    expect(() =>
-      engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [WARRIORS] })),
-    ).toThrow();
-  });
-
-  it('refuses two enemies near different features, though each is a legal target alone', () => {
-    // Two board features, one enemy at each, the engine between them within 24" of both.
-    let s: GameState | null = null;
-    for (let i = 0; i < features.length && !s; i++) {
-      for (let j = i + 1; j < features.length && !s; j++) {
-        const [ax, ay] = features[i]!.centre;
-        const [bx, by] = features[j]!.centre;
-        if (Math.hypot(ax - bx, ay - by) > 30) continue;
-        const t = arena(
-          {
-            [ENGINE_T]: [(ax + bx) / 2, (ay + by) / 2],
-            [STARSEER]: [(ax + bx) / 2 + 12, (ay + by) / 2],
-            [DRYADS]: [ax, ay],
-            [DRYADS2]: [bx, by],
-          },
-          'hero',
-        );
-        gapTo(t, STARSEER, ENGINE_T, 2);
-        const groups = powerGroups(scenario, t, t.units[ENGINE_T]!);
-        const both = groups.some((g) => g.targets.includes(DRYADS) && g.targets.includes(DRYADS2));
-        const each = [DRYADS, DRYADS2].every((id) => groups.some((g) => g.targets.includes(id)));
-        if (each && !both && option(t, ENGINE_T, POWER_UNLEASHED_ID)) s = t;
-      }
-    }
-    if (!s) throw new Error('no pair of features for the test');
-    const one = engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [DRYADS] }));
-    expect(rolls(one.events, 'Power Unleashed')).toHaveLength(1);
-    expect(() =>
-      engine.apply(s!, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [DRYADS, DRYADS2] })),
-    ).toThrow(IllegalActionError);
-  });
-
-  describe('the enemy Awakened Wyldwood as the picked feature (it has Health)', () => {
-    /** Finds a spot where the Wyldwood is the only feature with an enemy within 3". */
-    function wood(): GameState {
-      for (let x = 10; x < 60; x += 4) {
-        for (let y = 8; y < 40; y += 4) {
-          const s = arena(
-            {
-              [ENGINE_T]: [x + 10, y],
-              [STARSEER]: [x + 20, y],
-              [WYLDWOOD]: [x, y],
-              [DRYADS]: [x, y + 12],
-            },
-            'hero',
-          );
-          gapTo(s, STARSEER, ENGINE_T, 2);
-          const dryads = s.units[DRYADS]!;
-          const d0 = unitDistance(scenario, dryads, s.units[WYLDWOOD]!);
-          for (const m of dryads.models) m.y -= d0 - 2;
-          const groups = powerGroups(scenario, s, s.units[ENGINE_T]!);
-          if (groups.length === 1 && groups[0]!.feature === WYLDWOOD) return s;
-        }
-      }
-      throw new Error('no spot for the test');
-    }
-
-    it('takes a D3 of mortal damage on top of the targets', () => {
-      const s = wood();
-      expect(profileOf(scenario, s.units[WYLDWOOD]!).health).toBeGreaterThan(0);
-      const r = applyUntil(
-        engine,
-        s,
-        use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [DRYADS] }),
-        (x) => rolls(x.events, 'Power Unleashed (terrain)').length === 1,
-      );
-      const [terrainDie] = rolls(r.events, 'Power Unleashed (terrain)');
-      expect(r.state.units[WYLDWOOD]!.damage).toBe(terrainDie);
-      expect(r.state.units[ENGINE_T]!.damage).toBe(0);
-    });
-
-    it('destroys the Wyldwood when the damage is enough', () => {
-      const s = wood();
-      const health = profileOf(scenario, s.units[WYLDWOOD]!).health;
-      s.units[WYLDWOOD]!.damage = health - 1;
-      const r = engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [DRYADS] }));
-      expect(r.state.units[WYLDWOOD]!.status).toBe('destroyed');
-    });
-  });
-
-  it('does not touch the terrain: board terrain has no Health', () => {
-    const s = field();
-    const o = option(s, ENGINE_T, POWER_UNLEASHED_ID);
-    if (!o || o.t !== 'ability') throw new Error('not offered');
-    const r = engine.apply(s, use(ENGINE_T, POWER_UNLEASHED_ID, { targets: [o.targets[0]!] }));
-    expect(r.state.units[ENGINE_T]!.damage).toBe(0);
-  });
-
-  it('is used by the NPC in its hero phase when a group exists', () => {
-    const s = field();
-    expect(chooseAction(engine, s)).toMatchObject({
-      t: 'ability',
-      unit: ENGINE_T,
-      abilityId: POWER_UNLEASHED_ID,
-    });
   });
 });

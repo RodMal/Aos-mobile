@@ -1,9 +1,9 @@
-/** Scry the Stars: the dice are rolled, now pick the units that get Ward (5+). */
+/** Scry the Stars: pick up to X units (X = asterisms witnessed) that get Ward (5+). */
 import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
-import { Die, Modal } from './Modal.js';
+import { Modal } from './Modal.js';
 
 export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
   const state = useGameState();
@@ -15,12 +15,9 @@ export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
   return (
     <Modal title="Scry the Stars" testId="scry-stars">
       <p>
-        {state.units[d.unit]?.name ?? 'The unit'} rolled{' '}
-        {d.dice.map((v, i) => (
-          <Die key={i} value={v} />
-        ))}
-        . Each 3+ gives Ward (5+) to a friendly Seraphon unit wholly within 18&quot; until the start
-        of your next turn. Pick {d.max === 1 ? 'a unit' : `up to ${d.max} units`}.
+        {state.units[d.unit]?.name ?? 'The unit'} scries the stars: for each asterism you have
+        witnessed, a visible friendly Seraphon unit wholly within 12&quot; has Ward (5+) until the
+        start of your next turn. Pick {d.max === 1 ? 'a unit' : `up to ${d.max} units`}.
       </p>
       <div className="ready" role="group" aria-label="Units">
         {d.units.map((id) => (

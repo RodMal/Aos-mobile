@@ -1,4 +1,4 @@
-/** Vengeance of Azyr (Sunclaw Starhost). */
+/** Agile Skirmishers (Swiftfeather Warhost; the decision kept Vengeance of Azyr's name). */
 import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
@@ -6,9 +6,9 @@ import { useGameState } from '../game/hooks.js';
 import { EndOfTurnNote, Modal } from './Modal.js';
 
 /**
- * Vengeance of Azyr at the end of a turn: tick up to 3 units, then use it or skip. Each picked
- * unit piles in on the board, then strikes an enemy in combat with it (picked here when
- * there are several).
+ * Agile Skirmishers at the end of your turn: tick up to 3 units, then use it or skip. Each picked
+ * unit rolls a D6 and moves that far on the board, never into combat. (The `enemy` stage was
+ * Vengeance of Azyr's and is no longer reached.)
  */
 export function VengeancePrompt({ d }: { d: Extract<Decision, { kind: 'vengeance' }> }) {
   const state = useGameState();
@@ -20,7 +20,7 @@ export function VengeancePrompt({ d }: { d: Extract<Decision, { kind: 'vengeance
   const name = (id: string) => state.units[id]?.name ?? id;
   if (d.stage === 'enemy') {
     return (
-      <Modal title="Vengeance of Azyr" testId="vengeance">
+      <Modal title="Agile Skirmishers" testId="vengeance">
         <p>
           {name(d.unit ?? '')} strikes: pick the enemy unit in combat with it. Roll a D3; on a 2+ it
           takes that much mortal damage.
@@ -41,12 +41,11 @@ export function VengeancePrompt({ d }: { d: Extract<Decision, { kind: 'vengeance
     );
   }
   return (
-    <Modal title="Vengeance of Azyr" testId="vengeance">
+    <Modal title="Agile Skirmishers" testId="vengeance">
       <EndOfTurnNote />
       <p>
-        Pick up to {d.max} Saurus or Kroxigor units in combat. Each makes a pile-in move, then rolls
-        a D3 against an enemy unit in combat with it: on a 2+ that unit takes that much mortal
-        damage.
+        Pick up to {d.max} Seraphon units that are not in combat. Each can move D6&quot;; it cannot
+        move into combat during any part of that move and cannot end it in combat.
       </p>
       <div className="ready" role="group" aria-label="Units">
         {d.units.map((id) => (
@@ -68,7 +67,7 @@ export function VengeancePrompt({ d }: { d: Extract<Decision, { kind: 'vengeance
           disabled={picked.length === 0}
           onClick={() => dispatch({ t: 'choose', value: `vengeance:${picked.join(',')}` })}
         >
-          Use Vengeance of Azyr
+          Use Agile Skirmishers
         </button>
         <button
           className="btn wide"

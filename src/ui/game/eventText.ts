@@ -163,7 +163,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
         };
       }
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (${rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (${ev.fixed ? `set to ${ev.total}` : rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
         kind: 'major',
       };
     case 'unbind':

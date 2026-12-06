@@ -7,7 +7,8 @@
  */
 import { clampFury } from '../rules/core/fury.js';
 import { isWizard } from '../rules/factions/kroak.js';
-import { abilitiesOf, addEffect } from './abilities/effects.js';
+import { abilitiesOf, addEffect, legalTargetsForSpec } from './abilities/effects.js';
+import { witnessedCount } from '../rules/factions/seraphon.js';
 import {
   ARK_OF_SOTEK_ID,
   BLOOD_FRENZY_ID,
@@ -26,7 +27,6 @@ import { d6s, illegal, rollD3, rollD6, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import { battleKey, usedThisBattle, usedThisTurn } from './relocate.js';
 import {
-  COMBAT_RANGE,
   enemiesInCombat,
   enemiesWithin,
   hasKeyword,
@@ -34,7 +34,6 @@ import {
   profileOf,
   unitWhollyWithin,
   unitsOf,
-  unitsWithin,
   isDamaged,
 } from './query.js';
 import type {
@@ -60,10 +59,13 @@ export const SERAPHON_ACTIVATED_IDS: readonly string[] = [
   POWER_UNLEASHED_ID,
 ];
 
-export const SCRY_RANGE = 18;
+export const SCRY_RANGE = 12;
+export const COATL_RANGE = 12;
 export const ARK_RANGE = 9;
 export const ARK_MAX_TARGETS = 3;
 export const COATL_REACTION = 'coatlFamiliar';
+/** Coatl Familiar (D1): the casting roll's set value. */
+export const COATL_CASTING_VALUE = 7;
 export const CONDUIT_REACTION = 'celestialConduit';
 
 const has = (scenario: Scenario, unit: UnitState, id: string): boolean =>
@@ -92,26 +94,38 @@ function option(
 
 // ─── Options ────────────────────────────────────────────────────────────────────
 
-/** Scry the Stars: "Once Per Battle (Army), Your Hero Phase". */
+/**
+ * Scry the Stars (D1): "Once Per Battle (Army), Any Hero Phase: pick up to X visible friendly
+ * Seraphon units wholly within 12" of this unit, X the number of asterisms you have witnessed;
+ * they have Ward (5+) until the start of your next turn". Offered in your own hero phase only
+ * (the enemy hero phase has no window for it yet), and only while X is 1 or more.
+ */
 export function scryOptions(scenario: Scenario, state: GameState, unit: UnitState): UnitOption[] {
   if (state.phase !== 'hero' || state.active !== unit.owner || state.stack.length > 0) return [];
   if (!usable(scenario, unit) || !has(scenario, unit, SCRY_THE_STARS_ID)) return [];
   if ((state.players[unit.owner].usedOncePerBattle ?? []).includes(SCRY_THE_STARS_ID)) return [];
-  // The dice are rolled first and the units are picked afterwards (R12): no target here.
+  if (witnessedCount(scenario, state, unit.owner) < 1) return [];
+  // The units are picked afterwards, in the `scry` frame (R12): no target here.
   return scryCandidates(scenario, state, unit).length === 0
     ? []
     : [option(SCRY_THE_STARS_ID, 'Scry the Stars', [])];
 }
 
-/** The friendly Seraphon units Scry the Stars may protect: wholly within 18" (the unit itself too). */
+/**
+ * The friendly Seraphon units Scry the Stars may protect: visible and wholly within 12" (the
+ * unit itself too).
+ */
 export function scryCandidates(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+  const reach = new Set(
+    legalTargetsForSpec(scenario, state, unit, {
+      side: 'friendly',
+      range: SCRY_RANGE,
+      whollyWithin: true,
+      keywords: ['SERAPHON'],
+    }).map((u) => u.id),
+  );
   return unitsOf(state, unit.owner)
-    .filter(
-      (u) =>
-        usable(scenario, u) &&
-        hasKeyword(scenario, u, 'SERAPHON') &&
-        (u.id === unit.id || unitWhollyWithin(scenario, unit, u, SCRY_RANGE)),
-    )
+    .filter((u) => usable(scenario, u) && (u.id === unit.id || reach.has(u.id)))
     .map((u) => u.id);
 }
 
@@ -362,26 +376,18 @@ export function useSeraphonAbility(ctx: Ctx, action: AbilityAction): void {
 }
 
 /**
- * Scry the Stars: a dice for each battle round, rolled first (R12, owner 2026-11-19). Each 3+
- * gives Ward (5+) to a unit the player then picks (`chooseScry`); no 3+ gives nothing.
+ * Scry the Stars (D1): no dice; up to X units (X = asterisms witnessed) are picked in the `scry`
+ * frame (`chooseScry`), whose `successes` holds X and `dice` stays empty.
  */
 function scryTheStars(ctx: Ctx, unit: UnitState): void {
   const { s } = ctx;
   const p = s.players[unit.owner];
   p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), SCRY_THE_STARS_ID];
   markUnit(unit, SCRY_THE_STARS_ID);
-  const dice = d6s(ctx, Math.max(1, s.round));
-  roll(ctx, unit, 'Scry the Stars', dice);
-  const successes = dice.filter((d) => d >= 3).length;
+  const successes = witnessedCount(ctx.scenario, s, unit.owner);
   const units = scryCandidates(ctx.scenario, s, unit);
-  if (successes === 0 || units.length === 0) {
-    ctx.events.push({
-      t: 'note',
-      text: `${unit.name} scries the stars: 0 of ${dice.length} dice on 3+.`,
-    });
-    return;
-  }
-  s.stack.push({ t: 'scry', player: unit.owner, unit: unit.id, dice, successes, units });
+  if (successes === 0 || units.length === 0) return;
+  s.stack.push({ t: 'scry', player: unit.owner, unit: unit.id, dice: [], successes, units });
 }
 
 /** Answers the Scry the Stars pick: `value` is 1 to `successes` unit ids joined by commas. */
@@ -400,7 +406,7 @@ export function chooseScry(ctx: Ctx, value: string): void {
   ];
   if (picks.length < 1 || picks.length > max) illegal(`Pick 1 to ${max} units for Ward (5+).`);
   if (picks.some((id) => !frame.units.includes(id))) {
-    illegal('Scry the Stars protects friendly Seraphon units wholly within 18".');
+    illegal('Scry the Stars protects visible friendly Seraphon units wholly within 12".');
   }
   s.stack.pop();
   for (const id of picks) {
@@ -416,7 +422,7 @@ export function chooseScry(ctx: Ctx, value: string): void {
   ctx.events.push({
     t: 'note',
     text:
-      `${s.units[frame.unit]!.name} scries the stars: ${frame.successes} of ${frame.dice.length} dice on 3+; ` +
+      `${s.units[frame.unit]!.name} scries the stars (${frame.successes} asterism${frame.successes === 1 ? '' : 's'} witnessed): ` +
       `${picks.map((id) => s.units[id]!.name).join(', ')} ${picks.length > 1 ? 'have' : 'has'} Ward (5+).`,
   });
 }
@@ -513,8 +519,11 @@ function starVenom(ctx: Ctx, unit: UnitState, target: UnitState): void {
 
 /**
  * The reactions a declared Spell ability of `caster` may be answered with: Celestial Conduit
- * (a Bearer with the caster wholly within 12") and Coatl Familiar (a unit carrying it, once per
- * battle, with the caster within its combat range; the carrier itself counts).
+ * (gone from the data since D1) and Coatl Familiar (a unit carrying it, once per battle, with the
+ * caster visible and wholly within 12" of it; the carrier itself counts). D1: Coatl Familiar is
+ * "Any Hero Phase: pick a Seraphon Wizard or Priest; the next time this turn it uses a Spell or
+ * Prayer, use a value of 7 that cannot be modified". Answering the declared spell picks the caster
+ * and sets that roll at once (prayers are not offered).
  */
 export function castReactionOptions(
   scenario: Scenario,
@@ -538,7 +547,12 @@ export function castReactionOptions(
       has(scenario, u, COATL_FAMILIAR_ID) &&
       !usedThisBattle(state, u, COATL_FAMILIAR_ID) &&
       !taken.some((t) => t.ability === COATL_REACTION && t.unit === u.id) &&
-      (u.id === caster.id || unitsWithin(scenario, u, caster, COMBAT_RANGE))
+      (u.id === caster.id ||
+        legalTargetsForSpec(scenario, state, u, {
+          side: 'friendly',
+          range: COATL_RANGE,
+          whollyWithin: true,
+        }).some((t) => t.id === caster.id))
     ) {
       out.push({ ability: COATL_REACTION, unit: u.id, cost: 0 });
     }

@@ -1,18 +1,17 @@
 /**
  * M5t: the Seraphon wizards' plan (the Seraphon research notes in docs/research), one test per behaviour,
- * keyed by BSData id: mortal-wound spells on enemies that hold back, Celestial Doom first,
- * Arcane Vassal, and the Slann's unbinds kept for the enemy's combat spells.
+ * keyed by BSData id: Comet's Call on enemies that hold back, and the Slann's unbinds kept for the
+ * enemy's combat spells. Celestial Doom and Arcane Vassal are gone since D1.
  */
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import { createEngine, createScenario, type GameState } from '../engine/index.js';
 import { editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
-import { ARCANE_VASSAL_ID } from '../rules/factions/kroak.js';
 import { chooseAction } from './baseline.js';
 import {
   CELESTIAL_DELIVERANCE_ID,
   CELESTIAL_DOOM_ID,
-  arcaneVassalAction,
+  COMETS_CALL_ID,
   holdingBack,
   mortalSpellTarget,
   seraphonMagicAction,
@@ -66,55 +65,21 @@ describe('Kroak: mortal-wound spells on enemies that hold back (M5t)', () => {
     placeUnit(scenario, s, BELTHANOS, 34, 30);
     expect(mortalSpellTarget(scenario, s, 0, [DRYADS, BELTHANOS])).toBe(BELTHANOS);
     placeUnit(scenario, s, BELTHANOS, 44, 3);
-    // In the hero phase the NPC casts Celestial Deliverance at it.
+    // In the hero phase the NPC casts Comet's Call at it.
     expect(seraphonMagicAction(engine, s, 0)).toMatchObject({
-      abilityId: CELESTIAL_DELIVERANCE_ID,
+      abilityId: COMETS_CALL_ID,
       target: BELTHANOS,
     });
   });
 });
 
-describe('Celestial Doom before the mortal-wound spells (M5t)', () => {
-  it('the Starseer strips the ward of the warded target first, then Kroak casts', () => {
-    const s = arena({ [KROAK]: [44, 22], [STARSEER]: [40, 22], [ALARIELLE]: [40, 6] });
-    expect(seraphonMagicAction(engine, s, 0)).toEqual({
-      t: 'ability',
-      unit: STARSEER,
-      abilityId: CELESTIAL_DOOM_ID,
-      target: ALARIELLE,
-    });
-    expect(chooseAction(engine, s)).toMatchObject({ abilityId: CELESTIAL_DOOM_ID });
-    s.effects = [
-      {
-        id: CELESTIAL_DOOM_ID,
-        name: 'Celestial Doom',
-        sourceUnit: STARSEER,
-        targetUnit: ALARIELLE,
-        owner: 0,
-        expires: 'turn',
-      },
-    ];
-    expect(seraphonMagicAction(engine, s, 0)).toMatchObject({
-      unit: KROAK,
-      abilityId: CELESTIAL_DELIVERANCE_ID,
-      target: ALARIELLE,
-    });
-  });
-});
-
-describe('Arcane Vassal (M5t)', () => {
-  it('casts through the Starseer when that brings an enemy holding back into range', () => {
-    const s = arena({ [KROAK]: [56, 22], [STARSEER]: [42, 22], [BELTHANOS]: [24, 22] });
-    expect(holdingBack(scenario, s, 0, s.units[BELTHANOS]!)).toBe(true);
-    expect(arcaneVassalAction(engine, s, 0)).toEqual({
-      t: 'ability',
-      unit: KROAK,
-      abilityId: ARCANE_VASSAL_ID,
-      target: STARSEER,
-    });
-    // With the enemy in Kroak's own range there is no need.
-    placeUnit(scenario, s, BELTHANOS, 56, 6);
-    expect(arcaneVassalAction(engine, s, 0)).toBeNull();
+describe('gone since D1: Celestial Doom, Celestial Deliverance, Arcane Vassal', () => {
+  it("the plan casts Comet's Call at a warded target, with no Doom first", () => {
+    const s = arena({ [KROAK]: [44, 22], [STARSEER]: [40, 22], [ALARIELLE]: [40, 8] });
+    const act = seraphonMagicAction(engine, s, 0);
+    expect(act).toMatchObject({ unit: KROAK, abilityId: COMETS_CALL_ID, target: ALARIELLE });
+    expect(chooseAction(engine, s)).not.toMatchObject({ abilityId: CELESTIAL_DOOM_ID });
+    expect(chooseAction(engine, s)).not.toMatchObject({ abilityId: CELESTIAL_DELIVERANCE_ID });
   });
 });
 

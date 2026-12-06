@@ -18,7 +18,8 @@ const SEEN: Pt = [15, 28];
 const DRYADS = '0:6'; // friendly target for Sylvaneth, enemy target for Seraphon
 const HUNTERS = '1:8'; // enemy target for Sylvaneth, friendly target for Seraphon
 const SYLVANETH_IDS = ['0:0', '0:3', '0:5', '0:6'];
-const SERAPHON_IDS = ['1:0', '1:6', '1:8'];
+const WARRIORS = '1:5'; // a friendly Saurus target for Empower Celestite
+const SERAPHON_IDS = ['1:0', '1:5', '1:6', '1:8'];
 
 function arena(casterId: UnitId, targetId: UnitId, at: Pt, caster: Pt = [20, 28]): GameState {
   const s = editable(startGame(engine, 1));
@@ -55,9 +56,6 @@ const CASES: [string, string, string[], UnitId][] = [
   ['Metamorphosis', 'b4bf-ef71-9dfe-e837', SYLVANETH_IDS, HUNTERS],
   ['Enrage The Spites', 'a924-fd6e-9278-4d4c', SYLVANETH_IDS, HUNTERS],
   ["Comet's Call", '78d-5a7e-a6c9-7674', SERAPHON_IDS, DRYADS],
-  ['Mystical Unforging', 'e0c2-6f59-3b19-9e51', SERAPHON_IDS, DRYADS],
-  ['Celestial Deliverance', 'f7bf-5a9-2828-a74', SERAPHON_IDS, DRYADS],
-  ['Celestial Doom', '2209-9b15-d3f-15ed', SERAPHON_IDS, DRYADS],
 ];
 
 // Friendly targets: Obscuring hides a unit only from enemies, so the caster still sees them.
@@ -66,7 +64,7 @@ const FRIENDLY_CASES: [string, string, string[], UnitId][] = [
   ['Zephyrspite Rush', '4ea1-b08a-3684-8d35', SYLVANETH_IDS, DRYADS],
   ['Song Of The Lost', 'a865-102f-ce95-480c', SYLVANETH_IDS, DRYADS],
   ['Song Of War', '1b5b-a2e8-6dd3-17fb', SYLVANETH_IDS, DRYADS],
-  ['Speed of Huanchi', '6086-ce9b-38be-28b2', SERAPHON_IDS, HUNTERS],
+  ['Empower Celestite', 'e0c2-6f59-3b19-9e51', SERAPHON_IDS, WARRIORS],
 ];
 
 describe('visibility for targeted spells and prayers (I75)', () => {

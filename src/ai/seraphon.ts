@@ -10,6 +10,7 @@
 import { activeObjectives } from '../rules/core/objectives.js';
 import { controlScores } from '../engine/index.js';
 import { getAbility } from '../engine/abilities/effects.js';
+import { COATL_CASTING_VALUE } from '../engine/seraphonActive.js';
 import {
   hasKeyword,
   profileOf,
@@ -31,13 +32,8 @@ import type {
 import { STAR_VENOM_ID } from '../engine/abilities/seraphon.js';
 import { pointStrictlyInPolygon } from '../geom/polygon.js';
 import { friendlyTerritories } from '../rules/core/tactics/shared.js';
-import {
-  QUETZL_ID,
-  TEPOK_ID,
-  asterismOptions,
-  isCoreSeraphonArmy,
-  npcAsterism,
-} from '../rules/factions/seraphon.js';
+import { supremeCastBonus } from '../rules/factions/kroak.js';
+import { isCoreSeraphonArmy, npcAsterism } from '../rules/factions/seraphon.js';
 
 /** An enemy this close (edge to edge) can reach the unit next turn: a move, or a charge. */
 const THREAT_RANGE = 14;
@@ -151,12 +147,12 @@ function diceChance(n: number, x: number): number {
 }
 
 /**
- * Coatl Familiar (once per battle) adds a D6 to the casting roll: used only when it helps (R18),
- * that is when the spell would likely fail on 2D6 (under 50%) and likely succeed with the extra
- * die (50% or more). `castingValue` is the spell's printed value.
+ * Coatl Familiar (once per battle) sets the casting roll to an unmodifiable 7 (D1): used only when
+ * that succeeds (a casting value of 7 or less) and the caster's own 2D6 plus `bonus` would pass
+ * under 60% of the time. `castingValue` is the spell's printed value.
  */
-export function npcCoatlHelps(castingValue: number): boolean {
-  return diceChance(2, castingValue) < 0.5 && diceChance(3, castingValue) >= 0.5;
+export function npcCoatlHelps(castingValue: number, bonus = 0): boolean {
+  return castingValue <= COATL_CASTING_VALUE && diceChance(2, castingValue - bonus) < 0.6;
 }
 
 /** The casting value of the spell declared under the reaction being decided, if there is one. */
@@ -164,6 +160,24 @@ export function declaredCastingValue(state: GameState): number | null {
   for (let i = state.stack.length - 1; i >= 0; i--) {
     const f = state.stack[i]!;
     if (f.t === 'castReact') return getAbility(f.action.abilityId)?.castingValue ?? 6;
+  }
+  return null;
+}
+
+/** Coatl Familiar on the spell declared under the reaction being decided: worth using? */
+export function npcCoatlWorthUsing(scenario: Scenario, state: GameState): boolean {
+  const cv = declaredCastingValue(state);
+  const caster = declaredCaster(state);
+  if (cv === null || caster === null) return false;
+  const unit = state.units[caster];
+  return npcCoatlHelps(cv, unit ? supremeCastBonus(scenario, state, unit) : 0);
+}
+
+/** The caster of the spell declared under the reaction being decided, if there is one. */
+export function declaredCaster(state: GameState): UnitId | null {
+  for (let i = state.stack.length - 1; i >= 0; i--) {
+    const f = state.stack[i]!;
+    if (f.t === 'castReact') return f.action.unit;
   }
   return null;
 }
@@ -209,11 +223,8 @@ export function defendingObjectives(
 }
 
 /**
- * The Asterism (The Great Plan, then Further the Great Plan): Quetzl the Preserver
- * (`5089-fe1e-4dd7-5eb4`) while defending objectives; otherwise Tepok the Seer
- * (`90ae-3432-b3f3-4727`, +1 to casting rolls) for an army with a Seraphon Wizard on the table,
- * to feed the mortal-wound spells; otherwise the rules' order. Further the Great Plan spends the
- * first key whose condition is met.
+ * The asterism Will of the Old Ones witnesses: the first in the rules' order (Jaws of Itzl first).
+ * None of the asterism abilities is in the app yet, so the pick only adds to the witnessed count.
  */
 export function seraphonAsterism(
   scenario: Scenario,
@@ -221,20 +232,7 @@ export function seraphonAsterism(
   player: PlayerId,
   stage: 'great' | 'further',
 ): { key: string | null; id: string } | null {
-  const fallback = npcAsterism(scenario, state, player, stage);
-  if (!fallback) return null;
-  const open = new Set(asterismOptions(scenario, state, player, stage).options.map((o) => o.id));
-  if (open.has(QUETZL_ID) && defendingObjectives(scenario, state, player)) {
-    return { key: fallback.key, id: QUETZL_ID };
-  }
-  const wizard = unitsOf(state, player).some(
-    (u) =>
-      u.status === 'battlefield' &&
-      hasKeyword(scenario, u, 'SERAPHON') &&
-      (profileOf(scenario, u).wizard ?? 0) > 0,
-  );
-  if (open.has(TEPOK_ID) && wizard) return { key: fallback.key, id: TEPOK_ID };
-  return fallback;
+  return npcAsterism(scenario, state, player, stage);
 }
 
 /**

@@ -54,6 +54,7 @@ describe('position evaluation', () => {
           u.owner === 1 &&
           u.status === 'battlefield' &&
           scenario.profiles[u.profileId]!.points > 0 &&
+          !scenario.profiles[u.profileId]!.isFactionTerrain &&
           u.models.some((m) => m.alive),
       )!;
 

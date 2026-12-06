@@ -204,7 +204,7 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     const s = editable(startGame(engine, 1));
     // Round 1, Seraphon's Kroxigor alone facing Alarielle + Belthanos + Durthu in range of advancing.
     keepOnly(s, ['1:1', '0:0', '0:1', '0:2']);
-    placeUnit(scenario, s, '1:1', 42, 22);
+    placeUnit(scenario, s, '1:1', 44, 22); // Move 6 since D1: out of a charge after its move
     placeUnit(scenario, s, '0:0', 22, 18); // Alarielle (Move 14)
     placeUnit(scenario, s, '0:1', 22, 22); // Belthanos (Move 12 + 2 War-horn = 14)
     placeUnit(scenario, s, '0:2', 24, 26); // Durthu (Move 6 + shooting 12)
@@ -216,11 +216,11 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     // Switch OFF: hammer walks forward alone toward the Monsters.
     const offGoal = seraphonGoal(scenario, s, s.units['1:1']!);
     expect(offGoal).not.toBeNull();
-    expect(offGoal!.x).toBeLessThan(42);
+    expect(offGoal!.x).toBeLessThan(44);
 
     // Switch ON: hammer refuses to advance alone into the multi-Monster kill zone (holds or steps back).
     const onGoal = seraphonGoal(scenario, s, s.units['1:1']!, { protectHammer: true });
-    expect(onGoal === null || (onGoal !== undefined && onGoal.x >= 42)).toBe(true);
+    expect(onGoal === null || (onGoal !== undefined && onGoal.x >= 44)).toBe(true);
   });
 
   // ─── 5. Threat focus: focus teleport-away threats (Belthanos) ───────────────
@@ -335,12 +335,12 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
 
   it('8. smartIntervention: skips Magical Intervention when only a low-odds banish is available, allows high-odds banish', () => {
     const s = editable(startGame(engine, 1));
-    // Place Starseer (0 banish bonus) and an enemy manifestation (banishment 7+ -> 58.3% < 65%).
-    // Put an own Maelstrom within 12" of Starseer (or out of spell range) so banish is the only option.
-    keepOnly(s, ['1:6', '0:0']);
-    placeUnit(scenario, s, '1:6', 50, 22);
-    placeUnit(scenario, s, '0:0', 6, 22); // Alarielle 44" away (out of all Starseer spell ranges)
-    // Add an enemy Aethervoid Pendulum (banishment 7+) 20" from Starseer (within 30" banish range).
+    // Place Kroak (no banish bonus since D1) and an enemy manifestation (banishment 7+ -> 58.3% <
+    // 65%), with every spell spent so banish is the only option.
+    keepOnly(s, ['1:0', '0:0']);
+    placeUnit(scenario, s, '1:0', 50, 22);
+    placeUnit(scenario, s, '0:0', 6, 22); // Alarielle 44" away (out of all of Kroak's spell ranges)
+    // Add an enemy Aethervoid Pendulum (banishment 7+) 18" from Kroak (within 30" banish range).
     const pendWs = 'fcb6-ae80-2e58-aadb';
     const pendProfile = scenario.profiles[pendWs]!;
     const pendId = `m:0:${pendWs}`;
@@ -363,13 +363,12 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
       isManifestation: true,
     };
     s.unitOrder = [...s.unitOrder, pendId];
-    // Prevent Starseer from summoning manifestations by filling its own spellsAttempted or keeping
-    // enemy Alarielle/pendulum within 9" of caster? Simpler: mark all spells/summons as attempted.
+    // Mark all spells and summons as attempted.
     const army = scenario.armies[1];
     s.players[1].spellsAttempted = [
       ...(army.spellLore?.abilities.map((a) => a.id) ?? []),
       ...(army.manifestationLore?.summons?.map((m) => m.abilityId) ?? []),
-      ...profileOf(scenario, s.units['1:6']!).abilities.map((a) => a.id),
+      ...profileOf(scenario, s.units['1:0']!).abilities.map((a) => a.id),
     ];
     s.players[1].cp = 4;
     s.active = 0;
@@ -379,7 +378,7 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
         t: 'reaction',
         player: 1,
         trigger: 'phase:hero',
-        options: [{ command: 'magicalIntervention', unit: '1:6', cost: 1 }],
+        options: [{ command: 'magicalIntervention', unit: '1:0', cost: 1 }],
       },
     ];
 
@@ -387,7 +386,7 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     expect(chooseAction(engine, s)).toEqual({
       t: 'command',
       command: 'magicalIntervention',
-      unit: '1:6',
+      unit: '1:0',
     });
 
     // Switch ON: both baseline and heroPlan pass instead of spending CP on a low-odds banish!
@@ -396,19 +395,10 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
       t: 'pass',
     });
 
-    // Contrast: Lord Kroak (+1 to banish -> 6+ = 72.2% >= 65%) IS allowed to intervene!
-    const kroakState = editable(s);
-    kroakState.units['1:0']!.status = 'battlefield';
-    placeUnit(scenario, kroakState, '1:0', 50, 28);
-    kroakState.stack = [
-      {
-        t: 'reaction',
-        player: 1,
-        trigger: 'phase:hero',
-        options: [{ command: 'magicalIntervention', unit: '1:0', cost: 1 }],
-      },
-    ];
-    expect(chooseAction(engine, kroakState, { smartIntervention: true })).toEqual({
+    // Contrast: with a lower threshold (50%), the same 58.3% banish IS worth the CP.
+    expect(
+      chooseAction(engine, s, { smartIntervention: true, interventionMinBanishChance: 0.5 }),
+    ).toEqual({
       t: 'command',
       command: 'magicalIntervention',
       unit: '1:0',

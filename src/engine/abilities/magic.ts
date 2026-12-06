@@ -14,13 +14,9 @@ import { reapingBonus } from '../../rules/factions/seasons.js';
 import {
   ARCANE_VASSAL_ID,
   arcaneVassalTargets,
-  hasSupremeMaster,
-  isWizard,
   supremeCastBonus,
-  supremeUnbindBonus,
   vassalOf,
 } from '../../rules/factions/kroak.js';
-import { tepokBonus } from '../../rules/factions/seraphon.js';
 import { applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
 import { roll2D6, rollD3, rollD6 } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
@@ -49,6 +45,7 @@ import {
 } from '../types.js';
 import {
   CONDUIT_REACTION,
+  COATL_CASTING_VALUE,
   COATL_REACTION,
   applyConduit,
   castReactionAbilityId,
@@ -451,9 +448,7 @@ export function magicOptionsForUnit(
     !usedByUnit.includes('banish')
   ) {
     const enemyManifestations = unitsOf(state, opponent(unit.owner)).filter(
-      (e) =>
-        profileOf(scenario, e).isManifestation &&
-        (hasSupremeMaster(scenario, unit) || unitsWithin(scenario, unit, e, BANISH_RANGE)),
+      (e) => profileOf(scenario, e).isManifestation && unitsWithin(scenario, unit, e, BANISH_RANGE),
     );
     if (enemyManifestations.length > 0) {
       out.push({
@@ -490,9 +485,7 @@ export function eligibleUnbinders(
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
       (canCastSpells(scenario, u) || hasDizzyingRage(state, u)) &&
-      // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
-      ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
-        unitsWithin(scenario, caster, u, UNBIND_RANGE)),
+      unitsWithin(scenario, caster, u, UNBIND_RANGE),
   );
 }
 
@@ -649,7 +642,7 @@ export function declareAbility(
       markAbilityAttempted(ctx.s, unit, 'banish', true);
     }
     const dice = roll2D6(ctx);
-    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unit);
+    const total = dice[0] + dice[1];
     const banished = total >= targetValue;
     ctx.events.push({
       t: 'banish',
@@ -683,37 +676,36 @@ export function declareAbility(
       );
     }
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    const dice = castingDice(ctx, unit);
-    const miscast = dice[0] === 1 && dice[1] === 1;
-    // Coatl Familiar: add D6 to the casting roll.
-    let coatl = 0;
-    for (const r of (taken ?? []).filter((x) => x.ability === COATL_REACTION)) {
-      const die = rollD6(ctx);
-      coatl += die;
-      ctx.events.push({ t: 'roll', player: unit.owner, label: 'Coatl Familiar', dice: [die] });
+    // Coatl Familiar (D1): instead of a casting roll, a value of 7 that cannot be modified.
+    const coatl = (taken ?? []).find((x) => x.ability === COATL_REACTION);
+    const dice = coatl ? null : castingDice(ctx, unit);
+    const miscast = dice !== null && dice[0] === 1 && dice[1] === 1;
+    if (coatl) {
       ctx.events.push({
         t: 'note',
-        text: `${unitById(ctx.s, r.unit).name}: Coatl Familiar adds ${die} to the casting roll.`,
+        text: `${unitById(ctx.s, coatl.unit).name}: Coatl Familiar sets the casting roll to 7.`,
       });
     }
     const conduits = (taken ?? []).filter((x) => x.ability === CONDUIT_REACTION).map((x) => x.unit);
-    const total = Math.max(
-      2,
-      dice[0] +
-        dice[1] +
-        coatl +
-        penalty +
-        channelledWrathBonus(ctx.s, unit) +
-        reapingBonus(ctx.scenario, ctx.s, unit) +
-        tepokBonus(ctx.scenario, ctx.s, unit) +
-        supremeCastBonus(ctx.scenario, unit),
-    );
+    const total =
+      dice === null
+        ? COATL_CASTING_VALUE
+        : Math.max(
+            2,
+            dice[0] +
+              dice[1] +
+              penalty +
+              channelledWrathBonus(ctx.s, unit) +
+              reapingBonus(ctx.scenario, ctx.s, unit) +
+              supremeCastBonus(ctx.scenario, ctx.s, unit),
+          );
     const success = !miscast && total >= cv;
     ctx.events.push({
       t: 'cast',
       unit: unit.id,
       ability: def.name,
-      dice,
+      dice: dice ?? [0, 0],
+      ...(dice === null ? { fixed: true } : {}),
       total,
       targetValue: cv,
       success,
@@ -965,7 +957,7 @@ export function resolvePendingSpell(
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
     const dice = roll2D6(ctx);
-    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unbinder);
+    const total = dice[0] + dice[1];
     const unbound = total > frame.roll;
     ctx.events.push({
       t: 'unbind',

@@ -45,17 +45,17 @@ describe('built-in lists (I121)', () => {
     });
   });
 
-  it('the Sunclaw Starhost list is 2000 points, Morbid Conjuration included', () => {
+  it('the Swiftfeather Warhost list is 1950 points, Morbid Conjuration included (D1)', () => {
     const p = listPoints(SERAPHON_SUNCLAW_STARHOST);
-    expect([p.units, p.enhancements, p.lores]).toEqual([1950, 30, 20]);
+    expect([p.units, p.enhancements, p.lores, p.terrain]).toEqual([1900, 10, 20, 20]);
     expect(LORE_POINTS_COUNTED).toBe(true);
-    expect(p.total).toBe(2000);
+    expect(p.total).toBe(1950);
   });
 
-  it('the Kroak tournament list is named for its army and is 2000 points', () => {
-    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+  it('the Kroak tournament list is named for its army and is 1910 points (D1)', () => {
+    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Swiftfeather Warhost (Kroak)');
     const p = listPoints(SERAPHON_SUNCLAW_KROAK);
-    expect([p.units, p.enhancements, p.lores, p.total]).toEqual([1970, 10, 20, 2000]);
+    expect([p.units, p.enhancements, p.lores, p.total]).toEqual([1860, 10, 20, 1910]);
   });
 });
 
@@ -78,8 +78,8 @@ describe('points', () => {
       ...u,
       { name: 'Saurus Astrolith Bearer', regiment: 3 },
     ]);
-    expect(checkList(list).points).toBe(2100);
-    expect(messages(list)).toContain('2100 points is over the 2000-point limit.');
+    expect(checkList(list).points).toBe(2070);
+    expect(messages(list)).toContain('2070 points is over the 2000-point limit.');
   });
 });
 
@@ -92,13 +92,13 @@ describe('regiments', () => {
     expect(messages(list)).toContain("Saurus Astrolith Bearer can't take Skinks in its regiment.");
   });
 
-  it('a capped option takes no more than its max (one Monster for a Skink Starseer)', () => {
-    const list = withUnits(SERAPHON_SUNCLAW_STARHOST, (u) => {
-      const i = u.findIndex((x) => x.name === 'Hunters of Huanchi with Dartpipes');
-      u[i] = { name: 'Stegadon', regiment: 2 };
-      return u;
-    });
-    expect(messages(list)).toContain("Skink Starseer can't take Stegadon in its regiment.");
+  it('a capped option takes no more than its max (one Favoured Spawning hero for Lord Kroak)', () => {
+    // Lord Kroak's regiment already has the Sunblood Pack (D1 data: Favoured Spawning, max 1).
+    const list = withUnits(SERAPHON_SUNCLAW_STARHOST, (u) => [
+      ...u,
+      { name: 'Skink Starpriest', regiment: 0 },
+    ]);
+    expect(messages(list)).toContain("Lord Kroak can't take Skink Starpriest in its regiment.");
   });
 
   it('a regiment has at most 4 units, the general’s 5', () => {
@@ -257,7 +257,8 @@ describe('builder helpers', () => {
     const kroak = warscrollNamed('seraphon', 'Lord Kroak')!;
     const units = regimentUnitChoices('seraphon', kroak).map((w) => w.name);
     expect(units).toContain('Kroxigor');
-    expect(units).toContain('Skink Starseer');
+    expect(units).toContain('Sunblood Pack');
+    expect(units).not.toContain('Skink Starseer');
     expect(units).not.toContain('Slann Starmaster');
     expect(units).not.toContain('The Jaws of Itzl'); // legends
     expect(units).not.toContain('Realmshaper Engine');

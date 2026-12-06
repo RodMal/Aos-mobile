@@ -1,14 +1,13 @@
 /**
- * Vengeance of Azyr (7c7e-3757-9881-5bd7, Sunclaw Starhost): at the end of any turn, once per
- * turn for the army, up to 3 friendly Saurus or Kroxigor units in combat each make a pile-in
- * move, then pick an enemy unit in combat with them and roll a D3: on a 2+ that unit takes that
- * much mortal damage. The frames are described on `Frame` (`vengeance`); readings in
- * docs/RULES-DECISIONS.md (I85 to I87).
+ * Agile Skirmishers (7c7e-3757-9881-5bd7, Swiftfeather Warhost; D1): once per turn (army), at the
+ * end of your turn, up to 3 friendly Seraphon units that are not in combat each move D6". They
+ * cannot move into combat during any part of that move and cannot end it in combat (a `normal`
+ * placement). The id was Vengeance of Azyr's, and the frames keep its name (`vengeance`); the
+ * `strike` stage is no longer reached. Readings in docs/RULES-DECISIONS.md (D1).
  */
 import { VENGEANCE_MAX, vengeanceCandidates, vengeanceFoes } from '../rules/factions/kroak.js';
-import { illegal, rollD3, type Ctx } from './ctx.js';
+import { d6, illegal, rollD3, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
-import { PILE_IN_DISTANCE } from './movement.js';
 import type { Action, Frame, UnitId } from './types.js';
 
 /** The start of a pick: `vengeance:<id>,<id>`. */
@@ -20,13 +19,13 @@ type VengeanceFrame = Extract<Frame, { t: 'vengeance' }>;
 export function chooseVengeance(ctx: Ctx, action: Action): void {
   const { s, scenario } = ctx;
   const frame = s.stack[s.stack.length - 1];
-  if (frame?.t !== 'vengeance') illegal('There is no Vengeance of Azyr to use.');
-  if (action.t !== 'choose') illegal('Pick units for Vengeance of Azyr, or choose none.');
+  if (frame?.t !== 'vengeance') illegal('There is no Agile Skirmishers to use.');
+  if (action.t !== 'choose') illegal('Pick units for Agile Skirmishers, or choose none.');
   if (frame.stage === 'pick') {
     // The prefix keeps a unit ID from another question's answer (a saved game's Creeping Dread
     // pick, say) from being taken for this one.
     if (action.value !== 'none' && !action.value.startsWith(VENGEANCE_PICK)) {
-      illegal('Pick units for Vengeance of Azyr, or choose none.');
+      illegal('Pick units for Agile Skirmishers, or choose none.');
     }
     const picked =
       action.value === 'none'
@@ -42,16 +41,16 @@ export function chooseVengeance(ctx: Ctx, action: Action): void {
           ];
     const allowed = vengeanceCandidates(scenario, s, frame.player).map((u) => u.id);
     if (action.value !== 'none' && (picked.length < 1 || picked.length > VENGEANCE_MAX)) {
-      illegal(`Pick 1 to ${VENGEANCE_MAX} units for Vengeance of Azyr, or choose none.`);
+      illegal(`Pick 1 to ${VENGEANCE_MAX} units for Agile Skirmishers, or choose none.`);
     }
     if (picked.some((id) => !allowed.includes(id))) {
-      illegal('Vengeance of Azyr picks friendly Saurus or Kroxigor units that are in combat.');
+      illegal('Agile Skirmishers picks friendly Seraphon units that are not in combat.');
     }
     s.stack.pop();
     if (picked.length === 0) return;
     ctx.events.push({
       t: 'note',
-      text: `Vengeance of Azyr: ${picked.map((id) => s.units[id]!.name).join(', ')}.`,
+      text: `Agile Skirmishers: ${picked.map((id) => s.units[id]!.name).join(', ')}.`,
     });
     s.stack.push({ t: 'vengeance', player: frame.player, stage: 'pile', queue: picked });
     return;
@@ -74,8 +73,9 @@ function strike(ctx: Ctx, frame: VengeanceFrame, enemy: UnitId): void {
 }
 
 /**
- * Moves a `pile` or `strike` frame on without an answer where it can: pushes the pile-in, finds
- * the one enemy to strike. Returns false when it waits for the player (several enemies).
+ * Moves a `pile` frame on: for the unit at the head of the queue, rolls the D6 and pushes its
+ * move (a `normal` placement, which never goes into combat). Returns false only for the old
+ * `strike` stage with several enemies.
  */
 export function advanceVengeance(ctx: Ctx, frame: VengeanceFrame): boolean {
   const { s, scenario } = ctx;
@@ -91,8 +91,12 @@ export function advanceVengeance(ctx: Ctx, frame: VengeanceFrame): boolean {
     return true;
   }
   if (frame.stage === 'pile') {
-    frame.stage = 'strike';
-    s.stack.push({ t: 'place', unit: id, reason: 'pileIn', allowance: PILE_IN_DISTANCE, dice: [] });
+    frame.queue = frame.queue.slice(1);
+    // Picked at the end of the turn; a unit that has since been put in combat does not move.
+    if (vengeanceCandidates(scenario, s, unit.owner).every((u) => u.id !== unit.id)) return true;
+    const roll = d6(ctx);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Agile Skirmishers', dice: [roll] });
+    s.stack.push({ t: 'place', unit: id, reason: 'normal', allowance: roll, dice: [roll] });
     return true;
   }
   const foes = vengeanceFoes(scenario, s, unit);

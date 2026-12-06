@@ -206,9 +206,9 @@ export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
  */
 export const SERAPHON_PLACEHOLDER: ArmyList = {
   id: 'seraphon-placeholder',
-  title: 'Seraphon: Sunclaw Starhost (placeholder)',
+  title: 'Seraphon: Swiftfeather Warhost (placeholder)',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Swiftfeather Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   tacticCards: ['Siege of Ashes', 'Blazing Onslaught'],
   units: [
@@ -227,57 +227,60 @@ export const SERAPHON_PLACEHOLDER: ArmyList = {
 };
 
 /**
- * The owner's Seraphon list (Sigdex export, data v42): Sunclaw Starhost, 2000 points,
- * 3 drops, 137 wounds. Sigdex lists unit costs without enhancements: Coatl Familiar (20),
- * Armour Cruncher (10) and Morbid Conjuration (20) make up the last 50 points.
+ * The owner's Seraphon list (Sigdex export, data v42), first built as a Sunclaw Starhost of 2000
+ * points. D1 (OGP data 7dc28bc, the November 2026 battletome): the formation with the same id is
+ * now Swiftfeather Warhost, Beastmaster's slot is now Arcane Receptivity, the Hunters are one
+ * warscroll, and the list costs 1950 (Armour Cruncher 10, Morbid Conjuration 20, Realmshaper
+ * Engine 20; Coatl Familiar is free). Changes await the owner's approval.
  */
 export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
   id: 'seraphon-sunclaw-starhost',
-  title: 'Seraphon: Sunclaw Starhost',
+  title: 'Seraphon: Swiftfeather Warhost',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Swiftfeather Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   manifestationLore: 'Morbid Conjuration',
   tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
   units: [
     { name: 'Lord Kroak', regiment: 0, general: true },
     { name: 'Kroxigor', regiment: 0, reinforced: true, weapons: { 'Moonstone Hammer': 2 } },
-    { name: 'Sunblood Pack', regiment: 0, enhancements: ['Beastmaster'] },
+    { name: 'Sunblood Pack', regiment: 0, enhancements: ['Arcane Receptivity'] },
     { name: 'Saurus Guard', regiment: 0, reinforced: true },
     { name: 'Saurus Astrolith Bearer', regiment: 1 },
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Skink Starseer', regiment: 2, enhancements: ['Coatl Familiar'] },
     { name: 'Bastiladon with Ark of Sotek', regiment: 2, enhancements: ['Armour Cruncher'] },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 2 },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 2 },
+    { name: 'Hunters of Huanchi', regiment: 2 },
+    { name: 'Hunters of Huanchi', regiment: 2 },
   ],
   factionTerrain: 'Realmshaper Engine',
 };
 
 /**
  * A tournament-style Seraphon list (an Old Town Throwdown 2026 list the owner supplied, see
- * the OTTD list in docs/research): Sunclaw Starhost around Lord Kroak, the Kroxigor and three
- * Saurus Warriors blocks, 2000 points under the pinned data with Morbid Conjuration's 20.
- * Named for the army, never a player (I123).
+ * the OTTD list in docs/research): Lord Kroak, the Kroxigor and three Saurus Warriors blocks.
+ * Named for the army, never a player (I123). D1 (OGP data 7dc28bc): the formation with the same
+ * id is now Swiftfeather Warhost, Incandescent Rectrices' slot is now Crest of Chotec, and the
+ * Skink Starseer is dropped (Kroak may no longer take it, and the list was 2030 points); 1910
+ * points. Changes await the owner's approval.
  */
 export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
   id: 'seraphon-sunclaw-kroak',
-  title: 'Seraphon – Sunclaw Starhost (Kroak)',
+  title: 'Seraphon – Swiftfeather Warhost (Kroak)',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Swiftfeather Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   manifestationLore: 'Morbid Conjuration',
   tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
   units: [
     { name: 'Lord Kroak', regiment: 0, general: true },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
+    { name: 'Hunters of Huanchi', regiment: 0 },
+    { name: 'Hunters of Huanchi', regiment: 0 },
     { name: 'Kroxigor', regiment: 0, reinforced: true, weapons: { 'Moonstone Hammer': 2 } },
-    { name: 'Skink Starseer', regiment: 0 },
     {
       name: 'Saurus Scar-Veteran on Carnosaur',
       regiment: 1,
-      enhancements: ['Incandescent Rectrices', 'Armour Cruncher', 'Being of the Stars'],
+      enhancements: ['Crest of Chotec', 'Armour Cruncher', 'Being of the Stars'],
     },
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Saurus Warriors', regiment: 1 },

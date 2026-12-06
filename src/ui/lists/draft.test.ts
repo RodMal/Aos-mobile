@@ -41,7 +41,8 @@ describe('the builder edits a list', () => {
     ]);
     expect(list.units[0]!.general).toBe(true);
     expect(checkList(list).problems).toEqual([]);
-    expect(checkList(list).points).toBe(410 + 400 + 140 + 20 + 230 + 10 + 70 + 100);
+    // D1 points: Coatl Familiar is free now and the Realmshaper Engine costs 20.
+    expect(checkList(list).points).toBe(330 + 400 + 120 + 0 + 220 + 10 + 80 + 120 + 20);
   });
 
   it('replaces an enhancement from the same table', () => {
@@ -49,9 +50,9 @@ describe('the builder edits a list', () => {
       SERAPHON_SUNCLAW_STARHOST,
       2,
       findTable('Heroic Traits'),
-      'Reptilian Cunning',
+      'Chosen Hunter',
     );
-    expect(list.units[2]!.enhancements).toEqual(['Reptilian Cunning']);
+    expect(list.units[2]!.enhancements).toEqual(['Chosen Hunter']);
     list = setEnhancement(list, 2, findTable('Heroic Traits'), null);
     expect(list.units[2]!.enhancements).toBeUndefined();
   });
@@ -62,8 +63,8 @@ describe('the builder edits a list', () => {
     expect(regimentUnits(list, 1).map((i) => list.units[i]!.name)).toEqual([
       'Skink Starseer',
       'Bastiladon with Ark of Sotek',
-      'Hunters of Huanchi with Dartpipes',
-      'Hunters of Huanchi with Dartpipes',
+      'Hunters of Huanchi',
+      'Hunters of Huanchi',
     ]);
     expect(removeUnit(list, 1).units).toHaveLength(list.units.length - 1);
   });

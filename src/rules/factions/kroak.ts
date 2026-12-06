@@ -1,17 +1,19 @@
 /**
- * Lord Kroak and the Sunclaw Starhost formation (data/factions/seraphon.json):
+ * Lord Kroak and the Swiftfeather Warhost formation (data/factions/seraphon.json; D1, the
+ * November 2026 battletome):
  *
- * - Supreme Master of Order (244b-f6f2-322d-5345), passive: +2 to casting rolls, +1 to unbinding
- *   and banishment rolls; Kroak may unbind a Spell of an enemy Wizard anywhere and banish a
- *   manifestation anywhere.
- * - Arcane Vassal (6bfc-5f30-ec02-307), once per turn in any hero phase: the next Spell ability
- *   Kroak uses this phase is measured from a friendly Skink Wizard wholly within 18".
- * - Dead for Innumerable Ages (c5a7-920c-9ff8-652), end of any turn: forced while damaged.
- * - Vengeance of Azyr (7c7e-3757-9881-5bd7), Sunclaw Starhost, once per turn (army), end of any
- *   turn: up to 3 Saurus or Kroxigor units in combat pile in, then each may inflict D3 mortal
- *   damage on 2+ on an enemy unit in combat with it.
+ * - Supreme Master of Order (244b-f6f2-322d-5345), passive: +2 to casting rolls for this unit, and
+ *   +1 to casting rolls for other visible friendly Seraphon Wizards wholly within 12" of it. (The
+ *   old text's unbinding and banishment bonuses and its range are gone.)
+ * - Agile Skirmishers (7c7e-3757-9881-5bd7, the id Vengeance of Azyr had), Swiftfeather Warhost,
+ *   once per turn (army), end of your turn: up to 3 friendly Seraphon units not in combat each
+ *   move D6", never into combat. The frames keep Vengeance of Azyr's names (`vengeance`).
+ * - Arcane Vassal (6bfc-5f30-ec02-307) and the old Dead for Innumerable Ages (c5a7-920c-9ff8-652)
+ *   are gone from the data: the code that reads them never fires (D1b deletes it). The new Dead
+ *   for Innumerable Ages (ce8a-f543-15c0-eea4), Astral Meditations and Might of the Old Ones are
+ *   in `seraphon.ts` or not in the app yet.
  *
- * Readings are in docs/RULES-DECISIONS.md (I82 to I88).
+ * Readings are in docs/RULES-DECISIONS.md (I82 to I88, D1).
  */
 import { legalTargetsForSpec } from '../../engine/abilities/effects.js';
 import { COMBAT_RANGE, hasKeyword, inCombat, profileOf } from '../../engine/query.js';
@@ -21,7 +23,7 @@ export const ARCANE_VASSAL_ID = '6bfc-5f30-ec02-307';
 export const SUPREME_MASTER_ID = '244b-f6f2-322d-5345';
 export const DEAD_FOR_AGES_ID = 'c5a7-920c-9ff8-652';
 export const VENGEANCE_ID = '7c7e-3757-9881-5bd7';
-/** How many units Vengeance of Azyr may pick. */
+/** How many units Agile Skirmishers may pick. */
 export const VENGEANCE_MAX = 3;
 
 export function hasWarscrollAbility(scenario: Scenario, unit: UnitState, id: string): boolean {
@@ -33,12 +35,27 @@ export function hasSupremeMaster(scenario: Scenario, unit: UnitState): boolean {
   return unit.status === 'battlefield' && hasWarscrollAbility(scenario, unit, SUPREME_MASTER_ID);
 }
 
-export const supremeCastBonus = (scenario: Scenario, unit: UnitState): number =>
-  hasSupremeMaster(scenario, unit) ? 2 : 0;
-
-/** Unbinding and banishment rolls. */
-export const supremeUnbindBonus = (scenario: Scenario, unit: UnitState): number =>
-  hasSupremeMaster(scenario, unit) ? 1 : 0;
+/**
+ * Supreme Master of Order's bonus to `unit`'s casting rolls: 2 for the unit with it; otherwise 1
+ * for a Seraphon Wizard wholly within 12" of, and visible to, another friendly unit with it.
+ */
+export function supremeCastBonus(scenario: Scenario, state: GameState, unit: UnitState): number {
+  if (hasSupremeMaster(scenario, unit)) return 2;
+  if (!hasKeyword(scenario, unit, 'SERAPHON') || !isWizard(scenario, unit)) return 0;
+  const near = Object.values(state.units).some(
+    (o) =>
+      o.id !== unit.id &&
+      o.owner === unit.owner &&
+      hasSupremeMaster(scenario, o) &&
+      legalTargetsForSpec(scenario, state, o, {
+        side: 'friendly',
+        range: 12,
+        whollyWithin: true,
+        keywords: ['SERAPHON'],
+      }).some((t) => t.id === unit.id),
+  );
+  return near ? 1 : 0;
+}
 
 /** Whether `caster` is an enemy Wizard Supreme Master of Order may unbind from anywhere. */
 export function isWizard(scenario: Scenario, unit: UnitState): boolean {
@@ -72,13 +89,13 @@ export function vassalOf(state: GameState, unit: UnitState): UnitState | undefin
   return vassal && vassal.status === 'battlefield' ? vassal : undefined;
 }
 
-// ─── Vengeance of Azyr ─────────────────────────────────────────────────────────
+// ─── Agile Skirmishers (the frames are still called `vengeance`) ──────────────
 
 export function hasVengeance(scenario: Scenario, player: PlayerId): boolean {
   return scenario.armies[player].formation.abilities.some((a) => a.id === VENGEANCE_ID);
 }
 
-/** Friendly Saurus and Kroxigor units in combat. */
+/** Friendly Seraphon units on the battlefield that are not in combat (no faction terrain). */
 export function vengeanceCandidates(
   scenario: Scenario,
   state: GameState,
@@ -90,12 +107,14 @@ export function vengeanceCandidates(
       u.owner === player &&
       u.status === 'battlefield' &&
       !u.isManifestation &&
-      (hasKeyword(scenario, u, 'SAURUS') || hasKeyword(scenario, u, 'KROXIGOR')) &&
-      inCombat(scenario, state, u),
+      !profileOf(scenario, u).isFactionTerrain &&
+      profileOf(scenario, u).move > 0 &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      !inCombat(scenario, state, u),
   );
 }
 
-/** The enemy units in combat with `unit` that Vengeance of Azyr may pick. */
+/** Kept for the old `strike` stage, which Agile Skirmishers never reaches. */
 export function vengeanceFoes(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
   if (unit.status !== 'battlefield') return [];
   return legalTargetsForSpec(scenario, state, unit, { side: 'enemy', range: COMBAT_RANGE });

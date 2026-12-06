@@ -9,8 +9,8 @@ const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_S
 const engine = createEngine(scenario);
 const WARSONG = '0:5';
 const ATTACKER = '0:1'; // Belthanos;
-const KROAK = '1:0'; // Ward (4+), save 4+
-const OTHER = '1:7'; // Bastiladon: no ward, save 2+
+const KROAK = '1:0'; // Ward (5+), save 4+ (D1)
+const OTHER = '1:3'; // Saurus Guard: no ward, save 3+
 
 function pick(kroakX: number): string {
   const s: GameState = editable(startGame(engine, 1));

@@ -53,8 +53,7 @@ import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
 import {
   npcConduitHelps,
-  npcCoatlHelps,
-  declaredCastingValue,
+  npcCoatlWorthUsing,
   npcScryPicks,
   npcScryWorthUsing,
   npcStarVenomTarget,
@@ -145,11 +144,11 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       }
       const pain = d.options.find((o) => o.ability === 'fightThroughThePain');
       if (pain) return painAction(engine, state, pain);
-      // Coatl Familiar (once per battle) only when the extra D6 turns a likely failed cast into a likely success (R18). Celestial Conduit only
+      // Coatl Familiar (once per battle) only when its fixed 7 turns a doubtful cast into a sure one (R18, D1). Celestial Conduit only
       // when a unit it helps is within reach of an objective the army does not hold (R12).
       const boost = d.options.find(
         (o) =>
-          (o.ability === 'coatlFamiliar' && npcCoatlHelps(declaredCastingValue(state) ?? 6)) ||
+          (o.ability === 'coatlFamiliar' && npcCoatlWorthUsing(engine.scenario, state)) ||
           (o.ability === 'celestialConduit' &&
             npcConduitHelps(engine.scenario, state, state.units[o.unit]!)),
       );
@@ -296,13 +295,9 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
         : { t: 'pass' };
     }
     case 'vengeance': {
-      // Always worth it (a free pile-in and mortal damage): every unit offered, up to the
-      // maximum, in list order; against the enemy worth the most points (the first on a tie).
-      if (d.stage === 'pick') {
-        return d.units.length > 0
-          ? { t: 'choose', value: `vengeance:${d.units.slice(0, d.max).join(',')}` }
-          : { t: 'choose', value: 'none' };
-      }
+      // Agile Skirmishers (D1): the NPC has no plan for a D6" move at the end of its turn yet,
+      // and a careless one could walk off an objective, so it skips it.
+      if (d.stage === 'pick') return { t: 'choose', value: 'none' };
       const foe = maxBy(d.units, (id) => points(engine, state, id));
       return { t: 'choose', value: foe ?? d.units[0]! };
     }
@@ -737,13 +732,8 @@ function placeAction(
 
 /** Ids of the spells and summons the wizard play singles out. */
 const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
-/** Damage spells with one target and no `maxTargets`: Celestial Deliverance, Comet's Call, Metamorphosis. */
-/** In order of preference. */
-const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
-  'f7bf-5a9-2828-a74',
-  '78d-5a7e-a6c9-7674',
-  'b4bf-ef71-9dfe-e837',
-];
+/** Damage spells with one target and no `maxTargets`, in order of preference: Comet's Call, Metamorphosis. */
+const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['78d-5a7e-a6c9-7674', 'b4bf-ef71-9dfe-e837'];
 
 /**
  * Owner decision, 2026-11-29 / 2026-11-30 (I130): Malevolent Maelstrom summoning stays off.
@@ -928,7 +918,7 @@ function chooseHeroAbilityAction(
       }
     }
 
-    // The Seraphon wizards' plan (M5t): Arcane Vassal, Celestial Doom, then the mortal spells.
+    // The Seraphon wizards' plan (M5t, D1): Comet's Call at an enemy holding back.
     if (magic === undefined) magic = seraphonMagicAction(engine, state, unit.owner, opts);
     if (magic) return magic;
 

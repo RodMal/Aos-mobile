@@ -11,7 +11,7 @@ import { editable, keepOnly, passTo, placeUnit, skipWindows, startGame } from '.
 const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 const ALARIELLE = '0:0';
-const BASTILADON = '1:7'; // Bludgeoning Tail + Ark of Sotek
+const BASTILADON = '1:7'; // Ark of Sotek + Javelins and Bludgeoning Tail
 
 /** Combat phase, the Bastiladon about to be picked to fight Alarielle, who has 3 CP. */
 function arena(): GameState {
@@ -57,7 +57,7 @@ describe('All-out Defence against a unit with several weapon profiles', () => {
     const weapons = r.events
       .filter((e) => e.t === 'attacks')
       .map((e) => (e.t === 'attacks' ? e.weapon : ''));
-    expect(weapons).toEqual(['Bludgeoning Tail', 'Ark of Sotek']);
+    expect(weapons).toEqual(['Ark of Sotek', 'Javelins and Bludgeoning Tail']);
     // Nothing further asks for All-out Defence once the attacks are through.
     expect(engine.decision(r.state)).not.toMatchObject({ kind: 'reaction' });
   });

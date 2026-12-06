@@ -14,7 +14,7 @@ import loresJson from '../../data/lores.json';
 
 describe('game data', () => {
   it('is pinned to one BSData commit', () => {
-    expect(DATA_VERSION).toBe('28ca9405c89880a6cea0480603247993275dfb6b');
+    expect(DATA_VERSION).toBe('7dc28bc256856d12f86ca8affc4a5eb19bc73027');
     expect(UNIVERSAL.dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS.seraphon.dataVersion).toBe(DATA_VERSION);
   });
@@ -90,24 +90,24 @@ describe('army lists', () => {
     expect(army.manifestationLore?.summons?.length).toBe(3);
   });
 
-  it("the owner's Seraphon list is exactly 2000 points with 43 models and 137 wounds", () => {
+  it("the owner's Seraphon list is 1950 points with 43 models and 131 wounds (D1)", () => {
     const army = resolveArmy(SERAPHON_SUNCLAW_STARHOST);
-    expect(army.points).toBe(2000);
+    expect(army.points).toBe(1950);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(43);
     expect(
       army.units.reduce((n, u) => n + u.profile.models.length * u.profile.health, 0),
-    ).toBe(137);
-    expect(army.formation.abilities.map((a) => a.name)).toEqual(['Vengeance of Azyr']);
+    ).toBe(131);
+    expect(army.formation.abilities.map((a) => a.name)).toEqual(['Agile Skirmishers']);
     expect(army.manifestationLore?.summons?.length).toBe(4);
     expect(army.units.flatMap((u) => u.enhancements.map((e) => e.ability.name))).toEqual([
-      'Beastmaster',
+      'Arcane Receptivity',
       'Coatl Familiar',
       'Armour Cruncher',
     ]);
   });
 
-  it('the placeholder Seraphon list is 2000 points', () => {
-    expect(resolveArmy(SERAPHON_PLACEHOLDER).points).toBe(2000);
+  it('the placeholder Seraphon list is 1970 points (D1)', () => {
+    expect(resolveArmy(SERAPHON_PLACEHOLDER).points).toBe(1970);
   });
 });
 

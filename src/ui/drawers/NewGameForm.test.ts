@@ -17,14 +17,11 @@ describe('NewGameForm quick start with reserve / deep-strike abilities (M5k)', (
     expect(listHasDeployReserve(SYLVANETH_LORDS_OF_THE_CLAN)).toBe(false);
     expect(listHasDeployReserve(SERAPHON_PLACEHOLDER)).toBe(false);
 
-    // Any custom list containing a unit with a DEPLOY reserve ability (e.g. Starstone Bolas).
+    // Any custom list containing a unit with a DEPLOY reserve ability (e.g. Hunters of Huanchi).
     const customWithBolas: ArmyList = {
       ...SERAPHON_PLACEHOLDER,
       id: 'custom-bolas-test',
-      units: [
-        ...SERAPHON_PLACEHOLDER.units,
-        { name: 'Hunters of Huanchi with Starstone Bolas', regiment: 2 },
-      ],
+      units: [...SERAPHON_PLACEHOLDER.units, { name: 'Hunters of Huanchi', regiment: 2 }],
     };
     expect(listHasDeployReserve(customWithBolas)).toBe(true);
   });

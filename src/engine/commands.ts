@@ -1,4 +1,5 @@
 import { rallyPoints, rallySpend, RALLY_ROLLS } from '../rules/core/rally.js';
+import { revivifyingRallyRolls } from './abilities/seraphon.js';
 import { moveOf } from '../rules/factions/seraphon.js';
 import { unitGrants } from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
@@ -87,7 +88,8 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
   const unit = s.units[unitId];
   if (!unit || !canRally(ctx.scenario, s, unit)) illegal('That unit cannot rally now.');
   useCommandOn(ctx, 'rally', unit);
-  const dice = d6s(ctx, RALLY_ROLLS);
+  // Revivifying Energies (D1): 3 more rally rolls near a Saurus Astrolith Bearer.
+  const dice = d6s(ctx, RALLY_ROLLS + revivifyingRallyRolls(ctx.scenario, s, unit));
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rally', dice });
   const health = profileOf(ctx.scenario, unit).health;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));

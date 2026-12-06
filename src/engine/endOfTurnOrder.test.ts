@@ -1,6 +1,6 @@
 /**
  * The order of end-of-turn abilities (task B4; docs/RULES-DECISIONS.md I111; Core 13.0, 31.0): the
- * active player's resolve first (Endless Growth, Huntmaster's Strike, Vengeance of Azyr), then the
+ * active player's resolve first (Endless Growth, Huntmaster's Strike, Agile Skirmishers), then the
  * other player's, and only then objective control and scoring.
  */
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,7 @@ const engine = createEngine(scenario);
 const BELTHANOS = '0:1';
 const DURTHU = '0:2';
 const SAURUS = '1:5';
+const KROAK = '1:0'; // not in combat: Agile Skirmishers may pick him
 const outcrop = scenario.battlefield.terrain.find((t) => t.id === 'outcrop-w')!;
 
 /**
@@ -23,11 +24,12 @@ const outcrop = scenario.battlefield.terrain.find((t) => t.id === 'outcrop-w')!;
  */
 function endOfTurn(active: 0 | 1): GameState {
   const s = editable(startGame(engine, 1));
-  keepOnly(s, [BELTHANOS, DURTHU, SAURUS]);
+  keepOnly(s, [BELTHANOS, DURTHU, SAURUS, KROAK]);
   s.overgrown = [[outcrop.id], []];
   placeUnit(scenario, s, DURTHU, outcrop.centre[0], outcrop.centre[1]);
   placeUnit(scenario, s, SAURUS, outcrop.centre[0], outcrop.centre[1]);
   placeUnit(scenario, s, BELTHANOS, 8, 8);
+  placeUnit(scenario, s, KROAK, 52, 36);
   s.units[DURTHU]!.damage = 9;
   s.units[BELTHANOS]!.charged = true;
   s.active = active;
@@ -40,21 +42,19 @@ function endOfTurn(active: 0 | 1): GameState {
 }
 
 describe('end-of-turn abilities resolve for the active player first (I111)', () => {
-  it('Sylvaneth active: the heal and Huntmaster come before the Vengeance of Azyr prompt', () => {
+  it('Sylvaneth active: the heal and Huntmaster; Agile Skirmishers is "End of Your Turn" (D1)', () => {
     const s = endOfTurn(0);
     expect(s.units[DURTHU]!.damage).toBe(9);
     const first = engine.apply(s, { t: 'pass' }).state;
     // Endless Growth has already healed Durthu, and Huntmaster's Strike is the question.
     expect(first.units[DURTHU]!.damage).toBe(6);
     expect(engine.decision(first)).toMatchObject({ kind: 'reaction', player: 0 });
-    const second = engine.apply(first, { t: 'pass' }).state;
-    expect(engine.decision(second)).toMatchObject({ kind: 'vengeance', player: 1, stage: 'pick' });
-    expect(second.active).toBe(0);
-    const done = engine.apply(second, { t: 'choose', value: 'none' }).state;
+    const done = engine.apply(first, { t: 'pass' }).state;
+    expect(engine.decision(done)?.kind).not.toBe('vengeance');
     expect(done.active).toBe(1);
   });
 
-  it('Seraphon active: Vengeance of Azyr first, then the heal and Huntmaster', () => {
+  it('Seraphon active: Agile Skirmishers first, then the heal and Huntmaster', () => {
     const s = endOfTurn(1);
     const first = engine.apply(s, { t: 'pass' }).state;
     expect(engine.decision(first)).toMatchObject({ kind: 'vengeance', player: 1, stage: 'pick' });

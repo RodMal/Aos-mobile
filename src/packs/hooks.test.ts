@@ -14,6 +14,7 @@ import { abilityWeapon, addEffect, registerAbility } from '../engine/abilities/e
 import { armyPackState, pushPackChoice } from '../engine/extensions.js';
 import { createEngine, createScenario, type GameState } from '../engine/index.js';
 import { profileOf } from '../engine/query.js';
+import { skipDeclareReactions } from '../engine/test-helpers.js';
 import { RngCursor } from '../engine/rng.js';
 import { IllegalActionError, type UnitState } from '../engine/types.js';
 import { installPack } from './install.js';
@@ -242,15 +243,16 @@ describe('pushPackChoice (N1)', () => {
 });
 
 describe('faction terrain points (N1)', () => {
-  it("count a priced terrain piece in the list's total; core terrain stays free", () => {
+  it("count a priced terrain piece in the list's total; core terrain is priced by its data", () => {
     installPack(pack);
     const base = listPoints(LIST).total;
     const withFolly = listPoints({ ...LIST, factionTerrain: 'Pretend Folly' });
     expect(withFolly.terrain).toBe(15);
     expect(withFolly.total).toBe(base + 15);
     expect(checkList({ ...LIST, factionTerrain: 'Pretend Folly' }).problems).toEqual([]);
+    // D1: the core Realmshaper Engine is priced by the data (20).
     const core = listPoints(SERAPHON_SUNCLAW_STARHOST);
-    expect(core.terrain).toBe(0);
+    expect(core.terrain).toBe(20);
   });
 });
 
@@ -281,12 +283,13 @@ describe('extraRollDie (N1)', () => {
       owner: caster.owner,
       expires: 'turn',
     });
-    const { state, events } = engine.apply(s, {
+    const declared = skipDeclareReactions(engine, s, {
       t: 'ability',
       unit: caster.id,
       abilityId: spell.abilityId,
       ...(spell.targets[0] ? { target: spell.targets[0] } : {}),
     });
+    const { state, events } = engine.apply(declared.state, declared.action);
     const roll = events.find((e) => e.t === 'roll' && e.label === 'Test Extra Die');
     const cast = events.find((e) => e.t === 'cast');
     if (roll?.t !== 'roll' || cast?.t !== 'cast') throw new Error('no roll or cast');

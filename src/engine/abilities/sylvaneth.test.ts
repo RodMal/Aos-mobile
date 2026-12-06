@@ -101,9 +101,9 @@ describe("Alarielle's Song (3f73-3ee4-8f6b-b16b)", () => {
 });
 
 describe("Alarielle's Song in the expected damage (R21, I92)", () => {
-  const KROAK = '1:0'; // Ward (4+), save 4+
-  const BASTILADON = '1:7'; // no ward, save 2+
-  const hitter = weapon({ hit: 2, wound: 2, rend: 2 });
+  const KROAK = '1:0'; // Ward (5+), save 4+ (D1)
+  const GUARD = '1:3'; // no ward out of a Hero's reach, save 3+
+  const hitter = weapon({ hit: 2, wound: 2, rend: 1 });
   const est = (s: GameState, target: UnitId) =>
     expectedWeaponDamage(scenario, s, unit(s, DRYADS), unit(s, target), hitter, 'fight', [0]);
   const at = (kroakX: number) =>
@@ -111,21 +111,21 @@ describe("Alarielle's Song in the expected damage (R21, I92)", () => {
       [WARSONG]: [30, 22],
       [DRYADS]: [30, 28],
       [KROAK]: [kroakX, 22],
-      [BASTILADON]: [30, 40],
+      [GUARD]: [30, 40],
     });
 
   it('worsens the ward by 1 within 12" of the Warsong Revenant, as the dice do', () => {
     const near = est(at(40), KROAK);
     const far = est(at(60), KROAK);
-    // Ward 4+ fails on 1-3 (1/2); with -1 it fails on 1-4 (2/3).
-    expect(near / far).toBeCloseTo(4 / 3, 5);
+    // Ward 5+ fails on 1-4 (2/3); with -1 it fails on 1-5 (5/6).
+    expect(near / far).toBeCloseTo(5 / 4, 5);
   });
 
   it('flips which target the NPC prefers', () => {
     const near = at(40);
     const far = at(60);
-    expect(est(far, KROAK)).toBeLessThan(est(far, BASTILADON));
-    expect(est(near, KROAK)).toBeGreaterThan(est(near, BASTILADON));
+    expect(est(far, KROAK)).toBeLessThan(est(far, GUARD));
+    expect(est(near, KROAK)).toBeGreaterThan(est(near, GUARD));
   });
 });
 

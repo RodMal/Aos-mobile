@@ -110,12 +110,15 @@ describe('priority', () => {
     while (!(end.round === 1 && end.turnIndex === 1 && end.phase === 'end')) {
       end = engine.apply(end, engine.defaultAction(end)).state;
     }
-    // Seasons Of War and the Seraphon prophecy are answered at the start of the round, before
+    // Agile Skirmishers (end of the Seraphon turn), Seasons Of War and the Seraphon asterism are
+    // answered before
     // the priority roll: find the step that rolls it.
     let from = end;
     let action: Action = { t: 'pass' };
     let next = engine.apply(from, action).state;
-    while (['alarielleSeason', 'asterism'].includes(engine.decision(next)?.kind ?? '')) {
+    while (
+      ['alarielleSeason', 'asterism', 'vengeance'].includes(engine.decision(next)?.kind ?? '')
+    ) {
       from = next;
       action = engine.defaultAction(next);
       next = engine.apply(from, action).state;

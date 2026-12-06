@@ -85,7 +85,7 @@ import { npcOubliettePicks } from '../engine/manifestations.js';
 import { inCreepingOvergrowth } from '../engine/overgrowth.js';
 import { ARMOUR_CRUNCHER_ROLL_ID } from '../engine/seraphonActive.js';
 import { SCYTHING_BLADE_ID } from '../engine/sweep.js';
-import { ARCANE_VASSAL_ID, supremeUnbindBonus } from '../rules/factions/kroak.js';
+import { ARCANE_VASSAL_ID } from '../rules/factions/kroak.js';
 import {
   MAELSTROM_SUMMON_ENABLED,
   bestAllocations,
@@ -155,8 +155,7 @@ const GRASPING_ROOTS_ID = '77cf-59bd-fc8e-f6c7';
 const SONG_OF_THE_LOST_ID = 'a865-102f-ce95-480c';
 const SONG_OF_DREAD_ID = '4c37-4bd5-f9d5-170a';
 const SONG_OF_WAR_ID = '1b5b-a2e8-6dd3-17fb';
-const MYSTICAL_UNFORGING_ID = 'e0c2-6f59-3b19-9e51';
-const SPEED_OF_HUANCHI_ID = '6086-ce9b-38be-28b2';
+const EMPOWER_CELESTITE_ID = 'e0c2-6f59-3b19-9e51';
 const METAMORPHOSIS_ID = 'b4bf-ef71-9dfe-e837';
 const ENRAGE_THE_SPITES_ID = 'a924-fd6e-9278-4d4c';
 
@@ -176,7 +175,7 @@ const FREE_HERO_ABILITIES = new Set<string>([
   POWER_UNLEASHED_ID,
   'awakened-wyldwood-setup',
   'place-of-power',
-  '1f2e-c722-562b-d29b', // Scry the Stars
+  'b8a5-8e24-ad08-d213', // Scry the Stars
 ]);
 
 /** Free reaction abilities that have no downside and should never be skipped due to roll variance. */
@@ -345,20 +344,6 @@ function baselineMeleeOutput(scenario: Scenario, u: UnitState): number {
   return total;
 }
 
-/** Expected melee damage of `u`'s weapons that have Rend >= 1. */
-function rendingMeleeOutput(scenario: Scenario, u: UnitState): number {
-  const n = aliveCount(u);
-  if (n === 0) return 0;
-  const p = profileOf(scenario, u);
-  const champions = u.models.filter((m, i) => m.alive && p.models[i]?.champion).length;
-  let total = 0;
-  for (const w of p.weapons) {
-    if (w.kind !== 'melee' || w.rend <= 0) continue;
-    total += expectedDamage(w, expectedAttacks(w, n, champions), { save: 4, ward: null }).total;
-  }
-  return total;
-}
-
 /** Expected melee damage `u` deals against a specific target `t`. */
 function meleeInto(scenario: Scenario, u: UnitState, t: UnitState): number {
   const n = aliveCount(u);
@@ -435,8 +420,7 @@ function sideEffectsValue(
         const engaged = inCombat(scenario, state, t);
         const gap = engaged ? 0 : nearestGap(t, theirs);
         const hasRunCharge = effects.some(
-          (e) =>
-            e.targetUnit === t.id && (e.id === ZEPHYRSPITE_RUSH_ID || e.id === SPEED_OF_HUANCHI_ID),
+          (e) => e.targetUnit === t.id && e.id === ZEPHYRSPITE_RUSH_ID,
         );
         const reach = tp.move + (hasRunCharge ? 11.5 : 7.5);
         let prob = 0;
@@ -445,7 +429,7 @@ function sideEffectsValue(
         else if (ownTurn && gap <= reach + 3) prob = 0.35;
         else if (eff.id === SONG_OF_WAR_ID && gap <= 14) prob = 0.35;
         score += dmg * 0.24 * prob * avgEnemyWoundVp;
-      } else if (eff.id === ZEPHYRSPITE_RUSH_ID || eff.id === SPEED_OF_HUANCHI_ID) {
+      } else if (eff.id === ZEPHYRSPITE_RUSH_ID) {
         if (t.owner !== side || inCombat(scenario, state, t)) continue;
         if (state.round === 1 && hasKeyword(scenario, t, 'MONSTER')) continue;
         const dmg = baselineMeleeOutput(scenario, t);
@@ -474,13 +458,14 @@ function sideEffectsValue(
         if (gap <= tp.move + 12) {
           score += dmg * 0.16 * avgOwnWoundVp;
         }
-      } else if (eff.id === MYSTICAL_UNFORGING_ID) {
-        if (t.owner === side) continue;
-        const dmg = rendingMeleeOutput(scenario, t);
+      } else if (eff.id === EMPOWER_CELESTITE_ID) {
+        // +1 Rend to a friendly unit's melee weapons this turn (D1).
+        if (t.owner !== side) continue;
+        const dmg = baselineMeleeOutput(scenario, t);
         if (dmg <= 0) continue;
-        const gap = inCombat(scenario, state, t) ? 0 : nearestGap(t, mine);
-        if (gap <= 14) {
-          score += dmg * 0.2 * avgOwnWoundVp;
+        const gap = inCombat(scenario, state, t) ? 0 : nearestGap(t, theirs);
+        if (gap <= tp.move + 7.5) {
+          score += dmg * 0.2 * avgEnemyWoundVp;
         }
       } else if (eff.id === SONG_OF_DREAD_ID) {
         if (t.owner === side || inCombat(scenario, state, t)) continue;
@@ -880,7 +865,16 @@ function staticTargetScore(
   const teleBonus = focusTeleporters && isTeleportThreat(scenario, u) ? 450 : 0;
 
   if (abilityId === COMETS_CALL_ID) {
-    return dupPenalty + teleBonus + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
+    // D3 on the target and on every other enemy unit within 3" of it (D1).
+    const splash = unitsOf(state, u.owner).filter(
+      (o) =>
+        o.id !== u.id &&
+        o.status === 'battlefield' &&
+        !o.isManifestation &&
+        !isFactionTerrainUnit(scenario, o) &&
+        unitsWithin(scenario, u, o, 3),
+    ).length;
+    return dupPenalty + teleBonus + splash * 400 + (left <= 2 ? 500 : 0) + p.points * 0.2 + n * 10;
   }
   if (
     abilityId === CELESTIAL_DELIVERANCE_ID ||
@@ -899,7 +893,7 @@ function staticTargetScore(
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
     return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
   }
-  if (abilityId === ZEPHYRSPITE_RUSH_ID || abilityId === SPEED_OF_HUANCHI_ID) {
+  if (abilityId === ZEPHYRSPITE_RUSH_ID) {
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
     const bandBonus = near > p.move + 5.5 && near <= p.move + 13.5 ? 800 : 0;
@@ -909,8 +903,11 @@ function staticTargetScore(
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;
     return dupPenalty + teleBonus + baselineMeleeOutput(scenario, u) * 30 + p.points * 0.2;
   }
-  if (abilityId === MYSTICAL_UNFORGING_ID) {
-    return dupPenalty + teleBonus + rendingMeleeOutput(scenario, u) * 35 + p.points * 0.2;
+  if (abilityId === EMPOWER_CELESTITE_ID) {
+    const engaged = inCombat(scenario, state, u);
+    const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
+    const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
+    return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
   }
   if (abilityId === SONG_OF_THE_LOST_ID) {
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
@@ -1602,12 +1599,9 @@ function reactionChoice(
         miOpts.sort((a, b) => {
           const ua = state.units[a.unit]!;
           const ub = state.units[b.unit]!;
-          const ba = supremeUnbindBonus(scenario, ua);
-          const bb = supremeUnbindBonus(scenario, ub);
           const pa = profileOf(scenario, ua);
           const pb = profileOf(scenario, ub);
           return (
-            bb - ba ||
             Math.max(pb.wizard ?? 0, pb.priest ?? 0) - Math.max(pa.wizard ?? 0, pa.priest ?? 0) ||
             pb.points - pa.points
           );

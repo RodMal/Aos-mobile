@@ -428,7 +428,7 @@ function offerFuryOfTheForest(ctx: Ctx): void {
  * end-of-turn abilities resolve first, then the other player's, and objective control and
  * scoring come after all of them. Within a player's set the order is fixed: Endless Growth
  * (the heal, resolved by `settle` from an `endGrowth` frame), Huntmaster's Strike, then
- * Vengeance of Azyr. `settle` calls `finishTurn` once nothing is waiting.
+ * Agile Skirmishers (the active player only). `settle` calls `finishTurn` once nothing is waiting.
  */
 function beginTurnEnd(ctx: Ctx): void {
   const { s, scenario } = ctx;
@@ -439,7 +439,8 @@ function beginTurnEnd(ctx: Ctx): void {
     const maim = endOfTurnAbilities(scenario, s, player);
     if (maim.length > 0)
       s.stack.push({ t: 'reaction', player, options: maim, trigger: 'end:turn' });
-    if (vengeanceCandidates(scenario, s, player).length > 0) {
+    // Agile Skirmishers: "End of Your Turn" (D1).
+    if (player === s.active && vengeanceCandidates(scenario, s, player).length > 0) {
       s.stack.push({ t: 'vengeance', player, stage: 'pick', queue: [] });
     }
     // Huntmaster's Strike ("End of Any Turn"): a unit that charged this turn.

@@ -112,8 +112,6 @@ describe('shooting', () => {
     // Skinks next to the Dryads still throw javelins (Shoot in Combat).
     const t = editable(arena(1));
     placeUnit(scenario, t, DRYADS, 34, 26);
-    expect(engine.targetOptions(t, SKINKS, 'shoot')[0]!.weaponName).toBe(
-      'Javelins and Boltspitters',
-    );
+    expect(engine.targetOptions(t, SKINKS, 'shoot')[0]!.weaponName).toBe('Javelin or Boltspitter');
   });
 });

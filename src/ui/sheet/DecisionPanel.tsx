@@ -88,20 +88,20 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
     case 'asterism':
       return mine
         ? {
-            title: d.stage === 'great' ? 'The Great Plan' : 'Further the Great Plan',
-            hint: 'Prophesy an Asterism.',
+            title: d.stage === 'great' ? 'Will of the Old Ones' : 'Further the Great Plan',
+            hint: 'Witness an asterism.',
           }
-        : { title: `${who} prophesies`, hint: 'The opponent is choosing…' };
+        : { title: `${who} witnesses an asterism`, hint: 'The opponent is choosing…' };
     case 'vengeance':
       return mine
         ? {
-            title: 'Vengeance of Azyr',
+            title: 'Agile Skirmishers',
             hint:
               d.stage === 'pick'
-                ? 'Pick up to 3 Saurus or Kroxigor units in combat, or skip.'
+                ? 'Pick up to 3 Seraphon units not in combat to move D6", or skip.'
                 : 'Pick the enemy unit to strike.',
           }
-        : { title: `${who} Vengeance of Azyr`, hint: 'The opponent is choosing…' };
+        : { title: `${who} Agile Skirmishers`, hint: 'The opponent is choosing…' };
     case 'packChoice':
     case 'battleplanChoice':
       return mine

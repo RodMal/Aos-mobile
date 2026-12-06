@@ -34,13 +34,8 @@ import {
 import { abilitiesOf, effectiveWard } from '../engine/abilities/effects.js';
 import { magicOptionsForUnit } from '../engine/abilities/magic.js';
 import { HUNTMASTERS_STRIKE_ID } from '../engine/abilities/sylvaneth.js';
-import {
-  FIERCE_GUARDIANS_ID,
-  POWER_UNLEASHED_ID,
-  VENGEFUL_FOREST_SPIRITS_ID,
-} from '../engine/factionTerrainActive.js';
+import { SACRED_EDIFICE_ID, VENGEFUL_FOREST_SPIRITS_ID } from '../engine/factionTerrainActive.js';
 import { footprintsWithin } from '../engine/query.js';
-import { supremeUnbindBonus } from '../rules/factions/kroak.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 import type { NpcConfig } from './params/schema.js';
@@ -148,8 +143,7 @@ export function unitExpectedDamage(
 
 const IMPORTANT_TERRAIN_ABILITIES = new Set<string>([
   VENGEFUL_FOREST_SPIRITS_ID,
-  POWER_UNLEASHED_ID,
-  FIERCE_GUARDIANS_ID,
+  SACRED_EDIFICE_ID,
 ]);
 
 /**
@@ -441,10 +435,9 @@ export function nearHurtingEnemyTerrain(
 // ─── 8. CP spending: Magical Intervention banish odds ───────────────────────────
 
 /** Exact 2D6 probability that `unit` succeeds in banishing `target`. */
-export function banishOdds(scenario: Scenario, unit: UnitState, target: UnitState): number {
+export function banishOdds(scenario: Scenario, _unit: UnitState, target: UnitState): number {
   const tv = profileOf(scenario, target).banishment ?? 7;
-  const bonus = supremeUnbindBonus(scenario, unit);
-  return twoDiceProb(tv - bonus);
+  return twoDiceProb(tv);
 }
 
 /** True when banishing `target` with `unit` is below `minChance`. */

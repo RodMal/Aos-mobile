@@ -1,8 +1,8 @@
 import { applyMortalDamage, healUnit } from '../damage.js';
 import { d6s, rollD3 } from '../ctx.js';
 import {
-  aliveCount,
   hasKeyword,
+  profileOf,
   unitCentre,
   unitFootprints,
   unitsOf,
@@ -265,87 +265,69 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     },
   },
 
-  // ─── Lore of Celestial Manipulation (Seraphon Spells) ───────────────────────
+  // ─── Lore of Celestial Manipulation (Seraphon Spells; D1, the November 2026 battletome) ──
+  // Celestial Reinforcements (6086-ce9b-38be-28b2, the id Speed of Huanchi had) sets up a
+  // destroyed unit again; it is not in the app yet, so it is not registered (never offered).
   {
     id: '78d-5a7e-a6c9-7674',
     name: "Comet's Call",
     kind: 'spell',
     bsdata: true,
-    castingValue: 7,
+    castingValue: 6,
+    // "Pick a point on the battlefield within 18" of them, then pick all enemy units within 3" of
+    // that point to be a target ... Inflict D3 mortal damage on each target." The app has no
+    // point picking: the caster picks an enemy unit within 18" and the point is on it, so the
+    // targets are that unit and every other enemy unit within 3" of it (D1, awaiting a ruling).
     target: {
       side: 'enemy',
       range: 18,
     },
     resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      const n = aliveCount(target);
-      if (n <= 0) return;
-      const dice = d6s(ctx, n);
-      ctx.events.push({
-        t: 'roll',
-        player: unit.owner,
-        label: "Comet's Call",
-        dice,
-      });
-      const mortal = dice.filter((d) => d >= 5).length;
-      if (mortal > 0) {
-        applyMortalDamage(ctx, target, mortal, "Comet's Call");
+      if (!target || target.status !== 'battlefield') return;
+      const targets = unitsOf(ctx.s, target.owner).filter(
+        (u) =>
+          u.status === 'battlefield' &&
+          !profileOf(ctx.scenario, u).isFactionTerrain &&
+          (u.id === target.id || unitsWithin(ctx.scenario, target, u, 3)),
+      );
+      for (const tgt of targets) {
+        const dmg = rollD3(ctx, unit.owner, "Comet's Call damage");
+        applyMortalDamage(ctx, tgt, dmg, "Comet's Call");
       }
     },
   },
   {
     id: 'e0c2-6f59-3b19-9e51',
-    name: 'Mystical Unforging',
+    name: 'Empower Celestite',
     kind: 'spell',
     bsdata: true,
-    castingValue: 6,
+    castingValue: 7,
     unlimited: true,
+    // "Pick a visible friendly Saurus or Kroxigor unit wholly within 12" of them ... Add 1 to the
+    // Rend characteristic of the target's melee weapons for the rest of the turn."
     target: {
-      side: 'enemy',
+      side: 'friendly',
       range: 12,
+      whollyWithin: true,
+      filter: (scenario, _state, _source, t) =>
+        hasKeyword(scenario, t, 'SAURUS') || hasKeyword(scenario, t, 'KROXIGOR'),
     },
     resolve: ({ ctx, unit, target }) => {
       if (!target) return;
       addEffect(ctx.s, {
         id: 'e0c2-6f59-3b19-9e51',
-        name: 'Mystical Unforging',
+        name: 'Empower Celestite',
         sourceUnit: unit.id,
         targetUnit: target.id,
         owner: unit.owner,
-        expires: 'startOfNextTurn',
+        expires: 'turn',
       });
     },
-    effectModifiers: (eff, sit) => {
-      if (eff.targetUnit !== sit.attacker.id) return [];
-      return [{ stat: 'rend', value: -1, source: 'Mystical Unforging' }];
-    },
+    effectModifiers: (eff, sit) =>
+      eff.targetUnit === sit.attacker.id && sit.mode === 'fight'
+        ? [{ stat: 'rend', value: 1, source: 'Empower Celestite' }]
+        : [],
   },
-  {
-    id: '6086-ce9b-38be-28b2',
-    name: 'Speed of Huanchi',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 6,
-    target: {
-      side: 'friendly',
-      range: 12,
-      whollyWithin: true,
-      keywords: ['SERAPHON'],
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      addEffect(ctx.s, {
-        id: '6086-ce9b-38be-28b2',
-        name: 'Speed of Huanchi',
-        sourceUnit: unit.id,
-        targetUnit: target.id,
-        owner: unit.owner,
-        expires: 'startOfNextTurn',
-      });
-    },
-    effectGrants: () => ({ runAndShoot: true, runAndCharge: true }),
-  },
-
   // ─── Aetherwrought Machineries (Manifestation Summons) ──────────────────────
   {
     id: '678b-96e1-66bb-1de8',
@@ -491,56 +473,8 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
       }
     },
   },
-  {
-    id: 'f7bf-5a9-2828-a74',
-    name: 'Celestial Deliverance',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 7,
-    repeatSameUnit: true,
-    target: {
-      side: 'enemy',
-      range: 18,
-    },
-    resolve: ({ ctx, unit, target, secondTarget }) => {
-      const targets = pickUpToThreeTargets(
-        ctx.scenario,
-        ctx.s,
-        unit,
-        { side: 'enemy', range: 18 },
-        target,
-        secondTarget,
-      );
-      for (const tgt of targets) {
-        if (tgt.status !== 'battlefield') continue;
-        const dmg = rollD3(ctx, unit.owner, 'Celestial Deliverance damage');
-        applyMortalDamage(ctx, tgt, dmg, 'Celestial Deliverance');
-      }
-    },
-  },
-  {
-    id: '2209-9b15-d3f-15ed',
-    name: 'Celestial Doom',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 7,
-    target: {
-      side: 'enemy',
-      range: 18,
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      addEffect(ctx.s, {
-        id: '2209-9b15-d3f-15ed',
-        name: 'Celestial Doom',
-        sourceUnit: unit.id,
-        targetUnit: target.id,
-        owner: unit.owner,
-        expires: 'turn',
-      });
-    },
-    effectGrants: () => ({ disableWard: true }),
-  },
+  // Celestial Deliverance (Lord Kroak) and Celestial Doom (Skink Starseer) are gone from the
+  // data since D1; Kroak's Might of the Old Ones is not in the app yet.
 ];
 
 for (const def of LORE_ABILITIES) {

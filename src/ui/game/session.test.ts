@@ -234,23 +234,21 @@ describe('session', () => {
     expect(replayed.state).toEqual(played!.state);
   });
 
-  it('saves and replays a game where Further the Great Plan was answered with a key and a new Asterism', () => {
+  it('saves and replays a game where Will of the Old Ones was answered (D1)', () => {
     let s = newSession(engine, 5, 1);
-    let further = 0;
-    for (let i = 0; i < 600 && further < 2; i++) {
+    let witnessed = 0;
+    for (let i = 0; i < 600; i++) {
       const d = engine.decision(s.state);
       if (!d) break;
       let action = engine.defaultAction(s.state);
-      if (d.kind === 'asterism' && d.stage === 'great') {
+      if (d.kind === 'asterism') {
         action = { t: 'choose', value: d.options[3]!.id };
-      } else if (d.kind === 'asterism') {
-        const key = d.keys.find((k) => k.met)!;
-        action = { t: 'choose', value: `${key.id},${d.options[0]!.id}` };
-        further++;
+        witnessed++;
       }
       s = applyToSession(engine, s, action).session;
+      if (witnessed > 0 && s.state.round > 1) break;
     }
-    expect(further).toBeGreaterThan(0);
+    expect(witnessed).toBe(1);
     const record = parseRecord(JSON.stringify(toRecord(s)))!;
     expect(replay(engine, record).state).toEqual(s.state);
   });
@@ -266,7 +264,7 @@ describe('session', () => {
     let k = newSession(kroak, 9, 1, { deploy: true });
     for (let i = 0; i < 10; i++) k = applyToSession(kroak, k, chooseAction(kroak, k.state)).session;
     const saved = parseRecord(JSON.stringify(toRecord(k)))!;
-    expect(saved.lists![0].title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+    expect(saved.lists![0].title).toBe('Seraphon – Swiftfeather Warhost (Kroak)');
     const rebuilt = createEngine(createScenario(saved.lists!));
     expect(replay(rebuilt, saved).state).toEqual(k.state);
   });

@@ -65,7 +65,7 @@ describe('baseline NPC', () => {
 
   it('knows ranged units from melee units', () => {
     const s = startGame(engine, 1);
-    expect(isRanged(engine, s.units['1:7']!)).toBe(true); // Skinks
+    expect(isRanged(engine, s.units['1:8']!)).toBe(true); // Spawn of Chotec
     expect(isRanged(engine, s.units['0:6']!)).toBe(false); // Dryads
   });
 });

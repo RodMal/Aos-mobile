@@ -21,7 +21,7 @@ const FIXTURE: ArmyList = {
   id: 'm5x-fixture',
   title: 'M5x fixture',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Swiftfeather Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
   units: [
@@ -43,7 +43,7 @@ describe('M5x switches', () => {
     expect(o.bloodFrenzy || o.doomedRage || o.powerThroughTag || o.tempoCounterCharge).toBe(false);
   });
 
-  it('bloodFrenzy: the baseline uses Blood Frenzy against a damaged Monster only when on', () => {
+  it('bloodFrenzy: Blood Frenzy is gone since D1, so it is never offered, switch or not', () => {
     const s: GameState = editable(startGame(engine, 1));
     const at: Record<string, [number, number]> = { [ALARIELLE]: [30, 28], [OLDBLOOD]: [30, 22] };
     keepOnly(s, Object.keys(at));
@@ -53,12 +53,14 @@ describe('M5x switches', () => {
     let w = enterCombat(engine, s);
     for (let i = 0; i < 4; i++) {
       const d = engine.decision(w);
-      if (d?.kind === 'reaction' && d.options.some((o) => o.ability === 'bloodFrenzy')) break;
+      expect(d?.kind === 'reaction' && d.options.some((o) => o.ability === 'bloodFrenzy')).toBe(
+        false,
+      );
+      if (d?.kind !== 'reaction') break;
       w = engine.apply(w, { t: 'pass' }).state;
     }
     const use = { t: 'ability', unit: OLDBLOOD, abilityId: BLOOD_FRENZY_ID };
-    expect(chooseAction(engine, w, on('bloodFrenzy'))).toEqual(use);
-    expect(chooseAction(engine, w)).not.toEqual(use);
+    expect(chooseAction(engine, w, on('bloodFrenzy'))).not.toEqual(use);
   });
 
   it('doomedRage: a unit about to die spends every rage die it may', () => {
@@ -89,23 +91,35 @@ describe('M5x switches', () => {
     };
 
     it('powerThroughTag: Power Through targets the shooter, not targets[0]', () => {
+      // Spawn of Chotec (1:2) is the only Seraphon unit here that shoots more than it fights.
+      const shootSc = createScenario([
+        SYLVANETH_LORDS_OF_THE_CLAN,
+        {
+          ...FIXTURE,
+          id: 'm5x-shooter',
+          units: [...FIXTURE.units, { name: 'Spawn of Chotec', regiment: 1 }],
+        },
+      ]);
+      const shootEng = createEngine(shootSc);
       const probeTarget = (name: string | null) => {
-        const st = base();
-        const spots = { '0:2': [20, 20], '1:5': [23, 20], '1:8': [20, 24] } as const;
+        const st = editable(startGame(shootEng, 1));
+        st.players[0].cp = 4;
+        st.players[1].cp = 4;
+        const spots = { '0:2': [20, 20], '1:1': [23, 20], '1:2': [20, 24] } as const;
         keepOnly(st, Object.keys(spots));
-        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(sc, st, id, x, y);
+        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(shootSc, st, id, x, y);
         st.stack = [];
         st.turnIndex = 1;
         st.phase = 'end';
         st.players[0].rageDice = 0;
         st.units['0:2']!.charged = true;
         const opts = name ? on(name) : undefined;
-        return chooseAction(eng, st, opts) as { target?: string };
+        return chooseAction(shootEng, st, opts) as { target?: string };
       };
       const off = probeTarget(null);
       const tagged = probeTarget('powerThroughTag');
-      expect(off.target).toBe('1:5');
-      expect(tagged.target).toBe('1:8');
+      expect(off.target).toBe('1:1');
+      expect(tagged.target).toBe('1:2');
     });
 
     it('tempoCounterCharge: a melee unit 9" away is a counter-charge candidate only when on', () => {

@@ -32,7 +32,6 @@ import {
 } from './query.js';
 import { effectiveWeaponRange, isGuardedHero, isUnitVisible } from './terrain.js';
 import type { Weapon } from '../data/profile.js';
-import { asterismWeapon } from '../rules/factions/seraphon.js';
 import type {
   Allocation,
   AttackMode,
@@ -52,7 +51,7 @@ export function usedWeapon(
   unit: UnitState,
   weapon: Weapon,
 ): Weapon {
-  return abilityWeapon(scenario, state, unit, asterismWeapon(scenario, state, unit, weapon));
+  return abilityWeapon(scenario, state, unit, weapon);
 }
 
 /** True when the unit may shoot this turn at all (weapons and targets aside). */

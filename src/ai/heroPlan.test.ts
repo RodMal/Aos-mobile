@@ -20,7 +20,6 @@ import { chooseAction } from './baseline.js';
 import { createTurnBudget } from './budget.js';
 import { championAction } from './champion.js';
 import { chooseNpcWithBudget, loadChampion, type NpcConfig } from './index.js';
-import { CELESTIAL_DOOM_ID } from './seraphonMagic.js';
 
 const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
@@ -62,24 +61,21 @@ function heroState(spots: Record<UnitId, [number, number]>, active: 0 | 1 = 0, c
 }
 
 describe('hero phase, commands and reactions planning (M5j)', () => {
-  it('spell target: aims Comet’s Call at a 10-model unit rather than a 1-model hero worth more points', () => {
-    // Skink Starseer (1:6, Wizard 1) within 18" of both Spirit of Durthu (0:2, 330 pts, 1 model)
-    // and Dryads (0:6, 100 pts, 10 models). Comet's Call rolls 1 D6 per living model (5+ = 1
-    // mortal): baseline picks Durthu by points, search picks Dryads for ~10x more mortal damage.
-    const s = heroState({ '1:6': [18, 20], '0:2': [33, 18], '0:6': [33, 24] }, 1);
+  it('spell target: aims Comet’s Call at a unit with another enemy within 3" rather than a lone one', () => {
+    // Lord Kroak (1:0) within 18" of a lone Dryads unit (0:6) and of another Dryads unit (0:7)
+    // with the Warsong Revenant (0:5) beside it. Comet's Call deals D3 to its target and to each
+    // enemy unit within 3" of it (D1), so the pair takes twice the damage.
+    const s = heroState({ '1:0': [18, 20], '0:6': [33, 8], '0:7': [33, 26], '0:5': [33, 31] }, 1);
     s.players[1].spellsAttempted = [
       '1b29-60f4-48d2-a6bb',
       '1f2c-ca29-2c5b-24ba',
       'ee70-f212-c079-a752',
       '36e0-4b94-aeb-67ac',
-      '6086-ce9b-38be-28b2',
-      '2209-9b15-d3f-15ed',
     ];
-    s.units['1:6']!.abilitiesUsed = ['e0c2-6f59-3b19-9e51'];
-    const base = chooseAction(engine, s);
+    s.units['1:0']!.abilitiesUsed = ['e0c2-6f59-3b19-9e51'];
     const act = championAction(engine, s, heroOnly({ priors: { heroSamples: 6 } }));
-    expect(base).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674', target: '0:2' });
-    expect(act).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674', target: '0:6' });
+    expect(act).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674' });
+    if (act.t === 'ability') expect(['0:7', '0:5']).toContain(act.target);
   });
 
   it('prayer target: chants Song Of War on the unit in combat rather than an unengaged higher-points unit', () => {
@@ -106,49 +102,27 @@ describe('hero phase, commands and reactions planning (M5j)', () => {
     expect(act).toMatchObject({ t: 'ability', abilityId: '1b5b-a2e8-6dd3-17fb', target: '0:6' });
   });
 
-  it('cast order: casts Celestial Doom before mortal-wound spells against a warded target', () => {
-    // Give Durthu (0:2) a 4+ ward via a local scenario copy so stripping the ward before Kroak's
-    // three Celestial Deliverance casts doubles the mortal damage.
-    const sc = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
-    const durthuProfileId = startGame(engine, 1).units['0:2']!.profileId;
-    sc.profiles[durthuProfileId] = { ...sc.profiles[durthuProfileId]!, ward: 4 };
-    const e = createEngine(sc);
-    let s = editable(startGame(e, 1));
-    s = passTo(e, s, 'end');
-    while (e.decision(s) && s.active === 0) s = e.apply(s, { t: 'pass' }).state;
-    s = editable(s);
-    while (e.decision(s)?.kind !== 'main') s = e.apply(s, chooseAction(e, s)).state;
-    s = editable(s);
-    keepOnly(s, ['1:0', '1:6', '0:2']);
-    placeUnit(sc, s, '1:0', 18, 20);
-    placeUnit(sc, s, '1:6', 18, 24);
-    placeUnit(sc, s, '0:2', 33, 20);
-    s.stack = [];
-    s.phase = 'hero';
+  it('Empower Celestite (D1): goes on the Saurus unit in combat, not on one far from the enemy', () => {
+    const s = heroState(
+      { '1:0': [18, 20], '1:3': [24, 20], '0:6': [26.6, 20], '1:5': [18, 40] },
+      1,
+    );
     s.players[1].spellsAttempted = [
       '1b29-60f4-48d2-a6bb',
       '1f2c-ca29-2c5b-24ba',
       'ee70-f212-c079-a752',
       '36e0-4b94-aeb-67ac',
-      '6086-ce9b-38be-28b2',
       '78d-5a7e-a6c9-7674',
     ];
-    s.units['1:0']!.abilitiesUsed = ['e0c2-6f59-3b19-9e51'];
-    s.units['1:6']!.abilitiesUsed = ['e0c2-6f59-3b19-9e51'];
-    const act = championAction(e, s, heroOnly({ priors: { heroSamples: 6 } }));
-    expect(act).toMatchObject({ t: 'ability', abilityId: CELESTIAL_DOOM_ID, target: '0:2' });
+    const act = championAction(engine, s, heroOnly({ priors: { heroSamples: 4 } }));
+    expect(act).toMatchObject({ t: 'ability', abilityId: 'e0c2-6f59-3b19-9e51', target: '1:3' });
   });
 
   it('manifestation summon: summons a high-value manifestation and never summons Malevolent Maelstrom', () => {
     // Lord Kroak (1:0) with only Morbid Conjuration summons available (all lore spells spent),
     // enemy 25" away. Must summon a valid manifestation and never Malevolent Maelstrom (I130).
     const s = heroState({ '1:0': [18, 20], '0:6': [42, 20] }, 1);
-    s.players[1].spellsAttempted = [
-      '78d-5a7e-a6c9-7674',
-      '2209-9b15-d3f-15ed',
-      '6086-ce9b-38be-28b2',
-      'e0c2-6f59-3b19-9e51',
-    ];
+    s.players[1].spellsAttempted = ['78d-5a7e-a6c9-7674', 'e0c2-6f59-3b19-9e51'];
     // Banish / repeat spells: keep Kroak out of 18" of enemy so only summons are available.
     const act = championAction(engine, s, heroOnly({ priors: { heroSamples: 3 } }));
     expect(act.t).toBe('ability');

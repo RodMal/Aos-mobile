@@ -1,4 +1,4 @@
-/** Seraphon: The Great Plan and Further the Great Plan. */
+/** Seraphon: Will of the Old Ones (the old book's The Great Plan and Further the Great Plan until D1). */
 import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
@@ -14,8 +14,8 @@ export function AsterismPrompt({ d }: { d: Extract<Decision, { kind: 'asterism' 
   const [key, setKey] = useState<string | null>(null);
   const keyName = d.keys.find((k) => k.id === key)?.name;
   return (
-    <Modal title={great ? 'The Great Plan' : 'Further the Great Plan'} testId="asterism">
-      {great && <p>Pick the Asterism to prophesy for the rest of the battle.</p>}
+    <Modal title={great ? 'Will of the Old Ones' : 'Further the Great Plan'} testId="asterism">
+      {great && <p>Pick the asterism to witness.</p>}
       {!great && key === null && (
         <p>
           Pick a prophesied Asterism whose condition you meet (it cannot be picked this way again),

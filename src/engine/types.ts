@@ -1120,6 +1120,8 @@ export type GameEvent =
       unit: UnitId;
       ability: string;
       dice: [number, number];
+      /** True when no dice were rolled and `total` is a set value (Coatl Familiar's 7; `dice` is 0, 0). */
+      fixed?: boolean;
       total: number;
       targetValue: number;
       success: boolean;

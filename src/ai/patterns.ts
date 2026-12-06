@@ -3,7 +3,7 @@
  * each behind its own switch in `NpcConfig.features` (off by default, so the baseline and the
  * shipped champion are unchanged):
  *
- * - `engineScreen`: faction terrain with Fierce Guardians (the Realmshaper Engine) is deployed
+ * - `engineScreen`: faction terrain with Sacred Edifice (the Realmshaper Engine) is deployed
  *   in front of the home objective, between it and the board centre (pattern 2).
  * - `purpleSunBackfield`: a summoned Purple Sun of Shyish (End Given Form) is set up where it
  *   takes the most landing room from enemy set-ups in its own territory, when the enemy can set
@@ -48,7 +48,7 @@ import {
   SHADOWCREEP_ID,
 } from '../engine/abilities/sylvaneth.js';
 import { checkDeployPlacement } from '../engine/deployment.js';
-import { FIERCE_GUARDIANS_ID } from '../engine/factionTerrainActive.js';
+import { SACRED_EDIFICE_ID } from '../engine/factionTerrainActive.js';
 import { END_GIVEN_FORM_ID } from '../engine/sweep.js';
 import { baseFootprint, footprintOuterRadius, pointInPolygon } from '../geom/index.js';
 import { contestedObjective } from '../rules/core/objectives.js';
@@ -92,7 +92,7 @@ function formedRadius(scenario: Scenario, unit: UnitState): number {
 }
 
 /**
- * A deployment placement for faction terrain with Fierce Guardians, just in front of the home
+ * A deployment placement for faction terrain with Sacred Edifice, just in front of the home
  * objective nearest the board centre (towards the centre), so its +1 to hit covers the objective
  * and it stands in the path to it. Null for other units, with no home objective, or no legal spot.
  */
@@ -103,7 +103,7 @@ export function engineScreenPlacement(
 ): Placement | null {
   const profile = profileOf(scenario, unit);
   if (!profile.isFactionTerrain) return null;
-  if (!abilitiesOf(scenario, unit).some((a) => a.id === FIERCE_GUARDIANS_ID)) return null;
+  if (!abilitiesOf(scenario, unit).some((a) => a.id === SACRED_EDIFICE_ID)) return null;
   const { battlefield } = scenario;
   const own = battlefield.territories[scenario.sides[unit.owner]];
   const centre = { x: battlefield.width / 2, y: battlefield.height / 2 };

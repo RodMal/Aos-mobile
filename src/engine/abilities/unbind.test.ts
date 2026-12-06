@@ -24,7 +24,7 @@ const DRYCHA = '0:3'; // Wizard (1)
 const DRYADS = '0:6';
 const KROAK = '1:0'; // Wizard (3)
 const SAURUS_GUARD = '1:3';
-const STARSEER = '1:6'; // Wizard (2)
+const STARSEER = '1:6'; // a Priest, not a Wizard, since D1
 
 /** Sylvaneth wizards on the left, the given Seraphon units within 30" of all of them. */
 function arena(units: UnitId[], active: 0 | 1 = 0): GameState {
@@ -100,7 +100,6 @@ function nextSpell(s: GameState, caster: UnitId): { abilityId: string; target?: 
 describe('unbinds by power level', () => {
   for (const [unbinder, power, caster] of [
     [KROAK, 3, ALARIELLE],
-    [STARSEER, 2, ALARIELLE],
     [ALARIELLE, 3, KROAK],
     [DRYCHA, 1, KROAK],
   ] as const) {
@@ -128,25 +127,13 @@ describe('unbinds by power level', () => {
     expect(s.units[KROAK]!.castsUsed).toBe(3);
   });
 
-  it('a Skink Starseer (Wizard 2) attempts two unbinds in one enemy turn', () => {
-    let s = arena([ALARIELLE, DRYCHA, DRYADS, STARSEER]);
-    const offered: boolean[] = [];
-    for (const caster of [ALARIELLE, DRYCHA, ALARIELLE]) {
-      const { abilityId, target } = nextSpell(s, caster);
-      const r = castOnce(s, caster, abilityId, target, STARSEER);
-      offered.push(r.offered.includes(STARSEER));
-      s = r.state;
-    }
-    expect(offered).toEqual([true, true, false]);
-    expect(s.units[STARSEER]!.castsUsed).toBe(2);
-  });
-
-  it('Drycha (Wizard 1) attempts one unbind in one enemy turn; Alarielle (Wizard 3) three', () => {
-    let s = arena([ALARIELLE, DRYCHA, DRYADS, KROAK, STARSEER, SAURUS_GUARD], 1);
+  it('Drycha (Wizard 1) attempts one unbind in one enemy turn; Alarielle takes the next', () => {
+    let s = arena([ALARIELLE, DRYCHA, DRYADS, KROAK, SAURUS_GUARD], 1);
+    placeUnit(scenario, s, SAURUS_GUARD, 34, 14); // a Saurus target for Empower Celestite
     const offeredDrycha: boolean[] = [];
     const offeredAlarielle: boolean[] = [];
-    // Drycha takes the first unbind, Alarielle the next three; then neither has any left.
-    for (const caster of [STARSEER, KROAK, KROAK, KROAK]) {
+    // D1: Kroak has two spells he can cast (Comet's Call, Empower Celestite).
+    for (const caster of [KROAK, KROAK]) {
       const { abilityId, target } = nextSpell(s, caster);
       const unbinder = offeredDrycha.length === 0 ? DRYCHA : ALARIELLE;
       const r = castOnce(s, caster, abilityId, target, unbinder);
@@ -154,11 +141,10 @@ describe('unbinds by power level', () => {
       offeredAlarielle.push(r.offered.includes(ALARIELLE));
       s = r.state;
     }
-    expect(offeredDrycha).toEqual([true, false, false, false]);
-    expect(offeredAlarielle).toEqual([true, true, true, true]);
-    expect(s.units[ALARIELLE]!.castsUsed).toBe(3);
+    expect(offeredDrycha).toEqual([true, false]);
+    expect(offeredAlarielle).toEqual([true, true]);
+    expect(s.units[ALARIELLE]!.castsUsed).toBe(1);
     expect(s.units[DRYCHA]!.castsUsed).toBe(1);
-    expect(eligibleUnbinders(scenario, s, s.units[KROAK]!)).toEqual([]);
   });
 
   it('a miscast in its own turn does not stop Kroak unbinding in the next (enemy) turn', () => {

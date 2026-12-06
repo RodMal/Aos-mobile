@@ -1,6 +1,6 @@
 /**
  * Faction terrain abilities (task M4m, owner ruling I74): Vengeful Forest Spirits (Awakened
- * Wyldwood), Fierce Guardians and Power Unleashed (Realmshaper Engine). The terrain still never
+ * Wyldwood) and Sacred Edifice (Realmshaper Engine; Fierce Guardians and Power Unleashed until D1). The terrain still never
  * moves or fights; it acts through these abilities only. Printed text is in data/factions/
  * sylvaneth.json and seraphon.json; readings in docs/RULES-DECISIONS.md I113.
  */
@@ -24,8 +24,12 @@ import {
 import type { Action, GameState, Scenario, UnitId, UnitOption, UnitState } from './types.js';
 
 export const VENGEFUL_FOREST_SPIRITS_ID = '5dd6-a023-8cdb-5cb1';
+/** Gone from the data (D1), as is Power Unleashed: the code that reads them never fires. */
 export const FIERCE_GUARDIANS_ID = 'bf4d-2061-b8d1-193';
 export const POWER_UNLEASHED_ID = 'aa75-204a-4256-8c68';
+/** Realmshaper Engine, D1. */
+export const SACRED_EDIFICE_ID = 'a2c5-1d2c-f359-001d';
+export const SACRED_EDIFICE_RANGE = 9;
 
 export const FIERCE_GUARDIANS_RANGE = 9;
 export const POWER_UNLEASHED_FEATURE_RANGE = 24;
@@ -87,6 +91,30 @@ export function fierceGuardiansModifiers(
   }
   return unitsWithin(scenario, terrain, target, FIERCE_GUARDIANS_RANGE)
     ? [{ stat: 'hit', value: 1, source: 'Fierce Guardians' }]
+    : [];
+}
+
+// ─── Sacred Edifice ─────────────────────────────────────────────────────────────
+
+/**
+ * Sacred Edifice (D1): "Any Combat Phase: pick each enemy unit within 9" of this terrain feature
+ * to be the targets. For the rest of the turn, add 1 to hit rolls for combat attacks made by
+ * friendly Seraphon units that target those enemy units." Read as always used, at the moment of
+ * each attack: +1 to hit for a friendly Seraphon unit's combat attack on an enemy unit within 9"
+ * of the engine (D1, awaiting the owner's ruling). Reads only the attacker's own faction terrain.
+ */
+export function sacredEdificeModifiers(
+  terrain: UnitState,
+  attacker: UnitState,
+  target: UnitState,
+  scenario: Scenario,
+  state: GameState,
+): Modifier[] {
+  if (state.phase !== 'combat') return [];
+  if (terrain.status !== 'battlefield' || terrain.owner !== attacker.owner) return [];
+  if (!hasKeyword(scenario, attacker, 'SERAPHON')) return [];
+  return unitsWithin(scenario, terrain, target, SACRED_EDIFICE_RANGE)
+    ? [{ stat: 'hit', value: 1, source: 'Sacred Edifice' }]
     : [];
 }
 

@@ -1,5 +1,5 @@
 /**
- * M5s: the baseline wizard casts Celestial Deliverance before summoning, and never summons a
+ * M5s: the baseline wizard casts Comet's Call (Celestial Deliverance until D1) before summoning, and never summons a
  * Malevolent Maelstrom (it detonates among its own side).
  */
 import { describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ const scenario = createScenario([SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_T
 const engine = createEngine(scenario);
 const KROAK = '0:0';
 const DRYADS = '1:6';
-const CELESTIAL_DELIVERANCE = 'f7bf-5a9-2828-a74';
+const COMETS_CALL = '78d-5a7e-a6c9-7674';
 const MAELSTROM = '1f2c-ca29-2c5b-24ba';
 
 function heroPhase(keep: string[] = [DRYADS]): GameState {
@@ -34,10 +34,10 @@ function heroPhase(keep: string[] = [DRYADS]): GameState {
 }
 
 describe('wizard play (M5s)', () => {
-  it('Kroak casts Celestial Deliverance at a unit in range before summoning', () => {
+  it("Kroak casts Comet's Call at a unit in range before summoning", () => {
     const s = heroPhase();
     const a = chooseAction(engine, s);
-    expect(a).toMatchObject({ t: 'ability', unit: KROAK, abilityId: CELESTIAL_DELIVERANCE });
+    expect(a).toMatchObject({ t: 'ability', unit: KROAK, abilityId: COMETS_CALL });
   });
 
   it('never chooses to summon a Malevolent Maelstrom', () => {
@@ -54,7 +54,7 @@ describe('wizard play (M5s)', () => {
     const hero = s.units['1:1']!;
     hero.damage = profileOf(scenario, hero).health - 1;
     const a = chooseAction(engine, s);
-    expect(a).toMatchObject({ abilityId: CELESTIAL_DELIVERANCE, target: '1:1' });
+    expect(a).toMatchObject({ abilityId: COMETS_CALL, target: '1:1' });
   });
 
   it('summons the Maelstrom only where enemy points outweigh friendly ones within 9"', () => {
@@ -140,7 +140,7 @@ describe('no casting near own Maelstrom (M5w2)', () => {
     expect(chooseAction(engine, far)).toMatchObject({
       t: 'ability',
       unit: KROAK,
-      abilityId: CELESTIAL_DELIVERANCE,
+      abilityId: COMETS_CALL,
     });
   });
 
