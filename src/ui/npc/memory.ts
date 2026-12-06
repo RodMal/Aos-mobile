@@ -5,6 +5,8 @@
  * - When a game starts (`beginGameMemory`), the stored memory is read and migrated to the
  *   shipped champion and rules version (written back when that changed it). That snapshot is
  *   what the NPC plays with for the whole game, and its hash goes on the game record.
+ *   The snapshot is also kept under `aos.npc.gameMemory`; a reload mid-game resumes with it
+ *   when its hash matches the record's `npc.memoryHash` (else the current memory, re-stamped).
  * - When a game ends (`startLearner`), the worker replays the record and answers with the
  *   updated memory, which is stored. A game is learned once.
  *
@@ -15,7 +17,8 @@ import championJson from '../../ai/params/champion.json';
 import { loadChampion } from '../../ai/index.js';
 import {
   emptyMemory,
-  memoryHash,
+  hashText,
+  NpcMemorySchema,
   migrateMemory,
   recordId,
   type NpcMemory,
@@ -25,6 +28,8 @@ import { RULES_VERSION } from '../game/rulesVersion.js';
 import type { NpcStamp, Session } from '../game/session.js';
 
 export const MEMORY_KEY = 'aos.npc.memory';
+/** The memory the current game started with (under 20 KB, as the memory itself). */
+export const GAME_MEMORY_KEY = 'aos.npc.gameMemory';
 
 function storage(): Storage | null {
   try {
@@ -63,16 +68,45 @@ export function writeMemory(memory: NpcMemory, store: Storage | null = storage()
 
 let gameMemory: NpcMemory | null = null;
 
+/** The stored snapshot of the current game's memory when its hash is `hash`, else null. */
+function readGameSnapshot(store: Storage | null, hash: string): NpcMemory | null {
+  try {
+    const text = store?.getItem(GAME_MEMORY_KEY) ?? null;
+    if (text === null || hashText(text) !== hash) return null;
+    const parsed = NpcMemorySchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Reads the memory for a game that is starting (or resuming) and fixes it for that game. A
  * memory that migration changed is written back. Returns the record's `npc` stamp.
  */
-export function beginGameMemory(store: Storage | null = storage()): NpcStamp {
+export function beginGameMemory(store: Storage | null = storage(), resume?: NpcStamp): NpcStamp {
+  const version = (championJson as { version: number }).version;
+  // A resumed game plays on with the memory it started with, kept under its own key, so a game
+  // learned meanwhile (finished just before this one started) does not change it mid-game.
+  // (A new champion since then migrates the memory instead.)
+  if (resume && resume.version === version) {
+    const snapshot = readGameSnapshot(store, resume.memoryHash);
+    if (snapshot) {
+      gameMemory = snapshot;
+      return resume;
+    }
+  }
   const { text } = readRaw(store);
   const memory = readMemory(store);
   if (text !== null && JSON.stringify(memory) !== text) writeMemory(memory, store);
   gameMemory = memory;
-  return { version: (championJson as { version: number }).version, memoryHash: memoryHash(memory) };
+  const json = JSON.stringify(memory);
+  try {
+    store?.setItem(GAME_MEMORY_KEY, json);
+  } catch {
+    // Storage full or disabled: a reload then plays on with the current memory.
+  }
+  return { version, memoryHash: hashText(json) };
 }
 
 /** The memory the current game plays with (null before any game began). */

@@ -133,10 +133,11 @@ export function initialSession(opts: UrlOptions): Start {
         playLists(record.lists ?? DEFAULT_LISTS, record.battleplan ?? DEFAULT_BATTLEPLAN_ID),
         record,
       );
-      // The NPC plays on with the memory as it is now (M5m); the record keeps its own stamp.
-      const npc = beginGameMemory();
+      // The NPC plays on with the memory the game started with (M5m), or, when that snapshot is
+      // gone, with the memory as it is now and a new stamp.
+      const npc = beginGameMemory(undefined, session.npc);
       return {
-        session: session.npc ? session : { ...session, npc },
+        session: { ...session, npc },
         started: direct,
         canContinue: true,
       };

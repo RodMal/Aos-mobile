@@ -12,6 +12,7 @@ import { learnFromGame } from '../../worker/learn.js';
 import { RULES_VERSION } from '../game/rulesVersion.js';
 import { applyToSession, newSession, replay, toRecord, type Session } from '../game/session.js';
 import {
+  GAME_MEMORY_KEY,
   MEMORY_KEY,
   beginGameMemory,
   currentGameMemory,
@@ -117,6 +118,36 @@ describe('the device memory', () => {
     expect(now.npcVersion).toBe(loadChampion().version);
     expect(now.rulesVersion).toBe(RULES_VERSION);
     expect(now.games).toEqual(old.games);
+  }, 60_000);
+});
+
+describe('the memory stays fixed for a game across a reload', () => {
+  it('a game learned after B started does not change B when B is resumed', async () => {
+    await learnFinished(finished(play(5, 120, null)), learnHere, store);
+    // Game A ends; B starts before A has been learned.
+    const gameA = finished(play(9, 150, null));
+    const stampB = beginGameMemory(store);
+    const memoryB = currentGameMemory()!;
+    expect(memoryB.games).toHaveLength(1);
+    // A's learning writes after B started.
+    expect(await learnFinished(gameA, learnHere, store)).toBe(true);
+    expect(readMemory(store).games).toHaveLength(2);
+    // Reload mid-game B: resume with B's stamp.
+    const resumed = beginGameMemory(store, stampB);
+    expect(resumed).toEqual(stampB);
+    expect(memoryHash(currentGameMemory()!)).toBe(stampB.memoryHash);
+    expect(currentGameMemory()).toEqual(memoryB);
+  }, 60_000);
+
+  it('without the snapshot, a resumed game plays the current memory and is re-stamped', async () => {
+    await learnFinished(finished(play(5, 120, null)), learnHere, store);
+    const stamp = beginGameMemory(store);
+    store.removeItem(GAME_MEMORY_KEY);
+    await learnFinished(finished(play(9, 150, null)), learnHere, store);
+    const resumed = beginGameMemory(store, stamp);
+    expect(resumed.memoryHash).not.toBe(stamp.memoryHash);
+    expect(memoryHash(currentGameMemory()!)).toBe(resumed.memoryHash);
+    expect(currentGameMemory()!.games).toHaveLength(2);
   }, 60_000);
 });
 
