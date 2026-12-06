@@ -21,14 +21,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
 - **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
 
-### M5l2 Retry the reply look-ahead with the learned opponent model
-
-- **Tier**: opus
-- **Touches**: ai
-- **Blocked until M5m is merged** (needs `opponentModel` learned from the owner's games).
-- **Done when**: with `reply` on and `replyModel` set to M5m's learned opponent model, a challenger beats the current champion at ≥55% with a positive VP margin in both quick-start and deploy games on the gate. Tune on self-play seeds only; run the gate once. Keep within the M5g per-decision budget, which champion v3 already exceeds at worst (955 ms vs about 750 ms); fix that first if needed. If no variant passes, record why and leave `reply` off.
-- **Notes**: Owner ruling 2026-12-02: "Retry after M5m". M5l result (#118): with the baseline as opponent model the best variant scored 55.0% quick start (luck-sized) and 47.5% in deploy games; see HANDOVER "Search order and the reply (M5l)" and I135.
-
 ### D1 BSData data sync
 
 - **Blocked until the new Seraphon battletome's data lands in BSData**
