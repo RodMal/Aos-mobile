@@ -1089,7 +1089,6 @@ function ownRallyCandidates(
   player: PlayerId,
   baseline: Action,
   max: number,
-  tagShooters = false,
 ): Action[] {
   if (state.players[player].cp < 1) return [];
   const { scenario } = engine;
