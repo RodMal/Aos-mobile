@@ -16,7 +16,12 @@ import {
 import { chameleonFrame } from '../engine/reserve.js';
 import { editable, keepOnly, passTo, placeUnit, startGame } from '../engine/test-helpers.js';
 import { evaluateBattleTactic } from '../rules/core/battleTactics.js';
-import { BURNING_FOR_VENGEANCE_ID, SIEGE_OF_ASHES_ID } from '../rules/core/tactics/shared.js';
+import {
+  BURNING_FOR_VENGEANCE_ID,
+  FLANKING_FIRESTORM_ID,
+  SIEGE_OF_ASHES_ID,
+} from '../rules/core/tactics/shared.js';
+import { movementCandidates } from './movementPlan.js';
 import { bestAllocations, chooseAction } from './baseline.js';
 import { championAction, searchPlan } from './champion.js';
 import { nearHurtingEnemyTerrain } from './heuristics.js';
@@ -408,5 +413,79 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
       command: 'magicalIntervention',
       unit: '1:0',
     });
+  });
+});
+
+describe('G2 follow-up switches (champion v4)', () => {
+  /** Seraphon's movement phase with only the listed units, at the given spots. */
+  function seraphonMovement(spots: Record<UnitId, [number, number]>): GameState {
+    const s = editable(startGame(engine, 1));
+    keepOnly(s, Object.keys(spots));
+    for (const [id, [x, y]] of Object.entries(spots)) placeUnit(scenario, s, id, x, y);
+    s.active = 1;
+    s.phase = 'movement';
+    s.stack = [];
+    s.players[1].cp = 0;
+    return s;
+  }
+
+  it('tacticSpots: offers Siege of Ashes wall spots beside each other near the units', () => {
+    // Astrolith Bearer and Starseer by the southern notch of Seraphon territory (x >= 45 for
+    // y > 33). G2's four strip anchors are far away; with the switch each gets a strip spot in
+    // a normal move, and the two spots together form the wall.
+    const s = seraphonMovement({ '1:4': [48, 40], '1:6': [48, 36.5], '0:0': [8, 8] });
+    const base = { movement: true, tacticMovement: true };
+    const near = (features: Record<string, boolean>, unit: string) =>
+      movementCandidates(engine, s, cfg(features), 1).filter(
+        (c) => c.unit === unit && c.why === 'tactic' && c.kind === 'normal',
+      );
+    expect(near(base, '1:4')).toEqual([]);
+    expect(near(base, '1:6')).toEqual([]);
+    const on = { ...base, tacticSpots: true };
+    const a = near(on, '1:4');
+    const b = near(on, '1:6');
+    expect(a.length).toBeGreaterThan(0);
+    expect(b.length).toBeGreaterThan(0);
+    const wall = editable(s);
+    placeUnit(scenario, wall, '1:4', a[0]!.at.x, a[0]!.at.y);
+    placeUnit(scenario, wall, '1:6', b[0]!.at.x, b[0]!.at.y);
+    expect(evaluateBattleTactic(scenario, s, 1, SIEGE_OF_ASHES_ID, 'affray')).toBe(false);
+    expect(evaluateBattleTactic(scenario, wall, 1, SIEGE_OF_ASHES_ID, 'affray')).toBe(true);
+  });
+
+  it('tacticSpots: contests flank objectives from their far side for Ambuscade', () => {
+    // Sylvaneth (Flanking Firestorm on affray) hold the northern and southern objectives
+    // (5.5" from their territory). Standing on the far side of each, more than 6" from home,
+    // scores Ambuscade.
+    const s = editable(startGame(engine, 1));
+    keepOnly(s, ['0:4', '0:5', '1:0']);
+    placeUnit(scenario, s, '0:5', 27, 6); // Warsong Revenant on sun-seekers (30, 5.5)
+    placeUnit(scenario, s, '0:4', 27, 37); // Spite-Revenants on heldenhain (30, 38.5)
+    placeUnit(scenario, s, '1:0', 55, 30);
+    s.objectives.find((o) => o.id === 'sun-seekers')!.controller = 0;
+    s.objectives.find((o) => o.id === 'heldenhain')!.controller = 0;
+    s.players[0].cp = 0;
+    const mov = passTo(engine, s, 'movement');
+    expect(evaluateBattleTactic(scenario, mov, 0, FLANKING_FIRESTORM_ID, 'affray')).toBe(false);
+    const base = { movement: true, tacticMovement: true };
+    const off = playMovementPhase(engine, mov, 0, (st) => championAction(engine, st, cfg(base)));
+    expect(evaluateBattleTactic(scenario, off, 0, FLANKING_FIRESTORM_ID, 'affray')).toBe(false);
+    const on = playMovementPhase(engine, mov, 0, (st) =>
+      championAction(engine, st, cfg({ ...base, tacticSpots: true })),
+    );
+    expect(evaluateBattleTactic(scenario, on, 0, FLANKING_FIRESTORM_ID, 'affray')).toBe(true);
+  });
+
+  it('seraphonPlanner: units the Seraphon plan moves get the planner candidates too', () => {
+    // A Saurus anvil on the home objective, not yet the army's: the plan parks it there.
+    const s = seraphonMovement({ '1:5': [45, 22], '1:8': [50, 30], '0:6': [24, 30] });
+    const shipped = { movement: true, tacticMovement: true };
+    const units = (features: Record<string, boolean>) =>
+      new Set(movementCandidates(engine, s, cfg(features), 1).map((c) => c.unit));
+    const counts = (features: Record<string, boolean>) =>
+      movementCandidates(engine, s, cfg(features), 1).filter((c) => c.unit === '1:5').length;
+    expect(units(shipped).has('1:5')).toBe(true);
+    expect(counts(shipped)).toBe(1);
+    expect(counts({ ...shipped, seraphonPlanner: true })).toBeGreaterThan(1);
   });
 });
