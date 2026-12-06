@@ -1,5 +1,5 @@
 /**
- * The remaining Seraphon game-plan patterns (M5z; `docs/research/seraphon-horton.md`, I127),
+ * The remaining Seraphon game-plan patterns (M5z; the Seraphon research in `docs/research`, I127, I148),
  * each behind its own switch in `NpcConfig.features` (off by default, so the baseline and the
  * shipped champion are unchanged):
  *
