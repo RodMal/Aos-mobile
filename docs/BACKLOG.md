@@ -36,13 +36,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: with `reply` on and `replyModel` set to M5m's learned opponent model, a challenger beats the current champion at ≥55% with a positive VP margin in both quick-start and deploy games on the gate. Tune on self-play seeds only; run the gate once. Keep within the M5g per-decision budget, which champion v3 already exceeds at worst (955 ms vs about 750 ms); fix that first if needed. If no variant passes, record why and leave `reply` off.
 - **Notes**: Owner ruling 2026-12-02: "Retry after M5m". M5l result (#118): with the baseline as opponent model the best variant scored 55.0% quick start (luck-sized) and 47.5% in deploy games; see HANDOVER "Search order and the reply (M5l)" and I135.
 
-### M5x NPC uses Seraphon reactions and Carnosaur abilities
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Done when**: the NPC uses Blood Frenzy (the `bloodFrenzy` reaction, M5u). It also covers M5t's deferred Carnosaur patterns: spend the maximum rage dice on a doomed hammer; Power Through to tag shooters; tempo counter-charges. The per-army win rate on the gate seeds does not drop.
-- **Notes**: behaviours that lose games are dropped, per owner ruling I127.
-
 ### M5z Remaining Seraphon game-plan patterns
 
 - **Tier**: opus
