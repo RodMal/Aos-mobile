@@ -21,18 +21,41 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
 - **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
 
-### D1 BSData data sync
+### D1a Move BSData-parser's submodule to the OGP fork
 
-- **Blocked until the new Seraphon battletome's data lands in BSData**
-- **Tier**: opus
-- **Touches**: data, rules, engine, ai
-- **Done when**:
-  - `data/` is re-extracted at the new BSData commit, and the commit and its date are recorded in `data/SOURCE.md`;
-  - every hand-written Seraphon ability (keyed by BSData id) is re-checked against the new text, with changed or removed ids fixed and tested;
-  - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
-  - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
-  - `RULES_VERSION` is bumped.
-- **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
+- **Tier**: sonnet
+- **Touches**: infra (BSData-parser repository)
+- **Read**: BSData-parser `.gitmodules`, `scripts/sync-bsdata.sh`, its CI workflow
+- **Done when**: BSData-parser's `vendor/age-of-sigmar-4th` submodule URL points at `https://github.com/RodMal/aos-data-ogp` (branch `seraphon`, pinned at `7dc28bc` or later) instead of the dead BSData URL; `pnpm data:sync` and `pnpm data:build` work from it; its CI `data:check` passes again (it fails until this lands); the parser fixes on `claude/focused-allen-rr4739` (`67172bf`) are merged. `data/SOURCE.md` here then drops the `--vendor` note.
+
+### D1b Delete the old Seraphon book's inert code
+
+- **Tier**: sonnet
+- **Touches**: engine, rules, ai, ui/prompts
+- **Read**: `src/engine/abilities/seraphon.ts`, `src/engine/seraphonActive.ts`, `src/engine/anyPhase.ts`, `src/engine/factionTerrainActive.ts`, `src/rules/factions/kroak.ts`, `src/engine/abilities/magic.ts`, `src/ai/heroPlan.ts`, `src/ai/baseline.ts`, `src/ai/seraphonMagic.ts`
+- **Done when**: the code reading ids gone from the data since D1 is deleted (Celestial Conduit, Star-venom, Venomite Swarm, Ark of Sotek, Arcane Vassal, the old Dead for Innumerable Ages, Power Unleashed, Fierce Guardians, Blood Frenzy, Celestial Doom and Deliverance, Speed of Huanchi, the asterism keys of Further the Great Plan, and their decisions, prompts, NPC branches and switches such as `bloodFrenzy`); `registry.test.ts` still shows none is registered; `pnpm game-hashes --save` before and `pnpm game-hashes` after print `IDENTICAL` (the code is unreachable).
+
+### D1c Hunters of Huanchi base size
+
+- **Tier**: sonnet
+- **Touches**: data, docs (BSData-parser schema ADR)
+- **Read**: `data/SOURCE.md`, BSData-parser `packages/bsdata-parser/` base-size extraction, `src/data/`
+- **Done when**: an ADR in BSData-parser decides how a base size missing from the battletome data is supplied (override or schema field); the rebuilt data gives Hunters of Huanchi its real base instead of the 32mm fallback; `data/SOURCE.md` drops the known-gap note.
+
+### D1d Seraphon battletome: abilities the engine does not support yet
+
+- **Tier**: sonnet+review (one PR per group below; split as needed)
+- **Touches**: rules, engine, ai
+- **Read**: `src/engine/abilities/seraphon.ts`, `src/rules/factions/seraphon.ts`, `src/engine/seraphonActive.ts`, `data/factions/seraphon.json`, `docs/RULES-DECISIONS.md` I151
+- **Done when**: each ability below is hand-written, keyed by its BSData id, with one test each, or recorded as not planned by the owner:
+  - Interpret the Great Plan stages and Heed the Stars; the four asterism effects (Coils of Sotek, Rays of Chotec, Jaws of Itzl, Eye of Tepok);
+  - Arcane Receptivity; Celestial Reinforcements (6086); Focused Realmshaping; Astral Revelation and the Prayers to the Old Ones lore; Cupped Hands of the Old Ones;
+  - Lord Kroak's Might of the Old Ones and new Dead for Innumerable Ages (ce8a);
+  - the new Scaled Protectors (0c76) and Venomites (0c9a); Gauntlet of Serpents; Envenomed and Entangled (charge dice);
+  - Kroxigor Chargebreakers and Warspawned (4b8d); Devour; Enforcer of the Great Plan; the Oldblood's Bloodroar, Crimson Frenzy and Inspire Carnage;
+  - the enhancements Chosen Hunter, Crest of Chotec and Golden Almanac;
+  - Scry the Stars in the enemy hero phase and Coatl Familiar for prayers (if the owner reads them so, see Awaiting I151);
+  - the NPC using Agile Skirmishers.
 
 ## Waiting on the owner
 
