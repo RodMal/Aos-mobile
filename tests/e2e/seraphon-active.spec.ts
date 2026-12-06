@@ -1,7 +1,7 @@
 /**
- * Seraphon activated abilities (M4h) through the touch UI: Coatl Familiar and Celestial Conduit
- * are offered when a spell is declared, and the combat abilities are offered while a fighter is
- * picked without being listed under "Can fight".
+ * Seraphon activated abilities (M4h) through the touch UI: Coatl Familiar is offered when a spell
+ * is declared by a wizard wholly within 12" of its bearer, and sets the casting roll to 7 (D1).
+ * Celestial Conduit is gone from the data since D1.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
@@ -15,7 +15,7 @@ interface Found {
   target: string;
 }
 
-/** The computer plays both sides until the Seraphon player (side 1) may cast with the Starseer. */
+/** The computer plays both sides until Lord Kroak (side 1) may cast with Coatl Familiar offered. */
 async function findCast(page: Page): Promise<Found> {
   await page.goto('./?e2e=1&seed=5&side=1&fast=1&new=1');
   await page.waitForFunction(() => !!(window as unknown as { __aosTest?: unknown }).__aosTest);
@@ -29,18 +29,18 @@ async function findCast(page: Page): Promise<Found> {
         const d = engine.decision(state);
         if (!d) break;
         if (d.kind === 'main' && d.player === 1 && d.phase === 'hero') {
-          const starseer = Object.values(state.units).find(
-            (u: any) => u.owner === 1 && u.name === 'Skink Starseer' && u.status === 'battlefield',
+          const caster = Object.values(state.units).find(
+            (u: any) => u.owner === 1 && u.name === 'Lord Kroak' && u.status === 'battlefield',
           ) as any;
-          const spell = starseer
+          const spell = caster
             ? engine
-                .unitOptions(state, starseer.id)
+                .unitOptions(state, caster.id)
                 .find((o: any) => o.t === 'ability' && o.kind === 'spell' && o.targets.length > 0)
             : null;
           if (spell) {
             const after = engine.apply(state, {
               t: 'ability',
-              unit: starseer.id,
+              unit: caster.id,
               abilityId: spell.abilityId,
               target: spell.targets[0],
             }).state;
@@ -52,7 +52,7 @@ async function findCast(page: Page): Promise<Found> {
               return {
                 seed,
                 actions,
-                unit: starseer.id,
+                unit: caster.id,
                 ability: spell.abilityId,
                 target: spell.targets[0],
               };
@@ -100,15 +100,11 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
   await page.screenshot({ path: info.outputPath(`coatl-${info.project.name}.png`) });
   await coatl.click();
 
-  // The Astrolith Bearer's Celestial Conduit may still be offered; skipping casts the spell.
-  const skip = prompt.getByRole('button', { name: 'Skip', exact: true });
-  for (let i = 0; i < 3 && (await prompt.isVisible().catch(() => false)); i++) {
-    await skip.click();
-    await page.waitForTimeout(300);
-  }
   await expect(prompt).toBeHidden();
+  // An enemy Unbind may be offered to the computer; the log then shows the fixed roll.
   await page.getByRole('button', { name: 'Log' }).click();
-  const log = (await page.getByTestId('log-list').textContent()) ?? '';
-  expect(log).toMatch(/Skink Starseer (casts|fails to cast|miscasts)/);
-  expect(log).toContain('Coatl Familiar adds');
+  await expect(page.getByTestId('log-list')).toContainText(
+    'Coatl Familiar sets the casting roll to 7',
+  );
+  await expect(page.getByTestId('log-list')).toContainText(/Lord Kroak casts .* \(set to 7 vs/);
 });

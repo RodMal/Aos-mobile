@@ -33,7 +33,7 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.getByTestId('close-lists').click();
 
   await page.getByTestId('pick-mine').selectOption({ label: 'Testlings: Practice Formation' });
-  await page.getByTestId('pick-theirs').selectOption({ label: 'Seraphon: Sunclaw Starhost' });
+  await page.getByTestId('pick-theirs').selectOption({ label: 'Seraphon: Swiftfeather Warhost' });
   await page.getByRole('radio', { name: 'Quick start' }).click();
   await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
   await page.screenshot({ path: `test-results/packs-picker-${project}.png` });
@@ -45,7 +45,7 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.screenshot({ path: `test-results/packs-choice-${project}.png` });
   await question.locator('[data-pack-option="right"]').click();
   await expect(question).toHaveCount(0);
-  // Seraphon Sunclaw Starhost has Hunters of Huanchi (Hidden Hunters), so Quick start runs
+  // Seraphon Swiftfeather Warhost has Hunters of Huanchi (Hidden Hunters), so Quick start runs
   // deployment; place all three Testlings units (Grand Testmaster and two Dummy Squads).
   const confirm = page.getByTestId('place-confirm');
   for (let i = 0; i < 3; i++) {

@@ -1,8 +1,11 @@
-/** Seraphon (Sunclaw Starhost): Vengeance of Azyr is asked at the end of a turn. */
+/**
+ * Seraphon (Swiftfeather Warhost): Agile Skirmishers is asked at the end of the Seraphon turn (D1;
+ * the decision keeps Vengeance of Azyr's 'vengeance' kind).
+ */
 import { expect, test, type Page } from '@playwright/test';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
 
-/** Plays the computer on both sides until the Seraphon player is asked Vengeance of Azyr. */
+/** Plays the computer on both sides until the Seraphon player is asked Agile Skirmishers. */
 async function findVengeance(page: Page) {
   await page.goto('./?e2e=1&seed=5&side=1&fast=1&new=1');
   await page.waitForFunction(() => !!(window as unknown as { __aosTest?: unknown }).__aosTest);
@@ -39,7 +42,7 @@ async function loadAt(page: Page, found: { seed: number; actions: unknown[] }) {
   await page.goto(`./?seed=${found.seed}&side=1&fast=1`);
 }
 
-test('Vengeance of Azyr: pick units at the end of a turn, then each piles in', async ({
+test('Agile Skirmishers: pick units at the end of the turn, then each moves up to a D6', async ({
   page,
 }, info) => {
   const found = await findVengeance(page);
@@ -47,7 +50,7 @@ test('Vengeance of Azyr: pick units at the end of a turn, then each piles in', a
   await loadAt(page, found!);
   const prompt = page.getByTestId('vengeance');
   await expect(prompt).toBeVisible();
-  await expect(prompt).toContainText('Vengeance of Azyr');
+  await expect(prompt).toContainText('Agile Skirmishers');
   await expect(prompt.locator('[data-vengeance]').first()).toBeVisible();
   await expect(prompt.getByTestId('vengeance-use')).toBeDisabled();
   await page.screenshot({ path: info.outputPath(`vengeance-${info.project.name}.png`) });
@@ -55,12 +58,12 @@ test('Vengeance of Azyr: pick units at the end of a turn, then each piles in', a
   await expect(prompt.getByTestId('vengeance-use')).toBeEnabled();
   await prompt.getByTestId('vengeance-use').click();
   await expect(prompt).toBeHidden();
-  // The first picked unit now makes its pile-in move on the board.
-  await expect(page.getByTestId('place-panel')).toContainText(/pile/i);
-  await page.screenshot({ path: info.outputPath(`vengeance-pile-in-${info.project.name}.png`) });
+  // The first picked unit rolled a D6 and now moves up to that far on the board.
+  await expect(page.getByTestId('place-panel')).toContainText(/Up to \d/);
+  await page.screenshot({ path: info.outputPath(`vengeance-move-${info.project.name}.png`) });
 });
 
-test('Vengeance of Azyr: skip', async ({ page }) => {
+test('Agile Skirmishers: skip', async ({ page }) => {
   const found = await findVengeance(page);
   expect(found).not.toBeNull();
   await loadAt(page, found!);

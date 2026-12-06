@@ -1,4 +1,7 @@
-/** Groundshaker, Venomite Swarm and Ark of Sotek are offered in the start-of-combat window (R14). */
+/**
+ * Groundshaker is offered in the start-of-combat window (R14). Venomite Swarm and Ark of Sotek are
+ * gone from the data since D1; the check still accepts them while the old code stays (D1b).
+ */
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
 

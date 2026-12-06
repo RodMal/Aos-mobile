@@ -91,7 +91,7 @@ for (const side of [0, 1]) {
 
 test('Quick start with Hidden Hunters shows the note and runs deployment', async ({ page }) => {
   await openStart(page);
-  // Default lists include Seraphon: Sunclaw Starhost (Hunters of Huanchi).
+  // Default lists include Seraphon: Swiftfeather Warhost (Hunters of Huanchi).
   await page.getByRole('radio', { name: 'Quick start' }).click();
   await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
   await page.getByTestId('start-new-game').click();

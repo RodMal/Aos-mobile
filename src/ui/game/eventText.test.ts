@@ -96,6 +96,23 @@ describe('eventLine', () => {
         ctx,
       )?.text,
     ).toBe('Belthanos fails to cast Celestial Deliverance (2+1+3=6 vs 7+).');
+    // Coatl Familiar (D1): the casting roll is set to 7, not rolled.
+    expect(
+      eventLine(
+        {
+          t: 'cast',
+          unit: 'k',
+          ability: "Comet's Call",
+          dice: [0, 0],
+          total: 7,
+          targetValue: 6,
+          success: true,
+          miscast: false,
+          fixed: true,
+        },
+        ctx,
+      )?.text,
+    ).toBe("Belthanos casts Comet's Call (set to 7 vs 6+).");
     expect(
       eventLine(
         {
