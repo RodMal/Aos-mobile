@@ -69,7 +69,7 @@ export interface BehaviourOpts {
   doomedRage?: boolean;
   /** 11. M5x: Power Through prefers tagging an enemy shooter. */
   powerThroughTag?: boolean;
-  /** 12. M5x: tempo counter-charges reach a little further and prefer shooters. */
+  /** 12. M5x: tempo counter-charges reach 10" instead of 8.5". */
   tempoCounterCharge?: boolean;
   /** Minimum 2D6 banish probability for Magical Intervention (default 0.65). */
   interventionMinBanishChance?: number;

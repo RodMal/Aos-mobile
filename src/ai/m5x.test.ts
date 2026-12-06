@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { SYLVANETH_LORDS_OF_THE_CLAN, type ArmyList } from '../data/lists.js';
 import { BLOOD_FRENZY_ID } from '../engine/abilities/seraphon.js';
 import { createEngine, createScenario, type GameState } from '../engine/index.js';
-import { editable, enterCombat, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
+import {
+  editable,
+  enterCombat,
+  keepOnly,
+  passTo,
+  placeUnit,
+  startGame,
+} from '../engine/test-helpers.js';
+import { SERAPHON_SUNCLAW_STARHOST } from '../data/lists.js';
+import { championAction } from './champion.js';
 import { chooseAction, eruptionAction } from './baseline.js';
 import { behaviourOpts } from './heuristics.js';
 import { loadChampion } from './index.js';
@@ -64,7 +73,80 @@ describe('M5x switches', () => {
     const probe = (opts?: ReturnType<typeof behaviourOpts>) =>
       wounds(eruptionAction(engine, s, hp, opt, opts));
     // Whatever the unit has left, the switch never spends fewer dice than the default.
+    expect(probe()).toBe(1);
     expect(probe(on('doomedRage'))).toBe(3);
     expect(probe(on('doomedRage'))).toBeGreaterThanOrEqual(probe());
+  });
+
+  describe('with the Sunclaw list', () => {
+    const sc = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+    const eng = createEngine(sc);
+    const base = (): GameState => {
+      const st = editable(startGame(eng, 1));
+      st.players[0].cp = 4;
+      st.players[1].cp = 4;
+      return st;
+    };
+
+    it('powerThroughTag: Power Through targets the shooter, not targets[0]', () => {
+      const probeTarget = (name: string | null) => {
+        const st = base();
+        const spots = { '0:2': [20, 20], '1:5': [23, 20], '1:8': [20, 24] } as const;
+        keepOnly(st, Object.keys(spots));
+        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(sc, st, id, x, y);
+        st.stack = [];
+        st.turnIndex = 1;
+        st.phase = 'end';
+        st.players[0].rageDice = 0;
+        st.units['0:2']!.charged = true;
+        const opts = name ? on(name) : undefined;
+        return chooseAction(eng, st, opts) as { target?: string };
+      };
+      const off = probeTarget(null);
+      const tagged = probeTarget('powerThroughTag');
+      expect(off.target).toBe('1:5');
+      expect(tagged.target).toBe('1:8');
+    });
+
+    it('tempoCounterCharge: a melee unit 9" away is a counter-charge candidate only when on', () => {
+      const run = (feature: boolean) => {
+        const st = base();
+        const spots = { '0:2': [20, 20], '1:0': [20, 6], '1:5': [20, 20 + 12.5] } as const;
+        keepOnly(st, Object.keys(spots));
+        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(sc, st, id, x, y);
+        st.stack = [];
+        st.phase = 'hero';
+        st.players[0].cp = 2;
+        st.players[1].cp = 2;
+        const react = eng.apply(passTo(eng, st, 'charge'), { t: 'pass' }).state;
+        // Count the counter-charges the search tries out (candidates it rolls out).
+        const tried = new Set<string>();
+        const spy = {
+          ...eng,
+          apply: (state: GameState, a: Parameters<typeof eng.apply>[1]) => {
+            if (a.t === 'command' && a.command === 'counterCharge') tried.add(a.unit);
+            return eng.apply(state, a);
+          },
+        } as typeof eng;
+        const cfg = {
+          ...loadChampion(),
+          features: { heroPhase: true, tempoCounterCharge: feature },
+          priors: {
+            ...loadChampion().priors,
+            cpValue: 0.01,
+            heroChargeSamples: 6,
+            heroCommandMargin: 0,
+          },
+        };
+        return { d: eng.decision(react), act: championAction(spy, react, cfg), tried };
+      };
+      const off = run(false);
+      const on_ = run(true);
+      expect(off.d?.kind).toBe('reaction');
+      // The baseline counter-charges with the unit worth most (far Lord Kroak); the switch also
+      // puts the Warriors, 9" away, among the candidates.
+      expect(off.tried.has('1:5')).toBe(false);
+      expect(on_.tried.has('1:5')).toBe(true);
+    });
   });
 });
