@@ -143,6 +143,8 @@ function priors(config: NpcConfig) {
     tacticVpWeight: p.moveTacticVpWeight ?? 5,
     /** Reliable affray tactic spots (nearest qualifying spots and pairing; needs `tacticMovement`). */
     tacticSpots: Boolean(config.features.tacticSpots),
+    /** Quick Pursuit spots for support heroes (M5z, needs `tacticMovement`). */
+    burningHeroes: Boolean(config.features.burningHeroes),
     /**
      * The planner also plans the units the Seraphon plan moves; that plan's move stays their
      * default candidate (with the keep bonus), so they depart from it only for a better plan.
@@ -341,6 +343,7 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
         pr.vpPoints,
         pr.tacticVpWeight,
         pr.tacticSpots,
+        pr.burningHeroes,
       )
     : null;
   return {

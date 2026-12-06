@@ -44,9 +44,10 @@ import { supremeUnbindBonus } from '../rules/factions/kroak.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 import type { NpcConfig } from './params/schema.js';
+import { patternOpts, type PatternOpts } from './patterns.js';
 
 /** Switches for the G2 NPC behaviours; all default to false (exact baseline / v3 behaviour). */
-export interface BehaviourOpts {
+export interface BehaviourOpts extends PatternOpts {
   /** 1. Rank enemy faction terrain last for attacks and pile-ins. */
   deprioritiseTerrain?: boolean;
   /** 2. Re-forming and obstacle-routing charge placements. */
@@ -101,6 +102,7 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     ...(config.priors.interventionMinBanishChance !== undefined
       ? { interventionMinBanishChance: config.priors.interventionMinBanishChance }
       : {}),
+    ...patternOpts(config),
   };
 }
 

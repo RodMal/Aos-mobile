@@ -85,6 +85,7 @@ import {
   type PlanHelpers,
 } from './sylvaneth.js';
 import { chargePlacement, moveTowards, pileInPlacement, sweepPlacement } from './placement.js';
+import { engineScreenPlacement, pinCharge, pinTarget, purpleSunPlacement } from './patterns.js';
 import { autoSweepPicks, SCYTHING_BLADE_ID, sweepKind } from '../engine/sweep.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
@@ -676,6 +677,8 @@ function placeAction(
   if (d.reason === 'deploy') {
     const ambush = npcHiddenHunters(engine, state, d);
     if (ambush) return ambush;
+    const screen = opts?.engineScreen ? engineScreenPlacement(engine.scenario, state, unit) : null;
+    if (screen) return { t: 'place', placement: screen };
     const placement = npcDeployPlacement(engine.scenario, state, unit);
     return placement ? { t: 'place', placement } : null;
   }
@@ -698,6 +701,8 @@ function placeAction(
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'summon') {
+    const sun = opts?.purpleSunBackfield ? purpleSunPlacement(engine, state, unit) : null;
+    if (sun) return { t: 'place', placement: sun };
     const cur = currentPlacement(unit);
     if (engine.checkPlacement(state, cur).length === 0) {
       return { t: 'place', placement: cur };
@@ -705,6 +710,10 @@ function placeAction(
     return null;
   }
   let placement = null;
+  const pin =
+    d.reason === 'charge' && opts?.sacrificialPins ? pinTarget(engine, state, unit) : null;
+  if (pin) placement = chargePlacement(engine, state, d.unit, opts, [pin.id]);
+  if (placement) return { t: 'place', placement };
   if (d.reason === 'charge') placement = chargePlacement(engine, state, d.unit, opts);
   else if (d.reason === 'pileIn') placement = pileInPlacement(engine, state, d.unit, opts);
   else if (d.reason === 'retreat' || d.reason === 'powerThrough') {
@@ -1115,6 +1124,8 @@ function mainAction(
       const helpers = planHelpers(engine);
       const guardian = sylvanethChargeAction(engine, state, player, helpers, 'guardian');
       if (guardian) return guardian;
+      const pin = opts?.sacrificialPins ? pinCharge(engine, state, player) : null;
+      if (pin) return pin;
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (isRanged(engine, unit) && !unit.isManifestation) continue;

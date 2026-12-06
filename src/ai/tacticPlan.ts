@@ -21,6 +21,7 @@ import {
   type UnitState,
 } from '../engine/index.js';
 import { isSupportHero } from './heuristics.js';
+import { PURSUIT_SPOT } from './patterns.js';
 import {
   distancePointToBoundary,
   pointInPolygon,
@@ -82,6 +83,8 @@ export interface TacticPlanCtx {
   tacticVp: number;
   /** Reliable affray spots (behind `tacticSpots`): per-unit nearest qualifying spots and pairing. */
   spots: boolean;
+  /** Support heroes get a Quick Pursuit spot just within 12" of the fugitive (M5z `burningHeroes`). */
+  burningHeroes?: boolean;
   /** Grid points (1") in the 0–6" strip outside friendly territory, with their distance to it. */
   strip: { x: number; y: number; d: number }[];
 }
@@ -169,6 +172,7 @@ export function buildTacticPlanCtx(
   vpPoints: number,
   tacticVpWeight: number,
   spots = false,
+  burningHeroes = false,
 ): TacticPlanCtx | null {
   // Seizing the initiative forfeits battle tactic scoring this turn.
   if (state.seizedThisRound === player && state.turnIndex === 0) return null;
@@ -205,6 +209,7 @@ export function buildTacticPlanCtx(
     vpPoints,
     tacticVp: tacticVpWeight * vpPoints,
     spots,
+    ...(burningHeroes ? { burningHeroes } : {}),
     strip:
       spots && cards.some((c) => c.id === SIEGE_OF_ASHES_ID && c.tier === 'affray')
         ? computeStrip(w, h, ownPolys)
@@ -384,11 +389,11 @@ export function tacticCandidates(
   const startInThreat = inEnemyThreat(from);
   const spots: TacticMoveSpot[] = [];
 
-  const push = (target: TacticPoint, bonus = 0, allowRun = true): void => {
+  const push = (target: TacticPoint, bonus = 0, allowRun = true, risky = false): void => {
     const clamped = clampBoard(target, w, h, Math.max(1, r + 0.5));
     if (!clearOfFoes(clamped, r, tctx.foes)) return;
     // Do not walk a safe support Hero straight into enemy charge threat just for a tactic spot.
-    if (supportHero && !startInThreat && inEnemyThreat(clamped)) return;
+    if (supportHero && !risky && !startInThreat && inEnemyThreat(clamped)) return;
     const d = dist(from, clamped);
     if (d < 0.5) return;
     if (spots.some((s) => dist(s.target, clamped) < 1.5)) return;
@@ -429,9 +434,13 @@ export function tacticCandidates(
             const fx = alive.reduce((s, m) => s + m.x, 0) / alive.length;
             const fy = alive.reduce((s, m) => s + m.y, 0) / alive.length;
             const d = Math.hypot(from.x - fx, from.y - fy);
-            if (d > 11.5) {
-              const ux = (from.x - fx) / (d || 1);
-              const uy = (from.y - fy) / (d || 1);
+            const ux = (from.x - fx) / (d || 1);
+            const uy = (from.y - fy) / (d || 1);
+            if (tctx.burningHeroes && supportHero) {
+              // M5z: a support hero runs to just within 12" of the fugitive, out of combat.
+              const at = PURSUIT_SPOT + r;
+              if (d > at + 0.5) push({ x: fx + ux * at, y: fy + uy * at }, 0.5, true, true);
+            } else if (d > 11.5) {
               push({ x: fx + ux * 9.5, y: fy + uy * 9.5 }, 0);
             }
           }

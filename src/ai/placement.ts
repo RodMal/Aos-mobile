@@ -504,11 +504,16 @@ export function chargePlacement(
   state: GameState,
   unitId: UnitId,
   opts?: BehaviourOpts,
+  /** End the charge only against these units (a sacrificial pin, M5z). */
+  only?: readonly UnitId[],
 ): Placement | null {
   const info = placeInfo(engine, state, unitId);
   if (!info) return null;
   const unit = state.units[unitId]!;
-  const chargeOnly = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  const restricted = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  const chargeOnly = only
+    ? only.filter((id) => !restricted || restricted.includes(id))
+    : restricted;
   if (opts?.smartCharge) {
     return smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly);
   }
@@ -517,7 +522,11 @@ export function chargePlacement(
     engine,
     state,
     unitId,
-    opts?.deprioritiseTerrain ? { ignoreTerrain: true, onlyUnits: chargeOnly } : undefined,
+    opts?.deprioritiseTerrain
+      ? { ignoreTerrain: true, onlyUnits: chargeOnly }
+      : only
+        ? { onlyUnits: chargeOnly }
+        : undefined,
   )
     .filter((p) => p.gap <= info.allowance + 0.5)
     .slice(0, 10);
