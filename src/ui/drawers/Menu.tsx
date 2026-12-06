@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useGame } from '../game/instance.js';
 import { toRecord } from '../game/session.js';
+import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
 import { Drawer } from './Drawer.js';
 import { NewGameForm } from './NewGameForm.js';
@@ -11,6 +12,8 @@ export function Menu() {
   const showToast = useGame((s) => s.showToast);
   const [record, setRecord] = useState<string | null>(null);
   const ui = useUi.getState();
+  // Read when the menu opens; the memory is never reset, so there is no control for it (M5m).
+  const [remembered] = useState(() => rememberedGames());
 
   const copy = async () => {
     const json = JSON.stringify(toRecord(session));
@@ -62,6 +65,11 @@ export function Menu() {
         <br />
         <span data-testid="upload-note">
           Finished games are sent anonymously to improve the computer opponent.
+        </span>
+        <br />
+        <span data-testid="npc-memory-note">
+          The computer opponent learns from your games on this device
+          {remembered > 0 ? ` (${remembered} remembered)` : ''}.
         </span>
       </p>
     </Drawer>

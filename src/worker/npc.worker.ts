@@ -3,17 +3,24 @@
  * with the action the NPC chooses and the search steps it spent. The worker builds its own
  * copy of the scenario and engine for the game's lists (`playLists`), and keeps the turn's step
  * budget (`src/ai/budget.ts`).
+ *
+ * M5m: a decision request may carry the game's learned memory (read when the game started);
+ * the champion then plays with its weight adjustment and its model of the owner. A `learn`
+ * request, sent after a game has ended (outside any game), replays the finished game and
+ * answers with the updated memory; the UI stores it.
  */
 // First: the same private faction packs as the page (P1).
 import '../packs/discover.js';
 import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
 import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';
+import { adaptedNpc, memoryHash, type LearnRecord, type NpcMemory } from '../ai/memory.js';
 import type { BattleplanId } from '../data/battlefield.js';
 import type { ArmyList } from '../data/lists.js';
 import { packOrFallback } from '../engine/extensions.js';
-import type { Action, GameState } from '../engine/index.js';
+import type { Action, GameState, PlayerId } from '../engine/index.js';
 import { playLists } from '../game.js';
+import { learnFromGame } from './learn.js';
 
 export interface NpcRequest {
   id: number;
@@ -26,28 +33,69 @@ export interface NpcRequest {
   battleplan?: BattleplanId;
   /** Test-only (`?e2e&think=ms`): the worker stays busy this long before answering. */
   stallMs?: number;
+  /** The learned memory the game started with (M5m); absent: the champion as shipped. */
+  memory?: NpcMemory;
+}
+
+/** After a game has ended: learn from it (M5m). */
+export interface NpcLearnRequest {
+  id: number;
+  learn: {
+    record: LearnRecord;
+    /** The game's result as the app saw it. */
+    winner: PlayerId | 'draw';
+    /** The stored memory (any version; migrated first), or null for none. */
+    memory: unknown;
+    rulesVersion: number;
+    lists: [ArmyList, ArmyList];
+    battleplan?: BattleplanId;
+  };
 }
 
 export type NpcResponse =
-  { id: number; action: Action; nodes: number } | { id: number; error: string };
+  | { id: number; action: Action; nodes: number }
+  | { id: number; memory: NpcMemory }
+  | { id: number; error: string };
 
 const scope = self as unknown as {
-  onmessage: ((event: MessageEvent<NpcRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<NpcRequest | NpcLearnRequest>) => void) | null;
   postMessage(message: NpcResponse): void;
 };
 
 const turn = createTurnBudget();
 
+/** The adapted NPC of the last memory seen, by hash (a game's memory never changes). */
+let adapted: { hash: string; npc: ReturnType<typeof adaptedNpc> } | null = null;
+
+function npcFor(memory: NpcMemory | undefined): ReturnType<typeof adaptedNpc> {
+  if (!memory) return { config: loadChampion(), opponent: null };
+  const hash = memoryHash(memory);
+  if (adapted?.hash !== hash) adapted = { hash, npc: adaptedNpc(loadChampion(), memory) };
+  return adapted.npc;
+}
+
 scope.onmessage = (event) => {
-  const { id, state, npc, stallMs, lists, battleplan } = event.data;
+  const data = event.data;
+  if ('learn' in data) {
+    try {
+      scope.postMessage({ id: data.id, memory: learnFromGame(data.learn) });
+    } catch (err) {
+      scope.postMessage({ id: data.id, error: err instanceof Error ? err.message : String(err) });
+    }
+    return;
+  }
+  const { id, state, npc, stallMs, lists, battleplan, memory } = data;
   try {
     const engine = playLists(lists, battleplan);
     if (stallMs) for (const end = Date.now() + stallMs; Date.now() < end;);
-    const { action, nodes } =
-      npc === 'baseline'
-        ? { action: packOrFallback(engine, state, chooseAction), nodes: 0 }
-        : chooseNpcWithBudget(engine, state, loadChampion(), turn);
-    scope.postMessage({ id, action, nodes });
+    let answer: { action: Action; nodes: number };
+    if (npc === 'baseline') {
+      answer = { action: packOrFallback(engine, state, chooseAction), nodes: 0 };
+    } else {
+      const { config, opponent } = npcFor(memory);
+      answer = chooseNpcWithBudget(engine, state, config, turn, opponent);
+    }
+    scope.postMessage({ id, ...answer });
   } catch (err) {
     scope.postMessage({ id, error: err instanceof Error ? err.message : String(err) });
   }

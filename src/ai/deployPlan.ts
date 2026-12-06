@@ -61,6 +61,7 @@ import {
 } from '../geom/index.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { CHARGE_GAP, chooseAction, isRanged } from './baseline.js';
+import { opponentPolicy } from './opponent.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import { enemyListMonsterCount, hammerExposureAt, isMainHammer } from './heuristics.js';
@@ -833,14 +834,21 @@ export function plannedDeployAction(
  * choice on forked dice using the baseline `chooseAction` policy, stopping as soon as the round
  * advances or the game ends.
  */
-function simulateRound(engine: Engine, fork: GameState, action: Action): GameState {
+function simulateRound(
+  engine: Engine,
+  fork: GameState,
+  action: Action,
+  player: PlayerId,
+): GameState {
   const startRound = fork.round;
   let s = engine.apply(fork, action).state;
   for (let i = 0; i < RESOLVE_MAX_ACTIONS; i++) {
     if (s.round > startRound || s.status === 'ended') return s;
     const d = engine.decision(s);
     if (!d) return s;
-    s = engine.apply(s, chooseAction(engine, s)).state;
+    // The opponent's decisions by the learned model of the owner when there is one (M5m).
+    const act = d.player === player ? chooseAction(engine, s) : opponentPolicy()(engine, s);
+    s = engine.apply(s, act).state;
   }
   return s;
 }
@@ -907,7 +915,7 @@ export function plannedPriorityAction(
       let total = 0;
       for (let k = 0; k < samples; k++) {
         try {
-          const after = simulateRound(engine, forkChance(state, SALT.priority, k), action);
+          const after = simulateRound(engine, forkChance(state, SALT.priority, k), action, player);
           total += scorePostRound(config, engine, after, player);
         } catch (e) {
           if (e instanceof IllegalActionError) return null;

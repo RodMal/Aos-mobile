@@ -57,6 +57,7 @@ import {
 } from './heuristics.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
+import { opponentPolicy } from './opponent.js';
 import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS, type Policy } from './search.js';
 
 /**
@@ -123,7 +124,8 @@ function playOut(
       if (d.player !== player) return s;
       if (d.phase !== 'charge' && d.phase !== 'combat') return s;
     } else if (until === 'attack' && d.kind === 'fightPick') return s;
-    s = engine.apply(s, chooseAction(engine, s, d.player === player ? opts : undefined)).state;
+    const act = d.player === player ? chooseAction(engine, s, opts) : opponentPolicy()(engine, s);
+    s = engine.apply(s, act).state;
   }
   return s;
 }
@@ -614,10 +616,10 @@ export function championAction(
   state: GameState,
   config: NpcConfig,
   steps?: StepMeter,
-  replyModel: Policy = chooseAction,
+  replyModel?: Policy,
 ): Action {
   meter = steps ?? null;
-  opponentModel = replyModel;
+  opponentModel = replyModel ?? opponentPolicy();
   try {
     return championChoice(engine, state, config);
   } finally {

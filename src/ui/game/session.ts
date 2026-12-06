@@ -46,6 +46,18 @@ export interface Session {
   startEvents: GameEvent[];
   state: GameState;
   history: HistoryEntry[];
+  /** The NPC that played and the memory it read at the start (M5m); see `GameRecord.npc`. */
+  npc?: NpcStamp;
+}
+
+/**
+ * Which NPC played a game (M5m): the champion's version and the hash of the learned memory it
+ * read when the game started (`memoryHash` in `src/ai/memory.ts`). For the record only: a
+ * replay never consults the NPC.
+ */
+export interface NpcStamp {
+  version: number;
+  memoryHash: string;
 }
 
 /** What is saved: enough to rebuild the game by replaying it. */
@@ -69,6 +81,8 @@ export interface GameRecord {
    * core factions only. A pack's version plays the part of `rules` for the pack's content.
    */
   packs?: PackRef[];
+  /** The NPC that played and the memory it read (M5m); absent in older records. */
+  npc?: NpcStamp;
   actions: Action[];
 }
 
@@ -105,6 +119,7 @@ const RecordSchema = z.object({
   packs: z
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
     .optional(),
+  npc: z.object({ version: z.number().int().min(0), memoryHash: z.string().max(64) }).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });
 
@@ -200,6 +215,7 @@ export function toRecord(session: Session): GameRecord {
     battleplan: session.battleplan,
     lists: session.lists,
     ...(packs.length > 0 ? { packs } : {}),
+    ...(session.npc ? { npc: session.npc } : {}),
     actions: session.history.map((h) => h.action),
   };
 }
@@ -253,6 +269,7 @@ export function replay(engine: Engine, record: GameRecord): Session {
     record.humanPlayer,
     record.deploy ? { deploy: true } : undefined,
   );
+  if (record.npc) session = { ...session, npc: record.npc };
   for (const action of record.actions) {
     // A game saved before Seraphon Asterisms existed has no answer to The Great Plan or Further
     // the Great Plan: it replays as a pass (nothing prophesied), as it was played.

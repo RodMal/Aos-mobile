@@ -10,6 +10,7 @@ import { chooseAction } from '../../ai/baseline.js';
 import type { BattleplanId } from '../../data/battlefield.js';
 import { packOrFallback } from '../../engine/extensions.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
+import type { NpcMemory } from '../../ai/memory.js';
 import type { NpcRequest, NpcResponse } from '../../worker/npc.worker.js';
 
 export interface NpcClient {
@@ -33,6 +34,8 @@ export interface NpcClientOptions {
   watchdogMs?: number;
   /** Test-only: ask the worker to stay busy this long per decision. */
   stallMs?: number;
+  /** The learned memory the current game started with (M5m); null or absent: none. */
+  memory?: () => NpcMemory | null;
 }
 
 /**
@@ -144,6 +147,7 @@ export function createNpcClient(
         const timer = setTimeout(() => onWatchdog(id), watchdogMs);
         pending.set(id, { state, resolve, reject, timer });
         const { armies, battlefield } = engineNow().scenario;
+        const memory = which === 'champion' ? options.memory?.() : null;
         const request: NpcRequest = {
           id,
           state,
@@ -151,6 +155,7 @@ export function createNpcClient(
           lists: [armies[0].list, armies[1].list],
           battleplan: battlefield.id as BattleplanId,
           ...(stallMs ? { stallMs } : {}),
+          ...(memory ? { memory } : {}),
         };
         worker!.postMessage(request);
       });

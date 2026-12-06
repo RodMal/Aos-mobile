@@ -107,6 +107,7 @@ import {
 import { nearOwnMaelstrom } from './maelstrom.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
+import { opponentPolicy } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
 import { moveTowards, sweepPlacement } from './placement.js';
 import {
@@ -729,8 +730,9 @@ function resolveHeroMagic(
   if (isIntervention) {
     return resolveStep(engine, fork, action, player, opts);
   }
+  const theirs = opponentPolicy();
   const policy = (e: Engine, st: GameState) =>
-    chooseAction(e, st, engine.decision(st)?.player === player ? opts : undefined);
+    engine.decision(st)?.player === player ? chooseAction(e, st, opts) : theirs(e, st);
   let s = resolve(engine, fork, action, player, policy);
   if (!playFollowUp || budget.used >= budget.nodes) return s;
   const d = engine.decision(s);
@@ -781,7 +783,7 @@ function resolveStep(
     }
     s = engine.apply(
       s,
-      next ?? chooseAction(engine, s, d.player === player ? opts : undefined),
+      next ?? (d.player === player ? chooseAction(engine, s, opts) : opponentPolicy()(engine, s)),
     ).state;
   }
   return s;
@@ -1780,7 +1782,9 @@ export function plannedHeroAction(
             samples,
             margin: prior(config, 'heroCommandMargin', 0.05),
             rollout: (fork, a) =>
-              a.t === 'pass' ? fork : resolve(engine, fork, a, d.player, chooseAction),
+              a.t === 'pass'
+                ? fork
+                : resolve(engine, fork, a, d.player, opponentPolicy(), chooseAction),
           },
           meter,
         );
@@ -1896,7 +1900,9 @@ export function plannedHeroAction(
           samples,
           margin: prior(config, 'heroCommandMargin', 0.05),
           rollout: (fork, a) =>
-            a.t === 'pass' ? fork : resolve(engine, fork, a, d.player, chooseAction),
+            a.t === 'pass'
+              ? fork
+              : resolve(engine, fork, a, d.player, opponentPolicy(), chooseAction),
         },
         meter,
       );
