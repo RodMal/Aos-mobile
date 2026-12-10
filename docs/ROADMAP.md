@@ -12,6 +12,20 @@ Each milestone ends with something playable on a phone.
 | M5  | One NPC that gets stronger over time: search, self-play training, a champion gate in CI, then adapting to the owner's games (no difficulty levels)                                                                                                                         | done                                                                                                       |
 | M6  | More battleplans, list import, more units, data refresh                                                                                                                                                                                                                    | planned                                                                                                    |
 
+## Toward a full version (proposed 2026-12-10)
+
+Small sessions in order, one backlog task and one PR each, run through `aos-loop` one task at a time to stay inside the owner's usage:
+
+1. F1 docs refresh (M4 is done).
+2. F2 top bar names whose decision it is.
+3. F3 Adjust mode drags a model directly.
+4. F4 How to play screen.
+5. F5 About screen with versions.
+6. The owner plays one game on a phone; each issue becomes a backlog task.
+7. D1 Seraphon data refresh, after the book's official release (owner, 2026-12-10; see D1 in `docs/BACKLOG.md`).
+8. M5o game store, once the owner's Cloudflare account and secrets exist.
+9. M6 third faction: data, ability audit, abilities in batches of about 8 per PR, built-in list, NPC plan and gate. The owner picks the faction.
+
 ## Army lists
 
 - **Sylvaneth:** the owner's Lords of the Clan list (2000 points). In `src/data/lists.ts`.
