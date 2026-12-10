@@ -14,6 +14,41 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
+### F1 Docs refresh: M4 is done
+
+- **Tier**: haiku
+- **Touches**: docs
+- **Read**: `docs/ROADMAP.md`, `docs/HANDOVER.md` ("Known gaps in what is deployed"), `docs/ABILITIES.md` (the "Counts" line)
+- **Done when**: `docs/ROADMAP.md` marks M4 done (every ability on both lists is implemented); the "Known gaps" section of `docs/HANDOVER.md` no longer says abilities and start-of-round mechanics are queued for M4 and keeps the UI and real-hardware gaps; the "Counts" line of `docs/ABILITIES.md` matches its table (94 rows, all Implemented). Docs only; `pnpm format:check` passes.
+
+### F2 The top bar names whose decision it is
+
+- **Tier**: sonnet
+- **Touches**: ui/hud, e2e
+- **Read**: `src/ui/hud/TopBar.tsx`, `src/engine/types.ts` (the pending `Decision` and its player)
+- **Done when**: the top bar says whose decision is pending (for example "Your choice" while the owner picks a unit to fight in the Seraphon turn), and still shows whose turn it is; a unit test covers an out-of-turn decision (fight, reaction) and an in-turn one; an e2e check on a phone project and on `desktop` sees the new text. Fixes the first UI gap in `docs/HANDOVER.md`.
+
+### F3 Adjust mode: drag a model directly
+
+- **Tier**: sonnet
+- **Touches**: ui/board, e2e
+- **Read**: `src/ui/board/useGestures.ts`, `src/ui/board/hitTest.ts`, `src/ui/sheet/PlacePanel.tsx`
+- **Done when**: in Adjust mode, pressing on a model and dragging moves that model (no tap first); a press on empty board still pans; legality feedback is unchanged; unit tests cover the hit test and the gesture choice; e2e covers it with touch on a phone project and with the mouse on `desktop`. Fixes the Adjust-mode UI gap in `docs/HANDOVER.md`.
+
+### F4 How to play screen
+
+- **Tier**: sonnet
+- **Touches**: ui/drawers, e2e
+- **Read**: `src/ui/StartScreen.tsx`, `src/ui/drawers/Menu.tsx`, `src/ui/prompts/Modal.tsx`
+- **Done when**: the start screen and the menu open a one-page "How to play" (pick lists and battleplan, move by dragging a unit, Adjust for single models, pinch and pan, the decision sheet, the log, the NPC thinking indicator), scrollable on a phone, closed with a button or Escape; e2e opens and closes it on a phone project and on `desktop`. Text only; no new game rules.
+
+### F5 About screen with versions
+
+- **Tier**: haiku
+- **Touches**: ui/drawers
+- **Read**: `src/ui/drawers/Menu.tsx`, `src/ui/game/rulesVersion.ts`, `data/SOURCE.md`, `src/ai/params/champion.json`
+- **Done when**: the menu has an "About" entry showing the app version (`package.json`), `RULES_VERSION`, the NPC champion version and the BSData commit the data was extracted at; the values come from code or build constants, not hand-typed copies; a unit test checks each value is shown.
+
 ### M5o Game store service (Cloudflare Worker + D1)
 
 - **Tier**: opus
@@ -23,7 +58,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### D1 BSData data sync
 
-- **Blocked until the new Seraphon battletome's data lands in BSData**
+- **Blocked until the new Seraphon battletome's data lands in BSData, or the owner rules on the fork below**
 - **Tier**: opus
 - **Touches**: data, rules, engine, ai
 - **Done when**:
@@ -32,6 +67,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
   - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
   - `RULES_VERSION` is bumped.
+- **Source found (2026-12-10)**: the owner says the new Seraphon data is on the fork RodMal/aos-data-ogp. Its branch `seraphon` (three commits of 2026-11-29: "November 2026 battle profiles", "Battletome (November 2026)", "Interpret the Great Plan is a choice of 3 stages") changes `Seraphon.cat`, `Seraphon - Library.cat`, `Lores.cat`, `Regiments of Renown.cat` and `Age of Sigmar 4.0.gst`. Still waiting on the owner: owner decision I131 keeps the new book out of this public repo and its deploy until release, so the owner chooses whether D1 uses the fork now, waits for the official release, or the fork feeds the private pack instead. A D1 session also needs RodMal/BSData-parser to regenerate the JSON from the fork.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
 ## Waiting on the owner
