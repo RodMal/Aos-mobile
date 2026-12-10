@@ -58,7 +58,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### D1 BSData data sync
 
-- **Blocked until the new Seraphon battletome's data lands in BSData, or the owner rules on the fork below**
+- **Blocked until the new Seraphon battletome is officially released (owner, 2026-12-10)**
 - **Tier**: opus
 - **Touches**: data, rules, engine, ai
 - **Done when**:
@@ -67,7 +67,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
   - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
   - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
   - `RULES_VERSION` is bumped.
-- **Source found (2026-12-10)**: the owner says the new Seraphon data is on the fork RodMal/aos-data-ogp. Its branch `seraphon` (three commits of 2026-11-29: "November 2026 battle profiles", "Battletome (November 2026)", "Interpret the Great Plan is a choice of 3 stages") changes `Seraphon.cat`, `Seraphon - Library.cat`, `Lores.cat`, `Regiments of Renown.cat` and `Age of Sigmar 4.0.gst`. Still waiting on the owner: owner decision I131 keeps the new book out of this public repo and its deploy until release, so the owner chooses whether D1 uses the fork now, waits for the official release, or the fork feeds the private pack instead. A D1 session also needs RodMal/BSData-parser to regenerate the JSON from the fork.
+- **Source found (2026-12-10)**: the owner says the new Seraphon data is on the fork RodMal/aos-data-ogp. Its branch `seraphon` (three commits of 2026-11-29: "November 2026 battle profiles", "Battletome (November 2026)", "Interpret the Great Plan is a choice of 3 stages") changes `Seraphon.cat`, `Seraphon - Library.cat`, `Lores.cat`, `Regiments of Renown.cat` and `Age of Sigmar 4.0.gst`. Owner (2026-12-10): "Wait for the release". D1 stays blocked until the book is officially released (I131 holds until then); after release, D1 may re-extract from BSData or from this fork, whichever has the released book first. A D1 session also needs RodMal/BSData-parser to regenerate the JSON from the fork.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
 ## Waiting on the owner
