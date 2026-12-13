@@ -18,6 +18,8 @@ const STARSPAWNED_USED = `${STARSPAWNED_ID}:used`;
  */
 export function applyStarspawned(ctx: Ctx, unit: UnitState, amount: number): number {
   if (amount <= 0) return amount;
+  amount = applyIgnoreFirst(ctx, unit, amount);
+  if (amount <= 0) return amount;
   const { scenario, s } = ctx;
   if (!hasKeyword(scenario, unit, 'SAURUS') && !hasKeyword(scenario, unit, 'KROXIGOR')) {
     return amount;
@@ -38,5 +40,27 @@ export function applyStarspawned(ctx: Ctx, unit: UnitState, amount: number): num
     expires: 'phase',
   });
   ctx.events.push({ t: 'note', text: 'Starspawned: 1 damage point ignored' });
+  return amount - 1;
+}
+
+/**
+ * An effect on `unit` with `data.ignoreFirstDamage` (Covenant of the Iron Heart on 6+): the first
+ * damage point that would be allocated to it each phase is ignored. Returns the damage left.
+ */
+function applyIgnoreFirst(ctx: Ctx, unit: UnitState, amount: number): number {
+  const effects = effectsOnUnit(ctx.s, unit.id);
+  const eff = effects.find((e) => e.data?.ignoreFirstDamage === true);
+  if (!eff) return amount;
+  const used = `${eff.id}:ignored`;
+  if (effects.some((e) => e.id === used)) return amount;
+  addEffect(ctx.s, {
+    id: used,
+    name: eff.name,
+    sourceUnit: eff.sourceUnit,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({ t: 'note', text: `${eff.name}: 1 damage point ignored` });
   return amount - 1;
 }

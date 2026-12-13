@@ -31,6 +31,7 @@
 import {
   abilitiesOf,
   addEffect,
+  effectsOnUnit,
   legalTargetsForSpec,
   registerAbility,
 } from '../../engine/abilities/effects.js';
@@ -51,6 +52,8 @@ import {
   type PackState,
 } from '../../engine/extensions.js';
 import { footprintGap } from '../../geom/geometry.js';
+import { pointFootprint } from '../../geom/measure.js';
+import type { Weapon } from '../../data/profile.js';
 import {
   COMBAT_RANGE,
   DIST_EPS,
@@ -62,7 +65,9 @@ import {
   profileOf,
   unitsOf,
   formPlacement,
+  footprintsDistance,
   unitCentre,
+  unitFootprints,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
@@ -1941,6 +1946,21 @@ function afterFights(ctx: Ctx, player: PlayerId): void {
           text: `Hand of Khaine: ${unit.name} can fight again this phase, with Strike-last.`,
         });
       }
+    } else if (danceAgain(s, unit)) {
+      st.fightsSeen = st.fightsSeen.filter((id) => id !== unit.id);
+      unit.fought = false;
+      addEffect(s, {
+        id: DANCE_LAST_ID,
+        name: 'Dance of Doom (Strike-last)',
+        sourceUnit: unit.id,
+        targetUnit: unit.id,
+        owner: unit.owner,
+        expires: 'turn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Dance of Doom: ${unit.name} can fight again this phase, with Strike-last.`,
+      });
     }
     if (!hasKeyword(scenario, unit, DOK)) continue;
     for (const eff of s.effects ?? []) {
@@ -2609,5 +2629,240 @@ registerAbility({
   name: 'Hand of Khaine',
   kind: 'activated',
   bsdata: true,
+  effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
+});
+
+// ─── Lore of Shadows and Prayers of the Khainite Cult (DK7) ─────────────────────
+
+export const STEED_OF_SHADOWS_ID = 'dd4e-5747-8540-1cda';
+export const MINDRAZOR_ID = '369e-cd86-ce81-6e';
+export const BLACK_HORROR_ID = '92c2-a6ed-cab3-1aa1';
+export const COVENANT_ID = '53de-3171-59b5-71ac';
+export const CATECHISM_OF_MURDER_ID = 'a2fe-655d-a868-0f44';
+export const DANCE_OF_DOOM_ID = 'e7bd-f4e3-ed88-24b6';
+/** Strike-last after Dance of Doom's first fight (not a BSData id). */
+const DANCE_LAST_ID = `${DANCE_OF_DOOM_ID}:last`;
+/** Black Horror of Ulgu: the point is within 18" of the caster, the targets within 3" of it. */
+const BLACK_HORROR_REACH = 18;
+const BLACK_HORROR_SPREAD = 3;
+
+/** A visible friendly DAUGHTERS OF KHAINE unit wholly within 12" of the caster or chanter. */
+const FRIENDLY_DOK = {
+  side: 'friendly' as const,
+  range: WARSCROLL_RANGE,
+  whollyWithin: true,
+  keywords: [DOK],
+  filter: (_scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    !t.isManifestation,
+};
+
+/** An effect from a spell or prayer on `target`, from `unit`. */
+function castOn(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  unit: UnitState,
+  target: UnitState,
+  expires: 'turn' | 'startOfNextTurn',
+  data?: Record<string, number | string | boolean>,
+): void {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires,
+    ...(data ? { data } : {}),
+  });
+}
+
+/** `weapon` with `extra` added to its abilities, if it is a melee weapon. */
+function meleeWith(weapon: Weapon, extra: Weapon['abilities'][number], text: string): Weapon {
+  if (weapon.kind !== 'melee') return weapon;
+  return {
+    ...weapon,
+    abilities: [...weapon.abilities, extra],
+    abilityText: [...weapon.abilityText, text],
+  };
+}
+
+/** Whether Dance of Doom (10+) lets `unit` fight again: it has fought once and not twice. */
+function danceAgain(s: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield') return false;
+  const effects = effectsOnUnit(s, unit.id);
+  return (
+    effects.some((e) => e.id === DANCE_OF_DOOM_ID && e.data?.twice === true) &&
+    !effects.some((e) => e.id === DANCE_LAST_ID || e.id === HAND_OF_KHAINE_ID)
+  );
+}
+
+/**
+ * Whether one point within 18" of `caster` is within 3" of every unit in `targets` (Black
+ * Horror of Ulgu). The points tried are on a half-inch grid around the targets.
+ */
+export function blackHorrorFits(
+  scenario: Scenario,
+  caster: UnitState,
+  targets: readonly UnitState[],
+): boolean {
+  const fps = targets.map((t) => unitFootprints(scenario, t));
+  const own = unitFootprints(scenario, caster);
+  const xs = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.x));
+  const ys = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.y));
+  if (xs.length === 0) return false;
+  const pad = BLACK_HORROR_SPREAD + 2;
+  for (let x = Math.min(...xs) - pad; x <= Math.max(...xs) + pad; x += 0.5) {
+    for (let y = Math.min(...ys) - pad; y <= Math.max(...ys) + pad; y += 0.5) {
+      const p = [pointFootprint(x, y)];
+      if (footprintsDistance(p, own) > BLACK_HORROR_REACH) continue;
+      if (fps.every((fp) => footprintsDistance(p, fp) <= BLACK_HORROR_SPREAD)) return true;
+    }
+  }
+  return false;
+}
+
+/** Steed of Shadows, casting value 6, Unlimited: the target can charge after running (I167). */
+registerAbility({
+  id: STEED_OF_SHADOWS_ID,
+  name: 'Steed of Shadows',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  unlimited: true,
+  target: FRIENDLY_DOK,
+  resolve: ({ ctx, unit, target }) => {
+    if (target) castOn(ctx, STEED_OF_SHADOWS_ID, 'Steed of Shadows', unit, target, 'turn');
+  },
+  effectGrants: () => ({ runAndCharge: true }),
+});
+
+/** Mindrazor, casting value 7: Charge (+1 Damage) on the target's melee weapons (I167). */
+registerAbility({
+  id: MINDRAZOR_ID,
+  name: 'Mindrazor',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: FRIENDLY_DOK,
+  resolve: ({ ctx, unit, target }) => {
+    if (target) castOn(ctx, MINDRAZOR_ID, 'Mindrazor', unit, target, 'startOfNextTurn');
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id
+      ? meleeWith(weapon, { t: 'chargeDamage', value: 1 }, 'Charge (+1 Damage)')
+      : weapon,
+});
+
+/**
+ * Black Horror of Ulgu, casting value 6: up to 3 enemy units within 3" of a point within 18" of
+ * the caster cannot run until the start of your next turn (I167).
+ */
+registerAbility({
+  id: BLACK_HORROR_ID,
+  name: 'Black Horror of Ulgu',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  maxTargets: 3,
+  target: { side: 'enemy', range: BLACK_HORROR_REACH + BLACK_HORROR_SPREAD },
+  targetsTogether: (scenario, _state, caster, targets) =>
+    blackHorrorFits(scenario, caster, targets),
+  resolve: ({ ctx, unit, target, targets }) => {
+    for (const t of targets ?? (target ? [target] : [])) {
+      castOn(ctx, BLACK_HORROR_ID, 'Black Horror of Ulgu', unit, t, 'startOfNextTurn');
+    }
+  },
+  effectGrants: () => ({ cannotRun: true }),
+});
+
+/**
+ * Covenant of the Iron Heart, chanting value 3: +10 control score until the start of your next
+ * turn; on 6+ the first damage point allocated to the target each phase is ignored (I167).
+ */
+registerAbility({
+  id: COVENANT_ID,
+  name: 'Covenant of the Iron Heart',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  highChantThreshold: 6,
+  target: FRIENDLY_DOK,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const control = profileOf(ctx.scenario, target).control + 10;
+    castOn(ctx, COVENANT_ID, 'Covenant of the Iron Heart', unit, target, 'startOfNextTurn', {
+      control,
+      ...((roll ?? 0) >= 6 ? { ignoreFirstDamage: true } : {}),
+    });
+  },
+  effectControl: (eff, unit) =>
+    eff.targetUnit === unit.id && typeof eff.data?.control === 'number'
+      ? eff.data.control
+      : undefined,
+});
+
+/**
+ * Catechism of Murder, chanting value 3, Unlimited: Crit (Auto-wound) on the target's melee
+ * weapons until the start of your next turn; on 7+ its combat attacks score critical hits on
+ * unmodified 5+ (I167).
+ */
+registerAbility({
+  id: CATECHISM_OF_MURDER_ID,
+  name: 'Catechism of Murder',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  highChantThreshold: 7,
+  unlimited: true,
+  target: FRIENDLY_DOK,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    castOn(ctx, CATECHISM_OF_MURDER_ID, 'Catechism of Murder', unit, target, 'startOfNextTurn', {
+      high: (roll ?? 0) >= 7,
+    });
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id
+      ? meleeWith(weapon, { t: 'critAutoWound' }, 'Crit (Auto-wound)')
+      : weapon,
+  effectCritOn: (eff, sit) =>
+    eff.data?.high === true && eff.targetUnit === sit.attacker.id && sit.mode === 'fight'
+      ? 5
+      : undefined,
+});
+
+/**
+ * Dance of Doom, chanting value 4: +1 Attacks on a non-Unique target's melee weapons for the
+ * rest of the turn; on 10+ it can fight twice, with Strike-last after the first (I167).
+ */
+registerAbility({
+  id: DANCE_OF_DOOM_ID,
+  name: 'Dance of Doom',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  highChantThreshold: 10,
+  target: {
+    ...FRIENDLY_DOK,
+    excludeKeywords: ['UNIQUE'],
+  },
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    castOn(ctx, DANCE_OF_DOOM_ID, 'Dance of Doom', unit, target, 'turn', {
+      twice: (roll ?? 0) >= 10,
+    });
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** Dance of Doom's Strike-last after the first fight. */
+registerAbility({
+  id: DANCE_LAST_ID,
+  name: 'Dance of Doom (Strike-last)',
+  kind: 'activated',
   effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
 });

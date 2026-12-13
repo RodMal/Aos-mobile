@@ -60,7 +60,7 @@ import {
 } from '../engine/index.js';
 import { getAbility, unitGrants } from '../engine/abilities/effects.js';
 import { FURY_OF_THE_FOREST_ID } from '../engine/abilities/commands.js';
-import { remainingPowerLevel } from '../engine/abilities/magic.js';
+import { fitTargets, remainingPowerLevel } from '../engine/abilities/magic.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
@@ -1029,7 +1029,14 @@ function magicCandidates(
       );
 
       if ((o.maxTargets ?? 1) > 1) {
-        const bestMulti = sortedTargets.slice(0, o.maxTargets ?? 1);
+        const bestMulti = fitTargets(
+          engine.scenario,
+          state,
+          unit,
+          o.abilityId,
+          sortedTargets,
+          o.maxTargets ?? 1,
+        );
         ranked.push({
           action: { t: 'ability', unit: unit.id, abilityId: o.abilityId, targets: bestMulti },
           score:

@@ -133,7 +133,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **26 implemented, 0 partly, 13 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **32 implemented, 0 partly, 7 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
@@ -175,14 +175,14 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Spell and prayer lores
 
-| Ability                    | Lore                         | BSData id           | Status  | Gap                                 | Task |
-| -------------------------- | ---------------------------- | ------------------- | ------- | ----------------------------------- | ---- |
-| Steed of Shadows           | Lore of Shadows              | dd4e-5747-8540-1cda | Missing | Charge after running                | DK7  |
-| Mindrazor                  | Lore of Shadows              | 369e-cd86-ce81-6e   | Missing | Charge (+1 Damage) on melee weapons | DK7  |
-| Black Horror of Ulgu       | Lore of Shadows              | 92c2-a6ed-cab3-1aa1 | Missing | Targets cannot run                  | DK7  |
-| Covenant of the Iron Heart | Prayers of the Khainite Cult | 53de-3171-59b5-71ac | Missing | +10 control score and more          | DK7  |
-| Catechism of Murder        | Prayers of the Khainite Cult | a2fe-655d-a868-0f44 | Missing | Crit (Auto-wound) on melee weapons  | DK7  |
-| Dance of Doom              | Prayers of the Khainite Cult | e7bd-f4e3-ed88-24b6 | Missing | +1 Attacks on melee weapons         | DK7  |
+| Ability                    | Lore                         | BSData id           | Status      | Gap                                 | Task |
+| -------------------------- | ---------------------------- | ------------------- | ----------- | ----------------------------------- | ---- |
+| Steed of Shadows           | Lore of Shadows              | dd4e-5747-8540-1cda | Implemented | Charge after running                | DK7  |
+| Mindrazor                  | Lore of Shadows              | 369e-cd86-ce81-6e   | Implemented | Charge (+1 Damage) on melee weapons | DK7  |
+| Black Horror of Ulgu       | Lore of Shadows              | 92c2-a6ed-cab3-1aa1 | Implemented | Targets cannot run                  | DK7  |
+| Covenant of the Iron Heart | Prayers of the Khainite Cult | 53de-3171-59b5-71ac | Implemented | +10 control score and more          | DK7  |
+| Catechism of Murder        | Prayers of the Khainite Cult | a2fe-655d-a868-0f44 | Implemented | Crit (Auto-wound) on melee weapons  | DK7  |
+| Dance of Doom              | Prayers of the Khainite Cult | e7bd-f4e3-ed88-24b6 | Implemented | +1 Attacks on melee weapons         | DK7  |
 
 ### Manifestations of Khaine
 
