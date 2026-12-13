@@ -200,6 +200,57 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 Warscrolls and enhancements not on the planned list (the Cauldrons of Blood, the Bloodwrack Shrine and Medusa, Krethusa, the Scourge of Aqshy and Ghyran versions, the Avatar of Khaine, named units and the other enhancements and formations) are left out until a list uses them.
 
+## Cities of Sigmar: Collegiate Exemplars (proposed list)
+
+Audit of 2026-12-13 (task CS2), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405`. It covers the list proposed in `docs/factions/cities-of-sigmar.md` (The list), awaiting the owner's approval before CS3.
+
+Counts: **0 implemented, 0 partly, 28 missing** (28 rows, the Forbidden Power manifestation warscrolls' own abilities named in their summon rows). These rows are not in the Counts line at the top.
+
+Every row is Missing: units play on their profiles until their batch lands. New army state: which units are **under orders** this battle round (Form Up), used by most rows; it goes in CS4 first. The two-part manifestations (Shards of Valagharr, Soulscream Bridge) need an engine hook for a manifestation set up as two parts (CS7b, `sonnet+review`).
+
+### Battle traits, formation and enhancements
+
+| Ability                | BSData id           | Status  | Gap                                                                                                                                     | Task |
+| ---------------------- | ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Form Up                | ba11-eaf6-71e9-213  | Missing | Start of the battle round: a unit and 2 others of different types wholly within 12" are **under orders** for the round (new army state) | CS4  |
+| Take Aim               | 11c5-c994-64df-350a | Missing | Your shooting phase, once per turn: +1 to hit with one ranged weapon of a unit under orders                                             | CS4  |
+| Sound the Attack       | 7b07-d086-b6a7-c4a0 | Missing | Reaction to a charge by a unit under orders: lowest charge die matches the highest                                                      | CS4  |
+| Into Them, You Dogs!   | c8e5-fb20-1bc4-bb45 | Missing | Combat phase, once per turn: a field officer's first fight may target a unit that has not fought                                        | CS4  |
+| Hurl Them Back!        | 61f3-1539-8aa3-9e05 | Missing | Combat phase, once per turn: +1 Rend on a unit's melee weapons                                                                          | CS4  |
+| Masters of the Arcane  | df89-8c5c-57fa-fd29 | Missing | Collegiate Exemplars: +1 to arcane manipulation and banishment rolls for Wizards under orders                                           | CS4  |
+| Cosmopolitan Leader    | f5f0-74f8-04db-e9f0 | Missing | Heroic trait: spend rage dice, up to 3 units get +1 to wound in combat until your next turn                                             | CS4  |
+| Bones of Saint Ignifus | ff-fea1-9cae-7fdf   | Missing | Artefact: reaction, +1 casting or chanting for a unit under orders wholly within 12"                                                    | CS4  |
+
+### Warscrolls
+
+| Ability                | Unit                                 | BSData id           | Status  | Gap                                                                                                   | Task |
+| ---------------------- | ------------------------------------ | ------------------- | ------- | ----------------------------------------------------------------------------------------------------- | ---- |
+| Coordinate Attacks     | Fusil-Major on Ogor Warhulk          | cd9f-99d3-f8e8-d966 | Missing | Your shooting phase: +1 to hit for Sigmarite units under orders against one enemy                     | CS5  |
+| Storm of Steel         | Freeguild Cavaliers                  | c70-e671-f193-3c85  | Missing | Charge phase: this unit and a friendly target act together (3+ unless under orders)                   | CS5  |
+| Freeguild Adjutants    | Freeguild Command Corps Adjutants    | 88cf-5414-c11d-9bac | Missing | Your hero phase: +5 control score (3+ unless in combat)                                               | CS5  |
+| Seize the Souls        | Freeguild Command Corps Auxiliaries  | b071-044d-17c9-c221 | Missing | Your hero phase, 3+: the target cannot be healed or have models returned                              | CS5  |
+| Field Surgery          | Freeguild Command Corps Auxiliaries  | 3bae-2d21-ca5f-f064 | Missing | End of any turn, 3+: return slain models (D3 Infantry, 1 Cavalry)                                     | CS5  |
+| Lurking Spymaster      | Freeguild Command Corps Whisperblade | 9859-f9c6-1dc3-e6a0 | Missing | Passive: never under orders; protection near Sigmarite Infantry                                       | CS5b |
+| Relentless Bombardment | Ironweld Great Cannon                | 81a9-6f2b-e63b-d6df | Missing | Shooting phase, 3+ (+1 under orders): -2 to the target's charge and run rolls                         | CS5b |
+| Front-line Commander   | Freeguild Marshal and Relic Envoy    | 3bce-aa90-96d2-acc9 | Missing | Once per battle, reaction to its fight: a nearby Sigmarite Infantry or Monster fights too             | CS5b |
+| Attendant Relic Envoy  | Freeguild Marshal and Relic Envoy    | 2112-548a-2352-e516 | Missing | Your hero phase: the Relic Envoy is placed next to a target, which gains a benefit while under orders | CS5b |
+| Protective Focus       | Battlemage                           | 6df7-9a6c-1b90-ddad | Missing | Deployment, once per battle: no miscast damage for one chosen spell                                   | CS5b |
+
+### Lores
+
+| Ability                         | Lore                            | BSData id           | Status  | Gap                                                                             | Task |
+| ------------------------------- | ------------------------------- | ------------------- | ------- | ------------------------------------------------------------------------------- | ---- |
+| Curse of Scorched Metal         | Spells of the Collegiate Arcane | 2e13-d3dd-9a26-e85  | Missing | Spell: hit rolls of 1 hurt the target on its next attack                        | CS6  |
+| High Star's Light               | Spells of the Collegiate Arcane | f997-75c4-5486-233  | Missing | Spell: +1 Attacks on the target's melee weapons                                 | CS6  |
+| Speed of the Twin-tailed Comet  | Spells of the Collegiate Arcane | 1304-72b7-5ee2-2f3d | Missing | Spell: +3" Move for non-War Machine units wholly within 12"                     | CS6  |
+| Holy Aegis                      | Scriptures of Sigmar            | e699-1a18-62bd-dafe | Missing | Prayer: ignore the first damage point each phase; second target on 7+           | CS6  |
+| Benediction of the High Heavens | Scriptures of Sigmar            | 23be-1f50-f64d-968d | Missing | Prayer: Heal (D3) the target and the chanter; more on 7+                        | CS6  |
+| Reckoning of Sinners            | Scriptures of Sigmar            | c46c-f2e-df0d-f8ec  | Missing | Prayer: enemy units get a maximum on a roll; second target on 10+               | CS6  |
+| Summon Horrorghast              | Forbidden Power                 | fa9f-9111-a3e2-cdcd | Missing | Summon; Harbinger of Horror (a59-1e45-94a8-3c90)                                | CS7  |
+| Summon Lauchon the Soulseeker   | Forbidden Power                 | eba-b6d2-203a-8ba3  | Missing | Summon; Traverse the Tides of Death (2e3f-3b03-af72-7a50)                       | CS7  |
+| Summon Shards of Valagharr      | Forbidden Power                 | da-661d-5e6c-46dc   | Missing | Summon a two-part manifestation; Phantasmal Translocation, Ensnaring Soul-drain | CS7b |
+| Summon Soulscream Bridge        | Forbidden Power                 | c400-fd73-7e04-eade | Missing | Summon a two-part manifestation; Deathly Passage                                | CS7b |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.
