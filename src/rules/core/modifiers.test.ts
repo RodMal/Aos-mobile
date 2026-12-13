@@ -127,6 +127,21 @@ describe('ignoring save modifiers (Song Of The Lost on 8+, owner ruling 2026-11-
     expect(ignored.save).toBe(0);
   });
 
+  it('ignoring only negative save modifiers (Witchbrew, I165) keeps a positive save modifier', () => {
+    const rend2 = weapon({ rend: 2 });
+    const mods: Modifier[] = [
+      { stat: 'rend', value: 1, source: 'Anti-X' },
+      { stat: 'save', value: 1, source: 'All-out Defence' },
+    ];
+    const out = sumModifiers(mods, rend2, { ignoreNegativeSaveModifiers: true });
+    expect(rend2.rend + out.rend).toBe(0);
+    expect(out.save).toBe(1);
+    const minus = sumModifiers([{ stat: 'save', value: -1, source: 'x' }], weapon({ rend: 0 }), {
+      ignoreNegativeSaveModifiers: true,
+    });
+    expect(minus.save).toBe(0);
+  });
+
   it('applies to attack rolls and expected damage against a unit under the 8+ effect', () => {
     const s = createEngine(scenario).newGame(1);
     const rend2 = weapon({ rend: 2, attacks: { n: 0, sides: 0, plus: 10 } });

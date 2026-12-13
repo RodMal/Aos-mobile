@@ -28,12 +28,17 @@
  * `PlayerState.ext` and its questions use `pushPackChoice`, so the UI shows them with the
  * generic prompt. Readings are I151 to I164 in docs/RULES-DECISIONS.md.
  */
-import { addEffect, legalTargetsForSpec, registerAbility } from '../../engine/abilities/effects.js';
+import {
+  abilitiesOf,
+  addEffect,
+  legalTargetsForSpec,
+  registerAbility,
+} from '../../engine/abilities/effects.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { healUnit, inflictMortalDamage } from '../../engine/damage.js';
-import { IRON_HEART_GAP } from '../../engine/relocate.js';
+import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
 import {
   armyPackState,
   pushPackChoice,
@@ -575,6 +580,22 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
           abilityId: FANATICAL_BLADEMASTER_ID,
           target: best.id,
         };
+      }
+    }
+    // DK6: Paragon of Slaughter and Witchbrew on the unit worth the most points, one in combat
+    // first (Shadow Leap waits for DK9).
+    const npcScore = (u: UnitState): number =>
+      (inCombat(scenario, state, u) ? 100000 : 0) + profileOf(scenario, u).points;
+    for (const unit of unitsOf(state, player)) {
+      for (const option of [
+        ...paragonOption(scenario, state, unit, d),
+        ...witchbrewOption(scenario, state, unit, d),
+      ]) {
+        if (option.t !== 'ability') continue;
+        const best = option.targets
+          .map((id) => state.units[id]!)
+          .sort((a, b) => npcScore(b) - npcScore(a))[0]!;
+        return { t: 'ability', unit: unit.id, abilityId: option.abilityId, target: best.id };
       }
     }
     // DK5d: Two Bodies, One Soul whenever it can, bringing back the one worth the most points.
@@ -1367,6 +1388,292 @@ function useTwoBodies(ctx: Ctx, unitId: string, targetId: string | undefined): v
   });
 }
 
+// ─── Warscroll abilities and enhancements (DK6) ─────────────────────────────────
+
+export const PARAGON_OF_SLAUGHTER_ID = '5a00-c86a-30ba-19c0';
+export const WITCHBREW_ID = '4966-071f-46db-2e0e';
+export const WICKED_WARDENS_ID = 'c80d-5335-62e3-479c';
+export const CRYSTAL_TOUCH_ID = '2b25-1514-4bd8-1438';
+export const SHADOW_LEAP_ID = '1e1a-84ff-c9f6-9f05';
+/** The units whose cauldron Wicked Wardens is measured from. */
+const WARDEN_SOURCES = [
+  'Hag Queen on Cauldron of Blood',
+  'Slaughter Queen on Cauldron of Blood',
+  'Shrine of Dark Tribute',
+];
+
+/** "Once Per Turn (Army)": recorded on the player, cleared at the start of each turn. */
+const armyUsedThisTurn = (state: GameState, player: PlayerId, id: string): boolean =>
+  (state.players[player].usedOncePerTurn ?? []).includes(id);
+
+function markUsed(ctx: Ctx, unit: UnitState, id: string, army: boolean): void {
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), id];
+  if (!army) return;
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), id];
+}
+
+/** Whether the enhancements `unit` carries include `id`. */
+const carries = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  abilitiesOf(scenario, unit).some((a) => a.id === id);
+
+/** Paragon of Slaughter's targets: visible friendly DAUGHTERS OF KHAINE INFANTRY wholly within 12". */
+export function paragonTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK, 'INFANTRY'],
+    filter: (_sc, _st, _src, t) => !t.isManifestation,
+  });
+}
+
+function paragonOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownHeroPhase(state, unit, decision)) return [];
+  if (!hasExalted(scenario, state, unit, PARAGON_OF_SLAUGHTER_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, PARAGON_OF_SLAUGHTER_ID)) return [];
+  const targets = paragonTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  const sure = inCombat(scenario, state, unit);
+  return [
+    {
+      t: 'ability',
+      abilityId: PARAGON_OF_SLAUGHTER_ID,
+      name: sure ? 'Paragon of Slaughter (+1 Rend)' : 'Paragon of Slaughter (3+: +1 Rend)',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useParagon(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = paragonOption(ctx.scenario, ctx.s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Paragon of Slaughter cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible friendly Daughters of Khaine Infantry unit wholly within 12".');
+  }
+  markUsed(ctx, unit, PARAGON_OF_SLAUGHTER_ID, true);
+  const target = ctx.s.units[targetId]!;
+  if (!inCombat(ctx.scenario, ctx.s, unit)) {
+    const die = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: unit.owner,
+      label: 'Paragon of Slaughter (3+)',
+      dice: [die],
+    });
+    if (die < 3) return;
+  }
+  addEffect(ctx.s, {
+    id: PARAGON_OF_SLAUGHTER_ID,
+    name: 'Paragon of Slaughter',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Paragon of Slaughter: +1 Rend for ${target.name}'s melee weapons this turn.`,
+  });
+}
+
+/** Witchbrew's targets: visible friendly non-UNIQUE DAUGHTERS OF KHAINE units wholly within 12". */
+export function witchbrewTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    excludeKeywords: ['UNIQUE'],
+    filter: (_sc, _st, _src, t) => !t.isManifestation,
+  });
+}
+
+function witchbrewOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownHeroPhase(state, unit, decision)) return [];
+  if (!carries(scenario, unit, WITCHBREW_ID) || usedThisTurn(unit, WITCHBREW_ID)) return [];
+  const targets = witchbrewTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: WITCHBREW_ID,
+      name: 'Witchbrew (3+: ignore negative save modifiers)',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useWitchbrew(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = witchbrewOption(ctx.scenario, ctx.s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Witchbrew cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible friendly non-Unique Daughters of Khaine unit wholly within 12".');
+  }
+  markUsed(ctx, unit, WITCHBREW_ID, false);
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Witchbrew (3+)', dice: [die] });
+  if (die < 3) return;
+  const target = ctx.s.units[targetId]!;
+  addEffect(ctx.s, {
+    id: WITCHBREW_ID,
+    name: 'Witchbrew',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Witchbrew: ${target.name} ignores negative modifiers to its save rolls until your next turn.`,
+  });
+}
+
+/** Wicked Wardens: wholly within 12" of a friendly cauldron (or Shrine of Dark Tribute). */
+export function wardensActive(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield') return false;
+  return unitsOf(state, unit.owner).some(
+    (src) =>
+      src.status === 'battlefield' &&
+      WARDEN_SOURCES.includes(profileOf(scenario, src).name) &&
+      unitWhollyWithin(scenario, src, unit, WARSCROLL_RANGE),
+  );
+}
+
+/** Crystal Touch's targets: enemy INFANTRY or CAVALRY units in combat with `unit`. */
+export function crystalTouchTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) =>
+      !e.isManifestation &&
+      (hasKeyword(scenario, e, 'INFANTRY') || hasKeyword(scenario, e, 'CAVALRY')),
+  );
+}
+
+function crystalTouchOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!hasAbility(scenario, unit, CRYSTAL_TOUCH_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, CRYSTAL_TOUCH_ID)) return [];
+  const targets = crystalTouchTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: CRYSTAL_TOUCH_ID,
+      name: 'Crystal Touch (roll up to Health: Strike-last)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useCrystalTouch(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || crystalTouchOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Crystal Touch cannot be used now.');
+  }
+  const targets = crystalTouchTargets(ctx.scenario, ctx.s, unit).map((u) => u.id);
+  if (!targetId || !targets.includes(targetId)) {
+    illegal('Pick an enemy Infantry or Cavalry unit in combat with this unit.');
+  }
+  markUsed(ctx, unit, CRYSTAL_TOUCH_ID, true);
+  const target = ctx.s.units[targetId]!;
+  const health = profileOf(ctx.scenario, target).health;
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Crystal Touch (${health} or less)`,
+    dice: [die],
+  });
+  if (die > health) return;
+  addEffect(ctx.s, {
+    id: CRYSTAL_TOUCH_ID,
+    name: 'Crystal Touch',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Crystal Touch: ${target.name} has Strike-last for the rest of the turn.`,
+  });
+}
+
+function shadowLeapOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'movement') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield' || state.stack.length > 0) {
+    return [];
+  }
+  if (!hasAbility(scenario, unit, SHADOW_LEAP_ID) || hasMovedThisPhase(unit)) return [];
+  if (armyUsedThisTurn(state, unit.owner, SHADOW_LEAP_ID)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: SHADOW_LEAP_ID,
+      name: 'Shadow Leap (set up again more than 9" away)',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useShadowLeap(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (!unit || shadowLeapOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Shadow Leap cannot be used now.');
+  }
+  // Skipping the set-up takes the use back (as Shadowcreep, I103).
+  const undo = JSON.parse(JSON.stringify(ctx.s.players[unit.owner])) as PlayerState;
+  markUsed(ctx, unit, SHADOW_LEAP_ID, true);
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SHADOW_LEAP_GAP,
+    relocate: { kind: 'shadowLeap', undo },
+  });
+}
+
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   packId: DOK_PACK_ID,
   factions: [DOK_FACTION],
@@ -1447,12 +1754,16 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...matriarchOption(scenario, state, unit, decision),
       ...blademasterOption(scenario, state, unit, decision),
       ...twoBodiesOption(scenario, state, unit, decision),
+      ...paragonOption(scenario, state, unit, decision),
+      ...witchbrewOption(scenario, state, unit, decision),
+      ...shadowLeapOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
     return unitsOf(state, player).flatMap((u) => [
       ...coilsOption(scenario, state, u),
       ...crownOption(scenario, state, u),
+      ...crystalTouchOption(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -1478,6 +1789,22 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === TWO_BODIES_ID) {
       useTwoBodies(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === PARAGON_OF_SLAUGHTER_ID) {
+      useParagon(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === WITCHBREW_ID) {
+      useWitchbrew(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === CRYSTAL_TOUCH_ID) {
+      useCrystalTouch(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === SHADOW_LEAP_ID) {
+      useShadowLeap(ctx, action.unit);
       return true;
     }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
@@ -1815,6 +2142,58 @@ registerAbility({
 registerAbility({
   id: TWO_BODIES_ID,
   name: 'Two Bodies, One Soul',
+  kind: 'activated',
+  bsdata: true,
+});
+
+// ─── Warscroll and enhancement effects (DK6) ────────────────────────────────────
+
+/** Paragon of Slaughter (High Gladiatrix, Exalted): +1 Rend for the target's melee weapons (I165). */
+registerAbility({
+  id: PARAGON_OF_SLAUGHTER_ID,
+  name: 'Paragon of Slaughter',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.weapon.kind === 'melee'
+      ? [{ stat: 'rend', value: 1, source: 'Paragon of Slaughter' }]
+      : [],
+});
+
+/** Witchbrew (artefact): on a 3+ the target ignores negative save modifiers (I165). */
+registerAbility({
+  id: WITCHBREW_ID,
+  name: 'Witchbrew',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ ignoreNegativeSaveModifiers: true }),
+});
+
+/** Wicked Wardens (Blood Hags): Anti-charge (+1 Rend) near a cauldron or the Shrine (I165). */
+registerAbility({
+  id: WICKED_WARDENS_ID,
+  name: 'Wicked Wardens',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon, scenario, state) =>
+    weapon.kind === 'melee' && wardensActive(scenario, state, unit)
+      ? { ...weapon, abilities: [...weapon.abilities, { t: 'anti', keyword: 'CHARGE', rend: 1 }] }
+      : weapon,
+});
+
+/** Crystal Touch (Blood Sisters): on a roll up to the target's Health, it has Strike-last (I165). */
+registerAbility({
+  id: CRYSTAL_TOUCH_ID,
+  name: 'Crystal Touch',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
+});
+
+/** Shadow Leap (Khainite Shadowstalkers): set up again more than 9" from all enemy units (I165). */
+registerAbility({
+  id: SHADOW_LEAP_ID,
+  name: 'Shadow Leap',
   kind: 'activated',
   bsdata: true,
 });

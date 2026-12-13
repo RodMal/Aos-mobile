@@ -401,6 +401,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.runAndCharge) into.runAndCharge = true;
   if (add.cannotRun) into.cannotRun = true;
   if (add.ignoreSaveModifiers) into.ignoreSaveModifiers = true;
+  if (add.ignoreNegativeSaveModifiers) into.ignoreNegativeSaveModifiers = true;
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;

@@ -6,6 +6,7 @@ import {
 } from '../../data/lists.js';
 import { canCharge } from '../../engine/eligibility.js';
 import {
+  abilityWeapon,
   castOrChantRerollOf,
   controlOf,
   critOnOf,
@@ -20,7 +21,7 @@ import {
 } from '../../engine/index.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { chargePlacement } from '../../ai/placement.js';
-import { mayShoot, usedWeapon } from '../../engine/combat.js';
+import { mayShoot, usedWeapon, weaponMods } from '../../engine/combat.js';
 import { isModelVisibleToModel, isUnitVisible } from '../../engine/terrain.js';
 import { WYLDWOOD_REVENANTS_ID } from '../../engine/abilities/sylvaneth.js';
 import { RngCursor } from '../../engine/rng.js';
@@ -53,6 +54,12 @@ import {
   CROWN_OF_SERPENTS_ID,
   IRON_HEART_ID,
   TWO_BODIES_ID,
+  PARAGON_OF_SLAUGHTER_ID,
+  WITCHBREW_ID,
+  WICKED_WARDENS_ID,
+  CRYSTAL_TOUCH_ID,
+  SHADOW_LEAP_ID,
+  wardensActive,
   nearReplacementPlacement,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
@@ -934,5 +941,186 @@ describe(`Two Bodies, One Soul (${TWO_BODIES_ID})`, () => {
   it('needs Blessings of Khaine used 3 or more times', () => {
     const { s, morathi } = fallen(2);
     expect(abilityOption(s, morathi, TWO_BODIES_ID)).toBeUndefined();
+  });
+});
+
+describe('Warscroll abilities and enhancements (DK6)', () => {
+  const melee = (s: GameState, u: UnitState) =>
+    profileOf(scenario, u).weapons.find((w) => w.kind === 'melee')!;
+  const rolled = (label: string, pass: (d: number) => boolean) => (r: { events: GameEvent[] }) =>
+    r.events.some((x) => x.t === 'roll' && x.label.startsWith(label) && pass(x.dice[0]!));
+
+  it(`Paragon of Slaughter (${PARAGON_OF_SLAUGHTER_ID}): +1 Rend for an Infantry unit's melee weapons on a 3+ out of combat`, () => {
+    const s = fresh();
+    const glad = named(s, 'High Gladiatrix');
+    const sisters = named(s, 'Blood Sisters');
+    const sq = named(s, 'The Shadow Queen');
+    placeUnit(scenario, s, glad.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    placeUnit(scenario, s, sq.id, 28, 22);
+    const option = abilityOption(s, glad, PARAGON_OF_SLAUGHTER_ID);
+    expect(option?.targets).toContain(sisters.id);
+    // Infantry only: not the Shadow Queen.
+    expect(option?.targets).not.toContain(sq.id);
+    const use = {
+      t: 'ability' as const,
+      unit: glad.id,
+      abilityId: PARAGON_OF_SLAUGHTER_ID,
+      target: sisters.id,
+    };
+    const kroxi = named(s, 'Kroxigor');
+    const rend = (t: GameState) => {
+      const b = named(t, 'Blood Sisters');
+      return attackModifiers(scenario, t, {
+        attacker: b,
+        target: named(t, kroxi.name),
+        weapon: melee(t, b),
+        mode: 'fight',
+      })
+        .filter((m) => m.stat === 'rend')
+        .reduce((a, m) => a + m.value, 0);
+    };
+    const before = rend(s);
+    const hit = applyUntil(
+      engine,
+      s,
+      use,
+      rolled('Paragon of Slaughter', (d) => d >= 3),
+    ).state;
+    expect(rend(hit)).toBe(before + 1);
+    // Once per turn for the army.
+    expect(abilityOption(hit, named(hit, glad.name), PARAGON_OF_SLAUGHTER_ID)).toBeUndefined();
+    const miss = applyUntil(
+      engine,
+      s,
+      use,
+      rolled('Paragon of Slaughter', (d) => d < 3),
+    ).state;
+    expect(rend(miss)).toBe(before);
+  });
+
+  it(`Witchbrew (${WITCHBREW_ID}): on a 3+ the target ignores negative save modifiers until your next turn`, () => {
+    const s = fresh();
+    const queen = named(s, 'Slaughter Queen');
+    const sisters = named(s, 'Blood Sisters');
+    const shadow = named(s, 'The Shadow Queen');
+    placeUnit(scenario, s, queen.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    placeUnit(scenario, s, shadow.id, 30, 22);
+    const option = abilityOption(s, queen, WITCHBREW_ID);
+    expect(option?.targets).toContain(sisters.id);
+    // Not a Unique unit.
+    expect(option?.targets).not.toContain(shadow.id);
+    expect(abilityOption(s, named(s, 'Hag Queen'), WITCHBREW_ID)).toBeUndefined();
+    const use = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: WITCHBREW_ID,
+      target: sisters.id,
+    };
+    const hit = applyUntil(
+      engine,
+      s,
+      use,
+      rolled('Witchbrew', (d) => d >= 3),
+    ).state;
+    const b = named(hit, 'Blood Sisters');
+    expect(unitGrants(scenario, hit, b).ignoreNegativeSaveModifiers).toBe(true);
+    const kroxi = named(hit, 'Kroxigor');
+    const hammer = { ...melee(hit, kroxi), rend: 2 };
+    const mods = weaponMods(scenario, hit, kroxi, b, hammer, 'fight');
+    expect(hammer.rend + mods.rend).toBe(0);
+    expect(mods.save).toBe(0);
+    const miss = applyUntil(
+      engine,
+      s,
+      use,
+      rolled('Witchbrew', (d) => d < 3),
+    ).state;
+    expect(
+      unitGrants(scenario, miss, named(miss, 'Blood Sisters')).ignoreNegativeSaveModifiers,
+    ).toBeUndefined();
+  });
+
+  it(`Wicked Wardens (${WICKED_WARDENS_ID}): Anti-charge (+1 Rend) wholly within 12" of the Shrine of Dark Tribute`, () => {
+    const s = fresh();
+    const hags = named(s, 'Blood Hags');
+    const shrine = named(s, 'Shrine of Dark Tribute');
+    const anti = (t: GameState) =>
+      profileOf(scenario, named(t, hags.name))
+        .weapons.filter((w) => w.kind === 'melee')
+        .map((w) =>
+          abilityWeapon(scenario, t, named(t, hags.name), w).abilities.some(
+            (a) => a.t === 'anti' && a.keyword === 'CHARGE' && a.rend === 1,
+          ),
+        );
+    const sx = shrine.models[0]!.x;
+    const sy = shrine.models[0]!.y;
+    placeUnit(scenario, s, hags.id, sx + 8, sy);
+    expect(wardensActive(scenario, s, named(s, hags.name))).toBe(true);
+    expect(anti(s).every(Boolean)).toBe(true);
+    placeUnit(scenario, s, hags.id, sx + 30, sy);
+    expect(wardensActive(scenario, s, named(s, hags.name))).toBe(false);
+    expect(anti(s).some(Boolean)).toBe(false);
+  });
+
+  it(`Crystal Touch (${CRYSTAL_TOUCH_ID}): an enemy Infantry unit has Strike-last on a roll up to its Health`, () => {
+    const s = fresh();
+    const sisters = named(s, 'Blood Sisters');
+    const guard = named(s, 'Saurus Guard');
+    keepOnly(s, [sisters.id, guard.id]);
+    placeUnit(scenario, s, sisters.id, 20, 22);
+    const edge = Math.max(...sisters.models.map((m) => m.x));
+    placeUnit(scenario, s, guard.id, edge + 2.5, 22);
+    const t = enterCombat(engine, s);
+    const d = engine.decision(t);
+    expect(d).toMatchObject({
+      kind: 'reaction',
+      options: expect.arrayContaining([
+        expect.objectContaining({ abilityId: CRYSTAL_TOUCH_ID, targets: [guard.id] }),
+      ]),
+    });
+    const health = profileOf(scenario, guard).health;
+    const use = {
+      t: 'ability' as const,
+      unit: sisters.id,
+      abilityId: CRYSTAL_TOUCH_ID,
+      target: guard.id,
+    };
+    const hit = applyUntil(
+      engine,
+      t,
+      use,
+      rolled('Crystal Touch', (x) => x <= health),
+    ).state;
+    expect(unitGrants(scenario, hit, named(hit, guard.name)).keywords).toContain('STRIKE-LAST');
+    const miss = applyUntil(
+      engine,
+      t,
+      use,
+      rolled('Crystal Touch', (x) => x > health),
+    ).state;
+    expect(unitGrants(scenario, miss, named(miss, guard.name)).keywords).not.toContain(
+      'STRIKE-LAST',
+    );
+  });
+
+  it(`Shadow Leap (${SHADOW_LEAP_ID}): set up again more than 9" from enemies in your movement phase, once per turn`, () => {
+    const s = fresh();
+    s.phase = 'movement';
+    const stalkers = named(s, 'Khainite Shadowstalkers');
+    expect(abilityOption(s, stalkers, SHADOW_LEAP_ID)).toBeDefined();
+    const t = engine.apply(s, { t: 'ability', unit: stalkers.id, abilityId: SHADOW_LEAP_ID }).state;
+    expect(engine.decision(t)).toMatchObject({
+      kind: 'place',
+      unit: stalkers.id,
+      reason: 'relocate',
+    });
+    expect(t.stack.at(-1)).toMatchObject({ minEnemyGap: 9, relocate: { kind: 'shadowLeap' } });
+    // Skipping the set-up takes the use back.
+    const back = engine.apply(t, { t: 'pass' }).state;
+    expect(abilityOption(back, named(back, stalkers.name), SHADOW_LEAP_ID)).toBeDefined();
+    // Not in the hero phase.
+    expect(abilityOption(fresh(), named(fresh(), stalkers.name), SHADOW_LEAP_ID)).toBeUndefined();
   });
 });

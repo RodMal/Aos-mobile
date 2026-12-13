@@ -14,21 +14,21 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK6 Daughters of Khaine warscrolls (second batch) and enhancements
+### DK6b Daughters of Khaine warscrolls (the rest) and Hand of Khaine
 
-- **Ready** (DK5c done 2026-12-13: The Iron Heart of Khaine and Two Bodies, One Soul, with effect hooks for visibility and Control and a replacement set up near other units)
+- **Ready** (DK6 done 2026-12-13: Paragon of Slaughter, Witchbrew, Wicked Wardens, Crystal Touch and Shadow Leap)
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
-- **Read**: the DK6 rows of `docs/ABILITIES.md`, `src/rules/factions/`, `src/engine/abilities/`
-- **Done when**: the DK6 rows are Implemented with one test per ability, keyed by BSData id; the NPC answers every new question with a legal default; readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games; the DK3 sim still passes.
+- **Read**: the remaining DK6 rows of `docs/ABILITIES.md` (Fire and Flight, Fight and Flight, Catechisms of Violence, Crimson Offerings, Hand of Khaine), `src/rules/factions/daughtersOfKhaine.ts`, `src/engine/abilities/`
+- **Done when**: every DK6 row is Implemented with one test per ability, keyed by BSData id; the NPC answers every new question with a legal default; readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games; the DK3 sim still passes.
 
 ### DK7 Daughters of Khaine spells and prayers
 
-- **After DK6**
+- **After DK6b**
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK7 rows of `docs/ABILITIES.md`, `src/engine/abilities/lores.ts`
-- **Done when**: every DK7 row (Lore of Shadows and Prayers of the Khainite Cult) is Implemented with one test each; as DK6 otherwise.
+- **Done when**: every DK7 row (Lore of Shadows and Prayers of the Khainite Cult) is Implemented with one test each; as DK6b otherwise.
 
 ### DK7b Manifestations of Khaine
 
@@ -36,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK7b rows of `docs/ABILITIES.md`, `src/engine/abilities/lores.ts`, `src/engine/abilities/manifestations.ts`
-- **Done when**: the three summon spells and the abilities of Bladewind, Bloodwrack Viper and Heart of Fury are Implemented with one test each; as DK6 otherwise.
+- **Done when**: the three summon spells and the abilities of Bladewind, Bloodwrack Viper and Heart of Fury are Implemented with one test each; as DK6b otherwise.
 
 ### DK8 The NPC plays Daughters of Khaine
 

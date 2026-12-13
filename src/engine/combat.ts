@@ -129,7 +129,10 @@ export function weaponMods(
   return sumModifiers(
     attackModifiers(scenario, state, { attacker, target, weapon, mode, ...extra }),
     weapon,
-    { ignoreSaveModifiers: targetGrants.ignoreSaveModifiers },
+    {
+      ignoreSaveModifiers: targetGrants.ignoreSaveModifiers,
+      ignoreNegativeSaveModifiers: targetGrants.ignoreNegativeSaveModifiers,
+    },
   );
 }
 

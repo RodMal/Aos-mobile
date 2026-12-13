@@ -133,7 +133,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **16 implemented, 0 partly, 23 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **21 implemented, 0 partly, 18 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
@@ -162,16 +162,16 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 | Crown of Serpents             | The Shadow Queen        | deb0-8004-bd3d-3e2f | Implemented | Start-of-combat window; 5 dice, +2 against a constricted target, pick effects (I162)                                        | DK5b |
 | Two Bodies, One Soul          | The Shadow Queen        | 69ea-11cf-7610-62bb | Implemented | Hero phase, once per battle after 3 Blessings: replacement within 3" of Morathi-Khaine or the Shadow Queen (I164)           | DK5c |
 | Fanatical Blademaster         | Slaughter Queen         | d5b5-053a-4b14-e10b | Implemented | `daughtersOfKhaine.test.ts` (3+: blessings for the target until your next turn; 2 after 3 uses of Blessings; Exalted); I160 |      |
-| Fire and Flight               | Khinerai Heartrenders   | a454-bea2-61a4-a2c0 | Missing     | Move 2D6" after shooting                                                                                                    | DK6  |
-| Fight and Flight              | Khinerai Lifetakers     | 73b1-d6ce-3015-d404 | Missing     | Move 12" out of combat in a combat phase                                                                                    | DK6  |
-| Catechisms of Violence        | Hag Queen               | 14e2-ceb9-c771-8206 | Missing     | Combat-phase aura for the rest of the turn                                                                                  | DK6  |
-| Paragon of Slaughter          | High Gladiatrix         | 5a00-c86a-30ba-19c0 | Missing     | +1 Rend to the target's melee weapons                                                                                       | DK6  |
-| Shadow Leap                   | Khainite Shadowstalkers | 1e1a-84ff-c9f6-9f05 | Missing     | Remove and set up more than 9" from enemies                                                                                 | DK6  |
-| Wicked Wardens                | Blood Hags              | c80d-5335-62e3-479c | Missing     | Aura from a Cauldron of Blood or Bloodwrack Shrine (none on the list)                                                       | DK6  |
-| Crimson Offerings             | Blood Hags              | 863b-54a7-0844-dbeb | Missing     | Reaction to Blessings of Khaine                                                                                             | DK6  |
-| Crystal Touch                 | Blood Sisters           | 2b25-1514-4bd8-1438 | Missing     | Roll against the target's Health                                                                                            | DK6  |
-| Hand of Khaine (heroic trait) | Hag Queen               | dba4-17a7-3f99-7253 | Missing     | 2D6 against a Hero's Health; two fights                                                                                     | DK6  |
-| Witchbrew (artefact)          | Slaughter Queen         | 4966-071f-46db-2e0e | Missing     | Ignore negative save modifiers on a 3+                                                                                      | DK6  |
+| Fire and Flight               | Khinerai Heartrenders   | a454-bea2-61a4-a2c0 | Missing     | Move 2D6" after shooting                                                                                                    | DK6b |
+| Fight and Flight              | Khinerai Lifetakers     | 73b1-d6ce-3015-d404 | Missing     | Move 12" out of combat in a combat phase                                                                                    | DK6b |
+| Catechisms of Violence        | Hag Queen               | 14e2-ceb9-c771-8206 | Missing     | Combat-phase aura for the rest of the turn                                                                                  | DK6b |
+| Paragon of Slaughter          | High Gladiatrix         | 5a00-c86a-30ba-19c0 | Implemented | Hero phase, once per turn for the army: +1 Rend this turn, on a 3+ unless in combat; Exalted (I165)                         | DK6  |
+| Shadow Leap                   | Khainite Shadowstalkers | 1e1a-84ff-c9f6-9f05 | Implemented | Your movement phase, once per turn for the army: set up again more than 9" from enemies (I165)                              | DK6  |
+| Wicked Wardens                | Blood Hags              | c80d-5335-62e3-479c | Implemented | Anti-charge (+1 Rend) wholly within 12" of a Cauldron of Blood or the Shrine of Dark Tribute (I165)                         | DK6  |
+| Crimson Offerings             | Blood Hags              | 863b-54a7-0844-dbeb | Missing     | Reaction to Blessings of Khaine                                                                                             | DK6b |
+| Crystal Touch                 | Blood Sisters           | 2b25-1514-4bd8-1438 | Implemented | Start-of-combat window, once per turn for the army: Strike-last on a roll up to Health (I165)                               | DK6  |
+| Hand of Khaine (heroic trait) | Hag Queen               | dba4-17a7-3f99-7253 | Missing     | 2D6 against a Hero's Health; two fights                                                                                     | DK6b |
+| Witchbrew (artefact)          | Slaughter Queen         | 4966-071f-46db-2e0e | Implemented | Hero phase, 3+: negative save modifiers and Rend ignored until your next turn (I165)                                        | DK6  |
 
 ### Spell and prayer lores
 

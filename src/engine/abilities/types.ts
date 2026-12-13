@@ -22,6 +22,8 @@ export interface UnitGrants {
   runAndCharge?: boolean;
   cannotRun?: boolean;
   ignoreSaveModifiers?: boolean;
+  /** Negative modifiers to the unit's save rolls (including Rend) are ignored (Witchbrew). */
+  ignoreNegativeSaveModifiers?: boolean;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
