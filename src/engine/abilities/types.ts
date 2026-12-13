@@ -93,6 +93,16 @@ export interface AbilityDefinition {
   target?: AbilityTargetSpec;
   /** How many targets may be picked ("up to 3"), when more than one. */
   maxTargets?: number;
+  /**
+   * Whether the targets picked together are a legal set (Black Horror of Ulgu: all within 3" of
+   * one point). Checked when more than one target is picked; each is already a legal target.
+   */
+  targetsTogether?: (
+    scenario: Scenario,
+    state: GameState,
+    caster: UnitState,
+    targets: readonly UnitState[],
+  ) => boolean;
   canUse?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
   resolve?: (args: AbilityResolveArgs) => void;
   /** Attack modifiers evaluated when an ActiveEffect with `effect.id === def.id` is in play. */

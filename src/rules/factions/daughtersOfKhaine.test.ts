@@ -10,6 +10,7 @@ import {
   castOrChantRerollOf,
   controlOf,
   critOnOf,
+  getAbility,
   healingPrevented,
   unitGrants,
 } from '../../engine/abilities/effects.js';
@@ -37,6 +38,7 @@ import {
 import type { GameEvent } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
 import { profileOf } from '../../engine/query.js';
+import { allocateDamage } from '../../engine/damage.js';
 import {
   ANOINTED_RITUALIST_ID,
   BLESSINGS_OF_KHAINE_ID,
@@ -64,6 +66,13 @@ import {
   CATECHISMS_ID,
   CRIMSON_OFFERINGS_ID,
   HAND_OF_KHAINE_ID,
+  STEED_OF_SHADOWS_ID,
+  MINDRAZOR_ID,
+  BLACK_HORROR_ID,
+  COVENANT_ID,
+  CATECHISM_OF_MURDER_ID,
+  DANCE_OF_DOOM_ID,
+  blackHorrorFits,
   wardensActive,
   nearReplacementPlacement,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
@@ -1298,5 +1307,153 @@ describe('Warscroll abilities and Hand of Khaine (DK6b)', () => {
     h.fought = true;
     EXT.afterActionChoices!(ctxOf(hit), 0);
     expect(h.fought).toBe(true);
+  });
+});
+
+describe('Lore of Shadows and Prayers of the Khainite Cult (DK7)', () => {
+  /** `id`'s option for `caster` (its legal targets), with the Seraphon wizards and priests away. */
+  function optionFor(s: GameState, caster: UnitState, id: string) {
+    const o = engine.unitOptions(s, caster.id).find((x) => x.t === 'ability' && x.abilityId === id);
+    return o?.t === 'ability' ? o : undefined;
+  }
+  /** Resolves `id` from `caster` on `targets`, as if the roll was `roll`. */
+  function resolve(
+    s: GameState,
+    caster: UnitState,
+    id: string,
+    targets: UnitState[],
+    roll: number,
+  ) {
+    getAbility(id)!.resolve!({
+      ctx: ctxOf(s),
+      unit: caster,
+      target: targets[0],
+      targets,
+      roll,
+    });
+  }
+  const melee = (s: GameState, u: UnitState) =>
+    abilityWeapon(
+      scenario,
+      s,
+      u,
+      profileOf(scenario, u).weapons.find((w) => w.kind === 'melee')!,
+    );
+
+  it(`Steed of Shadows (${STEED_OF_SHADOWS_ID}): the target can charge after running`, () => {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const sisters = named(s, 'Blood Sisters');
+    placeUnit(scenario, s, morathi.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    expect(optionFor(s, morathi, STEED_OF_SHADOWS_ID)?.targets).toContain(sisters.id);
+    expect(optionFor(s, morathi, STEED_OF_SHADOWS_ID)?.targets).not.toContain(
+      named(s, 'Kroxigor').id,
+    );
+    resolve(s, morathi, STEED_OF_SHADOWS_ID, [sisters], 7);
+    expect(unitGrants(scenario, s, sisters).runAndCharge).toBe(true);
+    expect(unitGrants(scenario, s, named(s, 'Blood Hags')).runAndCharge).toBeFalsy();
+  });
+
+  it(`Mindrazor (${MINDRAZOR_ID}): Charge (+1 Damage) on the target's melee weapons`, () => {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const sisters = named(s, 'Blood Sisters');
+    expect(melee(s, sisters).abilities).not.toContainEqual({ t: 'chargeDamage', value: 1 });
+    resolve(s, morathi, MINDRAZOR_ID, [sisters], 8);
+    expect(melee(s, sisters).abilities).toContainEqual({ t: 'chargeDamage', value: 1 });
+    expect(s.effects?.find((e) => e.id === MINDRAZOR_ID)?.expires).toBe('startOfNextTurn');
+  });
+
+  it(`Black Horror of Ulgu (${BLACK_HORROR_ID}): up to 3 enemy units near one point cannot run`, () => {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const krox = named(s, 'Kroxigor');
+    const seer = named(s, 'Skink Starseer');
+    placeUnit(scenario, s, morathi.id, 10, 22);
+    placeUnit(scenario, s, krox.id, 26, 22);
+    placeUnit(scenario, s, seer.id, 26, 30);
+    expect(optionFor(s, morathi, BLACK_HORROR_ID)?.maxTargets).toBe(3);
+    // Close enough together for one point within 3" of both, but too far apart otherwise.
+    expect(blackHorrorFits(scenario, morathi, [krox, seer])).toBe(true);
+    placeUnit(scenario, s, seer.id, 14, 38);
+    expect(blackHorrorFits(scenario, morathi, [krox, seer])).toBe(false);
+    expect(() =>
+      engine.apply(s, {
+        t: 'ability',
+        unit: morathi.id,
+        abilityId: BLACK_HORROR_ID,
+        targets: [krox.id, seer.id],
+      }),
+    ).toThrow(/cannot be picked together/);
+    resolve(s, morathi, BLACK_HORROR_ID, [krox], 6);
+    expect(unitGrants(scenario, s, krox).cannotRun).toBe(true);
+    expect(unitGrants(scenario, s, seer).cannotRun).toBeFalsy();
+  });
+
+  it(`Covenant of the Iron Heart (${COVENANT_ID}): +10 control; on 6+ the first damage point each phase is ignored`, () => {
+    const s = fresh();
+    const hag = named(s, 'Hag Queen');
+    const sisters = named(s, 'Blood Sisters');
+    const base = controlOf(scenario, s, sisters);
+    resolve(s, hag, COVENANT_ID, [sisters], 4);
+    expect(controlOf(scenario, s, sisters)).toBe(base + 10);
+    // Below 6: damage is not reduced.
+    allocateDamage(ctxOf(s), sisters, 1, 'test');
+    expect(sisters.damage).toBe(1);
+    const t = fresh();
+    const tSisters = named(t, 'Blood Sisters');
+    resolve(t, named(t, 'Hag Queen'), COVENANT_ID, [tSisters], 6);
+    allocateDamage(ctxOf(t), tSisters, 1, 'test');
+    expect(tSisters.damage).toBe(0);
+    allocateDamage(ctxOf(t), tSisters, 1, 'test');
+    expect(tSisters.damage).toBe(1);
+  });
+
+  it(`Catechism of Murder (${CATECHISM_OF_MURDER_ID}): Crit (Auto-wound) on melee weapons; on 7+ crits on 5+ in combat`, () => {
+    const s = fresh();
+    const hag = named(s, 'Hag Queen');
+    const sisters = named(s, 'Blood Sisters');
+    const krox = named(s, 'Kroxigor');
+    const sit = (u: UnitState) => ({
+      attacker: u,
+      target: krox,
+      weapon: melee(s, u),
+      mode: 'fight' as const,
+    });
+    resolve(s, hag, CATECHISM_OF_MURDER_ID, [sisters], 3);
+    expect(melee(s, sisters).abilities).toContainEqual({ t: 'critAutoWound' });
+    expect(critOnOf(scenario, s, sit(sisters) as never)).toBe(6);
+    const hags = named(s, 'Blood Hags');
+    resolve(s, hag, CATECHISM_OF_MURDER_ID, [hags], 7);
+    expect(critOnOf(scenario, s, sit(hags) as never)).toBe(5);
+  });
+
+  it(`Dance of Doom (${DANCE_OF_DOOM_ID}): +1 Attacks on melee weapons; on 10+ a second fight with Strike-last`, () => {
+    const s = fresh();
+    s.phase = 'combat';
+    const hag = named(s, 'Hag Queen');
+    const sisters = named(s, 'Blood Sisters');
+    const before = melee(s, sisters).attacks.plus;
+    expect(optionFor(s, hag, DANCE_OF_DOOM_ID)?.targets ?? []).not.toContain(
+      named(s, 'Morathi-Khaine').id,
+    );
+    resolve(s, hag, DANCE_OF_DOOM_ID, [sisters], 10);
+    expect(melee(s, sisters).attacks.plus).toBe(before + 1);
+    sisters.fought = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(sisters.fought).toBe(false);
+    expect(unitGrants(scenario, s, sisters).keywords).toContain('STRIKE-LAST');
+    sisters.fought = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(sisters.fought).toBe(true);
+    // Below 10: one fight only.
+    const t = fresh();
+    t.phase = 'combat';
+    const tHags = named(t, 'Blood Hags');
+    resolve(t, named(t, 'Hag Queen'), DANCE_OF_DOOM_ID, [tHags], 9);
+    tHags.fought = true;
+    EXT.afterActionChoices!(ctxOf(t), 0);
+    expect(tHags.fought).toBe(true);
   });
 });

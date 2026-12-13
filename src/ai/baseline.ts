@@ -92,7 +92,7 @@ import {
   DETONATION_RANGE,
   MECHANISMS_OF_TIME_ID,
 } from '../engine/abilities/manifestations.js';
-import { findSummonPlacement } from '../engine/abilities/magic.js';
+import { findSummonPlacement, fitTargets } from '../engine/abilities/magic.js';
 import { unitBounds } from '../engine/query.js';
 import { npcOubliettePicks, npcTimeFlow, TIME_FLOW_REROLL_ID } from '../engine/manifestations.js';
 import {
@@ -980,7 +980,14 @@ function chooseHeroAbilityAction(
         t: 'ability',
         unit: unit.id,
         abilityId: opt.abilityId,
-        targets: ranked.slice(0, opt.maxTargets ?? 1),
+        targets: fitTargets(
+          engine.scenario,
+          state,
+          unit,
+          opt.abilityId,
+          ranked,
+          opt.maxTargets ?? 1,
+        ),
       };
     }
     // 2. A damage spell with no `maxTargets` of its own (Celestial Deliverance picks its other

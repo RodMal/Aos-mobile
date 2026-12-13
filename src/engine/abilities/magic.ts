@@ -518,6 +518,39 @@ function markAbilityAttempted(
 
 type CastReactionsTaken = Extract<Frame, { t: 'castReact' }>['used'];
 
+/**
+ * Up to `max` of `ranked` (best first) that can be picked together for `abilityId`: each is
+ * added in turn while the set stays legal (`targetsTogether`).
+ */
+export function fitTargets(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+  abilityId: string,
+  ranked: readonly UnitId[],
+  max: number,
+): UnitId[] {
+  const together = getAbility(abilityId)?.targetsTogether;
+  if (!together) return ranked.slice(0, max);
+  const out: UnitId[] = [];
+  for (const id of ranked) {
+    if (out.length >= max) break;
+    const next = [...out, id];
+    if (
+      next.length === 1 ||
+      together(
+        scenario,
+        state,
+        caster,
+        next.map((u) => state.units[u]!),
+      )
+    ) {
+      out.push(id);
+    }
+  }
+  return out;
+}
+
 /** The target or targets an ability action names, checked against the legal ones. */
 function pickTargets(
   ctx: StepCtx,
@@ -540,6 +573,12 @@ function pickTargets(
       throw new IllegalActionError(`${name} is not a legal target for ${def.name}.`);
     }
     const targets = ids.map((id) => unitById(ctx.s, id));
+    if (
+      targets.length > 1 &&
+      def.targetsTogether?.(ctx.scenario, ctx.s, unitById(ctx.s, action.unit), targets) === false
+    ) {
+      throw new IllegalActionError(`${def.name}: these targets cannot be picked together.`);
+    }
     return { target: targets[0], targets };
   }
   if (def.target) {
