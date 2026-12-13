@@ -35,6 +35,16 @@ export interface UnitGrants {
   retreatAndCharge?: boolean;
   /** Added to the unit's casting and chanting rolls. */
   castingBonus?: number;
+  /**
+   * The ability (by name) that lets the unit re-roll 1 casting roll or 1 chanting roll each
+   * turn (In Dark Communion). The engine re-rolls a failed casting roll or a chanting roll of 1.
+   */
+  castOrChantReroll?: string;
+  /**
+   * The ability (by name) that lets the unit re-roll its charge rolls (Strident War Cry). The
+   * engine re-rolls a charge roll that fails, once per charge.
+   */
+  chargeReroll?: string;
 }
 
 export interface AbilityTargetSpec {
@@ -193,4 +203,16 @@ export interface AbilityDefinition {
    * The definition decides which side it helps (the attacker's or the target's army).
    */
   battleTraitModifiers?: (sit: AttackSituation, scenario: Scenario, state: GameState) => Modifier[];
+  /**
+   * A battle formation ability that hides `target`'s model `targetIdx` from `attacker`'s model
+   * `attackerIdx`. Asked only while `target`'s army has this ability in its battle formation.
+   */
+  formationHidesModel?: (
+    scenario: Scenario,
+    state: GameState,
+    attacker: UnitState,
+    attackerIdx: number,
+    target: UnitState,
+    targetIdx: number,
+  ) => boolean;
 }

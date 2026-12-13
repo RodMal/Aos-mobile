@@ -14,22 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK4b Daughters of Khaine: Strident War Cry, The Breath of Khaine, In Dark Communion
-
-- **Ready** (DK4 done 2026-12-13: the faction is a core `EngineExtension` in `src/rules/factions/daughtersOfKhaine.ts`)
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Read**: those three rows of `docs/ABILITIES.md`, DK4's code (`src/rules/factions/daughtersOfKhaine.ts`, `isAnointed`), `src/engine/reactions.ts`, `src/engine/terrain.ts` (`isModelVisibleToModel`; battleplans already block visibility with `blocksModelVisibility`), `src/engine/abilities/magic.ts` (casting and chanting rolls)
-- **How**: Strident War Cry is a reaction to declaring a charge for an anointed unit: if that charge succeeds, a second unit may charge at once, with charge re-rolls for the phase. The Breath of Khaine (Coven of Blood formation) is a visibility rule: units whose every model contests an objective you control are not visible to enemy models more than 9" away. In Dark Communion (Shrine of Dark Tribute) marks a WIZARD or PRIEST within 3"; it may re-roll 1 casting or chanting roll each turn.
-- **Done when**: these three rows are Implemented with one test per ability, keyed by BSData id; the NPC answers every new question with a legal default; readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games; the DK3 sim still passes.
-
 ### DK5 Daughters of Khaine warscrolls (first batch)
 
-- **After DK4b**
+- **Ready** (DK4b done 2026-12-13)
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK5 rows of `docs/ABILITIES.md`, `src/rules/factions/`, `src/engine/abilities/`
-- **Done when**: as DK4b, for the DK5 rows.
+- **Done when**: these rows are Implemented with one test per ability, keyed by BSData id; the NPC answers every new question with a legal default; readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games; the DK3 sim still passes.
 
 ### DK6 Daughters of Khaine warscrolls (second batch) and enhancements
 
@@ -37,7 +28,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK6 rows of `docs/ABILITIES.md`, `src/rules/factions/`, `src/engine/abilities/`
-- **Done when**: as DK4b, for the DK6 rows.
+- **Done when**: as DK5, for the DK6 rows.
 
 ### DK7 Daughters of Khaine spells and prayers
 
@@ -45,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK7 rows of `docs/ABILITIES.md`, `src/engine/abilities/lores.ts`
-- **Done when**: every DK7 row (Lore of Shadows and Prayers of the Khainite Cult) is Implemented with one test each; as DK4b otherwise.
+- **Done when**: every DK7 row (Lore of Shadows and Prayers of the Khainite Cult) is Implemented with one test each; as DK5 otherwise.
 
 ### DK7b Manifestations of Khaine
 
@@ -53,7 +44,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK7b rows of `docs/ABILITIES.md`, `src/engine/abilities/lores.ts`, `src/engine/abilities/manifestations.ts`
-- **Done when**: the three summon spells and the abilities of Bladewind, Bloodwrack Viper and Heart of Fury are Implemented with one test each; as DK4b otherwise.
+- **Done when**: the three summon spells and the abilities of Bladewind, Bloodwrack Viper and Heart of Fury are Implemented with one test each; as DK5 otherwise.
 
 ### DK8 The NPC plays Daughters of Khaine
 

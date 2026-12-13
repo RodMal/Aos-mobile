@@ -14,10 +14,16 @@
  *   every friendly DAUGHTERS OF KHAINE unit for the rest of the battle.
  * - Call to Murder (f446-3f19-4fb8-cc45, Shrine of Dark Tribute), Your Hero Phase: one active
  *   blessing ends and one that is not active becomes active.
+ * - Strident War Cry (c19d-2494-b627-4745, DK4b): once an anointed unit's charge is made, a
+ *   nearby non-Hero unit may charge at once, re-rolling a failed charge roll.
+ * - The Breath of Khaine (0dbf-063e-65b5-3879, Coven of Blood formation): a unit holding an
+ *   objective you control is not visible to enemy models more than 9" away.
+ * - In Dark Communion (2d88-1c36-2e54-f934, Shrine of Dark Tribute): a Wizard or Priest within
+ *   3" re-rolls 1 failed casting roll or chanting roll of 1 each turn.
  *
  * The faction is a core `EngineExtension` (pack id `daughters-of-khaine`): its state lives in
  * `PlayerState.ext` and its questions use `pushPackChoice`, so the UI shows them with the
- * generic prompt. Readings are I151 to I154 in docs/RULES-DECISIONS.md.
+ * generic prompt. Readings are I151 to I157 in docs/RULES-DECISIONS.md.
  */
 import { registerAbility } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -26,10 +32,24 @@ import {
   armyPackState,
   pushPackChoice,
   registerExtension,
+  registerNpcHook,
   type EngineExtension,
+  type NpcHook,
   type PackState,
 } from '../../engine/extensions.js';
-import { hasKeyword, opponent, profileOf, unitsOf } from '../../engine/query.js';
+import { footprintGap } from '../../geom/geometry.js';
+import {
+  DIST_EPS,
+  hasKeyword,
+  modelFootprint,
+  opponent,
+  inCombat,
+  profileOf,
+  unitsOf,
+  unitsWithin,
+  unitWhollyWithin,
+} from '../../engine/query.js';
+import { rollAndPushCharge } from '../../engine/commands.js';
 import { PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
 import type {
   Decision,
@@ -49,6 +69,12 @@ export const ANOINTED_RITUALIST_ID = '948c-50c9-18a0-6cff';
 export const BLOODY_SUCCESSION_ID = 'da12-e0a7-269e-adb3';
 export const BLESSINGS_OF_KHAINE_ID = 'd9a6-6eaf-8458-401b';
 export const CALL_TO_MURDER_ID = 'f446-3f19-4fb8-cc45';
+export const BREATH_OF_KHAINE_ID = '0dbf-063e-65b5-3879';
+export const IN_DARK_COMMUNION_ID = '2d88-1c36-2e54-f934';
+export const STRIDENT_WAR_CRY_ID = 'c19d-2494-b627-4745';
+const WAR_CRY_RANGE = 12;
+const COMMUNION_RANGE = 3;
+export const BREATH_RANGE = 9;
 
 const DOK = 'DAUGHTERS OF KHAINE';
 
@@ -102,6 +128,17 @@ interface DokState extends PackState {
   nearPlace: string[];
   /** Bloody Succession is waiting to be asked. */
   succession: boolean;
+  /** In Dark Communion: each Shrine of Dark Tribute's unit id and the unit it holds in communion. */
+  communion: { shrine: string; target: string }[];
+  /** Strident War Cry has been used this turn (Once Per Turn (Army)). */
+  warCryUsed: boolean;
+  /**
+   * An anointed unit declared a charge: the units that could be picked then. Asked once that
+   * charge has been resolved, if the anointed unit charged.
+   */
+  warCryPending: { anointed: string; candidates: string[] } | null;
+  /** The Strident War Cry target and the phase (`phaseKey`) its charge rolls are re-rolled in. */
+  warCry: { target: string; phase: string } | null;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -356,6 +393,203 @@ function callToMurderOption(
   ];
 }
 
+// ─── In Dark Communion (Shrine of Dark Tribute) ─────────────────────────────────
+
+/** Friendly DAUGHTERS OF KHAINE WIZARDs and PRIESTs within 3" of `shrine`. */
+export function communionTargets(
+  scenario: Scenario,
+  state: GameState,
+  shrine: UnitState,
+): UnitState[] {
+  return unitsOf(state, shrine.owner).filter(
+    (u) =>
+      u.id !== shrine.id &&
+      !u.isManifestation &&
+      hasKeyword(scenario, u, DOK) &&
+      (hasKeyword(scenario, u, 'WIZARD') || hasKeyword(scenario, u, 'PRIEST')) &&
+      unitsWithin(scenario, shrine, u, COMMUNION_RANGE),
+  );
+}
+
+/** The army's Shrine of Dark Tribute when it may use In Dark Communion now. */
+function communionOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'hero') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!profileOf(scenario, unit).abilities.some((a) => a.id === IN_DARK_COMMUNION_ID)) return [];
+  if ((unit.abilitiesUsed ?? []).includes(IN_DARK_COMMUNION_ID)) return [];
+  if (!dok(state, unit.owner)) return [];
+  const targets = communionTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: IN_DARK_COMMUNION_ID,
+      name: 'In Dark Communion',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useCommunion(ctx: Ctx, shrineId: string, targetId: string | undefined): void {
+  const shrine = ctx.s.units[shrineId];
+  if (!shrine) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = communionOption(ctx.scenario, ctx.s, shrine, decision)[0];
+  if (option?.t !== 'ability') illegal('In Dark Communion cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a friendly Daughters of Khaine Wizard or Priest within 3" of the shrine.');
+  }
+  shrine.abilitiesUsed = [...(shrine.abilitiesUsed ?? []), IN_DARK_COMMUNION_ID];
+  const st = dok(ctx.s, shrine.owner)!;
+  st.communion = [
+    ...st.communion.filter((c) => c.shrine !== shrine.id),
+    { shrine: shrine.id, target: targetId },
+  ];
+  ctx.events.push({
+    t: 'note',
+    text: `In Dark Communion: ${ctx.s.units[targetId]!.name} is in dark communion with ${shrine.name}.`,
+  });
+}
+
+/** Whether `unit` is in dark communion with a Shrine of Dark Tribute still on the battlefield. */
+export function inDarkCommunion(state: GameState, unit: UnitState): boolean {
+  return (dok(state, unit.owner)?.communion ?? []).some(
+    (c) => c.target === unit.id && state.units[c.shrine]?.status === 'battlefield',
+  );
+}
+
+/** The NPC's pick: a Wizard before a Priest, then the most points. */
+function npcCommunionPick(scenario: Scenario, targets: readonly UnitState[]): UnitState {
+  const score = (u: UnitState): number =>
+    (hasKeyword(scenario, u, 'WIZARD') ? 10000 : 0) + profileOf(scenario, u).points;
+  let best = targets[0]!;
+  for (const u of targets) if (score(u) > score(best)) best = u;
+  return best;
+}
+
+/**
+ * The NPC uses In Dark Communion at the start of its hero phase when the shrine's current
+ * target is gone or no longer the best pick.
+ */
+export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
+  packId: DOK_PACK_ID,
+  factions: [DOK_FACTION],
+  chooseAction(engine, state, player) {
+    const d = engine.decision(state);
+    if (d?.kind !== 'main' || d.phase !== 'hero' || state.active !== player) return null;
+    const st = dok(state, player);
+    if (!st) return null;
+    const { scenario } = engine;
+    for (const shrine of unitsOf(state, player)) {
+      const option = communionOption(scenario, state, shrine, d)[0];
+      if (option?.t !== 'ability') continue;
+      const pick = npcCommunionPick(
+        scenario,
+        option.targets.map((id) => state.units[id]!),
+      );
+      const held = st.communion.find((c) => c.shrine === shrine.id)?.target;
+      if (held === pick.id) continue;
+      return { t: 'ability', unit: shrine.id, abilityId: IN_DARK_COMMUNION_ID, target: pick.id };
+    }
+    return null;
+  },
+};
+
+// ─── Strident War Cry ───────────────────────────────────────────────────────────
+
+/** A key for the current phase of the current turn. */
+const phaseKey = (s: GameState): string => `${s.round}:${s.turnIndex}:${s.phase}`;
+
+const chargePlaceOnStack = (s: GameState, unitId: string): boolean =>
+  s.stack.some((f) => f.t === 'place' && f.unit === unitId && f.reason === 'charge');
+
+/**
+ * Friendly non-Hero DAUGHTERS OF KHAINE units not in combat, wholly within 12" of `anointed`,
+ * that have not charged this turn.
+ */
+export function warCryCandidates(
+  scenario: Scenario,
+  state: GameState,
+  anointed: UnitState,
+): UnitState[] {
+  return unitsOf(state, anointed.owner).filter((u) => {
+    if (u.id === anointed.id || u.isManifestation) return false;
+    if (profileOf(scenario, u).isFactionTerrain) return false;
+    if (!hasKeyword(scenario, u, DOK) || hasKeyword(scenario, u, 'HERO')) return false;
+    if (u.charged || u.chargeDeclared) return false;
+    if (inCombat(scenario, state, u)) return false;
+    return unitWhollyWithin(scenario, anointed, u, WAR_CRY_RANGE);
+  });
+}
+
+/** An anointed unit has just declared a charge: note who could be picked (the reaction's timing). */
+function noteWarCryCharge(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  if (!st || st.warCryUsed || st.warCryPending) return;
+  for (const id of st.anointed) {
+    const u = ctx.s.units[id];
+    if (!u || u.status !== 'battlefield' || !u.chargeDeclared || u.charged) continue;
+    if (!chargePlaceOnStack(ctx.s, id)) continue;
+    const candidates = warCryCandidates(ctx.scenario, ctx.s, u).map((c) => c.id);
+    if (candidates.length === 0) return;
+    st.warCryPending = { anointed: id, candidates };
+    return;
+  }
+}
+
+/** Once the anointed unit's charge has been resolved: asks for the target if it charged. */
+function askWarCry(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  const pending = st?.warCryPending;
+  if (!st || !pending) return;
+  if (chargePlaceOnStack(ctx.s, pending.anointed)) return;
+  st.warCryPending = null;
+  const anointed = ctx.s.units[pending.anointed];
+  if (!anointed?.charged) return;
+  const options = pending.candidates
+    .map((id) => ctx.s.units[id])
+    .filter(
+      (u): u is UnitState =>
+        u !== undefined && u.status === 'battlefield' && !u.charged && !u.chargeDeclared,
+    );
+  if (options.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player,
+    key: 'warCry',
+    title: 'Strident War Cry',
+    prompt: `${anointed.name} charged: pick a unit to charge now. A failed charge roll is re-rolled.`,
+    options: options.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [npcAnointPick(ctx.scenario, options).id],
+  });
+}
+
+function startWarCryCharge(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const st = dok(ctx.s, player)!;
+  const target = ctx.s.units[targetId];
+  if (!target || target.status !== 'battlefield') illegal('That unit cannot charge now.');
+  st.warCryUsed = true;
+  st.warCry = { target: target.id, phase: phaseKey(ctx.s) };
+  ctx.events.push({ t: 'note', text: `Strident War Cry: ${target.name} charges.` });
+  target.chargeDeclared = true;
+  rollAndPushCharge(ctx, target);
+}
+
+/** Whether `unit` re-rolls its charge rolls this phase (Strident War Cry). */
+function warCryReroll(state: GameState, unit: UnitState): boolean {
+  const w = dok(state, unit.owner)?.warCry;
+  return w !== null && w !== undefined && w.target === unit.id && w.phase === phaseKey(state);
+}
+
 // ─── The extension ──────────────────────────────────────────────────────────────
 
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
@@ -373,6 +607,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       enemyContest: [],
       nearPlace: [],
       succession: false,
+      communion: [],
+      warCryUsed: false,
+      warCryPending: null,
+      warCry: null,
     };
   },
   startOfRound(ctx, player) {
@@ -384,6 +622,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     st.rites = 0;
     st.rited = [];
     st.anointedHit = [];
+    st.warCryUsed = false;
+    st.warCryPending = null;
   },
   startOfPhase(ctx, player) {
     snapshot(ctx, player, true);
@@ -397,6 +637,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   afterAction(ctx, player) {
     countRites(ctx, player);
     snapshot(ctx, player, false);
+    noteWarCryCharge(ctx, player);
+  },
+  afterActionChoices(ctx, player) {
+    askWarCry(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askBlessing(ctx, player);
@@ -407,9 +651,16 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
   },
   unitOptions(scenario, state, unit, decision) {
-    return callToMurderOption(scenario, state, unit, decision);
+    return [
+      ...communionOption(scenario, state, unit, decision),
+      ...callToMurderOption(scenario, state, unit, decision),
+    ];
   },
   useAbility(ctx, action) {
+    if (action.abilityId === IN_DARK_COMMUNION_ID) {
+      useCommunion(ctx, action.unit, action.target);
+      return true;
+    }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
     const unit = ctx.s.units[action.unit];
     if (!unit) illegal('No such unit.');
@@ -473,18 +724,23 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       case 'murderStart':
         if (id) activate(ctx, player, id, 'Call to Murder');
         return;
+      case 'warCry':
+        if (id) startWarCryCharge(ctx, player, id);
+        return;
     }
   },
 };
 
 registerExtension(DAUGHTERS_OF_KHAINE_EXTENSION);
+registerNpcHook(DAUGHTERS_OF_KHAINE_NPC);
 
 // ─── Blessing effects ───────────────────────────────────────────────────────────
 
 /**
  * Blessings of Khaine's effects, for friendly DAUGHTERS OF KHAINE units of an army with the
  * battle trait: grants (Haste, Zeal, Cruelty, Clarity) and attack modifiers (Ruthlessness,
- * Hatred, Shadow).
+ * Hatred, Shadow). Every Daughters of Khaine army has the trait, so its grants also carry the
+ * In Dark Communion and Strident War Cry re-rolls.
  */
 registerAbility({
   id: BLESSINGS_OF_KHAINE_ID,
@@ -492,10 +748,15 @@ registerAbility({
   kind: 'activated',
   bsdata: true,
   battleTraitGrants: (unit, scenario, state) => {
+    const communion = {
+      ...(inDarkCommunion(state, unit) ? { castOrChantReroll: 'In Dark Communion' } : {}),
+      ...(warCryReroll(state, unit) ? { chargeReroll: 'Strident War Cry' } : {}),
+    };
     if (activeBlessings(state, unit.owner).length === 0 || !hasKeyword(scenario, unit, DOK)) {
-      return {};
+      return communion;
     }
     return {
+      ...communion,
       ...(isBlessed(state, unit, 'haste') ? { moveBonus: 3 } : {}),
       ...(isBlessed(state, unit, 'zeal') && unit.charged ? { ward: 5 } : {}),
       ...(isBlessed(state, unit, 'cruelty')
@@ -524,5 +785,40 @@ registerAbility({
       out.push({ stat: 'hit', value: -1, source: 'Blessing of Shadow' });
     }
     return out;
+  },
+});
+
+// ─── The Breath of Khaine (Coven of Blood) ──────────────────────────────────────
+
+/** True when every living model of `unit` contests an objective its army controls. */
+export function breathesKhaine(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield' || !hasKeyword(scenario, unit, DOK)) return false;
+  let any = false;
+  for (let i = 0; i < unit.models.length; i++) {
+    if (!unit.models[i]!.alive) continue;
+    const o = contestedObjective(scenario, unit, i, state);
+    if (!o || controllerOf(state, o.id) !== unit.owner) return false;
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * The Breath of Khaine (I155): while each model of a friendly DAUGHTERS OF KHAINE unit contests
+ * an objective its army controls, its models are not visible to enemy models more than 9" away
+ * (measured model to model).
+ */
+registerAbility({
+  id: BREATH_OF_KHAINE_ID,
+  name: 'The Breath of Khaine',
+  kind: 'passive',
+  bsdata: true,
+  formationHidesModel: (scenario, state, attacker, attackerIdx, target, targetIdx) => {
+    if (!breathesKhaine(scenario, state, target)) return false;
+    const gap = footprintGap(
+      modelFootprint(scenario, attacker, attackerIdx),
+      modelFootprint(scenario, target, targetIdx),
+    );
+    return gap > BREATH_RANGE + DIST_EPS;
   },
 });

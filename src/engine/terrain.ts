@@ -17,7 +17,7 @@ import {
   type ReadonlyPoint,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { addEffect, hasEffectiveKeyword } from './abilities/effects.js';
+import { addEffect, formationHidesModel, hasEffectiveKeyword } from './abilities/effects.js';
 import { illegal, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -338,6 +338,13 @@ export function isModelVisibleToModel(
     ) {
       return false;
     }
+  }
+
+  if (
+    target.owner !== attacker.owner &&
+    formationHidesModel(scenario, state, attacker, attackerModelIdx, target, targetModelIdx)
+  ) {
+    return false;
   }
 
   if (

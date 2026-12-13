@@ -479,6 +479,7 @@ export function createEngine(scenario: Scenario): Engine {
       settle(ctx);
     } while ((s.pendingMortal?.length ?? 0) > 0);
     runPackHooks(ctx, 'afterAction');
+    if (decision(scenario, s)) runPackHooks(ctx, 'afterActionChoices');
     s.rng = ctx.rng.state;
     return { state: s, events: ctx.events };
   }

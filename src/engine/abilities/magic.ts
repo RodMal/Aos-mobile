@@ -62,7 +62,9 @@ import {
   getAbility,
   legalTargetsForSpec,
   spendEffect,
+  CAST_OR_CHANT_REROLL_MARK,
   castingBonusOf,
+  castOrChantRerollOf,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -247,7 +249,18 @@ function searchSummonPlacement(
   // Only bases near enough to the caster can touch a candidate position; drop the rest once
   // instead of testing them against every candidate.
   const maxRadius = radii[radii.length - 1] ?? 0;
-  const candidateReach = maxRadius + footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.05;
+  // A manifestation with several parts (Soulsnare Shackles) is set up as a cluster: each part
+  // within 3" of another, here side by side, touching distance apart.
+  const parts = profile.models.length;
+  const pitch = 2 * footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.2;
+  const offsets = Array.from({ length: parts }, (_, k) => ({
+    dx: k === 2 ? pitch / 2 : k * pitch,
+    dy: k === 2 ? pitch * 0.866 : 0,
+  }));
+  // The parts beyond the first sit up to `spread` from the candidate position.
+  const spread = Math.max(0, ...offsets.map((o) => Math.hypot(o.dx, o.dy)));
+  const candidateReach =
+    maxRadius + spread + footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.05;
   const nearbyFps = otherFps.filter(
     (o) =>
       Math.hypot(o.cx - c.x, o.cy - c.y) - footprintOuterRadius(o) <= candidateReach + DIST_EPS,
@@ -306,14 +319,6 @@ function searchSummonPlacement(
     }
     return !nearbyFps.some((ofp) => !footprintGapAtLeast(fp, ofp, 0.05));
   };
-  // A manifestation with several parts (Soulsnare Shackles) is set up as a cluster: each part
-  // within 3" of another, here side by side, touching distance apart.
-  const parts = profile.models.length;
-  const pitch = 2 * footprintOuterRadius(baseFootprint(base, 0, 0, 0)) + 0.2;
-  const offsets = Array.from({ length: parts }, (_, k) => ({
-    dx: k === 2 ? pitch / 2 : k * pitch,
-    dy: k === 2 ? pitch * 0.866 : 0,
-  }));
   for (const { x, y } of positions) {
     for (const rot of [0, 90]) {
       const fps = offsets.map((o) => baseFootprint(base, x + o.dx, y + o.dy, rot));
@@ -684,8 +689,7 @@ export function declareAbility(
       );
     }
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    const dice = castingDice(ctx, unit);
-    const miscast = dice[0] === 1 && dice[1] === 1;
+    let dice = castingDice(ctx, unit);
     // Coatl Familiar: add D6 to the casting roll.
     let coatl = 0;
     for (const r of (taken ?? []).filter((x) => x.ability === COATL_REACTION)) {
@@ -698,18 +702,28 @@ export function declareAbility(
       });
     }
     const conduits = (taken ?? []).filter((x) => x.ability === CONDUIT_REACTION).map((x) => x.unit);
-    const total = Math.max(
-      2,
-      dice[0] +
-        dice[1] +
-        coatl +
-        penalty +
-        channelledWrathBonus(ctx.s, unit) +
-        reapingBonus(ctx.scenario, ctx.s, unit) +
-        castingBonusOf(ctx.scenario, ctx.s, unit) +
-        tepokBonus(ctx.scenario, ctx.s, unit) +
-        supremeCastBonus(ctx.scenario, unit),
-    );
+    const bonus =
+      coatl +
+      penalty +
+      channelledWrathBonus(ctx.s, unit) +
+      reapingBonus(ctx.scenario, ctx.s, unit) +
+      castingBonusOf(ctx.scenario, ctx.s, unit) +
+      tepokBonus(ctx.scenario, ctx.s, unit) +
+      supremeCastBonus(ctx.scenario, unit);
+    const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);
+    const isMiscast = (d: [number, number]): boolean => d[0] === 1 && d[1] === 1;
+    // In Dark Communion (I156): a casting roll that would fail or miscast is re-rolled, once a turn.
+    const reroll = castOrChantRerollOf(ctx.scenario, ctx.s, unit);
+    if (reroll && (isMiscast(dice) || totalOf(dice) < cv)) {
+      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CAST_OR_CHANT_REROLL_MARK];
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${reroll}).`,
+      });
+      dice = roll2D6(ctx);
+    }
+    const miscast = isMiscast(dice);
+    const total = totalOf(dice);
     const success = !miscast && total >= cv;
     ctx.events.push({
       t: 'cast',
@@ -758,7 +772,22 @@ export function declareAbility(
 
   if (def.kind === 'prayer') {
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    const die = chantingDie(ctx, unit);
+    let die = chantingDie(ctx, unit);
+    // In Dark Communion (I156): a chanting roll of 1 is re-rolled, once a turn. A re-rolled
+    // roll cannot be re-rolled again, so Wyldwood Revenants is not offered after it.
+    const reroll = die === 1 ? castOrChantRerollOf(ctx.scenario, ctx.s, unit) : null;
+    if (reroll) {
+      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CAST_OR_CHANT_REROLL_MARK];
+      die = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: `${reroll} (re-roll)`,
+        dice: [die],
+      });
+      resolveChant(ctx, unit, def, opt.targets, target, action, penalty, die);
+      return;
+    }
     // Wyldwood Revenants: an unmodified roll of 1 may be re-rolled, before it costs points.
     if (die === 1) {
       const offers = chantRerollOptions(ctx.scenario, ctx.s, unit);
