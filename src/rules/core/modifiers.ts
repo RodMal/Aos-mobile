@@ -104,7 +104,7 @@ export function attackModifiers(
 export function sumModifiers(
   mods: readonly Modifier[],
   weapon: Weapon,
-  options?: { ignoreSaveModifiers?: boolean },
+  options?: { ignoreSaveModifiers?: boolean; ignoreNegativeSaveModifiers?: boolean },
 ): AttackMods {
   const companion = weapon.abilities.some((x) => x.t === 'companion');
   const total = { hit: 0, wound: 0, save: 0, rend: 0, damage: 0 };
@@ -112,13 +112,36 @@ export function sumModifiers(
     if (companion && m.stat !== 'save' && m.value > 0 && !m.appliesToCompanion) continue;
     total[m.stat] += m.value;
   }
+  if (options?.ignoreSaveModifiers) {
+    // Ignoring save modifiers (Song Of The Lost on 8+, owner's ruling 2026-11-11) also ignores
+    // the weapon's own Rend: cancel it here, since `rend` is added to the weapon's Rend.
+    return { ...capped(total), save: 0, rend: -weapon.rend };
+  }
+  if (options?.ignoreNegativeSaveModifiers) {
+    // Witchbrew (I165): negative save modifiers and positive Rend (a negative modifier to the
+    // save roll) are ignored; a positive save modifier and a negative Rend still apply.
+    const out = capped(total);
+    return {
+      ...out,
+      save: Math.max(0, out.save),
+      rend: Math.min(0, weapon.rend + total.rend) - weapon.rend,
+    };
+  }
+  return capped(total);
+}
+
+function capped(total: {
+  hit: number;
+  wound: number;
+  save: number;
+  rend: number;
+  damage: number;
+}): AttackMods {
   return {
     hit: Math.max(-1, Math.min(1, total.hit)),
     wound: Math.max(-1, Math.min(1, total.wound)),
-    save: options?.ignoreSaveModifiers ? 0 : Math.min(1, total.save),
-    // Ignoring save modifiers (Song Of The Lost on 8+, owner's ruling 2026-11-11) also ignores
-    // the weapon's own Rend: cancel it here, since `rend` is added to the weapon's Rend.
-    rend: options?.ignoreSaveModifiers ? -weapon.rend : total.rend,
+    save: Math.min(1, total.save),
+    rend: total.rend,
     damage: total.damage,
   };
 }

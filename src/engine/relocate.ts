@@ -378,6 +378,8 @@ export function relocateViolations(
 
 /** The Iron Heart of Khaine: more than 9" from all enemy units. */
 export const IRON_HEART_GAP = 9;
+/** Shadow Leap: more than 9" from all enemy units. */
+export const SHADOW_LEAP_GAP = 9;
 
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {
@@ -393,6 +395,8 @@ export function relocateGap(kind: Relocation['kind']): number {
       return TUNNEL_GAP;
     case 'ironHeart':
       return IRON_HEART_GAP;
+    case 'shadowLeap':
+      return SHADOW_LEAP_GAP;
     default:
       return 0;
   }

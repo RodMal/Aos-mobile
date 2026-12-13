@@ -546,7 +546,9 @@ export interface Relocation {
     | 'chameleon'
     | 'tunnel'
     /** The Iron Heart of Khaine: set up again more than 9" from all enemy units. */
-    | 'ironHeart';
+    | 'ironHeart'
+    /** Shadow Leap: set up again more than 9" from all enemy units. */
+    | 'shadowLeap';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

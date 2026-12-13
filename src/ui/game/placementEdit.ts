@@ -263,6 +263,8 @@ export function setUpLimits(
       gap = 0;
       break;
     case 'chameleon':
+    case 'ironHeart':
+    case 'shadowLeap':
       limits.push('Anywhere on the battlefield');
       break;
     case 'tunnel':
