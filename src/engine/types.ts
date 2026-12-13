@@ -308,6 +308,15 @@ export type Frame =
       relocate?: Relocation;
       /** For a battleplan-triggered move (e.g. Seize the Embers Search the Ruin underdog 6" move). */
       battleplanMove?: string;
+      /** A move that may start in combat and leave it, but cannot end in combat (Fight and Flight). */
+      leaveCombat?: true;
+      /** A move that can never come within combat range, even for a flying unit (Fire and Flight). */
+      neverInCombat?: true;
+      /**
+       * After the move, a D3 is rolled for each enemy unit it passed across, and on a 2+ that
+       * much mortal damage is inflicted on it; the value names the ability (Fight and Flight).
+       */
+      crossDamage?: string;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {

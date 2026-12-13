@@ -70,6 +70,8 @@ export interface PlaceRules {
   chargeOnly?: readonly UnitId[];
   /** Search the Ruin underdog 6" move: may start in combat and leave it, but cannot end in combat. */
   allowLeaveCombat?: boolean;
+  /** Fire and Flight: the move never comes within combat range, even for a flying unit. */
+  neverInCombat?: boolean;
 }
 
 /**
@@ -322,7 +324,7 @@ export function checkMovePlacement(
       rules.allowance + COMBAT_RANGE,
       rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : [],
     );
-    const fly = hasEffectiveKeyword(scenario, state, unit, 'FLY');
+    const fly = !rules.neverInCombat && hasEffectiveKeyword(scenario, state, unit, 'FLY');
     const inRange = (fp: Footprint): boolean =>
       enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS));
     const endsInRange: number[] = [];

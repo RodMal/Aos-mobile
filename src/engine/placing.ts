@@ -48,6 +48,11 @@ export function place(ctx: Ctx, placement: Placement): void {
   const swept = sweep
     ? passedAcross(ctx.scenario, s, unit, placement, sweep === 'scything' ? SCYTHING_REACH : 0)
     : [];
+  // Fight and Flight: the enemy units the move passes across, found before it moves.
+  const crossed =
+    frame.crossDamage && unit.status === 'battlefield'
+      ? passedAcross(ctx.scenario, s, unit, placement)
+      : [];
   for (const m of placement.models) {
     const model = unit.models[m.i]!;
     model.x = m.x;
@@ -134,6 +139,11 @@ export function place(ctx: Ctx, placement: Placement): void {
     startRound(ctx);
   }
   if (sweep) startSweep(ctx, unit, sweep, swept);
+  for (const enemy of crossed) {
+    if (enemy.status !== 'battlefield') continue;
+    const roll = rollD3(ctx, unit.owner, `${frame.crossDamage} on ${enemy.name}`);
+    if (roll >= 2) inflictMortalDamage(ctx, enemy, roll, frame.crossDamage!);
+  }
   if (frame.reason === 'retreat' && dwindling(ctx.scenario, s, unit)) {
     ctx.events.push({ t: 'note', text: `The Dwindling: ${unit.name} retreats unharmed.` });
   } else if (frame.reason === 'retreat') {
