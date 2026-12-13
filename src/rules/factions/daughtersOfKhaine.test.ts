@@ -14,7 +14,7 @@ import {
 } from '../../engine/index.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { chargePlacement } from '../../ai/placement.js';
-import { mayShoot } from '../../engine/combat.js';
+import { mayShoot, usedWeapon } from '../../engine/combat.js';
 import { isModelVisibleToModel } from '../../engine/terrain.js';
 import { WYLDWOOD_REVENANTS_ID } from '../../engine/abilities/sylvaneth.js';
 import { RngCursor } from '../../engine/rng.js';
@@ -30,6 +30,10 @@ import {
   CALL_TO_MURDER_ID,
   IN_DARK_COMMUNION_ID,
   STRIDENT_WAR_CRY_ID,
+  DIVINE_MATRIARCH_ID,
+  FANATICAL_BLADEMASTER_ID,
+  SHADOW_QUEEN_BATTLE_DAMAGED_ID,
+  SURGE_OF_HATRED_ID,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
   activeBlessings,
@@ -466,5 +470,153 @@ describe(`Strident War Cry (${STRIDENT_WAR_CRY_ID})`, () => {
     expect(named(t, 'Slaughter Queen').charged).toBeFalsy();
     expect(engine.decision(t)?.kind).toBe('main');
     expect(dok(t).warCryPending).toBeNull();
+  });
+});
+
+// ─── DK5: warscroll abilities ───────────────────────────────────────────────────
+
+/** The ability option `id` of `unit` now, or undefined. */
+const abilityOption = (s: GameState, unit: UnitState, id: string) => {
+  const o = engine.unitOptions(s, unit.id).find((x) => x.t === 'ability' && x.abilityId === id);
+  return o?.t === 'ability' ? o : undefined;
+};
+
+describe(`Battle Damaged (${SHADOW_QUEEN_BATTLE_DAMAGED_ID})`, () => {
+  it("drops the Shadow Queen's Heartrender to 5 attacks at 10 or more damage points", () => {
+    const s = fresh();
+    const sq = named(s, 'The Shadow Queen');
+    const heartrender = scenario.profiles[sq.profileId]!.weapons.find(
+      (w) => w.name === 'Heartrender',
+    )!;
+    sq.damage = 9;
+    expect(usedWeapon(scenario, s, sq, heartrender).attacks).toEqual(heartrender.attacks);
+    sq.damage = 10;
+    expect(usedWeapon(scenario, s, sq, heartrender).attacks).toMatchObject({ n: 0, plus: 5 });
+  });
+});
+
+describe(`Divine Matriarch (${DIVINE_MATRIARCH_ID})`, () => {
+  it('adds 1 to casting and chanting rolls for a Priest or Wizard wholly within 12", once a turn', () => {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const hag = named(s, 'Hag Queen');
+    const sisters = named(s, 'Blood Sisters');
+    placeUnit(scenario, s, morathi.id, 20, 22);
+    placeUnit(scenario, s, hag.id, 20, 27);
+    placeUnit(scenario, s, sisters.id, 26, 22);
+    const option = abilityOption(s, morathi, DIVINE_MATRIARCH_ID);
+    expect(option?.targets).toContain(hag.id);
+    expect(option?.targets).not.toContain(sisters.id);
+    expect(unitGrants(scenario, s, hag).castingBonus).toBeUndefined();
+    const t = engine.apply(s, {
+      t: 'ability',
+      unit: morathi.id,
+      abilityId: DIVINE_MATRIARCH_ID,
+      target: hag.id,
+    }).state;
+    expect(unitGrants(scenario, t, named(t, 'Hag Queen')).castingBonus).toBe(1);
+    expect(abilityOption(t, named(t, 'Morathi-Khaine'), DIVINE_MATRIARCH_ID)).toBeUndefined();
+  });
+});
+
+describe(`Fanatical Blademaster (${FANATICAL_BLADEMASTER_ID})`, () => {
+  function ready() {
+    const s = fresh();
+    const queen = named(s, 'Slaughter Queen');
+    const sisters = named(s, 'Blood Sisters');
+    placeUnit(scenario, s, queen.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    const use = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: FANATICAL_BLADEMASTER_ID,
+      target: sisters.id,
+    };
+    const rolled = (pass: boolean) => (r: { events: GameEvent[] }) =>
+      r.events.some(
+        (x) =>
+          x.t === 'roll' && x.label.startsWith('Fanatical Blademaster') && x.dice[0]! >= 3 === pass,
+      );
+    return { s, queen, sisters, use, rolled };
+  }
+
+  it('on a 3+ makes a blessing that is not active apply to the target until your next turn', () => {
+    const { s, queen, sisters, use, rolled } = ready();
+    expect(abilityOption(s, queen, FANATICAL_BLADEMASTER_ID)?.targets).toContain(sisters.id);
+    const r = applyUntil(engine, s, use, rolled(true));
+    const d = engine.decision(r.state);
+    expect(d).toMatchObject({ kind: 'packChoice', key: 'blademaster', max: 1 });
+    const t = engine.apply(r.state, { t: 'choose', value: 'haste' }).state;
+    expect(unitGrants(scenario, t, named(t, 'Blood Sisters')).moveBonus).toBe(3);
+    expect(unitGrants(scenario, t, named(t, 'Slaughter Queen')).moveBonus ?? 0).toBe(0);
+    expect(activeBlessings(t, 0)).toEqual([]);
+    // Once per turn for the army.
+    expect(abilityOption(t, named(t, 'Slaughter Queen'), FANATICAL_BLADEMASTER_ID)).toBeUndefined();
+    // It ends at the start of the army's next turn.
+    const u = editable(t);
+    EXT.startOfTurn!(ctxOf(u), 0);
+    expect(unitGrants(scenario, u, named(u, 'Blood Sisters')).moveBonus ?? 0).toBe(0);
+  });
+
+  it('does nothing on a 1 or 2, and picks 2 blessings once Blessings of Khaine was used 3 times', () => {
+    const { s, use, rolled } = ready();
+    const miss = applyUntil(engine, s, use, rolled(false));
+    expect(engine.decision(miss.state)).toMatchObject({ kind: 'main' });
+    dok(s).blessingsUsed = 3;
+    const hit = applyUntil(engine, s, use, rolled(true));
+    expect(engine.decision(hit.state)).toMatchObject({ kind: 'packChoice', min: 1, max: 2 });
+  });
+
+  it('is Exalted: an anointed unit uses it once the anointed Slaughter Queen is destroyed', () => {
+    const { s, queen, sisters } = ready();
+    const glad = named(s, 'High Gladiatrix');
+    placeUnit(scenario, s, glad.id, 26, 28);
+    expect(abilityOption(s, glad, FANATICAL_BLADEMASTER_ID)).toBeUndefined();
+    dok(s).anointed = [queen.id, glad.id];
+    destroyed(queen);
+    expect(abilityOption(s, glad, FANATICAL_BLADEMASTER_ID)?.targets).toContain(sisters.id);
+  });
+});
+
+describe(`Surge of Hatred (${SURGE_OF_HATRED_ID})`, () => {
+  /** Morathi-Khaine and `friend` in combat with the Kroxigor, the Seraphon wizards removed. */
+  function surge(friendName: string) {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const friend = named(s, friendName);
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [morathi.id, friend.id, kroxigor.id]);
+    placeUnit(scenario, s, morathi.id, 20, 30);
+    placeUnit(scenario, s, friend.id, 20, 22);
+    const edge = Math.max(...friend.models.map((m) => m.x));
+    placeUnit(scenario, s, kroxigor.id, edge + 4, 22);
+    const use = {
+      t: 'ability' as const,
+      unit: morathi.id,
+      abilityId: SURGE_OF_HATRED_ID,
+      target: friend.id,
+    };
+    const o = engine
+      .unitOptions(s, morathi.id)
+      .find((x) => x.t === 'ability' && x.abilityId === SURGE_OF_HATRED_ID);
+    expect(o?.t === 'ability' && o.targets).toContain(friend.id);
+    const cast = applyUntil(engine, s, use, (r) =>
+      r.events.some((x) => x.t === 'cast' && x.success),
+    );
+    return { cast, friend, kroxigor };
+  }
+
+  it('inflicts D3 mortal damage on each enemy unit in combat with a non-Hero target', () => {
+    const { cast, kroxigor } = surge('Blood Sisters');
+    expect(
+      cast.events.some((x) => x.t === 'roll' && x.label === `Surge of Hatred on ${kroxigor.name}`),
+    ).toBe(true);
+  });
+
+  it('lets the Shadow Queen fight at once: pile in, then attack', () => {
+    const { cast, friend } = surge('The Shadow Queen');
+    expect(engine.decision(cast.state)).toMatchObject({ kind: 'place', unit: friend.id });
+    expect(cast.state.stack.at(-2)).toMatchObject({ t: 'targets', unit: friend.id, mode: 'fight' });
+    expect(cast.state.units[friend.id]!.fought).toBe(false);
   });
 });

@@ -21,13 +21,18 @@
  * - In Dark Communion (2d88-1c36-2e54-f934, Shrine of Dark Tribute): a Wizard or Priest within
  *   3" re-rolls 1 failed casting roll or chanting roll of 1 each turn.
  *
+ * Warscroll abilities (DK5): Surge of Hatred and Divine Matriarch (Morathi-Khaine), Battle
+ * Damaged (The Shadow Queen) and Fanatical Blademaster (Slaughter Queen, Exalted).
+ *
  * The faction is a core `EngineExtension` (pack id `daughters-of-khaine`): its state lives in
  * `PlayerState.ext` and its questions use `pushPackChoice`, so the UI shows them with the
- * generic prompt. Readings are I151 to I157 in docs/RULES-DECISIONS.md.
+ * generic prompt. Readings are I151 to I160 in docs/RULES-DECISIONS.md.
  */
-import { registerAbility } from '../../engine/abilities/effects.js';
+import { addEffect, legalTargetsForSpec, registerAbility } from '../../engine/abilities/effects.js';
+import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal } from '../../engine/ctx.js';
+import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
+import { inflictMortalDamage } from '../../engine/damage.js';
 import {
   armyPackState,
   pushPackChoice,
@@ -43,6 +48,7 @@ import {
   hasKeyword,
   modelFootprint,
   opponent,
+  enemiesInCombat,
   inCombat,
   profileOf,
   unitsOf,
@@ -50,6 +56,7 @@ import {
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
+import { PILE_IN_DISTANCE } from '../../engine/movement.js';
 import { PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
 import type {
   Decision,
@@ -72,6 +79,12 @@ export const CALL_TO_MURDER_ID = 'f446-3f19-4fb8-cc45';
 export const BREATH_OF_KHAINE_ID = '0dbf-063e-65b5-3879';
 export const IN_DARK_COMMUNION_ID = '2d88-1c36-2e54-f934';
 export const STRIDENT_WAR_CRY_ID = 'c19d-2494-b627-4745';
+export const SURGE_OF_HATRED_ID = '2925-df8c-f180-1ab2';
+export const DIVINE_MATRIARCH_ID = 'ff03-c010-4749-0b58';
+export const FANATICAL_BLADEMASTER_ID = 'd5b5-053a-4b14-e10b';
+export const SHADOW_QUEEN_BATTLE_DAMAGED_ID = '4a6f-037a-8356-36f9';
+const SHADOW_QUEEN = 'The Shadow Queen';
+const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
 const COMMUNION_RANGE = 3;
 export const BREATH_RANGE = 9;
@@ -139,6 +152,14 @@ interface DokState extends PackState {
   warCryPending: { anointed: string; candidates: string[] } | null;
   /** The Strident War Cry target and the phase (`phaseKey`) its charge rolls are re-rolled in. */
   warCry: { target: string; phase: string } | null;
+  /** Times the Blessings of Khaine ability has been used this battle (DK5). */
+  blessingsUsed: number;
+  /** Fanatical Blademaster: blessings that apply to one unit until the start of your next turn. */
+  fanatical: { target: string; blessings: string[] }[];
+  /** Fanatical Blademaster has been used this turn (Once Per Turn (Army)). */
+  blademasterUsed: boolean;
+  /** Fanatical Blademaster's target while its blessings are being picked. */
+  blademasterTarget: string | null;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -167,8 +188,15 @@ export function bloodRitesThisTurn(state: GameState, player: PlayerId): number {
   return dok(state, player)?.rites ?? 0;
 }
 
+/** The blessings Fanatical Blademaster gave `unit` (they apply to it as if they were active). */
+function fanaticalBlessings(state: GameState, unit: UnitState): string[] {
+  return (dok(state, unit.owner)?.fanatical ?? [])
+    .filter((f) => f.target === unit.id)
+    .flatMap((f) => f.blessings);
+}
+
 const isBlessed = (state: GameState, unit: UnitState, b: Blessing): boolean =>
-  activeBlessings(state, unit.owner).includes(b);
+  activeBlessings(state, unit.owner).includes(b) || fanaticalBlessings(state, unit).includes(b);
 
 // ─── Anointed Ritualist and Bloody Succession ───────────────────────────────────
 
@@ -497,6 +525,33 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
       if (held === pick.id) continue;
       return { t: 'ability', unit: shrine.id, abilityId: IN_DARK_COMMUNION_ID, target: pick.id };
     }
+    // DK5: Divine Matriarch on the best Wizard, else Priest; Fanatical Blademaster on the unit
+    // worth the most points, one in combat first.
+    for (const unit of unitsOf(state, player)) {
+      const matriarch = matriarchOption(scenario, state, unit, d)[0];
+      if (matriarch?.t === 'ability') {
+        const pick = npcCommunionPick(
+          scenario,
+          matriarch.targets.map((id) => state.units[id]!),
+        );
+        return { t: 'ability', unit: unit.id, abilityId: DIVINE_MATRIARCH_ID, target: pick.id };
+      }
+      const blademaster = blademasterOption(scenario, state, unit, d)[0];
+      if (blademaster?.t === 'ability') {
+        const score = (u: UnitState): number =>
+          (inCombat(scenario, state, u) ? 100000 : 0) + profileOf(scenario, u).points;
+        let best = state.units[blademaster.targets[0]!]!;
+        for (const id of blademaster.targets) {
+          if (score(state.units[id]!) > score(best)) best = state.units[id]!;
+        }
+        return {
+          t: 'ability',
+          unit: unit.id,
+          abilityId: FANATICAL_BLADEMASTER_ID,
+          target: best.id,
+        };
+      }
+    }
     return null;
   },
 };
@@ -592,6 +647,193 @@ function warCryReroll(state: GameState, unit: UnitState): boolean {
 
 // ─── The extension ──────────────────────────────────────────────────────────────
 
+// ─── Warscroll abilities (DK5) ──────────────────────────────────────────────────
+
+const hasAbility = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  profileOf(scenario, unit).abilities.some((a) => a.id === id);
+
+/**
+ * Whether `unit` may use the Exalted ability `id`: it is on its warscroll, or `unit` is an
+ * anointed unit on the battlefield and a destroyed friendly anointed unit has it (Anointed
+ * Ritualist).
+ */
+export function hasExalted(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  id: string,
+): boolean {
+  if (hasAbility(scenario, unit, id)) return true;
+  return (
+    isAnointed(state, unit) &&
+    destroyedAnointed(state, unit.owner).some((d) => hasAbility(scenario, d, id))
+  );
+}
+
+const ownHeroPhase = (state: GameState, unit: UnitState, decision: Decision): boolean =>
+  decision.kind === 'main' &&
+  decision.phase === 'hero' &&
+  state.active === unit.owner &&
+  unit.status === 'battlefield' &&
+  state.stack.length === 0;
+
+const usedThisTurn = (unit: UnitState, id: string): boolean =>
+  (unit.abilitiesUsed ?? []).includes(id);
+
+/** Divine Matriarch's targets: visible friendly DAUGHTERS OF KHAINE PRIESTs or WIZARDs wholly within 12". */
+export function matriarchTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    filter: (sc, _st, _src, t) =>
+      !t.isManifestation && (hasKeyword(sc, t, 'WIZARD') || hasKeyword(sc, t, 'PRIEST')),
+  });
+}
+
+function matriarchOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownHeroPhase(state, unit, decision)) return [];
+  if (!hasAbility(scenario, unit, DIVINE_MATRIARCH_ID)) return [];
+  if (usedThisTurn(unit, DIVINE_MATRIARCH_ID)) return [];
+  const targets = matriarchTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: DIVINE_MATRIARCH_ID,
+      name: 'Divine Matriarch',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useMatriarch(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = matriarchOption(ctx.scenario, ctx.s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Divine Matriarch cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible friendly Daughters of Khaine Priest or Wizard wholly within 12".');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), DIVINE_MATRIARCH_ID];
+  addEffect(ctx.s, {
+    id: DIVINE_MATRIARCH_ID,
+    name: 'Divine Matriarch',
+    sourceUnit: unit.id,
+    targetUnit: targetId,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Divine Matriarch: add 1 to casting and chanting rolls for ${ctx.s.units[targetId]!.name} until your next turn.`,
+  });
+}
+
+/** Fanatical Blademaster's targets: visible friendly DAUGHTERS OF KHAINE units wholly within 12". */
+export function blademasterTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    filter: (_sc, _st, _src, t) => !t.isManifestation,
+  });
+}
+
+function blademasterOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownHeroPhase(state, unit, decision)) return [];
+  if (!hasExalted(scenario, state, unit, FANATICAL_BLADEMASTER_ID)) return [];
+  const st = dok(state, unit.owner);
+  if (!st || st.blademasterUsed || inactive(st).length === 0) return [];
+  const targets = blademasterTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: FANATICAL_BLADEMASTER_ID,
+      name: 'Fanatical Blademaster',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+/** How many blessings Fanatical Blademaster may pick: 2 once Blessings of Khaine was used 3 times. */
+const blademasterPicks = (st: DokState): number => ((st.blessingsUsed ?? 0) >= 3 ? 2 : 1);
+
+function useBlademaster(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = blademasterOption(ctx.scenario, ctx.s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Fanatical Blademaster cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible friendly Daughters of Khaine unit wholly within 12".');
+  }
+  const st = dok(ctx.s, unit.owner)!;
+  st.blademasterUsed = true;
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Fanatical Blademaster (3+)',
+    dice: [die],
+  });
+  if (die < 3) return;
+  const open = byPreference(inactive(st));
+  const max = Math.min(blademasterPicks(st), open.length);
+  st.blademasterTarget = targetId;
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player: unit.owner,
+    key: 'blademaster',
+    title: 'Fanatical Blademaster',
+    prompt: `Pick ${max === 1 ? 'a blessing' : 'up to 2 blessings'} that ${max === 1 ? 'is' : 'are'} not active: ${max === 1 ? 'it applies' : 'they apply'} to ${ctx.s.units[targetId]!.name} until your next turn.`,
+    options: blessingOptions(open),
+    min: 1,
+    max,
+    defaults: open.slice(0, max),
+  });
+}
+
+function applyBlademaster(ctx: Ctx, player: PlayerId, ids: string[]): void {
+  const st = dok(ctx.s, player)!;
+  const target = st.blademasterTarget;
+  st.blademasterTarget = null;
+  if (!target || ids.length === 0) return;
+  st.fanatical = [...(st.fanatical ?? []), { target, blessings: ids }];
+  ctx.events.push({
+    t: 'note',
+    text: `Fanatical Blademaster: ${ids.map(blessingLabel).join(' and ')} ${ids.length === 1 ? 'applies' : 'apply'} to ${ctx.s.units[target]?.name ?? target} until your next turn.`,
+  });
+}
+
+/** Whether `unit` is The Shadow Queen. */
+export const isShadowQueen = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit).name === SHADOW_QUEEN;
+
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   packId: DOK_PACK_ID,
   factions: [DOK_FACTION],
@@ -611,6 +853,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       warCryUsed: false,
       warCryPending: null,
       warCry: null,
+      blessingsUsed: 0,
+      fanatical: [],
+      blademasterUsed: false,
+      blademasterTarget: null,
     };
   },
   startOfRound(ctx, player) {
@@ -624,6 +870,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     st.anointedHit = [];
     st.warCryUsed = false;
     st.warCryPending = null;
+    st.blademasterUsed = false;
+    // Fanatical Blademaster lasts until the start of its army's next turn.
+    if (player === ctx.s.active) st.fanatical = [];
   },
   startOfPhase(ctx, player) {
     snapshot(ctx, player, true);
@@ -654,11 +903,21 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     return [
       ...communionOption(scenario, state, unit, decision),
       ...callToMurderOption(scenario, state, unit, decision),
+      ...matriarchOption(scenario, state, unit, decision),
+      ...blademasterOption(scenario, state, unit, decision),
     ];
   },
   useAbility(ctx, action) {
     if (action.abilityId === IN_DARK_COMMUNION_ID) {
       useCommunion(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === DIVINE_MATRIARCH_ID) {
+      useMatriarch(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === FANATICAL_BLADEMASTER_ID) {
+      useBlademaster(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
@@ -700,7 +959,12 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       }
       case 'blessing':
-        if (id) activate(ctx, player, id, 'Blessings of Khaine');
+        if (!id) return;
+        activate(ctx, player, id, 'Blessings of Khaine');
+        st.blessingsUsed = (st.blessingsUsed ?? 0) + 1;
+        return;
+      case 'blademaster':
+        applyBlademaster(ctx, player, ids);
         return;
       case 'murderEnd': {
         if (!id) return;
@@ -752,7 +1016,11 @@ registerAbility({
       ...(inDarkCommunion(state, unit) ? { castOrChantReroll: 'In Dark Communion' } : {}),
       ...(warCryReroll(state, unit) ? { chargeReroll: 'Strident War Cry' } : {}),
     };
-    if (activeBlessings(state, unit.owner).length === 0 || !hasKeyword(scenario, unit, DOK)) {
+    if (
+      (activeBlessings(state, unit.owner).length === 0 &&
+        fanaticalBlessings(state, unit).length === 0) ||
+      !hasKeyword(scenario, unit, DOK)
+    ) {
       return communion;
     }
     return {
@@ -820,5 +1088,66 @@ registerAbility({
       modelFootprint(scenario, target, targetIdx),
     );
     return gap > BREATH_RANGE + DIST_EPS;
+  },
+});
+
+// ─── Warscroll effects (DK5) ────────────────────────────────────────────────────
+
+/** Battle Damaged (The Shadow Queen): at 10 or more damage points, Heartrender has 5 attacks. */
+registerAbility(battleDamaged(SHADOW_QUEEN_BATTLE_DAMAGED_ID, 'Heartrender', 5));
+
+/** Divine Matriarch (Morathi-Khaine): +1 to the target's casting and chanting rolls. */
+registerAbility({
+  id: DIVINE_MATRIARCH_ID,
+  name: 'Divine Matriarch',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ castingBonus: 1 }),
+});
+
+/**
+ * Surge of Hatred (Morathi-Khaine), casting value 7, Your Hero Phase: a friendly Shadow Queen
+ * wholly within 12" and in combat fights at once as if it were your combat phase (pile in, then
+ * attack), or each enemy unit in combat with a visible friendly non-Hero DAUGHTERS OF KHAINE
+ * unit wholly within 12" takes D3 mortal damage (I158).
+ */
+registerAbility({
+  id: SURGE_OF_HATRED_ID,
+  name: 'Surge of Hatred',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    filter: (scenario, state, _source, t) =>
+      !t.isManifestation &&
+      (isShadowQueen(scenario, t) || !hasKeyword(scenario, t, 'HERO')) &&
+      inCombat(scenario, state, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    if (isShadowQueen(ctx.scenario, target)) {
+      ctx.events.push({
+        t: 'note',
+        text: `Surge of Hatred: ${target.name} fights as if it were your combat phase.`,
+      });
+      // The Fight ability: pile in, then pick targets. Not marked as fought: it is not the combat phase.
+      ctx.s.stack.push({ t: 'targets', unit: target.id, mode: 'fight' });
+      ctx.s.stack.push({
+        t: 'place',
+        unit: target.id,
+        reason: 'pileIn',
+        allowance: PILE_IN_DISTANCE,
+        dice: [],
+      });
+      return;
+    }
+    for (const enemy of enemiesInCombat(ctx.scenario, ctx.s, target)) {
+      const roll = rollD3(ctx, unit.owner, `Surge of Hatred on ${enemy.name}`);
+      inflictMortalDamage(ctx, enemy, roll, 'Surge of Hatred');
+    }
   },
 });

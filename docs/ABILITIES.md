@@ -133,45 +133,45 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **8 implemented, 0 partly, 31 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **12 implemented, 0 partly, 27 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
 ### Battle traits, formation and faction terrain
 
-| Ability              | BSData id           | Status      | Gap                                                                                                                             | Task |
-| -------------------- | ------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| Blood Rites          | b2e7-4a1d-66ea-7f25 | Implemented | `daughtersOfKhaine.test.ts` (the five kinds of destruction, one rite per unit, Place of Power snapshot); I151                   |      |
-| Anointed Ritualist   | 948c-50c9-18a0-6cff | Implemented | `daughtersOfKhaine.test.ts` (asked in round 1, non-Unique heroes); I152. The Exalted part waits for DK5 (`destroyedAnointed`)   |      |
-| Bloody Succession    | da12-e0a7-269e-adb3 | Implemented | `daughtersOfKhaine.test.ts` (asked again once no anointed unit is on the battlefield); I152                                     |      |
-| Strident War Cry     | c19d-2494-b627-4745 | Implemented | `daughtersOfKhaine.test.ts` (asked once the anointed unit's charge is made; failed charge roll re-rolled); I157                 |      |
-| Blessings of Khaine  | d9a6-6eaf-8458-401b | Implemented | `daughtersOfKhaine.test.ts` (asked at the end of a turn with a blood rite; each blessing's effect); I153                        |      |
-| The Breath of Khaine | 0dbf-063e-65b5-3879 | Implemented | `daughtersOfKhaine.test.ts` (hidden beyond 9" while holding an objective you control); I155                                     |      |
-| In Dark Communion    | 2d88-1c36-2e54-f934 | Implemented | `daughtersOfKhaine.test.ts` (Wizard or Priest within 3"; failed casting roll or chanting roll of 1 re-rolled once a turn); I156 |      |
-| Call to Murder       | f446-3f19-4fb8-cc45 | Implemented | `daughtersOfKhaine.test.ts` (Shrine of Dark Tribute, your hero phase, once per turn); I154                                      |      |
+| Ability              | BSData id           | Status      | Gap                                                                                                                                    | Task |
+| -------------------- | ------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Blood Rites          | b2e7-4a1d-66ea-7f25 | Implemented | `daughtersOfKhaine.test.ts` (the five kinds of destruction, one rite per unit, Place of Power snapshot); I151                          |      |
+| Anointed Ritualist   | 948c-50c9-18a0-6cff | Implemented | `daughtersOfKhaine.test.ts` (asked in round 1, non-Unique heroes); I152; Exalted abilities pass to anointed units (`hasExalted`, I160) |      |
+| Bloody Succession    | da12-e0a7-269e-adb3 | Implemented | `daughtersOfKhaine.test.ts` (asked again once no anointed unit is on the battlefield); I152                                            |      |
+| Strident War Cry     | c19d-2494-b627-4745 | Implemented | `daughtersOfKhaine.test.ts` (asked once the anointed unit's charge is made; failed charge roll re-rolled); I157                        |      |
+| Blessings of Khaine  | d9a6-6eaf-8458-401b | Implemented | `daughtersOfKhaine.test.ts` (asked at the end of a turn with a blood rite; each blessing's effect); I153                               |      |
+| The Breath of Khaine | 0dbf-063e-65b5-3879 | Implemented | `daughtersOfKhaine.test.ts` (hidden beyond 9" while holding an objective you control); I155                                            |      |
+| In Dark Communion    | 2d88-1c36-2e54-f934 | Implemented | `daughtersOfKhaine.test.ts` (Wizard or Priest within 3"; failed casting roll or chanting roll of 1 re-rolled once a turn); I156        |      |
+| Call to Murder       | f446-3f19-4fb8-cc45 | Implemented | `daughtersOfKhaine.test.ts` (Shrine of Dark Tribute, your hero phase, once per turn); I154                                             |      |
 
 ### Warscrolls
 
-| Ability                       | Unit                    | BSData id           | Status  | Gap                                                                   | Task |
-| ----------------------------- | ----------------------- | ------------------- | ------- | --------------------------------------------------------------------- | ---- |
-| Surge of Hatred               | Morathi-Khaine          | 2925-df8c-f180-1ab2 | Missing | The Shadow Queen fights in the hero phase                             | DK5  |
-| The Iron Heart of Khaine      | Morathi-Khaine          | f064-3a5e-fb26-e0bc | Missing | Hooks on each blood rite                                              | DK5  |
-| Divine Matriarch              | Morathi-Khaine          | ff03-c010-4749-0b58 | Missing | +1 to casting and chanting for the target                             | DK5  |
-| Coils of the Shadow           | The Shadow Queen        | 45b1-996a-ba6-aef1  | Missing | Constricted status                                                    | DK5  |
-| Battle Damaged                | The Shadow Queen        | 4a6f-037a-8356-36f9 | Missing | Attacks drop at 10 or more damage points                              | DK5  |
-| Crown of Serpents             | The Shadow Queen        | deb0-8004-bd3d-3e2f | Missing | 5 dice, +2 against a constricted target, pick effects                 | DK5  |
-| Two Bodies, One Soul          | The Shadow Queen        | 69ea-11cf-7610-62bb | Missing | Sets up a replacement unit near Morathi-Khaine or the Shadow Queen    | DK5  |
-| Fanatical Blademaster         | Slaughter Queen         | d5b5-053a-4b14-e10b | Missing | Activates a blessing that is not active                               | DK5  |
-| Fire and Flight               | Khinerai Heartrenders   | a454-bea2-61a4-a2c0 | Missing | Move 2D6" after shooting                                              | DK6  |
-| Fight and Flight              | Khinerai Lifetakers     | 73b1-d6ce-3015-d404 | Missing | Move 12" out of combat in a combat phase                              | DK6  |
-| Catechisms of Violence        | Hag Queen               | 14e2-ceb9-c771-8206 | Missing | Combat-phase aura for the rest of the turn                            | DK6  |
-| Paragon of Slaughter          | High Gladiatrix         | 5a00-c86a-30ba-19c0 | Missing | +1 Rend to the target's melee weapons                                 | DK6  |
-| Shadow Leap                   | Khainite Shadowstalkers | 1e1a-84ff-c9f6-9f05 | Missing | Remove and set up more than 9" from enemies                           | DK6  |
-| Wicked Wardens                | Blood Hags              | c80d-5335-62e3-479c | Missing | Aura from a Cauldron of Blood or Bloodwrack Shrine (none on the list) | DK6  |
-| Crimson Offerings             | Blood Hags              | 863b-54a7-0844-dbeb | Missing | Reaction to Blessings of Khaine                                       | DK6  |
-| Crystal Touch                 | Blood Sisters           | 2b25-1514-4bd8-1438 | Missing | Roll against the target's Health                                      | DK6  |
-| Hand of Khaine (heroic trait) | Hag Queen               | dba4-17a7-3f99-7253 | Missing | 2D6 against a Hero's Health; two fights                               | DK6  |
-| Witchbrew (artefact)          | Slaughter Queen         | 4966-071f-46db-2e0e | Missing | Ignore negative save modifiers on a 3+                                | DK6  |
+| Ability                       | Unit                    | BSData id           | Status      | Gap                                                                                                                         | Task |
+| ----------------------------- | ----------------------- | ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Surge of Hatred               | Morathi-Khaine          | 2925-df8c-f180-1ab2 | Implemented | `daughtersOfKhaine.test.ts` (D3 mortal damage on each enemy in combat; the Shadow Queen piles in and attacks); I158         |      |
+| The Iron Heart of Khaine      | Morathi-Khaine          | f064-3a5e-fb26-e0bc | Missing     | Hooks on each blood rite                                                                                                    | DK5b |
+| Divine Matriarch              | Morathi-Khaine          | ff03-c010-4749-0b58 | Implemented | `daughtersOfKhaine.test.ts` (+1 casting and chanting for a Priest or Wizard wholly within 12"); I159                        |      |
+| Coils of the Shadow           | The Shadow Queen        | 45b1-996a-ba6-aef1  | Missing     | Constricted status                                                                                                          | DK5b |
+| Battle Damaged                | The Shadow Queen        | 4a6f-037a-8356-36f9 | Implemented | `daughtersOfKhaine.test.ts` (Heartrender 5 attacks at 10 damage points)                                                     |      |
+| Crown of Serpents             | The Shadow Queen        | deb0-8004-bd3d-3e2f | Missing     | 5 dice, +2 against a constricted target, pick effects                                                                       | DK5b |
+| Two Bodies, One Soul          | The Shadow Queen        | 69ea-11cf-7610-62bb | Missing     | Sets up a replacement unit near Morathi-Khaine or the Shadow Queen                                                          | DK5b |
+| Fanatical Blademaster         | Slaughter Queen         | d5b5-053a-4b14-e10b | Implemented | `daughtersOfKhaine.test.ts` (3+: blessings for the target until your next turn; 2 after 3 uses of Blessings; Exalted); I160 |      |
+| Fire and Flight               | Khinerai Heartrenders   | a454-bea2-61a4-a2c0 | Missing     | Move 2D6" after shooting                                                                                                    | DK6  |
+| Fight and Flight              | Khinerai Lifetakers     | 73b1-d6ce-3015-d404 | Missing     | Move 12" out of combat in a combat phase                                                                                    | DK6  |
+| Catechisms of Violence        | Hag Queen               | 14e2-ceb9-c771-8206 | Missing     | Combat-phase aura for the rest of the turn                                                                                  | DK6  |
+| Paragon of Slaughter          | High Gladiatrix         | 5a00-c86a-30ba-19c0 | Missing     | +1 Rend to the target's melee weapons                                                                                       | DK6  |
+| Shadow Leap                   | Khainite Shadowstalkers | 1e1a-84ff-c9f6-9f05 | Missing     | Remove and set up more than 9" from enemies                                                                                 | DK6  |
+| Wicked Wardens                | Blood Hags              | c80d-5335-62e3-479c | Missing     | Aura from a Cauldron of Blood or Bloodwrack Shrine (none on the list)                                                       | DK6  |
+| Crimson Offerings             | Blood Hags              | 863b-54a7-0844-dbeb | Missing     | Reaction to Blessings of Khaine                                                                                             | DK6  |
+| Crystal Touch                 | Blood Sisters           | 2b25-1514-4bd8-1438 | Missing     | Roll against the target's Health                                                                                            | DK6  |
+| Hand of Khaine (heroic trait) | Hag Queen               | dba4-17a7-3f99-7253 | Missing     | 2D6 against a Hero's Health; two fights                                                                                     | DK6  |
+| Witchbrew (artefact)          | Slaughter Queen         | 4966-071f-46db-2e0e | Missing     | Ignore negative save modifiers on a 3+                                                                                      | DK6  |
 
 ### Spell and prayer lores
 
