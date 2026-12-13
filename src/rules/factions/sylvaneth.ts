@@ -27,7 +27,11 @@
  *    - Everdusk: Creeping Dread can pick up to 3 targets
  */
 import { illegal, type Ctx } from '../../engine/ctx.js';
-import { abilitiesOf, hasEffectiveKeyword } from '../../engine/abilities/effects.js';
+import {
+  abilitiesOf,
+  hasEffectiveKeyword,
+  healingPrevented,
+} from '../../engine/abilities/effects.js';
 import { ASPECT_OF_HEARTWOOD_ID } from '../../engine/abilities/sylvaneth.js';
 import { battleKey, usedThisBattle } from '../../engine/relocate.js';
 import { modelRoom, returnPosition } from '../../engine/damage.js';
@@ -272,7 +276,8 @@ export function advanceEndlessGrowth(ctx: Ctx, frame: EndGrowthFrame): boolean {
   while (frame.queue.length > 0) {
     const u = s.units[frame.queue[0]!]!;
     const slain = slainOf(u);
-    if (u.damage === 0 && slain.length === 0) {
+    // Crown of Serpents: no healing and no slain models returned.
+    if ((u.damage === 0 && slain.length === 0) || healingPrevented(s, u)) {
       next();
       continue;
     }

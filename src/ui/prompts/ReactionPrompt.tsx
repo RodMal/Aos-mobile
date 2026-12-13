@@ -294,6 +294,34 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               </button>
             ));
           }
+          if (o.ability === 'pack' && o.abilityId) {
+            const abilityId = o.abilityId;
+            const targets = o.targets ?? [];
+            if (targets.length === 0) {
+              return (
+                <button
+                  key={i}
+                  className="btn wide"
+                  data-testid="pack-ability"
+                  {...hover}
+                  onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId })}
+                >
+                  {o.name ?? abilityId} · {unitName} · Free
+                </button>
+              );
+            }
+            return targets.map((target) => (
+              <button
+                key={`${i}-${target}`}
+                className="btn wide"
+                data-testid="pack-ability"
+                {...hover}
+                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId, target })}
+              >
+                {o.name ?? abilityId} · {unitName} on {state.units[target]?.name ?? target} · Free
+              </button>
+            ));
+          }
           if (o.ability === 'starVenom') {
             return (o.targets ?? []).map((target) => (
               <button

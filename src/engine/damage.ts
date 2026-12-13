@@ -15,7 +15,13 @@ import {
   COHERENCY_RANGE_IN,
   type Footprint,
 } from '../geom/index.js';
-import { abilitiesOf, addEffect, effectiveWard, wardRollModifier } from './abilities/effects.js';
+import {
+  abilitiesOf,
+  addEffect,
+  effectiveWard,
+  healingPrevented,
+  wardRollModifier,
+} from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
 import { rollWard } from './attack.js';
 import { rollD3, type Ctx } from './ctx.js';
@@ -211,6 +217,10 @@ export function modelRoom(unit: UnitState): number {
 /** Heals up to `amount` damage points allocated to `unit`. */
 export function healUnit(ctx: Ctx, unit: UnitState, amount: number, source: string): number {
   if (unit.status !== 'battlefield' || unit.damage <= 0 || amount <= 0) return 0;
+  if (healingPrevented(ctx.s, unit)) {
+    ctx.events.push({ t: 'note', text: `${unit.name} cannot be healed (${source}).` });
+    return 0;
+  }
   const healed = Math.min(unit.damage, amount);
   unit.damage -= healed;
   ctx.events.push({ t: 'note', text: `${unit.name} heals ${healed} (${source}).` });

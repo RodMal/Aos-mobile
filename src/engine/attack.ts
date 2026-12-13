@@ -66,6 +66,8 @@ export interface AttackInput {
   target: TargetDefence;
   /** Force a critical-hit ability; by default the best one is chosen. */
   crit?: CritAbility | null;
+  /** The lowest unmodified hit roll that is a critical hit (Coils of the Shadow: 5); default 6. */
+  critOn?: number;
   /**
    * Re-rolls available (Glamourweave): each is spent on one failed roll of its kind, the one
    * `chooseReroll` says yes to (every failed roll of that kind is put to it, in order, until one is).
@@ -132,13 +134,14 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
   const hitDice: number[] = [];
   let hits = 0;
   let crits = 0;
+  const critOn = input.critOn ?? 6;
   for (let i = 0; i < input.attacks; i++) {
     const die = roll(
       'hit',
-      (d) => !(d === 6 && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit),
+      (d) => !(d >= critOn && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit),
     );
     hitDice.push(die);
-    if (die === 6 && crit !== null) crits++;
+    if (die >= critOn && crit !== null) crits++;
     else if (hitSucceeds(die, weapon.hit, mods.hit)) hits++;
   }
   let toWound = hits;

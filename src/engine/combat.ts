@@ -7,6 +7,7 @@ import { attackModifiers, sumModifiers } from '../rules/core/modifiers.js';
 import {
   abilityWeapon,
   clearExpiredEffects,
+  critOnOf,
   effectiveWard,
   unitGrants,
   wardRollModifier,
@@ -357,6 +358,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         attacks,
         mods,
         target: { save: tp.save, ward: targetWard },
+        critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls: glamourRerolls(scenario, s, attacker, target),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
