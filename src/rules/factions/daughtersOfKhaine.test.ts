@@ -39,6 +39,7 @@ import type { GameEvent } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
 import { profileOf } from '../../engine/query.js';
 import { allocateDamage } from '../../engine/damage.js';
+import { addEffect, manifestationUnitId } from '../../engine/abilities/index.js';
 import {
   ANOINTED_RITUALIST_ID,
   BLESSINGS_OF_KHAINE_ID,
@@ -73,6 +74,13 @@ import {
   CATECHISM_OF_MURDER_ID,
   DANCE_OF_DOOM_ID,
   blackHorrorFits,
+  SUMMON_BLADEWIND_ID,
+  SUMMON_VIPER_ID,
+  SUMMON_HEART_ID,
+  UNNATURAL_EDGE_ID,
+  CRUSHING_COILS_ID,
+  BIND_AND_BITE_ID,
+  LOCUS_ID,
   wardensActive,
   nearReplacementPlacement,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
@@ -1455,5 +1463,158 @@ describe('Lore of Shadows and Prayers of the Khainite Cult (DK7)', () => {
     tHags.fought = true;
     EXT.afterActionChoices!(ctxOf(t), 0);
     expect(tHags.fought).toBe(true);
+  });
+});
+
+/** An effect `id` from `source` on `target` for the turn. */
+function addEffectFor(s: GameState, id: string, source: UnitState, target: UnitState): void {
+  addEffect(s, {
+    id,
+    name: id,
+    sourceUnit: source.id,
+    targetUnit: target.id,
+    owner: source.owner,
+    expires: 'turn',
+  });
+}
+
+describe('Manifestations of Khaine (DK7b)', () => {
+  const WS = {
+    bladewind: 'a031-d36-2ec0-9f6a',
+    viper: '263f-60be-7369-dedb',
+    heart: 'e3eb-4f22-cd25-b6d7',
+  };
+  /** Morathi-Khaine summons `summon`; the game is then back on its main decision. */
+  function summoned(summon: string, ws: string, seed = 1): GameState {
+    const s0 = fresh(seed);
+    const morathi = named(s0, 'Morathi-Khaine');
+    placeUnit(scenario, s0, morathi.id, 20, 10);
+    const o = engine
+      .unitOptions(s0, morathi.id)
+      .find((x) => x.t === 'ability' && x.abilityId === summon);
+    expect(o).toBeDefined();
+    let s = applyUntil(engine, s0, { t: 'ability', unit: morathi.id, abilityId: summon }, (r) =>
+      r.events.some((e) => e.t === 'cast' && e.success),
+    ).state;
+    for (let i = 0; i < 12; i++) {
+      const d = engine.decision(s);
+      if (!d || d.kind === 'main') break;
+      s = engine.apply(s, engine.defaultAction(s)).state;
+    }
+    s = editable(s);
+    expect(s.units[manifestationUnitId(0, ws)]?.status).toBe('battlefield');
+    return s;
+  }
+  /** The manifestation and `enemy` alone in combat, at the start of the combat phase. */
+  function fightWith(s: GameState, ws: string, enemyName: string) {
+    const m = s.units[manifestationUnitId(0, ws)]!;
+    const enemy = named(s, enemyName);
+    keepOnly(s, [m.id, enemy.id]);
+    placeUnit(scenario, s, m.id, 30, 30);
+    const edge = Math.max(...m.models.map((x) => x.x));
+    placeUnit(scenario, s, enemy.id, edge + 2, 30);
+    return { m, enemy };
+  }
+
+  it(`Summon Bladewind, Bloodwrack Viper and Heart of Fury (${SUMMON_BLADEWIND_ID}, ${SUMMON_VIPER_ID}, ${SUMMON_HEART_ID})`, () => {
+    summoned(SUMMON_BLADEWIND_ID, WS.bladewind);
+    summoned(SUMMON_VIPER_ID, WS.viper);
+    summoned(SUMMON_HEART_ID, WS.heart);
+  });
+
+  it(`Unnatural Edge (${UNNATURAL_EDGE_ID}): after a charge, damage from its combat attacks ends the target's ward rolls`, () => {
+    const s = summoned(SUMMON_BLADEWIND_ID, WS.bladewind);
+    const { m, enemy } = fightWith(s, WS.bladewind, 'Skink Starseer');
+    s.phase = 'combat';
+    expect(EXT.startOfCombatOptions!(scenario, s, 0).map((o) => o.abilityId)).not.toContain(
+      UNNATURAL_EDGE_ID,
+    );
+    m.charged = true;
+    expect(
+      EXT.startOfCombatOptions!(scenario, s, 0).find((o) => o.abilityId === UNNATURAL_EDGE_ID)
+        ?.targets,
+    ).toEqual([enemy.id]);
+    EXT.useAbility!(ctxOf(s), {
+      t: 'ability',
+      unit: m.id,
+      abilityId: UNNATURAL_EDGE_ID,
+      target: enemy.id,
+    });
+    expect(unitGrants(scenario, s, enemy).disableWard).toBeFalsy();
+    EXT.afterAction!(ctxOf(s, [{ ...attacks(m, enemy, 'fight'), damage: 0 } as GameEvent]), 0);
+    expect(unitGrants(scenario, s, enemy).disableWard).toBeFalsy();
+    EXT.afterAction!(ctxOf(s, [attacks(m, enemy, 'fight')]), 0);
+    expect(unitGrants(scenario, s, enemy).disableWard).toBe(true);
+    expect(
+      s.effects?.find((e) => e.targetUnit === enemy.id && e.expires === 'battle'),
+    ).toBeDefined();
+  });
+
+  it(`Crushing Coils (${CRUSHING_COILS_ID}): on 3+ an enemy Hero or Monster in combat has Strike-last`, () => {
+    const s = summoned(SUMMON_VIPER_ID, WS.viper);
+    const { m, enemy } = fightWith(s, WS.viper, 'Skink Starseer');
+    const t = enterCombat(engine, s);
+    expect(engine.decision(t)).toMatchObject({
+      kind: 'reaction',
+      options: expect.arrayContaining([
+        expect.objectContaining({ abilityId: CRUSHING_COILS_ID, targets: [enemy.id] }),
+      ]),
+    });
+    const use = {
+      t: 'ability' as const,
+      unit: m.id,
+      abilityId: CRUSHING_COILS_ID,
+      target: enemy.id,
+    };
+    const label = (pass: (d: number) => boolean) => (r: { events: GameEvent[] }) =>
+      r.events.some(
+        (x) => x.t === 'roll' && x.label.startsWith('Crushing Coils') && pass(x.dice[0]!),
+      );
+    const miss = applyUntil(
+      engine,
+      t,
+      use,
+      label((d) => d < 3),
+    ).state;
+    expect(unitGrants(scenario, miss, named(miss, enemy.name)).keywords).not.toContain(
+      'STRIKE-LAST',
+    );
+    const hit = applyUntil(
+      engine,
+      t,
+      use,
+      label((d) => d >= 3),
+    ).state;
+    expect(unitGrants(scenario, hit, named(hit, enemy.name)).keywords).toContain('STRIKE-LAST');
+  });
+
+  it(`Bind and Bite (${BIND_AND_BITE_ID}): combat attacks crit on 4+ against a Strike-last target`, () => {
+    const s = summoned(SUMMON_VIPER_ID, WS.viper);
+    const { m, enemy } = fightWith(s, WS.viper, 'Kroxigor');
+    const weapon = profileOf(scenario, m).weapons[0]!;
+    const sit = { attacker: m, target: enemy, weapon, mode: 'fight' as const };
+    expect(critOnOf(scenario, s, sit as never)).toBe(6);
+    addEffectFor(s, CRUSHING_COILS_ID, m, enemy);
+    expect(critOnOf(scenario, s, sit as never)).toBe(4);
+  });
+
+  it(`Locus of the Murder God (${LOCUS_ID}): -1 to wound against Daughters of Khaine Infantry wholly within 12"`, () => {
+    const s = summoned(SUMMON_HEART_ID, WS.heart);
+    const heart = s.units[manifestationUnitId(0, WS.heart)]!;
+    const sisters = named(s, 'Blood Sisters');
+    const krox = named(s, 'Kroxigor');
+    placeUnit(scenario, s, heart.id, 30, 30);
+    placeUnit(scenario, s, sisters.id, 30, 36);
+    const weapon = profileOf(scenario, krox).weapons.find((w) => w.kind === 'melee')!;
+    const mods = () =>
+      attackModifiers(scenario, s, {
+        attacker: krox,
+        target: sisters,
+        weapon,
+        mode: 'fight',
+      } as never).filter((x) => x.source === 'Locus of the Murder God');
+    expect(mods()).toEqual([expect.objectContaining({ stat: 'wound', value: -1 })]);
+    placeUnit(scenario, s, sisters.id, 30, 50);
+    expect(mods()).toEqual([]);
   });
 });

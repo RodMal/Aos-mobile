@@ -32,6 +32,7 @@ import {
   abilitiesOf,
   addEffect,
   effectsOnUnit,
+  hasEffectiveKeyword,
   legalTargetsForSpec,
   registerAbility,
 } from '../../engine/abilities/effects.js';
@@ -520,7 +521,7 @@ function useCommunion(ctx: Ctx, shrineId: string, targetId: string | undefined):
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
   const option = communionOption(ctx.scenario, ctx.s, shrine, decision)[0];
   if (option?.t !== 'ability') illegal('In Dark Communion cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a friendly Daughters of Khaine Wizard or Priest within 3" of the shrine.');
   }
   shrine.abilitiesUsed = [...(shrine.abilitiesUsed ?? []), IN_DARK_COMMUNION_ID];
@@ -806,7 +807,7 @@ function useMatriarch(ctx: Ctx, unitId: string, targetId: string | undefined): v
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
   const option = matriarchOption(ctx.scenario, ctx.s, unit, decision)[0];
   if (option?.t !== 'ability') illegal('Divine Matriarch cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a visible friendly Daughters of Khaine Priest or Wizard wholly within 12".');
   }
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), DIVINE_MATRIARCH_ID];
@@ -871,7 +872,7 @@ function useBlademaster(ctx: Ctx, unitId: string, targetId: string | undefined):
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
   const option = blademasterOption(ctx.scenario, ctx.s, unit, decision)[0];
   if (option?.t !== 'ability') illegal('Fanatical Blademaster cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a visible friendly Daughters of Khaine unit wholly within 12".');
   }
   const st = dok(ctx.s, unit.owner)!;
@@ -1373,7 +1374,7 @@ function useTwoBodies(ctx: Ctx, unitId: string, targetId: string | undefined): v
   const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
   const option = unit ? twoBodiesOption(scenario, s, unit, decision)[0] : undefined;
   if (!unit || option?.t !== 'ability') illegal('Two Bodies, One Soul cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a destroyed Morathi-Khaine or Shadow Queen.');
   }
   const target = s.units[targetId]!;
@@ -1477,7 +1478,7 @@ function useParagon(ctx: Ctx, unitId: string, targetId: string | undefined): voi
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
   const option = paragonOption(ctx.scenario, ctx.s, unit, decision)[0];
   if (option?.t !== 'ability') illegal('Paragon of Slaughter cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a visible friendly Daughters of Khaine Infantry unit wholly within 12".');
   }
   markUsed(ctx, unit, PARAGON_OF_SLAUGHTER_ID, true);
@@ -1549,7 +1550,7 @@ function useWitchbrew(ctx: Ctx, unitId: string, targetId: string | undefined): v
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
   const option = witchbrewOption(ctx.scenario, ctx.s, unit, decision)[0];
   if (option?.t !== 'ability') illegal('Witchbrew cannot be used now.');
-  if (!targetId || !option.targets.includes(targetId)) {
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
     illegal('Pick a visible friendly non-Unique Daughters of Khaine unit wholly within 12".');
   }
   markUsed(ctx, unit, WITCHBREW_ID, false);
@@ -2092,6 +2093,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     snapshot(ctx, player, false);
     noteWarCryCharge(ctx, player);
     noteCrimson(ctx, player);
+    noteEdge(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
@@ -2127,6 +2129,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...crystalTouchOption(scenario, state, u),
       ...handOfKhaineOption(scenario, state, u),
       ...catechismsOption(scenario, state, u),
+      ...edgeOption(scenario, state, u),
+      ...coilsOfViperOption(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -2164,6 +2168,14 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === CRYSTAL_TOUCH_ID) {
       useCrystalTouch(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === UNNATURAL_EDGE_ID) {
+      useEdge(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === CRUSHING_COILS_ID) {
+      useCrushingCoils(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === SHADOW_LEAP_ID) {
@@ -2865,4 +2877,236 @@ registerAbility({
   name: 'Dance of Doom (Strike-last)',
   kind: 'activated',
   effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
+});
+
+// ─── Manifestations of Khaine (DK7b) ────────────────────────────────────────────
+
+export const SUMMON_BLADEWIND_ID = '493d-2026-920c-4789';
+export const SUMMON_VIPER_ID = 'da66-3e89-b90a-a1bf';
+export const SUMMON_HEART_ID = '1331-7d9d-0431-044f';
+export const UNNATURAL_EDGE_ID = '691a-d5ae-709-24cb';
+export const CRUSHING_COILS_ID = 'abf4-806d-a81e-92e4';
+export const BIND_AND_BITE_ID = 'dd01-00e4-35dc-2d36';
+export const LOCUS_ID = 'cdc6-d70f-4f4a-8f50';
+/** The effect Unnatural Edge leaves: no ward rolls for the rest of the battle (not a BSData id). */
+const EDGE_NO_WARD_ID = `${UNNATURAL_EDGE_ID}:noWard`;
+const BLADEWIND_WARSCROLL = 'a031-d36-2ec0-9f6a';
+const VIPER_WARSCROLL = '263f-60be-7369-dedb';
+const HEART_WARSCROLL = 'e3eb-4f22-cd25-b6d7';
+
+/** Summon Bladewind, casting value 6: wholly within 12", more than 9" from enemies (I168). */
+registerAbility({
+  id: SUMMON_BLADEWIND_ID,
+  name: 'Summon Bladewind',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 6,
+  summonWarscrollId: BLADEWIND_WARSCROLL,
+  summonRange: 12,
+  summonMinEnemyGap: 9,
+});
+
+/** Summon Bloodwrack Viper, casting value 6: wholly within 12", more than 9" from enemies (I168). */
+registerAbility({
+  id: SUMMON_VIPER_ID,
+  name: 'Summon Bloodwrack Viper',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 6,
+  summonWarscrollId: VIPER_WARSCROLL,
+  summonRange: 12,
+  summonMinEnemyGap: 9,
+});
+
+/** Summon Heart of Fury, casting value 6: wholly within 18" (I168). */
+registerAbility({
+  id: SUMMON_HEART_ID,
+  name: 'Summon Heart of Fury',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 6,
+  summonWarscrollId: HEART_WARSCROLL,
+  summonRange: 18,
+  summonMinEnemyGap: 0,
+});
+
+/** Unnatural Edge (Bladewind): offered at the start of combat when it charged this turn (I168). */
+function edgeOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield' || !unit.charged) return [];
+  if (!hasAbility(scenario, unit, UNNATURAL_EDGE_ID) || usedThisTurn(unit, UNNATURAL_EDGE_ID)) {
+    return [];
+  }
+  const targets = enemiesInCombat(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: UNNATURAL_EDGE_ID,
+      name: 'Unnatural Edge (damage: no ward rolls)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useEdge(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? edgeOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Unnatural Edge cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick an enemy unit in combat with the Bladewind.');
+  }
+  markUsed(ctx, unit, UNNATURAL_EDGE_ID, false);
+  const target = ctx.s.units[targetId]!;
+  addEffect(ctx.s, {
+    id: UNNATURAL_EDGE_ID,
+    name: 'Unnatural Edge',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Unnatural Edge: if ${unit.name} damages ${target.name} this phase, it loses its ward rolls.`,
+  });
+}
+
+/** Unnatural Edge: once the Bladewind's combat attacks allocate damage to the target. */
+function noteEdge(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const marks = (s.effects ?? []).filter((e) => e.id === UNNATURAL_EDGE_ID && e.owner === player);
+  for (const mark of marks) {
+    const hit = ctx.events.some(
+      (e) =>
+        e.t === 'attacks' &&
+        e.mode === 'fight' &&
+        e.attacker === mark.sourceUnit &&
+        e.target === mark.targetUnit &&
+        e.damage > 0,
+    );
+    if (!hit) continue;
+    const target = s.units[mark.targetUnit];
+    if (!target || effectsOnUnit(s, target.id).some((e) => e.id === EDGE_NO_WARD_ID)) continue;
+    addEffect(s, {
+      id: EDGE_NO_WARD_ID,
+      name: 'Unnatural Edge (no ward rolls)',
+      sourceUnit: mark.sourceUnit,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'battle',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Unnatural Edge: ${target.name} cannot make ward rolls for the rest of the battle.`,
+    });
+  }
+}
+
+registerAbility({
+  id: UNNATURAL_EDGE_ID,
+  name: 'Unnatural Edge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: EDGE_NO_WARD_ID,
+  name: 'Unnatural Edge (no ward rolls)',
+  kind: 'activated',
+  effectGrants: () => ({ disableWard: true }),
+});
+
+/** Crushing Coils' targets: enemy Heroes and Monsters in combat with the Bloodwrack Viper. */
+function crushingCoilsTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => hasKeyword(scenario, e, 'HERO') || hasKeyword(scenario, e, 'MONSTER'),
+  );
+}
+
+/** Crushing Coils (Bloodwrack Viper): at the start of combat, on 3+ the target has Strike-last (I168). */
+function coilsOfViperOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!hasAbility(scenario, unit, CRUSHING_COILS_ID) || usedThisTurn(unit, CRUSHING_COILS_ID)) {
+    return [];
+  }
+  const targets = crushingCoilsTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: CRUSHING_COILS_ID,
+      name: 'Crushing Coils (3+: Strike-last)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useCrushingCoils(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? coilsOfViperOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Crushing Coils cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick an enemy Hero or Monster in combat with the Bloodwrack Viper.');
+  }
+  markUsed(ctx, unit, CRUSHING_COILS_ID, false);
+  const target = ctx.s.units[targetId]!;
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Crushing Coils (3+)', dice: [die] });
+  if (die < 3) return;
+  addEffect(ctx.s, {
+    id: CRUSHING_COILS_ID,
+    name: 'Crushing Coils (Strike-last)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({ t: 'note', text: `Crushing Coils: ${target.name} has Strike-last this turn.` });
+}
+
+registerAbility({
+  id: CRUSHING_COILS_ID,
+  name: 'Crushing Coils',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
+});
+
+/** Bind and Bite (Bloodwrack Viper): combat attacks crit on 4+ against a Strike-last target (I168). */
+registerAbility({
+  id: BIND_AND_BITE_ID,
+  name: 'Bind and Bite',
+  kind: 'passive',
+  bsdata: true,
+  critOn: (_self, sit, scenario, state) =>
+    sit.mode === 'fight' && hasEffectiveKeyword(scenario, state, sit.target, 'STRIKE-LAST')
+      ? 4
+      : undefined,
+});
+
+/**
+ * Locus of the Murder God (Heart of Fury): -1 to wound for attacks that target friendly
+ * Daughters of Khaine Infantry wholly within 12" of it (I168).
+ */
+registerAbility({
+  id: LOCUS_ID,
+  name: 'Locus of the Murder God',
+  kind: 'passive',
+  bsdata: true,
+  areaModifiers: (source, sit, scenario) =>
+    sit.target.owner === source.owner &&
+    source.status === 'battlefield' &&
+    hasKeyword(scenario, sit.target, DOK) &&
+    hasKeyword(scenario, sit.target, 'INFANTRY') &&
+    unitWhollyWithin(scenario, source, sit.target, WARSCROLL_RANGE)
+      ? [{ stat: 'wound', value: -1, source: 'Locus of the Murder God' }]
+      : [],
 });

@@ -133,7 +133,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **32 implemented, 0 partly, 7 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **39 implemented, 0 partly, 0 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
@@ -186,15 +186,15 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Manifestations of Khaine
 
-| Ability                 | Lore or manifestation    | BSData id           | Status  | Gap                   | Task |
-| ----------------------- | ------------------------ | ------------------- | ------- | --------------------- | ---- |
-| Summon Bladewind        | Manifestations of Khaine | 493d-2026-920c-4789 | Missing | Summon spell          | DK7b |
-| Summon Bloodwrack Viper | Manifestations of Khaine | da66-3e89-b90a-a1bf | Missing | Summon spell          | DK7b |
-| Summon Heart of Fury    | Manifestations of Khaine | 1331-7d9d-0431-044f | Missing | Summon spell          | DK7b |
-| Unnatural Edge          | Bladewind                | 691a-d5ae-709-24cb  | Missing | Manifestation ability | DK7b |
-| Crushing Coils          | Bloodwrack Viper         | abf4-806d-a81e-92e4 | Missing | Manifestation ability | DK7b |
-| Bind and Bite           | Bloodwrack Viper         | dd01-00e4-35dc-2d36 | Missing | Manifestation ability | DK7b |
-| Locus of the Murder God | Heart of Fury            | cdc6-d70f-4f4a-8f50 | Missing | Manifestation ability | DK7b |
+| Ability                 | Lore or manifestation    | BSData id           | Status      | Gap                   | Task |
+| ----------------------- | ------------------------ | ------------------- | ----------- | --------------------- | ---- |
+| Summon Bladewind        | Manifestations of Khaine | 493d-2026-920c-4789 | Implemented | Summon spell          | DK7b |
+| Summon Bloodwrack Viper | Manifestations of Khaine | da66-3e89-b90a-a1bf | Implemented | Summon spell          | DK7b |
+| Summon Heart of Fury    | Manifestations of Khaine | 1331-7d9d-0431-044f | Implemented | Summon spell          | DK7b |
+| Unnatural Edge          | Bladewind                | 691a-d5ae-709-24cb  | Implemented | Manifestation ability | DK7b |
+| Crushing Coils          | Bloodwrack Viper         | abf4-806d-a81e-92e4 | Implemented | Manifestation ability | DK7b |
+| Bind and Bite           | Bloodwrack Viper         | dd01-00e4-35dc-2d36 | Implemented | Manifestation ability | DK7b |
+| Locus of the Murder God | Heart of Fury            | cdc6-d70f-4f4a-8f50 | Implemented | Manifestation ability | DK7b |
 
 ### Not in this audit
 

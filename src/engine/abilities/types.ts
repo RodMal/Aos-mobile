@@ -178,6 +178,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => Modifier[];
+  /**
+   * The lowest unmodified hit roll that is a critical hit for attacks made by a unit whose
+   * warscroll has this ability (Bind and Bite), or undefined to leave it unchanged.
+   */
+  critOn?: (
+    self: UnitState,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => number | undefined;
   /** The weapon as `unit` (whose warscroll has this ability) uses it. */
   weaponFor?: (unit: UnitState, weapon: Weapon, scenario: Scenario, state: GameState) => Weapon;
   /**
