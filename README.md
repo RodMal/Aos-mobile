@@ -1,6 +1,6 @@
 # AoS Mobile
 
-Play Warhammer Age of Sigmar (4th edition, General's Handbook 2026-27) on your phone against a computer opponent. The first matchup is Sylvaneth vs Seraphon on the battleplan Into the Fire.
+Play Warhammer Age of Sigmar (4th edition, General's Handbook 2026-27) on your phone against a computer opponent. Three factions are playable: Sylvaneth, Seraphon and Daughters of Khaine. The first matchup was Sylvaneth vs Seraphon on the battleplan Into the Fire.
 
 It is a static web app: no server, no account. The rules engine and the opponent run in the browser.
 

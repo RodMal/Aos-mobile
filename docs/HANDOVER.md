@@ -4,7 +4,7 @@ The stable guide to this project: goal, the owner's decisions, the code map and 
 
 ## The goal
 
-The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Other factions come later. Their instruction: **make it playable first.**
+The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13); Cities of Sigmar comes next (CS0). Their instruction: **make it playable first.**
 
 Three earlier attempts failed by perfecting one layer (data, deployment, rules) without ever reaching a playable game. `docs/PRIOR-ATTEMPTS.md` explains what went wrong and what was reused. Do not repeat it: every milestone must end with something the owner can play on their phone.
 

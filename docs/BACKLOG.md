@@ -14,17 +14,9 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK9 Three factions everywhere
-
-- **Ready** (DK8 done 2026-12-13; the How to play and About screens come with F4 and F5; if those are not done yet, update the docs only)
-- **Tier**: haiku
-- **Touches**: docs, ui/drawers
-- **Read**: `docs/HANDOVER.md`, `docs/ROADMAP.md`, `README.md`, the How to play and About screens (F4, F5)
-- **Done when**: the docs and screens that name the two factions name three; `docs/ROADMAP.md` marks the third faction done; the owner is asked to play one game with Daughters of Khaine on a phone.
-
 ### CS0 Plan Cities of Sigmar, the fourth faction
 
-- **After DK9** (owner, 2026-12-13: "If you finish daughters of khaine, go with cities of Sigmar next")
+- **Ready** (DK9 done 2026-12-13; owner, 2026-12-13: "If you finish daughters of khaine, go with cities of Sigmar next")
 - **Tier**: sonnet
 - **Touches**: docs
 - **Read**: `docs/factions/daughters-of-khaine.md` (the template), `scripts/extract-data.mjs`, `data/SOURCE.md`; the parser output already has `cities-of-sigmar.json` at the pinned BSData commit
