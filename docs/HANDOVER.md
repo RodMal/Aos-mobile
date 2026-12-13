@@ -243,3 +243,19 @@ Size: 200 seeds x 2 sides = 400 games per matchup. The standard error of a win r
 - `engineScreen`: on Into the Fire the baseline already sets the Realmshaper Engine at (37.5, 21.5), in front of golden-lions-2, so the placement is the same on all 200 deploy seeds checked; it differs on other battleplans (Treacherous Ground, in the test). Off.
 
 No champion v5; v4 unchanged, `pnpm game-hashes` IDENTICAL (baseline and champion).
+
+### DK8 result (2026-12-13): the NPC plays Daughters of Khaine
+
+The Daughters of Khaine pack hook (`DAUGHTERS_OF_KHAINE_NPC` in `src/rules/factions/daughtersOfKhaine.ts`, readings in I169) answers the start-of-combat abilities, Fire and Flight, Fight and Flight, Shadow Leap and the hero-phase buffs (Surge of Hatred, Dance of Doom, Mindrazor, Steed of Shadows); tests in `daughtersOfKhaine.test.ts` ("The NPC plays Daughters of Khaine (DK8)"). The hook runs through `chooseNpcAction`, so the app's champion uses it; `pnpm selfplay A=baseline` calls the plain baseline and does not. `pnpm selfplay` takes `LISTS=<p0>,<p1>` (`sylvaneth`, `seraphon`, `dok`; default `sylvaneth,seraphon`).
+
+Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-40, each seed twice with sides swapped, 80 games a line, app budget, 4 jobs at once):
+
+- `LISTS=dok,seraphon`: Daughters of Khaine 32, Seraphon 46, 2 draws (40.0%).
+- `LISTS=seraphon,dok`: Seraphon 40, Daughters of Khaine 36, 4 draws (45.0%).
+- `LISTS=dok,sylvaneth`: Daughters of Khaine 18, Sylvaneth 56, 6 draws (22.5%).
+- `LISTS=sylvaneth,dok`: Sylvaneth 76, Daughters of Khaine 4 (5.0%).
+- Worst decision 1.56 s and worst NPC turn 3.1 s (Node, this sandbox, 4 jobs at once), over the 750 ms per decision budget in the same way as v4's own worst decisions (M5l).
+
+Daughters of Khaine is about even with Seraphon and well behind Sylvaneth, which wins most games from either seat. Before DK8 the champion stopped on an illegal All-out Attack in Surge of Hatred's immediate fight; the baseline now checks `commandBlocker` for a fight's All-out Attack (`pnpm game-hashes` IDENTICAL, champion v4 unchanged).
+
+Daughters of Khaine games are uploaded like other games. `ownerGamePositions` (`src/ai/train/games.ts`) skips an owner game whose `lists` name other factions than the training engine's Sylvaneth and Seraphon, because training replays every record on that engine.

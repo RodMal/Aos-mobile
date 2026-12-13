@@ -94,6 +94,7 @@ import {
 } from '../engine/abilities/manifestations.js';
 import { findSummonPlacement, fitTargets } from '../engine/abilities/magic.js';
 import { unitBounds } from '../engine/query.js';
+import { commandBlocker } from '../engine/eligibility.js';
 import { npcOubliettePicks, npcTimeFlow, TIME_FLOW_REROLL_ID } from '../engine/manifestations.js';
 import {
   GROUNDSHAKER_ID,
@@ -252,7 +253,12 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
     case 'targets': {
       const unit = state.units[d.unit]!;
       const { allocations, value } = bestAllocations(engine, state, unit, d.mode, opts);
-      const allOutAttack = allocations.length > 0 && value >= 2 && canAllOutAttack(state, unit);
+      // A fight outside the combat phase (Surge of Hatred) cannot take All-out Attack.
+      const allOutAttack =
+        allocations.length > 0 &&
+        value >= 2 &&
+        canAllOutAttack(state, unit) &&
+        !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit);
       return { t: 'targets', allocations, ...(allOutAttack ? { allOutAttack } : {}) };
     }
     case 'placeOfPower': {

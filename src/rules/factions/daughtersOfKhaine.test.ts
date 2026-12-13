@@ -37,10 +37,11 @@ import {
 } from '../../engine/test-helpers.js';
 import type { GameEvent } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
-import { profileOf } from '../../engine/query.js';
+import { profileOf, unitDistance } from '../../engine/query.js';
 import { allocateDamage } from '../../engine/damage.js';
 import { addEffect, manifestationUnitId } from '../../engine/abilities/index.js';
 import {
+  DAUGHTERS_OF_KHAINE_NPC,
   ANOINTED_RITUALIST_ID,
   BLESSINGS_OF_KHAINE_ID,
   BLOODY_SUCCESSION_ID,
@@ -1616,5 +1617,81 @@ describe('Manifestations of Khaine (DK7b)', () => {
     expect(mods()).toEqual([expect.objectContaining({ stat: 'wound', value: -1 })]);
     placeUnit(scenario, s, sisters.id, 30, 50);
     expect(mods()).toEqual([]);
+  });
+});
+
+describe('The NPC plays Daughters of Khaine (DK8)', () => {
+  const npc = (s: GameState) => DAUGHTERS_OF_KHAINE_NPC.chooseAction(engine, s, 0);
+  /** The NPC's hero-phase pick once its other hero abilities are used up. */
+  const buff = (s: GameState) => {
+    let t = s;
+    for (let i = 0; i < 6; i++) {
+      const a = npc(t);
+      if (
+        a?.t !== 'ability' ||
+        [STEED_OF_SHADOWS_ID, MINDRAZOR_ID, DANCE_OF_DOOM_ID].includes(a.abilityId)
+      )
+        return a;
+      t = applyUntil(engine, t, a, () => true).state;
+      while (engine.decision(t)?.kind !== 'main')
+        t = engine.apply(t, engine.defaultAction(t)).state;
+    }
+    return npc(t);
+  };
+
+  it('uses a start-of-combat ability on the enemy it can reach', () => {
+    const s = fresh();
+    const sisters = named(s, 'Blood Sisters');
+    const guard = named(s, 'Saurus Guard');
+    keepOnly(s, [sisters.id, guard.id]);
+    placeUnit(scenario, s, sisters.id, 20, 22);
+    const edge = Math.max(...sisters.models.map((m) => m.x));
+    placeUnit(scenario, s, guard.id, edge + 2.5, 22);
+    const t = enterCombat(engine, s);
+    expect(npc(t)).toEqual({
+      t: 'ability',
+      unit: sisters.id,
+      abilityId: CRYSTAL_TOUCH_ID,
+      target: guard.id,
+    });
+  });
+
+  it('casts Steed of Shadows on a unit far from the enemy, Mindrazor or Dance of Doom near it', () => {
+    const s = fresh();
+    s.phase = 'hero';
+    const morathi = named(s, 'Morathi-Khaine');
+    const sisters = named(s, 'Blood Sisters');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [morathi.id, sisters.id, kroxigor.id]);
+    placeUnit(scenario, s, morathi.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    placeUnit(scenario, s, kroxigor.id, 50, 28);
+    expect(buff(s)).toMatchObject({
+      unit: morathi.id,
+      abilityId: STEED_OF_SHADOWS_ID,
+    });
+    placeUnit(scenario, s, kroxigor.id, 30, 28);
+    expect([DANCE_OF_DOOM_ID, MINDRAZOR_ID]).toContain(
+      (buff(s) as { abilityId?: string }).abilityId,
+    );
+  });
+
+  it('Shadow Leaps toward a far enemy, landing more than 9" away', () => {
+    const s = fresh();
+    s.phase = 'movement';
+    const stalkers = named(s, 'Khainite Shadowstalkers');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [stalkers.id, kroxigor.id]);
+    placeUnit(scenario, s, stalkers.id, 10, 10);
+    placeUnit(scenario, s, kroxigor.id, 40, 40);
+    const leap = npc(s);
+    expect(leap).toEqual({ t: 'ability', unit: stalkers.id, abilityId: SHADOW_LEAP_ID });
+    const t = engine.apply(s, leap!).state;
+    const place = npc(t);
+    expect(place?.t).toBe('place');
+    const after = engine.apply(t, place!).state;
+    const moved = named(after, stalkers.name);
+    expect(unitDistance(scenario, moved, named(after, kroxigor.name))).toBeGreaterThan(9);
+    expect(unitDistance(scenario, moved, named(after, kroxigor.name))).toBeLessThan(16);
   });
 });

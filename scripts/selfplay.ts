@@ -3,6 +3,7 @@
  *
  *   pnpm selfplay A=champion B=baseline N=40
  *   pnpm selfplay A=champion B=baseline N=40 FROM=41   # seeds 41..80
+ *   pnpm selfplay A=baseline B=baseline LISTS=dok,seraphon   # other armies (default sylvaneth,seraphon)
  *
  * `A` and `B` are `baseline`, `champion`, or a path to an NpcConfig JSON file. Prints A's
  * win/draw/loss, mean VP margin and the time per decision and per NPC turn (Node, this machine;
@@ -11,7 +12,12 @@
 import { readFileSync } from 'node:fs';
 import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import { playMatch, type NpcSpec } from '../src/ai/selfplay.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
+import {
+  DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+  type ArmyList,
+} from '../src/data/lists.js';
 import { refuseHeldOut } from '../src/ai/seeds.js';
 import { createEngine, createScenario } from '../src/engine/index.js';
 import { startGame } from '../src/engine/test-helpers.js';
@@ -35,9 +41,19 @@ const N = Number(args.N ?? 40);
 const FROM = Number(args.FROM ?? 1);
 const deploy = args.deploy === '1' || args.deploy === 'true';
 for (let seed = FROM; seed < FROM + N; seed++) refuseHeldOut(seed, 'pnpm selfplay');
-const engine = createEngine(
-  createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-);
+const LIST_KEYS: Record<string, [string, ArmyList]> = {
+  sylvaneth: ['Sylvaneth', SYLVANETH_LORDS_OF_THE_CLAN],
+  seraphon: ['Seraphon', SERAPHON_SUNCLAW_STARHOST],
+  dok: ['Daughters of Khaine', DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD],
+};
+const lists = (args.LISTS ?? 'sylvaneth,seraphon').split(',').map((k) => {
+  const l = LIST_KEYS[k];
+  if (!l) throw new Error(`LISTS: unknown army ${k} (${Object.keys(LIST_KEYS).join(', ')})`);
+  return l;
+});
+if (lists.length !== 2) throw new Error('LISTS takes two armies, player 0 first.');
+const [P0, P1] = [lists[0]![0], lists[1]![0]];
+const engine = createEngine(createScenario([lists[0]![1], lists[1]![1]]));
 startGame(engine, 0); // warm-up: set-up is computed once per engine
 
 let win = 0;
@@ -45,8 +61,8 @@ let draw = 0;
 let loss = 0;
 let margin = 0;
 let games = 0;
-// By army (player 0 is always Sylvaneth, player 1 Seraphon), and by A's seat.
-const army = { sylvaneth: 0, seraphon: 0, draw: 0 };
+// By army (player 0 is always LISTS' first army), and by A's seat.
+const army = { p0: 0, p1: 0, draw: 0 };
 const asSeat = [
   { games: 0, wins: 0 },
   { games: 0, wins: 0 },
@@ -65,8 +81,8 @@ for (let seed = FROM; seed < FROM + N; seed++) {
     const a = swapped ? 1 : 0;
     games++;
     if (r.winner === 'draw') army.draw++;
-    else if (r.winner === 0) army.sylvaneth++;
-    else army.seraphon++;
+    else if (r.winner === 0) army.p0++;
+    else army.p1++;
     asSeat[a]!.games++;
     if (r.winner === a) asSeat[a]!.wins++;
     if (r.winner === 'draw') draw++;
@@ -93,10 +109,10 @@ console.log(
   `A wins ${win}  draws ${draw}  losses ${loss}  (${((100 * win) / games).toFixed(1)}% wins)`,
 );
 console.log(
-  `by army (each game counted once per side order): Sylvaneth (player 0) ${army.sylvaneth}  Seraphon (player 1) ${army.seraphon}  draws ${army.draw}  (Sylvaneth ${((100 * army.sylvaneth) / games).toFixed(1)}%)`,
+  `by army (each game counted once per side order): ${P0} (player 0) ${army.p0}  ${P1} (player 1) ${army.p1}  draws ${army.draw}  (${P0} ${((100 * army.p0) / games).toFixed(1)}%)`,
 );
 console.log(
-  `A as player 0 (Sylvaneth): ${asSeat[0]!.wins}/${asSeat[0]!.games} wins  A as player 1 (Seraphon): ${asSeat[1]!.wins}/${asSeat[1]!.games} wins`,
+  `A as player 0 (${P0}): ${asSeat[0]!.wins}/${asSeat[0]!.games} wins  A as player 1 (${P1}): ${asSeat[1]!.wins}/${asSeat[1]!.games} wins`,
 );
 console.log(`mean VP margin (A - B) ${(margin / games).toFixed(2)}`);
 console.log(

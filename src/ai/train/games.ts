@@ -6,7 +6,8 @@
  * the store) arrives with M5o.
  *
  * Only games played under the current rules version are used: older actions may replay into a
- * different game. A game that does not replay legally, or does not finish, is skipped.
+ * different game. Only games of the training engine's two armies are used (DK8): a game with
+ * another faction, such as Daughters of Khaine, would replay as a different game. A game that does not replay legally, or does not finish, is skipped.
  *
  * Pure: the caller reads the file and passes the parsed JSON.
  */
@@ -21,6 +22,7 @@ const RecordSchema = z.object({
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
+  lists: z.array(z.looseObject({ faction: z.string() })).optional(),
 });
 
 const EnvelopeSchema = z.object({
@@ -81,7 +83,9 @@ export function ownerGamePositions(
   let used = 0;
   let skipped = 0;
   for (const r of records) {
-    const game = r.rules === rulesVersion ? replayRecord(engine, r) : null;
+    const sameArmies =
+      !r.lists || r.lists.every((l, i) => l.faction === engine.scenario.armies[i]?.faction);
+    const game = r.rules === rulesVersion && sameArmies ? replayRecord(engine, r) : null;
     if (!game) {
       skipped++;
       continue;
