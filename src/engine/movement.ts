@@ -59,6 +59,8 @@ export interface PlaceRules {
   allowance: number;
   caster?: UnitId;
   minEnemyGap?: number;
+  /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
+  replacement?: { near?: { units: readonly UnitId[]; range: number } };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
    * stay in combat with them (or leave), but not enter combat with any other unit.
@@ -112,7 +114,25 @@ export function checkMovePlacement(
   // A summoned manifestation and a replacement unit are set up, not moved: no allowance.
   const setUp =
     rules.reason === 'summon' || rules.reason === 'replacement' || rules.reason === 'relocate';
-  if (rules.reason === 'replacement') {
+  const near = rules.reason === 'replacement' ? rules.replacement?.near : undefined;
+  if (near) {
+    const anchors = near.units
+      .map((id) => state.units[id])
+      .filter((u): u is UnitState => u?.status === 'battlefield' && u.id !== unit.id)
+      .flatMap((u) => unitFootprints(scenario, u));
+    const away = placement.models
+      .filter((m) => !anchors.some((a) => footprintGap(ends.get(m.i)!, a) <= near.range + DIST_EPS))
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `Must be set up within ${formatInches(near.range)} of ${near.units
+          .map((id) => state.units[id]?.name ?? id)
+          .join(' or ')}.`,
+        models: away,
+      });
+    }
+  } else if (rules.reason === 'replacement') {
     const outside = modelsOutsideOvergrowth(
       scenario,
       state,

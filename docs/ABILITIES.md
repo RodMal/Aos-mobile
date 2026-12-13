@@ -133,7 +133,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **14 implemented, 0 partly, 25 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **16 implemented, 0 partly, 23 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
@@ -155,12 +155,12 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 | Ability                       | Unit                    | BSData id           | Status      | Gap                                                                                                                         | Task |
 | ----------------------------- | ----------------------- | ------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- | ---- |
 | Surge of Hatred               | Morathi-Khaine          | 2925-df8c-f180-1ab2 | Implemented | `daughtersOfKhaine.test.ts` (D3 mortal damage on each enemy in combat; the Shadow Queen piles in and attacks); I158         |      |
-| The Iron Heart of Khaine      | Morathi-Khaine          | f064-3a5e-fb26-e0bc | Missing     | Hooks on each blood rite                                                                                                    | DK5c |
+| The Iron Heart of Khaine      | Morathi-Khaine          | f064-3a5e-fb26-e0bc | Implemented | After each blood rite pick 1: unseen, Heal (D6), Shadow Queen moves, set up again, Control 5/15 (I163)                      | DK5c |
 | Divine Matriarch              | Morathi-Khaine          | ff03-c010-4749-0b58 | Implemented | `daughtersOfKhaine.test.ts` (+1 casting and chanting for a Priest or Wizard wholly within 12"); I159                        |      |
 | Coils of the Shadow           | The Shadow Queen        | 45b1-996a-ba6-aef1  | Implemented | Start-of-combat window, 3+: constricted until your next turn; crits on 5+ against it (I161)                                 | DK5b |
 | Battle Damaged                | The Shadow Queen        | 4a6f-037a-8356-36f9 | Implemented | `daughtersOfKhaine.test.ts` (Heartrender 5 attacks at 10 damage points)                                                     |      |
 | Crown of Serpents             | The Shadow Queen        | deb0-8004-bd3d-3e2f | Implemented | Start-of-combat window; 5 dice, +2 against a constricted target, pick effects (I162)                                        | DK5b |
-| Two Bodies, One Soul          | The Shadow Queen        | 69ea-11cf-7610-62bb | Missing     | Sets up a replacement unit near Morathi-Khaine or the Shadow Queen                                                          | DK5c |
+| Two Bodies, One Soul          | The Shadow Queen        | 69ea-11cf-7610-62bb | Implemented | Hero phase, once per battle after 3 Blessings: replacement within 3" of Morathi-Khaine or the Shadow Queen (I164)           | DK5c |
 | Fanatical Blademaster         | Slaughter Queen         | d5b5-053a-4b14-e10b | Implemented | `daughtersOfKhaine.test.ts` (3+: blessings for the target until your next turn; 2 after 3 uses of Blessings; Exalted); I160 |      |
 | Fire and Flight               | Khinerai Heartrenders   | a454-bea2-61a4-a2c0 | Missing     | Move 2D6" after shooting                                                                                                    | DK6  |
 | Fight and Flight              | Khinerai Lifetakers     | 73b1-d6ce-3015-d404 | Missing     | Move 12" out of combat in a combat phase                                                                                    | DK6  |

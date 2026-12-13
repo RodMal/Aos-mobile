@@ -34,6 +34,7 @@ import {
   unitsOf,
 } from './query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from './types.js';
+import { controlOf } from './abilities/effects.js';
 
 /** Terrain control range (Core Rules): models within 3" of a terrain feature contest it. */
 const TERRAIN_CONTROL_RANGE = 3;
@@ -249,11 +250,12 @@ export function featureController(
     const unit = state.units[id]!;
     if (unit.status !== 'battlefield' || unit.isManifestation) continue;
     const p = profileOf(scenario, unit);
-    if (p.control <= 0 || p.isFactionTerrain || p.isManifestation) continue;
+    const control = controlOf(scenario, state, unit);
+    if (control <= 0 || p.isFactionTerrain || p.isManifestation) continue;
     for (const i of aliveIndices(unit)) {
       const fp = modelFootprint(scenario, unit, i);
       if (featureDistance(scenario, feature, [fp]) <= TERRAIN_CONTROL_RANGE + DIST_EPS) {
-        scores[unit.owner] += p.control;
+        scores[unit.owner] += control;
       }
     }
   }

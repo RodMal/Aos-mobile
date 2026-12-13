@@ -107,6 +107,7 @@ import {
   powerGroups,
 } from '../engine/factionTerrainActive.js';
 import { autoGrowthAnswer } from '../rules/factions/sylvaneth.js';
+import { nearReplacementPlacement } from '../rules/factions/daughtersOfKhaine.js';
 import { activeObjectives } from '../rules/core/objectives.js';
 import { batteringRamOptions, has, lifebloomOptions } from '../engine/sylvanethActive.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
@@ -688,7 +689,8 @@ function placeAction(
   }
   if (d.reason === 'replacement') {
     // The Land Awakens / The Goddess Of Life: the spot at an objective it wants, else take it back.
-    const placement = replacementPlacement(engine, state, unit);
+    const placement =
+      nearReplacementPlacement(engine, state) ?? replacementPlacement(engine, state, unit);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'relocate') {

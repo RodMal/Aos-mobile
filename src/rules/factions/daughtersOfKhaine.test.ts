@@ -7,6 +7,7 @@ import {
 import { canCharge } from '../../engine/eligibility.js';
 import {
   castOrChantRerollOf,
+  controlOf,
   critOnOf,
   healingPrevented,
   unitGrants,
@@ -20,7 +21,7 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import { chargePlacement } from '../../ai/placement.js';
 import { mayShoot, usedWeapon } from '../../engine/combat.js';
-import { isModelVisibleToModel } from '../../engine/terrain.js';
+import { isModelVisibleToModel, isUnitVisible } from '../../engine/terrain.js';
 import { WYLDWOOD_REVENANTS_ID } from '../../engine/abilities/sylvaneth.js';
 import { RngCursor } from '../../engine/rng.js';
 import {
@@ -50,6 +51,9 @@ import {
   SURGE_OF_HATRED_ID,
   COILS_OF_THE_SHADOW_ID,
   CROWN_OF_SERPENTS_ID,
+  IRON_HEART_ID,
+  TWO_BODIES_ID,
+  nearReplacementPlacement,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
   activeBlessings,
@@ -786,5 +790,149 @@ describe('The Shadow Queen in the combat phase', () => {
         min: Math.min(picks, 5),
       });
     }
+  });
+});
+
+describe(`The Iron Heart of Khaine (${IRON_HEART_ID})`, () => {
+  /** A blood rite (an anointed Blood Sisters unit falls) with Morathi-Khaine on the battlefield. */
+  function rite(setUp?: (s: GameState) => void) {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const queen = named(s, 'The Shadow Queen');
+    const sisters = named(s, 'Blood Sisters');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [morathi.id, queen.id, sisters.id, kroxigor.id]);
+    placeUnit(scenario, s, morathi.id, 20, 30);
+    placeUnit(scenario, s, queen.id, 30, 40);
+    const edge = Math.max(...morathi.models.map((m) => m.x));
+    placeUnit(scenario, s, kroxigor.id, edge + 10, 30);
+    setUp?.(s);
+    dok(s).anointed = [sisters.id];
+    const ctx = ctxOf(s, [destroyed(sisters)]);
+    EXT.afterAction!(ctx, 0);
+    EXT.afterActionChoices!(ctx, 0);
+    return { s, morathi, queen, kroxigor };
+  }
+  const pick = (s: GameState, id: string) => engine.apply(s, { t: 'choose', value: id }).state;
+
+  it('asks for 1 effect after each blood rite; unseen hides Morathi-Khaine beyond combat range', () => {
+    const { s, morathi, kroxigor } = rite();
+    const d = engine.decision(s);
+    expect(d).toMatchObject({ kind: 'packChoice', key: 'ironHeart', min: 1, max: 1 });
+    // No damage on either: the heal effects are not offered.
+    expect(d?.kind === 'packChoice' && d.options.map((o) => o.id)).toEqual([
+      'veil',
+      'move',
+      'redeploy',
+      'control',
+    ]);
+    expect(isUnitVisible(scenario, s, named(s, kroxigor.name), named(s, morathi.name))).toBe(true);
+    const t = pick(s, 'veil');
+    expect(isUnitVisible(scenario, t, named(t, kroxigor.name), named(t, morathi.name))).toBe(false);
+    const near = editable(t);
+    const edge = Math.max(...named(near, morathi.name).models.map((m) => m.x));
+    placeUnit(scenario, near, kroxigor.id, edge + 4, 30);
+    expect(
+      isUnitVisible(scenario, near, named(near, kroxigor.name), named(near, morathi.name)),
+    ).toBe(true);
+    // It lasts until the start of the army's next turn.
+    expect(t.effects?.find((e) => e.targetUnit === morathi.id)).toMatchObject({
+      expires: 'startOfNextTurn',
+    });
+  });
+
+  it('heals Morathi-Khaine or the Shadow Queen by D6', () => {
+    const { s, morathi } = rite((x) => {
+      named(x, 'Morathi-Khaine').damage = 4;
+    });
+    const r = engine.apply(s, { t: 'choose', value: 'heal' });
+    const die = r.events.find((x) => x.t === 'roll' && x.label.includes('Heal'));
+    const roll = die?.t === 'roll' ? die.dice[0]! : 0;
+    expect(named(r.state, morathi.name).damage).toBe(Math.max(0, 4 - roll));
+  });
+
+  it('lets the Shadow Queen make a Normal Move, or Retreat when in combat', () => {
+    const { s, queen } = rite();
+    const t = pick(s, 'move');
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: queen.id, reason: 'normal' });
+  });
+
+  it('sets Morathi-Khaine up again more than 9" from all enemy units', () => {
+    const { s, morathi } = rite();
+    const t = pick(s, 'redeploy');
+    expect(engine.decision(t)).toMatchObject({
+      kind: 'place',
+      unit: morathi.id,
+      reason: 'relocate',
+    });
+    expect(t.stack.at(-1)).toMatchObject({ minEnemyGap: 9, relocate: { kind: 'ironHeart' } });
+  });
+
+  it("sets Morathi-Khaine's Control to 5 and the Shadow Queen's to 15 for the turn", () => {
+    const { s, morathi, queen } = rite();
+    const t = pick(s, 'control');
+    expect(controlOf(scenario, t, named(t, morathi.name))).toBe(5);
+    expect(controlOf(scenario, t, named(t, queen.name))).toBe(15);
+  });
+
+  it('is not asked without Morathi-Khaine on the battlefield', () => {
+    const { s } = rite((x) => {
+      destroyed(named(x, 'Morathi-Khaine'));
+    });
+    expect(engine.decision(s)).not.toMatchObject({ kind: 'packChoice', key: 'ironHeart' });
+  });
+});
+
+describe(`Two Bodies, One Soul (${TWO_BODIES_ID})`, () => {
+  /** The Shadow Queen destroyed, Morathi-Khaine on the battlefield, Blessings used `used` times. */
+  function fallen(used: number) {
+    const s = fresh();
+    const morathi = named(s, 'Morathi-Khaine');
+    const queen = named(s, 'The Shadow Queen');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [morathi.id, queen.id, kroxigor.id]);
+    placeUnit(scenario, s, morathi.id, 20, 30);
+    placeUnit(scenario, s, kroxigor.id, 50, 30);
+    destroyed(queen);
+    dok(s).blessingsUsed = used;
+    return { s, morathi, queen };
+  }
+
+  it('sets up an identical Shadow Queen within 3" of Morathi-Khaine, once per battle', () => {
+    const { s, morathi, queen } = fallen(3);
+    expect(abilityOption(s, morathi, TWO_BODIES_ID)?.targets).toEqual([queen.id]);
+    const use = {
+      t: 'ability' as const,
+      unit: morathi.id,
+      abilityId: TWO_BODIES_ID,
+      target: queen.id,
+    };
+    const t = engine.apply(s, use).state;
+    expect(engine.decision(t)).toMatchObject({
+      kind: 'place',
+      unit: queen.id,
+      reason: 'replacement',
+    });
+    // Far from Morathi-Khaine is not legal.
+    const far = {
+      unit: queen.id,
+      models: t.units[queen.id]!.models.map((m, i) => ({ i, x: 40, y: 50, rot: 0 })),
+    };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const spot = nearReplacementPlacement(engine, t)!;
+    expect(spot).not.toBeNull();
+    const u = engine.apply(t, { t: 'place', placement: spot }).state;
+    const back = u.units[queen.id]!;
+    expect(back).toMatchObject({ status: 'battlefield', damage: 0, replaced: true });
+    expect(abilityOption(u, named(u, 'Morathi-Khaine'), TWO_BODIES_ID)).toBeUndefined();
+    // Passing the set-up takes the use back.
+    const undone = engine.apply(t, { t: 'pass' }).state;
+    expect(undone.units[queen.id]!.status).toBe('destroyed');
+    expect(abilityOption(undone, named(undone, 'Morathi-Khaine'), TWO_BODIES_ID)).toBeDefined();
+  });
+
+  it('needs Blessings of Khaine used 3 or more times', () => {
+    const { s, morathi } = fallen(2);
+    expect(abilityOption(s, morathi, TWO_BODIES_ID)).toBeUndefined();
   });
 });

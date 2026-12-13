@@ -219,6 +219,19 @@ export interface AbilityDefinition {
    */
   effectPreventsHealing?: boolean;
   /**
+   * The effect's target unit is not visible to `attacker` (an enemy unit) now (The Iron Heart of
+   * Khaine: only visible within combat range).
+   */
+  effectHidesUnit?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    target: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
+  effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
+  /**
    * A battle formation ability that hides `target`'s model `targetIdx` from `attacker`'s model
    * `attackerIdx`. Asked only while `target`'s army has this ability in its battle formation.
    */
