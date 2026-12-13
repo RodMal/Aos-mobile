@@ -1,6 +1,6 @@
 # Daughters of Khaine: plan
 
-The owner's third faction (owner, 2026-12-13: "Prepare to add a new faction for my AOS MOBILE APP. CREATE THE PLAN FOR DAUGHTERS OF KHAINE AND START DEVELOPING"). This is roadmap step 9 ("M6 third faction") in `docs/ROADMAP.md`. Tasks DK1 to DK9 are in `docs/BACKLOG.md`; this file says why they are shaped and ordered the way they are.
+The owner's third faction (owner, 2026-12-13: "Prepare to add a new faction for my AOS MOBILE APP. CREATE THE PLAN FOR DAUGHTERS OF KHAINE AND START DEVELOPING"). This is roadmap step 9 ("M6 third faction") in `docs/ROADMAP.md`. Tasks DK2 to DK9 are in `docs/BACKLOG.md` (DK0 and DK1 are done); this file says why they are shaped and ordered the way they are.
 
 ## How a faction gets into the app
 
@@ -32,6 +32,10 @@ What Sylvaneth and Seraphon took, read from the code (2026-12-13, `main` 82e0ffb
 | 5. NPC                | DK8                                       | The NPC plays Daughters of Khaine sensibly; self-play smoke across all three factions                           |
 | 6. Close out          | DK9                                       | Docs, How to play, About and the audit say three factions; owner plays a game on a phone                        |
 
+## What the data holds (DK1)
+
+`data/factions/daughters-of-khaine.json` at BSData `28ca9405`: 34 warscrolls (including Scourge of Aqshy and Scourge of Ghyran versions, Morathi-Khaine and The Shadow Queen, and the Avatar of Khaine), 5 battle traits (Blood Rites, Anointed Ritualist, Bloody Succession, Strident War Cry, Blessings of Khaine), 4 battle formations (Coven of Blood, Frenzied Devotees, Cold-Hearted Murderers, Fervent Ritualists), 3 enhancement tables and 9 lore options, of which three are the faction's own (Lore of Shadows, Prayers of the Khainite Cult, Manifestations of Khaine). Every warscroll builds a playable profile (`catalog.test.ts`). Regiments of Renown are pruned, as for the other factions.
+
 ## What the audit is expected to find
 
 From general knowledge of the faction, not from the data. DK2 replaces this list with the data's own, and every behaviour is written from the data's text, never from this list:
@@ -46,6 +50,6 @@ The engine already has wards, prayers, manifestations, reserves (Seraphon's), re
 
 ## What only the owner can provide
 
-1. **Access to RodMal/BSData-parser** (read), attached to the project, so a session can run `pnpm data:extract` at the pin. DK1 is blocked until then. If the parser's generated `data/v1` output is not committed, the session also needs BSData/age-of-sigmar-4th attached read-only to run `pnpm data:sync` at `28ca9405`.
+1. **Access to RodMal/BSData-parser** (read): given 2026-12-13. Its committed `packages/aos-data/data/v1` output at `1d8e554` held Daughters of Khaine at BSData `28ca9405`, so DK1 extracted it with no `data:sync`.
 2. **The owner's Daughters of Khaine list**, as a GW app export (the importer reads it), for DK3. Without one, DK3 builds a legal 2000-point list from the data for the owner's approval.
 3. **Rulings** on any reading DK2 to DK7 cannot settle from the text, recorded in `docs/RULES-DECISIONS.md`.

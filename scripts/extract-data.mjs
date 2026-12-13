@@ -15,14 +15,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FACTIONS = ['sylvaneth', 'seraphon', 'universal'];
+const FACTIONS = ['sylvaneth', 'seraphon', 'daughters-of-khaine', 'universal'];
 const RULESET = 'ghb-2026-27';
 
 const args = process.argv.slice(2);
 const refresh = args.includes('--refresh');
 const outFlag = args.indexOf('--out');
 const outArg = outFlag >= 0 ? args[outFlag + 1] : undefined;
-const src = args.find((a, i) => !a.startsWith('--') && i !== outFlag + 1);
+const src = args.find((a, i) => !a.startsWith('--') && (outFlag < 0 || i !== outFlag + 1));
 if (!src || (outFlag >= 0 && !outArg)) {
   console.error('usage: pnpm data:extract <path to aos-data/data/v1> [--refresh] [--out <dir>]');
   process.exit(1);

@@ -49,25 +49,17 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ui/drawers/Menu.tsx`, `src/ui/game/rulesVersion.ts`, `data/SOURCE.md`, `src/ai/params/champion.json`
 - **Done when**: the menu has an "About" entry showing the app version (`package.json`), `RULES_VERSION`, the NPC champion version and the BSData commit the data was extracted at; the values come from code or build constants, not hand-typed copies; a unit test checks each value is shown.
 
-### DK1 Daughters of Khaine data and catalog
-
-- **Blocked until the owner attaches RodMal/BSData-parser (read) to the project (asked 2026-12-13)**
-- **Tier**: sonnet
-- **Touches**: data
-- **Read**: `docs/factions/daughters-of-khaine.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
-- **Done when**: with BSData-parser checked out at the pinned commit (data at BSData `28ca9405`), the faction's slug is added to `FACTIONS` in `scripts/extract-data.mjs` and `pnpm data:extract` writes `data/factions/<slug>.json` without `--refresh` (Sylvaneth, Seraphon and universal unchanged; `lores.json` gains only the new faction's lores); `data/SOURCE.md` lists the new file; `catalog.ts` adds it to `CoreFactionSlug`, `CORE_FACTION_SLUGS` and `FACTIONS`; `catalog.test.ts` checks its pin and schema and builds a playable profile for every one of its warscrolls; `pnpm game-hashes` is IDENTICAL. If the parser's `data/v1` output is not committed, the task also needs BSData/age-of-sigmar-4th attached read-only to run `pnpm data:sync` at `28ca9405`; ask the owner.
-
 ### DK2 Daughters of Khaine ability audit
 
-- **After DK1**
+- **Ready (DK1 done 2026-12-13)**
 - **Tier**: sonnet
 - **Touches**: docs
-- **Read**: `docs/ABILITIES.md`, `data/factions/<slug>.json` (from DK1), `docs/factions/daughters-of-khaine.md`
+- **Read**: `docs/ABILITIES.md`, `data/factions/daughters-of-khaine.json`, `docs/factions/daughters-of-khaine.md`
 - **Done when**: `docs/ABILITIES.md` has a Daughters of Khaine section in the existing format covering the battle traits, formations, enhancements, lores and every warscroll that the DK3 list or a likely list uses, each row with its BSData id, status Missing and a batch (DK4 to DK7, about 8 abilities each); abilities that need a new engine hook are named and given their own `sonnet+review` task in this file; `docs/factions/daughters-of-khaine.md` "What the audit is expected to find" is replaced by a pointer to the audit. Docs only.
 
 ### DK3 A Daughters of Khaine list to play
 
-- **After DK1; needs the owner's list (GW app export) or approval of a built one**
+- **Needs the owner's list (GW app export) or approval of a built one**
 - **Tier**: sonnet
 - **Touches**: data, rules, e2e
 - **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/`
@@ -146,7 +138,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- DK1 needs RodMal/BSData-parser attached to the project (read) to extract the Daughters of Khaine data at the pin; DK3 needs the owner's Daughters of Khaine list (GW app export) or approval of one built from the data (asked 2026-12-13).
+- DK3 needs the owner's Daughters of Khaine list (GW app export) or approval of one built from the data (asked 2026-12-13).
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later

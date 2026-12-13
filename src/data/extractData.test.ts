@@ -5,7 +5,15 @@
  * (D1) needs --refresh. A refused run writes nothing.
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,6 +24,7 @@ const dataDir = join(root, 'data');
 const FILES = [
   'factions/sylvaneth.json',
   'factions/seraphon.json',
+  'factions/daughters-of-khaine.json',
   'factions/universal.json',
   'lores.json',
   'ruleset.json',
@@ -37,7 +46,7 @@ function sourceFromRepo(edit?: (slug: string, faction: Record<string, unknown>) 
   const src = tempDir();
   mkdirSync(join(src, 'factions'));
   mkdirSync(join(src, 'rulesets'));
-  for (const slug of ['sylvaneth', 'seraphon', 'universal']) {
+  for (const slug of ['sylvaneth', 'seraphon', 'daughters-of-khaine', 'universal']) {
     const faction = JSON.parse(readFileSync(join(dataDir, `factions/${slug}.json`), 'utf8'));
     edit?.(slug, faction);
     writeFileSync(join(src, `factions/${slug}.json`), JSON.stringify(faction));
@@ -65,6 +74,15 @@ describe('data:extract', () => {
     const out = outCopy();
     const run = extract(sourceFromRepo(), out);
     expect(run.status, run.stderr).toBe(0);
+    expect(snapshot(out)).toEqual(snapshot(dataDir));
+  });
+
+  it('adds a faction at the pin and leaves the others as they are (DK1)', () => {
+    const out = outCopy();
+    rmSync(join(out, 'factions/daughters-of-khaine.json'));
+    const run = extract(sourceFromRepo(), out);
+    expect(run.status, run.stderr).toBe(0);
+    expect(existsSync(join(out, 'factions/daughters-of-khaine.json'))).toBe(true);
     expect(snapshot(out)).toEqual(snapshot(dataDir));
   });
 
