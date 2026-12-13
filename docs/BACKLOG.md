@@ -14,13 +14,51 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS0 Plan Cities of Sigmar, the fourth faction
+### CS1 Cities of Sigmar data and catalog
 
-- **Ready** (DK9 done 2026-12-13; owner, 2026-12-13: "If you finish daughters of khaine, go with cities of Sigmar next")
+- **Ready** (CS0 done 2026-12-13: plan in `docs/factions/cities-of-sigmar.md`)
+- **Tier**: sonnet
+- **Touches**: data
+- **Read**: `docs/factions/cities-of-sigmar.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
+- **Done when**: with RodMal/BSData-parser at `1d8e554` (data at BSData `28ca9405`), `cities-of-sigmar` is added to `FACTIONS` in `scripts/extract-data.mjs` and `pnpm data:extract` writes `data/factions/cities-of-sigmar.json` without `--refresh` (the other factions and universal unchanged; `lores.json` gains only Cities of Sigmar lores); `data/SOURCE.md` lists the file; the catalog adds the faction as Daughters of Khaine was added; `catalog.test.ts` checks its pin and schema and builds a playable profile for every warscroll; `pnpm game-hashes` IDENTICAL.
+
+### CS2 Cities of Sigmar list proposal and ability audit
+
+- **After CS1**
 - **Tier**: sonnet
 - **Touches**: docs
-- **Read**: `docs/factions/daughters-of-khaine.md` (the template), `scripts/extract-data.mjs`, `data/SOURCE.md`; the parser output already has `cities-of-sigmar.json` at the pinned BSData commit
-- **Done when**: `docs/factions/cities-of-sigmar.md` holds the same phases as Daughters of Khaine (data at the same pin, an ability audit for a built-in list from recent tournament results, the list, abilities in batches, the NPC, docs), and the matching CS tasks are added to this backlog after CS0, the first one Ready.
+- **Read**: `docs/factions/cities-of-sigmar.md` (The list), `docs/ABILITIES.md`, `data/factions/cities-of-sigmar.json`, `src/rules/army/legality.ts`
+- **Done when**: a legal 2000-point list modelled on the Cherokee Open list, built only from the data at the pin and with no Regiment of Renown, is written into `docs/factions/cities-of-sigmar.md` and checked with `checkList` in a scratch test; `docs/ABILITIES.md` has a Cities of Sigmar section covering its battle traits, formation, enhancements, lores and warscrolls, each row with BSData id, status Missing and a batch (CS4 to CS7, about 8 each, split into lettered tasks as for Daughters of Khaine); abilities that need a new engine hook get their own `sonnet+review` task; the owner is asked to approve the list or send their own export. Docs only.
+
+### CS3 A Cities of Sigmar list to play
+
+- **After CS2 and the owner's approval of the list**
+- **Tier**: sonnet
+- **Touches**: data, rules, e2e
+- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/daughters-of-khaine.test.ts`
+- **Done when**: the list is in `src/data/lists.ts`, passes `checkList`, and its points and model count are tested; the picker offers it for either side; a sim plays it against each of the other three lists to the end of round 5 with the baseline on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
+
+### CS4 to CS7 Cities of Sigmar abilities
+
+- **After CS3; the batches and their lettered tasks come from the CS2 audit**
+- **Tier**: sonnet+review
+- **Touches**: rules, engine
+- **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
+
+### CS8 The NPC plays Cities of Sigmar
+
+- **After CS7**
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Read**: the Daughters of Khaine pack hook (`DAUGHTERS_OF_KHAINE_NPC`), `src/ai/baseline.ts`, HANDOVER "DK8 result"
+- **Done when**: as DK8: the NPC uses the faction's activated abilities, with tests; `pnpm selfplay A=champion B=champion LISTS=...` against each faction, both seats, seeds 1-40, recorded in HANDOVER; champion v4 unchanged; training still skips owner games of other armies.
+
+### CS9 Four factions everywhere
+
+- **After CS8**
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: as DK9 for four factions; the owner is asked to play one game with Cities of Sigmar on a phone.
 
 ### F1 Docs refresh: M4 is done
 
