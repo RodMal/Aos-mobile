@@ -1,6 +1,6 @@
 # Daughters of Khaine: plan
 
-The owner's third faction (owner, 2026-12-13: "Prepare to add a new faction for my AOS MOBILE APP. CREATE THE PLAN FOR DAUGHTERS OF KHAINE AND START DEVELOPING"). This is roadmap step 9 ("M6 third faction") in `docs/ROADMAP.md`. Tasks DK2 to DK9 are in `docs/BACKLOG.md` (DK0 and DK1 are done); this file says why they are shaped and ordered the way they are.
+The owner's third faction (owner, 2026-12-13: "Prepare to add a new faction for my AOS MOBILE APP. CREATE THE PLAN FOR DAUGHTERS OF KHAINE AND START DEVELOPING"). This is roadmap step 9 ("M6 third faction") in `docs/ROADMAP.md`. Tasks DK3 to DK9 are in `docs/BACKLOG.md` (DK0 to DK2 are done); this file says why they are shaped and ordered the way they are.
 
 ## How a faction gets into the app
 
@@ -36,20 +36,12 @@ What Sylvaneth and Seraphon took, read from the code (2026-12-13, `main` 82e0ffb
 
 `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: 34 warscrolls (including Scourge of Aqshy and Scourge of Ghyran versions, Morathi-Khaine and The Shadow Queen, and the Avatar of Khaine), 5 battle traits (Blood Rites, Anointed Ritualist, Bloody Succession, Strident War Cry, Blessings of Khaine), 4 battle formations (Coven of Blood, Frenzied Devotees, Cold-Hearted Murderers, Fervent Ritualists), 3 enhancement tables and 9 lore options, of which three are the faction's own (Lore of Shadows, Prayers of the Khainite Cult, Manifestations of Khaine). Every warscroll builds a playable profile (`catalog.test.ts`). Regiments of Renown are pruned, as for the other factions.
 
-## What the audit is expected to find
+## The audit
 
-From general knowledge of the faction, not from the data. DK2 replaces this list with the data's own, and every behaviour is written from the data's text, never from this list:
-
-- An army-wide bonus that grows as the battle rounds pass (Blood Rites).
-- A faction-wide ward.
-- Heroes and units that change the army's state: shrines carried into battle, priests with prayers, a hero with two warscrolls (Morathi).
-- Units that set up away from the battlefield or move across it unusually (Khinerai, Shadowstalkers).
-- Spell, prayer and manifestation lores.
-
-The engine already has wards, prayers, manifestations, reserves (Seraphon's), relocation (Sylvaneth's) and start-of-round hooks, so most of this should be new rules on existing hooks rather than new engine machinery. DK2 names any ability that needs a new hook, and that ability gets its own task tiered `sonnet+review`.
+`docs/ABILITIES.md`, section "Daughters of Khaine: Coven of Blood": 39 abilities in five batches (DK4 battle traits, formation and faction terrain; DK5 Morathi-Khaine, The Shadow Queen and the Slaughter Queen; DK6 the other units and the two enhancements; DK7 spells and prayers; DK7b manifestations). The list it covers comes from recent tournament results, as the owner asked (2026-12-13): a Coven of Blood list from the AoS Madrid Championship 2026, whose units are also among the most used in Daughters of Khaine lists in 2026 (Woehammer's "Inside the lists" statistics).
 
 ## What only the owner can provide
 
 1. **Access to RodMal/BSData-parser** (read): given 2026-12-13. Its committed `packages/aos-data/data/v1` output at `1d8e554` held Daughters of Khaine at BSData `28ca9405`, so DK1 extracted it with no `data:sync`.
-2. **The owner's Daughters of Khaine list**, as a GW app export (the importer reads it), for DK3. Without one, DK3 builds a legal 2000-point list from the data for the owner's approval.
+2. **A list for DK3**: the owner has no GW export and asked for one built from recent tournament results (2026-12-13); see The audit.
 3. **Rulings** on any reading DK2 to DK7 cannot settle from the text, recorded in `docs/RULES-DECISIONS.md`.
