@@ -59,6 +59,11 @@ import {
   WICKED_WARDENS_ID,
   CRYSTAL_TOUCH_ID,
   SHADOW_LEAP_ID,
+  FIRE_AND_FLIGHT_ID,
+  FIGHT_AND_FLIGHT_ID,
+  CATECHISMS_ID,
+  CRIMSON_OFFERINGS_ID,
+  HAND_OF_KHAINE_ID,
   wardensActive,
   nearReplacementPlacement,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
@@ -1122,5 +1127,176 @@ describe('Warscroll abilities and enhancements (DK6)', () => {
     expect(abilityOption(back, named(back, stalkers.name), SHADOW_LEAP_ID)).toBeDefined();
     // Not in the hero phase.
     expect(abilityOption(fresh(), named(fresh(), stalkers.name), SHADOW_LEAP_ID)).toBeUndefined();
+  });
+});
+
+describe('Warscroll abilities and Hand of Khaine (DK6b)', () => {
+  const rolled = (label: string, pass: (d: number[]) => boolean) => (r: { events: GameEvent[] }) =>
+    r.events.some((x) => x.t === 'roll' && x.label.startsWith(label) && pass(x.dice));
+  /** `mine` and `theirs` alone, in combat, at the start of the combat phase. */
+  function duel(mine: string, theirs: string, gap = 2) {
+    const s = fresh();
+    const a = named(s, mine);
+    const b = named(s, theirs);
+    keepOnly(s, [a.id, b.id]);
+    placeUnit(scenario, s, a.id, 20, 22);
+    const edge = Math.max(...named(s, mine).models.map((m) => m.x));
+    placeUnit(scenario, s, b.id, edge + gap, 22);
+    return enterCombat(engine, s);
+  }
+
+  it(`Fire and Flight (${FIRE_AND_FLIGHT_ID}): after shooting, a 2D6" move that never comes within combat range`, () => {
+    const s = fresh();
+    const hearts = named(s, 'Khinerai Heartrenders');
+    hearts.shot = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(engine.decision(s)).toMatchObject({ kind: 'packChoice', key: 'fireFlight', min: 0 });
+    // Declined by default (the NPC stays where it is).
+    const stay = engine.apply(s, { t: 'choose', value: '' }).state;
+    expect(engine.decision(stay)).toMatchObject({ kind: 'main' });
+    const t = engine.apply(s, { t: 'choose', value: hearts.id }).state;
+    const frame = t.stack.at(-1);
+    expect(frame).toMatchObject({ t: 'place', reason: 'normal', neverInCombat: true });
+    expect(frame?.t === 'place' && frame.allowance).toBe(
+      frame?.t === 'place' ? frame.dice[0]! + frame.dice[1]! : -1,
+    );
+    // Once per turn for the army: not asked again.
+    const again = editable(engine.apply(t, { t: 'pass' }).state);
+    named(again, 'Khinerai Lifetakers').shot = true;
+    EXT.afterActionChoices!(ctxOf(again), 0);
+    expect(again.stack.some((f) => f.t === 'packChoice')).toBe(false);
+  });
+
+  it(`Fight and Flight (${FIGHT_AND_FLIGHT_ID}): a 12" move out of combat, with D3 mortal damage on 2+ for each unit passed across`, () => {
+    const t = skipWindows(engine, duel('Khinerai Lifetakers', 'Skink Starseer'));
+    const life = named(t, 'Khinerai Lifetakers');
+    expect(engine.decision(t)).toMatchObject({ kind: 'fightPick', player: 0 });
+    expect(abilityOption(t, life, FIGHT_AND_FLIGHT_ID)).toBeDefined();
+    const u = engine.apply(t, {
+      t: 'ability',
+      unit: life.id,
+      abilityId: FIGHT_AND_FLIGHT_ID,
+    }).state;
+    expect(u.stack.at(-1)).toMatchObject({
+      t: 'place',
+      allowance: 12,
+      leaveCombat: true,
+      crossDamage: 'Fight and Flight',
+    });
+    expect(named(u, life.name).fought).toBe(true);
+    const placement = {
+      unit: life.id,
+      models: life.models.map((m, i) => ({ i, x: m.x + 11, y: m.y, rot: m.rot })),
+    };
+    expect(engine.checkPlacement(u, placement)).toEqual([]);
+    const done = applyUntil(
+      engine,
+      u,
+      { t: 'place', placement },
+      rolled('Fight and Flight on', (d) => d[0]! >= 2),
+    );
+    // The mortal damage is allocated to the Starseer.
+    expect(done.state.stack.some((f) => f.t === 'allocate')).toBe(true);
+    // It cannot end in combat.
+    const short = {
+      unit: life.id,
+      models: life.models.map((m, i) => ({ i, x: m.x + 1, y: m.y, rot: m.rot })),
+    };
+    expect(engine.checkPlacement(u, short).length).toBeGreaterThan(0);
+  });
+
+  it(`Catechisms of Violence (${CATECHISMS_ID}): after a nearby fight, a Priest gains 1 ritual point`, () => {
+    const s = fresh();
+    s.phase = 'combat';
+    const hag = named(s, 'Hag Queen');
+    const sisters = named(s, 'Blood Sisters');
+    placeUnit(scenario, s, hag.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    expect(EXT.startOfCombatOptions!(scenario, s, 0).map((o) => o.abilityId)).toContain(
+      CATECHISMS_ID,
+    );
+    EXT.useAbility!(ctxOf(s), { t: 'ability', unit: hag.id, abilityId: CATECHISMS_ID });
+    expect(EXT.startOfCombatOptions!(scenario, s, 0).map((o) => o.abilityId)).not.toContain(
+      CATECHISMS_ID,
+    );
+    sisters.fought = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const d = engine.decision(s);
+    expect(d).toMatchObject({ kind: 'packChoice', key: 'catechism' });
+    const t = engine.apply(s, { t: 'choose', value: hag.id }).state;
+    expect(named(t, 'Hag Queen').ritualPoints).toBe(1);
+    // Asked once for each fight.
+    const u = editable(t);
+    EXT.afterActionChoices!(ctxOf(u), 0);
+    expect(u.stack.some((f) => f.t === 'packChoice')).toBe(false);
+  });
+
+  it(`Crimson Offerings (${CRIMSON_OFFERINGS_ID}): 2 blessings once the Blood Hags' combat attacks destroyed a unit`, () => {
+    const s = fresh();
+    const hags = named(s, 'Blood Hags');
+    const kroxi = named(s, 'Kroxigor');
+    const events = [attacks(hags, kroxi, 'fight'), destroyed(kroxi)];
+    EXT.afterAction!(ctxOf(s, events), 0);
+    expect(dok(s).crimson).toBe(true);
+    dok(s).rites = 1;
+    EXT.turnEndChoices!(ctxOf(s), 0);
+    expect(engine.decision(s)).toMatchObject({ kind: 'packChoice', key: 'blessing', max: 2 });
+    const t = engine.apply(s, { t: 'choose', value: 'haste,zeal' }).state;
+    expect(activeBlessings(t, 0)).toEqual(['haste', 'zeal']);
+    // Shooting kills do not count.
+    const u = fresh();
+    EXT.afterAction!(
+      ctxOf(u, [
+        attacks(named(u, 'Blood Hags'), named(u, 'Kroxigor'), 'shoot'),
+        destroyed(named(u, 'Kroxigor')),
+      ]),
+      0,
+    );
+    expect(dok(u).crimson).toBe(false);
+  });
+
+  it(`Hand of Khaine (${HAND_OF_KHAINE_ID}): a Hero slain on 2D6 above its Health; the bearer fights twice, the second with Strike-last`, () => {
+    const s = duel('Hag Queen', 'Skink Starseer');
+    const hag = named(s, 'Hag Queen');
+    const seer = named(s, 'Skink Starseer');
+    expect(engine.decision(s)).toMatchObject({
+      kind: 'reaction',
+      options: expect.arrayContaining([
+        expect.objectContaining({ abilityId: HAND_OF_KHAINE_ID, targets: [seer.id] }),
+      ]),
+    });
+    const health = profileOf(scenario, seer).health;
+    const use = {
+      t: 'ability' as const,
+      unit: hag.id,
+      abilityId: HAND_OF_KHAINE_ID,
+      target: seer.id,
+    };
+    const miss = applyUntil(
+      engine,
+      s,
+      use,
+      rolled('Hand of Khaine', (d) => d[0]! + d[1]! <= health),
+    ).state;
+    expect(named(miss, seer.name).status).toBe('battlefield');
+    const hit = editable(
+      applyUntil(
+        engine,
+        s,
+        use,
+        rolled('Hand of Khaine', (d) => d[0]! + d[1]! > health),
+      ).state,
+    );
+    expect(named(hit, seer.name).status).toBe('destroyed');
+    named(hit, hag.name).fought = true;
+    hit.stack = [];
+    EXT.afterActionChoices!(ctxOf(hit), 0);
+    const h = named(hit, hag.name);
+    expect(h.fought).toBe(false);
+    expect(unitGrants(scenario, hit, h).keywords).toContain('STRIKE-LAST');
+    // Only once.
+    h.fought = true;
+    EXT.afterActionChoices!(ctxOf(hit), 0);
+    expect(h.fought).toBe(true);
   });
 });

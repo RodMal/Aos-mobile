@@ -499,9 +499,10 @@ export function checkPlacement(
     ...(top?.t === 'place' && top.replacement?.near
       ? { replacement: { near: top.replacement.near } }
       : {}),
-    ...(top?.t === 'place' && top.battleplanMove === 'search-the-ruin'
+    ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
       ? { allowLeaveCombat: true }
       : {}),
+    ...(top?.t === 'place' && top.neverInCombat ? { neverInCombat: true } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   });
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {

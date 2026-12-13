@@ -37,7 +37,9 @@ import {
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { healUnit, inflictMortalDamage } from '../../engine/damage.js';
+import { currentFightTier, eligibleFighters } from '../../engine/eligibility.js';
+import { decision as decisionOf } from '../../engine/decisions.js';
+import { destroyUnit, healUnit, inflictMortalDamage } from '../../engine/damage.js';
 import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
 import {
   armyPackState,
@@ -66,7 +68,7 @@ import {
 } from '../../engine/query.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
 import { PILE_IN_DISTANCE } from '../../engine/movement.js';
-import { PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
+import { isUnitVisible, PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
 import type {
   Action,
   Decision,
@@ -189,6 +191,14 @@ interface DokState extends PackState {
   ironHeart: number;
   /** Two Bodies, One Soul has been used (Once Per Battle (Army)). */
   twoBodiesUsed: boolean;
+  /** Units asked about Fire and Flight this turn. */
+  fireFlightAsked: string[];
+  /** Units whose Fight ability has been resolved this phase (Catechisms, Hand of Khaine). */
+  fightsSeen: string[];
+  /** The unit that slew a Hero with Hand of Khaine this phase and may fight twice. */
+  handFights: string | null;
+  /** A Blood Hags unit's combat attacks destroyed an enemy unit this turn (Crimson Offerings). */
+  crimson: boolean;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -407,16 +417,21 @@ function askBlessing(ctx: Ctx, player: PlayerId): void {
   if (!st || st.rites <= 0) return;
   const open = inactive(st);
   if (open.length === 0) return;
+  // Crimson Offerings (I166): 2 blessings once a Blood Hags unit's combat attacks destroyed a unit.
+  const max = open.length >= 2 && crimsonOffering(ctx, player) ? 2 : 1;
   pushPackChoice(ctx, {
     packId: DOK_PACK_ID,
     player,
     key: 'blessing',
     title: 'Blessings of Khaine',
-    prompt: `You performed ${st.rites} blood rite${st.rites === 1 ? '' : 's'} this turn: pick a blessing to make active for the rest of the battle.`,
+    prompt:
+      max === 2
+        ? `You performed ${st.rites} blood rite${st.rites === 1 ? '' : 's'} this turn: pick up to 2 blessings (Crimson Offerings) to make active for the rest of the battle.`
+        : `You performed ${st.rites} blood rite${st.rites === 1 ? '' : 's'} this turn: pick a blessing to make active for the rest of the battle.`,
     options: blessingOptions(open),
     min: 0,
-    max: 1,
-    defaults: [byPreference(open)[0]!],
+    max,
+    defaults: byPreference(open).slice(0, max),
   });
 }
 
@@ -1674,6 +1689,320 @@ function useShadowLeap(ctx: Ctx, unitId: string): void {
   });
 }
 
+// ─── Warscroll abilities and Hand of Khaine (DK6b) ──────────────────────────────
+
+export const FIRE_AND_FLIGHT_ID = 'a454-bea2-61a4-a2c0';
+export const FIGHT_AND_FLIGHT_ID = '73b1-d6ce-3015-d404';
+export const CATECHISMS_ID = '14e2-ceb9-c771-8206';
+export const CRIMSON_OFFERINGS_ID = '863b-54a7-0844-dbeb';
+export const HAND_OF_KHAINE_ID = 'dba4-17a7-3f99-7253';
+const FIGHT_AND_FLIGHT_MOVE = 12;
+
+/** Whether no ability, attack or move is still being resolved. */
+const settled = (s: GameState): boolean => !s.stack.some((f) => RESOLVING.has(f.t));
+
+// Fire and Flight (Khinerai Heartrenders)
+
+/** Asks a unit that has shot, once its Shoot ability is resolved, whether to move 2D6". */
+function askFireAndFlight(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  if (!st || !settled(ctx.s)) return;
+  if (armyUsedThisTurn(ctx.s, player, FIRE_AND_FLIGHT_ID)) return;
+  const asked = st.fireFlightAsked ?? [];
+  const unit = unitsOf(ctx.s, player).find(
+    (u) =>
+      u.shot &&
+      u.status === 'battlefield' &&
+      !asked.includes(u.id) &&
+      hasAbility(ctx.scenario, u, FIRE_AND_FLIGHT_ID),
+  );
+  if (!unit) return;
+  st.fireFlightAsked = [...asked, unit.id];
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player,
+    key: 'fireFlight',
+    title: 'Fire and Flight',
+    prompt: `${unit.name} has shot: move it 2D6" (not into combat at any point of the move)?`,
+    options: [{ id: unit.id, label: 'Move 2D6"', detail: 'Once per turn for the army.' }],
+    min: 0,
+    max: 1,
+    defaults: [],
+  });
+}
+
+function startFireAndFlight(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || unit.status !== 'battlefield') return;
+  markUsed(ctx, unit, FIRE_AND_FLIGHT_ID, true);
+  const dice = d6s(ctx, 2);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Fire and Flight (2D6")', dice });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: dice[0]! + dice[1]!,
+    dice,
+    neverInCombat: true,
+  });
+}
+
+// Fight and Flight (Khinerai Lifetakers): a FIGHT ability, offered while fighters are picked
+
+function fightAndFlightOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'fightPick' || decision.player !== unit.owner) return [];
+  if (!hasAbility(scenario, unit, FIGHT_AND_FLIGHT_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, FIGHT_AND_FLIGHT_ID)) return [];
+  if (!inCombat(scenario, state, unit)) return [];
+  if (!eligibleFighters(scenario, state, unit.owner).some((u) => u.id === unit.id)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: FIGHT_AND_FLIGHT_ID,
+      name: 'Fight and Flight (move 12" out of combat)',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useFightAndFlight(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision = unit ? decisionOf(ctx.scenario, ctx.s) : null;
+  if (
+    !unit ||
+    !decision ||
+    fightAndFlightOption(ctx.scenario, ctx.s, unit, decision).length === 0
+  ) {
+    illegal('Fight and Flight cannot be used now.');
+  }
+  markUsed(ctx, unit, FIGHT_AND_FLIGHT_ID, true);
+  // It is the unit's Fight ability for the phase, picked in turn like any fight.
+  ctx.s.fightTier = currentFightTier(ctx.scenario, ctx.s);
+  ctx.s.fightPicker = opponent(unit.owner);
+  unit.fought = true;
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: FIGHT_AND_FLIGHT_MOVE,
+    dice: [],
+    leaveCombat: true,
+    crossDamage: 'Fight and Flight',
+  });
+}
+
+// Catechisms of Violence (Hag Queen, Exalted) and Hand of Khaine (heroic trait)
+
+function catechismsOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!hasExalted(scenario, state, unit, CATECHISMS_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, CATECHISMS_ID)) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: CATECHISMS_ID,
+      name: 'Catechisms of Violence (ritual points after fights)',
+      unit: unit.id,
+      cost: 0,
+      targets: [],
+    },
+  ];
+}
+
+function useCatechisms(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || catechismsOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Catechisms of Violence cannot be used now.');
+  }
+  markUsed(ctx, unit, CATECHISMS_ID, true);
+  addEffect(ctx.s, {
+    id: CATECHISMS_ID,
+    name: 'Catechisms of Violence',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Catechisms of Violence: each fight by a Daughters of Khaine unit wholly within 12" of ${unit.name} gives a Priest a ritual point this turn.`,
+  });
+}
+
+/** The Priests a Catechisms of Violence of `hag` can give a ritual point to. */
+export function catechismPriests(
+  scenario: Scenario,
+  state: GameState,
+  hag: UnitState,
+): UnitState[] {
+  return legalTargetsForSpec(scenario, state, hag, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK, 'PRIEST'],
+    filter: (_sc, _st, _src, t) => !t.isManifestation,
+  });
+}
+
+export function handOfKhaineTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => !e.isManifestation && hasKeyword(scenario, e, 'HERO'),
+  );
+}
+
+function handOfKhaineOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, HAND_OF_KHAINE_ID) || usedThisTurn(unit, HAND_OF_KHAINE_ID)) {
+    return [];
+  }
+  const targets = handOfKhaineTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: HAND_OF_KHAINE_ID,
+      name: 'Hand of Khaine (2D6 above Health: slain)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useHandOfKhaine(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || handOfKhaineOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Hand of Khaine cannot be used now.');
+  }
+  const targets = handOfKhaineTargets(ctx.scenario, ctx.s, unit).map((u) => u.id);
+  if (!targetId || !targets.includes(targetId)) {
+    illegal('Pick an enemy Hero in combat with this unit.');
+  }
+  markUsed(ctx, unit, HAND_OF_KHAINE_ID, false);
+  const target = ctx.s.units[targetId]!;
+  const health = profileOf(ctx.scenario, target).health;
+  const dice = d6s(ctx, 2);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Hand of Khaine (above ${health})`,
+    dice,
+  });
+  if (dice[0]! + dice[1]! <= health) return;
+  destroyUnit(ctx, target, 'Hand of Khaine');
+  dok(ctx.s, unit.owner)!.handFights = unit.id;
+  ctx.events.push({
+    t: 'note',
+    text: `Hand of Khaine: ${target.name} is slain, and ${unit.name} can fight twice this phase.`,
+  });
+}
+
+/**
+ * Once a unit's Fight ability is resolved: Hand of Khaine lets it fight again (with Strike-last),
+ * and each Catechisms of Violence in play may give a Priest a ritual point.
+ */
+function afterFights(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  if (!st || ctx.s.phase !== 'combat' || !settled(ctx.s)) return;
+  const { s, scenario } = ctx;
+  for (const unit of unitsOf(s, player)) {
+    const seen = st.fightsSeen ?? [];
+    if (!unit.fought || seen.includes(unit.id)) continue;
+    st.fightsSeen = [...seen, unit.id];
+    if (st.handFights === unit.id) {
+      st.handFights = null;
+      st.fightsSeen = st.fightsSeen.filter((id) => id !== unit.id);
+      if (unit.status === 'battlefield') {
+        unit.fought = false;
+        addEffect(s, {
+          id: HAND_OF_KHAINE_ID,
+          name: 'Hand of Khaine (Strike-last)',
+          sourceUnit: unit.id,
+          targetUnit: unit.id,
+          owner: unit.owner,
+          expires: 'turn',
+        });
+        ctx.events.push({
+          t: 'note',
+          text: `Hand of Khaine: ${unit.name} can fight again this phase, with Strike-last.`,
+        });
+      }
+    }
+    if (!hasKeyword(scenario, unit, DOK)) continue;
+    for (const eff of s.effects ?? []) {
+      if (eff.id !== CATECHISMS_ID || eff.owner !== player) continue;
+      const hag = s.units[eff.sourceUnit];
+      if (!hag || hag.status !== 'battlefield') continue;
+      const near =
+        unit.status === 'battlefield' &&
+        unitWhollyWithin(scenario, hag, unit, WARSCROLL_RANGE) &&
+        isUnitVisible(scenario, s, hag, unit);
+      if (!near) continue;
+      const priests = catechismPriests(scenario, s, hag);
+      if (priests.length === 0) continue;
+      pushPackChoice(ctx, {
+        packId: DOK_PACK_ID,
+        player,
+        key: 'catechism',
+        title: 'Catechisms of Violence',
+        prompt: `${unit.name} has fought: pick a Priest to gain 1 ritual point.`,
+        options: priests.map((p) => ({ id: p.id, label: p.name })),
+        min: 0,
+        max: 1,
+        defaults: [priests[0]!.id],
+      });
+    }
+  }
+}
+
+// Crimson Offerings (Blood Hags)
+
+/** Notes when a Blood Hags unit's combat attacks destroy an enemy unit this turn. */
+function noteCrimson(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  if (!st || st.crimson) return;
+  const { s, scenario } = ctx;
+  const struck = new Set<string>();
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'fight') continue;
+    const attacker = s.units[e.attacker];
+    if (attacker?.owner === player && hasAbility(scenario, attacker, CRIMSON_OFFERINGS_ID)) {
+      struck.add(e.target);
+    }
+  }
+  if (struck.size === 0) return;
+  for (const e of ctx.events) {
+    if (e.t === 'damage' && e.destroyed && struck.has(e.unit)) {
+      st.crimson = true;
+      return;
+    }
+  }
+}
+
+/** Blessings of Khaine picks 2 when Crimson Offerings can be used. */
+function crimsonOffering(ctx: Ctx, player: PlayerId): boolean {
+  const st = dok(ctx.s, player);
+  return (
+    !!st?.crimson &&
+    !armyUsedThisTurn(ctx.s, player, CRIMSON_OFFERINGS_ID) &&
+    unitsOf(ctx.s, player).some((u) => hasAbility(ctx.scenario, u, CRIMSON_OFFERINGS_ID))
+  );
+}
+
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   packId: DOK_PACK_ID,
   factions: [DOK_FACTION],
@@ -1702,6 +2031,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       crownTarget: null,
       ironHeart: 0,
       twoBodiesUsed: false,
+      fireFlightAsked: [],
+      fightsSeen: [],
+      handFights: null,
+      crimson: false,
     };
   },
   startOfRound(ctx, player) {
@@ -1718,6 +2051,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     st.blademasterUsed = false;
     st.coilsUsed = false;
     st.crownPicked = [];
+    if (st.fireFlightAsked) st.fireFlightAsked = [];
+    if (st.crimson) st.crimson = false;
     // Fanatical Blademaster lasts until the start of its army's next turn.
     if (player === ctx.s.active) st.fanatical = [];
   },
@@ -1725,6 +2060,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     snapshot(ctx, player, true);
     snapshotPlaces(ctx, player);
     const st = dok(ctx.s, player);
+    if (st?.fightsSeen?.length) st.fightsSeen = [];
+    if (st?.handFights) st.handFights = null;
     if (st?.succession) {
       st.succession = false;
       askAnointed(ctx, player, 'Bloody Succession');
@@ -1734,10 +2071,13 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     countRites(ctx, player);
     snapshot(ctx, player, false);
     noteWarCryCharge(ctx, player);
+    noteCrimson(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
     askIronHeart(ctx, player);
+    afterFights(ctx, player);
+    askFireAndFlight(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askBlessing(ctx, player);
@@ -1755,6 +2095,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...blademasterOption(scenario, state, unit, decision),
       ...twoBodiesOption(scenario, state, unit, decision),
       ...paragonOption(scenario, state, unit, decision),
+      ...fightAndFlightOption(scenario, state, unit, decision),
       ...witchbrewOption(scenario, state, unit, decision),
       ...shadowLeapOption(scenario, state, unit, decision),
     ];
@@ -1764,6 +2105,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...coilsOption(scenario, state, u),
       ...crownOption(scenario, state, u),
       ...crystalTouchOption(scenario, state, u),
+      ...handOfKhaineOption(scenario, state, u),
+      ...catechismsOption(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -1807,6 +2150,18 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       useShadowLeap(ctx, action.unit);
       return true;
     }
+    if (action.abilityId === FIGHT_AND_FLIGHT_ID) {
+      useFightAndFlight(ctx, action.unit);
+      return true;
+    }
+    if (action.abilityId === CATECHISMS_ID) {
+      useCatechisms(ctx, action.unit);
+      return true;
+    }
+    if (action.abilityId === HAND_OF_KHAINE_ID) {
+      useHandOfKhaine(ctx, action.unit, action.target);
+      return true;
+    }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
     const unit = ctx.s.units[action.unit];
     if (!unit) illegal('No such unit.');
@@ -1847,9 +2202,27 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       }
       case 'blessing':
         if (!id) return;
-        activate(ctx, player, id, 'Blessings of Khaine');
+        for (const b of ids) activate(ctx, player, b, 'Blessings of Khaine');
+        if (ids.length > 1) {
+          const p = ctx.s.players[player];
+          p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CRIMSON_OFFERINGS_ID];
+          ctx.events.push({ t: 'note', text: 'Crimson Offerings: 2 blessings are picked.' });
+        }
         st.blessingsUsed = (st.blessingsUsed ?? 0) + 1;
         return;
+      case 'fireFlight':
+        if (id) startFireAndFlight(ctx, id);
+        return;
+      case 'catechism': {
+        const priest = id ? ctx.s.units[id] : undefined;
+        if (!priest || priest.status !== 'battlefield') return;
+        priest.ritualPoints = (priest.ritualPoints ?? 0) + 1;
+        ctx.events.push({
+          t: 'note',
+          text: `Catechisms of Violence: ${priest.name} gains 1 ritual point (${priest.ritualPoints}).`,
+        });
+        return;
+      }
       case 'blademaster':
         applyBlademaster(ctx, player, ids);
         return;
@@ -2196,4 +2569,45 @@ registerAbility({
   name: 'Shadow Leap',
   kind: 'activated',
   bsdata: true,
+});
+
+/** Fire and Flight (Khinerai Heartrenders): a 2D6" move after shooting, never within combat range (I166). */
+registerAbility({
+  id: FIRE_AND_FLIGHT_ID,
+  name: 'Fire and Flight',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Fight and Flight (Khinerai Lifetakers): a 12" move out of combat after fighting (I166). */
+registerAbility({
+  id: FIGHT_AND_FLIGHT_ID,
+  name: 'Fight and Flight',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Catechisms of Violence (Hag Queen): nearby fights feed a Priest's ritual points (I166). */
+registerAbility({
+  id: CATECHISMS_ID,
+  name: 'Catechisms of Violence',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Crimson Offerings (Blood Hags): a second blessing after a kill in combat (I166). */
+registerAbility({
+  id: CRIMSON_OFFERINGS_ID,
+  name: 'Crimson Offerings',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** Hand of Khaine: slay a Hero, then fight again with Strike-last (I166). */
+registerAbility({
+  id: HAND_OF_KHAINE_ID,
+  name: 'Hand of Khaine',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ keywords: ['STRIKE-LAST'] }),
 });
