@@ -14,4 +14,6 @@ To refresh the BSData-derived files, rebuild the data in BSData-parser (`pnpm da
 pnpm data:extract /path/to/BSData-parser/packages/aos-data/data/v1
 ```
 
+The script refuses a source at another BSData commit than the pin above, and refuses to change a faction file that is already here, so adding a faction (Daughters of Khaine, `docs/factions/daughters-of-khaine.md`) leaves Sylvaneth and Seraphon exactly as they are. A deliberate data refresh (backlog task D1) passes `--refresh`. A refused run writes nothing.
+
 Never edit the JSON under `factions/`, `lores.json` or `ruleset.json` by hand. Rule behaviour lives in `src/rules`, keyed by the ability ids in this data.
