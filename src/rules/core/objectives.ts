@@ -7,6 +7,7 @@
  */
 import type { ObjectiveSpec } from '../../data/battlefield.js';
 import { footprintGap, type Footprint } from '../../geom/index.js';
+import { controlOf } from '../../engine/abilities/effects.js';
 import { DIST_EPS, modelFootprint, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { battleplanRules } from '../battleplans/index.js';
@@ -62,7 +63,8 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const unit = state.units[id]!;
     if (unit.status !== 'battlefield') continue;
     const profile = profileOf(scenario, unit);
-    if (profile.control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
+    const control = controlOf(scenario, state, unit);
+    if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
     const contestingObjectives = new Set<string>();
     const contributed = new Map<string, number>();
     unit.models.forEach((m, i) => {
@@ -70,8 +72,8 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
       const o = contestedObjective(scenario, unit, i, state);
       if (o) {
         contestingObjectives.add(o.id);
-        scores.get(o.id)![unit.owner] += profile.control;
-        contributed.set(o.id, (contributed.get(o.id) ?? 0) + profile.control);
+        scores.get(o.id)![unit.owner] += control;
+        contributed.set(o.id, (contributed.get(o.id) ?? 0) + control);
       }
     });
     // Terror: taken off the unit's control score for each objective it contests, never below 0.

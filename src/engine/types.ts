@@ -295,7 +295,15 @@ export type Frame =
        * For `reason: 'replacement'`: the unit and army as they were before the command, so that
        * `pass` can undo it, and the damage points allocated to the unit once it is set up.
        */
-      replacement?: { undo: { unit: UnitState; player: PlayerState }; damage?: number };
+      replacement?: {
+        undo: { unit: UnitState; player: PlayerState };
+        damage?: number;
+        /**
+         * Two Bodies, One Soul: every model is set up within `range` of one of `units`, in place of
+         * the Sylvaneth creeping overgrowth.
+         */
+        near?: { units: UnitId[]; range: number };
+      };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
       /** For a battleplan-triggered move (e.g. Seize the Embers Search the Ruin underdog 6" move). */
@@ -529,7 +537,16 @@ export type GrowthAsk =
  * it stands; with `undo` it also takes the use back (the army as it was before).
  */
 export interface Relocation {
-  kind: 'huntmaster' | 'rhythm' | 'ambush' | 'shadowcreep' | 'realmroot' | 'chameleon' | 'tunnel';
+  kind:
+    | 'huntmaster'
+    | 'rhythm'
+    | 'ambush'
+    | 'shadowcreep'
+    | 'realmroot'
+    | 'chameleon'
+    | 'tunnel'
+    /** The Iron Heart of Khaine: set up again more than 9" from all enemy units. */
+    | 'ironHeart';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

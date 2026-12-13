@@ -376,6 +376,9 @@ export function relocateViolations(
   return out;
 }
 
+/** The Iron Heart of Khaine: more than 9" from all enemy units. */
+export const IRON_HEART_GAP = 9;
+
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {
   switch (kind) {
@@ -388,6 +391,8 @@ export function relocateGap(kind: Relocation['kind']): number {
       return CHAMELEON_GAP;
     case 'tunnel':
       return TUNNEL_GAP;
+    case 'ironHeart':
+      return IRON_HEART_GAP;
     default:
       return 0;
   }

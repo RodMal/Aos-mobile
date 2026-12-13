@@ -32,6 +32,7 @@ import {
   unitFootprints,
   unitsOf,
 } from '../../../engine/query.js';
+import { controlOf } from '../../../engine/abilities/effects.js';
 import type {
   GameState,
   Phase,
@@ -245,11 +246,11 @@ export function controlsTerrain(
   const scoreFor = (p: PlayerId): number => {
     let total = 0;
     for (const u of eligibleArmyUnits(scenario, state, p)) {
-      const profile = profileOf(scenario, u);
-      if (profile.control <= 0) continue;
+      const control = controlOf(scenario, state, u);
+      if (control <= 0) continue;
       for (const fp of unitFootprints(scenario, u)) {
         if (footprintDistanceToPolygon(fp, terrain.polygon) <= COMBAT_RANGE + DIST_EPS) {
-          total += profile.control;
+          total += control;
         }
       }
     }

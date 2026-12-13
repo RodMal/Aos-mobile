@@ -17,7 +17,13 @@ import {
   type ReadonlyPoint,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { addEffect, formationHidesModel, hasEffectiveKeyword } from './abilities/effects.js';
+import {
+  addEffect,
+  controlOf,
+  effectHidesUnit,
+  formationHidesModel,
+  hasEffectiveKeyword,
+} from './abilities/effects.js';
 import { illegal, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -346,6 +352,9 @@ export function isModelVisibleToModel(
   ) {
     return false;
   }
+  if (target.owner !== attacker.owner && effectHidesUnit(scenario, state, attacker, target)) {
+    return false;
+  }
 
   if (
     hasEffectiveKeyword(scenario, state, target, 'MONSTER') ||
@@ -512,11 +521,12 @@ export function terrainController(
     const unit = state.units[id]!;
     if (unit.status !== 'battlefield' || unit.isManifestation) continue;
     const profile = profileOf(scenario, unit);
-    if (profile.control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
+    const control = controlOf(scenario, state, unit);
+    if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
     for (const i of aliveIndices(unit)) {
       const fp = modelFootprint(scenario, unit, i);
       if (footprintWithinTerrain(fp, terrain, TERRAIN_CONTROL_RANGE)) {
-        scores[unit.owner] += profile.control;
+        scores[unit.owner] += control;
       }
     }
   }

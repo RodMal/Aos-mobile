@@ -26,13 +26,14 @@
  *
  * The faction is a core `EngineExtension` (pack id `daughters-of-khaine`): its state lives in
  * `PlayerState.ext` and its questions use `pushPackChoice`, so the UI shows them with the
- * generic prompt. Readings are I151 to I160 in docs/RULES-DECISIONS.md.
+ * generic prompt. Readings are I151 to I164 in docs/RULES-DECISIONS.md.
  */
 import { addEffect, legalTargetsForSpec, registerAbility } from '../../engine/abilities/effects.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { inflictMortalDamage } from '../../engine/damage.js';
+import { healUnit, inflictMortalDamage } from '../../engine/damage.js';
+import { IRON_HEART_GAP } from '../../engine/relocate.js';
 import {
   armyPackState,
   pushPackChoice,
@@ -53,6 +54,8 @@ import {
   inCombat,
   profileOf,
   unitsOf,
+  formPlacement,
+  unitCentre,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
@@ -60,9 +63,13 @@ import { rollAndPushCharge } from '../../engine/commands.js';
 import { PILE_IN_DISTANCE } from '../../engine/movement.js';
 import { PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
 import type {
+  Action,
   Decision,
+  Engine,
   GameState,
   PlayerId,
+  Placement,
+  PlayerState,
   ReactionOption,
   Scenario,
   UnitOption,
@@ -87,6 +94,9 @@ export const FANATICAL_BLADEMASTER_ID = 'd5b5-053a-4b14-e10b';
 export const SHADOW_QUEEN_BATTLE_DAMAGED_ID = '4a6f-037a-8356-36f9';
 export const COILS_OF_THE_SHADOW_ID = '45b1-996a-ba6-aef1';
 export const CROWN_OF_SERPENTS_ID = 'deb0-8004-bd3d-3e2f';
+export const IRON_HEART_ID = 'f064-3a5e-fb26-e0bc';
+export const TWO_BODIES_ID = '69ea-11cf-7610-62bb';
+export const MORATHI = 'Morathi-Khaine';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -170,6 +180,10 @@ interface DokState extends PackState {
   crownPicked: string[];
   /** Crown of Serpents' target while its effects are being picked. */
   crownTarget: string | null;
+  /** Blood rites whose Iron Heart of Khaine effect is still to be picked. */
+  ironHeart: number;
+  /** Two Bodies, One Soul has been used (Once Per Battle (Army)). */
+  twoBodiesUsed: boolean;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -359,6 +373,7 @@ function countRites(ctx: Ctx, player: PlayerId): void {
     st.rited.push(unit.id);
     st.rites += 1;
     st.ritesTotal += 1;
+    if (ironHeartOf(scenario, s, player)) st.ironHeart += 1;
     ctx.events.push({
       t: 'note',
       text: `Blood Rites: ${unit.name} is destroyed (${why}), a blood rite (${st.rites} this turn).`,
@@ -561,6 +576,22 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
           target: best.id,
         };
       }
+    }
+    // DK5d: Two Bodies, One Soul whenever it can, bringing back the one worth the most points.
+    for (const unit of unitsOf(state, player)) {
+      const option = twoBodiesOption(scenario, state, unit, d)[0];
+      if (option?.t !== 'ability') continue;
+      const best = option.targets
+        .map((id) => state.units[id]!)
+        .sort((a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points)[0]!;
+      const action: Action = {
+        t: 'ability',
+        unit: unit.id,
+        abilityId: TWO_BODIES_ID,
+        target: best.id,
+      };
+      // Only with a legal spot, so it never declares a use it then takes back.
+      if (nearReplacementPlacement(engine, engine.apply(state, action).state)) return action;
     }
     return null;
   },
@@ -1039,6 +1070,303 @@ function applyCrown(ctx: Ctx, player: PlayerId, ids: string[]): void {
   }
 }
 
+// ─── The Iron Heart of Khaine (DK5c) ────────────────────────────────────────────
+
+/** `player`'s Morathi-Khaine on the battlefield with The Iron Heart of Khaine, if any. */
+function ironHeartOf(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState | undefined {
+  return unitsOf(state, player).find((u) => hasAbility(scenario, u, IRON_HEART_ID));
+}
+
+/** `player`'s Shadow Queens on the battlefield. */
+const shadowQueens = (scenario: Scenario, state: GameState, player: PlayerId): UnitState[] =>
+  unitsOf(state, player).filter((u) => isShadowQueen(scenario, u));
+
+/** Frames that mean the ability that destroyed a unit is still being resolved. */
+const RESOLVING: ReadonlySet<string> = new Set([
+  'resolve',
+  'allocate',
+  'targets',
+  'place',
+  'spell',
+  'prayer',
+  'castReact',
+  'chantReact',
+  'ability',
+  'sweep',
+  'vengeance',
+]);
+
+export const IRON_HEART_EFFECTS: readonly { id: string; label: string; detail: string }[] = [
+  {
+    id: 'veil',
+    label: 'Unseen',
+    detail:
+      'Until the start of your next turn, Morathi-Khaine is only visible to enemy units within her combat range.',
+  },
+  { id: 'heal', label: 'Heal Morathi-Khaine', detail: 'Heal (D6) Morathi-Khaine.' },
+  { id: 'healQueen', label: 'Heal the Shadow Queen', detail: 'Heal (D6) the Shadow Queen.' },
+  {
+    id: 'move',
+    label: 'The Shadow Queen moves',
+    detail:
+      'The Shadow Queen uses Normal Move, or Retreat if she is in combat, as if it were your movement phase. After a Retreat in the combat phase she cannot fight this phase.',
+  },
+  {
+    id: 'redeploy',
+    label: 'Set Morathi-Khaine up again',
+    detail: 'Remove Morathi-Khaine and set her up again more than 9" from all enemy units.',
+  },
+  {
+    id: 'control',
+    label: 'Control 5 and 15',
+    detail: "For the rest of the turn, Morathi-Khaine's Control is 5 and the Shadow Queen's is 15.",
+  },
+];
+const IRON_HEART_EFFECT_ID = (id: string): string => `${IRON_HEART_ID}:${id}`;
+
+function ironHeartOptions(scenario: Scenario, state: GameState, morathi: UnitState): string[] {
+  const queens = shadowQueens(scenario, state, morathi.owner);
+  return IRON_HEART_EFFECTS.map((e) => e.id).filter((id) => {
+    switch (id) {
+      case 'heal':
+        return morathi.damage > 0;
+      case 'healQueen':
+        return queens.some((q) => q.damage > 0);
+      case 'move':
+        return queens.some((q) => profileOf(scenario, q).move > 0);
+      default:
+        return true;
+    }
+  });
+}
+
+/** The NPC's pick: heal Morathi-Khaine or the Shadow Queen if wounded, else stay unseen. */
+function npcIronHeart(
+  scenario: Scenario,
+  state: GameState,
+  morathi: UnitState,
+  options: string[],
+): string {
+  const queen = shadowQueens(scenario, state, morathi.owner)[0];
+  if (options.includes('heal') && morathi.damage >= 3) return 'heal';
+  if (options.includes('healQueen') && (queen?.damage ?? 0) >= 3) return 'healQueen';
+  return 'veil';
+}
+
+function askIronHeart(ctx: Ctx, player: PlayerId): void {
+  const st = dok(ctx.s, player);
+  if (!st || st.ironHeart <= 0) return;
+  if (ctx.s.stack.some((f) => RESOLVING.has(f.t))) return;
+  const morathi = ironHeartOf(ctx.scenario, ctx.s, player);
+  if (!morathi) {
+    st.ironHeart = 0;
+    return;
+  }
+  st.ironHeart -= 1;
+  const ids = ironHeartOptions(ctx.scenario, ctx.s, morathi);
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player,
+    key: 'ironHeart',
+    title: 'The Iron Heart of Khaine',
+    prompt: 'You performed a blood rite: pick 1 effect.',
+    options: ids.map((id) => {
+      const e = IRON_HEART_EFFECTS.find((x) => x.id === id)!;
+      return { id, label: e.label, detail: e.detail };
+    }),
+    min: 1,
+    max: 1,
+    defaults: [npcIronHeart(ctx.scenario, ctx.s, morathi, ids)],
+  });
+}
+
+function applyIronHeart(ctx: Ctx, player: PlayerId, id: string | undefined): void {
+  const { s, scenario } = ctx;
+  const morathi = ironHeartOf(scenario, s, player);
+  if (!morathi || !id) return;
+  const queens = shadowQueens(scenario, s, player);
+  const label = IRON_HEART_EFFECTS.find((e) => e.id === id)?.label ?? id;
+  ctx.events.push({ t: 'note', text: `The Iron Heart of Khaine: ${label}.` });
+  const effect = (key: string, target: UnitState, expires: 'turn' | 'startOfNextTurn') =>
+    addEffect(s, {
+      id: IRON_HEART_EFFECT_ID(key),
+      name: `The Iron Heart of Khaine (${label})`,
+      sourceUnit: morathi.id,
+      targetUnit: target.id,
+      owner: player,
+      expires,
+    });
+  switch (id) {
+    case 'veil':
+      effect('veil', morathi, 'startOfNextTurn');
+      return;
+    case 'heal':
+    case 'healQueen': {
+      const target = id === 'heal' ? morathi : queens.find((q) => q.damage > 0);
+      if (!target) return;
+      const roll = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player,
+        label: 'The Iron Heart of Khaine: Heal (D6)',
+        dice: [roll],
+      });
+      healUnit(ctx, target, roll, 'The Iron Heart of Khaine');
+      return;
+    }
+    case 'move': {
+      const queen = queens[0];
+      if (!queen) return;
+      const engaged = inCombat(scenario, s, queen);
+      // Designer's note: after a Retreat in the combat phase she cannot fight this phase.
+      if (engaged && s.phase === 'combat') queen.fought = true;
+      s.stack.push({
+        t: 'place',
+        unit: queen.id,
+        reason: engaged ? 'retreat' : 'normal',
+        allowance: profileOf(scenario, queen).move,
+        dice: [],
+      });
+      return;
+    }
+    case 'redeploy':
+      s.stack.push({
+        t: 'place',
+        unit: morathi.id,
+        reason: 'relocate',
+        allowance: 0,
+        dice: [],
+        minEnemyGap: IRON_HEART_GAP,
+        relocate: { kind: 'ironHeart' },
+      });
+      return;
+    case 'control':
+      effect('control5', morathi, 'turn');
+      for (const q of queens) effect('control15', q, 'turn');
+      return;
+  }
+}
+
+// ─── Two Bodies, One Soul (DK5d) ────────────────────────────────────────────────
+
+/** Morathi-Khaine or the Shadow Queen. */
+const isMorathiOrQueen = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit).name === MORATHI || isShadowQueen(scenario, unit);
+
+const TWO_BODIES_RANGE = 3;
+
+/**
+ * Two Bodies, One Soul's targets for `player`: a destroyed friendly Morathi-Khaine or Shadow
+ * Queen not yet replaced, once Blessings of Khaine has been used 3 or more times, if the army
+ * has the ability (even on a destroyed unit) and has not used it this battle.
+ */
+export function twoBodiesTargets(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState[] {
+  const st = dok(state, player);
+  if (!st || st.twoBodiesUsed || st.blessingsUsed < 3) return [];
+  const mine = state.unitOrder.map((id) => state.units[id]!).filter((u) => u.owner === player);
+  if (!mine.some((u) => hasAbility(scenario, u, TWO_BODIES_ID))) return [];
+  return mine.filter(
+    (u) => u.status === 'destroyed' && !u.replaced && isMorathiOrQueen(scenario, u),
+  );
+}
+
+/** Offered on a friendly Morathi-Khaine or Shadow Queen on the battlefield: the set-up is near her. */
+function twoBodiesOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownHeroPhase(state, unit, decision) || !isMorathiOrQueen(scenario, unit)) return [];
+  const targets = twoBodiesTargets(scenario, state, unit.owner).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: TWO_BODIES_ID,
+      name: 'Two Bodies, One Soul',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+/**
+ * A legal spot for the replacement on top of the stack when it must be set up near other units
+ * (Two Bodies, One Soul): rings around each of them, nearest first. Null if none is found.
+ */
+export function nearReplacementPlacement(engine: Engine, state: GameState): Placement | null {
+  const top = state.stack[state.stack.length - 1];
+  const near = top?.t === 'place' && top.reason === 'replacement' ? top.replacement?.near : null;
+  if (!near || top?.t !== 'place') return null;
+  const unit = state.units[top.unit]!;
+  for (const id of near.units) {
+    const anchor = state.units[id];
+    if (anchor?.status !== 'battlefield' || anchor.id === unit.id) continue;
+    const c = unitCentre(anchor);
+    for (let r = 1; r <= 10; r += 0.5) {
+      for (let a = 0; a < 360; a += 30) {
+        const centre = {
+          x: c.x + Math.cos((a * Math.PI) / 180) * r,
+          y: c.y + Math.sin((a * Math.PI) / 180) * r,
+        };
+        const p = formPlacement(engine.scenario, unit, centre, a + 180);
+        if (engine.checkPlacement(state, p).length === 0) return p;
+      }
+    }
+  }
+  return null;
+}
+
+function useTwoBodies(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = unit ? twoBodiesOption(scenario, s, unit, decision)[0] : undefined;
+  if (!unit || option?.t !== 'ability') illegal('Two Bodies, One Soul cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a destroyed Morathi-Khaine or Shadow Queen.');
+  }
+  const target = s.units[targetId]!;
+  const undo = {
+    unit: JSON.parse(JSON.stringify(target)) as UnitState,
+    player: JSON.parse(JSON.stringify(s.players[target.owner])) as PlayerState,
+  };
+  dok(s, target.owner)!.twoBodiesUsed = true;
+  // An identical unit: every model, no damage. Core 24.2: it cannot be replaced again.
+  for (const m of target.models) m.alive = true;
+  target.damage = 0;
+  target.maxModels = target.models.length;
+  target.replaced = true;
+  const anchors = unitsOf(s, target.owner)
+    .filter((u) => isMorathiOrQueen(scenario, u))
+    .map((u) => u.id);
+  // Start the set-up beside the unit that used the ability.
+  const at = unit.models.find((m) => m.alive)!;
+  target.models.forEach((m) => Object.assign(m, { x: at.x, y: at.y }));
+  ctx.events.push({
+    t: 'note',
+    text: `Two Bodies, One Soul: ${target.name} returns within ${TWO_BODIES_RANGE}" of ${unit.name}.`,
+  });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'replacement',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    replacement: { undo, near: { units: anchors, range: TWO_BODIES_RANGE } },
+  });
+}
+
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   packId: DOK_PACK_ID,
   factions: [DOK_FACTION],
@@ -1065,6 +1393,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       coilsUsed: false,
       crownPicked: [],
       crownTarget: null,
+      ironHeart: 0,
+      twoBodiesUsed: false,
     };
   },
   startOfRound(ctx, player) {
@@ -1100,6 +1430,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   },
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
+    askIronHeart(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askBlessing(ctx, player);
@@ -1115,6 +1446,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...callToMurderOption(scenario, state, unit, decision),
       ...matriarchOption(scenario, state, unit, decision),
       ...blademasterOption(scenario, state, unit, decision),
+      ...twoBodiesOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -1142,6 +1474,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === CROWN_OF_SERPENTS_ID) {
       useCrown(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === TWO_BODIES_ID) {
+      useTwoBodies(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
@@ -1192,6 +1528,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       case 'crown':
         applyCrown(ctx, player, ids);
+        return;
+      case 'ironHeart':
+        applyIronHeart(ctx, player, ids[0]);
         return;
       case 'murderEnd': {
         if (!id) return;
@@ -1440,4 +1779,42 @@ registerAbility({
   name: 'Crown of Serpents (no healing)',
   kind: 'passive',
   effectPreventsHealing: true,
+});
+
+/**
+ * The Iron Heart of Khaine (Morathi-Khaine): after each blood rite, once the ability that
+ * destroyed the unit has been resolved, pick 1 effect (I163).
+ */
+registerAbility({
+  id: IRON_HEART_ID,
+  name: 'The Iron Heart of Khaine',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: IRON_HEART_EFFECT_ID('veil'),
+  name: 'The Iron Heart of Khaine (unseen)',
+  kind: 'passive',
+  effectHidesUnit: (_eff, attacker, target, scenario) =>
+    !unitsWithin(scenario, attacker, target, COMBAT_RANGE),
+});
+registerAbility({
+  id: IRON_HEART_EFFECT_ID('control5'),
+  name: 'The Iron Heart of Khaine (Control 5)',
+  kind: 'passive',
+  effectControl: () => 5,
+});
+registerAbility({
+  id: IRON_HEART_EFFECT_ID('control15'),
+  name: 'The Iron Heart of Khaine (Control 15)',
+  kind: 'passive',
+  effectControl: () => 15,
+});
+
+/** Two Bodies, One Soul (The Shadow Queen), Once Per Battle (Army), Your Hero Phase (I164). */
+registerAbility({
+  id: TWO_BODIES_ID,
+  name: 'Two Bodies, One Soul',
+  kind: 'activated',
+  bsdata: true,
 });

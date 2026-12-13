@@ -138,6 +138,34 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
   return best;
 }
 
+/** Whether an effect on `target` hides it from the enemy unit `attacker` (The Iron Heart of Khaine). */
+export function effectHidesUnit(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  target: UnitState,
+): boolean {
+  const effects = state.effects;
+  if (!effects || effects.length === 0) return false;
+  for (const eff of effects) {
+    if (eff.targetUnit !== target.id) continue;
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectHidesUnit?.(eff, attacker, target, scenario, state)) return true;
+  }
+  return false;
+}
+
+/** `unit`'s Control characteristic now: its warscroll's, unless an effect sets it. */
+export function controlOf(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let control = profileOf(scenario, unit).control;
+  for (const eff of state.effects ?? []) {
+    if (eff.targetUnit !== unit.id) continue;
+    const v = REGISTRY.get(eff.id)?.effectControl?.(eff, unit);
+    if (v !== undefined) control = v;
+  }
+  return control;
+}
+
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
 export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
