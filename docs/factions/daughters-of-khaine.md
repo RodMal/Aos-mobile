@@ -30,7 +30,7 @@ What Sylvaneth and Seraphon took, read from the code (2026-12-13, `main` 82e0ffb
 | 3. A list to play     | DK3                                       | The owner's list (or a legal 2000-point one the owner approves) built in; a full game plays to the end in a sim |
 | 4. Abilities          | DK4 to DK7b                               | Battle traits first, then warscrolls, formation and enhancements, then lores; about 8 abilities per PR          |
 | 5. NPC                | DK8                                       | The NPC plays Daughters of Khaine sensibly; self-play smoke across all three factions                           |
-| 6. Close out          | DK9                                       | Docs, How to play, About and the audit say three factions; owner plays a game on a phone                        |
+| 6. Close out          | DK9 (done 2026-12-13)                     | Docs, How to play, About and the audit say three factions; owner plays a game on a phone                        |
 
 ## What the data holds (DK1)
 
