@@ -56,10 +56,26 @@ const isFactionTerrain = (w: Warscroll): boolean => hasKeyword(w, 'FACTION TERRA
 /** Unique units and their Scourge variants are the same character. */
 const uniqueKey = (w: Warscroll): string => w.variantOfId ?? w.id;
 
-/** Units a list may field in a regiment: priced, matched play, not terrain or a manifestation. */
-export function fieldable(w: Warscroll): boolean {
+/**
+ * The leader a no-points unit comes with: a unit of the same faction whose regiment options
+ * require it by warscroll (`min`). The Shadow Queen comes with Morathi-Khaine (DK3). Else null.
+ */
+export function companionLeader(faction: FactionSlug, w: Warscroll): Warscroll | null {
+  if (w.points !== null) return null;
   return (
-    w.points !== null &&
+    factionOf(faction).warscrolls.find((l) =>
+      l.regimentOptions.some((o) => o.kind === 'warscroll' && o.value === w.id && !!o.min),
+    ) ?? null
+  );
+}
+
+/**
+ * Units a list may field in a regiment: priced (or a no-points unit its leader requires, DK3),
+ * matched play, not terrain or a manifestation.
+ */
+export function fieldable(w: Warscroll, faction: FactionSlug): boolean {
+  return (
+    (w.points !== null || companionLeader(faction, w) !== null) &&
     !w.isManifestation &&
     !isFactionTerrain(w) &&
     (RULESET.legendsAllowed || !w.legends) &&
@@ -70,7 +86,11 @@ export function fieldable(w: Warscroll): boolean {
 /** Heroes that may lead a regiment; for the general's regiment, those that may be the general. */
 export function leaderChoices(faction: FactionSlug, general: boolean): Warscroll[] {
   return factionOf(faction).warscrolls.filter(
-    (w) => fieldable(w) && w.isHero && (!general || w.canBeGeneral),
+    (w) =>
+      fieldable(w, faction) &&
+      w.isHero &&
+      (!general || w.canBeGeneral) &&
+      !companionLeader(faction, w),
   );
 }
 
@@ -88,7 +108,7 @@ function optionMatches(option: RegimentOption, unit: Warscroll): boolean {
 /** The units (heroes and others) this leader's regiment options allow. */
 export function regimentUnitChoices(faction: FactionSlug, leader: Warscroll): Warscroll[] {
   return factionOf(faction).warscrolls.filter(
-    (w) => fieldable(w) && leader.regimentOptions.some((o) => optionMatches(o, w)),
+    (w) => fieldable(w, faction) && leader.regimentOptions.some((o) => optionMatches(o, w)),
   );
 }
 
@@ -190,7 +210,7 @@ export function checkList(list: ArmyList): ListCheck {
   const scrolls: (Warscroll | null)[] = list.units.map((u, i) => {
     const w = warscrollNamed(list.faction, u.name);
     if (!w) add(`${u.name} is not a ${faction.name} unit.`, { unit: i });
-    else if (!fieldable(w)) add(`${u.name} can't be taken in a list.`, { unit: i });
+    else if (!fieldable(w, list.faction)) add(`${u.name} can't be taken in a list.`, { unit: i });
     return w;
   });
   if (list.units.length === 0) add('The list has no units.');
@@ -256,9 +276,23 @@ export function checkList(list: ArmyList): ListCheck {
     for (const o of leader.regimentOptions) {
       if (!o.min) continue;
       const n = known.filter((i) => optionMatches(o, scrolls[i]!)).length;
-      if (n < o.min) add(`${label} needs at least ${o.min} ${o.value}.`, { regiment: id });
+      if (n >= o.min) continue;
+      const what =
+        o.kind === 'warscroll'
+          ? (faction.warscrolls.find((w) => w.id === o.value)?.name ?? o.value)
+          : o.value;
+      add(`${label} needs at least ${o.min} ${what}.`, { regiment: id });
     }
   }
+  // A no-points unit is fielded only in the regiment of the leader it comes with (DK3).
+  scrolls.forEach((w, i) => {
+    const leader = w && companionLeader(list.faction, w);
+    if (!leader) return;
+    const regiment = list.units[i]!.regiment;
+    const first = list.units.findIndex((u) => u.regiment === regiment);
+    if (scrolls[first]?.id !== leader.id)
+      add(`${w.name} comes with ${leader.name} and must be in its regiment.`, { unit: i });
+  });
   generals.forEach((i) => {
     const w = scrolls[i];
     if (w && !w.canBeGeneral) add(`${w.name} can't be the general.`, { unit: i });

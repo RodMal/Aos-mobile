@@ -288,11 +288,43 @@ export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
   factionTerrain: 'Realmshaper Engine',
 };
 
+/**
+ * A Daughters of Khaine army built from recent tournament results (owner, 2026-12-13: no GW
+ * export; build one from recent results). Modelled on a Coven of Blood list from the AoS Madrid
+ * Championship 2026 (Woehammer, "Top Three AoS Lists for the AoS Madrid Championship 2026"),
+ * fitted to 2000 points at the pinned points: its Blood Hags are not reinforced. The Shadow Queen
+ * has no points: she comes with Morathi-Khaine, in her regiment. Task DK3.
+ */
+export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
+  id: 'daughters-of-khaine-coven-of-blood',
+  title: 'Daughters of Khaine: Coven of Blood',
+  faction: 'daughters-of-khaine',
+  formation: 'Coven of Blood',
+  spellLore: 'Lore of Shadows',
+  prayerLore: 'Prayers of the Khainite Cult',
+  manifestationLore: 'Manifestations of Khaine',
+  tacticCards: ['Burning for Vengeance', 'Blazing Onslaught'],
+  units: [
+    { name: 'Morathi-Khaine', regiment: 0, general: true },
+    { name: 'The Shadow Queen', regiment: 0 },
+    { name: 'Blood Sisters', regiment: 0, reinforced: true },
+    { name: 'Khinerai Heartrenders', regiment: 0 },
+    { name: 'Khinerai Lifetakers', regiment: 0 },
+    { name: 'Hag Queen', regiment: 1, enhancements: ['Hand of Khaine'] },
+    { name: 'Slaughter Queen', regiment: 2, enhancements: ['Witchbrew'] },
+    { name: 'Blood Hags', regiment: 2 },
+    { name: 'High Gladiatrix', regiment: 2 },
+    { name: 'Khainite Shadowstalkers', regiment: 2 },
+  ],
+  factionTerrain: 'Shrine of Dark Tribute',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
   SERAPHON_SUNCLAW_STARHOST,
   SERAPHON_SUNCLAW_KROAK,
+  DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

@@ -49,14 +49,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/ui/drawers/Menu.tsx`, `src/ui/game/rulesVersion.ts`, `data/SOURCE.md`, `src/ai/params/champion.json`
 - **Done when**: the menu has an "About" entry showing the app version (`package.json`), `RULES_VERSION`, the NPC champion version and the BSData commit the data was extracted at; the values come from code or build constants, not hand-typed copies; a unit test checks each value is shown.
 
-### DK3 A Daughters of Khaine list to play
-
-- **Ready**. Owner (2026-12-13): no GW export; build it from recent tournament results. Start from the Coven of Blood list audited in `docs/ABILITIES.md` (AoS Madrid Championship 2026) and fit it to 2000 points at the pinned points (it is 2110 as published, so drop or shrink a unit). The Shadow Queen has no points and comes with Morathi-Khaine: make sure `resolveArmy` and `checkList` handle that.
-- **Tier**: sonnet
-- **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/`
-- **Done when**: the list is in `src/data/lists.ts`, passes `checkList` at 2000 points or under, and its points and model count are tested; the new-game picker offers it for either side; a sim plays Daughters of Khaine against each core list to the end of round 5 with the baseline NPC on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
-
 ### DK4 Daughters of Khaine battle traits
 
 - **Ready** (DK2 done 2026-12-13)
