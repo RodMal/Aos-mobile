@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD, SERAPHON_SUNCLAW_STARHOST } from '../../data/lists.js';
+import {
+  DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
 import { canCharge } from '../../engine/eligibility.js';
-import { unitGrants } from '../../engine/abilities/effects.js';
+import { castOrChantRerollOf, unitGrants } from '../../engine/abilities/effects.js';
 import {
   createEngine,
   createScenario,
@@ -9,9 +13,12 @@ import {
   type UnitState,
 } from '../../engine/index.js';
 import type { Ctx } from '../../engine/ctx.js';
+import { chargePlacement } from '../../ai/placement.js';
 import { mayShoot } from '../../engine/combat.js';
+import { isModelVisibleToModel } from '../../engine/terrain.js';
+import { WYLDWOOD_REVENANTS_ID } from '../../engine/abilities/sylvaneth.js';
 import { RngCursor } from '../../engine/rng.js';
-import { editable, placeUnit, startGame } from '../../engine/test-helpers.js';
+import { applyUntil, editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
 import type { GameEvent } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
 import {
@@ -19,7 +26,10 @@ import {
   BLESSINGS_OF_KHAINE_ID,
   BLOODY_SUCCESSION_ID,
   BLOOD_RITES_ID,
+  BREATH_OF_KHAINE_ID,
   CALL_TO_MURDER_ID,
+  IN_DARK_COMMUNION_ID,
+  STRIDENT_WAR_CRY_ID,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
   activeBlessings,
@@ -287,5 +297,174 @@ describe(`Call to Murder (${CALL_TO_MURDER_ID})`, () => {
         .unitOptions(t, shrine.id)
         .some((o) => o.t === 'ability' && o.abilityId === CALL_TO_MURDER_ID),
     ).toBe(false);
+  });
+});
+
+describe(`The Breath of Khaine (${BREATH_OF_KHAINE_ID})`, () => {
+  it('hides a unit holding an objective you control from enemy models more than 9" away', () => {
+    const s = fresh();
+    const queen = named(s, 'Hag Queen');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [queen.id, kroxigor.id]);
+    const o = scenario.battlefield.objectives[0]!;
+    placeUnit(scenario, s, queen.id, o.x, o.y);
+    const seen = () => isModelVisibleToModel(scenario, s, kroxigor, 0, queen, 0);
+    const objective = s.objectives.find((x) => x.id === o.id)!;
+
+    placeUnit(scenario, s, kroxigor.id, o.x + 16, o.y);
+    objective.controller = null;
+    expect(seen()).toBe(true);
+    objective.controller = 1;
+    expect(seen()).toBe(true);
+    objective.controller = 0;
+    expect(seen()).toBe(false);
+    // Within 9", it is seen; and it never hides the enemy's units.
+    placeUnit(scenario, s, kroxigor.id, o.x + 7, o.y);
+    expect(seen()).toBe(true);
+    placeUnit(scenario, s, kroxigor.id, o.x + 16, o.y);
+    expect(isModelVisibleToModel(scenario, s, queen, 0, kroxigor, 0)).toBe(true);
+  });
+});
+
+describe(`In Dark Communion (${IN_DARK_COMMUNION_ID})`, () => {
+  /** The Hag Queen beside the shrine, in your hero phase, and the shrine's ability option. */
+  function beside(): { s: GameState; queen: UnitState; shrine: UnitState } {
+    const s = fresh();
+    const shrine = named(s, 'Shrine of Dark Tribute');
+    const queen = named(s, 'Hag Queen');
+    const m = shrine.models[0]!;
+    placeUnit(scenario, s, queen.id, m.x, m.y + 6);
+    return { s, queen, shrine };
+  }
+
+  it('puts a Wizard or Priest within 3" of the shrine in dark communion, until the shrine picks another', () => {
+    const { s, queen, shrine } = beside();
+    const option = engine
+      .unitOptions(s, shrine.id)
+      .find((o) => o.t === 'ability' && o.abilityId === IN_DARK_COMMUNION_ID);
+    expect(option?.t === 'ability' && option.targets).toContain(queen.id);
+    expect(unitGrants(scenario, s, queen).castOrChantReroll).toBeUndefined();
+    const t = engine.apply(s, {
+      t: 'ability',
+      unit: shrine.id,
+      abilityId: IN_DARK_COMMUNION_ID,
+      target: queen.id,
+    }).state;
+    expect(unitGrants(scenario, t, named(t, 'Hag Queen')).castOrChantReroll).toBe(
+      'In Dark Communion',
+    );
+    // Once per hero phase.
+    expect(
+      engine
+        .unitOptions(t, shrine.id)
+        .some((o) => o.t === 'ability' && o.abilityId === IN_DARK_COMMUNION_ID),
+    ).toBe(false);
+    // The shrine destroyed: the communion ends.
+    const u = editable(t);
+    named(u, 'Shrine of Dark Tribute').status = 'destroyed';
+    expect(unitGrants(scenario, u, named(u, 'Hag Queen')).castOrChantReroll).toBeUndefined();
+  });
+
+  it('re-rolls a failed casting roll, or a chanting roll of 1, once a turn', () => {
+    // The Daughters of Khaine lores come with DK5, so the Warsong Revenant (Wizard and Priest)
+    // stands in for a unit in dark communion.
+    const syl = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+    const blessings = scenario.armies[0].battleTraits.find((t) => t.id === BLESSINGS_OF_KHAINE_ID)!;
+    syl.armies[0] = { ...syl.armies[0], battleTraits: [...syl.armies[0].battleTraits, blessings] };
+    const e = createEngine(syl);
+    const s = editable(startGame(e, 1));
+    const warsong = Object.values(s.units).find((u) => u.name === 'Warsong Revenant')!;
+    const drycha = Object.values(s.units).find((u) => u.name === 'Drycha Hamadreth')!;
+    const dryads = Object.values(s.units).find((u) => u.name === 'Dryads')!;
+    keepOnly(s, [warsong.id, drycha.id, dryads.id]);
+    placeUnit(syl, s, warsong.id, 12, 30);
+    placeUnit(syl, s, drycha.id, 12, 14);
+    placeUnit(syl, s, dryads.id, 18, 22);
+    s.players[0].usedOncePerTurn = [WYLDWOOD_REVENANTS_ID];
+    s.players[0].ext = {
+      ...s.players[0].ext,
+      [DOK_PACK_ID]: {
+        ...EXT.initArmy!(syl, s, 0),
+        communion: [
+          { shrine: dryads.id, target: warsong.id },
+          { shrine: warsong.id, target: drycha.id },
+        ],
+      },
+    };
+    expect(unitGrants(syl, s, warsong).castOrChantReroll).toBe('In Dark Communion');
+    const ability = (unitId: string, kind: 'prayer' | 'spell') => {
+      const o = e
+        .unitOptions(s, unitId)
+        .find((x) => x.t === 'ability' && x.kind === kind && x.targets.length > 0);
+      if (o?.t !== 'ability') throw new Error(`no ${kind}`);
+      return { t: 'ability' as const, unit: unitId, abilityId: o.abilityId, target: o.targets[0] };
+    };
+
+    const chanted = applyUntil(e, s, ability(warsong.id, 'prayer'), (r) =>
+      r.events.some((x) => x.t === 'roll' && x.label === 'In Dark Communion (re-roll)'),
+    );
+    const reroll = chanted.events.find((x) => x.t === 'roll' && x.label.startsWith('In Dark'));
+    const chant = chanted.events.find((x) => x.t === 'chant');
+    expect(chant?.t === 'chant' && chant.die).toBe(reroll?.t === 'roll' && reroll.dice[0]);
+    // Used for the turn: no second re-roll.
+    expect(castOrChantRerollOf(syl, chanted.state, chanted.state.units[warsong.id]!)).toBeNull();
+
+    const cast = applyUntil(e, s, ability(drycha.id, 'spell'), (r) =>
+      r.events.some((x) => x.t === 'note' && x.text.includes('re-rolls its casting roll')),
+    );
+    expect(cast.events.filter((x) => x.t === 'cast')).toHaveLength(1);
+    expect(castOrChantRerollOf(syl, cast.state, cast.state.units[drycha.id]!)).toBeNull();
+  });
+});
+
+describe(`Strident War Cry (${STRIDENT_WAR_CRY_ID})`, () => {
+  /** The anointed Slaughter Queen charges the Kroxigor in your charge phase; Blood Hags beside her. */
+  function charging(): { s: GameState; queen: UnitState; hags: UnitState } {
+    const s = fresh();
+    const queen = named(s, 'Slaughter Queen');
+    const hags = named(s, 'Blood Hags');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [queen.id, hags.id, kroxigor.id, named(s, 'Shrine of Dark Tribute').id]);
+    dok(s).anointed = [queen.id];
+    placeUnit(scenario, s, queen.id, 20, 22);
+    placeUnit(scenario, s, hags.id, 20, 17);
+    placeUnit(scenario, s, kroxigor.id, 31, 22);
+    s.phase = 'charge';
+    s.stack = [];
+    return { s, queen, hags };
+  }
+
+  it('lets a unit near the anointed unit charge once its charge is resolved', () => {
+    const { s, queen, hags } = charging();
+    const r = applyUntil(engine, s, { t: 'charge', unit: queen.id }, (x) => {
+      const d = engine.decision(x.state);
+      return d?.kind === 'place' && d.unit === queen.id;
+    });
+    // The pick waits until the charge move is made.
+    const placement = chargePlacement(engine, r.state, queen.id)!;
+    let t = engine.apply(r.state, { t: 'place', placement }).state;
+    expect(named(t, 'Slaughter Queen').charged).toBe(true);
+    const d = engine.decision(t)!;
+    expect(d).toMatchObject({ kind: 'packChoice', key: 'warCry', player: 0 });
+    expect(d.kind === 'packChoice' && d.options.map((o) => o.id)).toEqual([hags.id]);
+    const x = applyUntil(engine, t, { t: 'choose', value: hags.id }, (y) =>
+      y.events.some((e) => e.t === 'note' && e.text.includes('re-rolls its charge roll')),
+    );
+    expect(x.events.filter((e) => e.t === 'chargeRoll' && e.unit === hags.id)).toHaveLength(2);
+    t = x.state;
+    expect(unitGrants(scenario, t, named(t, 'Blood Hags')).chargeReroll).toBe('Strident War Cry');
+    expect(dok(t).warCryUsed).toBe(true);
+  });
+
+  it('is not asked when the anointed unit does not charge', () => {
+    const { s, queen } = charging();
+    const r = applyUntil(engine, s, { t: 'charge', unit: queen.id }, (x) => {
+      const d = engine.decision(x.state);
+      return d?.kind === 'place' && d.unit === queen.id;
+    });
+    const t = engine.apply(r.state, { t: 'pass' }).state;
+    expect(named(t, 'Slaughter Queen').charged).toBeFalsy();
+    expect(engine.decision(t)?.kind).toBe('main');
+    expect(dok(t).warCryPending).toBeNull();
   });
 });

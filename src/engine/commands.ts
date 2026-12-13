@@ -201,16 +201,30 @@ export function forwardToVictory(ctx: Ctx, unitId: UnitId): void {
 
 export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
   const { s } = ctx;
-  const dice: [number, number] = [d6(ctx), d6(ctx)];
-  const mod = unitGrants(ctx.scenario, s, unit).chargeRollModifier;
-  const roll = Math.max(0, dice[0] + dice[1] + mod);
+  let dice: [number, number] = [d6(ctx), d6(ctx)];
+  const grants = unitGrants(ctx.scenario, s, unit);
+  const mod = grants.chargeRollModifier;
   // Guardian Of The Glades: the charge may only reach the enemy units it names.
   const only = chargeRestriction(ctx.scenario, s, unit);
-  const success =
+  const reaches = (roll: number): boolean =>
     roll > 0 &&
     unitsOf(s, opponent(unit.owner))
       .filter((e) => !isFactionTerrainUnit(ctx.scenario, e) && (!only || only.includes(e.id)))
       .some((e) => unitsWithin(ctx.scenario, unit, e, roll + CHARGE_END_RANGE));
+  let roll = Math.max(0, dice[0] + dice[1] + mod);
+  let success = reaches(roll);
+  // Strident War Cry (I157): a failed charge roll is re-rolled, once.
+  if (!success && grants.chargeReroll && !unit.chargeRerolled) {
+    ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success });
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name} re-rolls its charge roll (${grants.chargeReroll}).`,
+    });
+    unit.chargeRerolled = true;
+    dice = [d6(ctx), d6(ctx)];
+    roll = Math.max(0, dice[0] + dice[1] + mod);
+    success = reaches(roll);
+  }
   ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success });
   if (success) {
     s.stack.push({ t: 'place', unit: unit.id, reason: 'charge', allowance: roll, dice });

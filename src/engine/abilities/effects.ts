@@ -37,6 +37,7 @@ let lateAuraCache: AbilityDefinition[] | null = null;
 let areaCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
+let hideCache: AbilityDefinition[] | null = null;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
@@ -44,6 +45,7 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.effectWeaponFor) effectWeaponCount++;
   REGISTRY.set(def.id, def);
   traitCache = null;
+  hideCache = null;
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
@@ -60,6 +62,30 @@ function traitDefinitions(): AbilityDefinition[] {
     (d) => d.battleTraitGrants || d.battleTraitModifiers,
   );
   return traitCache;
+}
+
+/**
+ * True when a battle formation ability of `target`'s army hides that model from `attacker`'s
+ * model (`formationHidesModel`), e.g. The Breath of Khaine.
+ */
+export function formationHidesModel(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  attackerIdx: number,
+  target: UnitState,
+  targetIdx: number,
+): boolean {
+  hideCache ??= [...REGISTRY.values()].filter((d) => d.formationHidesModel);
+  if (hideCache.length === 0) return false;
+  const formation = scenario.armies[target.owner].formation.abilities;
+  for (const def of hideCache) {
+    if (!formation.some((a) => a.id === def.id)) continue;
+    if (def.formationHidesModel!(scenario, state, attacker, attackerIdx, target, targetIdx)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const armyHasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
@@ -297,6 +323,22 @@ export function castingBonusOf(scenario: Scenario, state: GameState, unit: UnitS
   return unitGrants(scenario, state, unit).castingBonus ?? 0;
 }
 
+/** Marks the once-per-turn casting or chanting re-roll as used, in `unit.abilitiesUsed`. */
+export const CAST_OR_CHANT_REROLL_MARK = 'cast-or-chant-reroll';
+
+/**
+ * The name of the ability that lets `unit` re-roll 1 casting or chanting roll now, or null when
+ * it has none or has used it this turn.
+ */
+export function castOrChantRerollOf(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): string | null {
+  if ((unit.abilitiesUsed ?? []).includes(CAST_OR_CHANT_REROLL_MARK)) return null;
+  return unitGrants(scenario, state, unit).castOrChantReroll ?? null;
+}
+
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
@@ -325,6 +367,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.retreatAndShoot) into.retreatAndShoot = true;
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
+  if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
+  if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
 }
 
 export function effectiveWard(

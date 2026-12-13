@@ -63,6 +63,12 @@ export interface EngineExtension {
    * (to count spells cast, units destroyed, ...). It must not ask questions.
    */
   afterAction?(ctx: Ctx, player: PlayerId): void;
+  /**
+   * After every applied action, once `afterAction` has run, while the game goes on: questions
+   * pushed here (`pushPackChoice`) are asked next, as reactions to what the action did (e.g.
+   * Strident War Cry once a charge has been resolved).
+   */
+  afterActionChoices?(ctx: Ctx, player: PlayerId): void;
   /** Extra options for one of the pack army's units on the battlefield, under a `main` or `fightPick` decision. */
   unitOptions?(
     scenario: Scenario,
@@ -123,7 +129,13 @@ export function initPackState(scenario: Scenario, s: GameState): void {
 }
 
 type HookName =
-  'startOfRound' | 'startOfTurn' | 'endOfTurn' | 'startOfGame' | 'startOfPhase' | 'afterAction';
+  | 'startOfRound'
+  | 'startOfTurn'
+  | 'endOfTurn'
+  | 'startOfGame'
+  | 'startOfPhase'
+  | 'afterAction'
+  | 'afterActionChoices';
 
 /** Runs one hook for every pack army, the active player's first. */
 export function runPackHooks(ctx: Ctx, hook: HookName): void {
