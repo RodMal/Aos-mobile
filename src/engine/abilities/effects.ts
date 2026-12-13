@@ -36,12 +36,14 @@ let auraCache: AbilityDefinition[] | null = null;
 let lateAuraCache: AbilityDefinition[] | null = null;
 let areaCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
+let traitCache: AbilityDefinition[] | null = null;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
   if (had?.effectWeaponFor) effectWeaponCount--;
   if (def.effectWeaponFor) effectWeaponCount++;
   REGISTRY.set(def.id, def);
+  traitCache = null;
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
@@ -51,6 +53,17 @@ function areaDefinitions(): AbilityDefinition[] {
   areaCache ??= [...REGISTRY.values()].filter((d) => d.areaModifiers);
   return areaCache;
 }
+
+/** Battle traits with army-wide grants or attack modifiers (`battleTraitGrants`, `battleTraitModifiers`). */
+function traitDefinitions(): AbilityDefinition[] {
+  traitCache ??= [...REGISTRY.values()].filter(
+    (d) => d.battleTraitGrants || d.battleTraitModifiers,
+  );
+  return traitCache;
+}
+
+const armyHasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
+  scenario.armies[player].battleTraits.some((t) => t.id === id);
 
 function auraDefinitions(): AbilityDefinition[] {
   auraCache ??= [...REGISTRY.values()].filter((d) => d.auraGrants);
@@ -196,6 +209,12 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     }
   }
 
+  for (const def of traitDefinitions()) {
+    if (def.battleTraitGrants && armyHasTrait(scenario, unit.owner, def.id)) {
+      mergeGrants(grants, def.battleTraitGrants(unit, scenario, state));
+    }
+  }
+
   const auras = auraDefinitions();
   if (auras.length > 0 && unit.status === 'battlefield') {
     for (const id of state.unitOrder) {
@@ -273,6 +292,11 @@ export function spendEffect(state: GameState, effect: ActiveEffect): void {
   state.effects = (state.effects ?? []).filter((e) => e !== effect);
 }
 
+/** Added to `unit`'s casting and chanting rolls by its grants (Blessing of Clarity). */
+export function castingBonusOf(scenario: Scenario, state: GameState, unit: UnitState): number {
+  return unitGrants(scenario, state, unit).castingBonus ?? 0;
+}
+
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
@@ -298,6 +322,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   }
   if (add.moveBonus) into.moveBonus = (into.moveBonus ?? 0) + add.moveBonus;
   if (add.chargeRollModifier) into.chargeRollModifier += add.chargeRollModifier;
+  if (add.retreatAndShoot) into.retreatAndShoot = true;
+  if (add.retreatAndCharge) into.retreatAndCharge = true;
+  if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
 }
 
 export function effectiveWard(
@@ -415,6 +442,16 @@ export function abilityAttackModifiers(
     const def = REGISTRY.get(ab.id);
     if (def?.offenceModifiers)
       out.push(...def.offenceModifiers(sit.attacker, sit, scenario, state));
+  }
+
+  // Battle traits that modify attacks for an army (Blessings of Khaine).
+  for (const def of traitDefinitions()) {
+    if (
+      def.battleTraitModifiers &&
+      (armyHasTrait(scenario, 0, def.id) || armyHasTrait(scenario, 1, def.id))
+    ) {
+      out.push(...def.battleTraitModifiers(sit, scenario, state));
+    }
   }
 
   // Manifestations that modify every attack near them (Pull of the Nadir).

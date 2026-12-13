@@ -56,12 +56,12 @@ export function usedWeapon(
 }
 
 /** True when the unit may shoot this turn at all (weapons and targets aside). */
-export function mayShoot(unit: UnitState, runAndShoot = false): boolean {
+export function mayShoot(unit: UnitState, runAndShoot = false, retreatAndShoot = false): boolean {
   return (
     unit.status === 'battlefield' &&
     !unit.shot &&
     (unit.moved !== 'run' || runAndShoot) &&
-    unit.moved !== 'retreat'
+    (unit.moved !== 'retreat' || retreatAndShoot)
   );
 }
 
@@ -175,7 +175,7 @@ export function weaponTargets(
   let candidates: UnitState[];
   if (mode === 'shoot') {
     const grants = unitGrants(scenario, state, unit);
-    if (!mayShoot(unit, grants.runAndShoot)) return [];
+    if (!mayShoot(unit, grants.runAndShoot, grants.retreatAndShoot)) return [];
     const engaged = inCombat(scenario, state, unit);
     weapons = profile.weapons
       .filter((w) => w.kind === 'ranged' && (!engaged || hasAbility(w, 'shootInCombat')))

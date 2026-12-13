@@ -2,8 +2,9 @@
  * Hook points for private faction packs (P1, `docs/PRIVATE-PACKS.md`). A pack registers one
  * `EngineExtension` (and optionally one `NpcHook`) through `installPack` in `src/packs`; the
  * engine calls the hooks at fixed points of the game for the players whose army is one of the
- * extension's factions. With nothing registered every call here is a no-op, so games without a
- * pack play exactly as before.
+ * extension's factions. A core faction may use the same hooks: Daughters of Khaine registers one
+ * (`src/rules/factions/daughtersOfKhaine.ts`). Hooks run only for an army of the extension's
+ * factions, so other games play exactly as before.
  *
  * Hooks are core code: pure, deterministic, no DOM, `Math.random` or `Date.now`. Dice come from
  * `ctx.rng` (`d6(ctx)` in `ctx.ts`). A hook may edit `ctx.s` (it is the cloned state) and push
@@ -40,6 +41,13 @@ export interface EngineExtension {
   startOfTurn?(ctx: Ctx, player: PlayerId): void;
   /** The end of each turn, before end-of-turn abilities, objective control and scoring. */
   endOfTurn?(ctx: Ctx, player: PlayerId): void;
+  /**
+   * The end of each turn, when the players' end-of-turn abilities go on the stack (each player's
+   * once, the active player's set resolving first). Questions pushed here (`pushPackChoice`) are
+   * asked before that player's other end-of-turn abilities, and before objective control and
+   * scoring ("End of Any Turn" abilities).
+   */
+  turnEndChoices?(ctx: Ctx, player: PlayerId): void;
   /**
    * A new game, once its opening steps are on the stack (deployment, or the first round of a
    * quick start). Questions pushed here (`pushPackChoice`) are asked before anything else.
@@ -125,6 +133,14 @@ export function runPackHooks(ctx: Ctx, hook: HookName): void {
     const fn = ext[hook];
     if (!fn) continue;
     for (const p of order) if (appliesTo(ctx.scenario, p, ext.factions)) fn.call(ext, ctx, p);
+  }
+}
+
+/** Runs one hook for `player` alone, if their army is one of an extension's factions. */
+export function runPackHookFor(ctx: Ctx, hook: 'turnEndChoices', player: PlayerId): void {
+  for (const ext of EXTENSIONS) {
+    const fn = ext[hook];
+    if (fn && appliesTo(ctx.scenario, player, ext.factions)) fn.call(ext, ctx, player);
   }
 }
 

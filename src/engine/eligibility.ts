@@ -177,12 +177,14 @@ export function eligibleFrom(
 
 export function canCharge(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (unit.chargeDeclared) return false;
-  if (unit.moved === 'retreat' && !dwindling(scenario, state, unit)) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
   if (unit.isManifestation && !profileOf(scenario, unit).weapons.some((w) => w.kind === 'melee')) {
     return false;
   }
   const grants = unitGrants(scenario, state, unit);
+  if (unit.moved === 'retreat' && !dwindling(scenario, state, unit) && !grants.retreatAndCharge) {
+    return false;
+  }
   if (unit.moved === 'run' && !grants.runAndCharge) return false;
   if (inCombat(scenario, state, unit)) return false;
   return enemiesWithin(scenario, state, unit, MAX_CHARGE_REACH).length > 0;

@@ -401,7 +401,7 @@ export function unitOptionsInner(
     case 'shooting': {
       const grants = unitGrants(scenario, state, unit);
       const shoot: UnitOption[] =
-        mayShoot(unit, grants.runAndShoot) &&
+        mayShoot(unit, grants.runAndShoot, grants.retreatAndShoot) &&
         weaponTargets(scenario, state, unit, 'shoot').length > 0
           ? [{ t: 'shoot' }]
           : [];
