@@ -28,7 +28,7 @@ What Sylvaneth and Seraphon took, read from the code (2026-12-13, `main` 82e0ffb
 | 1. Data               | DK1                                       | `data/factions/daughters-of-khaine.json` at the pin; catalog wiring; every warscroll builds a playable profile  |
 | 2. Audit              | DK2                                       | `docs/ABILITIES.md` section for the Daughters of Khaine list: every ability with id, status and batch           |
 | 3. A list to play     | DK3                                       | The owner's list (or a legal 2000-point one the owner approves) built in; a full game plays to the end in a sim |
-| 4. Abilities          | DK4 to DK7                                | Battle traits first, then warscrolls, formation and enhancements, then lores; about 8 abilities per PR          |
+| 4. Abilities          | DK4 to DK7b                               | Battle traits first, then warscrolls, formation and enhancements, then lores; about 8 abilities per PR          |
 | 5. NPC                | DK8                                       | The NPC plays Daughters of Khaine sensibly; self-play smoke across all three factions                           |
 | 6. Close out          | DK9                                       | Docs, How to play, About and the audit say three factions; owner plays a game on a phone                        |
 
@@ -38,7 +38,7 @@ What Sylvaneth and Seraphon took, read from the code (2026-12-13, `main` 82e0ffb
 
 ## The audit
 
-`docs/ABILITIES.md`, section "Daughters of Khaine: Coven of Blood": 39 abilities in five batches (DK4 battle traits, formation and faction terrain; DK5 Morathi-Khaine, The Shadow Queen and the Slaughter Queen; DK6 the other units and the two enhancements; DK7 spells and prayers; DK7b manifestations). The list it covers comes from recent tournament results, as the owner asked (2026-12-13): a Coven of Blood list from the AoS Madrid Championship 2026, whose units are also among the most used in Daughters of Khaine lists in 2026 (Woehammer's "Inside the lists" statistics).
+`docs/ABILITIES.md`, section "Daughters of Khaine: Coven of Blood": 39 abilities in five batches (DK4 blood rites, anointed and blessings; DK4b Strident War Cry, the formation and the faction terrain; DK5 Morathi-Khaine, The Shadow Queen and the Slaughter Queen; DK6 the other units and the two enhancements; DK7 spells and prayers; DK7b manifestations). The list it covers comes from recent tournament results, as the owner asked (2026-12-13): a Coven of Blood list from the AoS Madrid Championship 2026, whose units are also among the most used in Daughters of Khaine lists in 2026 (Woehammer's "Inside the lists" statistics).
 
 ## What only the owner can provide
 
