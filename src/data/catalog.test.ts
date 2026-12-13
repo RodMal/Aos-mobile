@@ -17,10 +17,16 @@ describe('game data', () => {
     expect(DATA_VERSION).toBe('28ca9405c89880a6cea0480603247993275dfb6b');
     expect(UNIVERSAL.dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS.seraphon.dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['daughters-of-khaine'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
-    for (const faction of [FACTIONS.sylvaneth, FACTIONS.seraphon, UNIVERSAL]) {
+    for (const faction of [
+      FACTIONS.sylvaneth,
+      FACTIONS.seraphon,
+      FACTIONS['daughters-of-khaine'],
+      UNIVERSAL,
+    ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
     }
     expect(LoresFileSchema.safeParse(loresJson).success).toBe(true);
@@ -28,8 +34,13 @@ describe('game data', () => {
     expect(TACTIC_CARDS.length).toBe(6);
   });
 
-  it('builds a playable profile for every Sylvaneth and Seraphon warscroll', () => {
-    for (const faction of [FACTIONS.sylvaneth, FACTIONS.seraphon, UNIVERSAL]) {
+  it('builds a playable profile for every core faction warscroll', () => {
+    for (const faction of [
+      FACTIONS.sylvaneth,
+      FACTIONS.seraphon,
+      FACTIONS['daughters-of-khaine'],
+      UNIVERSAL,
+    ]) {
       for (const w of faction.warscrolls) {
         const p = buildProfile(w);
         expect(p.models.length, w.name).toBeGreaterThan(0);

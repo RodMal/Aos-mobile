@@ -1,5 +1,6 @@
 import loresJson from '../../data/lores.json';
 import rulesetJson from '../../data/ruleset.json';
+import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
 import universalJson from '../../data/factions/universal.json';
@@ -9,7 +10,7 @@ import type { Ability, Faction, Warscroll } from './schema/index.js';
  * The BSData-derived game data (see data/SOURCE.md). The JSON was validated against the zod
  * schemas when BSData-parser generated it; `catalog.test.ts` re-validates the copies here.
  */
-export type CoreFactionSlug = 'sylvaneth' | 'seraphon';
+export type CoreFactionSlug = 'sylvaneth' | 'seraphon' | 'daughters-of-khaine';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -18,7 +19,11 @@ export type CoreFactionSlug = 'sylvaneth' | 'seraphon';
 export type FactionSlug = string;
 
 /** The core factions, in picker order. */
-export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = ['sylvaneth', 'seraphon'];
+export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
+  'sylvaneth',
+  'seraphon',
+  'daughters-of-khaine',
+];
 
 export interface Lore {
   id: string;
@@ -41,6 +46,7 @@ export interface BattleTacticCard {
 export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string, Faction>> = {
   sylvaneth: sylvanethJson as unknown as Faction,
   seraphon: seraphonJson as unknown as Faction,
+  'daughters-of-khaine': daughtersOfKhaineJson as unknown as Faction,
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */
