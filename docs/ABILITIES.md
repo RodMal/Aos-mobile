@@ -133,22 +133,22 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 
-Counts: **0 implemented, 0 partly, 39 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
+Counts: **5 implemented, 0 partly, 34 missing** (39 rows). These rows are not in the Counts line at the top, which covers the two lists above.
 
 Every row is Missing: units play on their profiles (stats, weapons and weapon abilities) until their batch lands. New army state the batches need, all additive to `src/engine/types.ts`: blood rites performed, which units are **anointed**, which Blessings of Khaine are **active**, units in **dark communion**, and **constricted** units.
 
 ### Battle traits, formation and faction terrain
 
-| Ability              | BSData id           | Status  | Gap                                                                                          | Task |
-| -------------------- | ------------------- | ------- | -------------------------------------------------------------------------------------------- | ---- |
-| Blood Rites          | b2e7-4a1d-66ea-7f25 | Missing | Counting blood rites (enemy unit destroyed and other triggers in the text) and their effects | DK4  |
-| Anointed Ritualist   | 948c-50c9-18a0-6cff | Missing | Start of the first battle round: a unit becomes anointed for the battle                      | DK4  |
-| Bloody Succession    | da12-e0a7-269e-adb3 | Missing | When an anointed unit is destroyed                                                           | DK4  |
-| Strident War Cry     | c19d-2494-b627-4745 | Missing | Reaction to an anointed unit's charge, once per turn                                         | DK4  |
-| Blessings of Khaine  | d9a6-6eaf-8458-401b | Missing | End of any turn: activate a blessing; army state of active blessings                         | DK4  |
-| The Breath of Khaine | 0dbf-063e-65b5-3879 | Missing | Coven of Blood: units contesting an objective you control                                    | DK4  |
-| In Dark Communion    | 2d88-1c36-2e54-f934 | Missing | Shrine of Dark Tribute, your hero phase                                                      | DK4  |
-| Call to Murder       | f446-3f19-4fb8-cc45 | Missing | Shrine of Dark Tribute: ends an active blessing for an effect                                | DK4  |
+| Ability              | BSData id           | Status      | Gap                                                                                                                           | Task |
+| -------------------- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Blood Rites          | b2e7-4a1d-66ea-7f25 | Implemented | `daughtersOfKhaine.test.ts` (the five kinds of destruction, one rite per unit, Place of Power snapshot); I151                 |      |
+| Anointed Ritualist   | 948c-50c9-18a0-6cff | Implemented | `daughtersOfKhaine.test.ts` (asked in round 1, non-Unique heroes); I152. The Exalted part waits for DK5 (`destroyedAnointed`) |      |
+| Bloody Succession    | da12-e0a7-269e-adb3 | Implemented | `daughtersOfKhaine.test.ts` (asked again once no anointed unit is on the battlefield); I152                                   |      |
+| Strident War Cry     | c19d-2494-b627-4745 | Missing     | Reaction to an anointed unit's charge, once per turn                                                                          | DK4  |
+| Blessings of Khaine  | d9a6-6eaf-8458-401b | Implemented | `daughtersOfKhaine.test.ts` (asked at the end of a turn with a blood rite; each blessing's effect); I153                      |      |
+| The Breath of Khaine | 0dbf-063e-65b5-3879 | Missing     | Coven of Blood: units contesting an objective you control                                                                     | DK4  |
+| In Dark Communion    | 2d88-1c36-2e54-f934 | Missing     | Shrine of Dark Tribute, your hero phase                                                                                       | DK4  |
+| Call to Murder       | f446-3f19-4fb8-cc45 | Implemented | `daughtersOfKhaine.test.ts` (Shrine of Dark Tribute, your hero phase, once per turn); I154                                    |      |
 
 ### Warscrolls
 

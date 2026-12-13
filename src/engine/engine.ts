@@ -8,7 +8,9 @@ import { illegal, type Ctx } from './ctx.js';
 import {
   answerPackChoice,
   defaultPackChoice,
+  hasExtensions,
   initPackState,
+  packUnitOptions,
   runPackHooks,
   usePackAbility,
 } from './extensions.js';
@@ -58,6 +60,7 @@ import { choosePrayer } from './abilities/magic.js';
 import { chooseVengeance } from './vengeance.js';
 import {
   type Action,
+  type Decision,
   type Engine,
   type GameState,
   type NewGameOptions,
@@ -130,6 +133,20 @@ export function createEngine(scenario: Scenario): Engine {
     return unit;
   }
 
+  /** A faction extension offers this ability to the unit (Call to Murder on faction terrain). */
+  function terrainPackAbility(
+    state: GameState,
+    unitId: UnitId,
+    abilityId: string,
+    d: Decision,
+  ): boolean {
+    const unit = state.units[unitId];
+    if (!unit || !hasExtensions()) return false;
+    return packUnitOptions(scenario, state, unit, d).some(
+      (o) => o.t === 'ability' && o.abilityId === abilityId,
+    );
+  }
+
   function apply(state: GameState, action: Action): StepResult {
     const d = decision(scenario, state);
     if (!d) illegal('The game has ended.');
@@ -145,7 +162,8 @@ export function createEngine(scenario: Scenario): Engine {
         action.t === 'ability' &&
           (action.abilityId === WYLDWOOD_SETUP_ID ||
             action.abilityId === POWER_UNLEASHED_ID ||
-            action.abilityId === VENGEFUL_FOREST_SPIRITS_ID),
+            action.abilityId === VENGEFUL_FOREST_SPIRITS_ID ||
+            terrainPackAbility(state, action.unit, action.abilityId, d)),
       );
     }
     const s = cloneState(state);

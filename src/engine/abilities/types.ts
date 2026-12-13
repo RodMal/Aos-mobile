@@ -29,6 +29,12 @@ export interface UnitGrants {
   /** Added to the Move characteristic (when it is above 0). */
   moveBonus?: number;
   chargeRollModifier: number;
+  /** The unit may use Shoot abilities after a Retreat ability in the same turn. */
+  retreatAndShoot?: boolean;
+  /** The unit may use Charge abilities after a Retreat ability in the same turn. */
+  retreatAndCharge?: boolean;
+  /** Added to the unit's casting and chanting rolls. */
+  castingBonus?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -173,4 +179,18 @@ export interface AbilityDefinition {
   /** Trigger fired at `triggerWindow` while an ActiveEffect with `effect.id === def.id` is in play. */
   triggerWindow?: TriggerWindow;
   onTrigger?: (effect: ActiveEffect, ctx: StepCtx, payload: TriggerPayload) => void;
+  /**
+   * A battle trait (keyed by its BSData id in `Army.battleTraits`): grants for every unit of an
+   * army that has the trait. The definition decides which units it affects.
+   */
+  battleTraitGrants?: (
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => Partial<UnitGrants>;
+  /**
+   * A battle trait: attack modifiers, asked for every attack while either army has the trait.
+   * The definition decides which side it helps (the attacker's or the target's army).
+   */
+  battleTraitModifiers?: (sit: AttackSituation, scenario: Scenario, state: GameState) => Modifier[];
 }

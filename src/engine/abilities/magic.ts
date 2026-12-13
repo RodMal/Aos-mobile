@@ -62,6 +62,7 @@ import {
   getAbility,
   legalTargetsForSpec,
   spendEffect,
+  castingBonusOf,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -705,6 +706,7 @@ export function declareAbility(
         penalty +
         channelledWrathBonus(ctx.s, unit) +
         reapingBonus(ctx.scenario, ctx.s, unit) +
+        castingBonusOf(ctx.scenario, ctx.s, unit) +
         tepokBonus(ctx.scenario, ctx.s, unit) +
         supremeCastBonus(ctx.scenario, unit),
     );
@@ -859,7 +861,11 @@ function resolveChant(
 
   const modifiedDie = Math.max(
     1,
-    die + penalty + channelledWrathBonus(ctx.s, unit) + reapingBonus(ctx.scenario, ctx.s, unit),
+    die +
+      penalty +
+      channelledWrathBonus(ctx.s, unit) +
+      reapingBonus(ctx.scenario, ctx.s, unit) +
+      castingBonusOf(ctx.scenario, ctx.s, unit),
   );
   const currentPoints = (unit.ritualPoints ?? 0) + modifiedDie;
   const bankOnly = action.choice === 'bank' || currentPoints < cv;

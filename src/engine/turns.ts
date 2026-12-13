@@ -4,7 +4,7 @@ import { resolveControl } from '../rules/core/objectives.js';
 import { priorityWinner, roundCommandPoints, seizes } from '../rules/core/round.js';
 import { clearExpiredEffects } from './abilities/effects.js';
 import { d6, illegal, type Ctx } from './ctx.js';
-import { runPackHooks } from './extensions.js';
+import { runPackHookFor, runPackHooks } from './extensions.js';
 import { attackerOf, opponent, unitsOf } from './query.js';
 import { canFuryOfTheForest } from './eligibility.js';
 import { canHuntmaster } from './relocate.js';
@@ -448,6 +448,8 @@ function beginTurnEnd(ctx: Ctx): void {
       .map((u) => ({ ability: 'huntmastersStrike', unit: u.id, cost: 0 }));
     if (options.length > 0) s.stack.push({ t: 'reaction', player, options, trigger: 'end:turn' });
     s.stack.push({ t: 'endGrowth', player });
+    // "End of Any Turn" questions of a faction's extension (Blessings of Khaine): asked first.
+    runPackHookFor(ctx, 'turnEndChoices', player);
   }
 }
 
