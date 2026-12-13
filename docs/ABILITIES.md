@@ -129,7 +129,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 | Summon Soulsnare Shackles    | Morbid Conjuration     | ee70-f212-c079-a752 | Implemented | `magic.test.ts` (18" range, no 9" gap)  |      |
 | Summon Suffocating Gravetide | Morbid Conjuration     | 36e0-4b94-aeb-67ac  | Implemented | `magic.test.ts`                         |      |
 
-## Daughters of Khaine: Coven of Blood (planned built-in list)
+## Daughters of Khaine: Coven of Blood (built-in list)
 
 Audit of 2026-12-13 (task DK2), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`. It covers the list planned for DK3: a Coven of Blood army modelled on a tournament list from the AoS Madrid Championship 2026 (the owner pointed to recent tournament results): Morathi-Khaine with The Shadow Queen, Blood Sisters, Khinerai Heartrenders, Khinerai Lifetakers, Hag Queen (Hand of Khaine), Slaughter Queen (Witchbrew), Blood Hags, High Gladiatrix and Khainite Shadowstalkers, with the Shrine of Dark Tribute and the faction's three lores. DK3 settles the exact list against the data's points (the published list is over 2000 points at the pinned points).
 

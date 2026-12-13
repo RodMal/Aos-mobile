@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILT_IN_LISTS,
+  DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   listPoints,
   LORE_POINTS_COUNTED,
+  resolveArmy,
   SERAPHON_SUNCLAW_KROAK,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -12,6 +14,7 @@ import {
 import {
   checkList,
   enhancementChoices,
+  companionLeader,
   leaderChoices,
   MONSTROUS_TRAITS_PER_ARMY,
   regimentUnitChoices,
@@ -56,6 +59,47 @@ describe('built-in lists (I121)', () => {
     expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
     const p = listPoints(SERAPHON_SUNCLAW_KROAK);
     expect([p.units, p.enhancements, p.lores, p.total]).toEqual([1970, 10, 20, 2000]);
+  });
+
+  it('the Daughters of Khaine list (DK3) is 1980 points and 44 models from the data', () => {
+    const list = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
+    expect(list.title).toBe('Daughters of Khaine: Coven of Blood');
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1940, 0, 0, 20, 20, 1980,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(44);
+  });
+});
+
+describe('a no-points unit that comes with its leader (DK3)', () => {
+  const dok = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
+  const isQueen = (u: ArmyListUnit): boolean => u.name === 'The Shadow Queen';
+
+  it('The Shadow Queen comes with Morathi-Khaine, at no points', () => {
+    const queen = warscrollNamed('daughters-of-khaine', 'The Shadow Queen')!;
+    expect(queen.points).toBeNull();
+    expect(companionLeader('daughters-of-khaine', queen)?.name).toBe('Morathi-Khaine');
+    const morathi = warscrollNamed('daughters-of-khaine', 'Morathi-Khaine')!;
+    expect(regimentUnitChoices('daughters-of-khaine', morathi).map((w) => w.name)).toContain(
+      'The Shadow Queen',
+    );
+    expect(leaderChoices('daughters-of-khaine', false).map((w) => w.name)).not.toContain(
+      'The Shadow Queen',
+    );
+  });
+
+  it("Morathi-Khaine's regiment needs The Shadow Queen, named in the message", () => {
+    const list = withUnits(dok, (u) => u.filter((x) => !isQueen(x)));
+    expect(messages(list)).toEqual(["The general's regiment needs at least 1 The Shadow Queen."]);
+  });
+
+  it('The Shadow Queen must be in her leader’s regiment', () => {
+    const list = withUnits(dok, (u) => u.map((x) => (isQueen(x) ? { ...x, regiment: 1 } : x)));
+    expect(messages(list)).toContain(
+      'The Shadow Queen comes with Morathi-Khaine and must be in its regiment.',
+    );
   });
 });
 
