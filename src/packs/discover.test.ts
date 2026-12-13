@@ -20,7 +20,12 @@ describe('pack discovery', () => {
     expect(found.sort()).toEqual(onDisk.sort());
     expect(PACK_ERRORS).toEqual([]);
     if (onDisk.length === 0)
-      expect(factionSlugs()).toEqual(['sylvaneth', 'seraphon', 'daughters-of-khaine']);
+      expect(factionSlugs()).toEqual([
+        'sylvaneth',
+        'seraphon',
+        'daughters-of-khaine',
+        'cities-of-sigmar',
+      ]);
   });
 
   it('no modules install no packs', () => {

@@ -14,17 +14,9 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS1 Cities of Sigmar data and catalog
-
-- **Ready** (CS0 done 2026-12-13: plan in `docs/factions/cities-of-sigmar.md`)
-- **Tier**: sonnet
-- **Touches**: data
-- **Read**: `docs/factions/cities-of-sigmar.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
-- **Done when**: with RodMal/BSData-parser at `1d8e554` (data at BSData `28ca9405`), `cities-of-sigmar` is added to `FACTIONS` in `scripts/extract-data.mjs` and `pnpm data:extract` writes `data/factions/cities-of-sigmar.json` without `--refresh` (the other factions and universal unchanged; `lores.json` gains only Cities of Sigmar lores); `data/SOURCE.md` lists the file; the catalog adds the faction as Daughters of Khaine was added; `catalog.test.ts` checks its pin and schema and builds a playable profile for every warscroll; `pnpm game-hashes` IDENTICAL.
-
 ### CS2 Cities of Sigmar list proposal and ability audit
 
-- **After CS1**
+- **Ready** (CS1 done 2026-12-13)
 - **Tier**: sonnet
 - **Touches**: docs
 - **Read**: `docs/factions/cities-of-sigmar.md` (The list), `docs/ABILITIES.md`, `data/factions/cities-of-sigmar.json`, `src/rules/army/legality.ts`

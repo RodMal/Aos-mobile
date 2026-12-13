@@ -133,6 +133,14 @@ export function parseWeaponAbility(raw: string): WeaponAbility | null {
   return null;
 }
 
+/**
+ * Whether a weapon's characteristics point to an ability ("See 'Searing Beam of Light'
+ * ability"): such a weapon is left out of the profile, and its ability resolves it (CS1, I170).
+ */
+function refersToAbility(w: WeaponProfile): boolean {
+  return [w.attacks, w.hit, w.wound, w.rend, w.damage].some((v) => /^\W*See '/.test(String(v)));
+}
+
 function buildWeapon(w: WeaponProfile): Weapon {
   const abilities: WeaponAbility[] = [];
   for (const raw of w.abilities) {
@@ -183,7 +191,7 @@ export function buildProfile(warscroll: Warscroll, reinforced = false): UnitProf
     wizard: keywordLevel(warscroll.keywords, 'WIZARD') ?? 0,
     priest: keywordLevel(warscroll.keywords, 'PRIEST') ?? 0,
     banishment: warscroll.stats.banishment ? parseTarget(warscroll.stats.banishment, 7) : null,
-    weapons: warscroll.weapons.map(buildWeapon),
+    weapons: warscroll.weapons.filter((w) => !refersToAbility(w)).map(buildWeapon),
     abilities: warscroll.abilities,
     // Faction terrain is one piece with its own footprint, not the 32mm fallback base its
     // "Use model" entry resolves to.
