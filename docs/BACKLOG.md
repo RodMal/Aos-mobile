@@ -14,52 +14,27 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### F1 Docs refresh: M4 is done
+### DK4 Daughters of Khaine battle traits: blood rites, anointed and blessings
 
-- **Tier**: haiku
-- **Touches**: docs
-- **Read**: `docs/ROADMAP.md`, `docs/HANDOVER.md` ("Known gaps in what is deployed"), `docs/ABILITIES.md` (the "Counts" line)
-- **Done when**: `docs/ROADMAP.md` marks M4 done (every ability on both lists is implemented); the "Known gaps" section of `docs/HANDOVER.md` no longer says abilities and start-of-round mechanics are queued for M4 and keeps the UI and real-hardware gaps; the "Counts" line of `docs/ABILITIES.md` matches its table (94 rows, all Implemented). Docs only; `pnpm format:check` passes.
-
-### F2 The top bar names whose decision it is
-
-- **Tier**: sonnet
-- **Touches**: ui/hud, e2e
-- **Read**: `src/ui/hud/TopBar.tsx`, `src/engine/types.ts` (the pending `Decision` and its player)
-- **Done when**: the top bar says whose decision is pending (for example "Your choice" while the owner picks a unit to fight in the Seraphon turn), and still shows whose turn it is; a unit test covers an out-of-turn decision (fight, reaction) and an in-turn one; an e2e check on a phone project and on `desktop` sees the new text. Fixes the first UI gap in `docs/HANDOVER.md`.
-
-### F3 Adjust mode: drag a model directly
-
-- **Tier**: sonnet
-- **Touches**: ui/board, e2e
-- **Read**: `src/ui/board/useGestures.ts`, `src/ui/board/hitTest.ts`, `src/ui/sheet/PlacePanel.tsx`
-- **Done when**: in Adjust mode, pressing on a model and dragging moves that model (no tap first); a press on empty board still pans; legality feedback is unchanged; unit tests cover the hit test and the gesture choice; e2e covers it with touch on a phone project and with the mouse on `desktop`. Fixes the Adjust-mode UI gap in `docs/HANDOVER.md`.
-
-### F4 How to play screen
-
-- **Tier**: sonnet
-- **Touches**: ui/drawers, e2e
-- **Read**: `src/ui/StartScreen.tsx`, `src/ui/drawers/Menu.tsx`, `src/ui/prompts/Modal.tsx`
-- **Done when**: the start screen and the menu open a one-page "How to play" (pick lists and battleplan, move by dragging a unit, Adjust for single models, pinch and pan, the decision sheet, the log, the NPC thinking indicator), scrollable on a phone, closed with a button or Escape; e2e opens and closes it on a phone project and on `desktop`. Text only; no new game rules.
-
-### F5 About screen with versions
-
-- **Tier**: haiku
-- **Touches**: ui/drawers
-- **Read**: `src/ui/drawers/Menu.tsx`, `src/ui/game/rulesVersion.ts`, `data/SOURCE.md`, `src/ai/params/champion.json`
-- **Done when**: the menu has an "About" entry showing the app version (`package.json`), `RULES_VERSION`, the NPC champion version and the BSData commit the data was extracted at; the values come from code or build constants, not hand-typed copies; a unit test checks each value is shown.
-
-### DK4 Daughters of Khaine battle traits
-
-- **Ready** (DK2 done 2026-12-13)
+- **Ready** (DK2 done 2026-12-13; owner, 2026-12-13: Daughters of Khaine before F1-F5, then Cities of Sigmar)
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
-- **Read**: the DK4 rows of `docs/ABILITIES.md`, `src/rules/factions/sylvaneth.ts`, `src/rules/factions/seraphon.ts`, `src/rules/core/modifiers.ts`
-- **Done when**: the army state these rows need (blood rites performed, anointed units, active blessings, dark communion) is added to `src/engine/types.ts` additively; every DK4 row is Implemented with one test per ability, keyed by BSData id; readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games.
+- **Read**: the DK4 rows of `docs/ABILITIES.md` (Blood Rites, Anointed Ritualist, Bloody Succession, Blessings of Khaine, Call to Murder), `src/engine/extensions.ts`, `docs/PRIVATE-PACKS.md`, `src/engine/abilities/effects.ts`, `src/engine/damage.ts` (`applyDamage`, `destroyUnit`), `src/engine/turns.ts` (`startRound`, `endTurn`), `src/rules/factions/seasons.ts` (a battle trait with a choice, as an example)
+- **How** (advice from the DK4 survey, 2026-12-13): implement the faction as a core `EngineExtension` (pack id `daughters-of-khaine`, factions `['daughters-of-khaine']`) registered from core code, so its state lives in `PlayerState.ext` / `UnitState.ext` and its questions use `pushPackChoice` and the generic prompt; no new UI prompt and no new `Frame` kind. State: anointed unit ids, blood rites performed this turn (and which destroyed units already gave one), active blessings. Anointed Ritualist: a `startOfRound` question in round 1 (non-Unique DAUGHTERS OF KHAINE heroes; default first option is the NPC's pick). Blood Rites: count from `afterAction` events (`damage` with `destroyed`), with the combat-attack and contesting conditions read from state; snapshot units within 3" of a Place of Power in `startOfPhase`. Bloody Succession needs a question right after a destroy, which `afterAction` may not ask: add a small additive hook if needed and record why in RULES-DECISIONS. Blessings of Khaine ("End of Any Turn"): ask in the `endOfTurn` hook if it may push a question before scoring (check that `endTurn` waits for it; if not, add the smallest additive change). Blessing effects for every DAUGHTERS OF KHAINE unit of the army: hit and wound +1 in combat, Move +3, Ward (5+) if charged this turn, -1 to hit for shooting that targets them, charge and shoot after a retreat, +1 casting and chanting. Prefer one army-wide hook in `effects.ts` (grants and attack modifiers from the army's battle traits) over effects per unit; it must be a no-op for the other factions. Call to Murder: a hero-phase option on the Shrine of Dark Tribute (`unitOptions` / `useAbility`) that swaps one active blessing for one that is not. The Exalted part of Anointed Ritualist is for DK5, when the first Exalted ability exists: leave a helper that lists destroyed anointed units.
+- **Done when**: every row named above is Implemented with one test per ability, keyed by BSData id; the NPC answers every new question with a legal default (an order that favours Hatred, Ruthlessness, Zeal, then Haste); readings recorded in `docs/RULES-DECISIONS.md`; `pnpm game-hashes` IDENTICAL for the existing games; the DK3 sim still passes.
+
+### DK4b Daughters of Khaine: Strident War Cry, The Breath of Khaine, In Dark Communion
+
+- **After DK4**
+- **Tier**: sonnet+review
+- **Touches**: rules, engine
+- **Read**: those three rows of `docs/ABILITIES.md`, DK4's code, `src/engine/reactions.ts`, `src/engine/terrain.ts` (`isModelVisibleToModel`; battleplans already block visibility with `blocksModelVisibility`), `src/engine/abilities/magic.ts` (casting and chanting rolls)
+- **How**: Strident War Cry is a reaction to declaring a charge for an anointed unit: if that charge succeeds, a second unit may charge at once, with charge re-rolls for the phase. The Breath of Khaine (Coven of Blood formation) is a visibility rule: units whose every model contests an objective you control are not visible to enemy models more than 9" away. In Dark Communion (Shrine of Dark Tribute) marks a WIZARD or PRIEST within 3"; it may re-roll 1 casting or chanting roll each turn.
+- **Done when**: as DK4, for these three rows.
 
 ### DK5 Daughters of Khaine warscrolls (first batch)
 
-- **After DK4**
+- **After DK4b**
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Read**: the DK5 rows of `docs/ABILITIES.md`, `src/rules/factions/`, `src/engine/abilities/`
@@ -99,11 +74,54 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ### DK9 Three factions everywhere
 
-- **After DK8**
+- **After DK8** (the How to play and About screens come with F4 and F5; if those are not done yet, update the docs only)
 - **Tier**: haiku
 - **Touches**: docs, ui/drawers
 - **Read**: `docs/HANDOVER.md`, `docs/ROADMAP.md`, `README.md`, the How to play and About screens (F4, F5)
 - **Done when**: the docs and screens that name the two factions name three; `docs/ROADMAP.md` marks the third faction done; the owner is asked to play one game with Daughters of Khaine on a phone.
+
+### CS0 Plan Cities of Sigmar, the fourth faction
+
+- **After DK9** (owner, 2026-12-13: "If you finish daughters of khaine, go with cities of Sigmar next")
+- **Tier**: sonnet
+- **Touches**: docs
+- **Read**: `docs/factions/daughters-of-khaine.md` (the template), `scripts/extract-data.mjs`, `data/SOURCE.md`; the parser output already has `cities-of-sigmar.json` at the pinned BSData commit
+- **Done when**: `docs/factions/cities-of-sigmar.md` holds the same phases as Daughters of Khaine (data at the same pin, an ability audit for a built-in list from recent tournament results, the list, abilities in batches, the NPC, docs), and the matching CS tasks are added to this backlog after CS0, the first one Ready.
+
+### F1 Docs refresh: M4 is done
+
+- **Tier**: haiku
+- **Touches**: docs
+- **Read**: `docs/ROADMAP.md`, `docs/HANDOVER.md` ("Known gaps in what is deployed"), `docs/ABILITIES.md` (the "Counts" line)
+- **Done when**: `docs/ROADMAP.md` marks M4 done (every ability on both lists is implemented); the "Known gaps" section of `docs/HANDOVER.md` no longer says abilities and start-of-round mechanics are queued for M4 and keeps the UI and real-hardware gaps; the "Counts" line of `docs/ABILITIES.md` matches its table (94 rows, all Implemented). Docs only; `pnpm format:check` passes.
+
+### F2 The top bar names whose decision it is
+
+- **Tier**: sonnet
+- **Touches**: ui/hud, e2e
+- **Read**: `src/ui/hud/TopBar.tsx`, `src/engine/types.ts` (the pending `Decision` and its player)
+- **Done when**: the top bar says whose decision is pending (for example "Your choice" while the owner picks a unit to fight in the Seraphon turn), and still shows whose turn it is; a unit test covers an out-of-turn decision (fight, reaction) and an in-turn one; an e2e check on a phone project and on `desktop` sees the new text. Fixes the first UI gap in `docs/HANDOVER.md`.
+
+### F3 Adjust mode: drag a model directly
+
+- **Tier**: sonnet
+- **Touches**: ui/board, e2e
+- **Read**: `src/ui/board/useGestures.ts`, `src/ui/board/hitTest.ts`, `src/ui/sheet/PlacePanel.tsx`
+- **Done when**: in Adjust mode, pressing on a model and dragging moves that model (no tap first); a press on empty board still pans; legality feedback is unchanged; unit tests cover the hit test and the gesture choice; e2e covers it with touch on a phone project and with the mouse on `desktop`. Fixes the Adjust-mode UI gap in `docs/HANDOVER.md`.
+
+### F4 How to play screen
+
+- **Tier**: sonnet
+- **Touches**: ui/drawers, e2e
+- **Read**: `src/ui/StartScreen.tsx`, `src/ui/drawers/Menu.tsx`, `src/ui/prompts/Modal.tsx`
+- **Done when**: the start screen and the menu open a one-page "How to play" (pick lists and battleplan, move by dragging a unit, Adjust for single models, pinch and pan, the decision sheet, the log, the NPC thinking indicator), scrollable on a phone, closed with a button or Escape; e2e opens and closes it on a phone project and on `desktop`. Text only; no new game rules.
+
+### F5 About screen with versions
+
+- **Tier**: haiku
+- **Touches**: ui/drawers
+- **Read**: `src/ui/drawers/Menu.tsx`, `src/ui/game/rulesVersion.ts`, `data/SOURCE.md`, `src/ai/params/champion.json`
+- **Done when**: the menu has an "About" entry showing the app version (`package.json`), `RULES_VERSION`, the NPC champion version and the BSData commit the data was extracted at; the values come from code or build constants, not hand-typed copies; a unit test checks each value is shown.
 
 ### M5o Game store service (Cloudflare Worker + D1)
 
