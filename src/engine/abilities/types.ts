@@ -204,6 +204,21 @@ export interface AbilityDefinition {
    */
   battleTraitModifiers?: (sit: AttackSituation, scenario: Scenario, state: GameState) => Modifier[];
   /**
+   * While an ActiveEffect with `effect.id === def.id` is in play: the lowest unmodified hit roll
+   * that is a critical hit for the attack `sit` (undefined: no change; Coils of the Shadow).
+   */
+  effectCritOn?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => number | undefined;
+  /**
+   * A unit with an ActiveEffect of this id cannot be healed or have slain models returned to it
+   * (Crown of Serpents).
+   */
+  effectPreventsHealing?: boolean;
+  /**
    * A battle formation ability that hides `target`'s model `targetIdx` from `attacker`'s model
    * `attackerIdx`. Asked only while `target`'s army has this ability in its battle formation.
    */

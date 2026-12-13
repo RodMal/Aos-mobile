@@ -128,6 +128,21 @@ export function clearExpiredEffects(
   });
 }
 
+/** The lowest unmodified hit roll that is a critical hit for the attack `sit` (6 unless changed). */
+export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituation): number {
+  let best = 6;
+  for (const eff of state.effects ?? []) {
+    const v = REGISTRY.get(eff.id)?.effectCritOn?.(eff, sit, scenario, state);
+    if (v !== undefined && v < best) best = v;
+  }
+  return best;
+}
+
+/** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
+export function healingPrevented(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
+}
+
 export function effectsOnUnit(state: GameState, unitId: UnitId): ActiveEffect[] {
   return (state.effects ?? []).filter((e) => e.targetUnit === unitId);
 }

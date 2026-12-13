@@ -55,6 +55,7 @@ import {
   useLifebloom,
 } from './sylvanethActive.js';
 import { unitsOf } from './query.js';
+import { packStartOfCombatOptions, usePackAbility } from './extensions.js';
 import { BOUND_FOR_THE_GREAT_OUBLIETTE_ID } from './abilities/manifestations.js';
 import { oublietteReaction, useOubliette } from './manifestations.js';
 import { canScythingBlade, moveOptions } from './eligibility.js';
@@ -190,12 +191,14 @@ export function startOfCombatAbilities(
     'thunderousRoar',
     'vengefulForestSpirits',
   ];
-  return unitsOf(state, player).flatMap((u) =>
+  const core = unitsOf(state, player).flatMap((u) =>
     kinds.flatMap((k) => {
       const o = current(scenario, state, k, u);
       return o ? [o] : [];
     }),
   );
+  const pack = packStartOfCombatOptions(scenario, state, player);
+  return pack.length === 0 ? core : [...core, ...pack];
 }
 
 /**
@@ -270,6 +273,17 @@ export function useReactionAbility(
   action: Action,
 ): boolean {
   if (action.t !== 'ability') return false;
+  // A pack army's start-of-combat ability: the pack checks it and resolves it.
+  const pack = options.find(
+    (o) => o.ability === 'pack' && o.abilityId === action.abilityId && o.unit === action.unit,
+  );
+  if (pack) {
+    const owner = ctx.s.units[pack.unit]?.owner;
+    if (owner === undefined || !usePackAbility(ctx, owner, action)) {
+      illegal('That ability is not available now.');
+    }
+    return true;
+  }
   const kind = KIND_OF[action.abilityId];
   if (!kind) return false;
   const { s, scenario } = ctx;

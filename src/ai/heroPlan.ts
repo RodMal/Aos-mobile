@@ -193,6 +193,7 @@ const FREE_BENEFICIAL_REACTIONS = new Set<string>([
   'livingBatteringRam',
   'lifebloom',
   'oubliette',
+  'pack',
 ]);
 
 /** Stack frames that mean an attack, damage allocation, spell or placement is still in progress. */
@@ -1376,6 +1377,18 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
       };
       const abilityId = idMap[o.ability]!;
       const targets = [...(o.targets ?? [])].sort(
+        (a, b) =>
+          profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
+      );
+      return targets
+        .slice(0, 2)
+        .map((target): Action => ({ t: 'ability', unit: o.unit, abilityId, target }));
+    }
+    case 'pack': {
+      if (!o.abilityId) return [];
+      const abilityId = o.abilityId;
+      if (!o.targets || o.targets.length === 0) return [{ t: 'ability', unit: o.unit, abilityId }];
+      const targets = [...o.targets].sort(
         (a, b) =>
           profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
       );

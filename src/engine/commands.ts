@@ -1,6 +1,6 @@
 import { rallyPoints, rallySpend, RALLY_ROLLS } from '../rules/core/rally.js';
 import { moveOf } from '../rules/factions/seraphon.js';
-import { unitGrants } from './abilities/effects.js';
+import { healingPrevented, unitGrants } from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
 import {
@@ -91,7 +91,8 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rally', dice });
   const health = profileOf(ctx.scenario, unit).health;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
-  let points = rallyPoints(dice);
+  // Crown of Serpents: no healing and no slain models returned.
+  let points = healingPrevented(s, unit) ? 0 : rallyPoints(dice);
   const spend = rallySpend(points, health, dead.length, unit.damage);
   let returned = 0;
   for (const i of dead.slice(0, spend.returnModels)) {

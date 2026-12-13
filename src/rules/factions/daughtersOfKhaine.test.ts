@@ -5,7 +5,12 @@ import {
   SYLVANETH_LORDS_OF_THE_CLAN,
 } from '../../data/lists.js';
 import { canCharge } from '../../engine/eligibility.js';
-import { castOrChantRerollOf, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  castOrChantRerollOf,
+  critOnOf,
+  healingPrevented,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
 import {
   createEngine,
   createScenario,
@@ -18,9 +23,18 @@ import { mayShoot, usedWeapon } from '../../engine/combat.js';
 import { isModelVisibleToModel } from '../../engine/terrain.js';
 import { WYLDWOOD_REVENANTS_ID } from '../../engine/abilities/sylvaneth.js';
 import { RngCursor } from '../../engine/rng.js';
-import { applyUntil, editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
+import {
+  applyUntil,
+  editable,
+  enterCombat,
+  keepOnly,
+  placeUnit,
+  skipWindows,
+  startGame,
+} from '../../engine/test-helpers.js';
 import type { GameEvent } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
+import { profileOf } from '../../engine/query.js';
 import {
   ANOINTED_RITUALIST_ID,
   BLESSINGS_OF_KHAINE_ID,
@@ -34,12 +48,15 @@ import {
   FANATICAL_BLADEMASTER_ID,
   SHADOW_QUEEN_BATTLE_DAMAGED_ID,
   SURGE_OF_HATRED_ID,
+  COILS_OF_THE_SHADOW_ID,
+  CROWN_OF_SERPENTS_ID,
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
   activeBlessings,
   bloodRitesThisTurn,
   destroyedAnointed,
   isAnointed,
+  isConstricted,
 } from './daughtersOfKhaine.js';
 
 const scenario = createScenario([DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD, SERAPHON_SUNCLAW_STARHOST]);
@@ -618,5 +635,156 @@ describe(`Surge of Hatred (${SURGE_OF_HATRED_ID})`, () => {
     expect(engine.decision(cast.state)).toMatchObject({ kind: 'place', unit: friend.id });
     expect(cast.state.stack.at(-2)).toMatchObject({ t: 'targets', unit: friend.id, mode: 'fight' });
     expect(cast.state.units[friend.id]!.fought).toBe(false);
+  });
+});
+
+describe('The Shadow Queen in the combat phase', () => {
+  /** The Shadow Queen and the Bastiladon in combat, at the start of the combat phase. */
+  function duel() {
+    const s = fresh();
+    const queen = named(s, 'The Shadow Queen');
+    const basti = named(s, 'Bastiladon with Ark of Sotek');
+    keepOnly(s, [queen.id, basti.id]);
+    placeUnit(scenario, s, queen.id, 20, 22);
+    const edge = Math.max(...queen.models.map((m) => m.x));
+    placeUnit(scenario, s, basti.id, edge + 4, 22);
+    const t = enterCombat(engine, s);
+    return {
+      s: t,
+      queen: named(t, 'The Shadow Queen'),
+      basti: named(t, 'Bastiladon with Ark of Sotek'),
+    };
+  }
+  const roll = (label: string, pass: (d: number[]) => boolean) => (r: { events: GameEvent[] }) =>
+    r.events.some((x) => x.t === 'roll' && x.label.startsWith(label) && pass(x.dice));
+  const fightSit = (s: GameState, attacker: UnitState, target: UnitState) => ({
+    attacker,
+    target,
+    weapon: profileOf(scenario, attacker).weapons.find((w) => w.kind === 'melee')!,
+    mode: 'fight' as const,
+  });
+
+  it(`Coils of the Shadow (${COILS_OF_THE_SHADOW_ID}): on a 3+ constricts an enemy Monster; crits on 5+ against it`, () => {
+    const { s, queen, basti } = duel();
+    expect(engine.decision(s)).toMatchObject({
+      kind: 'reaction',
+      trigger: 'start:combat',
+      player: 0,
+      options: expect.arrayContaining([
+        expect.objectContaining({
+          ability: 'pack',
+          abilityId: COILS_OF_THE_SHADOW_ID,
+          targets: [basti.id],
+        }),
+      ]),
+    });
+    const use = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: COILS_OF_THE_SHADOW_ID,
+      target: basti.id,
+    };
+    const hit = applyUntil(
+      engine,
+      s,
+      use,
+      roll('Coils of the Shadow', (d) => d[0]! >= 3),
+    ).state;
+    expect(isConstricted(scenario, hit, named(hit, basti.name))).toBe(true);
+    const q = named(hit, queen.name);
+    const b = named(hit, basti.name);
+    expect(critOnOf(scenario, hit, fightSit(hit, q, b))).toBe(5);
+    expect(critOnOf(scenario, hit, fightSit(hit, b, q))).toBe(6);
+    // Once per turn for the army: the window no longer offers it.
+    const d = engine.decision(hit);
+    const again =
+      d?.kind === 'reaction' ? d.options.filter((o) => o.abilityId === COILS_OF_THE_SHADOW_ID) : [];
+    expect(again).toEqual([]);
+    // Out of combat with the Shadow Queen, the target is no longer constricted.
+    const apart = editable(hit);
+    placeUnit(scenario, apart, basti.id, 50, 40);
+    expect(isConstricted(scenario, apart, named(apart, basti.name))).toBe(false);
+  });
+
+  it('Coils of the Shadow does nothing on a 1 or 2', () => {
+    const { s, queen, basti } = duel();
+    const use = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: COILS_OF_THE_SHADOW_ID,
+      target: basti.id,
+    };
+    const miss = applyUntil(
+      engine,
+      s,
+      use,
+      roll('Coils of the Shadow', (d) => d[0]! < 3),
+    ).state;
+    expect(isConstricted(scenario, miss, named(miss, basti.name))).toBe(false);
+  });
+
+  it(`Crown of Serpents (${CROWN_OF_SERPENTS_ID}): one effect for each 5+, applied to the target this turn`, () => {
+    const { s, queen, basti } = duel();
+    const use = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: CROWN_OF_SERPENTS_ID,
+      target: basti.id,
+    };
+    const two = (d: number[]) => d.filter((x) => x >= 5).length === 2;
+    const r = applyUntil(engine, s, use, roll('Crown of Serpents', two)).state;
+    expect(engine.decision(r)).toMatchObject({ kind: 'packChoice', key: 'crown', min: 2, max: 2 });
+    const t = engine.apply(r, { t: 'choose', value: 'hit,heal' }).state;
+    const b = named(t, basti.name);
+    const q = named(t, queen.name);
+    const mods = attackModifiers(scenario, t, fightSit(t, b, q));
+    expect(
+      mods.some((m) => m.stat === 'hit' && m.value === -1 && m.source === 'Crown of Serpents'),
+    ).toBe(true);
+    expect(healingPrevented(t, b)).toBe(true);
+    expect(healingPrevented(t, q)).toBe(false);
+    // Used once this phase: no longer offered.
+    const d = engine.decision(t);
+    const again =
+      d?.kind === 'reaction' ? d.options.filter((o) => o.abilityId === CROWN_OF_SERPENTS_ID) : [];
+    expect(again).toEqual([]);
+    expect(engine.decision(skipWindows(engine, t))).toMatchObject({ kind: 'fightPick' });
+  });
+
+  it('Crown of Serpents adds 2 to its dice against a constricted target', () => {
+    const { s, queen, basti } = duel();
+    const coils = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: COILS_OF_THE_SHADOW_ID,
+      target: basti.id,
+    };
+    const c = applyUntil(
+      engine,
+      s,
+      coils,
+      roll('Coils of the Shadow', (d) => d[0]! >= 3),
+    ).state;
+    const crown = {
+      t: 'ability' as const,
+      unit: queen.id,
+      abilityId: CROWN_OF_SERPENTS_ID,
+      target: basti.id,
+    };
+    const r = applyUntil(
+      engine,
+      c,
+      crown,
+      roll('Crown of Serpents', () => true),
+    );
+    const ev = r.events.find((x) => x.t === 'roll' && x.label.startsWith('Crown of Serpents'));
+    expect(ev?.t === 'roll' && ev.label).toMatch(/\+2/);
+    const picks = ev?.t === 'roll' ? ev.dice.filter((x) => x + 2 >= 5).length : 0;
+    if (picks > 0) {
+      expect(engine.decision(r.state)).toMatchObject({
+        kind: 'packChoice',
+        min: Math.min(picks, 5),
+      });
+    }
   });
 });

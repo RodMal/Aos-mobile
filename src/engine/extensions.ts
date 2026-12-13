@@ -21,6 +21,7 @@ import type {
   PackChoiceFrame,
   PackJson,
   PlayerId,
+  ReactionOption,
   Scenario,
   UnitOption,
   UnitState,
@@ -82,6 +83,12 @@ export interface EngineExtension {
    * let the core handle it.
    */
   useAbility?(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean;
+  /**
+   * The army's abilities for the start-of-combat window (Core 13.1), as `pack` reaction options.
+   * Recomputed each time the window comes up, so a used ability must no longer be offered. The
+   * answer goes to `useAbility`.
+   */
+  startOfCombatOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
   /** The answer to one of the pack's questions; the frame is already popped. */
   onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
@@ -175,6 +182,16 @@ export function packUnitOptions(
 ): UnitOption[] {
   if (EXTENSIONS.length === 0 || unit.status !== 'battlefield') return [];
   return extensionFor(scenario, unit.owner)?.unitOptions?.(scenario, state, unit, decision) ?? [];
+}
+
+/** The start-of-combat options of `player`'s pack army (none for core armies). */
+export function packStartOfCombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  return extensionFor(scenario, player)?.startOfCombatOptions?.(scenario, state, player) ?? [];
 }
 
 /** Hands an `ability` action to the pack of the acting army; true when the pack took it. */

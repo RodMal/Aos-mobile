@@ -920,7 +920,15 @@ export interface ReactionOption {
     | 'thunderousRoar'
     | 'maimAndTear'
     | 'scythingBlade'
-    | 'oubliette';
+    | 'oubliette'
+    | 'pack';
+  /**
+   * `pack`: an ability of a pack army (`EngineExtension.startOfCombatOptions`), answered with
+   * `{ t: 'ability', unit, abilityId, target }` (a `target` from `targets`, when it has any).
+   */
+  abilityId?: string;
+  /** `pack`: the ability's name, for the button. */
+  name?: string;
   unit: UnitId;
   cost: number;
   /**

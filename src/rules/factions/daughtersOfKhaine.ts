@@ -31,7 +31,7 @@
 import { addEffect, legalTargetsForSpec, registerAbility } from '../../engine/abilities/effects.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
+import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { inflictMortalDamage } from '../../engine/damage.js';
 import {
   armyPackState,
@@ -44,6 +44,7 @@ import {
 } from '../../engine/extensions.js';
 import { footprintGap } from '../../geom/geometry.js';
 import {
+  COMBAT_RANGE,
   DIST_EPS,
   hasKeyword,
   modelFootprint,
@@ -62,6 +63,7 @@ import type {
   Decision,
   GameState,
   PlayerId,
+  ReactionOption,
   Scenario,
   UnitOption,
   UnitState,
@@ -83,6 +85,8 @@ export const SURGE_OF_HATRED_ID = '2925-df8c-f180-1ab2';
 export const DIVINE_MATRIARCH_ID = 'ff03-c010-4749-0b58';
 export const FANATICAL_BLADEMASTER_ID = 'd5b5-053a-4b14-e10b';
 export const SHADOW_QUEEN_BATTLE_DAMAGED_ID = '4a6f-037a-8356-36f9';
+export const COILS_OF_THE_SHADOW_ID = '45b1-996a-ba6-aef1';
+export const CROWN_OF_SERPENTS_ID = 'deb0-8004-bd3d-3e2f';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -160,6 +164,12 @@ interface DokState extends PackState {
   blademasterUsed: boolean;
   /** Fanatical Blademaster's target while its blessings are being picked. */
   blademasterTarget: string | null;
+  /** Coils of the Shadow has been used this turn (Once Per Turn (Army)). */
+  coilsUsed: boolean;
+  /** Crown of Serpents effects picked this turn (each once per turn). */
+  crownPicked: string[];
+  /** Crown of Serpents' target while its effects are being picked. */
+  crownTarget: string | null;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -834,6 +844,201 @@ function applyBlademaster(ctx: Ctx, player: PlayerId, ids: string[]): void {
 export const isShadowQueen = (scenario: Scenario, unit: UnitState): boolean =>
   profileOf(scenario, unit).name === SHADOW_QUEEN;
 
+// ─── The Shadow Queen in combat (DK5b) ──────────────────────────────────────────
+
+const sqUsable = (scenario: Scenario, state: GameState, unit: UnitState, id: string): boolean =>
+  state.phase === 'combat' &&
+  unit.status === 'battlefield' &&
+  hasAbility(scenario, unit, id) &&
+  !usedThisTurn(unit, id);
+
+/** Coils of the Shadow's targets: enemy HEROes or MONSTERs in combat with `unit`. */
+export function coilsTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) =>
+      !e.isManifestation &&
+      !profileOf(scenario, e).isFactionTerrain &&
+      (hasKeyword(scenario, e, 'HERO') || hasKeyword(scenario, e, 'MONSTER')),
+  );
+}
+
+function coilsOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (!sqUsable(scenario, state, unit, COILS_OF_THE_SHADOW_ID)) return [];
+  const st = dok(state, unit.owner);
+  if (!st || st.coilsUsed) return [];
+  const targets = coilsTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: COILS_OF_THE_SHADOW_ID,
+      name: 'Coils of the Shadow (3+: constricted)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useCoils(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || coilsOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Coils of the Shadow cannot be used now.');
+  }
+  const targets = coilsTargets(ctx.scenario, ctx.s, unit).map((u) => u.id);
+  if (!targetId || !targets.includes(targetId)) {
+    illegal('Pick an enemy Hero or Monster in combat with the Shadow Queen.');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), COILS_OF_THE_SHADOW_ID];
+  dok(ctx.s, unit.owner)!.coilsUsed = true;
+  // Enemy units that are constricted are no longer constricted.
+  ctx.s.effects = (ctx.s.effects ?? []).filter(
+    (e) => !(e.id === COILS_OF_THE_SHADOW_ID && e.owner === unit.owner),
+  );
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Coils of the Shadow (3+)',
+    dice: [die],
+  });
+  if (die < 3) return;
+  const target = ctx.s.units[targetId]!;
+  addEffect(ctx.s, {
+    id: COILS_OF_THE_SHADOW_ID,
+    name: 'Constricted',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Coils of the Shadow: ${target.name} is constricted while in combat with ${unit.name}.`,
+  });
+}
+
+/** Whether `unit` is constricted: picked by Coils of the Shadow, and in combat with that unit. */
+export function isConstricted(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (state.effects ?? []).some((e) => {
+    if (e.id !== COILS_OF_THE_SHADOW_ID || e.targetUnit !== unit.id) return false;
+    const source = state.units[e.sourceUnit];
+    return (
+      source?.status === 'battlefield' &&
+      unit.status === 'battlefield' &&
+      unitsWithin(scenario, source, unit, COMBAT_RANGE)
+    );
+  });
+}
+
+export const CROWN_EFFECTS: readonly { id: string; label: string; detail: string }[] = [
+  {
+    id: 'hit',
+    label: '-1 to hit',
+    detail: "Subtract 1 from hit rolls for the target's combat attacks for the rest of the turn.",
+  },
+  { id: 'mortal', label: 'D3 mortal damage', detail: 'Inflict D3 mortal damage on the target.' },
+  {
+    id: 'wound',
+    label: '-1 to wound',
+    detail: "Subtract 1 from wound rolls for the target's combat attacks for the rest of the turn.",
+  },
+  {
+    id: 'damage',
+    label: 'Damage rolls are 1s',
+    detail:
+      "Random Damage characteristic rolls for the target's melee weapons are unmodified 1s for the rest of the turn.",
+  },
+  {
+    id: 'heal',
+    label: 'No healing',
+    detail:
+      'The target cannot be healed or have slain models returned to it for the rest of the turn.',
+  },
+];
+const CROWN_EFFECT_ID = (id: string): string => `${CROWN_OF_SERPENTS_ID}:${id}`;
+
+function crownOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (!sqUsable(scenario, state, unit, CROWN_OF_SERPENTS_ID)) return [];
+  const st = dok(state, unit.owner);
+  if (!st || CROWN_EFFECTS.every((c) => st.crownPicked.includes(c.id))) return [];
+  const targets = enemiesInCombat(scenario, state, unit)
+    .filter((e) => !profileOf(scenario, e).isFactionTerrain)
+    .map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: CROWN_OF_SERPENTS_ID,
+      name: 'Crown of Serpents',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useCrown(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? crownOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Crown of Serpents cannot be used now.');
+  if (!targetId || !option.targets?.includes(targetId)) {
+    illegal('Pick an enemy unit in combat with the Shadow Queen.');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CROWN_OF_SERPENTS_ID];
+  const target = ctx.s.units[targetId]!;
+  const plus = isConstricted(ctx.scenario, ctx.s, target) ? 2 : 0;
+  const dice = d6s(ctx, 5);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: plus ? 'Crown of Serpents (5+, +2: constricted)' : 'Crown of Serpents (5+)',
+    dice,
+  });
+  const st = dok(ctx.s, unit.owner)!;
+  const open = CROWN_EFFECTS.filter((c) => !st.crownPicked.includes(c.id));
+  const picks = Math.min(dice.filter((d) => d + plus >= 5).length, open.length);
+  if (picks === 0) return;
+  st.crownTarget = target.id;
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player: unit.owner,
+    key: 'crown',
+    title: 'Crown of Serpents',
+    prompt: `Pick ${picks} effect${picks === 1 ? '' : 's'} for ${target.name}.`,
+    options: open.map((c) => ({ id: c.id, label: c.label, detail: c.detail })),
+    min: picks,
+    max: picks,
+    defaults: open.slice(0, picks).map((c) => c.id),
+  });
+}
+
+function applyCrown(ctx: Ctx, player: PlayerId, ids: string[]): void {
+  const st = dok(ctx.s, player)!;
+  const target = st.crownTarget ? ctx.s.units[st.crownTarget] : undefined;
+  st.crownTarget = null;
+  if (!target) return;
+  st.crownPicked = [...st.crownPicked, ...ids];
+  for (const id of ids) {
+    const label = CROWN_EFFECTS.find((c) => c.id === id)!.label;
+    ctx.events.push({ t: 'note', text: `Crown of Serpents on ${target.name}: ${label}.` });
+    if (id === 'mortal') {
+      const roll = rollD3(ctx, player, 'Crown of Serpents');
+      if (target.status === 'battlefield')
+        inflictMortalDamage(ctx, target, roll, 'Crown of Serpents');
+      continue;
+    }
+    addEffect(ctx.s, {
+      id: CROWN_EFFECT_ID(id),
+      name: `Crown of Serpents (${label})`,
+      sourceUnit: target.id,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'turn',
+    });
+  }
+}
+
 export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   packId: DOK_PACK_ID,
   factions: [DOK_FACTION],
@@ -857,6 +1062,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       fanatical: [],
       blademasterUsed: false,
       blademasterTarget: null,
+      coilsUsed: false,
+      crownPicked: [],
+      crownTarget: null,
     };
   },
   startOfRound(ctx, player) {
@@ -871,6 +1079,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     st.warCryUsed = false;
     st.warCryPending = null;
     st.blademasterUsed = false;
+    st.coilsUsed = false;
+    st.crownPicked = [];
     // Fanatical Blademaster lasts until the start of its army's next turn.
     if (player === ctx.s.active) st.fanatical = [];
   },
@@ -907,6 +1117,12 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...blademasterOption(scenario, state, unit, decision),
     ];
   },
+  startOfCombatOptions(scenario, state, player) {
+    return unitsOf(state, player).flatMap((u) => [
+      ...coilsOption(scenario, state, u),
+      ...crownOption(scenario, state, u),
+    ]);
+  },
   useAbility(ctx, action) {
     if (action.abilityId === IN_DARK_COMMUNION_ID) {
       useCommunion(ctx, action.unit, action.target);
@@ -918,6 +1134,14 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === FANATICAL_BLADEMASTER_ID) {
       useBlademaster(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === COILS_OF_THE_SHADOW_ID) {
+      useCoils(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === CROWN_OF_SERPENTS_ID) {
+      useCrown(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId !== CALL_TO_MURDER_ID) return false;
@@ -965,6 +1189,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       case 'blademaster':
         applyBlademaster(ctx, player, ids);
+        return;
+      case 'crown':
+        applyCrown(ctx, player, ids);
         return;
       case 'murderEnd': {
         if (!id) return;
@@ -1150,4 +1377,67 @@ registerAbility({
       inflictMortalDamage(ctx, enemy, roll, 'Surge of Hatred');
     }
   },
+});
+
+/**
+ * Coils of the Shadow (The Shadow Queen), Once Per Turn (Army), Any Combat Phase: on a 3+ an
+ * enemy Hero or Monster in combat with it is constricted until your next turn, while in combat
+ * with it; its combat attacks on a constricted unit score critical hits on unmodified 5+ (I161).
+ */
+registerAbility({
+  id: COILS_OF_THE_SHADOW_ID,
+  name: 'Coils of the Shadow',
+  kind: 'activated',
+  bsdata: true,
+  effectCritOn: (eff, sit, scenario, state) =>
+    sit.mode === 'fight' &&
+    sit.attacker.id === eff.sourceUnit &&
+    sit.target.id === eff.targetUnit &&
+    isConstricted(scenario, state, sit.target)
+      ? 5
+      : undefined,
+});
+
+/** Crown of Serpents (The Shadow Queen), Any Combat Phase: 5 dice, an effect for each 5+ (I162). */
+registerAbility({
+  id: CROWN_OF_SERPENTS_ID,
+  name: 'Crown of Serpents',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CROWN_EFFECT_ID('hit'),
+  name: 'Crown of Serpents (-1 to hit)',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'hit', value: -1, source: 'Crown of Serpents' }]
+      : [],
+});
+registerAbility({
+  id: CROWN_EFFECT_ID('wound'),
+  name: 'Crown of Serpents (-1 to wound)',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: -1, source: 'Crown of Serpents' }]
+      : [],
+});
+registerAbility({
+  id: CROWN_EFFECT_ID('damage'),
+  name: 'Crown of Serpents (Damage rolls are 1s)',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.kind !== 'melee' || weapon.damage.n === 0) {
+      return weapon;
+    }
+    const { n, plus } = weapon.damage;
+    return { ...weapon, damage: { n: 0, sides: 0, plus: plus + n } };
+  },
+});
+registerAbility({
+  id: CROWN_EFFECT_ID('heal'),
+  name: 'Crown of Serpents (no healing)',
+  kind: 'passive',
+  effectPreventsHealing: true,
 });
