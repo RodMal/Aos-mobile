@@ -65,8 +65,11 @@ import {
   inCombat,
   profileOf,
   unitsOf,
+  currentPlacement,
   formPlacement,
   footprintsDistance,
+  shiftPlacement,
+  unitDistance,
   unitCentre,
   unitFootprints,
   unitsWithin,
@@ -561,6 +564,9 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
   factions: [DOK_FACTION],
   chooseAction(engine, state, player) {
     const d = engine.decision(state);
+    // DK8: start-of-combat abilities, the flights and Shadow Leap.
+    const dk8 = d ? npcDk8(engine, state, player, d) : null;
+    if (dk8) return dk8;
     if (d?.kind !== 'main' || d.phase !== 'hero' || state.active !== player) return null;
     const st = dok(state, player);
     if (!st) return null;
@@ -635,7 +641,8 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
       // Only with a legal spot, so it never declares a use it then takes back.
       if (nearReplacementPlacement(engine, engine.apply(state, action).state)) return action;
     }
-    return null;
+    // DK8: the buff spells and prayers the core NPC does not cast.
+    return npcBuffSpell(engine, state, player, d);
   },
 };
 
@@ -3110,3 +3117,198 @@ registerAbility({
       ? [{ stat: 'wound', value: -1, source: 'Locus of the Murder God' }]
       : [],
 });
+
+// ─── The NPC plays Daughters of Khaine (DK8) ────────────────────────────────────
+
+/** The start-of-combat abilities, in the order the NPC uses them. */
+const NPC_COMBAT_ORDER = [
+  HAND_OF_KHAINE_ID,
+  COILS_OF_THE_SHADOW_ID,
+  CRUSHING_COILS_ID,
+  UNNATURAL_EDGE_ID,
+  CRYSTAL_TOUCH_ID,
+  CROWN_OF_SERPENTS_ID,
+  CATECHISMS_ID,
+];
+
+/** The enemy units of `unit` on the battlefield, nearest first. */
+function enemiesByDistance(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, opponent(unit.owner))
+    .filter((e) => e.status === 'battlefield' && !profileOf(scenario, e).isFactionTerrain)
+    .sort((a, b) => unitDistance(scenario, unit, a) - unitDistance(scenario, unit, b));
+}
+
+/**
+ * A legal move of up to `allowance` inches straight away from the nearest enemy (Fire and
+ * Flight, Fight and Flight): the longest that fits, turning up to 90° either way; null if none.
+ */
+function awayPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  allowance: number,
+): Placement | null {
+  const near = enemiesByDistance(engine.scenario, state, unit)[0];
+  if (!near) return null;
+  const c = unitCentre(unit);
+  const e = unitCentre(near);
+  const base = Math.atan2(c.y - e.y, c.x - e.x);
+  for (let dist = Math.floor(allowance - 0.5); dist >= 1; dist--) {
+    for (const turn of [0, 15, -15, 30, -30, 45, -45, 60, -60, 90, -90]) {
+      const a = base + (turn * Math.PI) / 180;
+      const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
+      if (engine.checkPlacement(state, p).length === 0) return p;
+    }
+  }
+  return null;
+}
+
+/** The legal Shadow Leap spot nearest the nearest enemy unit (more than 9" away), or null. */
+function shadowLeapPlacement(engine: Engine, state: GameState, unit: UnitState): Placement | null {
+  const near = enemiesByDistance(engine.scenario, state, unit)[0];
+  if (!near) return null;
+  const c = unitCentre(near);
+  const own = unitCentre(unit);
+  const toward = Math.atan2(own.y - c.y, own.x - c.x);
+  for (let r = 10; r <= 22; r += 1) {
+    for (const turn of [0, 20, -20, 40, -40, 60, -60, 90, -90, 120, -120, 180]) {
+      const a = toward + (turn * Math.PI) / 180;
+      const centre = { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r };
+      const p = formPlacement(engine.scenario, unit, centre, (a * 180) / Math.PI + 180);
+      if (engine.checkPlacement(state, p).length === 0) return p;
+    }
+  }
+  return null;
+}
+
+/** Whether fewer than half of `unit`'s models are left. */
+const battered = (unit: UnitState): boolean =>
+  unit.models.filter((m) => m.alive).length * 2 < unit.models.length;
+
+/**
+ * The NPC's DK8 answers outside the hero phase: the start-of-combat abilities (Hand of Khaine
+ * first, on the enemy worth the most points), Fire and Flight away from a nearby enemy, Fight
+ * and Flight for a battered Lifetakers unit, and Shadow Leap toward a far enemy.
+ */
+function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision): Action | null {
+  const { scenario } = engine;
+  if (d.kind === 'reaction' && d.player === player) {
+    for (const id of NPC_COMBAT_ORDER) {
+      const option = d.options.find((o) => o.ability === 'pack' && o.abilityId === id);
+      if (!option?.unit) continue;
+      const targets = option.targets ?? [];
+      if (targets.length === 0) return { t: 'ability', unit: option.unit, abilityId: id };
+      const best = [...targets].sort(
+        (a, b) =>
+          profileOf(scenario, state.units[b]!).points -
+            profileOf(scenario, state.units[a]!).points || (a < b ? -1 : 1),
+      )[0]!;
+      return { t: 'ability', unit: option.unit, abilityId: id, target: best };
+    }
+    return null;
+  }
+  if (d.kind === 'packChoice' && d.player === player && d.key === 'fireFlight') {
+    const unit = state.units[d.options[0]?.id ?? ''];
+    const threatened =
+      unit &&
+      enemiesByDistance(scenario, state, unit).some(
+        (e) => unitDistance(scenario, unit, e) <= WARSCROLL_RANGE,
+      );
+    return { t: 'choose', value: threatened ? unit.id : '' };
+  }
+  const top = state.stack[state.stack.length - 1];
+  if (d.kind === 'place' && top?.t === 'place' && top.unit === d.unit) {
+    const unit = state.units[d.unit]!;
+    if (unit.owner !== player) return null;
+    if (top.reason === 'normal' && (top.neverInCombat || top.crossDamage)) {
+      const p = awayPlacement(engine, state, unit, top.allowance);
+      if (p) return { t: 'place', placement: p };
+      const stay = currentPlacement(unit);
+      return engine.checkPlacement(state, stay).length === 0
+        ? { t: 'place', placement: stay }
+        : { t: 'pass' };
+    }
+    if (top.reason === 'relocate' && top.relocate?.kind === 'shadowLeap') {
+      const p = shadowLeapPlacement(engine, state, unit);
+      return p ? { t: 'place', placement: p } : { t: 'pass' };
+    }
+    return null;
+  }
+  if (d.kind === 'fightPick' && d.player === player) {
+    for (const unit of unitsOf(state, player)) {
+      if (!battered(unit) || fightAndFlightOption(scenario, state, unit, d).length === 0) continue;
+      const action: Action = { t: 'ability', unit: unit.id, abilityId: FIGHT_AND_FLIGHT_ID };
+      const next = engine.apply(state, action).state;
+      if (awayPlacement(engine, next, next.units[unit.id]!, 12)) return action;
+    }
+    return null;
+  }
+  if (d.kind === 'main' && d.phase === 'movement' && state.active === player) {
+    for (const unit of unitsOf(state, player)) {
+      if (shadowLeapOption(scenario, state, unit, d).length === 0) continue;
+      if (inCombat(scenario, state, unit)) continue;
+      const near = enemiesByDistance(scenario, state, unit)[0];
+      if (!near || unitDistance(scenario, unit, near) <= 15) continue;
+      const action: Action = { t: 'ability', unit: unit.id, abilityId: SHADOW_LEAP_ID };
+      const next = engine.apply(state, action).state;
+      if (shadowLeapPlacement(engine, next, next.units[unit.id]!)) return action;
+    }
+  }
+  return null;
+}
+
+/** Whether `unit` is in combat or has an enemy unit within 12" (a buff will likely be used). */
+function nearFight(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    inCombat(scenario, state, unit) ||
+    enemiesByDistance(scenario, state, unit).some(
+      (e) => unitDistance(scenario, unit, e) <= WARSCROLL_RANGE,
+    )
+  );
+}
+
+/**
+ * The NPC's hero-phase buffs (DK8): Surge of Hatred, then Dance of Doom and Mindrazor on the
+ * unit near a fight worth the most points, then Steed of Shadows on one far from the enemy.
+ */
+function npcBuffSpell(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  d: Decision,
+): Action | null {
+  if (d.kind !== 'main' || d.phase !== 'hero' || state.active !== player) return null;
+  const { scenario } = engine;
+  const points = (id: string): number => profileOf(scenario, state.units[id]!).points;
+  const order: [string, (id: string) => boolean][] = [
+    [SURGE_OF_HATRED_ID, () => true],
+    [DANCE_OF_DOOM_ID, (id) => nearFight(scenario, state, state.units[id]!)],
+    [MINDRAZOR_ID, (id) => nearFight(scenario, state, state.units[id]!)],
+    [
+      STEED_OF_SHADOWS_ID,
+      (id) => {
+        const u = state.units[id]!;
+        const near = enemiesByDistance(scenario, state, u)[0];
+        return !!near && !inCombat(scenario, state, u) && unitDistance(scenario, u, near) > 12;
+      },
+    ],
+  ];
+  for (const [abilityId, wanted] of order) {
+    for (const caster of unitsOf(state, player)) {
+      const option = engine
+        .unitOptions(state, caster.id)
+        .find((o) => o.t === 'ability' && o.abilityId === abilityId);
+      if (option?.t !== 'ability') continue;
+      const already = (id: string) => effectsOnUnit(state, id).some((e) => e.id === abilityId);
+      const targets = option.targets.filter((id) => wanted(id) && !already(id));
+      if (targets.length === 0) continue;
+      const shadowQueen = targets.find((id) => isShadowQueen(scenario, state.units[id]!));
+      const best =
+        abilityId === SURGE_OF_HATRED_ID && shadowQueen
+          ? shadowQueen
+          : [...targets].sort((a, b) => points(b) - points(a) || (a < b ? -1 : 1))[0]!;
+      return { t: 'ability', unit: caster.id, abilityId, target: best };
+    }
+  }
+  return null;
+}

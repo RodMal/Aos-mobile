@@ -14,17 +14,9 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK8 The NPC plays Daughters of Khaine
-
-- **Ready** (DK7b done 2026-12-13: every Daughters of Khaine ability in `docs/ABILITIES.md` is Implemented)
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Read**: `src/ai/baseline.ts`, `src/ai/seraphonPlan.ts`, `src/ai/heroPlan.ts`, `src/ai/selfplay.ts`, `src/ui/game/upload.ts`
-- **Done when**: the baseline uses the faction's activated abilities, prayers and any set-up-later units (sim tests show each used); `pnpm selfplay` with Daughters of Khaine against each core list (seeds 1-40, sides swapped) is recorded in `docs/HANDOVER.md`; champion v4 and its gate are unchanged (`pnpm game-hashes` IDENTICAL); whether Daughters of Khaine games are uploaded and used in training is decided and documented.
-
 ### DK9 Three factions everywhere
 
-- **After DK8** (the How to play and About screens come with F4 and F5; if those are not done yet, update the docs only)
+- **Ready** (DK8 done 2026-12-13; the How to play and About screens come with F4 and F5; if those are not done yet, update the docs only)
 - **Tier**: haiku
 - **Touches**: docs, ui/drawers
 - **Read**: `docs/HANDOVER.md`, `docs/ROADMAP.md`, `README.md`, the How to play and About screens (F4, F5)
