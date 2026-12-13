@@ -1,4 +1,4 @@
-import { UNIVERSAL } from '../data/catalog.js';
+import { UNIVERSAL, factionOf } from '../data/catalog.js';
 import { INTO_THE_FIRE, type Battlefield } from '../data/battlefield.js';
 import { resolveArmy, type ArmyList } from '../data/lists.js';
 import type { Side } from '../data/map-schema.js';
@@ -41,6 +41,16 @@ export function createScenario(
             ],
           };
         }
+      }
+    }
+  }
+  // A faction's own manifestations (Manifestations of Khaine), summoned through its lore.
+  for (const army of armies) {
+    const summoned = new Set((army.manifestationLore?.summons ?? []).map((m) => m.warscrollId));
+    if (summoned.size === 0) continue;
+    for (const ws of factionOf(army.faction).warscrolls) {
+      if (ws.isManifestation && summoned.has(ws.id) && !profiles[ws.id]) {
+        profiles[ws.id] = buildProfile(ws);
       }
     }
   }

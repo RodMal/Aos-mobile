@@ -36,6 +36,8 @@ let auraCache: AbilityDefinition[] | null = null;
 let lateAuraCache: AbilityDefinition[] | null = null;
 let areaCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
+/** How many registered abilities have a `critOn` (so `critOnOf` skips the warscroll scan when none). */
+let critOnCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 
@@ -43,6 +45,8 @@ export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
   if (had?.effectWeaponFor) effectWeaponCount--;
   if (def.effectWeaponFor) effectWeaponCount++;
+  if (had?.critOn) critOnCount--;
+  if (def.critOn) critOnCount++;
   REGISTRY.set(def.id, def);
   traitCache = null;
   hideCache = null;
@@ -134,6 +138,12 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
   for (const eff of state.effects ?? []) {
     const v = REGISTRY.get(eff.id)?.effectCritOn?.(eff, sit, scenario, state);
     if (v !== undefined && v < best) best = v;
+  }
+  if (critOnCount > 0) {
+    for (const ab of profileOf(scenario, sit.attacker).abilities) {
+      const v = REGISTRY.get(ab.id)?.critOn?.(sit.attacker, sit, scenario, state);
+      if (v !== undefined && v < best) best = v;
+    }
   }
   return best;
 }
