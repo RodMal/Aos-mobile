@@ -25,6 +25,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 7. D1 Seraphon data refresh, after the book's official release (owner, 2026-12-10; see D1 in `docs/BACKLOG.md`).
 8. M5o game store, once the owner's Cloudflare account and secrets exist.
 9. M6 third faction: data, ability audit, abilities in batches of about 8 per PR, built-in list, NPC plan and gate. The owner picks the faction. The owner picked Daughters of Khaine (2026-12-13): plan in `docs/factions/daughters-of-khaine.md`, tasks DK1 to DK9. **Done 2026-12-13**: all 39 abilities implemented, the NPC plays it (DK8). The owner picked Cities of Sigmar as the fourth faction (CS0).
+10. Cities of Sigmar, the fourth faction: plan in `docs/factions/cities-of-sigmar.md`, tasks CS1 to CS9 (CS0 done 2026-12-13).
 
 ## Army lists
 

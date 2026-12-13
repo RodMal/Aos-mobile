@@ -1,0 +1,36 @@
+# Cities of Sigmar: plan
+
+The owner's fourth faction (owner, 2026-12-13: "If you finish daughters of khaine, go with cities of Sigmar next"). It follows the Daughters of Khaine plan (`docs/factions/daughters-of-khaine.md`), whose section "How a faction gets into the app" still describes the path; this file lists only what differs. Tasks CS1 to CS9 are in `docs/BACKLOG.md`.
+
+## Constraints that shape the plan
+
+- **Same data pin.** RodMal/BSData-parser at `1d8e554` already holds `cities-of-sigmar.json` at BSData `28ca9405`, the pin of the other three factions (checked 2026-12-13), so CS1 extracts it with no `data:sync`. Seraphon's refresh (D1) still holds the pin.
+- **Released content only**, as for Daughters of Khaine.
+- **Playable first.** After CS3 the owner can play Cities of Sigmar against any of the three factions before any ability is written.
+- **No behaviour change for existing games.** No CS task may move `pnpm game-hashes`; adding a faction is not a reason to bump `RULES_VERSION`.
+- **No Regiments of Renown.** The engine has no allied units from other factions. The built-in list leaves them out; supporting them is a separate task if the owner asks.
+
+## What the data holds
+
+`cities-of-sigmar.json` at BSData `28ca9405`: 70 warscrolls (Freeguild, Ironweld, Dispossessed duardin, Scourge Privateers and Shadowblade aelves, the named heroes, and Scourge of Aqshy and Scourge of Ghyran versions), 5 battle traits (Form Up, Take Aim, Sound the Attack, Into Them, You Dogs!, Hurl Them Back!), 6 battle formations (Stalwart Guardians, Collegiate Exemplars, Zealous Hordes, Swift Reinforcements, Thrall Warhost, Grudgebound War Throng), 4 enhancement tables (Heroic Traits, Artefacts of Power, Decorations for Valour, Ironweld Innovations), 8 lores (Spells of the Collegiate Arcane, Scriptures of Sigmar, and six manifestation lores) and 25 Regiments of Renown. The variant files (`cities-of-sigmar-the-iron-march.json`, the Legends files) are not extracted.
+
+## The list (CS3)
+
+The owner asked for lists from recent tournament results (2026-12-13). The model is Fabien Barbusse's Cities of Sigmar list that won the Cherokee Open in February 2026 (Woehammer, "Inside the List", 2026-02-27): Fusil-Major on Ogor Warhulk as general, reinforced Freeguild Cavaliers, four Freeguild Command Corps, an Ironweld Great Cannon, two Freeguild Marshal and Relic Envoy, a Battlemage, Spells of the Collegiate Arcane, Scriptures of Sigmar and Forbidden Power. Three things need the owner's approval before CS3: the event played the General's Handbook 2025-26 while the app plays 2026-27; its formation (Fearless Exemplars) and the single Freeguild Command Corps warscroll are not in the data at the pin, which splits the corps into Auxiliaries, Adjutants and Whisperblade and has Collegiate Exemplars; and its 350-point Regiment of Renown (Sky-Port Profiteers with Grundstok Thunderers) is replaced by Cities of Sigmar units of the same points. CS2 proposes the legal 2000-point list from the data; the owner approves it or sends their own GW app export.
+
+## Phases
+
+| Phase             | Tasks      | Result                                                                                                      |
+| ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| 0. Plan           | CS0 (done) | This file and the backlog                                                                                   |
+| 1. Data           | CS1        | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
+| 2. Audit and list | CS2        | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
+| 3. A list to play | CS3        | The approved list built in; a full game against each faction plays to the end in a sim                      |
+| 4. Abilities      | CS4 to CS7 | Battle traits, then warscrolls, then formation and enhancements, then lores; about 8 abilities per PR       |
+| 5. NPC            | CS8        | The NPC uses the faction's abilities; self-play against each faction recorded                               |
+| 6. Close out      | CS9        | Docs say four factions; the owner plays a game on a phone                                                   |
+
+## What only the owner can provide
+
+1. **The list**: approval of the CS2 proposal, or a GW app export of their own.
+2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
