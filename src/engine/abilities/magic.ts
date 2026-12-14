@@ -464,6 +464,7 @@ export function magicOptionsForUnit(
     const enemyManifestations = unitsOf(state, opponent(unit.owner)).filter(
       (e) =>
         profileOf(scenario, e).isManifestation &&
+        !unitGrants(scenario, state, e).cannotBeBanished &&
         (hasSupremeMaster(scenario, unit) || unitsWithin(scenario, unit, e, BANISH_RANGE)),
     );
     if (enemyManifestations.length > 0) {

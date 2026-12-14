@@ -20,6 +20,7 @@ import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.
 import {
   addEffect,
   controlOf,
+  controlScoreCap,
   effectHidesUnit,
   formationHidesModel,
   hasEffectiveKeyword,
@@ -523,12 +524,12 @@ export function terrainController(
     const profile = profileOf(scenario, unit);
     const control = controlOf(scenario, state, unit);
     if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
+    let own = 0;
     for (const i of aliveIndices(unit)) {
       const fp = modelFootprint(scenario, unit, i);
-      if (footprintWithinTerrain(fp, terrain, TERRAIN_CONTROL_RANGE)) {
-        scores[unit.owner] += control;
-      }
+      if (footprintWithinTerrain(fp, terrain, TERRAIN_CONTROL_RANGE)) own += control;
     }
+    scores[unit.owner] += Math.min(own, controlScoreCap(state, unit));
   }
   if (scores[0] > scores[1]) return 0;
   if (scores[1] > scores[0]) return 1;

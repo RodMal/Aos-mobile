@@ -66,6 +66,12 @@ export interface UnitGrants {
   summonCastingBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
   banishBonus?: number;
+  /** Extra dice for the unit's rally rolls (Icon of Slaughter). */
+  extraRallyRolls?: number;
+  /** The unit's rallies also give D3 rally points (Icon of Slaughter with a Hag Queen). */
+  rallyPointsD3?: boolean;
+  /** Enemy units cannot pick the unit for Banish abilities (Roaring Idol). */
+  cannotBeBanished?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -315,6 +321,14 @@ export interface AbilityDefinition {
   };
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
+  /** An effect on a unit: the most its control score can be (Agonising Spasms). */
+  effectMaxControlScore?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
+  /** An effect on an attacking unit: failed hit rolls against `target` are re-rolled (Wracking Gaze). */
+  effectRerollFailedHits?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    target: UnitState,
+  ) => boolean;
   /**
    * A battle formation ability that hides `target`'s model `targetIdx` from `attacker`'s model
    * `attackerIdx`. Asked only while `target`'s army has this ability in its battle formation.

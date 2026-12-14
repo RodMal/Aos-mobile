@@ -39,6 +39,7 @@ import {
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
+import type { UnitGrants } from '../../engine/abilities/types.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { currentFightTier, eligibleFighters } from '../../engine/eligibility.js';
@@ -147,6 +148,15 @@ export const EXSANGUINATING_GLARE_ID = 'c9e5-4ff8-bf47-fc58';
 export const ARCANE_RESONANCE_ID = '734f-48a5-13ca-61e0';
 export const IRONSCALES_FURY_ID = '0abd-128d-c3c6-bd17';
 export const FRENZIED_FERVOUR_ID = '1f03-da3d-a7b1-f0e6';
+// DK13: the cauldrons, the Bloodwrack Shrines and the Avatar of Khaine.
+export const CONSECRATED_REVULSION_ID = '0caa-e1d5-64e7-a67d';
+export const ICON_OF_SLAUGHTER_ID = '1bc5-76b1-223d-8394';
+export const WRATHFUL_REPULSION_ID = '556d-e927-533f-1b86';
+export const ROARING_IDOL_ID = 'f16c-01bc-b26c-c34d';
+export const LORD_OF_MURDER_ID = 'f592-56ee-d945-b9c4';
+export const WRATH_OF_KHAINE_ID = '0706-e010-8165-e043';
+export const AGONISING_SPASMS_ID = '43ce-1903-7fc9-bf04';
+export const WRACKING_GAZE_ID = 'a4c5-a298-e0c6-8c30';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -2172,6 +2182,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     noteCrimson(ctx, player);
     noteEdge(ctx, player);
     noteHeartseekers(ctx, player);
+    noteSpasms(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
@@ -2179,6 +2190,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     askWorshippers(ctx, player);
     afterFights(ctx, player);
     askFireAndFlight(ctx, player);
+    askRepulsion(ctx, player);
   },
   turnEndChoices(ctx, player) {
     finalFrenzy(ctx, player);
@@ -2204,6 +2216,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...shadowLeapOption(scenario, state, unit, decision),
       ...frenziedOption(scenario, state, unit, decision),
       ...glareOption(scenario, state, unit, decision),
+      ...idolOption(scenario, state, unit, decision),
+      ...gazeOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -2279,6 +2293,14 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === MURDEROUS_DUELLIST_ID) {
       useDuellist(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === ROARING_IDOL_ID) {
+      useIdol(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === WRACKING_GAZE_ID) {
+      useGaze(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === DANCE_OF_DEATH_ID) {
@@ -2414,6 +2436,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       case 'lariat':
         if (id) applyLariat(ctx, player, id);
         return;
+      case 'repulsion':
+        applyRepulsion(ctx, player, ids);
+        return;
     }
   },
 };
@@ -2438,6 +2463,7 @@ registerAbility({
     const communion = {
       ...(inDarkCommunion(state, unit) ? { castOrChantReroll: 'In Dark Communion' } : {}),
       ...(warCryReroll(state, unit) ? { chargeReroll: 'Strident War Cry' } : {}),
+      ...iconGrants(scenario, state, unit),
     };
     if (
       (activeBlessings(state, unit.owner).length === 0 &&
@@ -2475,6 +2501,9 @@ registerAbility({
       isBlessed(scenario, state, target, 'shadow')
     ) {
       out.push({ stat: 'hit', value: -1, source: 'Blessing of Shadow' });
+    }
+    if (revulsion(scenario, state, target)) {
+      out.push({ stat: 'save', value: 1, source: 'Consecrated Revulsion' });
     }
     return out;
   },
@@ -4537,4 +4566,374 @@ registerAbility({
   kind: 'activated',
   bsdata: true,
   effectGrants: () => ({ chargeDiceFewer: 1 }),
+});
+
+// ─── DK13: the cauldrons, the Bloodwrack Shrines and the Avatar of Khaine ───────
+
+const isCauldron = (scenario: Scenario, unit: UnitState, queen: 'Hag' | 'Slaughter'): boolean =>
+  profileOf(scenario, unit).name.startsWith(`${queen} Queen on Cauldron of Blood`);
+
+/** Consecrated Revulsion: +1 save for friendly Daughters of Khaine Infantry wholly within 12". */
+function revulsion(scenario: Scenario, state: GameState, target: UnitState): boolean {
+  if (!hasKeyword(scenario, target, DOK) || !hasKeyword(scenario, target, 'INFANTRY')) return false;
+  return unitsOf(state, target.owner).some(
+    (u) =>
+      hasOwn(scenario, u, CONSECRATED_REVULSION_ID) &&
+      unitWhollyWithin(scenario, u, target, WARSCROLL_RANGE),
+  );
+}
+
+registerAbility({
+  id: CONSECRATED_REVULSION_ID,
+  name: 'Consecrated Revulsion',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Icon of Slaughter: 3 more rally rolls for a friendly Daughters of Khaine unit wholly within 12",
+ * and D3 rally points when a friendly Hag Queen on Cauldron of Blood is on the battlefield.
+ */
+function iconGrants(scenario: Scenario, state: GameState, unit: UnitState): Partial<UnitGrants> {
+  if (unit.isManifestation || !hasKeyword(scenario, unit, DOK)) return {};
+  const friends = unitsOf(state, unit.owner);
+  const icon = friends.some(
+    (u) =>
+      hasExalted(scenario, state, u, ICON_OF_SLAUGHTER_ID) &&
+      unitWhollyWithin(scenario, u, unit, WARSCROLL_RANGE),
+  );
+  if (!icon) return {};
+  const hag = friends.some((u) => isCauldron(scenario, u, 'Hag'));
+  return { extraRallyRolls: 3, ...(hag ? { rallyPointsD3: true } : {}) };
+}
+
+registerAbility({
+  id: ICON_OF_SLAUGHTER_ID,
+  name: 'Icon of Slaughter',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Wrathful Repulsion (Hag Queen on Cauldron of Blood): in a charge phase, once an enemy unit has
+ * charged, a friendly Daughters of Khaine unit in combat with it gets Ward (5+) for the turn; two
+ * units with a Slaughter Queen on Cauldron of Blood on the battlefield (I187).
+ */
+function repulsionTargets(scenario: Scenario, state: GameState, hag: UnitState): UnitState[] {
+  return unitsOf(state, hag.owner).filter(
+    (u) =>
+      hasKeyword(scenario, u, DOK) &&
+      !u.isManifestation &&
+      unitWhollyWithin(scenario, hag, u, WARSCROLL_RANGE) &&
+      isUnitVisible(scenario, state, hag, u) &&
+      enemiesInCombat(scenario, state, u).some((e) => e.charged),
+  );
+}
+
+function repulsionHags(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  if (state.phase !== 'charge') return [];
+  return unitsOf(state, player).filter(
+    (u) =>
+      hasExalted(scenario, state, u, WRATHFUL_REPULSION_ID) &&
+      !usedThisTurn(u, WRATHFUL_REPULSION_ID) &&
+      repulsionTargets(scenario, state, u).length > 0,
+  );
+}
+
+function askRepulsion(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (!settled(s)) return;
+  const hag = repulsionHags(scenario, s, player)[0];
+  if (!hag) return;
+  const charged = unitsOf(s, opponent(player))
+    .filter((e) => e.charged)
+    .map((e) => e.id)
+    .sort()
+    .join(',');
+  // Asked again only after another enemy unit has charged.
+  const mark = `${WRATHFUL_REPULSION_ID}:asked:${charged}`;
+  if (usedThisTurn(hag, mark)) return;
+  markUsed(ctx, hag, mark, false);
+  const targets = repulsionTargets(scenario, s, hag);
+  const two = unitsOf(s, player).some((u) => isCauldron(scenario, u, 'Slaughter'));
+  const byPoints = [...targets].sort(
+    (a, b) =>
+      profileOf(scenario, b).points - profileOf(scenario, a).points || (a.id < b.id ? -1 : 1),
+  );
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player,
+    key: 'repulsion',
+    title: 'Wrathful Repulsion',
+    prompt: `${hag.name}: give Ward (5+) for the rest of the turn to ${two ? 'up to 2 units' : 'a unit'} in combat with a charging enemy unit.`,
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: two ? 2 : 1,
+    units: true,
+    defaults: byPoints.slice(0, two ? 2 : 1).map((u) => u.id),
+  });
+}
+
+function applyRepulsion(ctx: Ctx, player: PlayerId, ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  const { s, scenario } = ctx;
+  const hag = repulsionHags(scenario, s, player).find((h) =>
+    ids.every((id) => repulsionTargets(scenario, s, h).some((u) => u.id === id)),
+  );
+  if (!hag) illegal('Wrathful Repulsion cannot be used on those units.');
+  markUsed(ctx, hag, WRATHFUL_REPULSION_ID, false);
+  for (const id of ids) {
+    addEffect(s, {
+      id: WRATHFUL_REPULSION_ID,
+      name: 'Wrathful Repulsion (Ward 5+)',
+      sourceUnit: hag.id,
+      targetUnit: id,
+      owner: player,
+      expires: 'turn',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Wrathful Repulsion: ${ids.map((id) => s.units[id]!.name).join(' and ')} have Ward (5+) this turn.`,
+  });
+}
+
+registerAbility({
+  id: WRATHFUL_REPULSION_ID,
+  name: 'Wrathful Repulsion',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ ward: 5 }),
+});
+
+/** Roaring Idol (Hag Queen on Cauldron of Blood): your hero phase, a friendly manifestation. */
+function idolTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      (u.isManifestation || profileOf(scenario, u).isManifestation) &&
+      hasKeyword(scenario, u, DOK) &&
+      unitWhollyWithin(scenario, unit, u, WARSCROLL_RANGE),
+  );
+}
+
+function idolOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'hero') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!hasOwn(scenario, unit, ROARING_IDOL_ID) || usedThisTurn(unit, ROARING_IDOL_ID)) return [];
+  const targets = idolTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    { t: 'ability', abilityId: ROARING_IDOL_ID, name: 'Roaring Idol', kind: 'activated', targets },
+  ];
+}
+
+function useIdol(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const option = idolOption(scenario, s, unit, {
+    kind: 'main',
+    player: s.active,
+    phase: s.phase,
+  })[0];
+  if (option?.t !== 'ability') illegal('Roaring Idol cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a friendly Daughters of Khaine manifestation wholly within 12".');
+  }
+  markUsed(ctx, unit, ROARING_IDOL_ID, false);
+  const target = s.units[targetId]!;
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Roaring Idol', dice: [roll] });
+  if (roll < 3) {
+    ctx.events.push({ t: 'note', text: `Roaring Idol: ${roll}, no effect.` });
+    return;
+  }
+  addEffect(s, {
+    id: ROARING_IDOL_ID,
+    name: 'Roaring Idol (cannot be banished)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Roaring Idol: ${target.name} cannot be banished by the enemy until your next turn.`,
+  });
+}
+
+registerAbility({
+  id: ROARING_IDOL_ID,
+  name: 'Roaring Idol',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ cannotBeBanished: true }),
+});
+
+/**
+ * Lord of Murder Incarnate (Avatar of Khaine): the engine already lets the Blessings of Khaine
+ * affect every friendly Daughters of Khaine unit, manifestations included (I188).
+ */
+registerAbility({
+  id: LORD_OF_MURDER_ID,
+  name: 'Lord of Murder Incarnate',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** Wrath of Khaine (Avatar of Khaine): +X Attacks for melee weapons, X the blessings used (max 3). */
+registerAbility({
+  id: WRATH_OF_KHAINE_ID,
+  name: 'Wrath of Khaine',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon, _scenario, state) => {
+    const x = Math.min(3, dok(state, unit.owner)?.blessingsUsed ?? 0);
+    return weapon.kind === 'melee' && x > 0
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + x } }
+      : weapon;
+  },
+});
+
+/**
+ * Agonising Spasms (Bloodwrack Shrine): once its Shoot ability is resolved, if all its attacks
+ * targeted one enemy unit and slew a model of it, on a 3+ that unit's control score is at most 1
+ * for the rest of the turn. Used at once (I189).
+ */
+function noteSpasms(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  const shots = new Map<string, Set<string>>();
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot') continue;
+    const attacker = s.units[e.attacker];
+    if (!attacker || attacker.owner !== player) continue;
+    if (!hasOwn(scenario, attacker, AGONISING_SPASMS_ID)) continue;
+    const set = shots.get(attacker.id) ?? new Set<string>();
+    set.add(e.target);
+    shots.set(attacker.id, set);
+  }
+  for (const [id, targets] of shots) {
+    if (targets.size !== 1) continue;
+    const unit = s.units[id]!;
+    const targetId = [...targets][0]!;
+    const slain = ctx.events.some((e) => e.t === 'damage' && e.unit === targetId && e.slain > 0);
+    if (!slain || usedThisTurn(unit, AGONISING_SPASMS_ID)) continue;
+    markUsed(ctx, unit, AGONISING_SPASMS_ID, false);
+    const roll = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player, label: 'Agonising Spasms', dice: [roll] });
+    const target = s.units[targetId]!;
+    if (roll < 3) {
+      ctx.events.push({ t: 'note', text: `Agonising Spasms: ${roll}, no effect.` });
+      continue;
+    }
+    addEffect(s, {
+      id: AGONISING_SPASMS_ID,
+      name: 'Agonising Spasms (control score at most 1)',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'turn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Agonising Spasms: ${target.name}'s control score is at most 1 this turn.`,
+    });
+  }
+}
+
+registerAbility({
+  id: AGONISING_SPASMS_ID,
+  name: 'Agonising Spasms',
+  kind: 'activated',
+  bsdata: true,
+  effectMaxControlScore: () => 1,
+});
+
+/**
+ * Wracking Gaze (Bloodwrack Shrine, Scourge of Ghyran): your shooting phase, once per turn (army);
+ * a visible enemy unit within 15"; a roll up to its Health re-rolls failed hits on it (I190).
+ */
+const GAZE_RANGE = 15;
+
+function gazeOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'shooting') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!hasOwn(scenario, unit, WRACKING_GAZE_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, WRACKING_GAZE_ID)) return [];
+  const targets = unitsOf(state, opponent(unit.owner))
+    .filter(
+      (e) =>
+        !profileOf(scenario, e).isFactionTerrain &&
+        unitsWithin(scenario, unit, e, GAZE_RANGE) &&
+        isUnitVisible(scenario, state, unit, e),
+    )
+    .map((e) => e.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: WRACKING_GAZE_ID,
+      name: 'Wracking Gaze',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useGaze(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const option = gazeOption(scenario, s, unit, {
+    kind: 'main',
+    player: s.active,
+    phase: s.phase,
+  })[0];
+  if (option?.t !== 'ability') illegal('Wracking Gaze cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible enemy unit within 15".');
+  }
+  markUsed(ctx, unit, WRACKING_GAZE_ID, true);
+  const target = s.units[targetId]!;
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Wracking Gaze', dice: [roll] });
+  const health = profileOf(scenario, target).health;
+  if (roll > health) {
+    ctx.events.push({
+      t: 'note',
+      text: `Wracking Gaze: ${roll} is above ${target.name}'s Health (${health}), no effect.`,
+    });
+    return;
+  }
+  addEffect(s, {
+    id: WRACKING_GAZE_ID,
+    name: 'Wracking Gaze (re-roll failed hits)',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+    data: { target: target.id },
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Wracking Gaze: ${unit.name} re-rolls failed hit rolls against ${target.name} this phase.`,
+  });
+}
+
+registerAbility({
+  id: WRACKING_GAZE_ID,
+  name: 'Wracking Gaze',
+  kind: 'activated',
+  bsdata: true,
+  effectRerollFailedHits: (eff, _attacker, target) => eff.data?.target === target.id,
 });

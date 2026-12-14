@@ -74,6 +74,8 @@ export interface AttackInput {
    * Without `chooseReroll` the first failed roll is re-rolled.
    */
   rerolls?: { hit?: boolean; wound?: boolean; save?: boolean };
+  /** Every failed roll of these kinds is re-rolled (Wracking Gaze), not counted as a re-roll above. */
+  rerollFailed?: { hit?: boolean };
   chooseReroll?: (kind: 'hit' | 'wound' | 'save', die: number) => boolean;
 }
 
@@ -124,6 +126,8 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
       (input.chooseReroll?.(kind, die) ?? true)
     ) {
       rerolled[kind] = true;
+      die = rng.int(1, 6);
+    } else if (kind === 'hit' && input.rerollFailed?.hit && failed(die)) {
       die = rng.int(1, 6);
     }
     return die;

@@ -87,12 +87,15 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
   const unit = s.units[unitId];
   if (!unit || !canRally(ctx.scenario, s, unit)) illegal('That unit cannot rally now.');
   useCommandOn(ctx, 'rally', unit);
-  const dice = d6s(ctx, RALLY_ROLLS);
+  const grants = unitGrants(ctx.scenario, s, unit);
+  const dice = d6s(ctx, RALLY_ROLLS + (grants.extraRallyRolls ?? 0));
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rally', dice });
+  // Icon of Slaughter with a Hag Queen: D3 more rally points.
+  const extra = grants.rallyPointsD3 ? rollD3(ctx, unit.owner, 'Icon of Slaughter') : 0;
   const health = profileOf(ctx.scenario, unit).health;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
   // Crown of Serpents: no healing and no slain models returned.
-  let points = healingPrevented(s, unit) ? 0 : rallyPoints(dice);
+  let points = healingPrevented(s, unit) ? 0 : rallyPoints(dice) + extra;
   const spend = rallySpend(points, health, dead.length, unit.damage);
   let returned = 0;
   for (const i of dead.slice(0, spend.returnModels)) {
