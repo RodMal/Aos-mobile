@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS3 A Cities of Sigmar list to play
-
-- **Blocked until the owner approves the proposed list (asked 2026-12-13) or sends a GW app export**
-- **Tier**: sonnet
-- **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/daughters-of-khaine.test.ts`
-- **Done when**: the list is in `src/data/lists.ts`, passes `checkList`, and its points and model count are tested; the picker offers it for either side; a sim plays it against each of the other three lists to the end of round 5 with the baseline on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
-
 ### CS4 to CS6 Cities of Sigmar abilities
 
 - **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
@@ -111,7 +103,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- DK3 needs the owner's Daughters of Khaine list (GW app export) or approval of one built from the data (asked 2026-12-13).
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
