@@ -172,13 +172,24 @@ export function inflictMortalDamage(
     return { taken, slain: 0, destroyed: false };
   }
   const res = allocateDamage(ctx, unit, taken, source);
-  if (opts.followUp) runMortalFollowUp(ctx, opts.followUp, res.destroyed);
+  if (opts.followUp) runMortalFollowUp(ctx, opts.followUp, res, unit);
   return res;
 }
 
 /** The follow-up of mortal damage that has just been allocated (see `MortalFollowUp`). */
-export function runMortalFollowUp(ctx: Ctx, followUp: MortalFollowUp, destroyed: boolean): void {
-  if (!destroyed) return;
+export function runMortalFollowUp(
+  ctx: Ctx,
+  followUp: MortalFollowUp,
+  res: DamageResult,
+  unit: UnitState,
+): void {
+  if (followUp.kind === 'ifSlain') {
+    if (res.slain > 0 && unit.status === 'battlefield') {
+      inflictMortalDamage(ctx, unit, followUp.amount, followUp.source);
+    }
+    return;
+  }
+  if (!res.destroyed) return;
   const closest = closestFeatureWithoutToken(ctx.scenario, ctx.s, followUp.caster, followUp.anchor);
   if (closest) {
     giveOvergrownToken(ctx.s, followUp.caster, closest.id);

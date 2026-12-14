@@ -139,6 +139,14 @@ export const TALISMANS_OF_SHADOW_ID = '283d-e0bd-3f39-c068';
 export const TENEBROUS_AURA_ID = '6213-a05c-ccfc-4e7c';
 export const FRENZIED_SLAUGHTER_ID = 'f867-1ae2-c487-1e5c';
 export const SHADOW_LARIAT_ID = 'f1ba-8868-3655-6ce5';
+// DK12: the other matched-play warscrolls.
+export const DANCE_OF_DEATH_ID = '1c60-805d-725e-7ed2';
+export const OUTMANOEUVRE_ID = '7691-e6cc-d272-6d02';
+export const HEARTSEEKERS_ID = 'f16d-95a0-bfc6-b0e7';
+export const EXSANGUINATING_GLARE_ID = 'c9e5-4ff8-bf47-fc58';
+export const ARCANE_RESONANCE_ID = '734f-48a5-13ca-61e0';
+export const IRONSCALES_FURY_ID = '0abd-128d-c3c6-bd17';
+export const FRENZIED_FERVOUR_ID = '1f03-da3d-a7b1-f0e6';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -2163,6 +2171,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     noteWarCryCharge(ctx, player);
     noteCrimson(ctx, player);
     noteEdge(ctx, player);
+    noteHeartseekers(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
@@ -2194,6 +2203,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...witchbrewOption(scenario, state, unit, decision),
       ...shadowLeapOption(scenario, state, unit, decision),
       ...frenziedOption(scenario, state, unit, decision),
+      ...glareOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -2206,6 +2216,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...edgeOption(scenario, state, u),
       ...coilsOfViperOption(scenario, state, u),
       ...duellistOption(scenario, state, u),
+      ...danceOption(scenario, state, u),
+      ...ironscaleOption(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -2267,6 +2279,18 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === MURDEROUS_DUELLIST_ID) {
       useDuellist(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === DANCE_OF_DEATH_ID) {
+      useDance(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === IRONSCALES_FURY_ID) {
+      useIronscale(ctx, action.unit);
+      return true;
+    }
+    if (action.abilityId === EXSANGUINATING_GLARE_ID) {
+      useGlare(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === FRENZIED_SLAUGHTER_ID) {
@@ -3225,6 +3249,8 @@ const NPC_COMBAT_ORDER = [
   CRYSTAL_TOUCH_ID,
   CROWN_OF_SERPENTS_ID,
   CATECHISMS_ID,
+  DANCE_OF_DEATH_ID,
+  IRONSCALES_FURY_ID,
 ];
 
 /** The enemy units of `unit` on the battlefield, nearest first. */
@@ -3338,6 +3364,19 @@ function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision)
       if (awayPlacement(engine, next, next.units[unit.id]!, 12)) return action;
     }
     return null;
+  }
+  // DK12: Exsanguinating Glare on the target worth the most points.
+  if (d.kind === 'main' && d.phase === 'shooting' && state.active === player) {
+    for (const unit of unitsOf(state, player)) {
+      const option = glareOption(scenario, state, unit, d)[0];
+      if (option?.t !== 'ability') continue;
+      const best = [...option.targets].sort(
+        (a, b) =>
+          profileOf(scenario, state.units[b]!).points -
+            profileOf(scenario, state.units[a]!).points || (a < b ? -1 : 1),
+      )[0]!;
+      return { t: 'ability', unit: unit.id, abilityId: EXSANGUINATING_GLARE_ID, target: best };
+    }
   }
   if (d.kind === 'main' && d.phase === 'movement' && state.active === player) {
     for (const unit of unitsOf(state, player)) {
@@ -4215,4 +4254,287 @@ registerAbility({
   name: 'Shadow Lariat',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── DK12: the other matched-play warscrolls ────────────────────────────────────
+
+/** Dance of Death (Sisters of Slaughter): an enemy unit that charged and is in combat with it. */
+function danceOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!hasOwn(scenario, unit, DANCE_OF_DEATH_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, DANCE_OF_DEATH_ID)) return [];
+  const targets = enemiesInCombat(scenario, state, unit)
+    .filter((e) => e.charged)
+    .map((e) => e.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: DANCE_OF_DEATH_ID,
+      name: 'Dance of Death (-1 to hit and wound)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useDance(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? danceOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Dance of Death cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick an enemy unit that charged and is in combat with the Sisters of Slaughter.');
+  }
+  markUsed(ctx, unit, DANCE_OF_DEATH_ID, true);
+  const target = ctx.s.units[targetId]!;
+  addEffect(ctx.s, {
+    id: DANCE_OF_DEATH_ID,
+    name: 'Dance of Death',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Dance of Death: subtract 1 from hit and wound rolls for ${target.name}'s combat attacks this turn.`,
+  });
+}
+
+registerAbility({
+  id: DANCE_OF_DEATH_ID,
+  name: 'Dance of Death',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [
+          { stat: 'hit', value: -1, source: 'Dance of Death' },
+          { stat: 'wound', value: -1, source: 'Dance of Death' },
+        ]
+      : [],
+});
+
+/** Outmanoeuvre (Doomfire Warlocks): a Redeploy roll of 1-3 counts as 4. */
+registerAbility({
+  id: OUTMANOEUVRE_ID,
+  name: 'Outmanoeuvre',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ redeployMinimum: 4 }),
+});
+
+/** Frenzied Fervour (Witch Aelves): +1 Rend for melee weapons in a turn the unit charged. */
+registerAbility({
+  id: FRENZIED_FERVOUR_ID,
+  name: 'Frenzied Fervour',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon) =>
+    weapon.kind === 'melee' && unit.charged ? { ...weapon, rend: weapon.rend + 1 } : weapon,
+});
+
+/** Arcane Resonance (Bloodwrack Medusa): +1 to casting rolls for Summon abilities and to banishment. */
+registerAbility({
+  id: ARCANE_RESONANCE_ID,
+  name: 'Arcane Resonance',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ summonCastingBonus: 1, banishBonus: 1 }),
+});
+
+/** Exsanguinating Glare (Bloodwrack Medusa): your shooting phase, once per turn (army). */
+function glareTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (inCombat(scenario, state, unit)) return enemiesInCombat(scenario, state, unit);
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      !profileOf(scenario, e).isFactionTerrain &&
+      unitsWithin(scenario, unit, e, WARSCROLL_RANGE) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function glareOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'shooting') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!hasOwn(scenario, unit, EXSANGUINATING_GLARE_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, EXSANGUINATING_GLARE_ID)) return [];
+  const targets = glareTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: EXSANGUINATING_GLARE_ID,
+      name: 'Exsanguinating Glare',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useGlare(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = glareOption(scenario, s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Exsanguinating Glare cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick an enemy unit in combat with the Medusa, or a visible one within 12".');
+  }
+  markUsed(ctx, unit, EXSANGUINATING_GLARE_ID, true);
+  const target = s.units[targetId]!;
+  const roll = rollD3(ctx, unit.owner, 'Exsanguinating Glare');
+  if (roll < 2) {
+    ctx.events.push({ t: 'note', text: `Exsanguinating Glare: ${roll}, no effect.` });
+    return;
+  }
+  // If a model is slain, mortal damage equal to the target's Health follows (I183).
+  inflictMortalDamage(ctx, target, roll, 'Exsanguinating Glare', {
+    followUp: {
+      kind: 'ifSlain',
+      amount: profileOf(scenario, target).health,
+      source: 'Exsanguinating Glare',
+    },
+  });
+}
+
+registerAbility({
+  id: EXSANGUINATING_GLARE_ID,
+  name: 'Exsanguinating Glare',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Ironscale's Fury (Melusai Ironscale): any combat phase, the friendly units in its combat range. */
+function ironscaleTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      hasKeyword(scenario, u, DOK) &&
+      !profileOf(scenario, u).isManifestation &&
+      unitsWithin(scenario, unit, u, COMBAT_RANGE),
+  );
+}
+
+function ironscaleOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!hasExalted(scenario, state, unit, IRONSCALES_FURY_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, IRONSCALES_FURY_ID)) return [];
+  if (ironscaleTargets(scenario, state, unit).length === 0) return [];
+  if (!ironscaleTargets(scenario, state, unit).some((u) => inCombat(scenario, state, u))) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: IRONSCALES_FURY_ID,
+      name: "Ironscale's Fury (slain models strike back)",
+      unit: unit.id,
+      cost: 0,
+      targets: [],
+    },
+  ];
+}
+
+function useIronscale(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || ironscaleOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal("Ironscale's Fury cannot be used now.");
+  }
+  markUsed(ctx, unit, IRONSCALES_FURY_ID, true);
+  const targets = ironscaleTargets(ctx.scenario, ctx.s, unit);
+  for (const t of targets) {
+    addEffect(ctx.s, {
+      id: IRONSCALES_FURY_ID,
+      name: "Ironscale's Fury",
+      sourceUnit: unit.id,
+      targetUnit: t.id,
+      owner: unit.owner,
+      expires: 'phase',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Ironscale's Fury: this phase, each model slain by a combat attack in ${targets.map((t) => t.name).join(', ')} strikes back on a 5+.`,
+  });
+}
+
+/** Blood Sisters and Blood Stalkers roll 2 dice for each slain model. */
+const twoDiceUnit = (scenario: Scenario, unit: UnitState): boolean => {
+  const name = profileOf(scenario, unit).name;
+  return name.startsWith('Blood Sisters') || name.startsWith('Blood Stalkers');
+};
+
+registerAbility({
+  id: IRONSCALES_FURY_ID,
+  name: "Ironscale's Fury",
+  kind: 'activated',
+  bsdata: true,
+  effectSlainDice: (eff, target, scenario) =>
+    eff.targetUnit === target.id ? (twoDiceUnit(scenario, target) ? 2 : 1) : 0,
+});
+
+/**
+ * Heartseekers (Blood Stalkers): once its Shoot ability is resolved, if all its attacks targeted
+ * one enemy unit, roll a dice (+1 when another Blood Stalkers unit shot only that unit this turn);
+ * on a 3+ the target's charge rolls use a die fewer until your next turn. Used at once (I182).
+ */
+function noteHeartseekers(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  const shots = new Map<string, Set<string>>();
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot') continue;
+    const attacker = s.units[e.attacker];
+    if (!attacker || attacker.owner !== player) continue;
+    if (!hasOwn(scenario, attacker, HEARTSEEKERS_ID)) continue;
+    const set = shots.get(attacker.id) ?? new Set<string>();
+    set.add(e.target);
+    shots.set(attacker.id, set);
+  }
+  for (const [id, targets] of shots) {
+    if (targets.size !== 1) continue;
+    const unit = s.units[id]!;
+    const targetId = [...targets][0]!;
+    const mark = `${HEARTSEEKERS_ID}:${targetId}`;
+    const helped = unitsOf(s, player).some(
+      (u) => u.id !== unit.id && (u.abilitiesUsed ?? []).includes(mark),
+    );
+    markUsed(ctx, unit, mark, false);
+    const target = s.units[targetId];
+    if (!target || target.status !== 'battlefield') continue;
+    if (armyUsedThisTurn(s, player, HEARTSEEKERS_ID)) continue;
+    markUsed(ctx, unit, HEARTSEEKERS_ID, true);
+    const roll = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player, label: 'Heartseekers', dice: [roll] });
+    const total = roll + (helped ? 1 : 0);
+    if (total < 3) {
+      ctx.events.push({ t: 'note', text: `Heartseekers: ${total}, no effect.` });
+      continue;
+    }
+    addEffect(s, {
+      id: HEARTSEEKERS_ID,
+      name: 'Heartseekers (1 charge die fewer)',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'startOfNextTurn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Heartseekers: ${target.name} rolls 1 die fewer for charge rolls until your next turn.`,
+    });
+  }
+}
+
+registerAbility({
+  id: HEARTSEEKERS_ID,
+  name: 'Heartseekers',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ chargeDiceFewer: 1 }),
 });

@@ -68,6 +68,7 @@ import {
   castOrChantRerollOf,
   rollReactionOptions,
   unbindReactionOptions,
+  unitGrants,
   useRollReaction,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
@@ -727,7 +728,11 @@ export function declareAbility(
       markAbilityAttempted(ctx.s, unit, 'banish', true);
     }
     const dice = roll2D6(ctx);
-    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unit);
+    const total =
+      dice[0] +
+      dice[1] +
+      supremeUnbindBonus(ctx.scenario, unit) +
+      (unitGrants(ctx.scenario, ctx.s, unit).banishBonus ?? 0);
     const banished = total >= targetValue;
     ctx.events.push({
       t: 'banish',
@@ -781,6 +786,9 @@ export function declareAbility(
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +
+      (def.kind === 'summon'
+        ? (unitGrants(ctx.scenario, ctx.s, unit).summonCastingBonus ?? 0)
+        : 0) +
       tepokBonus(ctx.scenario, ctx.s, unit) +
       supremeCastBonus(ctx.scenario, unit);
     const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);

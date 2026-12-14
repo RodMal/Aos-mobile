@@ -57,6 +57,10 @@ describe('eventLine', () => {
       'Dryads charge roll 3+4 = 7: in range',
     );
     expect(
+      eventLine({ t: 'chargeRoll', unit: 'a', dice: [5, 0], success: false, oneDie: true }, ctx)
+        ?.text,
+    ).toBe('Dryads charge roll (1 die) 5: failed');
+    expect(
       eventLine(
         { t: 'damage', unit: 'b', amount: 4, slain: 2, destroyed: false, source: 'attacks' },
         ctx,

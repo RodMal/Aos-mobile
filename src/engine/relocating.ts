@@ -10,8 +10,8 @@ import {
   RHYTHM_OF_THE_CHASE_ID,
   SHADOWCREEP_ID,
 } from './abilities/sylvaneth.js';
-import { rollAndPushCharge, useCommandOn } from './commands.js';
-import { d6, illegal, rollD3, type Ctx } from './ctx.js';
+import { rollAndPushCharge, rollChargeDice, useCommandOn } from './commands.js';
+import { illegal, rollD3, type Ctx } from './ctx.js';
 import { unitOptions } from './decisions.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -142,11 +142,17 @@ export function mercilessAmbush(ctx: Ctx, unitId: UnitId): void {
     illegal('That unit cannot use Merciless Ambush now.');
   }
   useCommandOn(ctx, 'mercilessAmbush', unit);
-  const dice: [number, number] = [d6(ctx), d6(ctx)];
+  const { dice, oneDie } = rollChargeDice(ctx, unit);
   const mod = unitGrants(ctx.scenario, s, unit).chargeRollModifier;
   const roll = Math.max(0, dice[0] + dice[1] + mod);
   unit.chargeDeclared = true;
-  ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success: roll > 0 });
+  ctx.events.push({
+    t: 'chargeRoll',
+    unit: unit.id,
+    dice,
+    success: roll > 0,
+    ...(oneDie ? { oneDie: true } : {}),
+  });
   if (roll > 0) pushSetUp(ctx, unit, { kind: 'ambush', reach: roll });
 }
 

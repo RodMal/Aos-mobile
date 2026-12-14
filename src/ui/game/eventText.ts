@@ -114,7 +114,9 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     }
     case 'chargeRoll':
       return {
-        text: `${ctx.unitName(ev.unit)} charge roll ${ev.dice[0]}+${ev.dice[1]} = ${ev.dice[0] + ev.dice[1]}: ${ev.success ? 'in range' : 'failed'}`,
+        text: ev.oneDie
+          ? `${ctx.unitName(ev.unit)} charge roll (1 die) ${ev.dice[0]}: ${ev.success ? 'in range' : 'failed'}`
+          : `${ctx.unitName(ev.unit)} charge roll ${ev.dice[0]}+${ev.dice[1]} = ${ev.dice[0] + ev.dice[1]}: ${ev.success ? 'in range' : 'failed'}`,
         kind: 'major',
       };
     case 'attacks': {

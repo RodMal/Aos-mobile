@@ -599,12 +599,15 @@ export type FightTier = 'strikeFirst' | 'normal' | 'strikeLast';
  * Metamorphosis overgrows the terrain closest to where the target stood, or splashes the enemy
  * units that were within 6" of it, if the target was destroyed.
  */
-export interface MortalFollowUp {
-  kind: 'metamorphosis';
-  caster: PlayerId;
-  anchor: Footprint[];
-  nearby: UnitId[];
-}
+export type MortalFollowUp =
+  | {
+      kind: 'metamorphosis';
+      caster: PlayerId;
+      anchor: Footprint[];
+      nearby: UnitId[];
+    }
+  /** If any model was slain, `amount` more mortal damage on the same unit (Exsanguinating Glare). */
+  | { kind: 'ifSlain'; amount: number; source: string };
 
 export interface GameState {
   /** The seed the game started from; `rng` is the current generator state. */
@@ -1141,7 +1144,14 @@ export type GameEvent =
   | { t: 'phaseStart'; phase: Phase; player: PlayerId }
   | { t: 'commandPoints'; player: PlayerId; cp: number }
   | { t: 'moved'; unit: UnitId; kind: PlaceReason; dice: number[]; distance: number }
-  | { t: 'chargeRoll'; unit: UnitId; dice: [number, number]; success: boolean }
+  | {
+      t: 'chargeRoll';
+      unit: UnitId;
+      /** With `oneDie`, only the first die was rolled (the second is 0). */
+      dice: [number, number];
+      success: boolean;
+      oneDie?: boolean;
+    }
   | {
       t: 'attacks';
       attacker: UnitId;
