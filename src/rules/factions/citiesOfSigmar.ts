@@ -586,6 +586,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     grapeshot(ctx, player);
     cracklingWithFaith(ctx, player);
     greatWheelTurns(ctx, player);
+    unquenchableFaith(ctx, player);
     sanctifiedGround(ctx, player);
   },
   turnEndChoices(ctx, player) {
@@ -5565,5 +5566,130 @@ registerAbility({
       minEnemyGap: 3,
       relocate: { kind: 'corner', reach: CORNER_REACH },
     });
+  },
+});
+
+// ─── CS11h: Unquenchable Faith ───────────────────────────────────────────────────────
+
+export const UNQUENCHABLE_FAITH_ID = 'b319-9e7a-b5c1-48a6';
+registerAbility({
+  id: UNQUENCHABLE_FAITH_ID,
+  name: 'Unquenchable Faith',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Unquenchable Faith: when Zenestra is destroyed, she chants Sigmar's Blessing with a fixed 10,
+ * for the rest of the battle, on the friendly Sigmarite unit with the most models whose models
+ * are all within 12" of where she stood (I249).
+ */
+function unquenchableFaith(ctx: Ctx, player: PlayerId): void {
+  for (const ev of ctx.events) {
+    if (ev.t !== 'damage' || !ev.destroyed) continue;
+    const z = ctx.s.units[ev.unit];
+    if (!z || z.owner !== player || !carries(ctx.scenario, z, UNQUENCHABLE_FAITH_ID)) continue;
+    const key = `${UNQUENCHABLE_FAITH_ID}:${z.id}`;
+    const p = ctx.s.players[player];
+    if (p.usedOncePerBattle?.includes(key)) continue;
+    p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), key];
+    const at = z.models[0]!;
+    const target = unitsOf(ctx.s, player)
+      .filter(
+        (u) =>
+          u.status === 'battlefield' &&
+          !u.isManifestation &&
+          hasKeyword(ctx.scenario, u, COS) &&
+          hasKeyword(ctx.scenario, u, 'SIGMARITE') &&
+          u.models.every((m) => !m.alive || Math.hypot(m.x - at.x, m.y - at.y) <= RANGE),
+      )
+      .sort((a, b) => aliveCount(b) - aliveCount(a) || (a.id < b.id ? -1 : 1))[0];
+    if (!target) continue;
+    ctx.events.push({
+      t: 'note',
+      text: `Unquenchable Faith: ${z.name} chants Sigmar's Blessing (10) on ${target.name} for the rest of the battle.`,
+    });
+    addEffect(ctx.s, {
+      id: SIGMARS_BLESSING_ID,
+      name: "Sigmar's Blessing",
+      sourceUnit: z.id,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'battle',
+      data: { high: true },
+    });
+  }
+}
+const aliveCount = (u: UnitState): number => u.models.filter((m) => m.alive).length;
+
+// ─── CS11g: Lantern of All-Knowledge ──────────────────────────────────────────────────
+
+const SEARING_ID = `${LANTERN_ID}:searing`;
+const PRISMATIC_ID = `${LANTERN_ID}:prismatic`;
+const SEARING_RANGE = 6;
+
+registerAbility({
+  id: LANTERN_ID,
+  name: 'Lantern of All-Knowledge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Searing Brilliance: laid on each friendly Sigmarite unit; hides it while near Zonn (I250). */
+registerAbility({
+  id: SEARING_ID,
+  name: 'Searing Brilliance',
+  kind: 'passive',
+  effectHidesUnit: (eff, attacker, target, scenario, state) => {
+    const zonn = state.units[eff.sourceUnit];
+    if (!zonn || zonn.status !== 'battlefield' || attacker.owner === target.owner) return false;
+    if (target.id !== zonn.id && !unitWhollyWithin(scenario, zonn, target, SEARING_RANGE))
+      return false;
+    return !unitsWithin(scenario, attacker, target, SEARING_RANGE);
+  },
+});
+
+/** Prismatic Diffusion: the Rod of Radiance gets 3 more attacks and Damage 3. */
+registerAbility({
+  id: PRISMATIC_ID,
+  name: 'Prismatic Diffusion',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && /rod of radiance/i.test(weapon.name)
+      ? {
+          ...weapon,
+          attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 3 },
+          damage: { n: 0, sides: 0, plus: 3 },
+        }
+      : weapon,
+});
+
+CS8_ACTIVATED.push({
+  ids: [LANTERN_ID],
+  name: 'Lantern of All-Knowledge',
+  label: 'Lantern of All-Knowledge',
+  phase: 'hero',
+  choices: [
+    { choice: 'searing', label: 'Searing Brilliance' },
+    { choice: 'lambent', label: 'Lambent Aura' },
+    { choice: 'prismatic', label: 'Prismatic Diffusion' },
+  ],
+  targets: (scenario, _state, unit) => selfIf(nearCorner(scenario, unit), unit),
+  use: (ctx, unit, _targets, choice) => {
+    if (choice === 'lambent') {
+      // One more spell this turn (I250).
+      unit.castsUsed = (unit.castsUsed ?? 0) - 1;
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name} can cast one more spell this turn (Lambent Aura).`,
+      });
+    } else if (choice === 'prismatic') {
+      lay(ctx, PRISMATIC_ID, 'Prismatic Diffusion', unit, unit, 'startOfNextTurn');
+    } else {
+      for (const t of unitsOf(ctx.s, unit.owner)) {
+        if (t.status === 'battlefield' && hasKeyword(ctx.scenario, t, 'SIGMARITE'))
+          lay(ctx, SEARING_ID, 'Searing Brilliance', unit, t, 'startOfNextTurn');
+      }
+    }
   },
 });

@@ -15,6 +15,10 @@ import { RngCursor } from '../../engine/rng.js';
 import { editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
 import type { GameEvent, UnitState } from '../../engine/types.js';
 import { attackModifiers } from '../core/modifiers.js';
+import { inflictMortalDamage } from '../../engine/damage.js';
+import { effectHidesUnit } from '../../engine/abilities/effects.js';
+import { usedWeapon } from '../../engine/combat.js';
+import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
 import type { Action } from '../../engine/types.js';
@@ -37,6 +41,8 @@ import {
   EXPERT_PATHFINDERS_ID,
   FURY_OF_THE_FAITHFUL_ID,
   FOUR_CORNERS_ID,
+  LANTERN_ID,
+  SIGMARS_BLESSING_ID,
   nearCorner,
   underOrders,
   WEAPONS_OF_BANISHMENT_ID,
@@ -114,6 +120,19 @@ const ZONN_LIST: ArmyList = {
   units: [
     { name: 'Erasmus Zonn, the Enlightened One', regiment: 0, general: true },
     { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const AQSHY_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11h-test',
+  units: [
+    {
+      name: 'Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy)',
+      regiment: 0,
+      general: true,
+    },
+    { name: 'Flagellants', regiment: 0 },
   ],
 };
 
@@ -621,5 +640,57 @@ describe('Cities of Sigmar Erasmus Zonn (CS11g)', () => {
     getAbility(FOUR_CORNERS_ID)!.resolve!({ ctx: ctxOf(s), unit: zonn, roll: 8 } as never);
     const u = engine.apply(s, chooseAction(engine, s)).state;
     expect(nearCorner(scenario, u.units[zonn.id]!)).toBe(true);
+  });
+});
+
+describe('Cities of Sigmar Unquenchable Faith (CS11h)', () => {
+  it('Zenestra blesses the Flagellants for the rest of the battle as she falls', () => {
+    const { scenario, fresh, named, ctxOf } = setup(AQSHY_LIST);
+    const s = fresh();
+    const z = named(s, 'Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy)');
+    const flag = named(s, 'Flagellants');
+    keepOnly(s, [z.id, flag.id]);
+    placeUnit(scenario, s, z.id, 20, 20);
+    placeUnit(scenario, s, flag.id, 24, 20);
+    const ctx = ctxOf(s);
+    inflictMortalDamage(ctx, s.units[z.id]!, 50, 'test', { immediate: true });
+    expect(s.units[z.id]!.status).toBe('destroyed');
+    EXT.afterAction!(ctx, 0);
+    const eff = (s.effects ?? []).find((e) => e.id === SIGMARS_BLESSING_ID);
+    expect(eff).toMatchObject({ targetUnit: flag.id, expires: 'battle', data: { high: true } });
+  });
+});
+
+describe('Cities of Sigmar Lantern of All-Knowledge (CS11g)', () => {
+  it('works only by a corner, and gives each of its three effects', () => {
+    const { scenario, fresh, named, foes, use, optionIds } = setup(ZONN_LIST);
+    const s = fresh();
+    const zonn = named(s, 'Erasmus Zonn, the Enlightened One');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [zonn.id, helms.id, enemy.id]);
+    s.phase = 'hero';
+    placeUnit(scenario, s, zonn.id, 30, 22);
+    expect(optionIds(s, s.units[zonn.id]!)).not.toContain(LANTERN_ID);
+    placeUnit(scenario, s, zonn.id, 5, 4);
+    placeUnit(scenario, s, helms.id, 5, 7);
+    placeUnit(scenario, s, enemy.id, 30, 30);
+    expect(optionIds(s, s.units[zonn.id]!)).toContain(LANTERN_ID);
+
+    const before = remainingPowerLevel(scenario, s.units[zonn.id]!);
+    const lambent = use(editable(s), zonn, LANTERN_ID, { target: zonn.id, choice: 'lambent' });
+    expect(remainingPowerLevel(scenario, lambent.s.units[zonn.id]!)).toBe(before + 1);
+
+    const prism = use(editable(s), zonn, LANTERN_ID, { target: zonn.id, choice: 'prismatic' });
+    const rod = profileOf(scenario, zonn).weapons.find((w) => /rod of radiance/i.test(w.name))!;
+    const used = usedWeapon(scenario, prism.s, prism.s.units[zonn.id]!, rod);
+    expect(used.attacks.plus).toBe(rod.attacks.plus + 3);
+    expect(used.damage).toEqual({ n: 0, sides: 0, plus: 3 });
+
+    const sear = use(editable(s), zonn, LANTERN_ID, { target: zonn.id, choice: 'searing' });
+    const t = sear.s;
+    expect(effectHidesUnit(scenario, t, t.units[enemy.id]!, t.units[helms.id]!)).toBe(true);
+    placeUnit(scenario, t, enemy.id, 5, 14);
+    expect(effectHidesUnit(scenario, t, t.units[enemy.id]!, t.units[helms.id]!)).toBe(false);
   });
 });
