@@ -16,7 +16,16 @@ The owner's fourth faction (owner, 2026-12-13: "If you finish daughters of khain
 
 ## The list (CS3)
 
-The owner asked for lists from recent tournament results (2026-12-13). The model is Fabien Barbusse's Cities of Sigmar list that won the Cherokee Open in February 2026 (Woehammer, "Inside the List", 2026-02-27): Fusil-Major on Ogor Warhulk as general, reinforced Freeguild Cavaliers, four Freeguild Command Corps, an Ironweld Great Cannon, two Freeguild Marshal and Relic Envoy, a Battlemage, Spells of the Collegiate Arcane, Scriptures of Sigmar and Forbidden Power. Three things need the owner's approval before CS3: the event played the General's Handbook 2025-26 while the app plays 2026-27; its formation (Fearless Exemplars) and the single Freeguild Command Corps warscroll are not in the data at the pin, which splits the corps into Auxiliaries, Adjutants and Whisperblade and has Collegiate Exemplars; and its 350-point Regiment of Renown (Sky-Port Profiteers with Grundstok Thunderers) is replaced by Cities of Sigmar units of the same points. CS2 proposes the legal 2000-point list from the data; the owner approves it or sends their own GW app export.
+The owner asked for lists from recent tournament results (2026-12-13). The model is Fabien Barbusse's Cities of Sigmar list that won the Cherokee Open in February 2026 (Woehammer, "Inside the List", 2026-02-27): Fusil-Major on Ogor Warhulk as general, reinforced Freeguild Cavaliers, four Freeguild Command Corps, an Ironweld Great Cannon, two Freeguild Marshal and Relic Envoy, a Battlemage, Spells of the Collegiate Arcane, Scriptures of Sigmar and Forbidden Power. Three things need the owner's approval before CS3: the event played the General's Handbook 2025-26 while the app plays 2026-27; its formation (Fearless Exemplars) and the single Freeguild Command Corps warscroll are not in the data at the pin, which splits the corps into Auxiliaries, Adjutants and Whisperblade and has Collegiate Exemplars; and its 350-point Regiment of Renown (Sky-Port Profiteers with Grundstok Thunderers) is replaced by Cities of Sigmar units of the same points. CS2 proposes the legal list below; the owner approves it or sends their own GW app export.
+
+**Proposed list (CS2, 2026-12-13): Collegiate Exemplars, 1920 points**, legal by `checkList`. Spells of the Collegiate Arcane, Scriptures of Sigmar, Forbidden Power; tactic cards Burning for Vengeance and Blazing Onslaught. Each Freeguild Command Corps is the data's three warscrolls together: Adjutants (200 points) with Auxiliaries and Whisperblade (0 points each).
+
+- General's regiment: Fusil-Major on Ogor Warhulk (general, Cosmopolitan Leader), Freeguild Cavaliers (reinforced), a Freeguild Command Corps, Ironweld Great Cannon.
+- Regiment 1: Freeguild Marshal and Relic Envoy (Bones of Saint Ignifus), two Freeguild Command Corps.
+- Regiment 2: Freeguild Marshal and Relic Envoy, a Freeguild Command Corps, Ironweld Great Cannon.
+- Regiment 3: Battlemage.
+
+Changes from the Cherokee Open list: the formation is Collegiate Exemplars; Brazier of Holy Flame is not in the data, so the artefact is Bones of Saint Ignifus; the Regiment of Renown (Sky-Port Profiteers and two Grundstok Thunderers) is replaced by a second Ironweld Great Cannon, leaving 80 points unspent; the handbook's tactic cards replace Intercept and Recover and Master the Paths. The audit is in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars".
 
 ## Phases
 
@@ -24,7 +33,7 @@ The owner asked for lists from recent tournament results (2026-12-13). The model
 | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | 0. Plan           | CS0 (done) | This file and the backlog                                                                                   |
 | 1. Data           | CS1 (done) | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
-| 2. Audit and list | CS2        | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
+| 2. Audit and list | CS2 (done) | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
 | 3. A list to play | CS3        | The approved list built in; a full game against each faction plays to the end in a sim                      |
 | 4. Abilities      | CS4 to CS7 | Battle traits, then warscrolls, then formation and enhancements, then lores; about 8 abilities per PR       |
 | 5. NPC            | CS8        | The NPC uses the faction's abilities; self-play against each faction recorded                               |

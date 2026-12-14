@@ -14,25 +14,17 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS2 Cities of Sigmar list proposal and ability audit
-
-- **Ready** (CS1 done 2026-12-13)
-- **Tier**: sonnet
-- **Touches**: docs
-- **Read**: `docs/factions/cities-of-sigmar.md` (The list), `docs/ABILITIES.md`, `data/factions/cities-of-sigmar.json`, `src/rules/army/legality.ts`
-- **Done when**: a legal 2000-point list modelled on the Cherokee Open list, built only from the data at the pin and with no Regiment of Renown, is written into `docs/factions/cities-of-sigmar.md` and checked with `checkList` in a scratch test; `docs/ABILITIES.md` has a Cities of Sigmar section covering its battle traits, formation, enhancements, lores and warscrolls, each row with BSData id, status Missing and a batch (CS4 to CS7, about 8 each, split into lettered tasks as for Daughters of Khaine); abilities that need a new engine hook get their own `sonnet+review` task; the owner is asked to approve the list or send their own export. Docs only.
-
 ### CS3 A Cities of Sigmar list to play
 
-- **After CS2 and the owner's approval of the list**
+- **Blocked until the owner approves the proposed list (asked 2026-12-13) or sends a GW app export**
 - **Tier**: sonnet
 - **Touches**: data, rules, e2e
 - **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/daughters-of-khaine.test.ts`
 - **Done when**: the list is in `src/data/lists.ts`, passes `checkList`, and its points and model count are tested; the picker offers it for either side; a sim plays it against each of the other three lists to the end of round 5 with the baseline on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
 
-### CS4 to CS7 Cities of Sigmar abilities
+### CS4 to CS7b Cities of Sigmar abilities
 
-- **After CS3; the batches and their lettered tasks come from the CS2 audit**
+- **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers; CS7 Forbidden Power summons; CS7b the two-part manifestations (new engine hook). Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
