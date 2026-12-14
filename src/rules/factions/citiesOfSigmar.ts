@@ -87,6 +87,7 @@ import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
 import { declareCharge, startAttacks } from '../../engine/placing.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
+import { moveOf } from './seraphon.js';
 import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
 import type {
   Action,
@@ -669,6 +670,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === SOW_KEY) {
+      answerSowRetreat(ctx, frame, ids);
+      return;
+    }
     if (frame.key === SWIFT_KEY) {
       answerSwiftShots(ctx, frame, ids);
       return;
@@ -3956,6 +3961,7 @@ function sowHavoc(ctx: Ctx, player: PlayerId): void {
     if (passes(ctx, unit, `Sow Havoc (${foe.name}, 3+)`)) {
       const dmg = rollD3(ctx, player, 'Sow Havoc');
       inflictMortalDamage(ctx, foe, dmg, 'Sow Havoc', { immediate: true });
+      askSowRetreat(ctx, unit);
     }
   }
 }
@@ -6122,4 +6128,48 @@ function answerSwiftShots(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void
   markArmyUsed(ctx.s, unit.owner, SWIFT_SHOTS_ID);
   ctx.events.push({ t: 'note', text: `Swift Shots: ${unit.name} shoots ${target.name}.` });
   startAttacks(ctx, unit, 'shoot', allocations, false);
+}
+
+// ─── CS11m: Sow Havoc's Retreat ───────────────────────────────────────────────────────
+
+const SOW_KEY = 'cosSowHavoc';
+const SOW_RETREAT_ID = `${SOW_HAVOC_ID}:retreat`;
+registerAbility({
+  id: SOW_RETREAT_ID,
+  name: 'Sow Havoc (Retreat)',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { noRetreatDamage: true } : {}),
+});
+
+/** Sow Havoc on a 3+: you are asked whether the unit Retreats, with no mortal damage (I255). */
+function askSowRetreat(ctx: Ctx, unit: UnitState): void {
+  if (unit.status !== 'battlefield' || enemiesInCombat(ctx.scenario, ctx.s, unit).length === 0) {
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player: unit.owner,
+    key: SOW_KEY,
+    title: 'Sow Havoc',
+    prompt: `${unit.name} can Retreat now, with no mortal damage.`,
+    options: [{ id: 'retreat', label: 'Retreat' }],
+    min: 0,
+    max: 1,
+    defaults: ['retreat'],
+    data: { unit: unit.id },
+  });
+}
+
+function answerSowRetreat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!unit || !ids.includes('retreat') || unit.status !== 'battlefield') return;
+  lay(ctx, SOW_RETREAT_ID, 'Sow Havoc (Retreat)', unit, unit, 'startOfNextTurn');
+  ctx.events.push({ t: 'note', text: `Sow Havoc: ${unit.name} Retreats.` });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'retreat',
+    allowance: moveOf(ctx.scenario, ctx.s, unit),
+    dice: [],
+  });
 }
