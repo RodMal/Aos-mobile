@@ -186,6 +186,15 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
   return control;
 }
 
+/** What `unit`'s abilities add to its control score (Twin-tailed Comet of Honour). */
+export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let bonus = 0;
+  for (const a of abilitiesOf(scenario, unit)) {
+    bonus += REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state) ?? 0;
+  }
+  return bonus;
+}
+
 /** The most `unit`'s control score can be now (Agonising Spasms), or Infinity. */
 export function controlScoreCap(state: GameState, unit: UnitState): number {
   let cap = Infinity;
@@ -604,6 +613,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.moveBonus) into.moveBonus = (into.moveBonus ?? 0) + add.moveBonus;
   if (add.chargeRollModifier) into.chargeRollModifier += add.chargeRollModifier;
   if (add.retreatAndShoot) into.retreatAndShoot = true;
+  if (add.noRetreatDamage) into.noRetreatDamage = true;
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;

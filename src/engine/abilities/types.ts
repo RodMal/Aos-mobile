@@ -44,6 +44,8 @@ export interface UnitGrants {
   retreatAndShoot?: boolean;
   /** The unit may use Charge abilities after a Retreat ability in the same turn. */
   retreatAndCharge?: boolean;
+  /** Retreat abilities inflict no mortal damage on the unit (Prototype Arco-Combustor Uninhibitor). */
+  noRetreatDamage?: boolean;
   /** Added to the unit's casting and chanting rolls. */
   castingBonus?: number;
   /**
@@ -372,6 +374,11 @@ export interface AbilityDefinition {
     offer: (scenario: Scenario, state: GameState, holder: UnitState, actor: UnitState) => boolean;
     use: (ctx: StepCtx, holder: UnitState, actor: UnitState) => number;
   };
+  /**
+   * Added to the control score of a unit with this ability (warscroll or enhancement), once for
+   * each objective it contests (Twin-tailed Comet of Honour).
+   */
+  controlScoreBonus?: (unit: UnitState, scenario: Scenario, state: GameState) => number;
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /** An effect on a unit: the most its control score can be (Agonising Spasms). */

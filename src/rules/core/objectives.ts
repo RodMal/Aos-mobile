@@ -7,7 +7,7 @@
  */
 import type { ObjectiveSpec } from '../../data/battlefield.js';
 import { footprintGap, type Footprint } from '../../geom/index.js';
-import { controlOf, controlScoreCap } from '../../engine/abilities/effects.js';
+import { controlOf, controlScoreBonusOf, controlScoreCap } from '../../engine/abilities/effects.js';
 import { DIST_EPS, modelFootprint, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { battleplanRules } from '../battleplans/index.js';
@@ -85,8 +85,11 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
       for (const [objId, own] of contributed)
         scores.get(objId)![unit.owner] -= Math.min(terror, own);
     }
-    // Celestial Conduit: added to the unit's control score, once for each objective it contests.
-    const conduit = contestingObjectives.size > 0 ? conduitControlBonus(scenario, state, unit) : 0;
+    // Celestial Conduit and ability bonuses (Twin-tailed Comet): added to the unit's control score, once for each objective it contests.
+    const conduit =
+      contestingObjectives.size > 0
+        ? conduitControlBonus(scenario, state, unit) + controlScoreBonusOf(scenario, state, unit)
+        : 0;
     if (conduit > 0) {
       for (const objId of contestingObjectives) scores.get(objId)![unit.owner] += conduit;
     }

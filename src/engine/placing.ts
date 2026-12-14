@@ -1,4 +1,4 @@
-import { addEffect, fireTriggers } from './abilities/effects.js';
+import { addEffect, fireTriggers, unitGrants } from './abilities/effects.js';
 import { SHADOWCREEP_ID } from './abilities/sylvaneth.js';
 import { resolveAttacks } from './combat.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
@@ -151,6 +151,8 @@ export function place(ctx: Ctx, placement: Placement): void {
   }
   if (frame.reason === 'retreat' && dwindling(ctx.scenario, s, unit)) {
     ctx.events.push({ t: 'note', text: `The Dwindling: ${unit.name} retreats unharmed.` });
+  } else if (frame.reason === 'retreat' && unitGrants(ctx.scenario, s, unit).noRetreatDamage) {
+    ctx.events.push({ t: 'note', text: `${unit.name} retreats unharmed.` });
   } else if (frame.reason === 'retreat') {
     const roll = ctx.rng.int(1, 3);
     ctx.events.push({
