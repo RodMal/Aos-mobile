@@ -9,6 +9,7 @@ import {
   clearExpiredEffects,
   critOnOf,
   effectiveWard,
+  forcedFightTarget,
   unitGrants,
   wardRollModifier,
 } from './abilities/effects.js';
@@ -203,6 +204,11 @@ export function weaponTargets(
     if (weapons.length === 0) return [];
     // Units within 3" of enemy faction terrain may attack it.
     candidates = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true);
+    // Murderous Duellist: while in combat with the duellist, every attack must target it.
+    const forced = forcedFightTarget(scenario, state, unit);
+    if (forced && candidates.some((c) => c.id === forced)) {
+      candidates = candidates.filter((c) => c.id === forced);
+    }
   }
   const out: WeaponTargets[] = [];
   for (const weapon of weapons) {

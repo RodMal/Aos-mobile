@@ -117,9 +117,15 @@ export function redeploy(ctx: Ctx, unitId: UnitId): void {
   useCommandOn(ctx, 'redeploy', unit);
   const roll = d6(ctx);
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Redeploy', dice: [roll] });
+  // Shadow-Blooded: a roll of 1-3 can be used as 4.
+  const least = unitGrants(ctx.scenario, s, unit).redeployMinimum ?? 0;
+  const distance = Math.max(roll, least);
+  if (distance > roll) {
+    ctx.events.push({ t: 'note', text: `${unit.name} uses ${distance} for its Redeploy roll.` });
+  }
   // A Redeploy is a run ability (owner's ruling, 2026-11-12): the unit counts as having run.
   unit.moved = 'run';
-  s.stack.push({ t: 'place', unit: unit.id, reason: 'normal', allowance: roll, dice: [roll] });
+  s.stack.push({ t: 'place', unit: unit.id, reason: 'normal', allowance: distance, dice: [roll] });
 }
 
 export function coveringFire(ctx: Ctx, unitId: UnitId): void {
