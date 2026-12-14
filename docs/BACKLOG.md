@@ -14,14 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS3 A Cities of Sigmar list to play
-
-- **Blocked until the owner approves the proposed list (asked 2026-12-13) or sends a GW app export**
-- **Tier**: sonnet
-- **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/daughters-of-khaine.test.ts`
-- **Done when**: the list is in `src/data/lists.ts`, passes `checkList`, and its points and model count are tested; the picker offers it for either side; a sim plays it against each of the other three lists to the end of round 5 with the baseline on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
-
 ### CS4 to CS6 Cities of Sigmar abilities
 
 - **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
@@ -100,11 +92,17 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Source found (2026-12-10)**: the owner says the new Seraphon data is on the fork RodMal/aos-data-ogp. Its branch `seraphon` (three commits of 2026-11-29: "November 2026 battle profiles", "Battletome (November 2026)", "Interpret the Great Plan is a choice of 3 stages") changes `Seraphon.cat`, `Seraphon - Library.cat`, `Lores.cat`, `Regiments of Renown.cat` and `Age of Sigmar 4.0.gst`. Owner (2026-12-10): "Wait for the release". D1 stays blocked until the book is officially released (I131 holds until then); after release, D1 may re-extract from BSData or from this fork, whichever has the released book first. A D1 session also needs RodMal/BSData-parser to regenerate the JSON from the fork.
 - **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
 
+### GH1 Delete the dormant Scourge of Ghyran rule code
+
+- **Tier**: haiku
+- **Touches**: rules, engine, ai, ui
+- **Why**: the Scourge of Ghyran warscrolls left the data on 2026-12-14 (I220), so the code for their abilities can no longer run: Thunderous Roar, Frenzied by Blood, Alpha Predator and the Scourge Battle Damaged (Seraphon, `src/rules/factions/{thunderousRoar,frenziedByBlood}.ts` and their callers), Wracking Gaze, Reflected Agony, Gift of Foresight, Blood Ritual and The Croneseer (Daughters of Khaine, `src/rules/factions/daughtersOfKhaine.ts`).
+- **Done when**: that code and its callers are gone, `pnpm check` passes and `pnpm game-hashes` prints `IDENTICAL`.
+
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- DK3 needs the owner's Daughters of Khaine list (GW app export) or approval of one built from the data (asked 2026-12-13).
 - M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later

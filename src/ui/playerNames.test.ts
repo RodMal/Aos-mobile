@@ -30,6 +30,6 @@ describe('no real player names (I123)', () => {
 
   it('built-in lists are named for their army', () => {
     for (const list of BUILT_IN_LISTS)
-      expect(list.title).toMatch(/^(Sylvaneth|Seraphon|Daughters of Khaine)\b/);
+      expect(list.title).toMatch(/^(Sylvaneth|Seraphon|Daughters of Khaine|Cities of Sigmar)\b/);
   });
 });

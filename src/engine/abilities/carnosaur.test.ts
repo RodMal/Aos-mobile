@@ -9,7 +9,6 @@ import { attackModifiers } from '../../rules/core/modifiers.js';
 import { controlScores } from '../../rules/core/objectives.js';
 import { usedWeapon } from '../combat.js';
 import { strikeOrder, unitGrants } from './effects.js';
-import { commandBlocker } from '../../rules/core/commands.js';
 import {
   createEngine,
   createScenario,
@@ -28,14 +27,9 @@ import {
   weapon,
 } from '../test-helpers.js';
 import {
-  ALPHA_PREDATOR_ID,
-  FRENZIED_BY_BLOOD_ID,
   MAIM_AND_TEAR_ID,
-  SLAIN_THIS_TURN_ID,
-  THUNDEROUS_ROAR_ID,
   BATTLE_DAMAGED_OLDBLOOD_ID,
   BATTLE_DAMAGED_SCAR_VETERAN_ID,
-  BATTLE_DAMAGED_SCOURGE_ID,
   BLOOD_FRENZY_ID,
   HEAVY_SCALED_SKIN_ID,
   SPAWN_OF_SOTEK_ID,
@@ -54,7 +48,6 @@ const CARNOSAURS: ArmyList = {
   units: [
     { name: 'Saurus Oldblood on Carnosaur', regiment: 0, general: true },
     { name: 'Saurus Scar-Veteran on Carnosaur', regiment: 0 },
-    { name: 'Saurus Oldblood on Carnosaur (Scourge of Ghyran)', regiment: 0 },
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Skinks', regiment: 1 },
     { name: 'Kroxigor Warspawned', regiment: 1 },
@@ -70,11 +63,10 @@ const ALARIELLE = '0:0';
 const DRYADS = '0:6';
 const OLDBLOOD = '1:0';
 const SCAR_VETERAN = '1:1';
-const SCOURGE = '1:2';
-const WARRIORS = '1:3';
-const SKINKS = '1:4';
-const WARSPAWNED = '1:5';
-const OLDBLOOD_2 = '1:6';
+const WARRIORS = '1:2';
+const SKINKS = '1:3';
+const WARSPAWNED = '1:4';
+const OLDBLOOD_2 = '1:5';
 
 type At = Record<string, [number, number]>;
 
@@ -152,7 +144,6 @@ describe('Battle Damaged (Carnosaur)', () => {
   const cases: [string, UnitId][] = [
     [BATTLE_DAMAGED_OLDBLOOD_ID, OLDBLOOD],
     [BATTLE_DAMAGED_SCAR_VETERAN_ID, SCAR_VETERAN],
-    [BATTLE_DAMAGED_SCOURGE_ID, SCOURGE],
   ];
   for (const [id, who] of cases) {
     it(`Carnosaur's Massive Jaws has 2 Attacks from 10 damage points (${id})`, () => {
@@ -353,54 +344,6 @@ describe('Heavy-scaled Skin (3a7d-42b7-dc14-444c)', () => {
   });
 });
 
-describe('Thunderous Roar (8afc-87de-1b15-81ca)', () => {
-  /** The start-of-combat window of the Seraphon player (player 0's window passed first). */
-  function window(): GameState {
-    let s = enterCombat(
-      engine,
-      arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28], [ALARIELLE]: [10, 10] }),
-    );
-    const offered = (x: GameState): boolean => {
-      const d = engine.decision(x);
-      return (
-        d?.kind === 'reaction' &&
-        d.options.some((o) => o.ability === 'thunderousRoar' && o.unit === SCOURGE)
-      );
-    };
-    for (let i = 0; i < 4 && !offered(s) && engine.decision(s)?.kind === 'reaction'; i++) {
-      s = engine.apply(s, { t: 'pass' }).state;
-    }
-    expect(offered(s)).toBe(true);
-    return s;
-  }
-  const use = {
-    t: 'ability',
-    unit: SCOURGE,
-    abilityId: THUNDEROUS_ROAR_ID,
-    target: DRYADS,
-  } as const;
-  const silenced = (s: GameState): boolean =>
-    s.effects?.some((e) => e.id === THUNDEROUS_ROAR_ID && e.targetUnit === DRYADS) === true;
-  const used = (s: GameState): boolean =>
-    s.players[1].usedOncePerTurn?.includes(THUNDEROUS_ROAR_ID) === true;
-
-  it('stops the target using commands for the turn on a 3+', () => {
-    expect(has(SCOURGE, THUNDEROUS_ROAR_ID)).toBe(true);
-    const r = applyUntil(engine, window(), use, (x) => silenced(x.state));
-    expect(used(r.state)).toBe(true);
-    expect(
-      commandBlocker({ ...r.state, phase: 'hero' }, 0, 'rally', unit(r.state, DRYADS)),
-    ).toContain('Thunderous Roar');
-  });
-
-  it('does nothing on a 1 or 2, and is still used up', () => {
-    const r = applyUntil(engine, window(), use, (x) => !silenced(x.state) && used(x.state));
-    expect(
-      commandBlocker({ ...r.state, phase: 'hero' }, 0, 'rally', unit(r.state, DRYADS)) ?? '',
-    ).not.toContain('Thunderous Roar');
-  });
-});
-
 describe('Maim and Tear (5737-7bcf-e9d6-13f8)', () => {
   /** The state at the end of player 1's turn, the reaction frame of Maim and Tear on top. */
   function endOfTurn(at: At, damage: Record<string, number>): GameState {
@@ -469,56 +412,5 @@ describe('Maim and Tear (5737-7bcf-e9d6-13f8)', () => {
     expect(hit.events.some((e) => e.t === 'damage' && e.source === 'Maim and Tear')).toBe(true);
     const none = applyUntil(engine, s, use, (x) => (dice(x) ?? [5]).every((d) => d < 5));
     expect(unit(none.state, ALARIELLE).damage).toBe(6);
-  });
-});
-
-describe('Frenzied by Blood (b53e-fafe-e5d8-eb99)', () => {
-  const damage = (s: GameState, name: string): number =>
-    attackModifiers(scenario, s, {
-      attacker: unit(s, SCOURGE),
-      target: unit(s, DRYADS),
-      weapon: weapon({
-        kind: 'melee',
-        name,
-        abilities: name.startsWith('Carnosaur') ? [{ t: 'companion' }] : [],
-      }),
-      mode: 'fight',
-    })
-      .filter((m) => m.source === 'Frenzied by Blood')
-      .reduce((n, m) => n + m.value, 0);
-
-  it('adds 1 Damage to Companion weapons within 6" of a damaged enemy unit', () => {
-    expect(has(SCOURGE, FRENZIED_BY_BLOOD_ID)).toBe(true);
-    const s = arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28] });
-    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
-    unit(s, DRYADS).damage = 1;
-    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(1);
-    // Not the other weapons.
-    expect(damage(s, 'Sunstone Spear')).toBe(0);
-    // Not beyond 6".
-    placeUnit(scenario, s, DRYADS, 30, 40);
-    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
-  });
-
-  it('also applies against a unit that had models slain this turn', () => {
-    const s = arena({ [SCOURGE]: [30, 22], [DRYADS]: [30, 28] });
-    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(0);
-    s.effects = [
-      {
-        id: SLAIN_THIS_TURN_ID,
-        name: 'Models slain',
-        sourceUnit: DRYADS,
-        targetUnit: DRYADS,
-        owner: 0,
-        expires: 'turn',
-      },
-    ];
-    expect(damage(s, "Carnosaur's Massive Jaws")).toBe(1);
-  });
-});
-
-describe('Alpha Predator (ec96-1ed3-0e01-13c3)', () => {
-  it('is on the Scourge Oldblood; rage tokens are not modelled so it has no effect (I129)', () => {
-    expect(has(SCOURGE, ALPHA_PREDATOR_ID)).toBe(true);
   });
 });

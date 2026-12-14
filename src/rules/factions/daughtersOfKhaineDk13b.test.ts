@@ -18,7 +18,6 @@ import {
   DAUGHTERS_OF_KHAINE_EXTENSION as EXT,
   DOK_PACK_ID,
   MURDER_MANIFESTED_ID,
-  REFLECTED_AGONY_ID,
 } from './daughtersOfKhaine.js';
 
 /** Coven of Blood with both Bloodwrack Shrines, and Murder Manifested on the Hag Queen. */
@@ -30,7 +29,6 @@ const LIST: ArmyList = {
       u.name === 'Hag Queen' ? { ...u, enhancements: ['Murder Manifested'] } : u,
     ),
     { name: 'Bloodwrack Shrine', regiment: 3 },
-    { name: 'Bloodwrack Shrine (Scourge of Ghyran)', regiment: 4 },
   ],
 };
 
@@ -164,24 +162,5 @@ describe('The Avatar of Khaine set up, and the Bloodwrack Shrines zones (DK13b)'
       const rolled = dice?.t === 'roll' ? dice.dice : [];
       expect(res.taken).toBe(rolled.filter((x) => x < ward).length);
     }
-  });
-
-  it(`Reflected Agony (${REFLECTED_AGONY_ID}): casting value 5, no enemy unit or manifestation set up within 12"`, () => {
-    const { fresh, named, scenario, ctxOf } = setup();
-    const s = fresh();
-    const shrine = named(s, 'Bloodwrack Shrine (Scourge of Ghyran)');
-    const saurus = named(s, 'Saurus Warriors');
-    keepOnly(s, [shrine.id, saurus.id]);
-    placeUnit(scenario, s, shrine.id, 20, 22);
-    placeUnit(scenario, s, saurus.id, 50, 22);
-    const def = getAbility(REFLECTED_AGONY_ID)!;
-    expect([def.kind, def.castingValue]).toEqual(['spell', 5]);
-    const near = { ...unitFootprints(scenario, saurus)[0]!, cx: 30, cy: 22 };
-    expect(setUpExcluded(scenario, s, 1, false, near)).toBe(false);
-    def.resolve!({ ctx: ctxOf(s), unit: shrine, roll: 8 } as never);
-    expect(setUpExcluded(scenario, s, 1, false, near)).toBe(true);
-    expect(setUpExcluded(scenario, s, 1, true, near)).toBe(true);
-    expect(setUpExcluded(scenario, s, 0, false, near)).toBe(false);
-    expect(s.effects!.find((e) => e.id === REFLECTED_AGONY_ID)?.expires).toBe('startOfNextTurn');
   });
 });

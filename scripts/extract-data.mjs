@@ -42,6 +42,29 @@ const fail = (message) => {
 const outputs = [];
 const emit = (rel, value) => outputs.push({ rel, text: JSON.stringify(value) + '\n' });
 
+/**
+ * Drops a past season's warscroll variants (named "<base> (Scourge of Ghyran)") and every
+ * reference to them, so lists can no longer take them (owner, 2026-12-14: Scourge of Ghyran
+ * is replaced by Scourge of Aqshy). The base warscrolls and the current season stay.
+ */
+function pruneSeason(faction, season) {
+  const gone = new Set(
+    faction.warscrolls.filter((w) => w.name.endsWith(` (${season})`)).map((w) => w.id),
+  );
+  if (gone.size === 0) return;
+  const keep = (id) => !gone.has(id);
+  faction.warscrolls = faction.warscrolls.filter((w) => keep(w.id));
+  faction.warscrollIds = faction.warscrollIds.filter(keep);
+  for (const w of faction.warscrolls)
+    for (const option of w.regimentOptions ?? [])
+      if (option.warscrollIds) option.warscrollIds = option.warscrollIds.filter(keep);
+  for (const table of faction.enhancements ?? [])
+    for (const option of table.options ?? []) {
+      const r = option.restrictions;
+      if (r?.eligibleWarscrollIds) r.eligibleWarscrollIds = r.eligibleWarscrollIds.filter(keep);
+    }
+}
+
 const loreRefs = new Set();
 let dataVersion;
 for (const slug of FACTIONS) {
@@ -50,6 +73,7 @@ for (const slug of FACTIONS) {
   if (faction.dataVersion !== dataVersion) fail(`mixed data versions in ${slug}`);
   // Regiments of Renown are out of scope for now and are large.
   faction.regimentsOfRenown = [];
+  pruneSeason(faction, 'Scourge of Ghyran');
   for (const lore of faction.lores ?? []) if (lore.loreRef) loreRefs.add(lore.loreRef);
   emit(`factions/${slug}.json`, faction);
 }
