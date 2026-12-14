@@ -307,6 +307,25 @@ describe('Cities of Sigmar Freeguild and Devoted (CS9a)', () => {
     expect(s.players[0].usedOncePerTurn).toContain(CINDERS_AND_ASHES_ID);
   });
 
+  it('Cinders and Ashes: also on foes contesting the same terrain feature (I258)', () => {
+    const { fresh, named, foes, ctxOf, scenario } = setup();
+    const s = fresh(5);
+    const gr = named(s, 'Freeguild Grenadiers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [gr.id, enemy.id]);
+    const objs = scenario.battlefield.objectives;
+    const [x, y] = scenario.battlefield.terrain
+      .map((t) => t.polygon[0]!)
+      .find(([px, py]) => objs.every((o) => Math.hypot(o.x - px, o.y - py) > 12))!;
+    placeUnit(scenario, s, gr.id, x, y);
+    placeUnit(scenario, s, enemy.id, x, y);
+    const ctx = ctxOf(s);
+    EXT.turnEndChoices!(ctx, 0);
+    expect(ctx.events.some((e) => e.t === 'roll' && e.label.startsWith('Cinders and Ashes'))).toBe(
+      true,
+    );
+  });
+
   it('Steel of Helm and Heart: under orders, the target must fight the Steelhelms', () => {
     const { fresh, named, foes, fight, order, use, scenario } = setup();
     const s = fresh();

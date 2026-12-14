@@ -414,16 +414,31 @@ describe('Cities of Sigmar monsters and Darkling Covens (CS10a)', () => {
     });
 
     it('Sow Havoc: on a 3+, D3 mortal damage on a foe in combat at the end of the turn', () => {
-      const { fresh, named, foe, fight, ctxOf, rolls } = setup();
-      const s = fresh(9);
-      const dr = named(s, 'Dark Riders');
-      const enemy = foe(s);
-      fight(s, dr, enemy);
-      const ctx = ctxOf(s);
-      EXT.turnEndChoices!(ctx, 0);
-      const ok = rolls(ctx, 'Sow Havoc (')[0]! >= 3;
-      expect(ctx.events.some((e) => e.t === 'damage' && e.source === 'Sow Havoc')).toBe(ok);
-      expect(s.players[0].usedOncePerTurn).toContain(SOW_HAVOC_ID);
+      const { scenario, fresh, named, foe, fight, ctxOf, rolls } = setup();
+      let retreated = 0;
+      for (const seed of [9, 1, 2, 3, 4, 5]) {
+        const s = fresh(seed);
+        const dr = named(s, 'Dark Riders');
+        const enemy = foe(s);
+        fight(s, dr, enemy);
+        const ctx = ctxOf(s);
+        EXT.turnEndChoices!(ctx, 0);
+        const ok = rolls(ctx, 'Sow Havoc (')[0]! >= 3;
+        expect(ctx.events.some((e) => e.t === 'damage' && e.source === 'Sow Havoc')).toBe(ok);
+        expect(s.players[0].usedOncePerTurn).toContain(SOW_HAVOC_ID);
+        // On a 3+ the Riders are asked whether they Retreat, unharmed (I255).
+        const i = s.stack.findIndex((f) => f.t === 'packChoice' && f.key === 'cosSowHavoc');
+        expect(i >= 0).toBe(ok && s.units[enemy.id]!.status === 'battlefield');
+        if (i >= 0) {
+          const [frame] = s.stack.splice(i, 1);
+          EXT.onChoice!(ctxOf(s), frame as Extract<typeof frame, { t: 'packChoice' }>, ['retreat']);
+          const top = s.stack[s.stack.length - 1];
+          expect(top?.t === 'place' && top.reason === 'retreat' && top.unit === dr.id).toBe(true);
+          expect(unitGrants(scenario, s, s.units[dr.id]!).noRetreatDamage).toBe(true);
+          retreated++;
+        }
+      }
+      expect(retreated).toBeGreaterThan(0);
     });
   });
 });

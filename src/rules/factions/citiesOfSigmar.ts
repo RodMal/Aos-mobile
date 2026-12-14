@@ -56,8 +56,8 @@ import {
   footprintInsidePolygon,
   footprintOuterRadius,
 } from '../../geom/index.js';
-import { cornerRegions } from '../../engine/movement.js';
-import { mayShoot } from '../../engine/combat.js';
+import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
+import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -85,13 +85,20 @@ import { EMERGE_GAP } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
-import { declareCharge } from '../../engine/placing.js';
-import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
+import { declareCharge, startAttacks } from '../../engine/placing.js';
+import { rollAndPushCharge } from '../../engine/commands.js';
+import { moveOf } from './seraphon.js';
+import {
+  unitContestsTerrain,
+  unitWhollyWithinRangeOfFriendlyTerritory,
+} from '../core/tactics/shared.js';
 import type {
   Action,
+  Allocation,
   Decision,
   GameEvent,
   GameState,
+  PackChoiceFrame,
   PlayerId,
   ReactionOption,
   Scenario,
@@ -590,7 +597,12 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     unquenchableFaith(ctx, player);
     followOnFights(ctx, player);
     intoThemFights(ctx, player);
+    runDownDamage(ctx, player);
     sanctifiedGround(ctx, player);
+  },
+  afterActionChoices(ctx, player) {
+    askSwiftShots(ctx, player);
+    askFluidCombat(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -663,6 +675,18 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === FLUID_KEY) {
+      answerFluidCombat(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === SOW_KEY) {
+      answerSowRetreat(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === SWIFT_KEY) {
+      answerSwiftShots(ctx, frame, ids);
+      return;
+    }
     if (frame.key === ARRIVAL_KEY) {
       answerPreparedArrival(ctx, frame, ids);
       return;
@@ -3946,6 +3970,7 @@ function sowHavoc(ctx: Ctx, player: PlayerId): void {
     if (passes(ctx, unit, `Sow Havoc (${foe.name}, 3+)`)) {
       const dmg = rollD3(ctx, player, 'Sow Havoc');
       inflictMortalDamage(ctx, foe, dmg, 'Sow Havoc', { immediate: true });
+      askSowRetreat(ctx, unit);
     }
   }
 }
@@ -4250,9 +4275,16 @@ function cindersAndAshes(ctx: Ctx, player: PlayerId): void {
         m.alive ? [contestedObjective(ctx.scenario, unit, i, ctx.s)?.id].filter(Boolean) : [],
       ) as string[],
     );
-    const best = [...ids]
-      .map((id) => contesting(ctx.scenario, ctx.s, player, id))
-      .sort((a, b) => b.length - a.length)[0];
+    // Terrain features the unit contests, each with the enemy units contesting it (I258).
+    const terrains = ctx.scenario.battlefield.terrain
+      .filter((t) => unitContestsTerrain(ctx.scenario, unit, t))
+      .map((t) =>
+        unitsOf(ctx.s, opponent(player)).filter((e) => unitContestsTerrain(ctx.scenario, e, t)),
+      );
+    const best = [
+      ...[...ids].map((id) => contesting(ctx.scenario, ctx.s, player, id)),
+      ...terrains,
+    ].sort((a, b) => b.length - a.length)[0];
     if (!best || best.length === 0) continue;
     markArmyUsed(ctx.s, player, CINDERS_AND_ASHES_ID);
     for (const e of best) {
@@ -4944,13 +4976,16 @@ CS8_ACTIVATED.push(
             within(ctx.scenario, unit, t),
         )
         .slice(0, 2);
+      // Each target piles in first; its D3 comes once its pile-in is done (I257).
       for (const t of [unit, ...others]) {
-        const foe = enemiesInCombat(ctx.scenario, ctx.s, t).sort((a, b) =>
-          a.id < b.id ? -1 : 1,
-        )[0];
-        if (!foe) continue;
-        const roll = rollD3(ctx, unit.owner, `Run Down the Foe (${foe.name}, 2+)`);
-        if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
+        lay(ctx, RUN_DOWN_PENDING_ID, 'Run Down the Foe', unit, t, 'turn');
+        ctx.s.stack.push({
+          t: 'place',
+          unit: t.id,
+          reason: 'pileIn',
+          allowance: PILE_IN_DISTANCE,
+          dice: [],
+        });
       }
     },
   },
@@ -5995,5 +6030,266 @@ function intoThemFights(ctx: Ctx, player: PlayerId): void {
         });
       }
     }
+  }
+}
+
+// ─── CS11k: Storm of Steel ────────────────────────────────────────────────────────────
+
+export const STORM_OF_STEEL_ID = 'c70-e671-f193-3c85';
+const STORM_CHARGE_ID = `${STORM_OF_STEEL_ID}:charge`;
+registerAbility({ id: STORM_OF_STEEL_ID, name: 'Storm of Steel', kind: 'activated', bsdata: true });
+registerAbility({ id: STORM_CHARGE_ID, name: 'Storm of Steel', kind: 'passive' });
+
+/**
+ * Storm of Steel, your charge phase: the Cavaliers, in combat and not having charged, and a
+ * Cavalier-Marshal within their combat range, charge although in combat; each charge must end in
+ * combat with the enemy target (I253). Not offered in the enemy's charge phase yet.
+ */
+CS8_ACTIVATED.push({
+  ids: [STORM_OF_STEEL_ID],
+  name: 'Storm of Steel',
+  label: 'Storm of Steel',
+  phase: 'charge',
+  targets: (scenario, state, unit) =>
+    unit.charged || unit.chargeDeclared
+      ? []
+      : enemiesInCombat(scenario, state, unit).filter(
+          (e) => !profileOf(scenario, e).isFactionTerrain,
+        ),
+  use: (ctx, unit, [enemy]) => {
+    if (!enemy) return;
+    if (!underOrders(ctx.s, unit) && !passes(ctx, unit, 'Storm of Steel')) return;
+    const marshal = unitsOf(ctx.s, unit.owner).find(
+      (u) =>
+        u.status === 'battlefield' &&
+        u.name === 'Freeguild Cavalier-Marshal' &&
+        !u.chargeDeclared &&
+        !u.charged &&
+        unitsWithin(ctx.scenario, unit, u, COMBAT_RANGE),
+    );
+    for (const u of marshal ? [marshal, unit] : [unit]) {
+      lay(ctx, STORM_CHARGE_ID, 'Storm of Steel', unit, u, 'turn', { chargeOnly: enemy.id });
+      u.chargeDeclared = true;
+      ctx.events.push({ t: 'note', text: `Storm of Steel: ${u.name} charges ${enemy.name}.` });
+      rollAndPushCharge(ctx, u);
+    }
+  },
+});
+
+// ─── CS11l: Swift Shots ───────────────────────────────────────────────────────────────
+
+export const SWIFT_SHOTS_ID = '489-b25-9937-e4e9';
+const SWIFT_KEY = 'cosSwiftShots';
+registerAbility({ id: SWIFT_SHOTS_ID, name: 'Swift Shots', kind: 'activated', bsdata: true });
+
+/** Enemy units in combat with `unit` that charged this phase (I254). */
+function swiftTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, SWIFT_SHOTS_ID) || armyUsed(state, unit.owner, SWIFT_SHOTS_ID)) {
+    return [];
+  }
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => e.charged && !profileOf(scenario, e).isFactionTerrain,
+  );
+}
+
+/** Swift Shots' attacks: each ranged weapon that may shoot `target` now. */
+function swiftAllocations(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  target: UnitState,
+): Allocation[] {
+  return weaponTargets(scenario, state, unit, 'shoot')
+    .filter((wt) => wt.targets.some((t) => t.unit === target.id))
+    .map((wt) => ({ weaponId: wt.weaponId, target: target.id }));
+}
+
+/**
+ * Swift Shots, Any Charge Phase: once an enemy unit has charged into this unit, you are asked
+ * whether it shoots that unit (once for each unit that charged it) (I254).
+ */
+function askSwiftShots(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    const targets = swiftTargets(ctx.scenario, ctx.s, unit).filter(
+      (e) =>
+        !armyUsed(ctx.s, player, `${SWIFT_SHOTS_ID}:${unit.id}:${e.id}`) &&
+        swiftAllocations(ctx.scenario, ctx.s, unit, e).length > 0,
+    );
+    if (targets.length === 0) continue;
+    for (const e of targets) markArmyUsed(ctx.s, player, `${SWIFT_SHOTS_ID}:${unit.id}:${e.id}`);
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: SWIFT_KEY,
+      title: 'Swift Shots',
+      prompt: `${unit.name} can shoot a unit that charged it this phase (once per turn).`,
+      options: targets.map((e) => ({ id: e.id, label: e.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [targets[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+function answerSwiftShots(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!unit || !target) return;
+  if (!swiftTargets(ctx.scenario, ctx.s, unit).some((e) => e.id === target.id)) {
+    illegal('Swift Shots cannot target that unit now.');
+  }
+  const allocations = swiftAllocations(ctx.scenario, ctx.s, unit, target);
+  if (allocations.length === 0) illegal('Swift Shots: no weapon can shoot that unit.');
+  markArmyUsed(ctx.s, unit.owner, SWIFT_SHOTS_ID);
+  ctx.events.push({ t: 'note', text: `Swift Shots: ${unit.name} shoots ${target.name}.` });
+  startAttacks(ctx, unit, 'shoot', allocations, false);
+}
+
+// ─── CS11m: Sow Havoc's Retreat ───────────────────────────────────────────────────────
+
+const SOW_KEY = 'cosSowHavoc';
+const SOW_RETREAT_ID = `${SOW_HAVOC_ID}:retreat`;
+registerAbility({
+  id: SOW_RETREAT_ID,
+  name: 'Sow Havoc (Retreat)',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { noRetreatDamage: true } : {}),
+});
+
+/** Sow Havoc on a 3+: you are asked whether the unit Retreats, with no mortal damage (I255). */
+function askSowRetreat(ctx: Ctx, unit: UnitState): void {
+  if (unit.status !== 'battlefield' || enemiesInCombat(ctx.scenario, ctx.s, unit).length === 0) {
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player: unit.owner,
+    key: SOW_KEY,
+    title: 'Sow Havoc',
+    prompt: `${unit.name} can Retreat now, with no mortal damage.`,
+    options: [{ id: 'retreat', label: 'Retreat' }],
+    min: 0,
+    max: 1,
+    defaults: ['retreat'],
+    data: { unit: unit.id },
+  });
+}
+
+function answerSowRetreat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!unit || !ids.includes('retreat') || unit.status !== 'battlefield') return;
+  lay(ctx, SOW_RETREAT_ID, 'Sow Havoc (Retreat)', unit, unit, 'startOfNextTurn');
+  ctx.events.push({ t: 'note', text: `Sow Havoc: ${unit.name} Retreats.` });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'retreat',
+    allowance: moveOf(ctx.scenario, ctx.s, unit),
+    dice: [],
+  });
+}
+
+// ─── CS11n: Fluid Combat Style ────────────────────────────────────────────────────────
+
+export const FLUID_COMBAT_STYLE_ID = '109d-d64b-fe8b-49e0';
+const FLUID_KEY = 'cosFluidCombat';
+const FLUID_REACH = 12;
+registerAbility({
+  id: FLUID_COMBAT_STYLE_ID,
+  name: 'Fluid Combat Style',
+  kind: 'activated',
+  bsdata: true,
+});
+
+const FLUID_RESOLVING: ReadonlySet<string> = new Set([
+  'resolve',
+  'allocate',
+  'targets',
+  'place',
+  'ability',
+]);
+
+/** The Jorvan Kreel whose Fluid Combat Style can move `unit` after it has fought. */
+function fluidKreel(scenario: Scenario, state: GameState, unit: UnitState): UnitState | undefined {
+  return unitsOf(state, unit.owner).find(
+    (k) =>
+      k.status === 'battlefield' &&
+      carries(scenario, k, FLUID_COMBAT_STYLE_ID) &&
+      (k.id === unit.id ||
+        (hasKeyword(scenario, unit, 'SIGMARITE') &&
+          hasKeyword(scenario, unit, 'INFANTRY') &&
+          !hasKeyword(scenario, unit, 'HERO') &&
+          unitWhollyWithin(scenario, k, unit, RANGE))),
+  );
+}
+
+/**
+ * Fluid Combat Style: once Jorvan Kreel, or a non-Hero Sigmarite Infantry unit wholly within 12"
+ * of him, has fought, you are asked whether it is set up again wholly within 12" of Kreel and not
+ * in combat (I256).
+ */
+function askFluidCombat(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.phase !== 'combat' || s.stack.some((f) => FLUID_RESOLVING.has(f.t))) return;
+  for (const unit of unitsOf(s, player)) {
+    if (unit.status !== 'battlefield' || !unit.fought) continue;
+    const key = `${FLUID_COMBAT_STYLE_ID}:${unit.id}`;
+    if (armyUsed(s, player, key)) continue;
+    const kreel = fluidKreel(scenario, s, unit);
+    if (!kreel) continue;
+    markArmyUsed(s, player, key);
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: FLUID_KEY,
+      title: 'Fluid Combat Style',
+      prompt: `${unit.name} has fought: set it up again wholly within 12" of ${kreel.name}, out of combat?`,
+      options: [{ id: 'move', label: 'Set it up again' }],
+      min: 0,
+      max: 1,
+      defaults: [],
+      data: { unit: unit.id, kreel: kreel.id },
+    });
+    return;
+  }
+}
+
+function answerFluidCombat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const kreel = ctx.s.units[String(frame.data?.kreel ?? '')];
+  if (!unit || !kreel || !ids.includes('move') || unit.status !== 'battlefield') return;
+  ctx.events.push({ t: 'note', text: `Fluid Combat Style: ${unit.name} is set up again.` });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: COMBAT_RANGE,
+    relocate: { kind: 'emerge', target: kreel.id, reach: FLUID_REACH },
+  });
+}
+
+// ─── CS11o: Run Down the Foe's pile-in ────────────────────────────────────────────────
+
+const RUN_DOWN_PENDING_ID = `${RUN_DOWN_THE_FOE_ID}:pending`;
+registerAbility({ id: RUN_DOWN_PENDING_ID, name: 'Run Down the Foe', kind: 'passive' });
+
+/** Run Down the Foe: once a target's pile-in is done, a D3 on an enemy unit in combat (I257). */
+function runDownDamage(ctx: Ctx, player: PlayerId): void {
+  for (const eff of [...(ctx.s.effects ?? [])]) {
+    if (eff.id !== RUN_DOWN_PENDING_ID || eff.owner !== player) continue;
+    const t = eff.targetUnit ? ctx.s.units[eff.targetUnit] : undefined;
+    if (t && ctx.s.stack.some((f) => f.t === 'place' && f.unit === t.id)) continue;
+    ctx.s.effects = (ctx.s.effects ?? []).filter((e) => e !== eff);
+    if (!t || t.status !== 'battlefield') continue;
+    const foe = enemiesInCombat(ctx.scenario, ctx.s, t).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    if (!foe) continue;
+    const roll = rollD3(ctx, player, `Run Down the Foe (${foe.name}, 2+)`);
+    if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
   }
 }

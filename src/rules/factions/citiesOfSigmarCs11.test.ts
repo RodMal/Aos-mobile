@@ -20,6 +20,7 @@ import { effectHidesUnit } from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
+import { chargeRestriction } from '../../engine/relocate.js';
 
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
@@ -37,6 +38,8 @@ import {
   SCYTHED_RUNNERS_ID,
   UNDER_ORDERS_ID,
   INTO_THEM_ID,
+  STORM_OF_STEEL_ID,
+  SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
   COMBAT_TACTICIAN_ID,
@@ -152,6 +155,26 @@ const FOLLOW_LIST: ArmyList = {
     { name: 'Freeguild Steelhelms', regiment: 2 },
   ],
 };
+
+const CAV_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11k-test',
+  units: [
+    { name: 'Freeguild Cavalier-Marshal', regiment: 0, general: true },
+    { name: 'Freeguild Cavaliers', regiment: 0 },
+  ],
+};
+
+const KREEL_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11n-test',
+  units: [
+    { name: 'Jorvan Kreel, Heir of the Kraken', regiment: 0, general: true },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const armyUsedIds = (s: GameState) => s.players[0].usedOncePerTurn ?? [];
 
 function setup(list: ArmyList = LIST) {
   const scenario = createScenario([list, SERAPHON_SUNCLAW_STARHOST]);
@@ -391,8 +414,8 @@ describe('Cities of Sigmar named heroes (CS11a)', () => {
     expect(optionIds(s, dc)).toContain(SCYTHED_RUNNERS_ID);
   });
 
-  it('Run Down the Foe: offered only once the Cavalier-Marshal has charged', () => {
-    const { fresh, named, foes, fight, optionIds, use } = setup();
+  it('Run Down the Foe: offered only once the Cavalier-Marshal has charged; piles in, then D3', () => {
+    const { fresh, named, foes, fight, optionIds, use, ctxOf } = setup();
     const s = fresh();
     const cm = named(s, 'Freeguild Cavalier-Marshal');
     const enemy = foes(s)[0]!;
@@ -402,7 +425,14 @@ describe('Cities of Sigmar named heroes (CS11a)', () => {
     cm.charged = true;
     expect(optionIds(s, cm)).toContain(RUN_DOWN_THE_FOE_ID);
     const ctx = use(s, cm, RUN_DOWN_THE_FOE_ID);
-    expect(ctx.events.length).toBeGreaterThan(0);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'place' && top.reason === 'pileIn' && top.unit === cm.id).toBe(true);
+    EXT.afterAction!(ctx, 0);
+    expect(ctx.events.some((e) => e.t === 'roll' && /Run Down the Foe/.test(e.label))).toBe(false);
+    s.stack.pop();
+    const after = ctxOf(s);
+    EXT.afterAction!(after, 0);
+    expect(after.events.some((e) => e.t === 'roll' && /Run Down the Foe/.test(e.label))).toBe(true);
   });
 });
 
@@ -831,5 +861,92 @@ describe('Cities of Sigmar fighting straight after another unit (CS11i)', () => 
     t.units[first!.id]!.fought = true;
     EXT.afterAction!(ctxOf(t, [fightEvent(first!, enemy)]), 0);
     expect(eligibleFighters(scenario, t, 0).map((u) => u.id)).toEqual([second!.id]);
+  });
+});
+
+describe('Cities of Sigmar Storm of Steel (CS11k)', () => {
+  it('the Cavaliers and the Cavalier-Marshal charge from combat, ending in combat with the target', () => {
+    const { scenario, fresh, named, foes, gapFor, order, use, optionIds } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, cav.id, 20 + gapFor(cav, enemy), 20);
+    placeUnit(scenario, s, marshal.id, 20 + gapFor(cav, enemy) + gapFor(cav, marshal) - 0.4, 20);
+    s.phase = 'charge';
+    expect(optionIds(s, cav)).toContain(STORM_OF_STEEL_ID);
+    order(s, cav);
+    const t = use(s, cav, STORM_OF_STEEL_ID, { target: enemy.id }).s;
+    const frames = t.stack.filter((f) => f.t === 'place' && f.reason === 'charge');
+    expect(frames.map((f) => (f as { unit: string }).unit).sort()).toEqual(
+      [cav.id, marshal.id].sort(),
+    );
+    expect(chargeRestriction(scenario, t, t.units[cav.id]!)).toEqual([enemy.id]);
+    expect(chargeRestriction(scenario, t, t.units[marshal.id]!)).toEqual([enemy.id]);
+    expect(optionIds(t, cav)).not.toContain(STORM_OF_STEEL_ID);
+  });
+});
+
+describe('Cities of Sigmar Swift Shots (CS11l)', () => {
+  it('the Corsairs shoot a unit that charged them, once per turn', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const cors = named(s, 'Black Ark Corsairs');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [cors.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, cors.id, 20 + gapFor(cors, enemy), 20);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+    s.units[enemy.id]!.charged = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosSwiftShots');
+    const ctx = ctxOf(s);
+    EXT.onChoice!(ctx, frame as Extract<typeof frame, { t: 'packChoice' }>, [enemy.id]);
+    const shot =
+      ctx.events.some((e) => e.t === 'attacks' && e.attacker === cors.id && e.mode === 'shoot') ||
+      s.stack.some((f) => f.t === 'resolve' && f.unit === cors.id && f.mode === 'shoot');
+    expect(shot).toBe(true);
+    expect(armyUsedIds(s)).toContain(SWIFT_SHOTS_ID);
+    s.stack = [];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+  });
+});
+
+describe('Cities of Sigmar Fluid Combat Style (CS11n)', () => {
+  it('a unit near Jorvan Kreel that has fought can be set up again out of combat', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(KREEL_LIST);
+    const s = fresh();
+    const kreel = named(s, 'Jorvan Kreel, Heir of the Kraken');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [kreel.id, helms.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, helms.id, 20 + gapFor(helms, enemy), 20);
+    placeUnit(scenario, s, kreel.id, 26, 26);
+    s.phase = 'combat';
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+    s.units[helms.id]!.fought = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosFluidCombat');
+    EXT.onChoice!(ctxOf(s), frame as Extract<typeof frame, { t: 'packChoice' }>, ['move']);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'place' && top.reason === 'relocate' && top.unit === helms.id).toBe(true);
+    expect(top?.t === 'place' && top.relocate).toEqual({
+      kind: 'emerge',
+      target: kreel.id,
+      reach: 12,
+    });
+    s.stack = [];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
   });
 });
