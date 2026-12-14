@@ -3012,6 +3012,7 @@ export const CANNONADE_OVERHEATING_ID = 'aad1-f68c-09fc-a9ae';
 export const EMERGENCY_BELLOWS_ID = 'db76-e7a6-9847-877d';
 export const HEAT_ID = 'cos-heat';
 const HEAT_KEY = 'cosHeat';
+const CALCULATE_FIRING_ID = 'cos-calculate-firing-solution';
 
 interface HeatEffect {
   id: string;
@@ -3034,8 +3035,8 @@ const GET_US_OUT: HeatEffect = {
 };
 
 /**
- * The effects each Cogfort can pick (I236). Breaching Assist! waits for Sally Forth and
- * Calculate Firing Solution! for its re-rolls, so neither is offered yet.
+ * The effects each Cogfort can pick (I236). Breaching Assist! waits for Sally Forth, so it is
+ * not offered yet.
  */
 const HEAT_EFFECTS: Record<string, HeatEffect[]> = {
   [FULL_CHARGE_ID]: [
@@ -3052,6 +3053,7 @@ const HEAT_EFFECTS: Record<string, HeatEffect[]> = {
       expires: 'startOfNextTurn',
     },
     FULL_THROTTLE,
+    { id: CALCULATE_FIRING_ID, name: 'Calculate Firing Solution!', heat: 3, expires: 'turn' },
     GET_US_OUT,
   ],
 };
@@ -6293,3 +6295,18 @@ function runDownDamage(ctx: Ctx, player: PlayerId): void {
     if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
   }
 }
+
+// ─── CS11q: Calculate Firing Solution! ────────────────────────────────────────────────
+
+/** Calculate Firing Solution!: 1 hit and 1 wound re-roll for the Godbreaker Cannon's shots (I259). */
+registerAbility({
+  id: CALCULATE_FIRING_ID,
+  name: 'Calculate Firing Solution!',
+  kind: 'activated',
+  effectOneRerolls: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.mode === 'shoot' &&
+    /godbreaker cannon/i.test(sit.weapon.name)
+      ? (['hit', 'wound'] as const)
+      : [],
+});

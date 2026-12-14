@@ -335,6 +335,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => Weapon | undefined;
+  /**
+   * An effect on the attacking unit: 1 hit roll and/or 1 wound roll of the attack `sit` may be
+   * re-rolled, once per phase each (Calculate Firing Solution!).
+   */
+  effectOneRerolls?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => readonly ('hit' | 'wound')[];
   /** An attack in this situation cannot score critical hits (Prophecy of Futile Endeavours). */
   effectNoCrits?: (
     effect: ActiveEffect,

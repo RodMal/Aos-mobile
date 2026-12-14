@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../../data/lists.js';
-import { controlOf, getAbility, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  controlOf,
+  getAbility,
+  oneRerolls,
+  spendOneRerolls,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
@@ -574,6 +580,24 @@ describe('Cities of Sigmar war machines and monsters (CS8a)', () => {
       expect(hitMod(s, foe, tank, 'shoot', src)).toBe(-1);
       expect(hitMod(s, foe, tank, 'fight', src)).toBe(0);
       expect(hitMod(s, foe, fort, 'shoot', src)).toBe(0);
+    });
+    it('Calculate Firing Solution! gives 1 hit and 1 wound re-roll for the Godbreaker Cannon', () => {
+      const { fresh, named, ctxOf, foeWith, scenario } = setup();
+      const s = fresh();
+      const fort = named(s, 'Cannonade Cogfort');
+      answerHeat(ctxOf(s), fort.id, FULL_POWER_ID, ['cos-calculate-firing-solution']);
+      const target = foeWith(s, 'INFANTRY');
+      const weapons = profileOf(scenario, fort).weapons;
+      const cannon = weapons.find((w) => w.name === 'Godbreaker Cannon')!;
+      const other = weapons.find((w) => w.name === 'Breacher Cannon')!;
+      const sit = { attacker: fort, target, weapon: cannon, mode: 'shoot' as const };
+      const id = 'cos-calculate-firing-solution';
+      expect(oneRerolls(scenario, s, sit)).toEqual({ hit: id, wound: id });
+      expect(oneRerolls(scenario, s, { ...sit, weapon: other })).toEqual({});
+      expect(oneRerolls(scenario, s, { ...sit, mode: 'fight' })).toEqual({});
+      const used = spendOneRerolls(s, fort, { hit: id, wound: id }, { hit: true, wound: false });
+      expect(used).toEqual(['Calculate Firing Solution!']);
+      expect(oneRerolls(scenario, s, sit)).toEqual({ wound: id });
     });
   });
 

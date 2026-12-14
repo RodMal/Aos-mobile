@@ -273,6 +273,7 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 | I256 | Fluid Combat Style (CS11n) | Once Jorvan Kreel, or a non-Hero Sigmarite Infantry unit wholly within 12" of him, has fought, you are asked whether it is set up again (once each time it fights, by default no). The point within 6" of Kreel is not picked: the unit is set up wholly within 12" of Kreel and more than 3" from enemy units (not in combat). |
 | I257 | Run Down the Foe's pile-in (CS11o) | Each target makes its pile-in move first (the Cavalier-Marshal's last, as the moves are asked in turn); once a target's pile-in is done, its D3 is rolled against the first enemy unit in combat with it, by id. |
 | I258 | Cinders and Ashes on terrain (CS11p) | A terrain feature is contested by a unit with a model within 3" of it (as for battle tactics). Cinders and Ashes picks, among the objectives and terrain features the Grenadiers contest, the one with the most enemy units contesting it. Faction terrain is not a terrain feature for this. |
+| I259 | Calculate Firing Solution! (CS11q) | For the rest of the turn the Cannonade Cogfort's Godbreaker Cannon shooting attacks may re-roll 1 hit roll and 1 wound roll each time it shoots. The player is asked after the roll, as for Glamourweave; each re-roll, once used, is gone until the next phase. |
 
 ## Awaiting the owner's ruling
 

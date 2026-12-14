@@ -1043,7 +1043,14 @@ export interface ReactionOption {
    * `glamourweave`: re-roll this failed roll (`{ t: 'ability', unit, abilityId: 'glamourweave' }`)
    * or `pass` to keep it for a later roll. `unit` is the unit carrying the artefact.
    */
-  reroll?: { kind: 'hit' | 'wound' | 'save'; die: number; weapon: string; target: UnitId };
+  reroll?: {
+    kind: 'hit' | 'wound' | 'save';
+    die: number;
+    weapon: string;
+    target: UnitId;
+    /** The ability the re-roll comes from, when not Glamourweave (Calculate Firing Solution!). */
+    source?: string;
+  };
 }
 
 // ─── Actions ────────────────────────────────────────────────────────────────────
