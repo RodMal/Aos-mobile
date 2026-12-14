@@ -4,7 +4,7 @@ The stable guide to this project: goal, the owner's decisions, the code map and 
 
 ## The goal
 
-The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13); Cities of Sigmar comes next (CS0). Their instruction: **make it playable first.**
+The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13) and Cities of Sigmar the fourth (CS0 to CS13, 2026-12-14). Their instruction: **make it playable first.**
 
 Three earlier attempts failed by perfecting one layer (data, deployment, rules) without ever reaching a playable game. `docs/PRIOR-ATTEMPTS.md` explains what went wrong and what was reused. Do not repeat it: every milestone must end with something the owner can play on their phone.
 
@@ -259,3 +259,19 @@ Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-
 Daughters of Khaine is about even with Seraphon and well behind Sylvaneth, which wins most games from either seat. Before DK8 the champion stopped on an illegal All-out Attack in Surge of Hatred's immediate fight; the baseline now checks `commandBlocker` for a fight's All-out Attack (`pnpm game-hashes` IDENTICAL, champion v4 unchanged).
 
 Daughters of Khaine games are uploaded like other games. `ownerGamePositions` (`src/ai/train/games.ts`) skips an owner game whose `lists` name other factions than the training engine's Sylvaneth and Seraphon, because training replays every record on that engine.
+
+### CS12 result (2026-12-14): the NPC plays Cities of Sigmar
+
+The Cities of Sigmar pack hook (`CITIES_OF_SIGMAR_NPC` in `src/rules/factions/citiesOfSigmar.ts`, readings in I265) uses every activated ability the pack offers in its own turn and every start-of-combat ability, aimed at the unit worth the most points (a friendly unit in combat first), and leaves alone an option it would be offered again straight after. Pack questions keep their defaults. Tests in `citiesOfSigmarCs12.test.ts`. `pnpm selfplay` takes `LISTS=cos` for the Collegiate Exemplars list.
+
+Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-40, each seed twice with sides swapped, 80 games a line, 4 jobs at once):
+
+- `LISTS=cos,seraphon`: Cities of Sigmar 38, Seraphon 42 (47.5%).
+- `LISTS=seraphon,cos`: Seraphon 48, Cities of Sigmar 28, 4 draws (35.0%).
+- `LISTS=cos,sylvaneth`: Cities of Sigmar 30, Sylvaneth 44, 6 draws (37.5%).
+- `LISTS=sylvaneth,cos`: Sylvaneth 46, Cities of Sigmar 28, 6 draws (35.0%).
+- `LISTS=cos,dok`: Cities of Sigmar 62, Daughters of Khaine 18 (77.5%).
+- `LISTS=dok,cos`: Daughters of Khaine 26, Cities of Sigmar 48, 6 draws (60.0%).
+- Worst decision 4.7 s and worst NPC turn 5.9 s (Node, this sandbox, 4 jobs at once, against Sylvaneth), over the 750 ms per decision budget like v4's own worst decisions.
+
+Cities of Sigmar sits between Seraphon and Daughters of Khaine: a little behind Seraphon and Sylvaneth, well ahead of Daughters of Khaine. All 480 games played to the end. One fix came out of them: a Field Surgery question made stale by another answer asked at the same time now lapses instead of failing (I265). The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).

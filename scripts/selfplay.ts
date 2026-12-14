@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import { playMatch, type NpcSpec } from '../src/ai/selfplay.js';
 import {
+  CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -45,6 +46,7 @@ const LIST_KEYS: Record<string, [string, ArmyList]> = {
   sylvaneth: ['Sylvaneth', SYLVANETH_LORDS_OF_THE_CLAN],
   seraphon: ['Seraphon', SERAPHON_SUNCLAW_STARHOST],
   dok: ['Daughters of Khaine', DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD],
+  cos: ['Cities of Sigmar', CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS],
 };
 const lists = (args.LISTS ?? 'sylvaneth,seraphon').split(',').map((k) => {
   const l = LIST_KEYS[k];

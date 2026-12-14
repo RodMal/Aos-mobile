@@ -29,15 +29,15 @@ Changes from the Cherokee Open list: the formation is Collegiate Exemplars; Braz
 
 ## Phases
 
-| Phase             | Tasks      | Result                                                                                                      |
-| ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| 0. Plan           | CS0 (done) | This file and the backlog                                                                                   |
-| 1. Data           | CS1 (done) | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
-| 2. Audit and list | CS2 (done) | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
-| 3. A list to play | CS3 (done) | The approved list built in; a full game against each faction plays to the end in a sim                      |
-| 4. Abilities      | CS4-CS11   | The full range (owner, 2026-12-14): the list's abilities, then every other warscroll, by group              |
-| 5. NPC            | CS12       | The NPC uses the faction's abilities; self-play against each faction recorded                               |
-| 6. Close out      | CS13       | Docs say four factions; the owner plays a game on a phone                                                   |
+| Phase             | Tasks           | Result                                                                                                      |
+| ----------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| 0. Plan           | CS0 (done)      | This file and the backlog                                                                                   |
+| 1. Data           | CS1 (done)      | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
+| 2. Audit and list | CS2 (done)      | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
+| 3. A list to play | CS3 (done)      | The approved list built in; a full game against each faction plays to the end in a sim                      |
+| 4. Abilities      | CS4-CS11 (done) | The full range (owner, 2026-12-14): the list's abilities, then every other warscroll, by group              |
+| 5. NPC            | CS12 (done)     | The NPC uses the faction's abilities; self-play against each faction recorded                               |
+| 6. Close out      | CS13 (done)     | Docs say four factions; the owner plays a game on a phone                                                   |
 
 ## What only the owner can provide
 

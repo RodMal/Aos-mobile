@@ -70,7 +70,9 @@ import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
   registerExtension,
+  registerNpcHook,
   type EngineExtension,
+  type NpcHook,
 } from '../../engine/extensions.js';
 import {
   enemiesInCombat,
@@ -105,6 +107,7 @@ import type {
   Action,
   Allocation,
   Decision,
+  Engine,
   GameEvent,
   GameState,
   PackChoiceFrame,
@@ -1813,9 +1816,9 @@ export function answerFieldSurgery(
   const target = unit
     ? surgeryTargets(ctx.scenario, ctx.s, unit).find((t) => t.id === targetId)
     : undefined;
-  if (!unit || !target || armyUsed(ctx.s, player, FIELD_SURGERY_ID)) {
-    illegal('Field Surgery cannot be used on that unit now.');
-  }
+  // Another answer asked at the same time may have healed the pick or moved the surgeon away:
+  // the question then lapses unused (I265).
+  if (!unit || !target || armyUsed(ctx.s, player, FIELD_SURGERY_ID)) return;
   markArmyUsed(ctx.s, player, FIELD_SURGERY_ID);
   if (!passes(ctx, unit, 'Field Surgery')) return;
   const { scenario } = ctx;
@@ -6905,3 +6908,120 @@ function answerRealmsphereAsk(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): 
   const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
   if (zonn && target) realmsphere(ctx, zonn, target);
 }
+
+// ─── CS12: the NPC plays Cities of Sigmar ───────────────────────────────────────────────
+
+/** How much the NPC wants `target` as the target of one of its abilities (I265). */
+function npcTargetScore(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  id: string,
+): number {
+  const target = state.units[id];
+  if (!target) return 0;
+  const pts = profileOf(scenario, target).points;
+  if (target.owner !== player) return pts;
+  return (inCombat(scenario, state, target) ? 100000 : 0) + pts;
+}
+
+function npcBest(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  ids: readonly string[],
+): string {
+  return [...ids].sort(
+    (a, b) =>
+      npcTargetScore(scenario, state, player, b) - npcTargetScore(scenario, state, player, a) ||
+      (a < b ? -1 : 1),
+  )[0]!;
+}
+
+/** The pack's option as an action against its best targets. */
+function npcOptionAction(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  unit: string,
+  option: Extract<UnitOption, { t: 'ability' }>,
+): Action {
+  const base = {
+    t: 'ability' as const,
+    unit,
+    abilityId: option.abilityId,
+    ...(option.choice !== undefined ? { choice: option.choice } : {}),
+  };
+  if (option.targets.length === 0) return base;
+  if ((option.maxTargets ?? 1) > 1) {
+    const ranked = [...option.targets].sort(
+      (a, b) =>
+        npcTargetScore(scenario, state, player, b) - npcTargetScore(scenario, state, player, a) ||
+        (a < b ? -1 : 1),
+    );
+    return { ...base, targets: ranked.slice(0, option.maxTargets) };
+  }
+  return { ...base, target: npcBest(scenario, state, player, option.targets) };
+}
+
+/** True when the action is legal and the unit is not offered the same option again after it. */
+function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
+  if (action.t !== 'ability') return false;
+  try {
+    const next = engine.apply(state, action).state;
+    const again = engine
+      .unitOptions(next, action.unit)
+      .some(
+        (o) =>
+          o.t === 'ability' &&
+          o.abilityId === action.abilityId &&
+          (o.choice ?? '') === (action.choice ?? ''),
+      );
+    return !again;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The NPC uses every Cities of Sigmar activated ability it is offered in its own turn, and every
+ * start-of-combat ability, against the target worth the most points (friendly targets in combat
+ * first). Pack questions keep their defaults (I265).
+ */
+export const CITIES_OF_SIGMAR_NPC: NpcHook = {
+  packId: COS_PACK_ID,
+  factions: [COS_FACTION],
+  chooseAction(engine, state, player) {
+    const d = engine.decision(state);
+    if (!d) return null;
+    const { scenario } = engine;
+    if (d.kind === 'reaction' && d.player === player) {
+      for (const option of d.options) {
+        if (option.ability !== 'pack' || !option.unit || !option.abilityId) continue;
+        const targets = option.targets ?? [];
+        const action: Action =
+          targets.length === 0
+            ? { t: 'ability', unit: option.unit, abilityId: option.abilityId }
+            : {
+                t: 'ability',
+                unit: option.unit,
+                abilityId: option.abilityId,
+                target: npcBest(scenario, state, player, targets),
+              };
+        if (npcTakes(engine, state, action)) return action;
+      }
+      return null;
+    }
+    if (d.kind !== 'main' || state.active !== player) return null;
+    for (const unit of unitsOf(state, player)) {
+      if (unit.status !== 'battlefield') continue;
+      for (const option of CITIES_OF_SIGMAR_EXTENSION.unitOptions!(scenario, state, unit, d)) {
+        if (option.t !== 'ability') continue;
+        const action = npcOptionAction(scenario, state, player, unit.id, option);
+        if (npcTakes(engine, state, action)) return action;
+      }
+    }
+    return null;
+  },
+};
+registerNpcHook(CITIES_OF_SIGMAR_NPC);
