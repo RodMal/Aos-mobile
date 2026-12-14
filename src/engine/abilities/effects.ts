@@ -620,6 +620,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeMatchHighest) into.chargeMatchHighest = true;
   if (add.ignoreEnemyHitWoundPenalties) into.ignoreEnemyHitWoundPenalties = true;
   if (add.eruptionSixesImmune) into.eruptionSixesImmune = true;
+  if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
+  if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
+  if (add.noMiscastDamageFor) {
+    into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];
+  }
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;

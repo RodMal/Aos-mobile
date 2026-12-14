@@ -868,6 +868,10 @@ export function declareAbility(
       // Miscast: the spell fails, D3 mortal damage to the caster, and it cannot use more
       // spells this phase. Its power level is not used up: it may still unbind and banish.
       unit.miscast = true;
+      if (unitGrants(ctx.scenario, ctx.s, unit).noMiscastDamageFor?.includes(def.id)) {
+        ctx.events.push({ t: 'note', text: `${unit.name} takes no miscast damage.` });
+        return;
+      }
       const dmg = rollD3(ctx, unit.owner, 'Miscast damage');
       applyMortalDamage(ctx, unit, dmg, 'Miscast');
       return;

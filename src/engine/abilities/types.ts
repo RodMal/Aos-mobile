@@ -56,6 +56,12 @@ export interface UnitGrants {
   ignoreEnemyHitWoundPenalties?: boolean;
   /** Unmodified 6s of an enemy Eruption of Fury do no D3 mortal damage to it (Aqshian Order of Merit). */
   eruptionSixesImmune?: boolean;
+  /** Added to the unit's run rolls (Relentless Bombardment: -2). */
+  runRollModifier?: number;
+  /** Enemy units cannot pick the unit as the target of shooting or combat attacks (Lurking Spymaster). */
+  notTargetableByEnemyAttacks?: boolean;
+  /** Spells (by ability id) whose miscast inflicts no mortal damage on the unit (Protective Focus). */
+  noMiscastDamageFor?: string[];
   /** Added to the unit's casting and chanting rolls. */
   castingBonus?: number;
   /**

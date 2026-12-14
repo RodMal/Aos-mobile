@@ -32,12 +32,15 @@ import {
   effectsOnUnit,
   hasEffectiveKeyword,
   abilitiesOf,
+  getAbility,
   healingPrevented,
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { healUnit, modelRoom, returnPosition } from '../../engine/damage.js';
+import { knownSpellAndSummonIds } from '../../engine/abilities/magic.js';
+import { footprintOuterRadius } from '../../geom/index.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -48,6 +51,7 @@ import {
   hasKeyword,
   inCombat,
   isDamaged,
+  modelFootprint,
   opponent,
   profileOf,
   unitsOf,
@@ -87,9 +91,27 @@ const RANGE = 12;
 const LEAD = 'formUpLead';
 const PARTNERS = 'formUpPartners';
 
-/** Whether `unit` is under orders this battle round (Form Up). */
-export const underOrders = (state: GameState, unit: UnitState): boolean =>
+export const ATTENDANT_RELIC_ENVOY_ID = '2112-548a-2352-e516';
+
+/** Under orders by its own orders (Form Up and the like), not through a Relic Envoy. */
+const ordered = (state: GameState, unit: UnitState): boolean =>
   effectsOnUnit(state, unit.id).some((e) => e.id === UNDER_ORDERS_ID);
+
+/**
+ * Whether `unit` is under orders: by its own orders, or by a Relic Envoy token next to it while
+ * the Marshal it belongs to is on the battlefield and under orders itself (I232).
+ */
+export const underOrders = (state: GameState, unit: UnitState): boolean =>
+  ordered(state, unit) ||
+  effectsOnUnit(state, unit.id).some((e) => {
+    if (e.id !== ATTENDANT_RELIC_ENVOY_ID) return false;
+    const marshal = state.units[e.sourceUnit];
+    if (!marshal || marshal.status !== 'battlefield' || !ordered(state, marshal)) return false;
+    const x = Number(e.data?.x);
+    const y = Number(e.data?.y);
+    const r = Number(e.data?.r ?? 0);
+    return unit.models.some((m) => m.alive && Math.hypot(m.x - x, m.y - y) <= r + 1 + 1e-6);
+  });
 
 const inFormation = (scenario: Scenario, player: PlayerId, id: string): boolean =>
   scenario.armies[player].formation.abilities.some((a) => a.id === id);
@@ -131,6 +153,7 @@ function freeUnits(scenario: Scenario, state: GameState, player: PlayerId): Unit
       u.status === 'battlefield' &&
       !u.isManifestation &&
       hasKeyword(scenario, u, COS) &&
+      !carries(scenario, u, LURKING_SPYMASTER_ID) &&
       !underOrders(state, u),
   );
 }
@@ -520,7 +543,12 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     askHaveNoMercy(ctx, player);
   },
   startOfGame(ctx, player) {
+    // The last question pushed is asked first: the Last Blade, then Protective Focus.
+    askProtectiveFocus(ctx, player);
     askLastBlade(ctx, player);
+  },
+  afterAction(ctx, player) {
+    noteBombarded(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askFieldSurgery(ctx, player);
@@ -532,6 +560,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...cosmopolitanOption(scenario, state, unit, decision),
       ...cs4cUnitOptions(scenario, state, unit, decision),
       ...cs5UnitOptions(scenario, state, unit, decision),
+      ...cs5bUnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -544,6 +573,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   useAbility(ctx, action) {
     if (cs4cUseAbility(ctx, action)) return true;
     if (cs5UseAbility(ctx, action)) return true;
+    if (cs5bUseAbility(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -592,6 +622,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
         t: 'note',
         text: `Have No Mercy: ${ctx.s.units[ids[0]]?.name ?? ids[0]} is marked until the next battle round.`,
       });
+      return;
+    }
+    if (frame.key === 'protectiveFocus') {
+      if (ids[0]) answerProtectiveFocus(ctx, frame.player, String(frame.data?.unit ?? ''), ids[0]);
       return;
     }
     if (frame.key === 'fieldSurgery') {
@@ -1652,3 +1686,281 @@ export function answerFieldSurgery(
     text: `Field Surgery: ${back} slain model${back === 1 ? '' : 's'} return${back === 1 ? 's' : ''} to ${target.name}.`,
   });
 }
+
+// ─── CS5b: Whisperblade, Great Cannon, Marshal's Relic Envoy, Battlemage ───────────────
+
+export const LURKING_SPYMASTER_ID = '9859-f9c6-1dc3-e6a0';
+export const RELENTLESS_BOMBARDMENT_ID = '81a9-6f2b-e63b-d6df';
+export const PROTECTIVE_FOCUS_ID = '6df7-9a6c-1b90-ddad';
+/** Marks an enemy unit the Great Cannon's shooting attacks targeted this phase. */
+const BOMBARDED_ID = 'cos-bombarded';
+
+// Lurking Spymaster (Whisperblade), passive: never part of Form Up (see `freeUnits`); while within
+// the combat range of a friendly SIGMARITE INFANTRY unit of 3+ models with no other friendly
+// Whisperblade within that unit's combat range, enemies cannot pick it for shooting or combat
+// attacks. The check is geometric only, like every grant (I223).
+
+registerAbility({
+  id: LURKING_SPYMASTER_ID,
+  name: 'Lurking Spymaster',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, scenario, state) => {
+    if (unit.status !== 'battlefield') return {};
+    const friends = unitsOf(state, unit.owner).filter((u) => u.status === 'battlefield');
+    const hidden = friends.some(
+      (f) =>
+        f.id !== unit.id &&
+        hasKeyword(scenario, f, 'SIGMARITE') &&
+        hasKeyword(scenario, f, 'INFANTRY') &&
+        f.models.filter((m) => m.alive).length >= 3 &&
+        unitsWithin(scenario, unit, f, 3) &&
+        !friends.some(
+          (o) =>
+            o.id !== unit.id &&
+            o.id !== f.id &&
+            carries(scenario, o, LURKING_SPYMASTER_ID) &&
+            unitsWithin(scenario, f, o, 3),
+        ),
+    );
+    return hidden ? { notTargetableByEnemyAttacks: true } : {};
+  },
+});
+
+// Relentless Bombardment (Ironweld Great Cannon), Once Per Turn (Army), Any Shooting Phase: an
+// enemy the cannon's shooting attacks targeted this phase; D6 (+1 under orders), on a 3+ -2 to
+// its charge and run rolls until the start of your next turn.
+
+/** Notes the enemies each friendly Great Cannon shot at (for Relentless Bombardment). */
+function noteBombarded(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot') continue;
+    const cannon = ctx.s.units[e.attacker];
+    if (!cannon || cannon.owner !== player) continue;
+    if (!carries(ctx.scenario, cannon, RELENTLESS_BOMBARDMENT_ID)) continue;
+    const known = (ctx.s.effects ?? []).some(
+      (x) => x.id === BOMBARDED_ID && x.sourceUnit === cannon.id && x.targetUnit === e.target,
+    );
+    if (known) continue;
+    addEffect(ctx.s, {
+      id: BOMBARDED_ID,
+      name: 'Shot by the Great Cannon',
+      sourceUnit: cannon.id,
+      targetUnit: e.target,
+      owner: player,
+      expires: 'phase',
+    });
+  }
+}
+
+function bombardTargets(scenario: Scenario, state: GameState, unit: UnitState, decision: Decision) {
+  if (
+    !yourPhase(state, unit, decision, 'shooting') ||
+    !carries(scenario, unit, RELENTLESS_BOMBARDMENT_ID) ||
+    armyUsed(state, unit.owner, RELENTLESS_BOMBARDMENT_ID)
+  ) {
+    return [];
+  }
+  const marked = new Set(
+    (state.effects ?? [])
+      .filter((e) => e.id === BOMBARDED_ID && e.sourceUnit === unit.id)
+      .map((e) => e.targetUnit),
+  );
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) => e.status === 'battlefield' && marked.has(e.id),
+  );
+}
+
+registerAbility({
+  id: RELENTLESS_BOMBARDMENT_ID,
+  name: 'Relentless Bombardment',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ chargeRollModifier: -2, runRollModifier: -2 }),
+});
+
+// Attendant Relic Envoy (Freeguild Marshal), Once Per Turn (Army), Your Hero Phase: the Envoy
+// token goes next to a visible friendly SIGMARITE unit wholly within 18" that is not under orders.
+// While the Marshal is under orders (by its own orders) and on the battlefield and the token is
+// next to the target, the target is under orders (see `underOrders`). The token stays where it was
+// put: it is next to the target while a model of the target is within 1" of it (I232).
+
+function envoyTargets(scenario: Scenario, state: GameState, unit: UnitState, decision: Decision) {
+  if (
+    !yourPhase(state, unit, decision, 'hero') ||
+    !carries(scenario, unit, ATTENDANT_RELIC_ENVOY_ID) ||
+    armyUsed(state, unit.owner, ATTENDANT_RELIC_ENVOY_ID)
+  ) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.id !== unit.id &&
+      t.status === 'battlefield' &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      unitWhollyWithin(scenario, unit, t, 18) &&
+      isUnitVisible(scenario, state, unit, t) &&
+      !underOrders(state, t),
+  );
+}
+
+/** Puts the Envoy token next to the target's model nearest the Marshal. */
+function placeEnvoy(ctx: Ctx, marshal: UnitState, target: UnitState): void {
+  const from = marshal.models.find((m) => m.alive) ?? marshal.models[0]!;
+  let best = -1;
+  let bestD = Infinity;
+  target.models.forEach((m, i) => {
+    if (!m.alive) return;
+    const d = Math.hypot(m.x - from.x, m.y - from.y);
+    if (d < bestD) [best, bestD] = [i, d];
+  });
+  const m = target.models[best]!;
+  const r = footprintOuterRadius(modelFootprint(ctx.scenario, target, best));
+  const [dx, dy] = bestD > 1e-6 ? [(from.x - m.x) / bestD, (from.y - m.y) / bestD] : [1, 0];
+  ctx.s.effects = (ctx.s.effects ?? []).filter(
+    (e) => !(e.id === ATTENDANT_RELIC_ENVOY_ID && e.sourceUnit === marshal.id),
+  );
+  addEffect(ctx.s, {
+    id: ATTENDANT_RELIC_ENVOY_ID,
+    name: 'Relic Envoy',
+    sourceUnit: marshal.id,
+    targetUnit: target.id,
+    owner: marshal.owner,
+    expires: 'battle',
+    data: { x: m.x + dx * (r + 0.5), y: m.y + dy * (r + 0.5), r },
+  });
+}
+
+// Protective Focus (Battlemage), Once Per Battle (Army), Deployment Phase: pick one of its spells;
+// it takes no miscast mortal damage for that spell for the rest of the battle. Asked at the start
+// of the game, like the other deployment picks; Summon spells count, and spells the app does not
+// cast yet are not offered (I232).
+
+function askProtectiveFocus(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (!carries(ctx.scenario, unit, PROTECTIVE_FOCUS_ID)) continue;
+    const spells = knownSpellAndSummonIds(ctx.scenario, unit)
+      .map((id) => getAbility(id))
+      .filter((d): d is NonNullable<typeof d> => d?.kind === 'spell' || d?.kind === 'summon');
+    if (spells.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: 'protectiveFocus',
+      title: 'Protective Focus',
+      prompt: `Pick a spell: ${unit.name} takes no mortal damage when it miscasts it, for the rest of the battle.`,
+      options: spells.map((d) => ({ id: d.id, label: d.name })),
+      min: 1,
+      max: 1,
+      defaults: [spells[0]!.id],
+      data: { unit: unit.id },
+    });
+    return; // Once per battle for the army.
+  }
+}
+
+registerAbility({
+  id: PROTECTIVE_FOCUS_ID,
+  name: 'Protective Focus',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff) => ({ noMiscastDamageFor: [String(eff.data?.spell ?? '')] }),
+});
+
+export function cs5bUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return [
+    ...targetedOption(
+      RELENTLESS_BOMBARDMENT_ID,
+      'Relentless Bombardment',
+      bombardTargets(scenario, state, unit, decision),
+    ),
+    ...targetedOption(
+      ATTENDANT_RELIC_ENVOY_ID,
+      'Attendant Relic Envoy',
+      envoyTargets(scenario, state, unit, decision),
+    ),
+  ];
+}
+
+export function cs5bUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  switch (action.abilityId) {
+    case RELENTLESS_BOMBARDMENT_ID: {
+      const { unit, target } = pickTarget(ctx, action, bombardTargets, 'Relentless Bombardment');
+      const die = rollD6(ctx);
+      const bonus = underOrders(ctx.s, unit) ? 1 : 0;
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: 'Relentless Bombardment',
+        dice: [die],
+      });
+      if (die + bonus < 3) {
+        ctx.events.push({ t: 'note', text: `Relentless Bombardment fails (${die + bonus}).` });
+        return true;
+      }
+      addEffect(ctx.s, {
+        id: RELENTLESS_BOMBARDMENT_ID,
+        name: 'Relentless Bombardment',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'startOfNextTurn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Relentless Bombardment: -2 to ${target.name}'s charge and run rolls until your next turn.`,
+      });
+      return true;
+    }
+    case ATTENDANT_RELIC_ENVOY_ID: {
+      const { unit, target } = pickTarget(ctx, action, envoyTargets, 'Attendant Relic Envoy');
+      placeEnvoy(ctx, unit, target);
+      ctx.events.push({
+        t: 'note',
+        text: `Relic Envoy: next to ${target.name}, which is under orders while ${unit.name} is.`,
+      });
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+/** Records the spell the Battlemage picked for Protective Focus. */
+export function answerProtectiveFocus(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  spellId: string,
+): void {
+  const unit = ctx.s.units[unitId];
+  const spell = getAbility(spellId);
+  if (!unit || !spell || !knownSpellAndSummonIds(ctx.scenario, unit).includes(spellId)) {
+    illegal('Protective Focus cannot pick that spell.');
+  }
+  addEffect(ctx.s, {
+    id: PROTECTIVE_FOCUS_ID,
+    name: `Protective Focus (${spell.name})`,
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: player,
+    expires: 'battle',
+    data: { spell: spellId },
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Protective Focus: ${unit.name} takes no miscast damage from ${spell.name}.`,
+  });
+}
+
+registerAbility({
+  id: ATTENDANT_RELIC_ENVOY_ID,
+  name: 'Attendant Relic Envoy',
+  kind: 'activated',
+  bsdata: true,
+});

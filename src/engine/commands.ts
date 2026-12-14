@@ -75,10 +75,17 @@ export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDoubl
   } else if (kind === 'run') {
     const roll = d6(ctx);
     dice.push(roll);
-    allowance += roll;
+    const mod = unitGrants(ctx.scenario, s, unit).runRollModifier ?? 0;
+    allowance += Math.max(0, roll + mod);
     // A run is committed once the die is rolled, whether or not the unit then moves.
     unit.moved = 'run';
     ctx.events.push({ t: 'roll', player: s.active, label: 'Run', dice: [roll] });
+    if (mod) {
+      ctx.events.push({
+        t: 'note',
+        text: `Run roll ${mod > 0 ? '+' : ''}${mod}: ${Math.max(0, roll + mod)}.`,
+      });
+    }
   }
   s.stack.push({ t: 'place', unit: unitId, reason: kind, allowance, dice });
 }
