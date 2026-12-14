@@ -16,6 +16,8 @@ import {
   effectiveWard,
   forcedFightTarget,
   rerollsFailedHits,
+  oneRerolls,
+  spendOneRerolls,
   saveRetaliation,
   slainRetaliationDice,
   unitGrants,
@@ -386,6 +388,17 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       coveringFire: frame.coveringFire,
     });
     let answered = 0;
+    // Glamourweave, and 1-roll re-rolls from effects (Calculate Firing Solution!).
+    const glamour = glamourRerolls(scenario, s, attacker, target);
+    const extra = oneRerolls(scenario, s, { attacker, target, weapon, mode: frame.mode });
+    const rerolls =
+      extra.hit || extra.wound
+        ? {
+            ...glamour,
+            ...(extra.hit ? { hit: true } : {}),
+            ...(extra.wound ? { wound: true } : {}),
+          }
+        : glamour;
     const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
@@ -395,7 +408,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         mods,
         target: { save: tp.save, ward: targetWard },
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
-        rerolls: glamourRerolls(scenario, s, attacker, target),
+        rerolls,
         ...(rerollsFailedHits(s, attacker, target) ? { rerollFailed: { hit: true } } : {}),
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
         chooseReroll: (kind, die) => {
@@ -423,7 +436,15 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
             ability: 'glamourweave',
             unit: holder.id,
             cost: 0,
-            reroll: { kind: e.kind, die: e.die, weapon: weapon.name, target: target.id },
+            reroll: {
+              kind: e.kind,
+              die: e.die,
+              weapon: weapon.name,
+              target: target.id,
+              ...(e.kind !== 'save' && extra[e.kind] && !glamour[e.kind]
+                ? { source: getAbility(extra[e.kind]!)?.name ?? 'Re-roll' }
+                : {}),
+            },
           },
         ],
         trigger: `reroll:${holder.id}:${e.kind}`,
@@ -432,11 +453,19 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     }
     const spent = roll.rerolled;
     if (spent.hit || spent.wound || spent.save) {
-      spendGlamourweave(s, attacker, target, spent);
+      // A re-roll an effect gives is used first; Glamourweave covers the rest.
+      const fromEffects = spendOneRerolls(s, attacker, extra, spent);
+      const glamourSpent = {
+        hit: spent.hit && !extra.hit,
+        wound: spent.wound && !extra.wound,
+        save: spent.save,
+      };
+      spendGlamourweave(s, attacker, target, glamourSpent);
       const kinds = (['hit', 'wound', 'save'] as const).filter((k) => spent[k]);
+      const source = fromEffects.length > 0 ? [...new Set(fromEffects)].join(', ') : 'Glamourweave';
       ctx.events.push({
         t: 'note',
-        text: `Glamourweave: re-rolled a failed ${kinds.join(', ')} roll.`,
+        text: `${source}: re-rolled a failed ${kinds.join(', ')} roll.`,
       });
     }
     const ward = rollWard(

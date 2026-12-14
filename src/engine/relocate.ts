@@ -4,7 +4,13 @@
  * who may use each and the limits on where a unit is set up again; `relocating.ts` does the
  * actions. Printed text is in data/factions/sylvaneth.json; readings in docs/RULES-DECISIONS.md.
  */
-import { footprintGapAtLeast, footprintInsidePolygon } from '../geom/index.js';
+import {
+  circlePolygon,
+  footprintDistanceToPolygon,
+  footprintGapAtLeast,
+  footprintInsidePolygon,
+  footprintPolygon,
+} from '../geom/index.js';
 import { cornerRegions, edgeStrips } from './movement.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
 import {
@@ -373,6 +379,52 @@ export function relocateViolations(
       }
       break;
     }
+    case 'sphere': {
+      // The Sphere Celestial: within 1" of the other unit, or of the target point (I261).
+      const target = relocate.target ? state.units[relocate.target] : undefined;
+      const near = relocate.point
+        ? [circlePolygon(relocate.point.x, relocate.point.y, 0.01)]
+        : target && target.status === 'battlefield'
+          ? unitFootprints(scenario, target).map((fp) => footprintPolygon(fp))
+          : [];
+      const ok = fps.some((fp) => near.some((poly) => footprintDistanceToPolygon(fp, poly) <= 1));
+      if (!ok) {
+        out.push({
+          code: 'TOO_FAR',
+          message: relocate.point
+            ? 'Must be set up within 1" of the target point.'
+            : `Must be set up within 1" of ${target?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'sally': {
+      // Sally Forth: wholly within 6" of the Cogfort; in combat only within 1/2" of an enemy (I262).
+      const fort = relocate.target ? state.units[relocate.target] : undefined;
+      const fortFps = fort && fort.status === 'battlefield' ? unitFootprints(scenario, fort) : [];
+      if (!fps.every((fp) => footprintWhollyWithin(fp, fortFps, SALLY_RANGE))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${SALLY_RANGE}" of ${fort?.name ?? 'the Cogfort'}.`,
+          models: all(),
+        });
+      }
+      const enemies = unitsOf(state, opponent(unit.owner)).flatMap((e) =>
+        unitFootprints(scenario, e),
+      );
+      if (
+        footprintsWithin(fps, enemies, COMBAT_RANGE) &&
+        !footprintsWithin(fps, enemies, SALLY_CHARGE_GAP)
+      ) {
+        out.push({
+          code: 'TOO_CLOSE',
+          message: 'In combat, it must be set up within 1/2" of an enemy unit.',
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'lariat': {
       // Shadow Lariat: set up again in combat with the Khainite Shadowstalkers (I179).
       const holder = relocate.target ? state.units[relocate.target] : undefined;
@@ -553,6 +605,9 @@ export const SHADOW_LEAP_GAP = 9;
 /** Emerge from the Shadows: wholly within this of Toll's Companions, more than 9" from enemies. */
 export const EMERGE_RANGE = 6;
 export const EMERGE_GAP = 9;
+/** Sally Forth: wholly within 6" of the Cogfort; in combat, within 1/2" of an enemy unit. */
+export const SALLY_RANGE = 6;
+export const SALLY_CHARGE_GAP = 0.5;
 
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {

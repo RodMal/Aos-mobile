@@ -51,10 +51,13 @@ import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylva
 import { knownSpellAndSummonIds, priestLevelOf } from '../../engine/abilities/magic.js';
 import type { AttackSituation } from '../core/modifiers.js';
 import {
+  circlePolygon,
   footprintClosestPoints,
+  footprintDistanceToPolygon,
   footprintGap,
   footprintInsidePolygon,
   footprintOuterRadius,
+  polygonDistance,
 } from '../../geom/index.js';
 import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
 import { mayShoot, weaponTargets } from '../../engine/combat.js';
@@ -581,6 +584,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     askCombatTactician(ctx, player);
     askEmerge(ctx, player);
     askPreparedArrival(ctx, player);
+    askSallyForth(ctx, player);
   },
   startOfGame(ctx, player) {
     // The last question pushed is asked first: the Last Blade, then Protective Focus.
@@ -598,11 +602,13 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     followOnFights(ctx, player);
     intoThemFights(ctx, player);
     runDownDamage(ctx, player);
+    noteForSigmar(ctx, player);
     sanctifiedGround(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askSwiftShots(ctx, player);
     askFluidCombat(ctx, player);
+    askForSigmar(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -675,6 +681,14 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === SALLY_KEY) {
+      answerSallyForth(ctx, ids);
+      return;
+    }
+    if (frame.key === FOR_SIGMAR_KEY) {
+      answerForSigmar(ctx, frame, ids);
+      return;
+    }
     if (frame.key === FLUID_KEY) {
       answerFluidCombat(ctx, frame, ids);
       return;
@@ -3012,6 +3026,8 @@ export const CANNONADE_OVERHEATING_ID = 'aad1-f68c-09fc-a9ae';
 export const EMERGENCY_BELLOWS_ID = 'db76-e7a6-9847-877d';
 export const HEAT_ID = 'cos-heat';
 const HEAT_KEY = 'cosHeat';
+const CALCULATE_FIRING_ID = 'cos-calculate-firing-solution';
+const BREACHING_ASSIST_ID = 'cos-breaching-assist';
 
 interface HeatEffect {
   id: string;
@@ -3034,11 +3050,11 @@ const GET_US_OUT: HeatEffect = {
 };
 
 /**
- * The effects each Cogfort can pick (I236). Breaching Assist! waits for Sally Forth and
- * Calculate Firing Solution! for its re-rolls, so neither is offered yet.
+ * The effects each Cogfort can pick (I236).
  */
 const HEAT_EFFECTS: Record<string, HeatEffect[]> = {
   [FULL_CHARGE_ID]: [
+    { id: BREACHING_ASSIST_ID, name: 'Breaching Assist!', heat: 1, expires: 'turn' },
     FULL_THROTTLE,
     { id: 'cos-repel-boarders', name: 'Repel Boarders!', heat: 3, expires: 'turn' },
     { id: 'cos-disengage-safeties', name: 'Disengage Safeties!', heat: 4, expires: 'turn' },
@@ -3052,6 +3068,7 @@ const HEAT_EFFECTS: Record<string, HeatEffect[]> = {
       expires: 'startOfNextTurn',
     },
     FULL_THROTTLE,
+    { id: CALCULATE_FIRING_ID, name: 'Calculate Firing Solution!', heat: 3, expires: 'turn' },
     GET_US_OUT,
   ],
 };
@@ -6291,5 +6308,348 @@ function runDownDamage(ctx: Ctx, player: PlayerId): void {
     if (!foe) continue;
     const roll = rollD3(ctx, player, `Run Down the Foe (${foe.name}, 2+)`);
     if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
+  }
+}
+
+// ─── CS11q: Calculate Firing Solution! ────────────────────────────────────────────────
+
+/** Calculate Firing Solution!: 1 hit and 1 wound re-roll for the Godbreaker Cannon's shots (I259). */
+registerAbility({
+  id: CALCULATE_FIRING_ID,
+  name: 'Calculate Firing Solution!',
+  kind: 'activated',
+  effectOneRerolls: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.mode === 'shoot' &&
+    /godbreaker cannon/i.test(sit.weapon.name)
+      ? (['hit', 'wound'] as const)
+      : [],
+});
+
+// ─── CS11r: 'For Sigmar, For Glory!' ──────────────────────────────────────────────────
+
+export const FOR_SIGMAR_ID = '9d2f-f3d6-2668-108c';
+const FOR_SIGMAR_PENDING_ID = `${FOR_SIGMAR_ID}:pending`;
+const FOR_SIGMAR_CHARGE_ID = `${FOR_SIGMAR_ID}:charge`;
+const FOR_SIGMAR_KEY = 'cosForSigmar';
+registerAbility({
+  id: FOR_SIGMAR_ID,
+  name: "'For Sigmar, For Glory!'",
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: FOR_SIGMAR_PENDING_ID, name: "'For Sigmar, For Glory!'", kind: 'passive' });
+registerAbility({
+  id: FOR_SIGMAR_CHARGE_ID,
+  name: "'For Sigmar, For Glory!'",
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { chargeReroll: "'For Sigmar, For Glory!'" } : {},
+});
+
+/** Units the Cavalier-Marshal can send in: visible, wholly within 12", out of combat, not run. */
+function forSigmarTargets(scenario: Scenario, state: GameState, marshal: UnitState): UnitState[] {
+  return unitsOf(state, marshal.owner).filter(
+    (u) =>
+      u.id !== marshal.id &&
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SIGMARITE') &&
+      hasKeyword(scenario, u, 'CAVALRY') &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      u.moved !== 'run' &&
+      !u.chargeDeclared &&
+      enemiesInCombat(scenario, state, u).length === 0 &&
+      near(scenario, state, marshal, u),
+  );
+}
+
+/** A Counter-charge by the Cavalier-Marshal notes the units it could send in (I260). */
+function noteForSigmar(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'command' || e.command !== 'counterCharge' || e.player !== player) continue;
+    const marshal = ctx.s.units[e.unit];
+    if (!marshal || !carries(ctx.scenario, marshal, FOR_SIGMAR_ID)) continue;
+    const targets = forSigmarTargets(ctx.scenario, ctx.s, marshal);
+    if (targets.length === 0) continue;
+    lay(ctx, FOR_SIGMAR_PENDING_ID, "'For Sigmar, For Glory!'", marshal, marshal, 'turn', {
+      targets: targets.map((u) => u.id).join(','),
+    });
+  }
+}
+
+/** Once the Marshal's counter-charge is done, and it is in combat, a target may charge. */
+function askForSigmar(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.stack.some((f) => FLUID_RESOLVING.has(f.t))) return;
+  for (const eff of [...(s.effects ?? [])]) {
+    if (eff.id !== FOR_SIGMAR_PENDING_ID || eff.owner !== player) continue;
+    s.effects = (s.effects ?? []).filter((e) => e !== eff);
+    const marshal = eff.targetUnit ? s.units[eff.targetUnit] : undefined;
+    if (!marshal || marshal.status !== 'battlefield') continue;
+    if (enemiesInCombat(scenario, s, marshal).length === 0) continue;
+    const noted = String(eff.data?.targets ?? '').split(',');
+    const targets = forSigmarTargets(scenario, s, marshal).filter((u) => noted.includes(u.id));
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: FOR_SIGMAR_KEY,
+      title: "'For Sigmar, For Glory!'",
+      prompt: `${marshal.name} is in combat: pick a unit to charge now, with charge re-rolls.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      defaults: [targets[0]!.id],
+      data: { marshal: marshal.id },
+    });
+    return;
+  }
+}
+
+function answerForSigmar(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const marshal = ctx.s.units[String(frame.data?.marshal ?? '')];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!marshal || !target || target.status !== 'battlefield') return;
+  lay(ctx, FOR_SIGMAR_CHARGE_ID, "'For Sigmar, For Glory!'", marshal, target, 'turn');
+  target.chargeDeclared = true;
+  ctx.events.push({ t: 'note', text: `'For Sigmar, For Glory!': ${target.name} charges.` });
+  rollAndPushCharge(ctx, target);
+}
+
+// ─── CS11s: The Sphere Celestial ──────────────────────────────────────────────────────
+
+export const SPHERE_CELESTIAL_ID = 'd4cf-cc63-c61c-4f4d';
+const SPHERE_GAP = 3;
+const SPHERE_REACH = 18;
+
+/** The target point: the bearer's own spot, if more than 3" from other units and terrain (I261). */
+function spherePoint(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): { x: number; y: number } | null {
+  const m = unit.models.find((x) => x.alive !== false) ?? unit.models[0];
+  if (!m) return null;
+  const dot = circlePolygon(m.x, m.y, 0.01);
+  const otherUnits = Object.values(state.units).filter(
+    (u) => u.id !== unit.id && u.status === 'battlefield',
+  );
+  for (const u of otherUnits) {
+    if (unitFootprints(scenario, u).some((fp) => footprintDistanceToPolygon(fp, dot) <= SPHERE_GAP))
+      return null;
+  }
+  for (const t of scenario.battlefield.terrain ?? []) {
+    if (polygonDistance(t.polygon, dot) <= SPHERE_GAP) return null;
+  }
+  return { x: m.x, y: m.y };
+}
+
+/**
+ * The Sphere Celestial, your hero phase: the bearer and another Cities of Sigmar INFANTRY unit or
+ * CAVALRY HERO wholly within 18" swap places; both can still move this turn (I261).
+ */
+CS8_ACTIVATED.push({
+  ids: [SPHERE_CELESTIAL_ID],
+  name: 'The Sphere Celestial',
+  label: 'The Sphere Celestial',
+  phase: 'hero',
+  targets: (scenario, state, unit) => {
+    if (enemiesInCombat(scenario, state, unit).length > 0) return [];
+    if (!spherePoint(scenario, state, unit)) return [];
+    return unitsOf(state, unit.owner).filter(
+      (u) =>
+        u.id !== unit.id &&
+        u.status === 'battlefield' &&
+        hasKeyword(scenario, u, COS) &&
+        (hasKeyword(scenario, u, 'INFANTRY') ||
+          (hasKeyword(scenario, u, 'CAVALRY') && hasKeyword(scenario, u, 'HERO'))) &&
+        enemiesInCombat(scenario, state, u).length === 0 &&
+        unitWhollyWithin(scenario, unit, u, SPHERE_REACH) &&
+        isUnitVisible(scenario, state, unit, u),
+    );
+  },
+  use: (ctx, unit, [target]) => {
+    const point = target && spherePoint(ctx.scenario, ctx.s, unit);
+    if (!target || !point) return;
+    ctx.events.push({
+      t: 'note',
+      text: `The Sphere Celestial: ${unit.name} and ${target.name} swap places.`,
+    });
+    // The bearer is set up first (top of the stack), then the target near the point.
+    for (const [u, relocate] of [
+      [target, { kind: 'sphere' as const, point }],
+      [unit, { kind: 'sphere' as const, target: target.id }],
+    ] as const) {
+      ctx.s.stack.push({
+        t: 'place',
+        unit: u.id,
+        reason: 'relocate',
+        allowance: 0,
+        dice: [],
+        minEnemyGap: COMBAT_RANGE,
+        relocate,
+      });
+    }
+  },
+});
+
+// ─── CS11t: All Aboard! and Sally Forth ───────────────────────────────────────────────
+
+export const ALL_ABOARD_ID = 'a24a-0a0a-4abf-6c6b';
+export const SALLY_FORTH_ID = '7e00-4344-45b2-25cf';
+const PASSENGER_ID = 'cos-passenger';
+const BREACHING_ID = 'cos-breaching';
+const SALLY_KEY = 'cosSallyForth';
+registerAbility({ id: ALL_ABOARD_ID, name: 'All Aboard!', kind: 'activated', bsdata: true });
+registerAbility({ id: SALLY_FORTH_ID, name: 'Sally Forth', kind: 'activated', bsdata: true });
+registerAbility({ id: PASSENGER_ID, name: 'Passenger', kind: 'passive' });
+registerAbility({ id: BREACHING_ASSIST_ID, name: 'Breaching Assist!', kind: 'activated' });
+registerAbility({
+  id: BREACHING_ID,
+  name: 'Breaching Assist!',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, abilities: [...weapon.abilities, { t: 'chargeDamage', value: 1 }] }
+      : weapon,
+});
+
+const passengersOf = (state: GameState, fort: UnitState): UnitState[] =>
+  (state.effects ?? [])
+    .filter((e) => e.id === PASSENGER_ID && e.sourceUnit === fort.id)
+    .map((e) => state.units[e.targetUnit])
+    .filter((u): u is UnitState => !!u && u.status === 'reserve');
+
+const passengerHero = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'HERO');
+
+const passengerOk = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'SIGMARITE') &&
+  hasKeyword(scenario, unit, 'INFANTRY') &&
+  !profileOf(scenario, unit).isFactionTerrain;
+
+/** A Conqueror Cogfort with room for `unit`: up to 1 HERO and up to 1 other passenger. */
+function fortWithRoom(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState | undefined {
+  if (!passengerOk(scenario, unit)) return undefined;
+  const hero = passengerHero(scenario, unit);
+  return unitsOf(state, unit.owner).find(
+    (f) =>
+      f.status !== 'destroyed' &&
+      carries(scenario, f, ALL_ABOARD_ID) &&
+      !(state.effects ?? []).some(
+        (e) =>
+          e.id === PASSENGER_ID &&
+          e.sourceUnit === f.id &&
+          !!state.units[e.targetUnit] &&
+          passengerHero(scenario, state.units[e.targetUnit]!) === hero,
+      ),
+  );
+}
+
+/** All Aboard!: an undeployed SIGMARITE INFANTRY unit goes into reserve as a passenger (I262). */
+registerReserveDeploy(ALL_ABOARD_ID, {
+  label: 'All Aboard!: set up in reserve as a Conqueror Cogfort passenger',
+  note: '{unit} set up in reserve as a passenger (All Aboard!).',
+  offeredTo: (scenario, state, unit) => !!fortWithRoom(scenario, state, unit),
+  after: (ctx, unit) => {
+    const fort = fortWithRoom(ctx.scenario, ctx.s, unit);
+    if (!fort) return;
+    addEffect(ctx.s, {
+      id: PASSENGER_ID,
+      name: 'Passenger',
+      sourceUnit: fort.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+  },
+});
+
+const sallyKey = (fort: UnitState): string => `${fort.id}:${SALLY_FORTH_ID}`;
+
+/** Passengers the Cogfort can let out now: once per battle, and not after it ran. */
+function sallyTargets(state: GameState, fort: UnitState): UnitState[] {
+  if (fort.status !== 'battlefield' || fort.moved === 'run') return [];
+  if ((state.players[fort.owner].usedOncePerBattle ?? []).includes(sallyKey(fort))) return [];
+  return passengersOf(state, fort);
+}
+
+/**
+ * Sally Forth: each passenger set up wholly within 6" of the Cogfort; then, if the Cogfort is
+ * not under orders, it and the passengers are under orders for the battle round (I262).
+ */
+function sallyForth(ctx: Ctx, fort: UnitState): void {
+  const targets = sallyTargets(ctx.s, fort);
+  if (targets.length === 0) return;
+  const p = ctx.s.players[fort.owner];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), sallyKey(fort)];
+  const breaching = effectsOnUnit(ctx.s, fort.id).some((e) => e.id === BREACHING_ASSIST_ID);
+  const orders = !underOrders(ctx.s, fort);
+  for (const u of [...(orders ? [fort] : []), ...(orders ? targets : [])]) {
+    if (underOrders(ctx.s, u)) continue;
+    addEffect(ctx.s, {
+      id: UNDER_ORDERS_ID,
+      name: 'Under orders',
+      sourceUnit: fort.id,
+      targetUnit: u.id,
+      owner: fort.owner,
+      expires: 'battle',
+    });
+  }
+  for (const u of targets) {
+    if (breaching) lay(ctx, BREACHING_ID, 'Breaching Assist!', fort, u, 'turn');
+    ctx.s.stack.push({
+      t: 'place',
+      unit: u.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 0,
+      relocate: { kind: 'sally', target: fort.id },
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Sally Forth: ${targets.map((u) => u.name).join(' and ')} leave ${fort.name}.`,
+  });
+}
+
+/** Sally Forth in your own charge phase, any time. */
+CS8_ACTIVATED.push({
+  ids: [SALLY_FORTH_ID],
+  name: 'Sally Forth',
+  label: 'Sally Forth',
+  phase: 'charge',
+  targets: (_scenario, state, fort) => (sallyTargets(state, fort).length > 0 ? [fort] : []),
+  use: (ctx, fort) => sallyForth(ctx, fort),
+});
+
+/** Sally Forth in the enemy's charge phase: asked at its start (I262). */
+function askSallyForth(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (s.phase !== 'charge' || s.active === player) return;
+  const forts = unitsOf(s, player).filter((f) => sallyTargets(s, f).length > 0);
+  if (forts.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: SALLY_KEY,
+    title: 'Sally Forth',
+    prompt: 'Let the passengers out now, in the enemy charge phase? (Once per battle.)',
+    options: forts.map((f) => ({ id: f.id, label: f.name })),
+    min: 0,
+    max: forts.length,
+    defaults: [],
+  });
+}
+
+function answerSallyForth(ctx: Ctx, ids: string[]): void {
+  for (const id of ids) {
+    const fort = ctx.s.units[id];
+    if (fort) sallyForth(ctx, fort);
   }
 }

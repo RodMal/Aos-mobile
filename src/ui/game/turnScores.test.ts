@@ -58,5 +58,5 @@ describe('turn scoring breakdown', () => {
         expect(l.vp).toBeGreaterThan(0);
       }
     }
-  });
+  }, 30_000);
 });

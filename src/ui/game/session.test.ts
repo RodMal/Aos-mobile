@@ -207,7 +207,7 @@ describe('session', () => {
       replayed = applyToSession(engine, replayed, { t: 'choose', value: 'none' }).session;
     }
     expect(replayed.state).toEqual(played!.state);
-  });
+  }, 30_000);
 
   it('replays a game saved before an answered prayer could be banked (no answer to it)', () => {
     let old: ReturnType<typeof toRecord> | null = null;

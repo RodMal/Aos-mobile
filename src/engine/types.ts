@@ -604,7 +604,17 @@ export interface Relocation {
     /** Prepared Arrival: wholly within `reach` of a battlefield edge, more than 9" from enemies. */
     | 'edge'
     /** The Four Corners of the Realms: wholly within `reach` of a battlefield corner. */
-    | 'corner';
+    | 'corner'
+    /**
+     * The Sphere Celestial: within 1" of `target` (the other unit) or of `point`, not in combat;
+     * the unit can still use MOVE abilities this turn.
+     */
+    | 'sphere'
+    /**
+     * Sally Forth: wholly within 6" of `target` (the Conqueror Cogfort), and either not in combat
+     * or within 1/2" of an enemy unit; set up in combat, it has charged.
+     */
+    | 'sally';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -614,6 +624,8 @@ export interface Relocation {
   allowedTerrains?: string[];
   /** Deathly Passage: the model index of the Bridge part to set up near. */
   part?: number;
+  /** The Sphere Celestial: the point to set up within 1" of. */
+  point?: { x: number; y: number };
 }
 
 export type PlaceReason =
@@ -1043,7 +1055,14 @@ export interface ReactionOption {
    * `glamourweave`: re-roll this failed roll (`{ t: 'ability', unit, abilityId: 'glamourweave' }`)
    * or `pass` to keep it for a later roll. `unit` is the unit carrying the artefact.
    */
-  reroll?: { kind: 'hit' | 'wound' | 'save'; die: number; weapon: string; target: UnitId };
+  reroll?: {
+    kind: 'hit' | 'wound' | 'save';
+    die: number;
+    weapon: string;
+    target: UnitId;
+    /** The ability the re-roll comes from, when not Glamourweave (Calculate Firing Solution!). */
+    source?: string;
+  };
 }
 
 // ─── Actions ────────────────────────────────────────────────────────────────────

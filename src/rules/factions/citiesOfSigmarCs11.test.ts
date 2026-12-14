@@ -21,6 +21,8 @@ import { usedWeapon } from '../../engine/combat.js';
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
 import { chargeRestriction } from '../../engine/relocate.js';
+import { reserveDeployDef } from '../../engine/reserve.js';
+import { nearTargetPlacement } from '../../ai/replacement.js';
 
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
@@ -39,6 +41,10 @@ import {
   UNDER_ORDERS_ID,
   INTO_THEM_ID,
   STORM_OF_STEEL_ID,
+  FOR_SIGMAR_ID,
+  SPHERE_CELESTIAL_ID,
+  ALL_ABOARD_ID,
+  SALLY_FORTH_ID,
   SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
@@ -170,6 +176,31 @@ const KREEL_LIST: ArmyList = {
   id: 'cos-cs11n-test',
   units: [
     { name: 'Jorvan Kreel, Heir of the Kraken', regiment: 0, general: true },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const SPHERE_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11s-test',
+  units: [
+    {
+      name: 'Amethyst Knellmage',
+      regiment: 0,
+      general: true,
+      enhancements: ['The Sphere Celestial'],
+    },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const FORT_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11t-test',
+  units: [
+    { name: 'Freeguild Marshal and Relic Envoy', regiment: 0, general: true },
+    { name: 'Conqueror Cogfort', regiment: 0 },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
     { name: 'Freeguild Steelhelms', regiment: 0 },
   ],
 };
@@ -950,3 +981,183 @@ describe('Cities of Sigmar Fluid Combat Style (CS11n)', () => {
     expect(s.stack).toEqual([]);
   });
 });
+
+describe("Cities of Sigmar 'For Sigmar, For Glory!' (CS11r)", () => {
+  it('after the Marshal counter-charges into combat, Cavaliers within 12" charge with re-rolls', () => {
+    const { scenario, fresh, named, foes, gapFor, ctxOf } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, marshal.id, 20 + gapFor(marshal, enemy), 20);
+    placeUnit(scenario, s, cav.id, 20 + gapFor(marshal, enemy) + 6, 26);
+    s.active = 1;
+    s.phase = 'charge';
+    const declared: GameEvent[] = [
+      { t: 'command', player: 0, command: 'counterCharge', unit: marshal.id },
+    ];
+    EXT.afterAction!(ctxOf(s, declared), 0);
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosForSigmar');
+    EXT.onChoice!(ctxOf(s), frame as Extract<typeof frame, { t: 'packChoice' }>, [cav.id]);
+    expect(s.stack.some((f) => f.t === 'place' && f.reason === 'charge' && f.unit === cav.id)).toBe(
+      true,
+    );
+    expect(unitGrants(scenario, s, s.units[cav.id]!).chargeReroll).toBeTruthy();
+    expect(getAbility(FOR_SIGMAR_ID)?.name).toBe("'For Sigmar, For Glory!'");
+  });
+
+  it('is not asked when the Marshal ends out of combat', () => {
+    const { scenario, fresh, named, foes, ctxOf } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 10, 10);
+    placeUnit(scenario, s, marshal.id, 30, 30);
+    placeUnit(scenario, s, cav.id, 36, 30);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.afterAction!(
+      ctxOf(s, [{ t: 'command', player: 0, command: 'counterCharge', unit: marshal.id }]),
+      0,
+    );
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+  });
+});
+
+describe('Cities of Sigmar The Sphere Celestial (CS11s)', () => {
+  it('the bearer and a unit wholly within 18" swap places, and both can still move', () => {
+    const { scenario, engine, fresh, named, foes, optionIds } = setup(SPHERE_LIST);
+    const s = fresh();
+    const mage = named(s, 'Amethyst Knellmage');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [mage.id, helms.id, enemy.id]);
+    s.phase = 'hero';
+    const spots: [number, number][] = [];
+    for (let x = 6; x < 54; x += 2) for (let y = 6; y < 38; y += 2) spots.push([x, y]);
+    // A spot more than 3" from all terrain, with the Steelhelms 8" away and the enemy far off.
+    const free = spots.find(([x, y]) => {
+      placeUnit(scenario, s, enemy.id, 58, 2);
+      placeUnit(scenario, s, mage.id, x, y);
+      placeUnit(scenario, s, helms.id, x + 8, y);
+      return optionIds(s, mage).includes(SPHERE_CELESTIAL_ID);
+    });
+    expect(free).toBeDefined();
+    const [mx, my] = free!;
+    let t = engine.apply(s, {
+      t: 'ability',
+      unit: mage.id,
+      abilityId: SPHERE_CELESTIAL_ID,
+      target: helms.id,
+    }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: mage.id, reason: 'relocate' });
+    const far = {
+      unit: mage.id,
+      models: t.units[mage.id]!.models.map((_, i) => ({ i, x: mx, y: my, rot: 0 })),
+    };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const h = t.units[helms.id]!.models[0]!;
+    const by = { ...far, models: far.models.map((m) => ({ ...m, x: h.x, y: h.y + 2.2 })) };
+    expect(engine.checkPlacement(t, by)).toEqual([]);
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: helms.id, reason: 'relocate' });
+    const top = t.stack.at(-1)!;
+    expect(top.t === 'place' && top.relocate).toMatchObject({
+      kind: 'sphere',
+      point: { x: mx, y: my },
+    });
+    expect(t.units[mage.id]!.setUpThisTurn).toBeFalsy();
+  });
+});
+
+describe('Cities of Sigmar All Aboard! and Sally Forth (CS11t)', () => {
+  const board = (s: GameState, scenario: ReturnType<typeof createScenario>, u: UnitState) => {
+    const def = reserveDeployDef(ALL_ABOARD_ID)!;
+    expect(def.offeredTo!(scenario, s, u)).toBe(true);
+    u.status = 'reserve';
+    u.inAmbush = true;
+    def.after!({ scenario, s, events: [], rng: new RngCursor(s.rng) }, u, []);
+  };
+
+  it('takes up to 1 HERO and up to 1 other SIGMARITE INFANTRY unit as passengers', () => {
+    const { scenario, fresh, all } = setupFort();
+    const s = fresh();
+    const [helms, helms2] = all(s, 'Freeguild Steelhelms');
+    const marshal = all(s, 'Freeguild Marshal and Relic Envoy')[0]!;
+    const fort = all(s, 'Conqueror Cogfort')[0]!;
+    const def = reserveDeployDef(ALL_ABOARD_ID)!;
+    expect(def.offeredTo!(scenario, s, fort)).toBe(false);
+    board(s, scenario, helms!);
+    expect(def.offeredTo!(scenario, s, helms2!)).toBe(false);
+    board(s, scenario, marshal);
+  });
+
+  it('Sally Forth sets the passengers up within 6" of the Cogfort, under orders', () => {
+    const { scenario, engine, fresh, all, foes, optionIds } = setupFort();
+    const s = fresh();
+    const helms = all(s, 'Freeguild Steelhelms')[0]!;
+    const fort = all(s, 'Conqueror Cogfort')[0]!;
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [helms.id, fort.id, enemy.id]);
+    placeUnit(scenario, s, fort.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 50, 30);
+    board(s, scenario, helms);
+    s.effects = [
+      ...(s.effects ?? []),
+      {
+        id: 'cos-breaching-assist',
+        name: 'Breaching Assist!',
+        sourceUnit: fort.id,
+        targetUnit: fort.id,
+        owner: 0,
+        expires: 'turn',
+      },
+    ];
+    s.phase = 'charge';
+    expect(optionIds(s, fort)).toContain(SALLY_FORTH_ID);
+    let t = engine.apply(s, { t: 'ability', unit: fort.id, abilityId: SALLY_FORTH_ID }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: helms.id, reason: 'relocate' });
+    const far = {
+      unit: helms.id,
+      models: t.units[helms.id]!.models.map((_, i) => ({ i, x: 40, y: 10 + i * 1.2, rot: 0 })),
+    };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const by = nearTargetPlacement(engine, t, t.units[helms.id]!, t.units[fort.id]!, 8)!;
+    expect(engine.checkPlacement(t, by)).toEqual([]);
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(t.units[helms.id]!.status).toBe('battlefield');
+    const ordered = (id: string) =>
+      (t.effects ?? []).some((e) => e.id === UNDER_ORDERS_ID && e.targetUnit === id);
+    expect(ordered(fort.id) && ordered(helms.id)).toBe(true);
+    expect(
+      (t.effects ?? []).some((e) => e.id === 'cos-breaching' && e.targetUnit === helms.id),
+    ).toBe(true);
+    expect(optionIds(t, fort)).not.toContain(SALLY_FORTH_ID);
+  });
+
+  it('is asked at the start of the enemy charge phase', () => {
+    const { scenario, fresh, all, ctxOf } = setupFort();
+    const s = fresh();
+    const helms = all(s, 'Freeguild Steelhelms')[0]!;
+    board(s, scenario, helms);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.startOfPhase!(ctxOf(s), 0);
+    const frame = s.stack.at(-1)!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosSallyForth');
+  });
+});
+
+function setupFort() {
+  const base = setup(FORT_LIST);
+  const all = (s: GameState, name: string) =>
+    Object.values(s.units).filter((u) => u.owner === 0 && u.name === name);
+  return { ...base, all };
+}

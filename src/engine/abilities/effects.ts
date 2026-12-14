@@ -149,6 +149,54 @@ export function weaponAgainst(scenario: Scenario, state: GameState, sit: AttackS
   return weapon;
 }
 
+const oneRerollSpentId = (id: string, kind: 'hit' | 'wound'): string => `${id}:spent:${kind}`;
+
+/**
+ * The 1-roll re-rolls effects on the attacker give the attack `sit` (Calculate Firing Solution!),
+ * each kind with the effect it comes from; one already used this phase is left out.
+ */
+export function oneRerolls(
+  scenario: Scenario,
+  state: GameState,
+  sit: AttackSituation,
+): { hit?: string; wound?: string } {
+  const out: { hit?: string; wound?: string } = {};
+  const mine = effectsOnUnit(state, sit.attacker.id);
+  for (const eff of mine) {
+    const kinds = REGISTRY.get(eff.id)?.effectOneRerolls?.(eff, sit, scenario, state) ?? [];
+    for (const k of kinds) {
+      if (out[k] || mine.some((e) => e.id === oneRerollSpentId(eff.id, k))) continue;
+      out[k] = eff.id;
+    }
+  }
+  return out;
+}
+
+/** Records that the attacker used a 1-roll re-roll from `sources` this phase. */
+export function spendOneRerolls(
+  state: GameState,
+  attacker: UnitState,
+  sources: { hit?: string; wound?: string },
+  used: { hit: boolean; wound: boolean },
+): string[] {
+  const names: string[] = [];
+  for (const k of ['hit', 'wound'] as const) {
+    const id = sources[k];
+    if (!id || !used[k]) continue;
+    const name = REGISTRY.get(id)?.name ?? id;
+    names.push(name);
+    addEffect(state, {
+      id: oneRerollSpentId(id, k),
+      name: `${name} (${k} re-roll used)`,
+      sourceUnit: attacker.id,
+      targetUnit: attacker.id,
+      owner: attacker.owner,
+      expires: 'phase',
+    });
+  }
+  return names;
+}
+
 export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituation): number {
   let best = 6;
   for (const eff of state.effects ?? []) {
