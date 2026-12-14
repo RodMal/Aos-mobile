@@ -384,7 +384,13 @@ export function relocateViolations(
       // The Sphere Celestial: within 1" of the other unit, or of the target point (I261).
       const target = relocate.target ? state.units[relocate.target] : undefined;
       const near = relocate.point
-        ? [circlePolygon(relocate.point.x, relocate.point.y, 0.01)]
+        ? [
+            circlePolygon(
+              relocate.point.x,
+              relocate.point.y,
+              Math.max(0.01, (relocate.reach ?? 1) - 1),
+            ),
+          ]
         : target && target.status === 'battlefield'
           ? unitFootprints(scenario, target).map((fp) => footprintPolygon(fp))
           : [];

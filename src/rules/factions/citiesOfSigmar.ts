@@ -42,13 +42,19 @@ import type { Ctx } from '../../engine/ctx.js';
 import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import {
   allocateDamage,
+  destroyUnit,
   healUnit,
   inflictMortalDamage,
   modelRoom,
   returnPosition,
 } from '../../engine/damage.js';
 import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
-import { knownSpellAndSummonIds, priestLevelOf } from '../../engine/abilities/magic.js';
+import {
+  knownSpellAndSummonIds,
+  manifestationUnitId,
+  priestLevelOf,
+  setUpManifestation,
+} from '../../engine/abilities/magic.js';
 import type { AttackSituation } from '../core/modifiers.js';
 import {
   circlePolygon,
@@ -585,6 +591,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     askEmerge(ctx, player);
     askPreparedArrival(ctx, player);
     askSallyForth(ctx, player);
+    askRealmsphere(ctx, player);
   },
   startOfGame(ctx, player) {
     // The last question pushed is asked first: the Last Blade, then Protective Focus.
@@ -683,6 +690,14 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === REALMSPHERE_KEY) {
+      answerRealmsphere(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === REALMSPHERE_ASK_KEY) {
+      answerRealmsphereAsk(ctx, frame, ids);
+      return;
+    }
     if (frame.key === HAUL_KEY) {
       answerHaul(ctx, frame, ids);
       return;
@@ -5692,6 +5707,8 @@ const aliveCount = (u: UnitState): number => u.models.filter((m) => m.alive).len
 
 const SEARING_ID = `${LANTERN_ID}:searing`;
 const PRISMATIC_ID = `${LANTERN_ID}:prismatic`;
+const LUMINOUS_ID = `${LANTERN_ID}:luminous`;
+registerAbility({ id: LUMINOUS_ID, name: 'Luminous Authority', kind: 'passive' });
 const SEARING_RANGE = 6;
 
 registerAbility({
@@ -5738,6 +5755,7 @@ CS8_ACTIVATED.push({
   choices: [
     { choice: 'searing', label: 'Searing Brilliance' },
     { choice: 'lambent', label: 'Lambent Aura' },
+    { choice: 'luminous', label: 'Luminous Authority' },
     { choice: 'prismatic', label: 'Prismatic Diffusion' },
   ],
   targets: (scenario, _state, unit) => selfIf(nearCorner(scenario, unit), unit),
@@ -5749,6 +5767,8 @@ CS8_ACTIVATED.push({
         t: 'note',
         text: `${unit.name} can cast one more spell this turn (Lambent Aura).`,
       });
+    } else if (choice === 'luminous') {
+      lay(ctx, LUMINOUS_ID, 'Luminous Authority', unit, unit, 'startOfNextTurn');
     } else if (choice === 'prismatic') {
       lay(ctx, PRISMATIC_ID, 'Prismatic Diffusion', unit, unit, 'startOfNextTurn');
     } else {
@@ -6737,4 +6757,146 @@ function answerHaul(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
     minEnemyGap: HAUL_ENEMY_GAP,
     relocate: { kind: 'haul', target: unit.id, point: { x: m.x, y: m.y } },
   });
+}
+
+// ─── CS11v: Realmsphere Mastery ───────────────────────────────────────────────────────
+
+export const REALMSPHERE_ID = 'c1b4-a293-388c-ac8e';
+const REALMSPHERE_KEY = 'cosRealmsphere';
+const REALMSPHERE_ASK_KEY = 'cosRealmsphereAsk';
+const REALMSPHERE_RANGE = 12;
+const REALMSPHERE_GAP = 3;
+registerAbility({
+  id: REALMSPHERE_ID,
+  name: 'Realmsphere Mastery',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Visible enemy manifestations within 12" that were not set up this turn. */
+function realmsphereTargets(scenario: Scenario, state: GameState, zonn: UnitState): UnitState[] {
+  return Object.values(state.units).filter(
+    (m) =>
+      m.owner !== zonn.owner &&
+      m.isManifestation === true &&
+      m.status === 'battlefield' &&
+      !m.setUpThisTurn &&
+      unitsWithin(scenario, zonn, m, REALMSPHERE_RANGE) &&
+      isUnitVisible(scenario, state, zonn, m),
+  );
+}
+
+/** The Endless Spells `zonn` can summon: the army's manifestation lore. */
+function realmsphereSpells(scenario: Scenario, zonn: UnitState): { id: string; name: string }[] {
+  return (scenario.armies[zonn.owner]?.manifestationLore?.summons ?? []).flatMap((x) => {
+    const profile = scenario.profiles[x.warscrollId];
+    return profile && profile.keywords.includes('ENDLESS SPELL')
+      ? [{ id: x.warscrollId, name: profile.name }]
+      : [];
+  });
+}
+
+/**
+ * Realmsphere Mastery: an arcane manipulation roll of 2D6 (+2 with Luminous Authority) against
+ * the target's banishment value; on a success, pick the Endless Spell to set up (I264).
+ */
+function realmsphere(ctx: Ctx, zonn: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, zonn.owner, `${zonn.id}:${REALMSPHERE_ID}`);
+  const dice = [rollD6(ctx), rollD6(ctx)];
+  const bonus = effectsOnUnit(ctx.s, zonn.id).some((e) => e.id === LUMINOUS_ID) ? 2 : 0;
+  const need = profileOf(ctx.scenario, target).banishment ?? 7;
+  ctx.events.push({
+    t: 'roll',
+    player: zonn.owner,
+    label: `Realmsphere Mastery (${target.name}, ${need}+${bonus ? ', +2' : ''})`,
+    dice,
+  });
+  if (dice[0]! + dice[1]! + bonus < need) return;
+  const spells = realmsphereSpells(ctx.scenario, zonn);
+  if (spells.length === 0) {
+    destroyUnit(ctx, target, 'Realmsphere Mastery');
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player: zonn.owner,
+    key: REALMSPHERE_KEY,
+    title: 'Realmsphere Mastery',
+    prompt: `Which Endless Spell does ${zonn.name} set up next to ${target.name}?`,
+    options: spells.map((x) => ({ id: x.id, label: x.name })),
+    min: 1,
+    max: 1,
+    defaults: [spells[0]!.id],
+    data: { zonn: zonn.id, target: target.id },
+  });
+}
+
+function answerRealmsphere(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const zonn = ctx.s.units[String(frame.data?.zonn ?? '')];
+  const target = ctx.s.units[String(frame.data?.target ?? '')];
+  const warscrollId = ids[0];
+  if (!zonn || !target || !warscrollId || target.status !== 'battlefield') return;
+  const m = target.models.find((x) => x.alive !== false) ?? target.models[0]!;
+  const point = { x: m.x, y: m.y };
+  const reach =
+    1 + Math.max(...unitFootprints(ctx.scenario, target).map((fp) => footprintOuterRadius(fp)));
+  // A friendly Endless Spell of the same type is banished first; then the target.
+  const old = ctx.s.units[manifestationUnitId(zonn.owner, warscrollId)];
+  if (old && old.status === 'battlefield') destroyUnit(ctx, old, 'Realmsphere Mastery');
+  destroyUnit(ctx, target, 'Realmsphere Mastery');
+  if (!setUpManifestation(ctx, zonn, warscrollId, 99, 0)) return;
+  // Set it up near where the target was, in place of near Zonn.
+  const summon = ctx.s.stack.pop();
+  if (summon?.t !== 'place') return;
+  ctx.s.stack.push({
+    t: 'place',
+    unit: summon.unit,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: REALMSPHERE_GAP,
+    relocate: { kind: 'sphere', point, reach },
+  });
+}
+
+/** Any hero phase: your own through the unit's options, the enemy's asked at its start. */
+CS8_ACTIVATED.push({
+  ids: [REALMSPHERE_ID],
+  name: 'Realmsphere Mastery',
+  label: 'Realmsphere Mastery',
+  phase: 'hero',
+  targets: (scenario, state, unit) => realmsphereTargets(scenario, state, unit),
+  use: (ctx, unit, [target]) => {
+    if (target) realmsphere(ctx, unit, target);
+  },
+});
+
+function askRealmsphere(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.phase !== 'hero' || s.active === player) return;
+  for (const zonn of unitsOf(s, player)) {
+    if (zonn.status !== 'battlefield' || !carries(scenario, zonn, REALMSPHERE_ID)) continue;
+    if (armyUsed(s, player, `${zonn.id}:${REALMSPHERE_ID}`)) continue;
+    const targets = realmsphereTargets(scenario, s, zonn);
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: REALMSPHERE_ASK_KEY,
+      title: 'Realmsphere Mastery',
+      prompt: `Use ${zonn.name}'s Realmsphere Mastery on an enemy manifestation?`,
+      options: targets.map((t) => ({ id: t.id, label: t.name })),
+      min: 0,
+      max: 1,
+      defaults: [],
+      data: { zonn: zonn.id },
+    });
+    return;
+  }
+}
+
+function answerRealmsphereAsk(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const zonn = ctx.s.units[String(frame.data?.zonn ?? '')];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (zonn && target) realmsphere(ctx, zonn, target);
 }
