@@ -561,6 +561,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   },
   startOfGame(ctx, player) {
     // The last question pushed is asked first: the Last Blade, then Protective Focus.
+    askGrudge(ctx, player);
     askProtectiveFocus(ctx, player);
     askLastBlade(ctx, player);
   },
@@ -634,6 +635,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === GRUDGE_KEY) {
+      answerGrudge(ctx, frame.player, String(frame.data?.unit ?? ''), ids);
+      return;
+    }
     if (frame.key === LEAD) {
       if (ids[0]) askPartners(ctx, frame.player, ids[0]);
       return;
@@ -4328,4 +4333,269 @@ reg(STEEL_OF_HELM_ID, {
       ? helms.id
       : undefined;
   },
+});
+
+// ─── CS9b: Duardin and Devoted warscroll abilities ─────────────────────────────────────
+
+export const OATHSWORN_ID = '113d-37a8-29ee-d117';
+export const GROMRIL_SHIELDWALL_ID = 'b3cc-aaa3-2bbc-adb';
+export const CINDERBLAST_BOMB_ID = '2459-ce75-84d5-99b6';
+export const STERNER_STUFF_ID = 'd7bb-dcf-51b7-4ca3';
+export const CONSECRATE_THE_LAND_ID = '8557-65b2-78d9-cb1b';
+export const FORGEFIRE_ID = 'f804-1d1d-1d46-ace3';
+export const SIGMARS_BLESSING_ID = '716c-d583-050d-5534';
+export const ANCESTRAL_GRUDGEBEARER_ID = 'e357-61bc-2b75-d574';
+const GRUDGE_KEY = 'cosGrudge';
+const DUARDIN = 'DUARDIN';
+
+const isCosDuardin = (scenario: Scenario, u: UnitState): boolean =>
+  hasKeyword(scenario, u, COS) && hasKeyword(scenario, u, DUARDIN);
+
+/** Oathsworn (Hammerers): Ward (5+) for it and any Warden King wholly within its 3" (I241). */
+registerAbility({
+  id: OATHSWORN_ID,
+  name: 'Oathsworn',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) => {
+    if (source.status !== 'battlefield' || unit.owner !== source.owner) return {};
+    const king = (k: UnitState) =>
+      k.status === 'battlefield' &&
+      typeOf(scenario, k) === 'Warden King' &&
+      unitWhollyWithin(scenario, source, k, 3);
+    if (unit.id === source.id) return unitsOf(state, unit.owner).some(king) ? { ward: 5 } : {};
+    return king(unit) ? { ward: 5 } : {};
+  },
+});
+
+/** Gromril Shieldwall (Ironbreakers): no critical hits against it when it has not moved. */
+registerAbility({
+  id: GROMRIL_SHIELDWALL_ID,
+  name: 'Gromril Shieldwall',
+  kind: 'passive',
+  bsdata: true,
+  noCritsAgainst: (self) => !self.moved && !self.setUpThisTurn,
+});
+
+/**
+ * Consecrate the Land: Ward (5+) for friendly non-War Machine Sigmarite units (6+ for War
+ * Machines) under orders and wholly within 6" of the consecrated objective, for the rest of the
+ * battle (I241).
+ */
+function whollyNearPoint(scenario: Scenario, u: UnitState, x: number, y: number, r: number) {
+  const alive = u.models.map((m, i) => ({ m, i })).filter(({ m }) => m.alive);
+  return (
+    alive.length > 0 &&
+    alive.every(
+      ({ m, i }) =>
+        Math.hypot(m.x - x, m.y - y) + footprintOuterRadius(modelFootprint(scenario, u, i)) <=
+        r + 1e-6,
+    )
+  );
+}
+
+function consecrateTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  return state.objectives.filter(
+    (o) =>
+      o.controller === unit.owner &&
+      !(state.effects ?? []).some(
+        (e) =>
+          e.id === CONSECRATE_THE_LAND_ID && e.owner === unit.owner && e.data?.objective === o.id,
+      ) &&
+      unit.models.some(
+        (m, i) => m.alive && contestedObjective(scenario, unit, i, state)?.id === o.id,
+      ),
+  );
+}
+
+/** The objective's place on the battlefield. */
+const objectiveSpot = (scenario: Scenario, id: string) =>
+  scenario.battlefield.objectives.find((o) => o.id === id);
+
+const ENEMY_GRUDGE = (scenario: Scenario, state: GameState, player: PlayerId) =>
+  unitsOf(state, opponent(player)).filter(
+    (e) =>
+      !e.isManifestation && !profileOf(scenario, e).isFactionTerrain && e.status !== 'destroyed',
+  );
+
+/** Ancestral Grudgebearer: asked at the start of the battle when your army has a Warden King. */
+function askGrudge(ctx: Ctx, player: PlayerId): void {
+  const king = unitsOf(ctx.s, player).find((u) =>
+    carries(ctx.scenario, u, ANCESTRAL_GRUDGEBEARER_ID),
+  );
+  if (!king || (ctx.s.players[player].usedOncePerBattle ?? []).includes(ANCESTRAL_GRUDGEBEARER_ID))
+    return;
+  const foes = ENEMY_GRUDGE(ctx.scenario, ctx.s, player);
+  if (foes.length === 0) return;
+  const top = [...foes].sort(
+    (a, b) => profileOf(ctx.scenario, b).points - profileOf(ctx.scenario, a).points,
+  )[0]!;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: GRUDGE_KEY,
+    title: 'Ancestral Grudgebearer',
+    prompt:
+      'Pick an enemy unit to bear a grudge against: +1 to wound for combat attacks by your Duardin units that target it, for the rest of the battle.',
+    options: foes.map((f) => ({ id: f.id, label: f.name })),
+    min: 1,
+    max: 1,
+    defaults: [top.id],
+    data: { unit: king.id },
+  });
+}
+
+function answerGrudge(ctx: Ctx, player: PlayerId, kingId: string, ids: readonly string[]): void {
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  const king = ctx.s.units[kingId];
+  if (!target || !king) return;
+  const p = ctx.s.players[player];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), ANCESTRAL_GRUDGEBEARER_ID];
+  addEffect(ctx.s, {
+    id: ANCESTRAL_GRUDGEBEARER_ID,
+    name: 'Ancestral Grudgebearer',
+    sourceUnit: king.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'battle',
+  });
+}
+
+CS8_ACTIVATED.push(
+  {
+    ids: [CINDERBLAST_BOMB_ID],
+    name: 'Cinderblast Bomb',
+    label: 'Cinderblast Bomb',
+    phase: 'shooting',
+    targets: (scenario, state, unit) =>
+      inCombat(scenario, state, unit) ? [] : visibleEnemiesWithin(scenario, state, unit, 6),
+    use: (ctx, unit, [t]) => {
+      if (!t) return;
+      const die = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: `Cinderblast Bomb (${t.name}, 3+)`,
+        dice: [die],
+      });
+      if (die >= 3) inflictMortalDamage(ctx, t, die, 'Cinderblast Bomb', { immediate: true });
+    },
+  },
+  {
+    ids: [CONSECRATE_THE_LAND_ID],
+    name: 'Consecrate the Land',
+    label: 'Consecrate the Land',
+    phase: 'movement',
+    targets: (scenario, state, unit) =>
+      selfIf(consecrateTargets(scenario, state, unit).length > 0, unit),
+    use: (ctx, unit) => {
+      const o = consecrateTargets(ctx.scenario, ctx.s, unit)[0];
+      if (!o) return;
+      const contested = contesting(ctx.scenario, ctx.s, unit.owner, o.id).length > 0;
+      if (contested && !passes(ctx, unit, 'Consecrate the Land (3+)')) return;
+      addEffect(ctx.s, {
+        id: CONSECRATE_THE_LAND_ID,
+        name: 'Consecrated objective',
+        sourceUnit: unit.id,
+        targetUnit: unit.id,
+        owner: unit.owner,
+        expires: 'battle',
+        data: { objective: o.id },
+      });
+    },
+  },
+);
+
+COMBAT_ACTIVATED.push({
+  id: STERNER_STUFF_ID,
+  name: "'I Thought Duardin Were Made of Sterner Stuff!'",
+  targets: (scenario, state, unit) =>
+    unitsOf(state, unit.owner).filter(
+      (t) =>
+        isCosDuardin(scenario, t) &&
+        typeOf(scenario, t) !== 'Longbeards' &&
+        within(scenario, unit, t),
+    ),
+  use: (ctx, unit, target) => {
+    if (target && passes(ctx, unit, `Sterner Stuff (${target.name}, 3+)`))
+      lay(ctx, STERNER_STUFF_ID, 'Sterner Stuff', unit, target, 'turn');
+  },
+});
+
+for (const [id, name] of [
+  [CINDERBLAST_BOMB_ID, 'Cinderblast Bomb'],
+  [CONSECRATE_THE_LAND_ID, 'Consecrate the Land'],
+  [STERNER_STUFF_ID, "'I Thought Duardin Were Made of Sterner Stuff!'"],
+  [ANCESTRAL_GRUDGEBEARER_ID, 'Ancestral Grudgebearer'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+reg(STERNER_STUFF_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: 1, source: 'Sterner Stuff' }]
+      : [],
+});
+reg(ANCESTRAL_GRUDGEBEARER_ID, {
+  effectModifiers: (eff, sit, scenario) =>
+    sit.mode === 'fight' &&
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    isCosDuardin(scenario, sit.attacker)
+      ? [{ stat: 'wound', value: 1, source: 'Ancestral Grudgebearer' }]
+      : [],
+});
+reg(CONSECRATE_THE_LAND_ID, {
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    if (unit.owner !== eff.owner || unit.status !== 'battlefield') return {};
+    if (!hasKeyword(scenario, unit, 'SIGMARITE') || !underOrders(state, unit)) return {};
+    const spot = objectiveSpot(scenario, String(eff.data?.objective ?? ''));
+    if (!spot || !whollyNearPoint(scenario, unit, spot.x, spot.y, 6)) return {};
+    return { ward: hasKeyword(scenario, unit, 'WAR MACHINE') ? 6 : 5 };
+  },
+});
+
+/** Forgefire, chanting value 5: +1 Rend for a friendly Duardin unit's melee weapons; two on 10+. */
+registerAbility({
+  id: FORGEFIRE_ID,
+  name: 'Forgefire',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 5,
+  highChantThreshold: 10,
+  target: { ...FRIENDLY_COS, keywords: [COS, DUARDIN] },
+  resolve: ({ ctx, unit, target, secondTarget, roll }) => {
+    for (const t of [target, (roll ?? 0) >= 10 ? secondTarget : undefined]) {
+      if (t) lay(ctx, FORGEFIRE_ID, 'Forgefire', unit, t, 'startOfNextTurn');
+    }
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, rend: weapon.rend + 1 }
+      : weapon,
+});
+
+/**
+ * Sigmar's Blessing, chanting value 5: Charge (+1 Damage) for a friendly Sigmarite unit's melee
+ * weapons, and on 10+ Ward (5+) while it charged this turn, until the start of your next turn.
+ */
+registerAbility({
+  id: SIGMARS_BLESSING_ID,
+  name: "Sigmar's Blessing",
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 5,
+  target: { ...FRIENDLY_COS, keywords: ['SIGMARITE'] },
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (target)
+      lay(ctx, SIGMARS_BLESSING_ID, "Sigmar's Blessing", unit, target, 'startOfNextTurn', {
+        high: (roll ?? 0) >= 10,
+      });
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, abilities: [...weapon.abilities, { t: 'chargeDamage', value: 1 }] }
+      : weapon,
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit && eff.data?.high === true && unit.charged ? { ward: 5 } : {},
 });

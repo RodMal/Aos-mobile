@@ -256,6 +256,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number | undefined;
+  /**
+   * Attacks that target a unit whose warscroll has this ability cannot score critical hits while
+   * this returns true (Gromril Shieldwall).
+   */
+  noCritsAgainst?: (
+    self: UnitState,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
   /** The weapon as `unit` (whose warscroll has this ability) uses it. */
   weaponFor?: (unit: UnitState, weapon: Weapon, scenario: Scenario, state: GameState) => Weapon;
   /**
