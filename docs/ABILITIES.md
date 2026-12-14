@@ -258,16 +258,16 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 
 ### Battle traits, formation and enhancements
 
-| Ability                | BSData id           | Status      | Gap                                                                                                                                                   | Task |
-| ---------------------- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| Form Up                | ba11-eaf6-71e9-213  | Implemented | `citiesOfSigmarCs4.test.ts`: Start of the battle round, offered again while a legal trio remains; **under orders** is an effect shown as a chip; I221 | CS4  |
-| Take Aim               | 11c5-c994-64df-350a | Implemented | `citiesOfSigmarCs4.test.ts`: one option per ranged weapon; I221                                                                                       | CS4  |
-| Sound the Attack       | 7b07-d086-b6a7-c4a0 | Implemented | Reaction to a charge by a unit under orders: lowest charge die matches the highest                                                                    | CS4c |
-| Into Them, You Dogs!   | c8e5-fb20-1bc4-bb45 | Missing     | Combat phase, once per turn: a field officer's first fight may target a unit that has not fought                                                      | CS4  |
-| Hurl Them Back!        | 61f3-1539-8aa3-9e05 | Implemented | `citiesOfSigmarCs4.test.ts`: offered at the start of the combat phase; I222                                                                           | CS4  |
-| Masters of the Arcane  | df89-8c5c-57fa-fd29 | Implemented | `citiesOfSigmarCs4.test.ts`: +1 to banishment for Wizards under orders; arcane manipulation comes with the warscrolls that use it (CS5)               | CS4  |
-| Cosmopolitan Leader    | f5f0-74f8-04db-e9f0 | Implemented | `citiesOfSigmarCs4.test.ts`: 1 rage die per target, fury catch-up as for Armour Cruncher; I224                                                        | CS4  |
-| Bones of Saint Ignifus | ff-fea1-9cae-7fdf   | Implemented | `citiesOfSigmarCs4b.test.ts`: a roll reaction, once per phase; the bearer counts as within 12" of itself (I225)                                       | CS4  |
+| Ability                | BSData id           | Status      | Gap                                                                                                                                                   | Task  |
+| ---------------------- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Form Up                | ba11-eaf6-71e9-213  | Implemented | `citiesOfSigmarCs4.test.ts`: Start of the battle round, offered again while a legal trio remains; **under orders** is an effect shown as a chip; I221 | CS4   |
+| Take Aim               | 11c5-c994-64df-350a | Implemented | `citiesOfSigmarCs4.test.ts`: one option per ranged weapon; I221                                                                                       | CS4   |
+| Sound the Attack       | 7b07-d086-b6a7-c4a0 | Implemented | Reaction to a charge by a unit under orders: lowest charge die matches the highest                                                                    | CS4c  |
+| Into Them, You Dogs!   | c8e5-fb20-1bc4-bb45 | Implemented | Combat phase, once per turn: a field officer's first fight lets the inspirited target fight next, then the emboldened one (I252)                      | CS11j |
+| Hurl Them Back!        | 61f3-1539-8aa3-9e05 | Implemented | `citiesOfSigmarCs4.test.ts`: offered at the start of the combat phase; I222                                                                           | CS4   |
+| Masters of the Arcane  | df89-8c5c-57fa-fd29 | Implemented | `citiesOfSigmarCs4.test.ts`: +1 to banishment for Wizards under orders; arcane manipulation comes with the warscrolls that use it (CS5)               | CS4   |
+| Cosmopolitan Leader    | f5f0-74f8-04db-e9f0 | Implemented | `citiesOfSigmarCs4.test.ts`: 1 rage die per target, fury catch-up as for Armour Cruncher; I224                                                        | CS4   |
+| Bones of Saint Ignifus | ff-fea1-9cae-7fdf   | Implemented | `citiesOfSigmarCs4b.test.ts`: a roll reaction, once per phase; the bearer counts as within 12" of itself (I225)                                       | CS4   |
 
 ### Warscrolls
 

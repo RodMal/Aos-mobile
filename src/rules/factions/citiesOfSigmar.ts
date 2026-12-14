@@ -589,6 +589,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     greatWheelTurns(ctx, player);
     unquenchableFaith(ctx, player);
     followOnFights(ctx, player);
+    intoThemFights(ctx, player);
     sanctifiedGround(ctx, player);
   },
   turnEndChoices(ctx, player) {
@@ -615,6 +616,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   startOfCombatOptions(scenario, state, player) {
     return unitsOf(state, player).flatMap((u) => [
       ...hurlOption(scenario, state, u),
+      ...intoThemOption(scenario, state, u),
       ...seenWorseOption(scenario, state, u),
       ...grappleOption(scenario, state, u),
       ...cs8aCombatOptions(scenario, state, u),
@@ -648,6 +650,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === HURL_THEM_BACK_ID) {
       useHurl(ctx, action.unit);
+      return true;
+    }
+    if (action.abilityId === INTO_THEM_ID) {
+      useIntoThem(ctx, action.unit);
       return true;
     }
     if (action.abilityId === COSMOPOLITAN_LEADER_ID) {
@@ -5845,6 +5851,149 @@ function followOnFights(ctx: Ctx, player: PlayerId): void {
       lay(ctx, FIGHT_NEXT_ID, f.name, leader, t, 'turn');
       f.then?.(ctx, leader, t);
       ctx.events.push({ t: 'note', text: `${f.name}: ${t.name} fights next.` });
+    }
+  }
+}
+
+// ─── CS11j: Into Them, You Dogs! ──────────────────────────────────────────────────────
+
+export const INTO_THEM_ID = 'c8e5-fb20-1bc4-bb45';
+/** On the field officer: its first fight this turn lets the inspirited target fight next. */
+const INTO_OFFICER_ID = `${INTO_THEM_ID}:officer`;
+/** On the inspirited target: once it has fought, the emboldened target fights next. */
+const INTO_INSPIRITED_ID = `${INTO_THEM_ID}:inspirited`;
+registerAbility({
+  id: INTO_THEM_ID,
+  name: 'Into Them, You Dogs!',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: INTO_OFFICER_ID, name: 'Field officer', kind: 'passive' });
+registerAbility({ id: INTO_INSPIRITED_ID, name: 'Inspirited', kind: 'passive' });
+
+/**
+ * Into Them, You Dogs!'s 2 targets, picked for you: visible non-Hero units under orders wholly
+ * within 12" of the field officer that have not fought, those in combat first, then the most
+ * models (I252).
+ */
+export function intoThemTargets(
+  scenario: Scenario,
+  state: GameState,
+  officer: UnitState,
+): UnitState[] {
+  return unitsOf(state, officer.owner)
+    .filter(
+      (u) =>
+        !u.isManifestation &&
+        !u.fought &&
+        !hasKeyword(scenario, u, 'HERO') &&
+        underOrders(state, u) &&
+        near(scenario, state, officer, u),
+    )
+    .sort(
+      (a, b) =>
+        Number(enemiesInCombat(scenario, state, b).length > 0) -
+          Number(enemiesInCombat(scenario, state, a).length > 0) ||
+        aliveCount(b) - aliveCount(a) ||
+        (a.id < b.id ? -1 : 1),
+    )
+    .slice(0, 2);
+}
+
+function intoThemOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield' || unit.fought) return [];
+  if (!hasTrait(scenario, unit.owner, INTO_THEM_ID) || armyUsed(state, unit.owner, INTO_THEM_ID)) {
+    return [];
+  }
+  if (!hasKeyword(scenario, unit, 'HERO') || !underOrders(state, unit)) return [];
+  const targets = intoThemTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: INTO_THEM_ID,
+      name: 'Into Them, You Dogs!',
+      unit: unit.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    },
+  ];
+}
+
+function useIntoThem(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? intoThemOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Into Them, You Dogs! cannot be used now.');
+  markArmyUsed(ctx.s, unit.owner, INTO_THEM_ID);
+  lay(ctx, INTO_OFFICER_ID, 'Field officer', unit, unit, 'turn', {
+    targets: (option.targets ?? []).join(','),
+  });
+  const names = (option.targets ?? []).map((id) => ctx.s.units[id]?.name).join(' and ');
+  ctx.events.push({
+    t: 'note',
+    text: `Into Them, You Dogs!: ${unit.name} is the field officer; ${names} can follow its first fight.`,
+  });
+}
+
+/** The unit `id` may fight next: alive, on the battlefield, has not fought and is in combat. */
+function readyToFight(ctx: Ctx, id: string | undefined): UnitState | undefined {
+  const u = id ? ctx.s.units[id] : undefined;
+  return u &&
+    u.status === 'battlefield' &&
+    !u.fought &&
+    aliveCount(u) > 0 &&
+    enemiesInCombat(ctx.scenario, ctx.s, u).length > 0
+    ? u
+    : undefined;
+}
+
+/**
+ * Into Them, You Dogs!: the first time the field officer fights, the target that can fight (the
+ * most models first) is inspirited and fights next; once it has fought, the emboldened target
+ * fights next (I252).
+ */
+function intoThemFights(ctx: Ctx, player: PlayerId): void {
+  for (const ev of [...ctx.events]) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight') continue;
+    const fought = ctx.s.units[ev.attacker];
+    if (!fought || fought.owner !== player) continue;
+    const officer = effectsOnUnit(ctx.s, fought.id).find(
+      (e) => e.id === INTO_OFFICER_ID && e.data?.used !== true,
+    );
+    if (officer) {
+      officer.data = { ...officer.data, used: true };
+      const ids = String(officer.data?.targets ?? '')
+        .split(',')
+        .filter(Boolean);
+      const inspirited = ids
+        .map((id) => readyToFight(ctx, id))
+        .filter((u): u is UnitState => !!u)
+        .sort((a, b) => aliveCount(b) - aliveCount(a))[0];
+      if (inspirited) {
+        const emboldened = ids.find((id) => id !== inspirited.id);
+        lay(ctx, FIGHT_NEXT_ID, 'Into Them, You Dogs!', fought, inspirited, 'turn');
+        lay(ctx, INTO_INSPIRITED_ID, 'Inspirited', fought, inspirited, 'turn', {
+          next: emboldened ?? '',
+        });
+        ctx.events.push({
+          t: 'note',
+          text: `Into Them, You Dogs!: ${inspirited.name} is inspirited and fights next.`,
+        });
+      }
+    }
+    const inspired = effectsOnUnit(ctx.s, fought.id).find(
+      (e) => e.id === INTO_INSPIRITED_ID && e.data?.used !== true,
+    );
+    if (inspired) {
+      inspired.data = { ...inspired.data, used: true };
+      const next = readyToFight(ctx, inspired.data?.next as string | undefined);
+      if (next) {
+        lay(ctx, FIGHT_NEXT_ID, 'Into Them, You Dogs!', fought, next, 'turn');
+        ctx.events.push({
+          t: 'note',
+          text: `Into Them, You Dogs!: ${next.name} is emboldened and fights next.`,
+        });
+      }
     }
   }
 }

@@ -36,6 +36,7 @@ import {
   RUN_DOWN_THE_FOE_ID,
   SCYTHED_RUNNERS_ID,
   UNDER_ORDERS_ID,
+  INTO_THEM_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
   COMBAT_TACTICIAN_ID,
@@ -793,5 +794,42 @@ describe('Cities of Sigmar fighting straight after another unit (CS11i)', () => 
     s.units[helms.id]!.fought = true;
     EXT.afterAction!(ctxOf(s, [fightEvent(helms, enemy)]), 0);
     expect(s.units[helms.id]!.fought).toBe(true);
+  });
+
+  it('Into Them, You Dogs!: the inspirited target fights after the field officer, then the emboldened one', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor, order, use } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const fm = named(s, 'Black Ark Fleetmaster');
+    const iron = named(s, 'Ironbreakers');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [fm.id, iron.id, helms.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, fm.id, 20 - gapFor(fm, enemy), 20);
+    placeUnit(scenario, s, iron.id, 20 + gapFor(iron, enemy), 20);
+    placeUnit(scenario, s, helms.id, 20, 20 + gapFor(helms, enemy));
+    s.phase = 'combat';
+    expect(
+      EXT.startOfCombatOptions!(scenario, s, 0).some((o) => o.abilityId === INTO_THEM_ID),
+    ).toBe(false);
+    for (const u of [fm, iron, helms]) order(s, u);
+    const offer = EXT.startOfCombatOptions!(scenario, s, 0).find(
+      (o) => o.abilityId === INTO_THEM_ID,
+    );
+    expect(offer?.unit).toBe(fm.id);
+    expect([...(offer?.targets ?? [])].sort()).toEqual([iron.id, helms.id].sort());
+    const t = use(s, fm, INTO_THEM_ID).s;
+    expect(
+      EXT.startOfCombatOptions!(scenario, t, 0).some((o) => o.abilityId === INTO_THEM_ID),
+    ).toBe(false);
+    const [first, second] = [t.units[iron.id]!, t.units[helms.id]!].sort(
+      (a, b) => b.models.filter((m) => m.alive).length - a.models.filter((m) => m.alive).length,
+    );
+    t.units[fm.id]!.fought = true;
+    EXT.afterAction!(ctxOf(t, [fightEvent(fm, enemy)]), 0);
+    expect(eligibleFighters(scenario, t, 0).map((u) => u.id)).toEqual([first!.id]);
+    t.units[first!.id]!.fought = true;
+    EXT.afterAction!(ctxOf(t, [fightEvent(first!, enemy)]), 0);
+    expect(eligibleFighters(scenario, t, 0).map((u) => u.id)).toEqual([second!.id]);
   });
 });
