@@ -197,6 +197,7 @@ export function weaponTargets(
       // Faction terrain is a unit only in the combat phase (owner's ruling).
       if (profileOf(scenario, e).isFactionTerrain) return false;
       if (!isUnitVisible(scenario, state, unit, e)) return false;
+      if (unitGrants(scenario, state, e).notTargetableByEnemyShootingOrSpells) return false;
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
     });
@@ -364,6 +365,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       coveringFire: frame.coveringFire,
     });
     let answered = 0;
+    const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
       roll = rollAttackSequence(ctx.rng, {
@@ -374,6 +376,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls: glamourRerolls(scenario, s, attacker, target),
         ...(rerollsFailedHits(s, attacker, target) ? { rerollFailed: { hit: true } } : {}),
+        ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
           throw new RerollNeeded(kind, die);

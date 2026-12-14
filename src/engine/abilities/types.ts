@@ -80,6 +80,15 @@ export interface UnitGrants {
   setUpExclusion?: { range: number; units: boolean };
   /** Ward against mortal damage from Spell and Prayer abilities and manifestations' abilities. */
   magicWard?: number;
+  /** Enemy units cannot pick the unit as the target of shooting attacks or spells (The Croneseer). */
+  notTargetableByEnemyShootingOrSpells?: boolean;
+  /**
+   * The ability (by name) that lets the unit re-roll unmodified chanting rolls of 1, every time
+   * (The Croneseer, 3+ prophecy tokens).
+   */
+  chantRerollOnes?: string;
+  /** An unmodified hit roll up to this value for an attack that targets the unit fails (The Croneseer). */
+  unmodifiedHitsFailUpTo?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -268,6 +277,13 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number | undefined;
+  /** An attack in this situation cannot score critical hits (Prophecy of Futile Endeavours). */
+  effectNoCrits?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
   /**
    * A unit with an ActiveEffect of this id cannot be healed or have slain models returned to it
    * (Crown of Serpents).

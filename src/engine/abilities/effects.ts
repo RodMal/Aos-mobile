@@ -142,6 +142,10 @@ export function clearExpiredEffects(
 export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituation): number {
   let best = 6;
   for (const eff of state.effects ?? []) {
+    // Prophecy of Futile Endeavours: no unmodified roll is a critical hit.
+    if (REGISTRY.get(eff.id)?.effectNoCrits?.(eff, sit, scenario, state)) return 7;
+  }
+  for (const eff of state.effects ?? []) {
     const v = REGISTRY.get(eff.id)?.effectCritOn?.(eff, sit, scenario, state);
     if (v !== undefined && v < best) best = v;
   }
@@ -609,6 +613,14 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     };
   }
   if (add.magicWard) into.magicWard = Math.min(into.magicWard ?? 7, add.magicWard);
+  if (add.notTargetableByEnemyShootingOrSpells) into.notTargetableByEnemyShootingOrSpells = true;
+  if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
+  if (add.unmodifiedHitsFailUpTo) {
+    into.unmodifiedHitsFailUpTo = Math.max(
+      into.unmodifiedHitsFailUpTo ?? 0,
+      add.unmodifiedHitsFailUpTo,
+    );
+  }
 }
 
 /**

@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **33 implemented, 0 partly, 15 missing** (48 rows). Tests for DK10 to DK13b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts` and `daughtersOfKhaineDk13b.test.ts`; readings I171 to I194.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **35 implemented, 0 partly, 13 missing** (48 rows). Tests for DK10 to DK14 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts` and `daughtersOfKhaineDk14.test.ts`; readings I171 to I196.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -226,8 +226,8 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15  |
 | Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Missing     | DK15  |
 | Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Missing     | DK15  |
-| The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Missing     | DK14  |
-| Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Missing     | DK14  |
+| The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Implemented | DK14  |
+| Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14  |
 | Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Missing     | DK15  |
 | Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Missing     | DK15  |
 | Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Missing     | DK14  |

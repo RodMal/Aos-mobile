@@ -104,6 +104,7 @@ export function place(ctx: Ctx, placement: Placement): void {
     delete unit.commandUsed;
     delete unit.allOutAttack;
     delete unit.castsUsed;
+    delete unit.powerLevelPenalty;
     delete unit.miscast;
     delete unit.ritualPoints;
     delete unit.abilitiesUsed;
