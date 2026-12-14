@@ -208,7 +208,8 @@ export function weaponTargets(
       // Faction terrain is a unit only in the combat phase (owner's ruling).
       if (profileOf(scenario, e).isFactionTerrain) return false;
       if (!isUnitVisible(scenario, state, unit, e)) return false;
-      if (unitGrants(scenario, state, e).notTargetableByEnemyShootingOrSpells) return false;
+      const eg = unitGrants(scenario, state, e);
+      if (eg.notTargetableByEnemyShootingOrSpells || eg.notTargetableByEnemyAttacks) return false;
       if (blindingLightBlocks(scenario, state, unit, e)) return false;
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
@@ -219,7 +220,9 @@ export function weaponTargets(
       .map((w) => usedWeapon(scenario, state, unit, w));
     if (weapons.length === 0) return [];
     // Units within 3" of enemy faction terrain may attack it.
-    candidates = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true);
+    candidates = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true).filter(
+      (e) => !unitGrants(scenario, state, e).notTargetableByEnemyAttacks,
+    );
     // Murderous Duellist: while in combat with the duellist, every attack must target it.
     const forced = forcedFightTarget(scenario, state, unit);
     if (forced && candidates.some((c) => c.id === forced)) {
