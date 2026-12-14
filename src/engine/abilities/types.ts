@@ -317,6 +317,8 @@ export interface AbilityDefinition {
    * (Crown of Serpents).
    */
   effectPreventsHealing?: boolean;
+  /** Added to the control score of the unit the effect is on (Freeguild Adjutants). */
+  effectControlScoreBonus?: (eff: ActiveEffect, unit: UnitState) => number;
   /**
    * The effect's target unit is not visible to `attacker` (an enemy unit) now (The Iron Heart of
    * Khaine: only visible within combat range).

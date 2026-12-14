@@ -32,10 +32,12 @@ import {
   effectsOnUnit,
   hasEffectiveKeyword,
   abilitiesOf,
+  healingPrevented,
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal, rollD6 } from '../../engine/ctx.js';
+import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
+import { healUnit, modelRoom, returnPosition } from '../../engine/damage.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -44,6 +46,7 @@ import {
 import {
   enemiesInCombat,
   hasKeyword,
+  inCombat,
   isDamaged,
   opponent,
   profileOf,
@@ -519,12 +522,16 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   startOfGame(ctx, player) {
     askLastBlade(ctx, player);
   },
+  turnEndChoices(ctx, player) {
+    askFieldSurgery(ctx, player);
+  },
   unitOptions(scenario, state, unit, decision) {
     return [
       ...arcoOption(scenario, state, unit, decision),
       ...takeAimOption(state, unit, decision, scenario),
       ...cosmopolitanOption(scenario, state, unit, decision),
       ...cs4cUnitOptions(scenario, state, unit, decision),
+      ...cs5UnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -536,6 +543,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   },
   useAbility(ctx, action) {
     if (cs4cUseAbility(ctx, action)) return true;
+    if (cs5UseAbility(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -584,6 +592,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
         t: 'note',
         text: `Have No Mercy: ${ctx.s.units[ids[0]]?.name ?? ids[0]} is marked until the next battle round.`,
       });
+      return;
+    }
+    if (frame.key === 'fieldSurgery') {
+      if (ids[0]) answerFieldSurgery(ctx, frame.player, String(frame.data?.unit ?? ''), ids[0]);
       return;
     }
     if (frame.key === 'lastBlade' && ids[0]) {
@@ -1310,3 +1322,333 @@ CITIES_OF_SIGMAR_EXTENSION.enemyChargeOptions = (scenario, state, charger) =>
   bristlingOptions(scenario, state, charger);
 CITIES_OF_SIGMAR_EXTENSION.enemyAttackOptions = (scenario, state, attacker, mode) =>
   throngsOptions(scenario, state, attacker, mode);
+
+// ─── CS5: the list's warscrolls (Fusil-Major, Adjutants, Auxiliaries) ───────────────────
+
+export const COORDINATE_ATTACKS_ID = 'cd9f-99d3-f8e8-d966';
+export const FREEGUILD_ADJUTANTS_ID = '88cf-5414-c11d-9bac';
+export const SEIZE_THE_SOULS_ID = 'b071-044d-17c9-c221';
+export const FIELD_SURGERY_ID = '3bae-2d21-ca5f-f064';
+
+/** Auxiliaries models, in warscroll order (I231): the Soul Shepherd, then the War Surgeon. */
+const SOUL_SHEPHERD = 0;
+const WAR_SURGEON = 1;
+
+const modelAlive = (unit: UnitState, i: number): boolean => unit.models[i]?.alive === true;
+
+function yourPhase(state: GameState, unit: UnitState, decision: Decision, phase: string): boolean {
+  return (
+    decision.kind === 'main' &&
+    decision.phase === phase &&
+    state.active === unit.owner &&
+    state.stack.length === 0 &&
+    unit.status === 'battlefield'
+  );
+}
+
+const visibleEnemiesWithin = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+): UnitState[] =>
+  unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !e.isManifestation &&
+      unitsWithin(scenario, unit, e, range) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+
+function targetedOption(id: string, name: string, targets: UnitState[]): UnitOption[] {
+  return targets.length === 0
+    ? []
+    : [{ t: 'ability', abilityId: id, name, kind: 'activated', targets: targets.map((u) => u.id) }];
+}
+
+// Coordinate Attacks (Fusil-Major on Ogor Warhulk), Once Per Turn (Army), Your Shooting Phase: a
+// visible enemy within 24"; +1 to hit for attacks by friendly SIGMARITE units under orders that
+// target it, for the rest of the turn.
+
+function coordinateTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+) {
+  if (
+    !yourPhase(state, unit, decision, 'shooting') ||
+    !carries(scenario, unit, COORDINATE_ATTACKS_ID) ||
+    armyUsed(state, unit.owner, COORDINATE_ATTACKS_ID)
+  ) {
+    return [];
+  }
+  return visibleEnemiesWithin(scenario, state, unit, 24);
+}
+
+// Freeguild Adjutants, Once Per Turn (Army), Your Hero Phase: a friendly SIGMARITE unit under
+// orders wholly within 12"; in combat, or on a 3+, +5 control score until your next turn.
+
+function adjutantsTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+) {
+  if (
+    !yourPhase(state, unit, decision, 'hero') ||
+    !carries(scenario, unit, FREEGUILD_ADJUTANTS_ID) ||
+    armyUsed(state, unit.owner, FREEGUILD_ADJUTANTS_ID)
+  ) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      (t.id === unit.id || within(scenario, unit, t)) &&
+      t.status === 'battlefield' &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      underOrders(state, t),
+  );
+}
+
+// Seize the Souls (Auxiliaries, Soul Shepherd), Once Per Turn (Army), Your Hero Phase: a visible
+// enemy within 18"; on a 3+ it cannot be healed or have models returned until your next turn.
+
+function seizeTargets(scenario: Scenario, state: GameState, unit: UnitState, decision: Decision) {
+  if (
+    !yourPhase(state, unit, decision, 'hero') ||
+    !carries(scenario, unit, SEIZE_THE_SOULS_ID) ||
+    !modelAlive(unit, SOUL_SHEPHERD) ||
+    armyUsed(state, unit.owner, SEIZE_THE_SOULS_ID)
+  ) {
+    return [];
+  }
+  return visibleEnemiesWithin(scenario, state, unit, 18);
+}
+
+export function cs5UnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return [
+    ...targetedOption(
+      COORDINATE_ATTACKS_ID,
+      'Coordinate Attacks',
+      coordinateTargets(scenario, state, unit, decision),
+    ),
+    ...targetedOption(
+      FREEGUILD_ADJUTANTS_ID,
+      'Freeguild Adjutants (+5 control score)',
+      adjutantsTargets(scenario, state, unit, decision),
+    ),
+    ...targetedOption(
+      SEIZE_THE_SOULS_ID,
+      'Seize the Souls',
+      seizeTargets(scenario, state, unit, decision),
+    ),
+  ];
+}
+
+function pickTarget(
+  ctx: Ctx,
+  action: Extract<Action, { t: 'ability' }>,
+  targets: (s: Scenario, st: GameState, u: UnitState, d: Decision) => UnitState[],
+  name: string,
+): { unit: UnitState; target: UnitState } {
+  const unit = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const legal = unit ? targets(ctx.scenario, ctx.s, unit, decision) : [];
+  const target = legal.find((t) => t.id === (action.target ?? legal[0]?.id));
+  if (!unit || !target) illegal(`${name} cannot be used on that unit now.`);
+  markArmyUsed(ctx.s, unit.owner, action.abilityId);
+  return { unit, target };
+}
+
+function passes(ctx: Ctx, unit: UnitState, name: string): boolean {
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: name, dice: [die] });
+  if (die < 3) ctx.events.push({ t: 'note', text: `${name} fails (${die}).` });
+  return die >= 3;
+}
+
+export function cs5UseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  switch (action.abilityId) {
+    case COORDINATE_ATTACKS_ID: {
+      const { unit, target } = pickTarget(ctx, action, coordinateTargets, 'Coordinate Attacks');
+      addEffect(ctx.s, {
+        id: COORDINATE_ATTACKS_ID,
+        name: 'Coordinate Attacks',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'turn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Coordinate Attacks: +1 to hit for Sigmarite units under orders attacking ${target.name} this turn.`,
+      });
+      return true;
+    }
+    case FREEGUILD_ADJUTANTS_ID: {
+      const { unit, target } = pickTarget(ctx, action, adjutantsTargets, 'Freeguild Adjutants');
+      if (!inCombat(ctx.scenario, ctx.s, unit) && !passes(ctx, unit, 'Freeguild Adjutants')) {
+        return true;
+      }
+      addEffect(ctx.s, {
+        id: FREEGUILD_ADJUTANTS_ID,
+        name: 'Freeguild Adjutants (+5 control)',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'startOfNextTurn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Freeguild Adjutants: +5 to ${target.name}'s control score until your next turn.`,
+      });
+      return true;
+    }
+    case SEIZE_THE_SOULS_ID: {
+      const { unit, target } = pickTarget(ctx, action, seizeTargets, 'Seize the Souls');
+      if (!passes(ctx, unit, 'Seize the Souls')) return true;
+      addEffect(ctx.s, {
+        id: SEIZE_THE_SOULS_ID,
+        name: 'Seize the Souls',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'startOfNextTurn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Seize the Souls: ${target.name} cannot be healed or have models returned until your next turn.`,
+      });
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+registerAbility({
+  id: COORDINATE_ATTACKS_ID,
+  name: 'Coordinate Attacks',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario, state) =>
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'SIGMARITE') &&
+    underOrders(state, sit.attacker)
+      ? [{ stat: 'hit', value: 1, source: 'Coordinate Attacks' }]
+      : [],
+});
+
+registerAbility({
+  id: FREEGUILD_ADJUTANTS_ID,
+  name: 'Freeguild Adjutants',
+  kind: 'activated',
+  bsdata: true,
+  effectControlScoreBonus: () => 5,
+});
+
+registerAbility({
+  id: SEIZE_THE_SOULS_ID,
+  name: 'Seize the Souls',
+  kind: 'activated',
+  bsdata: true,
+  effectPreventsHealing: true,
+});
+
+// Field Surgery (Auxiliaries, War Surgeon), Once Per Turn (Army), End of Any Turn: if the unit is
+// not in combat, a visible friendly non-WAR MACHINE SIGMARITE unit wholly within 12"; on a 3+,
+// D3 slain models back to non-HERO INFANTRY, 1 to non-HERO CAVALRY, Heal (D3) for a HERO or
+// MONSTER. Asked of the first Auxiliaries that can use it; only units it would help are offered.
+
+function surgeryHelps(scenario: Scenario, state: GameState, t: UnitState): boolean {
+  if (healingPrevented(state, t)) return false;
+  const hero = hasKeyword(scenario, t, 'HERO');
+  if (hero || hasKeyword(scenario, t, 'MONSTER')) return t.damage > 0;
+  const slain = t.models.some((m) => !m.alive) && modelRoom(t) > 0;
+  return slain && (hasKeyword(scenario, t, 'INFANTRY') || hasKeyword(scenario, t, 'CAVALRY'));
+}
+
+function surgeryTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (
+    unit.status !== 'battlefield' ||
+    !carries(scenario, unit, FIELD_SURGERY_ID) ||
+    !modelAlive(unit, WAR_SURGEON) ||
+    inCombat(scenario, state, unit)
+  ) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      (t.id === unit.id || near(scenario, state, unit, t)) &&
+      t.status === 'battlefield' &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      !hasKeyword(scenario, t, 'WAR MACHINE') &&
+      surgeryHelps(scenario, state, t),
+  );
+}
+
+export function askFieldSurgery(ctx: Ctx, player: PlayerId): void {
+  if (armyUsed(ctx.s, player, FIELD_SURGERY_ID)) return;
+  for (const unit of unitsOf(ctx.s, player)) {
+    const targets = surgeryTargets(ctx.scenario, ctx.s, unit);
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: 'fieldSurgery',
+      title: 'Field Surgery',
+      prompt: `${unit.name}: pick a unit for Field Surgery (on a 3+, slain models return or a Hero or Monster heals).`,
+      options: targets.map((t) => ({ id: t.id, label: t.name })),
+      units: true,
+      min: 0,
+      max: 1,
+      defaults: [targets[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+export function answerFieldSurgery(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  targetId: string,
+): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? surgeryTargets(ctx.scenario, ctx.s, unit).find((t) => t.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, player, FIELD_SURGERY_ID)) {
+    illegal('Field Surgery cannot be used on that unit now.');
+  }
+  markArmyUsed(ctx.s, player, FIELD_SURGERY_ID);
+  if (!passes(ctx, unit, 'Field Surgery')) return;
+  const { scenario } = ctx;
+  if (hasKeyword(scenario, target, 'HERO') || hasKeyword(scenario, target, 'MONSTER')) {
+    healUnit(ctx, target, rollD3(ctx, player, 'Field Surgery (Heal D3)'), 'Field Surgery');
+    return;
+  }
+  const n = hasKeyword(scenario, target, 'INFANTRY')
+    ? rollD3(ctx, player, 'Field Surgery (D3 models)')
+    : 1;
+  const dead = target.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(target));
+  let back = 0;
+  for (const i of dead.slice(0, n)) {
+    const at = returnPosition(ctx.scenario, ctx.s, target, i);
+    if (!at) break;
+    Object.assign(target.models[i]!, at, { alive: true });
+    back++;
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Field Surgery: ${back} slain model${back === 1 ? '' : 's'} return${back === 1 ? 's' : ''} to ${target.name}.`,
+  });
+}
