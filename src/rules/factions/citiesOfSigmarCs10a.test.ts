@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../../data/lists.js';
-import { controlOf, unitGrants } from '../../engine/abilities/effects.js';
+import { controlOf, strikeOrder, unitGrants } from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
@@ -26,6 +26,14 @@ import {
   TAHLIA_DAMAGED_ID,
   UNDER_ORDERS_ID,
   WORD_OF_PAIN_ID,
+  BESTIAL_INSTINCTS_ID,
+  COVEN_GUARD_ID,
+  IN_FOR_THE_KILL_ID,
+  IRON_TIPPED_BOLTS_ID,
+  MERCILESS_CONQUERORS_ID,
+  PRIZE_SPECIMENS_ID,
+  SEVERING_STRIKE_ID,
+  SOW_HAVOC_ID,
   cs10aCombatOptions,
   darkSorceryTokens,
 } from './citiesOfSigmar.js';
@@ -49,6 +57,13 @@ const LIST: ArmyList = {
     { name: 'Dark Riders', regiment: 1 },
     { name: 'Dreadspears', regiment: 2 },
     { name: 'Freeguild Cavaliers', regiment: 0 },
+    { name: 'Black Guard', regiment: 3 },
+    { name: 'Assassin', regiment: 0 },
+    { name: 'Darkshards', regiment: 1 },
+    { name: 'Drakespawn Knights', regiment: 1 },
+    { name: 'Bleakswords', regiment: 2 },
+    { name: 'Executioners', regiment: 2 },
+    { name: 'Scourgerunner Chariot', regiment: 3 },
   ],
 };
 
@@ -228,6 +243,7 @@ describe('Cities of Sigmar monsters and Darkling Covens (CS10a)', () => {
     s.phase = 'hero';
     const sorc = named(s, 'Sorceress on Black Dragon');
     const spears = named(s, 'Dreadspears');
+    keepOnly(s, [sorc.id, spears.id]);
     placeUnit(scenario, s, sorc.id, 20, 20);
     placeUnit(scenario, s, spears.id, 26, 20);
     use(s, sorc, COMMAND_UNDERLINGS_ID, { targets: [] });
@@ -270,5 +286,144 @@ describe('Cities of Sigmar monsters and Darkling Covens (CS10a)', () => {
     }
     const howled = (s.effects ?? []).some((e) => e.id === ABYSSAL_HOWL_ID);
     if (howled) expect(controlOf(scenario, s, enemy)).toBeLessThanOrEqual(1);
+  });
+
+  describe('the rest of the Darkling Covens (CS10b)', () => {
+    it('Steel and Sorcery: Ward (5+) for the Black Guard and the Aelf Infantry Hero with it', () => {
+      const { fresh, named, scenario } = setup();
+      const s = fresh();
+      const guard = named(s, 'Black Guard');
+      const sorc = named(s, 'Sorceress');
+      placeUnit(scenario, s, guard.id, 20, 20);
+      placeUnit(scenario, s, sorc.id, 40, 40);
+      expect(unitGrants(scenario, s, guard).ward).toBeUndefined();
+      const fp = guard.models.find((m) => m.alive)!;
+      placeUnit(scenario, s, sorc.id, fp.x, fp.y - 1.6);
+      expect(unitGrants(scenario, s, sorc).ward).toBe(5);
+      expect(unitGrants(scenario, s, guard).ward).toBe(5);
+    });
+
+    it('Hidden Murderer: cannot be targeted beside 5 or more Infantry models, with no enemy near', () => {
+      const { fresh, named, scenario } = setup();
+      const s = fresh();
+      const ass = named(s, 'Assassin');
+      const spears = named(s, 'Dreadspears');
+      keepOnly(s, [ass.id, spears.id]);
+      placeUnit(scenario, s, spears.id, 20, 20);
+      placeUnit(scenario, s, ass.id, 20, 26);
+      const near = spears.models.some(
+        (m) => m.alive && Math.hypot(m.x - ass.models[0]!.x, m.y - ass.models[0]!.y) < 4,
+      );
+      expect(unitGrants(scenario, s, ass).notTargetableByEnemyAttacks === true).toBe(near);
+      placeUnit(scenario, s, ass.id, 50, 40);
+      expect(unitGrants(scenario, s, ass).notTargetableByEnemyAttacks).toBeUndefined();
+    });
+
+    it('In for the Kill, Coven Guard and Severing Strike depend on whether the unit charged', () => {
+      const { fresh, named, foe, fight, use, offered, scenario } = setup();
+      const s = fresh();
+      const ass = named(s, 'Assassin');
+      const enemy = foe(s);
+      fight(s, ass, enemy);
+      expect(offered(s, ass, IN_FOR_THE_KILL_ID)).toHaveLength(0);
+      ass.charged = true;
+      use(s, ass, IN_FOR_THE_KILL_ID);
+      expect(strikeOrder(scenario, s, ass)).toBe('strikeFirst');
+
+      const s2 = fresh();
+      const spears = named(s2, 'Dreadspears');
+      fight(s2, spears, foe(s2));
+      use(s2, spears, COVEN_GUARD_ID);
+      const w = profileOf(scenario, spears).weapons[0]!;
+      const mods = attackModifiers(scenario, s2, {
+        attacker: spears,
+        target: foe(s2),
+        weapon: w,
+        mode: 'fight',
+      }).filter((m) => m.source === 'Coven Guard');
+      expect(mods).toHaveLength(1);
+
+      const s3 = fresh();
+      const ex = named(s3, 'Executioners');
+      fight(s3, ex, foe(s3));
+      ex.charged = true;
+      use(s3, ex, SEVERING_STRIKE_ID);
+      const draich = profileOf(scenario, ex).weapons[0]!;
+      expect(usedWeapon(scenario, s3, ex, draich).abilities.some((a) => a.t === 'critMortal')).toBe(
+        true,
+      );
+    });
+
+    it('Bestial Instincts needs a damaged foe in combat this phase; then +1 attack on the Jaws', () => {
+      const { fresh, named, foe, fight, use, offered, scenario } = setup();
+      const s = fresh();
+      const kn = named(s, 'Drakespawn Knights');
+      const enemy = foe(s);
+      fight(s, kn, enemy);
+      expect(offered(s, kn, BESTIAL_INSTINCTS_ID)).toHaveLength(0);
+      s.damagedInPhases = { [enemy.id]: ['combat'] };
+      use(s, kn, BESTIAL_INSTINCTS_ID);
+      const jaws = profileOf(scenario, kn).weapons.find(
+        (w) => w.name === "Drakespawn's Ferocious Jaws",
+      )!;
+      expect(usedWeapon(scenario, s, kn, jaws).attacks.plus).toBe(jaws.attacks.plus + 1);
+    });
+
+    it('Merciless Conquerors is offered only while contesting an objective you do not control', () => {
+      const { fresh, named, foe, fight, offered, scenario } = setup();
+      const s = fresh();
+      const bs = named(s, 'Bleakswords');
+      fight(s, bs, foe(s));
+      for (const o of s.objectives) o.controller = 0;
+      expect(offered(s, bs, MERCILESS_CONQUERORS_ID)).toHaveLength(0);
+      const obj = s.objectives[0]!;
+      const spec = scenario.battlefield.objectives.find((o) => o.id === obj.id)!;
+      placeUnit(scenario, s, bs.id, spec.x, spec.y);
+      obj.controller = 1;
+      expect(offered(s, bs, MERCILESS_CONQUERORS_ID)).toHaveLength(1);
+    });
+
+    it('Storm of Iron-tipped Bolts and Prize Specimens are used in your shooting phase', () => {
+      const { fresh, named, use, scenario, engine } = setup();
+      const s = fresh();
+      s.phase = 'shooting';
+      const ds = named(s, 'Darkshards');
+      expect(
+        engine
+          .unitOptions(s, ds.id)
+          .some((o) => o.t === 'ability' && o.abilityId === IRON_TIPPED_BOLTS_ID),
+      ).toBe(true);
+      use(s, ds, IRON_TIPPED_BOLTS_ID);
+      const xbow = profileOf(scenario, ds).weapons.find((w) => w.kind === 'ranged')!;
+      expect(usedWeapon(scenario, s, ds, xbow).attacks.plus).toBe(xbow.attacks.plus + 1);
+      const ch = named(s, 'Scourgerunner Chariot');
+      use(s, ch, PRIZE_SPECIMENS_ID);
+      const monster = Object.values(s.units).find(
+        (u) => u.owner === 1 && profileOf(scenario, u).keywords.includes('MONSTER'),
+      );
+      if (monster) {
+        const harpoon = profileOf(scenario, ch).weapons.find((w) => w.kind === 'ranged')!;
+        const mods = attackModifiers(scenario, s, {
+          attacker: ch,
+          target: monster,
+          weapon: harpoon,
+          mode: 'shoot',
+        }).filter((m) => m.source === 'Prize Specimens');
+        expect(mods).toHaveLength(2);
+      }
+    });
+
+    it('Sow Havoc: on a 3+, D3 mortal damage on a foe in combat at the end of the turn', () => {
+      const { fresh, named, foe, fight, ctxOf, rolls } = setup();
+      const s = fresh(9);
+      const dr = named(s, 'Dark Riders');
+      const enemy = foe(s);
+      fight(s, dr, enemy);
+      const ctx = ctxOf(s);
+      EXT.turnEndChoices!(ctx, 0);
+      const ok = rolls(ctx, 'Sow Havoc (')[0]! >= 3;
+      expect(ctx.events.some((e) => e.t === 'damage' && e.source === 'Sow Havoc')).toBe(ok);
+      expect(s.players[0].usedOncePerTurn).toContain(SOW_HAVOC_ID);
+    });
   });
 });

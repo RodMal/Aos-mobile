@@ -71,6 +71,7 @@ import {
   unitFootprints,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
+import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
 import { declareCharge } from '../../engine/placing.js';
 import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
@@ -85,6 +86,7 @@ import type {
   UnitOption,
   UnitState,
 } from '../../engine/types.js';
+import type { Weapon } from '../../data/profile.js';
 import { clampFury } from '../core/fury.js';
 
 export const COS_PACK_ID = 'cities-of-sigmar';
@@ -567,6 +569,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
     cs10aTurnEnd(ctx, player);
+    sowHavoc(ctx, player);
     askFieldSurgery(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -3781,4 +3784,218 @@ registerAbility({
     within(scenario, source, unit)
       ? { chargeRollModifier: 1 }
       : {},
+});
+
+// ─── CS10b: the rest of the Darkling Covens ──────────────────────────────────────────────────
+
+export const STEEL_AND_SORCERY_ID = 'fc1c-a4bf-aef4-7514';
+export const HIDDEN_MURDERER_ID = '6fb9-29a3-16c5-2851';
+export const IN_FOR_THE_KILL_ID = '35d1-d1c0-3364-d5da';
+export const IRON_TIPPED_BOLTS_ID = '6b8c-ca35-d898-5d86';
+export const BESTIAL_INSTINCTS_ID = '1017-ea7d-e224-1a96';
+export const MERCILESS_CONQUERORS_ID = '8df-c63e-2224-9798';
+export const COVEN_GUARD_ID = 'd41d-3e44-4917-1095';
+export const SOW_HAVOC_ID = '21b3-c72b-7455-2c76';
+export const SEVERING_STRIKE_ID = 'e76c-cdd0-eb05-9ae1';
+export const PRIZE_SPECIMENS_ID = 'e867-d4c3-7101-bc1d';
+
+const selfIf = (ok: boolean, unit: UnitState): UnitState[] => (ok ? [unit] : []);
+
+CS8_ACTIVATED.push(
+  {
+    ids: [IRON_TIPPED_BOLTS_ID],
+    name: 'Storm of Iron-tipped Bolts',
+    label: 'Storm of Iron-tipped Bolts',
+    phase: 'shooting',
+    targets: (_scenario, _state, unit) => selfIf(!unit.moved && !unit.setUpThisTurn, unit),
+    use: (ctx, unit) =>
+      lay(ctx, IRON_TIPPED_BOLTS_ID, 'Storm of Iron-tipped Bolts', unit, unit, 'turn'),
+  },
+  {
+    ids: [PRIZE_SPECIMENS_ID],
+    name: 'Prize Specimens',
+    label: 'Prize Specimens',
+    phase: 'shooting',
+    targets: (_scenario, _state, unit) => [unit],
+    use: (ctx, unit) => lay(ctx, PRIZE_SPECIMENS_ID, 'Prize Specimens', unit, unit, 'turn'),
+  },
+);
+
+/** Enemy units in combat with `unit` that had damage points allocated this phase. */
+const bloodied = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  enemiesInCombat(scenario, state, unit).some((e) =>
+    (state.damagedInPhases?.[e.id] ?? []).includes(state.phase),
+  );
+
+/** Whether `unit` contests an objective its player does not control. */
+function contestsUncontrolled(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return state.objectives.some(
+    (o) =>
+      o.controller !== unit.owner &&
+      unit.models.some(
+        (m, i) => m.alive && contestedObjective(scenario, unit, i, state)?.id === o.id,
+      ),
+  );
+}
+
+COMBAT_ACTIVATED.push(
+  {
+    id: IN_FOR_THE_KILL_ID,
+    name: 'In for the Kill',
+    ok: (_scenario, _state, unit) => unit.charged,
+    use: (ctx, unit) => lay(ctx, IN_FOR_THE_KILL_ID, 'In for the Kill', unit, unit, 'turn'),
+  },
+  {
+    id: BESTIAL_INSTINCTS_ID,
+    name: 'Bestial Instincts',
+    ok: bloodied,
+    use: (ctx, unit) => lay(ctx, BESTIAL_INSTINCTS_ID, 'Bestial Instincts', unit, unit, 'turn'),
+  },
+  {
+    id: MERCILESS_CONQUERORS_ID,
+    name: 'Merciless Conquerors',
+    ok: contestsUncontrolled,
+    use: (ctx, unit) =>
+      lay(ctx, MERCILESS_CONQUERORS_ID, 'Merciless Conquerors', unit, unit, 'turn'),
+  },
+  {
+    id: COVEN_GUARD_ID,
+    name: 'Coven Guard',
+    ok: (_scenario, _state, unit) => !unit.charged,
+    use: (ctx, unit) => lay(ctx, COVEN_GUARD_ID, 'Coven Guard', unit, unit, 'turn'),
+  },
+  {
+    id: SEVERING_STRIKE_ID,
+    name: 'Severing Strike',
+    ok: (_scenario, _state, unit) => unit.charged,
+    use: (ctx, unit) => lay(ctx, SEVERING_STRIKE_ID, 'Severing Strike', unit, unit, 'turn'),
+  },
+);
+
+/** Sow Havoc, End of Any Turn: used for you on the first enemy unit in combat (I239). */
+function sowHavoc(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (unit.status !== 'battlefield' || !carries(ctx.scenario, unit, SOW_HAVOC_ID)) continue;
+    if (armyUsed(ctx.s, player, SOW_HAVOC_ID)) return;
+    const foe = enemiesInCombat(ctx.scenario, ctx.s, unit).sort((a, b) =>
+      a.id < b.id ? -1 : 1,
+    )[0];
+    if (!foe) continue;
+    markArmyUsed(ctx.s, player, SOW_HAVOC_ID);
+    if (passes(ctx, unit, `Sow Havoc (${foe.name}, 3+)`)) {
+      const dmg = rollD3(ctx, player, 'Sow Havoc');
+      inflictMortalDamage(ctx, foe, dmg, 'Sow Havoc', { immediate: true });
+    }
+  }
+}
+
+const selfEffect = (eff: { targetUnit?: string }, unit: UnitState): boolean =>
+  unit.id === eff.targetUnit;
+
+for (const [id, name] of [
+  [IN_FOR_THE_KILL_ID, 'In for the Kill'],
+  [BESTIAL_INSTINCTS_ID, 'Bestial Instincts'],
+  [MERCILESS_CONQUERORS_ID, 'Merciless Conquerors'],
+  [COVEN_GUARD_ID, 'Coven Guard'],
+  [SEVERING_STRIKE_ID, 'Severing Strike'],
+  [IRON_TIPPED_BOLTS_ID, 'Storm of Iron-tipped Bolts'],
+  [PRIZE_SPECIMENS_ID, 'Prize Specimens'],
+  [SOW_HAVOC_ID, 'Sow Havoc'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+
+reg(IN_FOR_THE_KILL_ID, {
+  effectGrants: (eff, unit) => (selfEffect(eff, unit) ? { keywords: ['STRIKE-FIRST'] } : {}),
+});
+reg(COVEN_GUARD_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit ? [{ stat: 'wound', value: 1, source: 'Coven Guard' }] : [],
+});
+reg(PRIZE_SPECIMENS_ID, {
+  effectModifiers: (eff, sit, scenario) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.mode === 'shoot' &&
+    hasKeyword(scenario, sit.target, 'MONSTER')
+      ? [
+          { stat: 'hit', value: 1, source: 'Prize Specimens' },
+          { stat: 'wound', value: 1, source: 'Prize Specimens' },
+        ]
+      : [],
+});
+const plusAttacks = (weapon: Weapon, n: number): Weapon => ({
+  ...weapon,
+  attacks: { ...weapon.attacks, plus: weapon.attacks.plus + n },
+});
+reg(IRON_TIPPED_BOLTS_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    selfEffect(eff, unit) && weapon.name.trim().startsWith('Master-crafted Repeater Crossbow')
+      ? plusAttacks(weapon, 1)
+      : weapon,
+});
+reg(BESTIAL_INSTINCTS_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    selfEffect(eff, unit) && weapon.name.trim() === "Drakespawn's Ferocious Jaws"
+      ? plusAttacks(weapon, 1)
+      : weapon,
+});
+reg(MERCILESS_CONQUERORS_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    selfEffect(eff, unit) && weapon.kind === 'melee' ? plusAttacks(weapon, 1) : weapon,
+});
+reg(SEVERING_STRIKE_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    selfEffect(eff, unit) &&
+    weapon.kind === 'melee' &&
+    !weapon.abilities.some((a) => a.t === 'critMortal')
+      ? { ...weapon, abilities: [...weapon.abilities, { t: 'critMortal' }] }
+      : weapon,
+});
+
+registerAbility({
+  id: STEEL_AND_SORCERY_ID,
+  name: 'Steel and Sorcery',
+  kind: 'passive',
+  bsdata: true,
+  // Geometry only, no visibility (I223).
+  auraGrants: (source, unit, scenario, state) => {
+    if (source.status !== 'battlefield' || unit.owner !== source.owner) return {};
+    const guarded = (h: UnitState) =>
+      h.status === 'battlefield' &&
+      h.id !== source.id &&
+      hasKeyword(scenario, h, COS) &&
+      hasKeyword(scenario, h, 'AELF') &&
+      hasKeyword(scenario, h, 'INFANTRY') &&
+      hasKeyword(scenario, h, 'HERO') &&
+      unitWhollyWithin(scenario, source, h, 3);
+    if (unit.id === source.id) {
+      return unitsOf(state, unit.owner).some(guarded) ? { ward: 5 } : {};
+    }
+    return guarded(unit) ? { ward: 5 } : {};
+  },
+});
+
+registerAbility({
+  id: HIDDEN_MURDERER_ID,
+  name: 'Hidden Murderer',
+  kind: 'passive',
+  bsdata: true,
+  // Not visible to enemy units: they cannot pick it to shoot, attack or for a spell (I239).
+  passiveGrants: (unit, scenario, state) => {
+    if (unit.status !== 'battlefield') return {};
+    const screened = unitsOf(state, unit.owner).some(
+      (f) =>
+        f.id !== unit.id &&
+        f.status === 'battlefield' &&
+        hasKeyword(scenario, f, 'INFANTRY') &&
+        f.models.filter((m) => m.alive).length >= 5 &&
+        unitsWithin(scenario, unit, f, 3),
+    );
+    const exposed = unitsOf(state, opponent(unit.owner)).some(
+      (e) => e.status === 'battlefield' && !e.isManifestation && unitsWithin(scenario, unit, e, 3),
+    );
+    return screened && !exposed
+      ? { notTargetableByEnemyAttacks: true, notTargetableByEnemyShootingOrSpells: true }
+      : {};
+  },
 });
