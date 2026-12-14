@@ -35,7 +35,7 @@ import {
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal } from '../../engine/ctx.js';
+import { illegal, rollD6 } from '../../engine/ctx.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -44,6 +44,7 @@ import {
 import {
   enemiesInCombat,
   hasKeyword,
+  isDamaged,
   opponent,
   profileOf,
   unitsOf,
@@ -504,22 +505,44 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     // Orders last for the battle round: the old ones end before Form Up is used again.
     ctx.s.effects = (ctx.s.effects ?? []).filter(
-      (e) => !(e.id === UNDER_ORDERS_ID && e.owner === player),
+      (e) => !((e.id === UNDER_ORDERS_ID || e.id === HAVE_NO_MERCY_ID) && e.owner === player),
     );
+    // Pushed last, so asked first.
     askFormUp(ctx, player);
+    askHaveNoMercy(ctx, player);
+  },
+  startOfGame(ctx, player) {
+    askLastBlade(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return [
+      ...arcoOption(scenario, state, unit, decision),
       ...takeAimOption(state, unit, decision, scenario),
       ...cosmopolitanOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
-    return unitsOf(state, player).flatMap((u) => hurlOption(scenario, state, u));
+    return unitsOf(state, player).flatMap((u) => [
+      ...hurlOption(scenario, state, u),
+      ...seenWorseOption(scenario, state, u),
+      ...grappleOption(scenario, state, u),
+    ]);
   },
   useAbility(ctx, action) {
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
+      return true;
+    }
+    if (action.abilityId === SEEN_WORSE_ID) {
+      useSeenWorse(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === GRAPPLE_NET_ID) {
+      useGrapple(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === ARCO_COMBUSTOR_ID) {
+      useArco(ctx, action.unit);
       return true;
     }
     if (action.abilityId === HURL_THEM_BACK_ID) {
@@ -539,8 +562,388 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     }
     if (frame.key === PARTNERS) {
       giveOrders(ctx, frame.player, String(frame.data?.lead ?? ''), ids);
+      return;
+    }
+    if (frame.key === 'haveNoMercy' && ids[0]) {
+      addEffect(ctx.s, {
+        id: HAVE_NO_MERCY_ID,
+        name: 'Have No Mercy',
+        sourceUnit: ids[0],
+        targetUnit: ids[0],
+        owner: frame.player,
+        expires: 'battle',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Have No Mercy: ${ctx.s.units[ids[0]]?.name ?? ids[0]} is marked until the next battle round.`,
+      });
+      return;
+    }
+    if (frame.key === 'lastBlade' && ids[0]) {
+      const unit = String(frame.data?.unit ?? '');
+      addEffect(ctx.s, {
+        id: LAST_BLADE_ID,
+        name: `The Last Blade of Embergard (${ids[0]})`,
+        sourceUnit: unit,
+        targetUnit: unit,
+        owner: frame.player,
+        expires: 'battle',
+        data: { weapon: ids[0] },
+      });
     }
   },
 };
 
 registerExtension(CITIES_OF_SIGMAR_EXTENSION);
+
+// ─── CS4b: more formations and enhancements ───────────────────────────────────────
+
+export const BONES_OF_SAINT_IGNIFUS_ID = 'ff-fea1-9cae-7fdf';
+export const LIVING_CITY_CROSS_ID = '15a0-434e-936f-4a6c';
+export const TWIN_TAILED_COMET_ID = 'a8dc-1c3e-5c04-e9bf';
+export const HAVE_NO_MERCY_ID = 'c28c-0093-550a-d7d0';
+export const SEEN_WORSE_ID = 'f1d5-c4b2-abe2-7a7c';
+export const GRAPPLE_NET_ID = '5926-de73-f84a-465b';
+export const LAST_BLADE_ID = '96b7-38d0-c137-856';
+export const ARCO_COMBUSTOR_ID = '052d-bf63-8151-b10d';
+
+/** Whether any of `unit`'s champions is alive. */
+export const hasChampion = (scenario: Scenario, unit: UnitState): boolean => {
+  const models = profileOf(scenario, unit).models;
+  return unit.models.some((m, i) => m.alive && models[i]?.champion);
+};
+
+/** Once per battle: marked on the player for the rest of the game. */
+const usedOnce = (state: GameState, player: PlayerId, id: string): boolean =>
+  (
+    (state.players[player].ext?.[COS_PACK_ID] as { once?: string[] } | undefined)?.once ?? []
+  ).includes(id);
+
+function markOnce(state: GameState, player: PlayerId, id: string): void {
+  const st = (state.players[player].ext![COS_PACK_ID] ??= {}) as { once?: string[] };
+  st.once = [...(st.once ?? []), id];
+}
+
+/**
+ * Bones of Saint Ignifus, Reaction: you declared a Spell or Prayer for a visible unit wholly within
+ * 12" of the bearer and under orders: +1 to the casting or chanting roll. Once per phase (Core
+ * 1.2); the bearer counts as within 12" of itself (I225).
+ */
+registerAbility({
+  id: BONES_OF_SAINT_IGNIFUS_ID,
+  name: 'Bones of Saint Ignifus',
+  kind: 'activated',
+  bsdata: true,
+  rollReaction: {
+    kinds: ['cast', 'chant'],
+    offer: (scenario, state, holder, actor) =>
+      !(holder.abilitiesUsed ?? []).includes(`${BONES_OF_SAINT_IGNIFUS_ID}:${state.phase}`) &&
+      underOrders(state, actor) &&
+      (holder.id === actor.id ||
+        (unitWhollyWithin(scenario, holder, actor, RANGE) &&
+          isUnitVisible(scenario, state, holder, actor))),
+    use: (ctx, holder, actor) => {
+      holder.abilitiesUsed = [
+        ...(holder.abilitiesUsed ?? []),
+        `${BONES_OF_SAINT_IGNIFUS_ID}:${ctx.s.phase}`,
+      ];
+      ctx.events.push({
+        t: 'note',
+        text: `Bones of Saint Ignifus (${holder.name}): +1 to ${actor.name}'s roll.`,
+      });
+      return 1;
+    },
+  },
+});
+
+/** The Living City Cross: -1 to hit for shooting attacks that target the bearer while it has a champion. */
+registerAbility({
+  id: LIVING_CITY_CROSS_ID,
+  name: 'The Living City Cross',
+  kind: 'passive',
+  bsdata: true,
+  defenceModifiers: (self, sit, scenario) =>
+    sit.mode === 'shoot' && hasChampion(scenario, self)
+      ? [{ stat: 'hit', value: -1, source: 'The Living City Cross' }]
+      : [],
+});
+
+/** Twin-tailed Comet of Honour: +5 to the bearer's control score while it has a champion. */
+registerAbility({
+  id: TWIN_TAILED_COMET_ID,
+  name: 'Twin-tailed Comet of Honour',
+  kind: 'passive',
+  bsdata: true,
+  controlScoreBonus: (unit, scenario) => (hasChampion(scenario, unit) ? 5 : 0),
+});
+
+// Have No Mercy (Thrall Warhost), Once Per Turn (Army), Start of Battle Round.
+
+function askHaveNoMercy(ctx: Ctx, player: PlayerId): void {
+  if (!inFormation(ctx.scenario, player, HAVE_NO_MERCY_ID)) return;
+  const friends = unitsOf(ctx.s, player).filter((u) => u.status === 'battlefield');
+  const enemies = unitsOf(ctx.s, opponent(player)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !profileOf(ctx.scenario, e).isFactionTerrain &&
+      friends.some((f) => isUnitVisible(ctx.scenario, ctx.s, f, e)),
+  );
+  if (enemies.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: 'haveNoMercy',
+    title: 'Have No Mercy',
+    prompt:
+      'Pick a visible enemy unit: until the next battle round, +1 to wound for your Aelf combat attacks on it while it is damaged.',
+    options: enemies.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [enemies[0]!.id],
+  });
+}
+
+registerAbility({
+  id: HAVE_NO_MERCY_ID,
+  name: 'Have No Mercy',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario) =>
+    sit.mode === 'fight' &&
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, COS) &&
+    hasKeyword(scenario, sit.attacker, 'AELF') &&
+    isDamaged(sit.target)
+      ? [{ stat: 'wound', value: 1, source: 'Have No Mercy' }]
+      : [],
+});
+
+// I've Seen Worse and Killed Better (Grudgebound War Throng), Enemy Combat Phase.
+
+function seenWorseTargets(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  return unitsOf(state, opponent(player)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      e.charged &&
+      enemiesInCombat(scenario, state, e).some(
+        (f) => !f.charged && hasKeyword(scenario, f, COS) && hasKeyword(scenario, f, 'DUARDIN'),
+      ),
+  );
+}
+
+function seenWorseOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || state.active === unit.owner) return [];
+  if (!inFormation(scenario, unit.owner, SEEN_WORSE_ID)) return [];
+  if (armyUsed(state, unit.owner, SEEN_WORSE_ID)) return [];
+  // One option for the army, on the first unit the targets are in combat with.
+  const targets = seenWorseTargets(scenario, state, unit.owner);
+  const first = targets
+    .flatMap((e) => enemiesInCombat(scenario, state, e))
+    .find((f) => f.owner === unit.owner);
+  if (!first || first.id !== unit.id) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: SEEN_WORSE_ID,
+      name: "I've Seen Worse and Killed Better (4+: weapon abilities off)",
+      unit: unit.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    },
+  ];
+}
+
+function useSeenWorse(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? seenWorseOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal("I've Seen Worse and Killed Better cannot be used now.");
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick an enemy unit that charged this turn and is in combat with your Duardin.');
+  }
+  markArmyUsed(ctx.s, unit.owner, SEEN_WORSE_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: "I've Seen Worse and Killed Better (4+)",
+    dice: [roll],
+  });
+  if (roll < 4) return;
+  addEffect(ctx.s, {
+    id: SEEN_WORSE_ID,
+    name: "I've Seen Worse and Killed Better",
+    sourceUnit: unit.id,
+    targetUnit: targetId,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `I've Seen Worse and Killed Better: ${ctx.s.units[targetId]!.name}'s weapon abilities have no effect this turn, other than Companion.`,
+  });
+}
+
+registerAbility({
+  id: SEEN_WORSE_ID,
+  name: "I've Seen Worse and Killed Better",
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ weaponAbilitiesOff: true }),
+});
+
+// Grapple-net Launcher (Ironweld Innovation), Once Per Battle, Enemy Combat Phase.
+
+function grappleOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || state.active === unit.owner || unit.charged) return [];
+  if (unit.status !== 'battlefield' || !carries(scenario, unit, GRAPPLE_NET_ID)) return [];
+  if (usedOnce(state, unit.owner, GRAPPLE_NET_ID)) return [];
+  const targets = enemiesInCombat(scenario, state, unit).filter((e) => e.charged);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: GRAPPLE_NET_ID,
+      name: 'Grapple-net Launcher (-1 Attacks)',
+      unit: unit.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    },
+  ];
+}
+
+function useGrapple(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? grappleOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option) illegal('Grapple-net Launcher cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick an enemy unit in combat with this unit that charged this turn.');
+  }
+  markOnce(ctx.s, unit.owner, GRAPPLE_NET_ID);
+  addEffect(ctx.s, {
+    id: GRAPPLE_NET_ID,
+    name: 'Grapple-net Launcher',
+    sourceUnit: unit.id,
+    targetUnit: targetId,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Grapple-net Launcher: -1 to the Attacks of ${ctx.s.units[targetId]!.name}'s melee weapons this turn.`,
+  });
+}
+
+/** -1 Attacks; a fixed Attacks characteristic stays at 1 or more (I226). */
+registerAbility({
+  id: GRAPPLE_NET_ID,
+  name: 'Grapple-net Launcher',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.kind !== 'melee') return weapon;
+    const { n, plus } = weapon.attacks;
+    return {
+      ...weapon,
+      attacks: { ...weapon.attacks, plus: n === 0 ? Math.max(1, plus - 1) : plus - 1 },
+    };
+  },
+});
+
+// The Last Blade of Embergard (artefact), Deployment Phase: +2 Attacks and Rend for one weapon.
+
+function askLastBlade(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (!carries(ctx.scenario, unit, LAST_BLADE_ID)) continue;
+    const weapons = profileOf(ctx.scenario, unit).weapons.filter(
+      (w) => w.kind === 'melee' && !w.abilities.some((a) => a.t === 'companion'),
+    );
+    if (weapons.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: 'lastBlade',
+      title: 'The Last Blade of Embergard',
+      prompt: `Pick a melee weapon of ${unit.name}: +2 Attacks and +2 Rend for the rest of the battle.`,
+      options: weapons.map((w) => ({ id: w.name, label: w.name })),
+      min: 1,
+      max: 1,
+      defaults: [weapons[0]!.name],
+      data: { unit: unit.id },
+    });
+  }
+}
+
+registerAbility({
+  id: LAST_BLADE_ID,
+  name: 'The Last Blade of Embergard',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && weapon.name === eff.data?.weapon
+      ? {
+          ...weapon,
+          attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 2 },
+          rend: weapon.rend + 2,
+        }
+      : weapon,
+});
+
+// Prototype Arco-Combustor Uninhibitor (Ironweld Innovation), Once Per Battle, Your Movement Phase.
+
+function arcoOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'movement' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    !carries(scenario, unit, ARCO_COMBUSTOR_ID) ||
+    usedOnce(state, unit.owner, ARCO_COMBUSTOR_ID)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: ARCO_COMBUSTOR_ID,
+      name: 'Prototype Arco-Combustor Uninhibitor',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useArco(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (!unit || arcoOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Prototype Arco-Combustor Uninhibitor cannot be used now.');
+  }
+  markOnce(ctx.s, unit.owner, ARCO_COMBUSTOR_ID);
+  addEffect(ctx.s, {
+    id: ARCO_COMBUSTOR_ID,
+    name: 'Arco-Combustor Uninhibitor',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Prototype Arco-Combustor Uninhibitor: ${unit.name} has +3" Move, can shoot after retreating and takes no retreat damage this turn.`,
+  });
+}
+
+registerAbility({
+  id: ARCO_COMBUSTOR_ID,
+  name: 'Prototype Arco-Combustor Uninhibitor',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ moveBonus: 3, retreatAndShoot: true, noRetreatDamage: true }),
+});

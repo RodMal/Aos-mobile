@@ -239,6 +239,9 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 | I222 | Hurl Them Back! timing (CS4) | "Any Combat Phase" is offered in the start-of-combat window, to the unit under orders in combat with an enemy unit that charged this turn. The +1 Rend lasts for the rest of the turn. |
 | I223 | Cities of Sigmar heroic trait auras (CS4) | Stentorian General and Grizzled Drillmaster check wholly within 12" and under orders but not visibility: they are auras, part of every unit's grants, and visibility itself reads grants, so checking it would loop. Units wholly within 12" of each other are nearly always visible to each other. |
 | I224 | Cosmopolitan Leader (CS4) | Up to 3 targets, and no more than the rage dice the player has; 1 rage die is spent per target. If the opponent's fury level is lower, it rises by 1 once per use (as for Armour Cruncher, I105). The +1 to wound applies to the targets' combat attacks until the start of the player's next turn. |
+| I225 | Bones of Saint Ignifus (CS4b) | A reaction to a casting or chanting roll declared for a unit under orders, offered as the roll is made; once per phase for the bearer (Core 1.2). "A visible unit wholly within 12" of this unit" includes the bearer itself. |
+| I226 | Grapple-net Launcher (CS4b) | "Subtract 1 from the Attacks characteristic": a fixed Attacks characteristic does not go below 1; a dice characteristic (D6) loses 1 from the roll. The enemy unit picked is one that charged this turn and is in combat with the bearer, which did not charge. |
+| I227 | Twin-tailed Comet of Honour (CS4b) | The +5 is added once to each objective the bearer contests, like Celestial Conduit. Terrain control (Places of Power) does not take it: it counts models' Control characteristics. |
 
 ## Awaiting the owner's ruling
 
