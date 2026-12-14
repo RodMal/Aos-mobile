@@ -77,6 +77,7 @@ import {
 import { nearOwnMaelstrom } from './maelstrom.js';
 import {
   cornerPlacement,
+  nearPointPlacement,
   nearTargetPlacement,
   replacementAction,
   replacementPlacement,
@@ -731,9 +732,17 @@ function placeAction(
                 state.units[top.relocate.target]!,
                 top.relocate.reach ?? 6,
               )
-            : top?.t === 'place' && top.relocate?.kind === 'corner'
-              ? cornerPlacement(engine, state, unit, top.relocate.reach ?? 9)
-              : relocatePlacement(engine, state, unit);
+            : top?.t === 'place' && top.relocate?.kind === 'sally' && top.relocate.target
+              ? nearTargetPlacement(engine, state, unit, state.units[top.relocate.target]!, 8)
+              : top?.t === 'place' && top.relocate?.kind === 'sphere'
+                ? top.relocate.point
+                  ? nearPointPlacement(engine, state, unit, top.relocate.point, 6)
+                  : top.relocate.target
+                    ? nearTargetPlacement(engine, state, unit, state.units[top.relocate.target]!, 6)
+                    : null
+                : top?.t === 'place' && top.relocate?.kind === 'corner'
+                  ? cornerPlacement(engine, state, unit, top.relocate.reach ?? 9)
+                  : relocatePlacement(engine, state, unit);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'summon') {

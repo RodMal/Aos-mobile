@@ -10,7 +10,13 @@ import { resolveAttacks } from './combat.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { allocateDamage, doomedByQueuedDamage, inflictMortalDamage } from './damage.js';
 import { placementDistance } from './movement.js';
-import { aliveIndices, isFactionTerrainUnit, opponent, profileOf } from './query.js';
+import {
+  aliveIndices,
+  enemiesInCombat,
+  isFactionTerrainUnit,
+  opponent,
+  profileOf,
+} from './query.js';
 import {
   autoSweepPicks,
   passedAcross,
@@ -107,6 +113,10 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (frame.relocate?.kind !== 'sphere') unit.setUpThisTurn = true;
     // Set up again: not a move. Merciless Ambush counts as a charge; Shadowcreep adds 1 to charges.
     if (frame.relocate?.kind === 'ambush') unit.charged = true;
+    // Sally Forth: a passenger set up in combat has charged (I262).
+    if (frame.relocate?.kind === 'sally' && enemiesInCombat(ctx.scenario, s, unit).length > 0) {
+      unit.charged = true;
+    }
     // Traverse the Tides of Death: 1 mortal damage once the Wizard is set up again (I216).
     if (frame.relocate?.kind === 'traverse') {
       inflictMortalDamage(ctx, unit, 1, 'Traverse the Tides of Death');

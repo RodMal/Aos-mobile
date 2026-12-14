@@ -21,6 +21,8 @@ import { usedWeapon } from '../../engine/combat.js';
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
 import { chargeRestriction } from '../../engine/relocate.js';
+import { reserveDeployDef } from '../../engine/reserve.js';
+import { nearTargetPlacement } from '../../ai/replacement.js';
 
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
@@ -41,6 +43,8 @@ import {
   STORM_OF_STEEL_ID,
   FOR_SIGMAR_ID,
   SPHERE_CELESTIAL_ID,
+  ALL_ABOARD_ID,
+  SALLY_FORTH_ID,
   SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
@@ -186,6 +190,17 @@ const SPHERE_LIST: ArmyList = {
       general: true,
       enhancements: ['The Sphere Celestial'],
     },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const FORT_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11t-test',
+  units: [
+    { name: 'Freeguild Marshal and Relic Envoy', regiment: 0, general: true },
+    { name: 'Conqueror Cogfort', regiment: 0 },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
     { name: 'Freeguild Steelhelms', regiment: 0 },
   ],
 };
@@ -1061,3 +1076,88 @@ describe('Cities of Sigmar The Sphere Celestial (CS11s)', () => {
     expect(t.units[mage.id]!.setUpThisTurn).toBeFalsy();
   });
 });
+
+describe('Cities of Sigmar All Aboard! and Sally Forth (CS11t)', () => {
+  const board = (s: GameState, scenario: ReturnType<typeof createScenario>, u: UnitState) => {
+    const def = reserveDeployDef(ALL_ABOARD_ID)!;
+    expect(def.offeredTo!(scenario, s, u)).toBe(true);
+    u.status = 'reserve';
+    u.inAmbush = true;
+    def.after!({ scenario, s, events: [], rng: new RngCursor(s.rng) }, u, []);
+  };
+
+  it('takes up to 1 HERO and up to 1 other SIGMARITE INFANTRY unit as passengers', () => {
+    const { scenario, fresh, all } = setupFort();
+    const s = fresh();
+    const [helms, helms2] = all(s, 'Freeguild Steelhelms');
+    const marshal = all(s, 'Freeguild Marshal and Relic Envoy')[0]!;
+    const fort = all(s, 'Conqueror Cogfort')[0]!;
+    const def = reserveDeployDef(ALL_ABOARD_ID)!;
+    expect(def.offeredTo!(scenario, s, fort)).toBe(false);
+    board(s, scenario, helms!);
+    expect(def.offeredTo!(scenario, s, helms2!)).toBe(false);
+    board(s, scenario, marshal);
+  });
+
+  it('Sally Forth sets the passengers up within 6" of the Cogfort, under orders', () => {
+    const { scenario, engine, fresh, all, foes, optionIds } = setupFort();
+    const s = fresh();
+    const helms = all(s, 'Freeguild Steelhelms')[0]!;
+    const fort = all(s, 'Conqueror Cogfort')[0]!;
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [helms.id, fort.id, enemy.id]);
+    placeUnit(scenario, s, fort.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 50, 30);
+    board(s, scenario, helms);
+    s.effects = [
+      ...(s.effects ?? []),
+      {
+        id: 'cos-breaching-assist',
+        name: 'Breaching Assist!',
+        sourceUnit: fort.id,
+        targetUnit: fort.id,
+        owner: 0,
+        expires: 'turn',
+      },
+    ];
+    s.phase = 'charge';
+    expect(optionIds(s, fort)).toContain(SALLY_FORTH_ID);
+    let t = engine.apply(s, { t: 'ability', unit: fort.id, abilityId: SALLY_FORTH_ID }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: helms.id, reason: 'relocate' });
+    const far = {
+      unit: helms.id,
+      models: t.units[helms.id]!.models.map((_, i) => ({ i, x: 40, y: 10 + i * 1.2, rot: 0 })),
+    };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const by = nearTargetPlacement(engine, t, t.units[helms.id]!, t.units[fort.id]!, 8)!;
+    expect(engine.checkPlacement(t, by)).toEqual([]);
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(t.units[helms.id]!.status).toBe('battlefield');
+    const ordered = (id: string) =>
+      (t.effects ?? []).some((e) => e.id === UNDER_ORDERS_ID && e.targetUnit === id);
+    expect(ordered(fort.id) && ordered(helms.id)).toBe(true);
+    expect(
+      (t.effects ?? []).some((e) => e.id === 'cos-breaching' && e.targetUnit === helms.id),
+    ).toBe(true);
+    expect(optionIds(t, fort)).not.toContain(SALLY_FORTH_ID);
+  });
+
+  it('is asked at the start of the enemy charge phase', () => {
+    const { scenario, fresh, all, ctxOf } = setupFort();
+    const s = fresh();
+    const helms = all(s, 'Freeguild Steelhelms')[0]!;
+    board(s, scenario, helms);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.startOfPhase!(ctxOf(s), 0);
+    const frame = s.stack.at(-1)!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosSallyForth');
+  });
+});
+
+function setupFort() {
+  const base = setup(FORT_LIST);
+  const all = (s: GameState, name: string) =>
+    Object.values(s.units).filter((u) => u.owner === 0 && u.name === name);
+  return { ...base, all };
+}

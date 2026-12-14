@@ -609,7 +609,12 @@ export interface Relocation {
      * The Sphere Celestial: within 1" of `target` (the other unit) or of `point`, not in combat;
      * the unit can still use MOVE abilities this turn.
      */
-    | 'sphere';
+    | 'sphere'
+    /**
+     * Sally Forth: wholly within 6" of `target` (the Conqueror Cogfort), and either not in combat
+     * or within 1/2" of an enemy unit; set up in combat, it has charged.
+     */
+    | 'sally';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
