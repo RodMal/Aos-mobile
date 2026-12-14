@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../../data/lists.js';
-import { forcedFightTarget, getAbility, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  critOnOf,
+  forcedFightTarget,
+  getAbility,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import { usedWeapon } from '../../engine/combat.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -17,6 +22,12 @@ import {
   BOLT_FROM_THE_BLUE_ID,
   CINDERS_AND_ASHES_ID,
   CITIES_OF_SIGMAR_EXTENSION as EXT,
+  ANCESTRAL_GRUDGEBEARER_ID,
+  CINDERBLAST_BOMB_ID,
+  CONSECRATE_THE_LAND_ID,
+  FORGEFIRE_ID,
+  SIGMARS_BLESSING_ID,
+  STERNER_STUFF_ID,
   OPEN_THE_GATES_ID,
   STEEL_OF_HELM_ID,
   UNDER_ORDERS_ID,
@@ -45,8 +56,8 @@ const LIST: ArmyList = {
   ],
 };
 
-function setup() {
-  const scenario = createScenario([LIST, SERAPHON_SUNCLAW_STARHOST]);
+function setup(list: ArmyList = LIST) {
+  const scenario = createScenario([list, SERAPHON_SUNCLAW_STARHOST]);
   const engine = createEngine(scenario);
   const fresh = (seed = 1): GameState => {
     const s = editable(startGame(engine, seed));
@@ -306,6 +317,151 @@ describe('Cities of Sigmar Freeguild and Devoted (CS9a)', () => {
     expect(cs10aCombatOptions(scenario, s, sh).map((o) => o.abilityId)).toContain(STEEL_OF_HELM_ID);
     use(s, sh, STEEL_OF_HELM_ID, { target: enemy.id });
     expect(forcedFightTarget(scenario, s, enemy)).toBe(sh.id);
+  });
+});
+
+const DUARDIN_LIST: ArmyList = {
+  id: 'cos-cs9b-test',
+  title: 'CS9b test',
+  faction: 'cities-of-sigmar',
+  formation: 'Grudgebound War Throng',
+  spellLore: 'Spells of the Collegiate Arcane',
+  prayerLore: 'Scriptures of Sigmar',
+  manifestationLore: 'Forbidden Power',
+  tacticCards: ['Burning for Vengeance', 'Blazing Onslaught'],
+  units: [
+    { name: 'Warden King', regiment: 0, general: true },
+    { name: 'Hammerers', regiment: 0 },
+    { name: 'Ironbreakers', regiment: 0 },
+    { name: 'Irondrakes', regiment: 0 },
+    { name: 'Longbeards', regiment: 0 },
+    { name: 'Runelord', regiment: 1 },
+    { name: 'Mallus Forgepriest', regiment: 2 },
+    { name: 'Freeguild Steelhelms', regiment: 2 },
+    { name: 'Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy)', regiment: 3 },
+  ],
+};
+
+describe('Cities of Sigmar Duardin and Devoted (CS9b)', () => {
+  it('Oathsworn: Ward (5+) for the Hammerers and a Warden King wholly within 3"', () => {
+    const { fresh, named, scenario } = setup(DUARDIN_LIST);
+    const s = fresh();
+    const h = named(s, 'Hammerers');
+    const k = named(s, 'Warden King');
+    placeUnit(scenario, s, h.id, 20, 20);
+    placeUnit(scenario, s, k.id, 50, 40);
+    expect(unitGrants(scenario, s, h).ward).toBeUndefined();
+    const m = h.models.find((x) => x.alive)!;
+    placeUnit(scenario, s, k.id, m.x, m.y - 1.4);
+    expect(unitGrants(scenario, s, h).ward).toBe(5);
+    expect(unitGrants(scenario, s, k).ward).toBe(5);
+  });
+
+  it('Gromril Shieldwall: no critical hits against Ironbreakers that have not moved', () => {
+    const { fresh, named, foes, scenario } = setup(DUARDIN_LIST);
+    const s = fresh();
+    const ib = named(s, 'Ironbreakers');
+    const enemy = foes(s)[0]!;
+    const sit = {
+      attacker: enemy,
+      target: ib,
+      weapon: profileOf(scenario, enemy).weapons[0]!,
+      mode: 'fight' as const,
+    };
+    ib.moved = null;
+    ib.setUpThisTurn = false;
+    expect(critOnOf(scenario, s, sit)).toBe(7);
+    ib.moved = 'normal';
+    expect(critOnOf(scenario, s, sit)).toBeLessThan(7);
+  });
+
+  it('Cinderblast Bomb: on a 3+, mortal damage equal to the roll on an enemy within 6"', () => {
+    const { fresh, named, foes, use, optionIds, scenario } = setup(DUARDIN_LIST);
+    const s = fresh(4);
+    const id = named(s, 'Irondrakes');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [id.id, enemy.id]);
+    placeUnit(scenario, s, id.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 20, 26);
+    s.phase = 'shooting';
+    expect(optionIds(s, id)).toContain(CINDERBLAST_BOMB_ID);
+    const ctx = use(s, id, CINDERBLAST_BOMB_ID, { targets: [enemy.id] });
+    expect(ctx.events.some((e) => e.t === 'roll' && e.label.startsWith('Cinderblast Bomb'))).toBe(
+      true,
+    );
+  });
+
+  it('Sterner Stuff: on a 3+, +1 to wound in combat for another Duardin unit, not Longbeards', () => {
+    const { fresh, named, foes, fight, mods, use, scenario } = setup(DUARDIN_LIST);
+    const s = fresh(2);
+    const lb = named(s, 'Longbeards');
+    const h = named(s, 'Hammerers');
+    const enemy = foes(s)[0]!;
+    fight(s, lb, enemy, [h]);
+    placeUnit(scenario, s, h.id, 27, 20);
+    const opt = cs10aCombatOptions(scenario, s, lb).find((o) => o.abilityId === STERNER_STUFF_ID)!;
+    expect(opt.targets).toEqual([h.id]);
+    const ctx = use(s, lb, STERNER_STUFF_ID, { target: h.id });
+    const die = ctx.events.flatMap((e) =>
+      e.t === 'roll' && e.label.startsWith('Sterner Stuff') ? e.dice : [],
+    )[0]!;
+    expect(mods(s, h, enemy, 'fight', 'Sterner Stuff')).toHaveLength(die >= 3 ? 1 : 0);
+  });
+
+  it('Consecrate the Land: Ward (5+) under orders wholly within 6" of the objective', () => {
+    const { fresh, named, order, use, optionIds, scenario } = setup(DUARDIN_LIST);
+    const s = fresh();
+    const fp = named(s, 'Mallus Forgepriest');
+    const sh = named(s, 'Freeguild Steelhelms');
+    keepOnly(s, [fp.id, sh.id]);
+    const spec = scenario.battlefield.objectives[0]!;
+    s.objectives.find((o) => o.id === spec.id)!.controller = 0;
+    placeUnit(scenario, s, fp.id, spec.x, spec.y);
+    placeUnit(scenario, s, sh.id, spec.x + 2.5, spec.y);
+    s.phase = 'movement';
+    expect(optionIds(s, fp)).toContain(CONSECRATE_THE_LAND_ID);
+    use(s, fp, CONSECRATE_THE_LAND_ID);
+    expect(unitGrants(scenario, s, fp).ward).toBeUndefined();
+    order(s, fp);
+    expect(unitGrants(scenario, s, fp).ward).toBe(5);
+  });
+
+  it("Forgefire and Sigmar's Blessing change melee weapons until your next turn", () => {
+    const { fresh, named, ctxOf, scenario } = setup(DUARDIN_LIST);
+    const s = fresh();
+    const rl = named(s, 'Runelord');
+    const h = named(s, 'Hammerers');
+    const sh = named(s, 'Freeguild Steelhelms');
+    const zen = named(s, 'Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy)');
+    const hw = profileOf(scenario, h).weapons[0]!;
+    getAbility(FORGEFIRE_ID)!.resolve!({ ctx: ctxOf(s), unit: rl, target: h, roll: 6 });
+    expect(usedWeapon(scenario, s, h, hw).rend).toBe(hw.rend + 1);
+    const sw = profileOf(scenario, sh).weapons.find((w) => w.kind === 'melee')!;
+    getAbility(SIGMARS_BLESSING_ID)!.resolve!({ ctx: ctxOf(s), unit: zen, target: sh, roll: 10 });
+    expect(usedWeapon(scenario, s, sh, sw).abilities).toContainEqual({
+      t: 'chargeDamage',
+      value: 1,
+    });
+    expect(unitGrants(scenario, s, sh).ward).toBeUndefined();
+    sh.charged = true;
+    expect(unitGrants(scenario, s, sh).ward).toBe(5);
+  });
+
+  it('Ancestral Grudgebearer: +1 to wound for Duardin combat attacks against the picked unit', () => {
+    const { fresh, named, ctxOf, mods } = setup(DUARDIN_LIST);
+    const s = fresh();
+    // Asked at the start of the battle; the default answer picks the costliest enemy unit.
+    const eff = (s.effects ?? []).find((e) => e.id === ANCESTRAL_GRUDGEBEARER_ID)!;
+    expect(eff).toBeDefined();
+    const enemy = s.units[eff.targetUnit]!;
+    s.stack = [];
+    EXT.startOfGame!(ctxOf(s), 0);
+    expect(s.stack.some((f) => f.t === 'packChoice' && f.key === 'cosGrudge')).toBe(false);
+    const h = named(s, 'Hammerers');
+    const sh = named(s, 'Freeguild Steelhelms');
+    expect(mods(s, h, enemy, 'fight', 'Ancestral Grudgebearer')).toHaveLength(1);
+    expect(mods(s, sh, enemy, 'fight', 'Ancestral Grudgebearer')).toHaveLength(0);
+    expect(s.players[0].usedOncePerBattle).toContain(ANCESTRAL_GRUDGEBEARER_ID);
   });
 });
 

@@ -145,6 +145,10 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
     // Prophecy of Futile Endeavours: no unmodified roll is a critical hit.
     if (REGISTRY.get(eff.id)?.effectNoCrits?.(eff, sit, scenario, state)) return 7;
   }
+  for (const ab of abilitiesOf(scenario, sit.target)) {
+    // Gromril Shieldwall: attacks that target the unit cannot score critical hits.
+    if (REGISTRY.get(ab.id)?.noCritsAgainst?.(sit.target, sit, scenario, state)) return 7;
+  }
   for (const eff of state.effects ?? []) {
     const v = REGISTRY.get(eff.id)?.effectCritOn?.(eff, sit, scenario, state);
     if (v !== undefined && v < best) best = v;
