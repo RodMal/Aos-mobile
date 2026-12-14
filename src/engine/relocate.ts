@@ -9,6 +9,7 @@ import {
   footprintDistanceToPolygon,
   footprintGapAtLeast,
   footprintInsidePolygon,
+  footprintOuterRadius,
   footprintPolygon,
 } from '../geom/index.js';
 import { cornerRegions, edgeStrips } from './movement.js';
@@ -399,6 +400,34 @@ export function relocateViolations(
       }
       break;
     }
+    case 'haul': {
+      // Hauled to War: within 1" of a point within 1" of the unit that moved and within 6" of the
+      // terrain feature's old spot, so within 2" of the unit and 7" of that spot (I263).
+      const mover = relocate.target ? state.units[relocate.target] : undefined;
+      const moverPolys =
+        mover && mover.status === 'battlefield'
+          ? unitFootprints(scenario, mover).map((fp) => footprintPolygon(fp))
+          : [];
+      const nearMover = fps.some((fp) =>
+        moverPolys.some((poly) => footprintDistanceToPolygon(fp, poly) <= HAUL_UNIT_RANGE),
+      );
+      const was = relocate.point;
+      const nearOld =
+        !!was &&
+        fps.some(
+          (fp) =>
+            footprintDistanceToPolygon(fp, circlePolygon(was.x, was.y, footprintOuterRadius(fp))) <=
+            HAUL_TERRAIN_RANGE,
+        );
+      if (!nearMover || !nearOld) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within 2" of ${mover?.name ?? 'the unit'} and close to where it stood.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'sally': {
       // Sally Forth: wholly within 6" of the Cogfort; in combat only within 1/2" of an enemy (I262).
       const fort = relocate.target ? state.units[relocate.target] : undefined;
@@ -608,6 +637,9 @@ export const EMERGE_GAP = 9;
 /** Sally Forth: wholly within 6" of the Cogfort; in combat, within 1/2" of an enemy unit. */
 export const SALLY_RANGE = 6;
 export const SALLY_CHARGE_GAP = 0.5;
+/** Hauled to War: within 2" of the unit, and its point within 6" of the old spot. */
+export const HAUL_UNIT_RANGE = 2;
+export const HAUL_TERRAIN_RANGE = 7;
 
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {

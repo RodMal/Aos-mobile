@@ -614,7 +614,12 @@ export interface Relocation {
      * Sally Forth: wholly within 6" of `target` (the Conqueror Cogfort), and either not in combat
      * or within 1/2" of an enemy unit; set up in combat, it has charged.
      */
-    | 'sally';
+    | 'sally'
+    /**
+     * Hauled to War: the faction terrain within 2" of `target` (the unit that moved), and within
+     * 7" of where it stood (`point`).
+     */
+    | 'haul';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

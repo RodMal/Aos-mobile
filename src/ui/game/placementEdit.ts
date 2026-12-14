@@ -271,6 +271,11 @@ export function setUpLimits(
       limits.push('Not in combat');
       gap = 0;
       break;
+    case 'haul':
+      limits.push(`Within 2" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`);
+      limits.push('Close to where it stood');
+      gap = top.minEnemyGap ?? 3;
+      break;
     case 'sally':
       limits.push(
         `Wholly within 6" of ${(rel.target && state.units[rel.target]?.name) || 'the Cogfort'}`,

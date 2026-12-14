@@ -44,6 +44,7 @@ import {
   FOR_SIGMAR_ID,
   SPHERE_CELESTIAL_ID,
   ALL_ABOARD_ID,
+  HAULED_TO_WAR_ID,
   SALLY_FORTH_ID,
   SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
@@ -1161,3 +1162,39 @@ function setupFort() {
     Object.values(s.units).filter((u) => u.owner === 0 && u.name === name);
   return { ...base, all };
 }
+
+describe('Cities of Sigmar Hauled to War (CS11u)', () => {
+  it('after a Normal Move from within 3", Dawner\'s Triumph is set up again near the unit', () => {
+    const { scenario, engine, fresh, named, foes, gapFor } = setup(DAWNER_LIST);
+    const s = fresh();
+    const wagon = named(s, "Dawner's Triumph");
+    const flag = named(s, 'Flagellants');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [wagon.id, flag.id, enemy.id]);
+    placeUnit(scenario, s, wagon.id, 20, 20);
+    placeUnit(scenario, s, flag.id, 20 + gapFor(wagon, flag) + 1, 20);
+    placeUnit(scenario, s, enemy.id, 55, 40);
+    s.phase = 'movement';
+    let t = engine.apply(s, { t: 'move', unit: flag.id, kind: 'normal' }).state;
+    const f = t.units[flag.id]!;
+    t = engine.apply(t, {
+      t: 'place',
+      placement: {
+        unit: flag.id,
+        models: f.models.map((m, i) => ({ i, x: m.x + 4, y: m.y, rot: m.rot })),
+      },
+    }).state;
+    const ask = t.stack.at(-1)!;
+    expect(ask.t === 'packChoice' && ask.key).toBe('cosHauledToWar');
+    t = engine.apply(t, { t: 'choose', value: 'haul' }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: wagon.id, reason: 'relocate' });
+    const w = t.units[wagon.id]!.models[0]!;
+    const far = { unit: wagon.id, models: [{ i: 0, x: 45, y: 10, rot: w.rot }] };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const by = nearTargetPlacement(engine, t, t.units[wagon.id]!, t.units[flag.id]!, 14)!;
+    expect(by).not.toBeNull();
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(t.units[wagon.id]!.models[0]!.x).not.toBe(w.x);
+    expect(armyUsedIds(t)).toContain(HAULED_TO_WAR_ID);
+  });
+});

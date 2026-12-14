@@ -603,12 +603,14 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     intoThemFights(ctx, player);
     runDownDamage(ctx, player);
     noteForSigmar(ctx, player);
+    noteHaul(ctx, player);
     sanctifiedGround(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askSwiftShots(ctx, player);
     askFluidCombat(ctx, player);
     askForSigmar(ctx, player);
+    askHaul(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -681,6 +683,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === HAUL_KEY) {
+      answerHaul(ctx, frame, ids);
+      return;
+    }
     if (frame.key === SALLY_KEY) {
       answerSallyForth(ctx, ids);
       return;
@@ -6652,4 +6658,83 @@ function answerSallyForth(ctx: Ctx, ids: string[]): void {
     const fort = ctx.s.units[id];
     if (fort) sallyForth(ctx, fort);
   }
+}
+
+// ─── CS11u: Hauled to War ─────────────────────────────────────────────────────────────
+
+export const HAULED_TO_WAR_ID = '9233-1d25-f3ba-22b7';
+const HAUL_PENDING_ID = `${HAULED_TO_WAR_ID}:pending`;
+const HAUL_KEY = 'cosHauledToWar';
+const HAUL_DECLARE_RANGE = 3;
+const HAUL_ENEMY_GAP = 3;
+registerAbility({ id: HAULED_TO_WAR_ID, name: 'Hauled to War', kind: 'activated', bsdata: true });
+registerAbility({ id: HAUL_PENDING_ID, name: 'Hauled to War', kind: 'passive' });
+
+/** The Dawner's Triumph of `player` that can be hauled along by `unit`, if any. */
+function haulTerrain(scenario: Scenario, state: GameState, unit: UnitState): UnitState | undefined {
+  if (!hasKeyword(scenario, unit, COS) || !hasKeyword(scenario, unit, 'INFANTRY')) return undefined;
+  if (armyUsed(state, unit.owner, HAULED_TO_WAR_ID)) return undefined;
+  return unitsOf(state, unit.owner).find(
+    (t) =>
+      t.status === 'battlefield' &&
+      carries(scenario, t, HAULED_TO_WAR_ID) &&
+      unitsWithin(scenario, unit, t, HAUL_DECLARE_RANGE),
+  );
+}
+
+/** A Normal Move declared within 3" of the terrain feature notes it, to ask once it is done. */
+function noteHaul(ctx: Ctx, player: PlayerId): void {
+  const top = ctx.s.stack[ctx.s.stack.length - 1];
+  if (top?.t !== 'place' || top.reason !== 'normal') return;
+  const unit = ctx.s.units[top.unit];
+  if (!unit || unit.owner !== player || unit.moved !== null) return;
+  if (effectsOnUnit(ctx.s, unit.id).some((e) => e.id === HAUL_PENDING_ID)) return;
+  const terrain = haulTerrain(ctx.scenario, ctx.s, unit);
+  if (terrain) lay(ctx, HAUL_PENDING_ID, 'Hauled to War', terrain, unit, 'turn');
+}
+
+/** After that Normal Move: set the terrain feature up again near the unit? (I263) */
+function askHaul(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  for (const eff of [...(s.effects ?? [])]) {
+    if (eff.id !== HAUL_PENDING_ID || eff.owner !== player) continue;
+    const unit = s.units[eff.targetUnit];
+    if (unit && s.stack.some((f) => f.t === 'place' && f.unit === unit.id)) continue;
+    s.effects = (s.effects ?? []).filter((e) => e !== eff);
+    const terrain = s.units[eff.sourceUnit];
+    if (!unit || unit.moved !== 'normal' || !terrain || terrain.status !== 'battlefield') continue;
+    if (armyUsed(s, player, HAULED_TO_WAR_ID)) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: HAUL_KEY,
+      title: 'Hauled to War',
+      prompt: `Set ${terrain.name} up again next to ${unit.name}?`,
+      options: [{ id: 'haul', label: 'Haul it along' }],
+      min: 0,
+      max: 1,
+      defaults: [],
+      data: { unit: unit.id, terrain: terrain.id },
+    });
+    return;
+  }
+}
+
+function answerHaul(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const terrain = ctx.s.units[String(frame.data?.terrain ?? '')];
+  if (!ids.includes('haul') || !unit || !terrain || terrain.status !== 'battlefield') return;
+  const m = terrain.models[0];
+  if (!m) return;
+  markArmyUsed(ctx.s, unit.owner, HAULED_TO_WAR_ID);
+  ctx.events.push({ t: 'note', text: `Hauled to War: ${terrain.name} follows ${unit.name}.` });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: terrain.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: HAUL_ENEMY_GAP,
+    relocate: { kind: 'haul', target: unit.id, point: { x: m.x, y: m.y } },
+  });
 }
