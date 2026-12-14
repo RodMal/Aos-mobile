@@ -25,6 +25,7 @@ import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
 import { d6s, illegal, type Ctx } from './ctx.js';
 import { allocateDamage, inflictMortalDamage, runMortalFollowUp } from './damage.js';
+import { burningUp, devourerFed } from './manifestations.js';
 import { expectedAttacks, expectedDamage, type AttackMods } from './expected.js';
 import {
   COMBAT_RANGE,
@@ -474,6 +475,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     });
     inflictMortalDamage(ctx, attacker, r.amount, r.source);
   }
+  // Burning Up: after the Burning Head's Shoot ability (I207).
+  if (frame.mode === 'shoot') burningUp(ctx, attacker);
 }
 
 /** Fight Through the Pain's ability ID in `ability` actions. */
@@ -540,6 +543,7 @@ export function allocateOne(
     amount,
     named ?? `${attacker.name} (${frame.mode})`,
   );
+  if (!named && res.destroyed) devourerFed(ctx.scenario, attacker, s.units[id]!);
   if (!named && res.destroyed && frame.mode === 'fight' && attacker.charged) {
     s.destroyedByChargeCombat = [...(s.destroyedByChargeCombat ?? []), id];
   }

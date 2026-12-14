@@ -24,6 +24,18 @@ export const NECROTIC_VORTEX_ID = 'c711-ce6-1fb6-7abc';
 export const BOUND_FOR_THE_GREAT_OUBLIETTE_ID = '6817-e507-443e-1ff4';
 export const MULTIPLE_PARTS_ID = '9e13-160b-4a87-da4e';
 
+/** Primal Energy and Krondspine Incarnate (DK16, I207 to I209). */
+export const BURNING_UP_ID = 'c08-79dc-f4d5-dc9f';
+export const RESTORED_VIGOUR_ID = '2899-7afa-38bc-a40e';
+export const BOUNTEOUS_HEALING_ID = '5d6d-9bfb-60e3-db42';
+export const RAVENING_HUNGER_ID = '9b8b-617a-3c69-2af9';
+export const DEVOURER_OF_MAGICS_ID = '61af-1ae8-5d5e-d349';
+export const ARCANE_PREDATOR_ID = '9456-22b9-7885-e464';
+export const WILD_FORM_ID = '4f4-6041-9f7e-2585';
+/** Bounteous Healing reaches friendly units within 3"; Ravening Hunger enemy units within 1". */
+export const BOUNTEOUS_RANGE = 3;
+export const RAVENING_RANGE = 1;
+
 /** Mechanisms of Time: the two effects (`ActiveEffect.data.mode`). */
 export type TimeFlow = 'increase' | 'decrease';
 /** The `choice` of the `ability` action that uses Mechanisms of Time. */

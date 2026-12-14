@@ -6,6 +6,13 @@
  * readings in docs/RULES-DECISIONS.md S13 and I116 to I118.
  */
 import {
+  BOUNTEOUS_HEALING_ID,
+  BOUNTEOUS_RANGE,
+  BURNING_UP_ID,
+  DEVOURER_OF_MAGICS_ID,
+  RAVENING_HUNGER_ID,
+  RAVENING_RANGE,
+  RESTORED_VIGOUR_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
   hasManifestationAbility,
@@ -20,11 +27,12 @@ import {
 } from './abilities/manifestations.js';
 import { addEffect } from './abilities/effects.js';
 import { d6, illegal, rollD3, type Ctx } from './ctx.js';
-import { destroyUnit, inflictMortalDamage } from './damage.js';
+import { allocateDamage, destroyUnit, healUnit, inflictMortalDamage } from './damage.js';
 import {
   aliveIndices,
   hasKeyword,
   modelFootprint,
+  opponent,
   footprintsWithin,
   profileOf,
   unitFootprints,
@@ -412,5 +420,133 @@ export function morbidDetonations(ctx: Ctx): void {
       }
     }
     destroyUnit(ctx, unit, 'Morbid Detonation');
+  }
+}
+
+// ─── Primal Energy and Krondspine Incarnate (DK16) ──────────────────────────────
+
+/** Marks a Krondspine that destroyed an enemy manifestation this turn (Devourer of Magics). */
+export const DEVOURER_FED = 'devourer-fed';
+
+const notUsed = (unit: UnitState, id: string): boolean => !(unit.abilitiesUsed ?? []).includes(id);
+
+/** Your own `phase`, nothing else going on: when a unit's own ability can be used. */
+const inOwnPhase = (state: GameState, unit: UnitState, phase: GameState['phase']): boolean =>
+  state.phase === phase && state.active === unit.owner && state.stack.length === 0;
+
+const notTerrain = (scenario: Scenario, u: UnitState): boolean =>
+  !profileOf(scenario, u).isFactionTerrain;
+
+/** Bounteous Healing: the friendly units within 3" of the Lifeswarm, not the Lifeswarm itself. */
+export function bounteousTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+  return unitsOf(state, unit.owner)
+    .filter(
+      (u) =>
+        u.id !== unit.id &&
+        notTerrain(scenario, u) &&
+        unitsWithin(scenario, unit, u, BOUNTEOUS_RANGE),
+    )
+    .map((u) => u.id);
+}
+
+/** Bounteous Healing, once in your movement phase: Heal (3) a friendly unit within 3" (I208). */
+export function bounteousOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, BOUNTEOUS_HEALING_ID)) return [];
+  if (!inOwnPhase(state, unit, 'movement') || !notUsed(unit, BOUNTEOUS_HEALING_ID)) return [];
+  const targets = bounteousTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: BOUNTEOUS_HEALING_ID,
+          name: 'Bounteous Healing',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+/** Ravening Hunger: the enemy units within 1" of the Jaws once they have charged this turn. */
+export function raveningOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, RAVENING_HUNGER_ID)) return [];
+  if (!inOwnPhase(state, unit, 'charge') || !unit.charged) return [];
+  if (!notUsed(unit, RAVENING_HUNGER_ID)) return [];
+  const targets = unitsOf(state, opponent(unit.owner))
+    .filter((u) => notTerrain(scenario, u) && unitsWithin(scenario, unit, u, RAVENING_RANGE))
+    .map((u) => u.id);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: RAVENING_HUNGER_ID,
+          name: 'Ravening Hunger',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+/** Uses Bounteous Healing or Ravening Hunger on `action.target`. */
+export function usePrimalAbility(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = [
+    ...bounteousOptions(scenario, s, unit),
+    ...raveningOptions(scenario, s, unit),
+  ].find((o) => o.t === 'ability' && o.abilityId === action.abilityId);
+  if (!option || option.t !== 'ability') illegal('That ability cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (!target || !option.targets.includes(target.id)) illegal(`${option.name}: pick a target.`);
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), action.abilityId];
+  if (action.abilityId === BOUNTEOUS_HEALING_ID) {
+    healUnit(ctx, target, 3, 'Bounteous Healing');
+    return;
+  }
+  const dice = Array.from({ length: 10 }, () => d6(ctx));
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ravening Hunger', dice });
+  const hits = dice.filter((d) => d >= 5).length;
+  if (hits > 0) inflictMortalDamage(ctx, target, hits, 'Ravening Hunger');
+}
+
+/** Burning Up: after the Burning Head shoots, 1 damage point on itself, with no ward roll. */
+export function burningUp(ctx: Ctx, unit: UnitState): void {
+  if (!usableManifestation(ctx.scenario, unit, BURNING_UP_ID)) return;
+  allocateDamage(ctx, unit, 1, 'Burning Up');
+}
+
+/** Devourer of Magics: `attacker` destroyed `target`; a Krondspine remembers an enemy manifestation. */
+export function devourerFed(scenario: Scenario, attacker: UnitState, target: UnitState): void {
+  if (!target.isManifestation || target.owner === attacker.owner) return;
+  if (!usableManifestation(scenario, attacker, DEVOURER_OF_MAGICS_ID)) return;
+  if (notUsed(attacker, DEVOURER_FED)) {
+    attacker.abilitiesUsed = [...(attacker.abilitiesUsed ?? []), DEVOURER_FED];
+  }
+}
+
+/** End of any turn: Restored Vigour heals the Lifeswarm 3; a fed Krondspine heals 6 (I207, I209). */
+export function primalEndOfTurn(ctx: Ctx): void {
+  const { s, scenario } = ctx;
+  for (const id of [...s.unitOrder]) {
+    const unit = s.units[id]!;
+    if (usableManifestation(scenario, unit, RESTORED_VIGOUR_ID)) {
+      healUnit(ctx, unit, 3, 'Restored Vigour');
+    }
+    if (
+      usableManifestation(scenario, unit, DEVOURER_OF_MAGICS_ID) &&
+      !notUsed(unit, DEVOURER_FED)
+    ) {
+      healUnit(ctx, unit, 6, 'Devourer of Magics');
+    }
   }
 }

@@ -21,7 +21,8 @@ import {
   vassalOf,
 } from '../../rules/factions/kroak.js';
 import { tepokBonus } from '../../rules/factions/seraphon.js';
-import { applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
+import { allocateDamage, applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
+import { hasManifestationAbility, WILD_FORM_ID } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
 import {
@@ -767,7 +768,11 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished) {
+    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+      // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
+      ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
+      allocateDamage(ctx, target, 6, 'Wild Form');
+    } else if (banished) {
       destroyUnit(ctx, target, 'Banish Manifestation');
     }
     return;

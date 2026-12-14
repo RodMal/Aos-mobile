@@ -378,6 +378,48 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     summonMinEnemyGap: 9,
   },
 
+  // ─── Primal Energy and Krondspine Incarnate (Manifestation Summons, DK16) ─────
+  {
+    id: 'be33-a164-e7f7-918c',
+    name: 'Summon Burning Head',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 5,
+    summonWarscrollId: 'e1cc-64dc-f765-b9cc',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: '3287-7355-d3c6-3f71',
+    name: 'Summon Emerald Lifeswarm',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 6,
+    summonWarscrollId: '3071-fc11-4eb8-bbcc',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: '5c89-2809-149c-7e83',
+    name: "Summon Ravenak's Gnashing Jaws",
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 7,
+    summonWarscrollId: '41c4-2f6a-0d3c-a23e',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: 'c684-4dbe-dd58-981c',
+    name: 'Summon Krondspine Incarnate of Ghur',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 8,
+    summonWarscrollId: '4ba0-e87-36e0-db58',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+
   // ─── Morbid Conjuration (Manifestation Summons) ─────────────────────────────
   {
     id: '1b29-60f4-48d2-a6bb',

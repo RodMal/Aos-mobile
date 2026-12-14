@@ -10,6 +10,9 @@ import { hasKeyword, profileOf, unitWhollyWithin, unitsWithin } from '../query.j
 import { registerAbility } from './effects.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+  BOUNTEOUS_HEALING_ID,
+  BURNING_UP_ID,
+  DEVOURER_OF_MAGICS_ID,
   DANCING_BLADES_ID,
   MECHANISMS_AREA,
   MECHANISMS_OF_TIME_ID,
@@ -18,6 +21,9 @@ import {
   NADIR_RANGE,
   NECROTIC_VORTEX_ID,
   PULL_OF_THE_NADIR_ID,
+  RAVENING_HUNGER_ID,
+  RESTORED_VIGOUR_ID,
+  WILD_FORM_ID,
 } from './manifestations.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -66,6 +72,13 @@ export const MANIFESTATION_ABILITIES: AbilityDefinition[] = [
     effectGrants: (effect) => ({ moveBonus: -Number(effect.data?.amount ?? 0) }),
   },
   { id: MULTIPLE_PARTS_ID, name: 'Multiple Parts', kind: 'passive', bsdata: true },
+  // Primal Energy and Krondspine Incarnate (DK16): the behaviour is in the engine.
+  { id: BURNING_UP_ID, name: 'Burning Up', kind: 'passive', bsdata: true },
+  { id: RESTORED_VIGOUR_ID, name: 'Restored Vigour', kind: 'activated', bsdata: true },
+  { id: BOUNTEOUS_HEALING_ID, name: 'Bounteous Healing', kind: 'activated', bsdata: true },
+  { id: RAVENING_HUNGER_ID, name: 'Ravening Hunger', kind: 'activated', bsdata: true },
+  { id: DEVOURER_OF_MAGICS_ID, name: 'Devourer of Magics', kind: 'activated', bsdata: true },
+  { id: WILD_FORM_ID, name: 'Wild Form', kind: 'passive', bsdata: true },
 ];
 
 for (const def of MANIFESTATION_ABILITIES) registerAbility(def);
