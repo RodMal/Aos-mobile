@@ -305,6 +305,8 @@ export type Frame =
          * the Sylvaneth creeping overgrowth.
          */
         near?: { units: UnitId[]; range: number };
+        /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
+        edge?: number;
       };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;

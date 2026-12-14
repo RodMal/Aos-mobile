@@ -50,6 +50,10 @@ export function commandBlocker(
   unit: UnitState,
   destroyedUnit = false,
 ): string | null {
+  // Prophecy of Tyranny: no commands while in combat with Blood Ritual's target.
+  if (unitGrants(scenario, state, unit).cannotUseCommands) {
+    return `${unit.name} cannot use commands (Prophecy of Tyranny).`;
+  }
   return baseCommandBlocker(
     state,
     player,

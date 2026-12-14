@@ -503,6 +503,9 @@ export function checkPlacement(
     ...(top?.t === 'place' && top.replacement?.near
       ? { replacement: { near: top.replacement.near } }
       : {}),
+    ...(top?.t === 'place' && top.replacement?.edge !== undefined
+      ? { replacement: { edge: top.replacement.edge } }
+      : {}),
     ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
       ? { allowLeaveCombat: true }
       : {}),

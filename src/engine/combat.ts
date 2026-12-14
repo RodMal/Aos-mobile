@@ -57,7 +57,14 @@ export function usedWeapon(
   unit: UnitState,
   weapon: Weapon,
 ): Weapon {
-  return abilityWeapon(scenario, state, unit, asterismWeapon(scenario, state, unit, weapon));
+  const used = abilityWeapon(scenario, state, unit, asterismWeapon(scenario, state, unit, weapon));
+  // Prophecy of Shelter: other than Companion, weapon abilities have no effect.
+  if (!unitGrants(scenario, state, unit).weaponAbilitiesOff) return used;
+  return {
+    ...used,
+    abilities: used.abilities.filter((a) => a.t === 'companion'),
+    abilityText: used.abilityText.filter((t) => /companion/i.test(t)),
+  };
 }
 
 /** True when the unit may shoot this turn at all (weapons and targets aside). */
@@ -186,8 +193,9 @@ export function weaponTargets(
     if (!mayShoot(unit, grants.runAndShoot, grants.retreatAndShoot)) return [];
     const engaged = inCombat(scenario, state, unit);
     weapons = profile.weapons
-      .filter((w) => w.kind === 'ranged' && (!engaged || hasAbility(w, 'shootInCombat')))
-      .map((w) => usedWeapon(scenario, state, unit, w));
+      .filter((w) => w.kind === 'ranged')
+      .map((w) => usedWeapon(scenario, state, unit, w))
+      .filter((w) => !engaged || hasAbility(w, 'shootInCombat'));
     if (weapons.length === 0) return [];
     const maxRange = Math.max(
       ...weapons.map((w) => effectiveWeaponRange(scenario, state, unit, w.range)),
@@ -422,7 +430,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       ctx.rng,
       roll.damage + roll.mortal,
       targetWard,
-      wardRollModifier(scenario, s, target),
+      wardRollModifier(scenario, s, target) -
+        (frame.mode === 'fight' ? (unitGrants(scenario, s, attacker).combatWardPenalty ?? 0) : 0),
     );
     ctx.events.push({
       t: 'attacks',

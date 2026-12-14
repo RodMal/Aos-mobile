@@ -52,6 +52,7 @@ import {
   returnPosition,
 } from '../../engine/damage.js';
 import { moveOf } from './seraphon.js';
+import { silencedByRoar } from './thunderousRoar.js';
 import {
   isManifestationInPlayOrBanished,
   setUpManifestation,
@@ -272,6 +273,10 @@ interface DokState extends PackState {
   exiled: string[];
   /** The Krethusa whose Omens of Doom effects are being picked. */
   omensBy: string | null;
+  /** Gift of Foresight has been used (Once Per Battle). */
+  giftUsed: boolean;
+  /** The Blood Ritual whose effect is being picked. */
+  ritual: { caster: string; target: string } | null;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -2157,6 +2162,8 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       prophecy: {},
       exiled: [],
       omensBy: null,
+      giftUsed: false,
+      ritual: null,
     };
   },
   startOfRound(ctx, player) {
@@ -2186,6 +2193,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     askTenebrous(ctx, player);
   },
   startOfPhase(ctx, player) {
+    croneseerPoints(ctx, player);
     snapshot(ctx, player, true);
     snapshotPlaces(ctx, player);
     const st = dok(ctx.s, player);
@@ -2241,6 +2249,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...idolOption(scenario, state, unit, decision),
       ...gazeOption(scenario, state, unit, decision),
       ...auraOption(scenario, state, unit, decision),
+      ...giftOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -2324,6 +2333,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === WRACKING_GAZE_ID) {
       useGaze(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === GIFT_OF_FORESIGHT_ID) {
+      useGift(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === AURA_OF_AGONY_ID) {
@@ -2468,6 +2481,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       case 'omens':
         applyOmens(ctx, st, ids);
+        return;
+      case 'bloodRitual':
+        answerRitual(ctx, st, id);
         return;
     }
   },
@@ -3467,6 +3483,24 @@ function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision)
     }
   }
   if (d.kind === 'main' && d.phase === 'movement' && state.active === player) {
+    for (const unit of unitsOf(state, player)) {
+      const gift = giftOption(scenario, state, unit, d)[0];
+      if (gift?.t !== 'ability') continue;
+      // Gift of Foresight: the destroyed unit worth the most points, if it fits at an edge.
+      const best = [...gift.targets].sort(
+        (a, b) =>
+          profileOf(scenario, state.units[b]!).points -
+            profileOf(scenario, state.units[a]!).points || (a < b ? -1 : 1),
+      )[0]!;
+      const action: Action = {
+        t: 'ability',
+        unit: unit.id,
+        abilityId: GIFT_OF_FORESIGHT_ID,
+        target: best,
+      };
+      const next = engine.apply(state, action).state;
+      if (edgeReplacementPlacement(engine, next, next.units[best]!, GIFT_EDGE)) return action;
+    }
     for (const unit of unitsOf(state, player)) {
       if (shadowLeapOption(scenario, state, unit, d).length === 0) continue;
       if (inCombat(scenario, state, unit)) continue;
@@ -5307,4 +5341,227 @@ function endExile(ctx: Ctx, st: DokState): void {
     if (u) delete u.powerLevelPenalty;
   }
   if (st.exiled?.length) st.exiled = [];
+}
+
+// ─── DK14b: Krethusa the Croneseer (Scourge of Ghyran) ─────────────────────────
+
+export const GIFT_OF_FORESIGHT_ID = 'b734-f8f1-4d15-8275';
+export const BLOOD_RITUAL_ID = '428f-5c35-4723-56b4';
+export const CRONESEER_SOG_ID = 'b205-3423-c4ff-f488';
+/** Gift of Foresight: the replacement is set up wholly within this of a battlefield edge. */
+export const GIFT_EDGE = 9;
+
+/** Destroyed friendly non-Unique Daughters of Khaine Aelf Infantry or Cavalry, not yet replaced. */
+function giftTargets(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'destroyed' &&
+        !u.replaced &&
+        !u.isManifestation &&
+        hasKeyword(scenario, u, DOK) &&
+        hasKeyword(scenario, u, 'AELF') &&
+        !hasKeyword(scenario, u, 'UNIQUE') &&
+        (hasKeyword(scenario, u, 'INFANTRY') || hasKeyword(scenario, u, 'CAVALRY')),
+    );
+}
+
+function giftOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'movement') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield' || state.stack.length > 0) {
+    return [];
+  }
+  if (!hasOwn(scenario, unit, GIFT_OF_FORESIGHT_ID)) return [];
+  const st = dok(state, unit.owner);
+  if (!st || st.giftUsed || state.players[unit.owner].cp < 1 || unit.commandUsed) return [];
+  if (silencedByRoar(state, unit) || unitGrants(scenario, state, unit).cannotUseCommands) return [];
+  const targets = giftTargets(scenario, state, unit.owner).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: GIFT_OF_FORESIGHT_ID,
+      name: 'Gift of Foresight (1 CP: half a destroyed unit returns at a battlefield edge)',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+/**
+ * Gift of Foresight, once per battle, 1 CP: a replacement with half the models (rounded up),
+ * wholly within 9" of a battlefield edge and more than 9" from all enemy units (I197).
+ */
+function useGift(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = unit ? giftOption(scenario, s, unit, decision)[0] : undefined;
+  if (!unit || option?.t !== 'ability') illegal('Gift of Foresight cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick a destroyed non-Unique Daughters of Khaine Aelf Infantry or Cavalry unit.');
+  }
+  const target = s.units[targetId]!;
+  const undo = {
+    unit: JSON.parse(JSON.stringify(target)) as UnitState,
+    player: JSON.parse(JSON.stringify(s.players[unit.owner])) as PlayerState,
+  };
+  dok(s, unit.owner)!.giftUsed = true;
+  s.players[unit.owner].cp -= 1;
+  const keep = Math.ceil(target.models.length / 2);
+  target.models.forEach((m, i) => {
+    m.alive = i < keep;
+  });
+  target.damage = 0;
+  target.maxModels = keep;
+  // Core 24.2: a replacement unit cannot be replaced again.
+  target.replaced = true;
+  ctx.events.push({
+    t: 'note',
+    text: `Gift of Foresight (1 CP): ${target.name} returns with ${keep} models within ${GIFT_EDGE}" of a battlefield edge.`,
+  });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'replacement',
+    allowance: 0,
+    dice: [],
+    replacement: { undo, edge: GIFT_EDGE },
+  });
+}
+
+/**
+ * Gift of Foresight: a legal set-up wholly within `range` of a battlefield edge, the one nearest
+ * the battlefield's centre. Null if there is none.
+ */
+export function edgeReplacementPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+): Placement | null {
+  const { width: w, height: h } = engine.scenario.battlefield;
+  const mid = { x: w / 2, y: h / 2 };
+  const d = range / 2;
+  const spots: { x: number; y: number }[] = [];
+  for (let x = d; x <= w - d; x += 3) spots.push({ x, y: d }, { x, y: h - d });
+  for (let y = d; y <= h - d; y += 3) spots.push({ x: d, y }, { x: w - d, y });
+  spots.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y));
+  for (const c of spots) {
+    const facing = (Math.atan2(mid.y - c.y, mid.x - c.x) * 180) / Math.PI;
+    const p = formPlacement(engine.scenario, unit, c, facing);
+    if (engine.checkPlacement(state, p).length === 0) return p;
+  }
+  return null;
+}
+
+type Ritual = 'tyranny' | 'shelter' | 'retribution';
+const RITUAL_LABEL: Record<Ritual, string> = {
+  tyranny: 'Prophecy of Tyranny: enemies in combat with it cannot use commands',
+  shelter:
+    'Prophecy of Shelter: enemy weapon abilities other than Companion do nothing in combat with it',
+  retribution: 'Prophecy of Retribution: -1 to ward rolls against its combat attacks',
+};
+
+/**
+ * Blood Ritual, chanting value 3: 1 effect on a friendly Daughters of Khaine Aelf Infantry or
+ * Cavalry unit until the start of your next turn, or all 3 on 9+ (I198).
+ */
+registerAbility({
+  id: BLOOD_RITUAL_ID,
+  name: 'Blood Ritual',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  highChantThreshold: 9,
+  target: {
+    ...FRIENDLY_DOK,
+    filter: (scenario, _state, _source, t) =>
+      !t.isManifestation &&
+      hasKeyword(scenario, t, 'AELF') &&
+      (hasKeyword(scenario, t, 'INFANTRY') || hasKeyword(scenario, t, 'CAVALRY')),
+  },
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    if ((roll ?? 0) >= 9) {
+      applyRitual(ctx, unit, target, ['tyranny', 'shelter', 'retribution']);
+      return;
+    }
+    const st = dok(ctx.s, unit.owner);
+    if (!st) return;
+    st.ritual = { caster: unit.id, target: target.id };
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player: unit.owner,
+      key: 'bloodRitual',
+      title: 'Blood Ritual',
+      prompt: `Pick the effect on ${target.name} until the start of your next turn.`,
+      options: (['shelter', 'retribution', 'tyranny'] as const).map((r) => ({
+        id: r,
+        label: RITUAL_LABEL[r],
+      })),
+      min: 1,
+      max: 1,
+      defaults: ['shelter'],
+    });
+  },
+  effectGrants: (eff) => (eff.data?.retribution === true ? { combatWardPenalty: 1 } : {}),
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    if (unit.owner === eff.owner || unit.status !== 'battlefield') return {};
+    if (eff.data?.tyranny !== true && eff.data?.shelter !== true) return {};
+    const target = state.units[eff.targetUnit];
+    if (!target || target.status !== 'battlefield') return {};
+    if (!unitsWithin(scenario, unit, target, COMBAT_RANGE)) return {};
+    return {
+      ...(eff.data?.tyranny === true ? { cannotUseCommands: true } : {}),
+      ...(eff.data?.shelter === true ? { weaponAbilitiesOff: true } : {}),
+    };
+  },
+});
+
+function applyRitual(ctx: Ctx, caster: UnitState, target: UnitState, picks: Ritual[]): void {
+  castOn(
+    ctx,
+    BLOOD_RITUAL_ID,
+    'Blood Ritual',
+    caster,
+    target,
+    'startOfNextTurn',
+    Object.fromEntries(picks.map((p) => [p, true])),
+  );
+  for (const p of picks) {
+    ctx.events.push({ t: 'note', text: `Blood Ritual on ${target.name}: ${RITUAL_LABEL[p]}.` });
+  }
+}
+
+function answerRitual(ctx: Ctx, st: DokState, id: string | undefined): void {
+  const ritual = st.ritual;
+  st.ritual = null;
+  const caster = ritual ? ctx.s.units[ritual.caster] : undefined;
+  const target = ritual ? ctx.s.units[ritual.target] : undefined;
+  if (!caster || !target || !id) return;
+  applyRitual(ctx, caster, target, [id as Ritual]);
+}
+
+/** The Croneseer (Scourge of Ghyran): D3 ritual points at the start of each enemy hero phase (I199). */
+registerAbility({ id: CRONESEER_SOG_ID, name: 'The Croneseer', kind: 'activated', bsdata: true });
+
+function croneseerPoints(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'hero' || ctx.s.active === player) return;
+  for (const u of unitsOf(ctx.s, player)) {
+    if (!hasOwn(ctx.scenario, u, CRONESEER_SOG_ID)) continue;
+    const n = rollD3(ctx, player, `The Croneseer (${u.name})`);
+    u.ritualPoints = (u.ritualPoints ?? 0) + n;
+    ctx.events.push({
+      t: 'note',
+      text: `The Croneseer: ${u.name} gains ${n} ritual point(s) (${u.ritualPoints}).`,
+    });
+  }
 }

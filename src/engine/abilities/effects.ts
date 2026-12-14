@@ -481,6 +481,12 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
       mergeGrants(grants, def.effectGrants(eff, unit, scenario, state));
     }
   }
+  for (const eff of state.effects ?? []) {
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectAuraGrants) {
+      mergeGrants(grants, def.effectAuraGrants(eff, unit, scenario, state));
+    }
+  }
 
   if (unit.status === 'battlefield') {
     const late = lateAuraDefinitions();
@@ -615,6 +621,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.magicWard) into.magicWard = Math.min(into.magicWard ?? 7, add.magicWard);
   if (add.notTargetableByEnemyShootingOrSpells) into.notTargetableByEnemyShootingOrSpells = true;
   if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
+  if (add.cannotUseCommands) into.cannotUseCommands = true;
+  if (add.weaponAbilitiesOff) into.weaponAbilitiesOff = true;
+  if (add.combatWardPenalty) {
+    into.combatWardPenalty = (into.combatWardPenalty ?? 0) + add.combatWardPenalty;
+  }
   if (add.unmodifiedHitsFailUpTo) {
     into.unmodifiedHitsFailUpTo = Math.max(
       into.unmodifiedHitsFailUpTo ?? 0,
