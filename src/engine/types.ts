@@ -161,6 +161,11 @@ export interface UnitState {
   /** Ability IDs used by this unit in the current turn (Rule of One per unit). */
   abilitiesUsed?: string[];
   /**
+   * Enemy units this unit's moves passed across this turn, kept only for a unit with an ability
+   * that asks (Guild Bombs, `tracksPassedAcross`).
+   */
+  passedAcross?: UnitId[];
+  /**
    * Sunblood Pack: its Venomites tag was removed (Venomite Swarm rolled a 1). The tag is not a
    * model on the board: a Sunblood Pack carries it from the start, and this marks it gone (I104, R17).
    */

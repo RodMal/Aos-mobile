@@ -39,7 +39,8 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { healUnit, modelRoom, returnPosition } from '../../engine/damage.js';
+import { healUnit, inflictMortalDamage, modelRoom, returnPosition } from '../../engine/damage.js';
+import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { knownSpellAndSummonIds } from '../../engine/abilities/magic.js';
 import { footprintOuterRadius } from '../../geom/index.js';
 import {
@@ -562,6 +563,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...cs4cUnitOptions(scenario, state, unit, decision),
       ...cs5UnitOptions(scenario, state, unit, decision),
       ...cs5bUnitOptions(scenario, state, unit, decision),
+      ...cs8aUnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -569,12 +571,15 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...hurlOption(scenario, state, u),
       ...seenWorseOption(scenario, state, u),
       ...grappleOption(scenario, state, u),
+      ...cs8aCombatOptions(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
     if (cs4cUseAbility(ctx, action)) return true;
     if (cs5UseAbility(ctx, action)) return true;
     if (cs5bUseAbility(ctx, action)) return true;
+    if (cs8aUseAbility(ctx, action)) return true;
+    if (cs8aUseCombat(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -2163,5 +2168,725 @@ registerAbility({
     const target = state.units[eff.targetUnit];
     if (!target || target.status !== 'battlefield' || unit.owner === eff.owner) return undefined;
     return unitsWithin(scenario, unit, target, 3) ? 1 : undefined;
+  },
+});
+
+// ─── CS8a: war machine and monster warscroll abilities, first batch ────────────────────
+
+export const MARSHAL_GRIFFON_DAMAGED_ID = '644e-a351-447b-1552';
+export const BATTLEMAGE_GRIFFON_DAMAGED_ID = 'e944-5a45-a99-3bce';
+export const CONQUEROR_DAMAGED_ID = '5678-54a5-4957-02ea';
+export const CANNONADE_DAMAGED_ID = '98a3-ec31-ff23-06ad';
+export const STORM_OF_SHEMTEK_IDS = ['590e-ea03-6f45-eb7f', '3d36-c99d-6221-d9fd'];
+export const PORTENTS_OF_BATTLE_IDS = ['3e84-9072-f8af-e91d', '2ad4-9e95-8cb8-a74c'];
+export const AURA_OF_PROTECTION_IDS = ['e1f4-90e5-462c-541', '492a-3d01-ab36-6409'];
+export const MORE_PRESSURE_IDS = ['6224-23ad-e7b2-152c', '321e-760e-c267-6548'];
+export const RUNIC_CRUCIBLE_ID = '9494-ad55-d1f4-e146';
+export const PIERCING_BLOODROAR_ID = 'fa49-a1dc-a44e-95c4';
+export const GHURISH_FEROCITY_ID = '6eb1-8714-3982-1690';
+export const DIVISION_COMMANDER_ID = '149d-21e8-ee37-ede';
+export const DIRECT_THE_GYROCORPS_ID = 'eed6-7-7562-e58a';
+export const INCANDESCENT_INCINERATION_ID = 'f726-3695-c3c0-458c';
+export const FLAMES_OF_AQSHY_ID = '18a1-61b5-2577-80dd';
+export const INCANDESCENT_ID = 'cos-incandescent';
+export const TACTICAL_ACUMEN_ID = '2402-bae6-698b-bd1';
+export const GUILD_BOMBS_ID = 'a4-12f1-9264-1ccb';
+export const GRUDGEBUSTER_BOMBS_ID = '63ec-904c-b04d-116f';
+export const CRUCIBLE_OF_RAGE_ID = '6456-4a7a-d0e4-b3c8';
+const DROP_IT_ALL = 'cos-drop-it-all';
+const TACTICAL_BOMBING = 'cos-tactical-bombing';
+const SPEND_RAGE = 'cos-spend-rage';
+const ROLL_FOR_RAGE = 'cos-roll-for-rage';
+const MORE_PRESSURE_WHEELS = 'cos-more-pressure-wheels';
+const MORE_PRESSURE_GUNS = 'cos-more-pressure-guns';
+const TWIN_BEAKS = "Griffon's Razor Claws and Twin Beaks";
+
+for (const [id, weapon] of [
+  [MARSHAL_GRIFFON_DAMAGED_ID, "Griffon's Razor Claws and Deadly Beak"],
+  [BATTLEMAGE_GRIFFON_DAMAGED_ID, TWIN_BEAKS],
+] as const) {
+  registerAbility(battleDamaged(id, weapon, 4));
+}
+for (const id of [CONQUEROR_DAMAGED_ID, CANNONADE_DAMAGED_ID]) {
+  registerAbility({
+    ...battleDamaged(id, 'Crushing Iron Feet', 3),
+    controlFor: (unit) => (unit.damage >= BATTLE_DAMAGED_FROM ? 5 : undefined),
+  });
+}
+
+/**
+ * An arcane manipulation roll of D6, passed on a 3+; +1 for a WIZARD under orders in the
+ * Collegiate Exemplars formation (Masters of the Arcane).
+ */
+function arcane(ctx: Ctx, unit: UnitState, name: string): boolean {
+  const die = rollD6(ctx);
+  const bonus =
+    inFormation(ctx.scenario, unit.owner, MASTERS_OF_THE_ARCANE_ID) &&
+    hasKeyword(ctx.scenario, unit, 'WIZARD') &&
+    underOrders(ctx.s, unit)
+      ? 1
+      : 0;
+  ctx.events.push({ t: 'roll', player: unit.owner, label: `${name} (3+)`, dice: [die] });
+  if (die + bonus < 3) ctx.events.push({ t: 'note', text: `${name} fails (${die + bonus}).` });
+  return die + bonus >= 3;
+}
+
+const named = (scenario: Scenario, unit: UnitState, ...names: string[]): boolean =>
+  names.includes(typeOf(scenario, unit));
+
+/** Visible friendly units wholly within `range` of `unit`, the unit itself included. */
+function friendsNear(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+  ok: (t: UnitState) => boolean,
+): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.status === 'battlefield' &&
+      !t.isManifestation &&
+      ok(t) &&
+      (t.id === unit.id ||
+        (unitWhollyWithin(scenario, unit, t, range) && isUnitVisible(scenario, state, unit, t))),
+  );
+}
+
+interface Cs8Activated {
+  ids: readonly string[];
+  name: string;
+  label: string;
+  phase: 'hero' | 'shooting' | 'movement';
+  /** Once Per Battle for the unit, not Once Per Turn (Army). */
+  perBattle?: boolean;
+  /** Up to this many targets, all picked for you (I234); otherwise one target you pick. */
+  upTo?: number;
+  /** The ability's own choices (More Pressure!), each a separate option. */
+  choices?: readonly { choice: string; label: string }[];
+  /** Whether a choice can be picked now (Crucible of Rage: a rage die to spend). */
+  choiceOk?: (state: GameState, unit: UnitState, choice: string) => boolean;
+  targets: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[];
+  use: (ctx: Ctx, unit: UnitState, targets: UnitState[], choice?: string) => void;
+}
+
+/** Enemy units without FLY that this unit passed across this turn, after a MOVE this phase. */
+function bombTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (unit.moved !== 'normal' && unit.moved !== 'run' && unit.moved !== 'retreat') return [];
+  return (unit.passedAcross ?? [])
+    .map((id) => state.units[id])
+    .filter(
+      (e): e is UnitState => !!e && e.status === 'battlefield' && !hasKeyword(scenario, e, 'FLY'),
+    );
+}
+
+/** A D3 on `target`: on a 2+, that much mortal damage. */
+function bomb(ctx: Ctx, unit: UnitState, target: UnitState, name: string): void {
+  if (target.status !== 'battlefield') return;
+  const d = rollD3(ctx, unit.owner, `${name} (${target.name}, 2+)`);
+  if (d >= 2) inflictMortalDamage(ctx, target, d, name);
+}
+
+const dropUsedKey = (unit: UnitState): string => `${unit.id}:${DROP_IT_ALL}`;
+
+const CS8_ACTIVATED: Cs8Activated[] = [
+  {
+    ids: [GUILD_BOMBS_ID],
+    name: 'Guild Bombs',
+    label: 'Guild Bombs',
+    phase: 'movement',
+    perBattle: true,
+    targets: bombTargets,
+    use: (ctx, unit, [target]) => bomb(ctx, unit, target!, 'Guild Bombs'),
+  },
+  {
+    ids: [GRUDGEBUSTER_BOMBS_ID],
+    name: 'Grudgebuster Bombs',
+    label: 'Grudgebuster Bombs',
+    phase: 'movement',
+    choices: [
+      { choice: TACTICAL_BOMBING, label: 'Grudgebuster Bombs: Tactical Bombing' },
+      { choice: DROP_IT_ALL, label: 'Grudgebuster Bombs: Drop It All!' },
+    ],
+    targets: (scenario, state, unit) =>
+      (state.players[unit.owner].usedOncePerBattle ?? []).includes(dropUsedKey(unit))
+        ? []
+        : bombTargets(scenario, state, unit),
+    use: (ctx, unit, [target], choice) => {
+      if (choice !== DROP_IT_ALL) {
+        bomb(ctx, unit, target!, 'Tactical Bombing');
+        return;
+      }
+      const p = ctx.s.players[unit.owner];
+      p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), dropUsedKey(unit)];
+      // The units around the target are found before any damage, so a slain model moves nothing.
+      const around = ctx.s.unitOrder
+        .map((id) => ctx.s.units[id]!)
+        .filter(
+          (u) =>
+            u.id !== target!.id &&
+            u.status === 'battlefield' &&
+            !u.isManifestation &&
+            !profileOf(ctx.scenario, u).isFactionTerrain &&
+            !hasKeyword(ctx.scenario, u, 'FLY') &&
+            unitsWithin(ctx.scenario, target!, u, 3),
+        );
+      bomb(ctx, unit, target!, 'Drop It All!');
+      bomb(ctx, unit, target!, 'Drop It All!');
+      for (const u of around) bomb(ctx, unit, u, 'Drop It All!');
+    },
+  },
+  {
+    ids: [CRUCIBLE_OF_RAGE_ID],
+    name: 'Crucible of Rage',
+    label: 'Crucible of Rage',
+    phase: 'hero',
+    choices: [
+      { choice: SPEND_RAGE, label: 'Crucible of Rage: spend a rage die' },
+      { choice: ROLL_FOR_RAGE, label: 'Crucible of Rage: roll (3+)' },
+    ],
+    choiceOk: (state, unit, choice) =>
+      choice !== SPEND_RAGE || (state.players[unit.owner].rageDice ?? 0) > 0,
+    targets: (_scenario, _state, unit) => [unit],
+    use: (ctx, unit, _targets, choice) => {
+      if (choice === SPEND_RAGE) {
+        const me = ctx.s.players[unit.owner];
+        const them = ctx.s.players[opponent(unit.owner)];
+        me.rageDice = Math.max(0, (me.rageDice ?? 0) - 1);
+        if ((them.furyLevel ?? 0) < (me.furyLevel ?? 0)) {
+          them.furyLevel = clampFury((them.furyLevel ?? 0) + 1);
+          ctx.events.push({
+            t: 'note',
+            text: `Crucible of Rage raises the opponent's fury level to ${them.furyLevel}.`,
+          });
+        }
+      } else if (!passes(ctx, unit, 'Crucible of Rage')) {
+        return;
+      }
+      lay(ctx, CRUCIBLE_OF_RAGE_ID, 'Crucible of Rage', unit, unit, 'startOfNextTurn');
+      ctx.events.push({
+        t: 'note',
+        text: `Crucible of Rage: +1 to casting rolls for units wholly within 6" of ${unit.name}.`,
+      });
+    },
+  },
+  {
+    ids: STORM_OF_SHEMTEK_IDS,
+    name: 'Storm of Shemtek',
+    label: 'Storm of Shemtek',
+    phase: 'shooting',
+    targets: (scenario, state, unit) => visibleEnemiesWithin(scenario, state, unit, 12),
+    use: (ctx, unit, [target]) => {
+      for (let i = 0; i < ctx.s.round && target!.status === 'battlefield'; i++) {
+        const d = rollD3(ctx, unit.owner, 'Storm of Shemtek (2+)');
+        if (d >= 2) inflictMortalDamage(ctx, target!, d, 'Storm of Shemtek');
+      }
+    },
+  },
+  {
+    ids: PORTENTS_OF_BATTLE_IDS,
+    name: 'Portents of Battle',
+    label: 'Portents of Battle (+1 to hit in combat)',
+    phase: 'hero',
+    targets: (scenario, state, unit) =>
+      friendsNear(scenario, state, unit, RANGE, (t) => hasKeyword(scenario, t, COS)),
+    use: (ctx, unit, [target]) => {
+      if (!passes(ctx, unit, 'Portents of Battle')) return;
+      lay(ctx, PORTENTS_OF_BATTLE_IDS[0]!, 'Portents of Battle', unit, target!, 'startOfNextTurn');
+    },
+  },
+  {
+    ids: AURA_OF_PROTECTION_IDS,
+    name: 'Aura of Protection',
+    label: 'Aura of Protection (Ward 6+)',
+    phase: 'hero',
+    targets: (scenario, state, unit) =>
+      friendsNear(scenario, state, unit, RANGE, (t) => hasKeyword(scenario, t, COS)),
+    use: (ctx, unit, [target]) => {
+      if (!passes(ctx, unit, 'Aura of Protection')) return;
+      lay(ctx, AURA_OF_PROTECTION_IDS[0]!, 'Aura of Protection', unit, target!, 'startOfNextTurn');
+    },
+  },
+  {
+    ids: [RUNIC_CRUCIBLE_ID],
+    name: 'Runic Crucible',
+    label: 'Runic Crucible (Crit (Mortal))',
+    phase: 'hero',
+    targets: (scenario, state, unit) =>
+      friendsNear(scenario, state, unit, RANGE, (t) => hasKeyword(scenario, t, 'SIGMARITE')),
+    use: (ctx, unit, [target]) => {
+      if (!arcane(ctx, unit, 'Runic Crucible')) return;
+      lay(ctx, RUNIC_CRUCIBLE_ID, 'Runic Crucible', unit, target!, 'startOfNextTurn');
+    },
+  },
+  {
+    ids: [FLAMES_OF_AQSHY_ID],
+    name: 'The Flames of Aqshy',
+    label: 'The Flames of Aqshy (18" Incineration)',
+    phase: 'hero',
+    targets: (_scenario, _state, unit) => [unit],
+    use: (ctx, unit) => {
+      if (!arcane(ctx, unit, 'The Flames of Aqshy')) return;
+      lay(ctx, FLAMES_OF_AQSHY_ID, 'The Flames of Aqshy', unit, unit, 'turn');
+    },
+  },
+  {
+    ids: [DIRECT_THE_GYROCORPS_ID],
+    name: 'Direct the Gyrocorps',
+    label: 'Direct the Gyrocorps',
+    phase: 'hero',
+    upTo: 3,
+    targets: (scenario, state, unit) =>
+      friendsNear(scenario, state, unit, 18, (t) =>
+        named(scenario, t, 'Gyrocopter', 'Gyrobomber'),
+      ).filter((t) => t.id !== unit.id),
+    use: (ctx, unit, targets) => {
+      for (const t of targets) {
+        if (!passes(ctx, unit, `Direct the Gyrocorps (${t.name})`)) continue;
+        lay(ctx, DIRECT_THE_GYROCORPS_ID, 'Direct the Gyrocorps', unit, t, 'startOfNextTurn');
+      }
+    },
+  },
+  {
+    ids: [DIVISION_COMMANDER_ID],
+    name: 'Division Commander',
+    label: 'Division Commander (+1 to hit shooting)',
+    phase: 'shooting',
+    perBattle: true,
+    upTo: 2,
+    targets: (scenario, state, unit) =>
+      unitsOf(state, unit.owner).filter(
+        (t) => t.status === 'battlefield' && named(scenario, t, 'Steam Tank'),
+      ),
+    use: (ctx, unit, targets) => {
+      for (const t of [unit, ...targets]) {
+        lay(ctx, DIVISION_COMMANDER_ID, 'Division Commander', unit, t, 'turn');
+      }
+    },
+  },
+  {
+    ids: MORE_PRESSURE_IDS,
+    name: 'More Pressure!',
+    label: 'More Pressure!',
+    phase: 'hero',
+    choices: [
+      { choice: MORE_PRESSURE_WHEELS, label: 'More Pressure!: Power the Wheels' },
+      { choice: MORE_PRESSURE_GUNS, label: 'More Pressure!: Power the Guns' },
+    ],
+    targets: (_scenario, _state, unit) => [unit],
+    use: (ctx, unit, _targets, choice) => {
+      const dice = [rollD6(ctx), rollD6(ctx)];
+      ctx.events.push({ t: 'roll', player: unit.owner, label: 'More Pressure!', dice });
+      if (dice[0]! + dice[1]! < unit.damage) {
+        const d = rollD3(ctx, unit.owner, 'More Pressure! (mortal damage)');
+        inflictMortalDamage(ctx, unit, d, 'More Pressure!');
+        return;
+      }
+      const wheels = choice === MORE_PRESSURE_WHEELS;
+      const name = wheels ? 'Power the Wheels' : 'Power the Guns';
+      lay(
+        ctx,
+        wheels ? MORE_PRESSURE_WHEELS : MORE_PRESSURE_GUNS,
+        name,
+        unit,
+        unit,
+        'startOfNextTurn',
+      );
+      ctx.events.push({ t: 'note', text: `More Pressure!: ${name} for ${unit.name}.` });
+    },
+  },
+];
+
+/** Once Per Turn (Army) is by ability, whichever warscroll carries it (I234). */
+const cs8Key = (def: Cs8Activated, unit: UnitState): string =>
+  def.perBattle ? `${unit.id}:${def.ids[0]}` : def.ids[0]!;
+
+function cs8Used(state: GameState, def: Cs8Activated, unit: UnitState): boolean {
+  return def.perBattle
+    ? (state.players[unit.owner].usedOncePerBattle ?? []).includes(cs8Key(def, unit))
+    : armyUsed(state, unit.owner, cs8Key(def, unit));
+}
+
+function cs8Targets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+  def: Cs8Activated,
+  id: string,
+): UnitState[] | null {
+  if (!yourPhase(state, unit, decision, def.phase) || !carries(scenario, unit, id)) return null;
+  if (cs8Used(state, def, unit)) return null;
+  return def.targets(scenario, state, unit);
+}
+
+export function cs8aUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return CS8_ACTIVATED.flatMap((def) =>
+    def.ids.flatMap((id): UnitOption[] => {
+      const targets = cs8Targets(scenario, state, unit, decision, def, id);
+      // Division Commander helps the Commander itself even with no other Steam Tank.
+      if (!targets || (targets.length === 0 && !def.perBattle)) return [];
+      if (def.upTo) {
+        return [{ t: 'ability', abilityId: id, name: def.label, kind: 'activated', targets: [] }];
+      }
+      if (def.choices) {
+        const self = targets.length === 1 && targets[0]!.id === unit.id;
+        return def.choices
+          .filter((c) => def.choiceOk?.(state, unit, c.choice) ?? true)
+          .map((c) => ({
+            t: 'ability',
+            abilityId: id,
+            name: c.label,
+            kind: 'activated',
+            choice: c.choice,
+            targets: self ? [] : targets.map((t) => t.id),
+          }));
+      }
+      if (targets.length === 1 && targets[0]!.id === unit.id) {
+        return [{ t: 'ability', abilityId: id, name: def.label, kind: 'activated', targets: [] }];
+      }
+      return targetedOption(id, def.label, targets);
+    }),
+  );
+}
+
+export function cs8aUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  const def = CS8_ACTIVATED.find((d) => d.ids.includes(action.abilityId));
+  if (!def) return false;
+  const unit = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const legal = unit
+    ? cs8Targets(ctx.scenario, ctx.s, unit, decision, def, action.abilityId)
+    : null;
+  if (!unit || !legal || (legal.length === 0 && !def.perBattle)) {
+    illegal(`${def.name} cannot be used now.`);
+  }
+  let targets: UnitState[];
+  if (def.upTo) {
+    targets = [...legal].sort((a, b) => a.id.localeCompare(b.id)).slice(0, def.upTo);
+  } else {
+    const t = legal.find((u) => u.id === (action.target ?? legal[0]?.id));
+    if (!t) illegal(`${def.name} cannot be used on that unit now.`);
+    targets = [t];
+  }
+  if (
+    def.choices &&
+    !def.choices.some(
+      (c) => c.choice === action.choice && (def.choiceOk?.(ctx.s, unit, c.choice) ?? true),
+    )
+  ) {
+    illegal(`Pick an effect for ${def.name}.`);
+  }
+  if (def.perBattle) {
+    const p = ctx.s.players[unit.owner];
+    p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), cs8Key(def, unit)];
+  } else {
+    markArmyUsed(ctx.s, unit.owner, cs8Key(def, unit));
+  }
+  def.use(ctx, unit, targets, action.choice);
+  return true;
+}
+
+registerAbility({
+  id: PORTENTS_OF_BATTLE_IDS[0]!,
+  name: 'Portents of Battle',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'fight'
+      ? [{ stat: 'hit', value: 1, source: 'Portents of Battle' }]
+      : [],
+});
+registerAbility({
+  id: PORTENTS_OF_BATTLE_IDS[1]!,
+  name: 'Portents of Battle',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: AURA_OF_PROTECTION_IDS[0]!,
+  name: 'Aura of Protection',
+  kind: 'activated',
+  bsdata: true,
+  // Wholly within 12" of the Luminark; distance alone, like every aura (I223, I234).
+  effectGrants: (eff, unit, scenario, state) => {
+    const source = state.units[eff.sourceUnit];
+    if (!source || source.status !== 'battlefield' || unit.id !== eff.targetUnit) return {};
+    return unit.id === source.id || within(scenario, source, unit) ? { ward: 6 } : {};
+  },
+});
+registerAbility({
+  id: AURA_OF_PROTECTION_IDS[1]!,
+  name: 'Aura of Protection',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: RUNIC_CRUCIBLE_ID,
+  name: 'Runic Crucible',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit !== unit.id ||
+    weapon.kind !== 'melee' ||
+    weapon.abilities.some((a) => a.t === 'critMortal')
+      ? weapon
+      : {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'critMortal' }],
+          abilityText: [...weapon.abilityText, 'Crit (Mortal)'],
+        },
+});
+
+registerAbility({
+  id: FLAMES_OF_AQSHY_ID,
+  name: 'The Flames of Aqshy',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: DIRECT_THE_GYROCORPS_ID,
+  name: 'Direct the Gyrocorps',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'hit', value: 1, source: 'Direct the Gyrocorps' }]
+      : [],
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { moveBonus: 2 } : {}),
+});
+
+registerAbility({
+  id: DIVISION_COMMANDER_ID,
+  name: 'Division Commander',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'shoot'
+      ? [{ stat: 'hit', value: 1, source: 'Division Commander' }]
+      : [],
+});
+
+for (const [id, name] of [
+  ...STORM_OF_SHEMTEK_IDS.map((id) => [id, 'Storm of Shemtek'] as const),
+  ...MORE_PRESSURE_IDS.map((id) => [id, 'More Pressure!'] as const),
+]) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+registerAbility({
+  id: MORE_PRESSURE_WHEELS,
+  name: 'Power the Wheels',
+  kind: 'activated',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { runAndShoot: true, runAndCharge: true } : {},
+});
+registerAbility({
+  id: MORE_PRESSURE_GUNS,
+  name: 'Power the Guns',
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.name.trim() === 'Steam Gun'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 3 } }
+      : weapon,
+});
+
+/**
+ * Incandescent Incineration, casting value 6: a visible enemy within 12" (18" after The Flames of
+ * Aqshy this turn). Not incandescent: D3 mortal damage and it becomes incandescent for the
+ * battle. Incandescent: 3 damage points with no ward rolls, and it no longer is.
+ */
+registerAbility({
+  id: INCANDESCENT_INCINERATION_ID,
+  name: 'Incandescent Incineration',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  target: {
+    side: 'enemy',
+    range: 18,
+    filter: (scenario, state, source, t) =>
+      unitsWithin(scenario, source, t, 12) ||
+      (state.effects ?? []).some((e) => e.id === FLAMES_OF_AQSHY_ID && e.targetUnit === source.id),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    const lit = (ctx.s.effects ?? []).find(
+      (e) => e.id === INCANDESCENT_ID && e.targetUnit === target.id,
+    );
+    if (lit) {
+      ctx.s.effects = (ctx.s.effects ?? []).filter((e) => e !== lit);
+      inflictMortalDamage(ctx, target, 3, 'Incandescent Incineration', { noWard: true });
+      return;
+    }
+    inflictMortalDamage(
+      ctx,
+      target,
+      rollD3(ctx, unit.owner, 'Incandescent Incineration'),
+      'Incandescent Incineration',
+    );
+    if (target.status === 'battlefield') {
+      addEffect(ctx.s, {
+        id: INCANDESCENT_ID,
+        name: 'Incandescent',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'battle',
+      });
+    }
+  },
+});
+registerAbility({ id: INCANDESCENT_ID, name: 'Incandescent', kind: 'activated' });
+
+// Piercing Bloodroar (Marshal on Griffon) and Ghurish Ferocity (Battlemage on Griffon), Once Per
+// Turn (Army), Any Combat Phase: offered at the start of the combat phase, like Hurl Them Back!.
+
+function bloodroarOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, PIERCING_BLOODROAR_ID)) return [];
+  if (armyUsed(state, unit.owner, PIERCING_BLOODROAR_ID)) return [];
+  const foes = enemiesInCombat(scenario, state, unit);
+  if (foes.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: PIERCING_BLOODROAR_ID,
+      name: 'Piercing Bloodroar (4+: no commands)',
+      unit: unit.id,
+      cost: 0,
+      targets: [],
+    },
+  ];
+}
+
+function ghurishOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, GHURISH_FEROCITY_ID)) return [];
+  if (armyUsed(state, unit.owner, GHURISH_FEROCITY_ID)) return [];
+  if (!enemiesInCombat(scenario, state, unit).some((e) => hasKeyword(scenario, e, 'MONSTER'))) {
+    return [];
+  }
+  return [
+    {
+      ability: 'pack',
+      abilityId: GHURISH_FEROCITY_ID,
+      name: 'Ghurish Ferocity (+1 Damage vs Monsters)',
+      unit: unit.id,
+      cost: 0,
+      targets: [],
+    },
+  ];
+}
+
+export function cs8aCombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  return [...bloodroarOption(scenario, state, unit), ...ghurishOption(scenario, state, unit)];
+}
+
+export function cs8aUseCombat(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  const unit = ctx.s.units[action.unit];
+  if (action.abilityId === PIERCING_BLOODROAR_ID) {
+    if (!unit || bloodroarOption(ctx.scenario, ctx.s, unit).length === 0) {
+      illegal('Piercing Bloodroar cannot be used now.');
+    }
+    markArmyUsed(ctx.s, unit.owner, PIERCING_BLOODROAR_ID);
+    for (const foe of enemiesInCombat(ctx.scenario, ctx.s, unit).slice(0, 3)) {
+      const die = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: `Piercing Bloodroar (${foe.name}, 4+)`,
+        dice: [die],
+      });
+      if (die < 4) continue;
+      lay(ctx, PIERCING_BLOODROAR_ID, 'Piercing Bloodroar', unit, foe, 'turn');
+      ctx.events.push({
+        t: 'note',
+        text: `Piercing Bloodroar: ${foe.name} cannot use commands this turn.`,
+      });
+    }
+    return true;
+  }
+  if (action.abilityId === GHURISH_FEROCITY_ID) {
+    if (!unit || ghurishOption(ctx.scenario, ctx.s, unit).length === 0) {
+      illegal('Ghurish Ferocity cannot be used now.');
+    }
+    markArmyUsed(ctx.s, unit.owner, GHURISH_FEROCITY_ID);
+    const die = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ghurish Ferocity (2+)', dice: [die] });
+    if (die >= 2) lay(ctx, GHURISH_FEROCITY_ID, 'Ghurish Ferocity', unit, unit, 'turn');
+    return true;
+  }
+  return false;
+}
+
+registerAbility({
+  id: PIERCING_BLOODROAR_ID,
+  name: 'Piercing Bloodroar',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
+});
+
+registerAbility({
+  id: GHURISH_FEROCITY_ID,
+  name: 'Ghurish Ferocity',
+  kind: 'activated',
+  bsdata: true,
+  // The ability names the weapon, so it applies to the Companion weapon too.
+  effectModifiers: (eff, sit, scenario) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.weapon.name.trim() === TWIN_BEAKS &&
+    hasKeyword(scenario, sit.target, 'MONSTER')
+      ? [{ stat: 'damage', value: 1, source: 'Ghurish Ferocity', appliesToCompanion: true }]
+      : [],
+});
+
+/** Tactical Acumen: a Redeploy roll of 1 to 3 counts as 4 for units wholly within 12" (I235). */
+registerAbility({
+  id: TACTICAL_ACUMEN_ID,
+  name: 'Tactical Acumen',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    source.status === 'battlefield' &&
+    unit.owner === source.owner &&
+    hasKeyword(scenario, unit, COS) &&
+    within(scenario, source, unit)
+      ? { redeployMinimum: 4 }
+      : {},
+});
+
+for (const [id, name] of [
+  [GUILD_BOMBS_ID, 'Guild Bombs'],
+  [GRUDGEBUSTER_BOMBS_ID, 'Grudgebuster Bombs'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true, tracksPassedAcross: true });
+}
+
+registerAbility({
+  id: CRUCIBLE_OF_RAGE_ID,
+  name: 'Crucible of Rage',
+  kind: 'activated',
+  bsdata: true,
+  // Wholly within 6" of the Warforger, itself included; distance alone, like every aura (I223).
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const source = state.units[eff.sourceUnit];
+    if (!source || source.status !== 'battlefield' || unit.owner !== eff.owner) return {};
+    if (!hasKeyword(scenario, unit, COS)) return {};
+    const near6 =
+      unit.id === source.id ||
+      (unit.status === 'battlefield' && unitWhollyWithin(scenario, source, unit, 6));
+    return near6 ? { castingBonus: 1 } : {};
   },
 });

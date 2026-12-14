@@ -1,4 +1,10 @@
-import { addEffect, fireTriggers, unitGrants } from './abilities/effects.js';
+import {
+  abilitiesOf,
+  addEffect,
+  fireTriggers,
+  getAbility,
+  unitGrants,
+} from './abilities/effects.js';
 import { SHADOWCREEP_ID } from './abilities/sylvaneth.js';
 import { resolveAttacks } from './combat.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
@@ -54,6 +60,18 @@ export function place(ctx: Ctx, placement: Placement): void {
     frame.crossDamage && unit.status === 'battlefield'
       ? passedAcross(ctx.scenario, s, unit, placement)
       : [];
+  // Guild Bombs: the enemy units a MOVE or charge passes across this turn, found before it moves.
+  if (
+    (frame.reason === 'normal' ||
+      frame.reason === 'run' ||
+      frame.reason === 'retreat' ||
+      frame.reason === 'charge') &&
+    unit.status === 'battlefield' &&
+    abilitiesOf(ctx.scenario, unit).some((a) => getAbility(a.id)?.tracksPassedAcross)
+  ) {
+    const ids = passedAcross(ctx.scenario, s, unit, placement).map((e) => e.id);
+    unit.passedAcross = [...new Set([...(unit.passedAcross ?? []), ...ids])];
+  }
   for (const m of placement.models) {
     const model = unit.models[m.i]!;
     model.x = m.x;
