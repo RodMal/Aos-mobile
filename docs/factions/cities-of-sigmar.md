@@ -23,7 +23,7 @@ The owner asked for lists from recent tournament results (2026-12-13). The model
 | Phase             | Tasks      | Result                                                                                                      |
 | ----------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | 0. Plan           | CS0 (done) | This file and the backlog                                                                                   |
-| 1. Data           | CS1        | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
+| 1. Data           | CS1 (done) | `data/factions/cities-of-sigmar.json` at the pin; catalog wiring; every warscroll builds a playable profile |
 | 2. Audit and list | CS2        | `docs/ABILITIES.md` section for the proposed list, with batches; the list proposed to the owner             |
 | 3. A list to play | CS3        | The approved list built in; a full game against each faction plays to the end in a sim                      |
 | 4. Abilities      | CS4 to CS7 | Battle traits, then warscrolls, then formation and enhancements, then lores; about 8 abilities per PR       |

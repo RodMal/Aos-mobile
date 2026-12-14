@@ -38,7 +38,12 @@ function playOut(lists: [ArmyList, ArmyList], seed: number) {
 
 describe('without a pack', () => {
   it('only the core factions are known and nothing is recorded', () => {
-    expect(factionSlugs()).toEqual(['sylvaneth', 'seraphon', 'daughters-of-khaine']);
+    expect(factionSlugs()).toEqual([
+      'sylvaneth',
+      'seraphon',
+      'daughters-of-khaine',
+      'cities-of-sigmar',
+    ]);
     expect(isKnownFaction('testlings')).toBe(false);
     expect(packRefsFor([SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_STARHOST])).toEqual([]);
     expect(packMismatch(undefined)).toBeNull();
@@ -71,11 +76,18 @@ describe('with the fake pack', () => {
   });
 
   it('shows the pack faction and its list next to the core ones', () => {
-    expect(factionSlugs()).toEqual(['sylvaneth', 'seraphon', 'daughters-of-khaine', 'testlings']);
+    expect(factionSlugs()).toEqual([
+      'sylvaneth',
+      'seraphon',
+      'daughters-of-khaine',
+      'cities-of-sigmar',
+      'testlings',
+    ]);
     expect(factionSlugs().map(factionLabel)).toEqual([
       'Sylvaneth',
       'Seraphon',
       'Daughters of Khaine',
+      'Cities of Sigmar',
       'Testlings (fake test pack)',
     ]);
     const titles = pickableLists([]).map((l) => l.title);
