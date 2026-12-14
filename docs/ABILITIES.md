@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **9 implemented, 0 partly, 39 missing** (48 rows). Tests for DK10 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`; readings I171 to I174.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **14 implemented, 0 partly, 34 missing** (48 rows). Tests for DK10 and DK11 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts` and `daughtersOfKhaineDk11.test.ts`; readings I171 to I179.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ---- |
@@ -212,15 +212,15 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Honoured Among Sects                                         | Heroic Traits                              | 59e3-9378-5f61-5318 | Implemented | DK10 |
 | Crimson Draught                                              | Artefacts of Power                         | 22f2-cf35-15a5-2c6f | Implemented | DK10 |
 | Darkling Elixir                                              | Artefacts of Power                         | 5465-2004-d248-90f1 | Implemented | DK10 |
-| Ulguan Reactions                                             | Boons of Shadow                            | b477-f5f7-e023-5f86 | Missing     | DK11 |
-| Talismans of Shadow                                          | Boons of Shadow                            | 283d-e0bd-3f39-c068 | Missing     | DK11 |
-| Tenebrous Aura                                               | Boons of Shadow                            | 6213-a05c-ccfc-4e7c | Missing     | DK11 |
+| Ulguan Reactions                                             | Boons of Shadow                            | b477-f5f7-e023-5f86 | Implemented | DK11 |
+| Talismans of Shadow                                          | Boons of Shadow                            | 283d-e0bd-3f39-c068 | Implemented | DK11 |
+| Tenebrous Aura                                               | Boons of Shadow                            | 6213-a05c-ccfc-4e7c | Implemented | DK11 |
 | Dance of Death                                               | Sisters of Slaughter                       | 1c60-805d-725e-7ed2 | Missing     | DK12 |
 | Consecrated Revulsion                                        | Slaughter Queen on Cauldron of Blood       | 0caa-e1d5-64e7-a67d | Missing     | DK13 |
 | Icon of Slaughter                                            | Slaughter Queen on Cauldron of Blood       | 1bc5-76b1-223d-8394 | Missing     | DK13 |
 | Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Missing     | DK15 |
 | Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Missing     | DK12 |
-| Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Missing     | DK11 |
+| Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Implemented | DK11 |
 | Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Missing     | DK12 |
 | Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Missing     | DK15 |
 | Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15 |
@@ -241,7 +241,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Arcane Resonance                                             | Bloodwrack Medusa                          | 734f-48a5-13ca-61e0 | Missing     | DK12 |
 | Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Missing     | DK15 |
 | Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Missing     | DK15 |
-| Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Missing     | DK11 |
+| Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Implemented | DK11 |
 | Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Missing     | DK13 |
 | Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Missing     | DK13 |
 | Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Missing     | DK13 |

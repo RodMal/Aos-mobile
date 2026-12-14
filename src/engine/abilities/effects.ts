@@ -18,6 +18,7 @@ import type {
   FightTier,
   GameState,
   PlayerId,
+  ReactionOption,
   Scenario,
   UnitId,
   UnitState,
@@ -201,6 +202,101 @@ let saveCache: AbilityDefinition[] | undefined;
 export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   saveCache ??= [...REGISTRY.values()].filter((d) => d.saveFromDestruction);
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
+}
+
+/** Mortal damage the abilities of `target` inflict on its attacker for these save rolls. */
+export function saveRetaliation(
+  scenario: Scenario,
+  target: UnitState,
+  mode: 'shoot' | 'fight',
+  saveDice: readonly number[],
+): { amount: number; source: string } | null {
+  for (const a of abilitiesOf(scenario, target)) {
+    const def = REGISTRY.get(a.id);
+    const n = def?.saveRetaliation?.(mode, saveDice) ?? 0;
+    if (def && n > 0) return { amount: n, source: def.name };
+  }
+  return null;
+}
+
+type RollKind = 'cast' | 'chant' | 'unbind';
+
+/** Units of `actor`'s army that may react to its roll with each roll reaction, by ability. */
+function rollReactors(
+  scenario: Scenario,
+  state: GameState,
+  actor: UnitState,
+  kind: RollKind,
+): { def: AbilityDefinition; holder: UnitState }[] {
+  const out: { def: AbilityDefinition; holder: UnitState }[] = [];
+  for (const holder of Object.values(state.units)) {
+    if (holder.owner !== actor.owner || holder.status !== 'battlefield') continue;
+    for (const a of abilitiesOf(scenario, holder)) {
+      const def = REGISTRY.get(a.id);
+      const r = def?.rollReaction;
+      if (!def || !r || !r.kinds.includes(kind)) continue;
+      if (r.offer(scenario, state, holder, actor)) out.push({ def, holder });
+    }
+  }
+  return out;
+}
+
+/**
+ * The roll reactions (`pack` options) `actor`'s army may take as it declares a casting or
+ * chanting roll; `unit` is the holder. Each ability is offered once per roll.
+ */
+export function rollReactionOptions(
+  scenario: Scenario,
+  state: GameState,
+  actor: UnitState,
+  kind: 'cast' | 'chant',
+  taken: readonly { abilityId?: string }[] = [],
+): ReactionOption[] {
+  const seen = new Set(taken.map((t) => t.abilityId));
+  const out: ReactionOption[] = [];
+  for (const { def, holder } of rollReactors(scenario, state, actor, kind)) {
+    if (seen.has(def.id)) continue;
+    seen.add(def.id);
+    out.push({ ability: 'pack', abilityId: def.id, name: def.name, unit: holder.id, cost: 0 });
+  }
+  return out;
+}
+
+/** The roll reactions an unbinder may take with its unbind (`unit` is the unbinder). */
+export function unbindReactionOptions(
+  scenario: Scenario,
+  state: GameState,
+  unbinder: UnitState,
+): ReactionOption[] {
+  const seen = new Set<string>();
+  const out: ReactionOption[] = [];
+  for (const { def } of rollReactors(scenario, state, unbinder, 'unbind')) {
+    if (seen.has(def.id)) continue;
+    seen.add(def.id);
+    out.push({
+      ability: 'pack',
+      abilityId: def.id,
+      name: `Unbind with ${def.name}`,
+      unit: unbinder.id,
+      cost: 0,
+    });
+  }
+  return out;
+}
+
+/** Uses roll reaction `abilityId` for `actor`'s roll; the bonus to the roll, or null if it cannot. */
+export function useRollReaction(
+  ctx: StepCtx,
+  abilityId: string,
+  actor: UnitState,
+  kind: RollKind,
+  holderId?: UnitId,
+): number | null {
+  const found = rollReactors(ctx.scenario, ctx.s, actor, kind).find(
+    (r) => r.def.id === abilityId && (!holderId || r.holder.id === holderId),
+  );
+  if (!found) return null;
+  return found.def.rollReaction!.use(ctx, found.holder, actor);
 }
 
 export function effectsOnUnit(state: GameState, unitId: UnitId): ActiveEffect[] {

@@ -14,10 +14,9 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK11 to DK16 The rest of the Daughters of Khaine range
+### DK12 to DK16 The rest of the Daughters of Khaine range
 
 - **Before CS3**, in order, one PR each, merged on green (the owner asked for the full range on 2026-12-14). Rows and ids in `docs/ABILITIES.md`, section "Daughters of Khaine: the rest of the range".
-- DK11: Boons of Shadow (Ulguan Reactions, Talismans of Shadow, Tenebrous Aura) and the Scourge of Aqshy units (Melusai Ironscale's Frenzied Slaughter, Khainite Shadowstalkers' Shadow Lariat), on the fury level and rage dice.
 - DK12: the other matched-play warscrolls: Sisters of Slaughter, Witch Aelves, Doomfire Warlocks, Melusai Ironscale, Blood Stalkers, Bloodwrack Medusa.
 - DK13: the cauldrons (Hag Queen and Slaughter Queen on Cauldron of Blood), both Bloodwrack Shrines, the Avatar of Khaine and Murder Manifested.
 - DK14: Krethusa the Croneseer, both versions (prophecy tokens, Omens of Doom).
@@ -25,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - DK16: the shared manifestation lores the faction may take (Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy), shared with CS7 and CS7b.
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
-- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `data/factions/daughters-of-khaine.json`
+- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/rules/factions/daughtersOfKhaineDk11.test.ts`, `data/factions/daughters-of-khaine.json`
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
 
 ### CS3 A Cities of Sigmar list to play

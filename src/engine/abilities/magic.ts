@@ -42,6 +42,7 @@ import {
   type Frame,
   type GameState,
   type PlayerId,
+  type ReactionOption,
   type Scenario,
   type UnitId,
   type UnitOption,
@@ -65,6 +66,9 @@ import {
   CAST_OR_CHANT_REROLL_MARK,
   castingBonusOf,
   castOrChantRerollOf,
+  rollReactionOptions,
+  unbindReactionOptions,
+  useRollReaction,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -614,6 +618,31 @@ function chantingDie(ctx: StepCtx, unit: UnitState): number {
   return Math.max(two[0]!, two[1]!);
 }
 
+/** The reactions offered as a spell, summon or prayer is declared. */
+function declareReactionOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  kind: string,
+  used: CastReactionsTaken = [],
+): ReactionOption[] {
+  if (kind === 'prayer') return rollReactionOptions(scenario, state, unit, 'chant', used);
+  return [
+    ...castReactionOptions(
+      scenario,
+      state,
+      unit,
+      used.filter((u) => u.ability !== 'pack'),
+    ),
+    ...rollReactionOptions(scenario, state, unit, 'cast', used),
+  ];
+}
+
+/** The bonus to the roll from the roll reactions taken (Talismans of Shadow). */
+function takenBonus(taken: CastReactionsTaken | undefined): number {
+  return (taken ?? []).reduce((n, t) => n + (t.ability === 'pack' ? (t.bonus ?? 0) : 0), 0);
+}
+
 /**
  * `taken` is set when the spell is declared again after Celestial Conduit and Coatl Familiar were
  * offered (the reactions taken, possibly none); without it they are offered first.
@@ -632,9 +661,13 @@ export function declareAbility(
 
   // Celestial Conduit and Coatl Familiar react to the declaration, before the casting roll.
   const declared = getAbility(action.abilityId);
-  if (!taken && declared && (declared.kind === 'spell' || declared.kind === 'summon')) {
+  if (
+    !taken &&
+    declared &&
+    (declared.kind === 'spell' || declared.kind === 'summon' || declared.kind === 'prayer')
+  ) {
     pickTargets(ctx, declared, opt.targets, action);
-    const offers = castReactionOptions(ctx.scenario, ctx.s, unit);
+    const offers = declareReactionOptions(ctx.scenario, ctx.s, unit, declared.kind);
     if (offers.length > 0) {
       ctx.s.stack.push({ t: 'castReact', action, used: [] });
       ctx.s.stack.push({
@@ -674,7 +707,7 @@ export function declareAbility(
   if (wasMagicalIntervention) {
     ctx.s.stack.pop();
   }
-  const penalty = wasMagicalIntervention || unit.magicalIntervention ? -1 : 0;
+  let penalty = wasMagicalIntervention || unit.magicalIntervention ? -1 : 0;
   unit.magicalIntervention = false;
 
   if (action.abilityId === 'banish') {
@@ -742,6 +775,7 @@ export function declareAbility(
     }
     const conduits = (taken ?? []).filter((x) => x.ability === CONDUIT_REACTION).map((x) => x.unit);
     const bonus =
+      takenBonus(taken) +
       coatl +
       penalty +
       channelledWrathBonus(ctx.s, unit) +
@@ -798,7 +832,10 @@ export function declareAbility(
       ctx.s.stack.push({
         t: 'reaction',
         player: opponent(unit.owner),
-        options: unbinders.map((u) => ({ ability: 'unbind', unit: u.id, cost: 0 })),
+        options: unbinders.flatMap((u) => [
+          { ability: 'unbind' as const, unit: u.id, cost: 0 },
+          ...unbindReactionOptions(ctx.scenario, ctx.s, u),
+        ]),
         trigger: `spell:${origin.id}:${def.name}`,
       });
       return;
@@ -810,6 +847,7 @@ export function declareAbility(
   }
 
   if (def.kind === 'prayer') {
+    penalty += takenBonus(taken);
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
     let die = chantingDie(ctx, unit);
     // In Dark Communion (I156): a chanting roll of 1 is re-rolled, once a turn. A re-rolled
@@ -1028,6 +1066,7 @@ export function resolvePendingSpell(
   ctx: StepCtx,
   frame: Extract<Frame, { t: 'spell' }>,
   unbinderId?: UnitId,
+  unbindBonus = 0,
 ): void {
   const caster = unitById(ctx.s, frame.unit);
   const def = getAbility(frame.abilityId);
@@ -1039,7 +1078,7 @@ export function resolvePendingSpell(
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
     const dice = roll2D6(ctx);
-    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unbinder);
+    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unbinder) + unbindBonus;
     const unbound = total > frame.roll;
     ctx.events.push({
       t: 'unbind',
@@ -1145,7 +1184,29 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
   }
   const caster = unitById(s, frame.action.unit);
   let used = frame.used;
-  if (action.t === 'ability') {
+  const kind = getAbility(frame.action.abilityId)?.kind ?? 'spell';
+  const packOffer =
+    action.t === 'ability'
+      ? reaction.options.find(
+          (o) => o.ability === 'pack' && o.unit === action.unit && o.abilityId === action.abilityId,
+        )
+      : undefined;
+  if (packOffer) {
+    const rollKind = kind === 'prayer' ? 'chant' : 'cast';
+    const bonus = useRollReaction(ctx, packOffer.abilityId!, caster, rollKind, packOffer.unit);
+    if (bonus === null) throw new IllegalActionError('That reaction is not available.');
+    used = [
+      ...used,
+      { ability: 'pack', unit: packOffer.unit, abilityId: packOffer.abilityId!, bonus },
+    ];
+    const more = declareReactionOptions(ctx.scenario, s, caster, kind, used);
+    if (more.length > 0) {
+      s.stack.pop();
+      s.stack[s.stack.length - 1] = { ...frame, used };
+      s.stack.push({ ...reaction, options: more });
+      return;
+    }
+  } else if (action.t === 'ability') {
     const offer = reaction.options.find(
       (o) =>
         o.unit === action.unit &&
@@ -1157,7 +1218,7 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
     }
     spendCastReaction(ctx, offer.ability, unitById(s, offer.unit));
     used = [...used, { ability: offer.ability, unit: offer.unit }];
-    const more = castReactionOptions(ctx.scenario, s, caster, used);
+    const more = declareReactionOptions(ctx.scenario, s, caster, kind, used);
     if (more.length > 0) {
       s.stack.pop();
       s.stack[s.stack.length - 1] = { ...frame, used };

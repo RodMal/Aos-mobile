@@ -152,16 +152,32 @@ function ambushPlacement(engine: Engine, state: GameState, unit: UnitState): Pla
     )
     .slice(0, 3);
   for (const e of enemies) {
-    const c = unitCentre(e);
-    const toward = Math.atan2(from.y - c.y, from.x - c.x);
-    for (let r = 1; r <= 12; r += 0.5) {
-      for (let k = 0; k < 8; k++) {
-        const a = toward + (k * Math.PI) / 4;
-        const centre = { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r };
-        const facing = ((a + Math.PI) * 180) / Math.PI;
-        const p = formPlacement(engine.scenario, unit, centre, facing);
-        if (engine.checkPlacement(state, p).length === 0) return p;
-      }
+    const p = ringPlacement(engine, state, unit, e, from);
+    if (p) return p;
+  }
+  return null;
+}
+
+/**
+ * The first legal spot for `unit` ringed at half-inch steps from `around`'s centre, starting on
+ * the side facing `from` (the unit is set up facing `around`).
+ */
+function ringPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  around: UnitState,
+  from: { x: number; y: number },
+): Placement | null {
+  const c = unitCentre(around);
+  const toward = Math.atan2(from.y - c.y, from.x - c.x);
+  for (let r = 1; r <= 12; r += 0.5) {
+    for (let k = 0; k < 8; k++) {
+      const a = toward + (k * Math.PI) / 4;
+      const centre = { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r };
+      const facing = ((a + Math.PI) * 180) / Math.PI;
+      const p = formPlacement(engine.scenario, unit, centre, facing);
+      if (engine.checkPlacement(state, p).length === 0) return p;
     }
   }
   return null;
@@ -176,8 +192,14 @@ export function relocatePlacement(
   state: GameState,
   unit: UnitState,
 ): Placement | null {
-  const kind = relocation(state)?.kind;
+  const rel = relocation(state);
+  const kind = rel?.kind;
   if (kind === 'ambush') return ambushPlacement(engine, state, unit);
+  if (kind === 'lariat') {
+    // Shadow Lariat (the NPC is the target's owner): the first spot in combat with the holder.
+    const holder = rel?.target ? state.units[rel.target] : undefined;
+    return holder ? ringPlacement(engine, state, unit, holder, unitCentre(unit)) : null;
+  }
   if (kind === 'rhythm' || !kind) return null;
   return replacementPlacement(engine, state, unit);
 }

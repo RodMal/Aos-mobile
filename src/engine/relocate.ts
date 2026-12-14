@@ -357,6 +357,20 @@ export function relocateViolations(
       }
       break;
     }
+    case 'lariat': {
+      // Shadow Lariat: set up again in combat with the Khainite Shadowstalkers (I179).
+      const holder = relocate.target ? state.units[relocate.target] : undefined;
+      const holderFps =
+        holder && holder.status === 'battlefield' ? unitFootprints(scenario, holder) : [];
+      if (!footprintsWithin(fps, holderFps, COMBAT_RANGE)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up in combat with ${holder?.name ?? 'the Shadowstalkers'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'tunnel': {
       const allowed = relocate.allowedTerrains ?? [];
       const destinations = scenario.battlefield.terrain

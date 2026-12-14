@@ -102,6 +102,7 @@ import type {
 } from '../../engine/types.js';
 import type { Modifier } from '../core/modifiers.js';
 import { contestedObjective } from '../core/objectives.js';
+import { clampFury } from '../core/fury.js';
 
 export const DOK_PACK_ID = 'daughters-of-khaine';
 export const DOK_FACTION = 'daughters-of-khaine';
@@ -132,6 +133,12 @@ export const LOYAL_UNTO_DEATH_ID = 'e431-4017-ce60-06fb';
 export const HONOURED_AMONG_SECTS_ID = '59e3-9378-5f61-5318';
 export const CRIMSON_DRAUGHT_ID = '22f2-cf35-15a5-2c6f';
 export const DARKLING_ELIXIR_ID = '5465-2004-d248-90f1';
+// DK11: Boons of Shadow and the Scourge of Aqshy units.
+export const ULGUAN_REACTIONS_ID = 'b477-f5f7-e023-5f86';
+export const TALISMANS_OF_SHADOW_ID = '283d-e0bd-3f39-c068';
+export const TENEBROUS_AURA_ID = '6213-a05c-ccfc-4e7c';
+export const FRENZIED_SLAUGHTER_ID = 'f867-1ae2-c487-1e5c';
+export const SHADOW_LARIAT_ID = 'f1ba-8868-3655-6ce5';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -642,6 +649,17 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
     // first (Shadow Leap waits for DK9).
     const npcScore = (u: UnitState): number =>
       (inCombat(scenario, state, u) ? 100000 : 0) + profileOf(scenario, u).points;
+    // DK11: Frenzied Slaughter whenever the fury level is 2 or more, on the same pick.
+    if ((state.players[player].furyLevel ?? 0) >= 2) {
+      for (const unit of unitsOf(state, player)) {
+        const option = frenziedOption(scenario, state, unit, d)[0];
+        if (option?.t !== 'ability') continue;
+        const best = option.targets
+          .map((id) => state.units[id]!)
+          .sort((a, b) => npcScore(b) - npcScore(a))[0]!;
+        return { t: 'ability', unit: unit.id, abilityId: FRENZIED_SLAUGHTER_ID, target: best.id };
+      }
+    }
     for (const unit of unitsOf(state, player)) {
       for (const option of [
         ...paragonOption(scenario, state, unit, d),
@@ -2125,6 +2143,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     // Fanatical Blademaster lasts until the start of its army's next turn.
     if (player === ctx.s.active) st.fanatical = [];
     else askHereticsBane(ctx, player);
+    askTenebrous(ctx, player);
   },
   startOfPhase(ctx, player) {
     snapshot(ctx, player, true);
@@ -2155,6 +2174,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     finalFrenzy(ctx, player);
     askDarklingElixir(ctx, player);
+    askLariat(ctx, player);
     askBlessing(ctx, player);
     const st = dok(ctx.s, player);
     if (st?.succession) {
@@ -2173,6 +2193,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...fightAndFlightOption(scenario, state, unit, decision),
       ...witchbrewOption(scenario, state, unit, decision),
       ...shadowLeapOption(scenario, state, unit, decision),
+      ...frenziedOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -2246,6 +2267,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === MURDEROUS_DUELLIST_ID) {
       useDuellist(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === FRENZIED_SLAUGHTER_ID) {
+      useFrenzied(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === HAND_OF_KHAINE_ID) {
@@ -2358,6 +2383,12 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       case 'loyal':
         if (id) applyLoyal(ctx, player, id);
+        return;
+      case 'tenebrous':
+        if (id) applyTenebrous(ctx, player, id);
+        return;
+      case 'lariat':
+        if (id) applyLariat(ctx, player, id);
         return;
     }
   },
@@ -3873,3 +3904,315 @@ function applyDarklingElixir(ctx: Ctx, player: PlayerId, targetId: string): void
     dice: [],
   });
 }
+
+// ─── DK11: Boons of Shadow and the Scourge of Aqshy units ─────────────────────────
+
+/** Whether `unit`'s warscroll has ability `id`. */
+const hasOwn = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  profileOf(scenario, unit).abilities.some((a) => a.id === id);
+
+/**
+ * Ulguan Reactions (Boons of Shadow): each unmodified save roll of 6 for a combat attack that
+ * targets the bearer is 1 mortal damage on the attacking unit once its attacks are resolved (I175).
+ */
+registerAbility({
+  id: ULGUAN_REACTIONS_ID,
+  name: 'Ulguan Reactions',
+  kind: 'passive',
+  bsdata: true,
+  saveRetaliation: (mode, dice) => (mode === 'fight' ? dice.filter((d) => d === 6).length : 0),
+});
+
+/** Talismans of Shadow: the range from the bearer to the caster, chanter or unbinder. */
+export const TALISMANS_RANGE = 3;
+
+/**
+ * Talismans of Shadow (Boons of Shadow), Reaction: a friendly unit within 3" of the bearer
+ * declares a Spell, Prayer or Unbind. Spend 1 rage dice; if the opponent's fury level is lower,
+ * they raise it by 1 (max 7); +1 to that roll (I176).
+ */
+registerAbility({
+  id: TALISMANS_OF_SHADOW_ID,
+  name: 'Talismans of Shadow',
+  kind: 'activated',
+  bsdata: true,
+  rollReaction: {
+    kinds: ['cast', 'chant', 'unbind'],
+    offer: (scenario, state, holder, actor) =>
+      (state.players[holder.owner].rageDice ?? 0) > 0 &&
+      (holder.id === actor.id || unitsWithin(scenario, holder, actor, TALISMANS_RANGE)),
+    use: (ctx, holder, actor) => {
+      const me = ctx.s.players[holder.owner];
+      me.rageDice = Math.max(0, (me.rageDice ?? 0) - 1);
+      const them = ctx.s.players[opponent(holder.owner)];
+      const raised = (them.furyLevel ?? 0) < (me.furyLevel ?? 0);
+      if (raised) them.furyLevel = clampFury((them.furyLevel ?? 0) + 1);
+      ctx.events.push({
+        t: 'note',
+        text:
+          `Talismans of Shadow (${holder.name}): 1 rage dice spent, +1 to ${actor.name}'s roll` +
+          (raised ? `; the opponent's fury level rises to ${them.furyLevel}.` : '.'),
+      });
+      return 1;
+    },
+  },
+});
+
+/**
+ * Tenebrous Aura (Boons of Shadow), Start of Any Turn: an enemy unit in combat with the bearer
+ * cannot Retreat, be healed or have slain models returned for the rest of the turn (I177).
+ */
+function askTenebrous(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  for (const bearer of carriersOf(scenario, s, player, TENEBROUS_AURA_ID)) {
+    if (usedThisTurn(bearer, TENEBROUS_AURA_ID)) continue;
+    const targets = enemiesInCombat(scenario, s, bearer).filter((u) => !u.isManifestation);
+    if (targets.length === 0) continue;
+    const best = [...targets].sort(
+      (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+    )[0]!;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player,
+      key: 'tenebrous',
+      title: 'Tenebrous Aura',
+      prompt: `${bearer.name}: pick an enemy unit in combat with it. For the rest of the turn it cannot Retreat or be healed.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [best.id],
+    });
+    return;
+  }
+}
+
+function applyTenebrous(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const { s, scenario } = ctx;
+  const bearer = carriersOf(scenario, s, player, TENEBROUS_AURA_ID).find(
+    (b) =>
+      !usedThisTurn(b, TENEBROUS_AURA_ID) &&
+      enemiesInCombat(scenario, s, b).some((t) => t.id === targetId),
+  );
+  if (!bearer) return;
+  markUsed(ctx, bearer, TENEBROUS_AURA_ID, false);
+  const target = s.units[targetId]!;
+  addEffect(s, {
+    id: TENEBROUS_AURA_ID,
+    name: 'Tenebrous Aura',
+    sourceUnit: bearer.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Tenebrous Aura: ${target.name} cannot Retreat or be healed this turn.`,
+  });
+}
+
+registerAbility({
+  id: TENEBROUS_AURA_ID,
+  name: 'Tenebrous Aura',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ cannotRetreat: true }),
+  effectPreventsHealing: true,
+});
+
+/** Frenzied Slaughter: the range to the friendly target. */
+export const FRENZIED_SLAUGHTER_RANGE = 12;
+
+function frenziedTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: FRENZIED_SLAUGHTER_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    filter: (_sc, _st, src, t) => t.id !== src.id && !t.isManifestation,
+  });
+}
+
+/**
+ * Frenzied Slaughter (Melusai Ironscale, Scourge of Aqshy), Once Per Turn (Army), Your Hero
+ * Phase: a visible friendly DAUGHTERS OF KHAINE unit wholly within 12"; roll a dice (re-rolled
+ * when it fails and this unit is in combat); below the fury level, +1 Attacks to the weapons of
+ * this unit and the target until the start of the next turn (I178).
+ */
+function frenziedOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'hero') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!hasOwn(scenario, unit, FRENZIED_SLAUGHTER_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, FRENZIED_SLAUGHTER_ID)) return [];
+  const targets = frenziedTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: FRENZIED_SLAUGHTER_ID,
+      name: 'Frenzied Slaughter',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useFrenzied(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = frenziedOption(scenario, s, unit, decision)[0];
+  if (option?.t !== 'ability') illegal('Frenzied Slaughter cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Pick a visible friendly Daughters of Khaine unit wholly within 12".');
+  }
+  markUsed(ctx, unit, FRENZIED_SLAUGHTER_ID, true);
+  const fury = s.players[unit.owner].furyLevel ?? 0;
+  let roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Frenzied Slaughter', dice: [roll] });
+  if (roll >= fury && inCombat(scenario, s, unit)) {
+    roll = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: unit.owner,
+      label: 'Frenzied Slaughter (re-roll)',
+      dice: [roll],
+    });
+  }
+  const target = s.units[targetId]!;
+  if (roll >= fury) {
+    ctx.events.push({
+      t: 'note',
+      text: `Frenzied Slaughter: ${roll} is not below the fury level (${fury}).`,
+    });
+    return;
+  }
+  for (const u of [unit, target]) {
+    addEffect(s, {
+      id: FRENZIED_SLAUGHTER_ID,
+      name: 'Frenzied Slaughter (+1 Attacks)',
+      sourceUnit: unit.id,
+      targetUnit: u.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Frenzied Slaughter: +1 Attacks for ${unit.name} and ${target.name} until your next turn.`,
+  });
+}
+
+registerAbility({
+  id: FRENZIED_SLAUGHTER_ID,
+  name: 'Frenzied Slaughter',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** Shadow Lariat: the range to the target, and the gap that makes the effect automatic. */
+export const SHADOW_LARIAT_RANGE = 12;
+export const SHADOW_LARIAT_GAP = 3;
+
+/** An enemy Infantry or Cavalry Hero of 1 model, visible and within 12" (I179). */
+function lariatTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'enemy',
+    range: SHADOW_LARIAT_RANGE,
+    keywords: ['HERO'],
+    filter: (sc, _st, _src, t) =>
+      !t.isManifestation &&
+      (hasKeyword(sc, t, 'INFANTRY') || hasKeyword(sc, t, 'CAVALRY')) &&
+      t.models.filter((m) => m.alive).length <= 1,
+  });
+}
+
+/**
+ * Shadow Lariat (Khainite Shadowstalkers, Scourge of Aqshy), Once Per Turn (Army), End of Any
+ * Turn: if the unit is not in combat, the target is set up again in combat with it by its owner,
+ * at once when it is more than 3" from all its other units, else on a 3+ (I179).
+ */
+function askLariat(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (armyUsedThisTurn(s, player, SHADOW_LARIAT_ID)) return;
+  for (const unit of unitsOf(s, player)) {
+    if (!hasOwn(scenario, unit, SHADOW_LARIAT_ID) || inCombat(scenario, s, unit)) continue;
+    if (usedThisTurn(unit, SHADOW_LARIAT_ID)) continue;
+    const targets = lariatTargets(scenario, s, unit);
+    if (targets.length === 0) continue;
+    const best = [...targets].sort(
+      (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+    )[0]!;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player,
+      key: 'lariat',
+      title: 'Shadow Lariat',
+      prompt: `${unit.name}: pick an enemy Hero of 1 model to drag into combat with it.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [best.id],
+    });
+    // Asked once per turn end, for the first unit that can use it.
+    unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), SHADOW_LARIAT_ID];
+    return;
+  }
+}
+
+function applyLariat(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const { s, scenario } = ctx;
+  const unit = unitsOf(s, player).find(
+    (u) =>
+      hasOwn(scenario, u, SHADOW_LARIAT_ID) &&
+      usedThisTurn(u, SHADOW_LARIAT_ID) &&
+      !inCombat(scenario, s, u) &&
+      lariatTargets(scenario, s, u).some((t) => t.id === targetId),
+  );
+  if (!unit) return;
+  const p = s.players[player];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SHADOW_LARIAT_ID];
+  const target = s.units[targetId]!;
+  const alone = unitsOf(s, target.owner).every(
+    (u) =>
+      u.id === target.id ||
+      profileOf(scenario, u).isFactionTerrain ||
+      !unitsWithin(scenario, target, u, SHADOW_LARIAT_GAP),
+  );
+  if (!alone) {
+    const roll = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player, label: `Shadow Lariat on ${target.name}`, dice: [roll] });
+    if (roll < 3) return;
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Shadow Lariat: ${target.name} is set up again in combat with ${unit.name}.`,
+  });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    relocate: { kind: 'lariat', target: unit.id },
+  });
+}
+
+registerAbility({
+  id: SHADOW_LARIAT_ID,
+  name: 'Shadow Lariat',
+  kind: 'activated',
+  bsdata: true,
+});
