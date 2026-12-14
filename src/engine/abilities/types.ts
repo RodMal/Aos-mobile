@@ -89,6 +89,12 @@ export interface UnitGrants {
   chantRerollOnes?: string;
   /** An unmodified hit roll up to this value for an attack that targets the unit fails (The Croneseer). */
   unmodifiedHitsFailUpTo?: number;
+  /** The unit cannot use commands (Prophecy of Tyranny). */
+  cannotUseCommands?: boolean;
+  /** Other than Companion, the unit's weapon abilities have no effect (Prophecy of Shelter). */
+  weaponAbilitiesOff?: boolean;
+  /** Subtracted from ward rolls against damage from the unit's combat attacks (Prophecy of Retribution). */
+  combatWardPenalty?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -277,6 +283,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number | undefined;
+  /**
+   * Grants an ActiveEffect of this id gives to any unit, not only its target (Blood Ritual: enemy
+   * units in combat with the target). It must not read the grants of `unit`.
+   */
+  effectAuraGrants?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => Partial<UnitGrants>;
   /** An attack in this situation cannot score critical hits (Prophecy of Futile Endeavours). */
   effectNoCrits?: (
     effect: ActiveEffect,

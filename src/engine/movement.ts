@@ -54,13 +54,44 @@ export function boardPolygon(scenario: Scenario): Polygon {
   ];
 }
 
+/** The strips of the battlefield within `range` of each of its four edges. */
+export function edgeStrips(scenario: Scenario, range: number): Polygon[] {
+  const { width: w, height: h } = scenario.battlefield;
+  return [
+    [
+      [0, 0],
+      [w, 0],
+      [w, range],
+      [0, range],
+    ],
+    [
+      [0, h - range],
+      [w, h - range],
+      [w, h],
+      [0, h],
+    ],
+    [
+      [0, 0],
+      [range, 0],
+      [range, h],
+      [0, h],
+    ],
+    [
+      [w - range, 0],
+      [w, 0],
+      [w, h],
+      [w - range, h],
+    ],
+  ];
+}
+
 export interface PlaceRules {
   reason: PlaceReason;
   allowance: number;
   caster?: UnitId;
   minEnemyGap?: number;
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
-  replacement?: { near?: { units: readonly UnitId[]; range: number } };
+  replacement?: { near?: { units: readonly UnitId[]; range: number }; edge?: number };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
    * stay in combat with them (or leave), but not enter combat with any other unit.
@@ -132,6 +163,16 @@ export function checkMovePlacement(
           .map((id) => state.units[id]?.name ?? id)
           .join(' or ')}.`,
         models: away,
+      });
+    }
+  } else if (rules.reason === 'replacement' && rules.replacement?.edge !== undefined) {
+    const strips = edgeStrips(scenario, rules.replacement.edge);
+    const fps = placement.models.map((m) => ends.get(m.i)!);
+    if (!strips.some((strip) => fps.every((fp) => footprintInsidePolygon(fp, strip)))) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `Must be set up wholly within ${formatInches(rules.replacement.edge)} of a battlefield edge.`,
+        models: placement.models.map((m) => m.i),
       });
     }
   } else if (rules.reason === 'replacement') {

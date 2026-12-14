@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **35 implemented, 0 partly, 13 missing** (48 rows). Tests for DK10 to DK14 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts` and `daughtersOfKhaineDk14.test.ts`; readings I171 to I196.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **38 implemented, 0 partly, 10 missing** (48 rows). Tests for DK10 to DK14b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts` and `daughtersOfKhaineDk14b.test.ts`; readings I171 to I199.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -230,9 +230,9 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14  |
 | Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Missing     | DK15  |
 | Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Missing     | DK15  |
-| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Missing     | DK14  |
-| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Missing     | DK14  |
-| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Missing     | DK14  |
+| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Implemented | DK14b |
+| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Implemented | DK14b |
+| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Implemented | DK14b |
 | Wrathful Repulsion                                           | Hag Queen on Cauldron of Blood             | 556d-e927-533f-1b86 | Implemented | DK13  |
 | Roaring Idol                                                 | Hag Queen on Cauldron of Blood             | f16c-01bc-b26c-c34d | Implemented | DK13  |
 | Lord of Murder Incarnate                                     | Avatar of Khaine                           | f592-56ee-d945-b9c4 | Implemented | DK13  |
