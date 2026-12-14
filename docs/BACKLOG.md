@@ -17,6 +17,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 ### CS4 to CS11 Cities of Sigmar abilities (the full range)
 
 - **Owner (2026-12-14)**: "Build the full range of cities of Sigmar units". In order: CS4 battle traits, the six formations and all fifteen enhancements (under orders first); CS5 and CS5b the proposed list's warscrolls; CS6 spells and prayers; CS8 war machines and monsters; CS9 duardin, the Devoted of Sigmar and the Freeguild; CS10 the Darkling Covens and the Scourge Privateers; CS11 named heroes and the rest. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, sections "Cities of Sigmar: Collegiate Exemplars" and "Cities of Sigmar: the rest of the range" (152 missing)
+- **Progress**: CS4 (first part) done: Form Up and orders, Take Aim, Hurl Them Back!, To the Last, Masters of the Arcane (banishment), Stentorian General, Grizzled Drillmaster and Cosmopolitan Leader (`src/rules/factions/citiesOfSigmar.ts`, I221 to I224; 144 missing). Next, CS4b: Sound the Attack, Into Them, You Dogs!, the other four formations and the other ten enhancements.
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
