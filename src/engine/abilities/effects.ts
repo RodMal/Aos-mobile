@@ -225,6 +225,18 @@ export function forcedFightTarget(
   return undefined;
 }
 
+/** Runs the crit hooks of the effects on `attacker` after an attack roll that scored critical hits. */
+export function onCritHits(
+  ctx: StepCtx,
+  attacker: UnitState,
+  target: UnitState,
+  mode: 'shoot' | 'fight',
+): void {
+  for (const eff of [...effectsOnUnit(ctx.s, attacker.id)]) {
+    REGISTRY.get(eff.id)?.effectOnCritHits?.(ctx, eff, attacker, target, mode);
+  }
+}
+
 let saveCache: AbilityDefinition[] | undefined;
 
 /** True when an ability stops `unit` being destroyed by damage now (Loyal Unto Death). */

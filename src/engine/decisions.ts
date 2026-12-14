@@ -26,7 +26,7 @@ import {
   movementSetUpOptions,
   relocateViolations,
 } from './relocate.js';
-import { canHiddenHunters, chameleonOptions } from './reserve.js';
+import { canHiddenHunters, chameleonOptions, reserveDeployAbility } from './reserve.js';
 import { friendlyWyldwoods, isAwakenedWyldwood } from './overgrowth.js';
 import {
   WYLDWOOD_SETUP_ID,
@@ -105,7 +105,10 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           canPass: top.reason !== 'deploy',
           ...(top.reason === 'deploy' &&
           canHiddenHunters(scenario, state, unitById(state, top.unit))
-            ? { canAmbush: true }
+            ? {
+                canAmbush: true,
+                ambushAbilityId: reserveDeployAbility(scenario, unitById(state, top.unit)),
+              }
             : {}),
           ...(top.reason === 'pileIn' && !inCombat(scenario, state, unitById(state, top.unit))
             ? { free: true }

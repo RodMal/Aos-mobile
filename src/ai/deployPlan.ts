@@ -733,7 +733,11 @@ export function plannedDeployAction(
 
   const candidates: Action[] = slots.map((placement) => ({ t: 'place', placement }));
   if (d.canAmbush) {
-    candidates.push({ t: 'ability', unit: unit.id, abilityId: HIDDEN_HUNTERS_ID });
+    candidates.push({
+      t: 'ability',
+      unit: unit.id,
+      abilityId: d.ambushAbilityId ?? HIDDEN_HUNTERS_ID,
+    });
   }
   if (candidates.length === 0) return baseline;
   if (candidates.length === 1) return candidates[0]!;
@@ -752,7 +756,7 @@ export function plannedDeployAction(
         throw e;
       }
       let score = evaluate(config.weights, features(engine, after, player));
-      if (action.t === 'ability' && action.abilityId === HIDDEN_HUNTERS_ID) {
+      if (action.t === 'ability' && action.abilityId === (d.ambushAbilityId ?? HIDDEN_HUNTERS_ID)) {
         score += ambushReserveBonus(engine, state, unit, pr);
       } else {
         const placed = after.units[unit.id]!;

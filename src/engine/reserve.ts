@@ -27,6 +27,14 @@ export const AMBUSH_DESTROYED_ROUND = 4;
 const has = (scenario: Scenario, unit: UnitState, id: string): boolean =>
   abilitiesOf(scenario, unit).some((a) => a.id === id);
 
+/** Hidden Agent (Maleneth Witchblade): set up in reserve in hiding, used like Hidden Hunters (I205). */
+export const HIDDEN_AGENT_ID = '5fc0-6950-3c0a-e660';
+
+/** The deployment ability that sets `unit` up in reserve: Hidden Agent or Hidden Hunters. */
+export function reserveDeployAbility(scenario: Scenario, unit: UnitState): string {
+  return has(scenario, unit, HIDDEN_AGENT_ID) ? HIDDEN_AGENT_ID : HIDDEN_HUNTERS_ID;
+}
+
 /** Hidden Hunters: offered while the unit is the next one to be deployed ("has not been deployed"). */
 export function canHiddenHunters(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   const top = state.stack[state.stack.length - 1];
@@ -37,7 +45,7 @@ export function canHiddenHunters(scenario: Scenario, state: GameState, unit: Uni
     unit.status === 'reserve' &&
     !unit.inAmbush &&
     !isFactionTerrainUnit(scenario, unit) &&
-    has(scenario, unit, HIDDEN_HUNTERS_ID)
+    (has(scenario, unit, HIDDEN_HUNTERS_ID) || has(scenario, unit, HIDDEN_AGENT_ID))
   );
 }
 

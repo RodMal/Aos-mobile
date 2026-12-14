@@ -25,7 +25,7 @@ import {
 import { commandBlocker } from './eligibility.js';
 import { startRound } from './turns.js';
 import { checkPlacement, unitOptions } from './decisions.js';
-import { canHiddenHunters } from './reserve.js';
+import { canHiddenHunters, HIDDEN_AGENT_ID, reserveDeployAbility } from './reserve.js';
 import { rollAndPushCharge, useCommandOn } from './commands.js';
 
 export function place(ctx: Ctx, placement: Placement): void {
@@ -301,7 +301,10 @@ export function hiddenHunters(ctx: Ctx, unitId: UnitId): void {
   }
   ctx.events.push({
     t: 'note',
-    text: `${unit.name} is set up in reserve in ambush (Hidden Hunters).`,
+    text:
+      reserveDeployAbility(ctx.scenario, unit) === HIDDEN_AGENT_ID
+        ? `${unit.name} is set up in reserve in hiding (Hidden Agent).`
+        : `${unit.name} is set up in reserve in ambush (Hidden Hunters).`,
   });
   if (s.stack.length === 0) startRound(ctx);
 }

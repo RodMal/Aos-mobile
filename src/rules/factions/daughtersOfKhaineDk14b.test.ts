@@ -134,7 +134,9 @@ describe('Krethusa the Croneseer, Scourge of Ghyran (DK14b)', () => {
     const frame = s.stack.pop()!;
     expect(frame).toMatchObject({ t: 'packChoice', key: 'bloodRitual', max: 1 });
     EXT.onChoice!(ctx, frame as never, ['tyranny']);
-    expect(commandBlocker(scenario, s, 1, 'allOutAttack', s.units[basti.id]!)).toMatch(/Tyranny/);
+    expect(commandBlocker(scenario, s, 1, 'allOutAttack', s.units[basti.id]!)).toMatch(
+      /cannot use commands/,
+    );
     expect(usedWeapon(scenario, s, s.units[basti.id]!, ark).abilities).toHaveLength(2);
     s.effects = [];
     def.resolve!({ ctx, unit: s.units[kreth.id]!, target: s.units[sisters.id]!, roll: 9 });

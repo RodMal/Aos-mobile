@@ -572,7 +572,9 @@ export interface Relocation {
     /** Shadow Leap: set up again more than 9" from all enemy units. */
     | 'shadowLeap'
     /** Shadow Lariat: the enemy target set up again in combat with `target` (the Shadowstalkers). */
-    | 'lariat';
+    | 'lariat'
+    /** Strike from the Shadows: wholly within 6" of `target` (a friendly unit) and in combat. */
+    | 'shadows';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -765,6 +767,8 @@ export type Decision =
       canPass: boolean;
       /** A deploy placement of a unit that may be set up in reserve in ambush instead (Hidden Hunters). */
       canAmbush?: boolean;
+      /** The ability that sets the unit up in reserve, when `canAmbush` (Hidden Hunters or Hidden Agent). */
+      ambushAbilityId?: string;
       /** A pile-in by a unit that is no longer in combat: up to 3" in any direction. */
       free?: boolean;
     }
