@@ -178,6 +178,10 @@ export function effectHidesUnit(
 /** `unit`'s Control characteristic now: its warscroll's, unless an effect sets it. */
 export function controlOf(scenario: Scenario, state: GameState, unit: UnitState): number {
   let control = profileOf(scenario, unit).control;
+  for (const a of abilitiesOf(scenario, unit)) {
+    const v = REGISTRY.get(a.id)?.controlFor?.(unit);
+    if (v !== undefined) control = v;
+  }
   for (const eff of state.effects ?? []) {
     if (eff.targetUnit !== unit.id) continue;
     const v = REGISTRY.get(eff.id)?.effectControl?.(eff, unit);
@@ -662,6 +666,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
   if (add.cannotUseCommands) into.cannotUseCommands = true;
   if (add.weaponAbilitiesOff) into.weaponAbilitiesOff = true;
+  if (add.weaponWardPenalty) {
+    const merged = { ...(into.weaponWardPenalty ?? {}) };
+    for (const [w, v] of Object.entries(add.weaponWardPenalty)) merged[w] = (merged[w] ?? 0) + v;
+    into.weaponWardPenalty = merged;
+  }
   if (add.combatWardPenalty) {
     into.combatWardPenalty = (into.combatWardPenalty ?? 0) + add.combatWardPenalty;
   }

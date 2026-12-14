@@ -113,6 +113,8 @@ export interface UnitGrants {
   weaponAbilitiesOff?: boolean;
   /** Subtracted from ward rolls against damage from the unit's combat attacks (Prophecy of Retribution). */
   combatWardPenalty?: number;
+  /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
+  weaponWardPenalty?: Record<string, number>;
 }
 
 export interface AbilityTargetSpec {
@@ -399,6 +401,10 @@ export interface AbilityDefinition {
   controlScoreBonus?: (unit: UnitState, scenario: Scenario, state: GameState) => number;
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
+  /** The unit's moves record the enemy units they pass across this turn (Guild Bombs). */
+  tracksPassedAcross?: boolean;
+  /** The Control characteristic a passive sets for `unit`, or undefined (Battle Damaged). */
+  controlFor?: (unit: UnitState) => number | undefined;
   /** An effect on a unit: the most its control score can be (Agonising Spasms). */
   effectMaxControlScore?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /**

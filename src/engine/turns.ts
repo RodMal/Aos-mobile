@@ -55,6 +55,7 @@ export function startTurn(ctx: Ctx): void {
     u.castsUsed = 0;
     u.miscast = false;
     u.abilitiesUsed = [];
+    delete u.passedAcross;
     u.setUpThisTurn = false;
     u.magicalIntervention = false;
   }
