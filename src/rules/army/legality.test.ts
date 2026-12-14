@@ -201,12 +201,14 @@ describe('general, uniques and reinforcement', () => {
   });
 
   it('a unique unit only once, its Scourge variant included', () => {
-    const list = withUnits(SYLVANETH_LORDS_OF_THE_CLAN, (u) => [
+    const zenestra = 'Pontifex Zenestra, Matriarch of the Great Wheel';
+    const list = withUnits(CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS, (u) => [
       ...u,
-      { name: 'Drycha Hamadreth (Scourge of Ghyran)', regiment: 4 },
+      { name: zenestra, regiment: 3 },
+      { name: `${zenestra} (Scourge of Aqshy)`, regiment: 3 },
     ]);
     expect(messages(list)).toContain(
-      'Drycha Hamadreth (Scourge of Ghyran) is unique: the list may take it only once.',
+      `${zenestra} (Scourge of Aqshy) is unique: the list may take it only once.`,
     );
   });
 

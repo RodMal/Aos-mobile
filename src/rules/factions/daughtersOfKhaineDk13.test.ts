@@ -5,7 +5,6 @@ import {
   controlScoreCap,
   abilityAttackModifiers,
   getAbility,
-  rerollsFailedHits,
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -22,7 +21,6 @@ import {
   ICON_OF_SLAUGHTER_ID,
   LORD_OF_MURDER_ID,
   ROARING_IDOL_ID,
-  WRACKING_GAZE_ID,
   WRATH_OF_KHAINE_ID,
   WRATHFUL_REPULSION_ID,
 } from './daughtersOfKhaine.js';
@@ -36,7 +34,6 @@ const LIST: ArmyList = {
     { name: 'Slaughter Queen on Cauldron of Blood', regiment: 3 },
     { name: 'Hag Queen on Cauldron of Blood', regiment: 4 },
     { name: 'Bloodwrack Shrine', regiment: 5 },
-    { name: 'Bloodwrack Shrine (Scourge of Ghyran)', regiment: 6 },
   ],
 };
 
@@ -210,45 +207,6 @@ describe('The cauldrons, the Bloodwrack Shrines and the Avatar of Khaine (DK13)'
       const die = roll?.t === 'roll' ? roll.dice[0]! : 0;
       expect(controlScoreCap(s, s.units[saurus.id]!)).toBe(die >= 3 ? 1 : Infinity);
       seen |= die >= 3 ? 1 : 2;
-    }
-    expect(seen).toBe(3);
-  });
-
-  it(`Wracking Gaze (${WRACKING_GAZE_ID}): a roll up to the target's Health re-rolls failed hits on it this phase`, () => {
-    const { fresh, named, scenario, ctxOf } = setup();
-    const s0 = fresh();
-    const shrine = named(s0, 'Bloodwrack Shrine (Scourge of Ghyran)');
-    const krox = named(s0, 'Kroxigor');
-    const saurus = named(s0, 'Saurus Warriors');
-    keepOnly(s0, [shrine.id, krox.id, saurus.id]);
-    placeUnit(scenario, s0, shrine.id, 20, 22);
-    placeUnit(scenario, s0, krox.id, 30, 22);
-    placeUnit(scenario, s0, saurus.id, 30, 34);
-    Object.assign(s0, { phase: 'shooting', active: 0 });
-    const health = profileOf(scenario, saurus).health;
-    let seen = 0;
-    for (let rng = 1; rng < 100 && seen !== 3; rng++) {
-      const s = editable({ ...s0, rng });
-      const events: GameEvent[] = [];
-      EXT.useAbility!(ctxOf(s, events), {
-        t: 'ability',
-        unit: shrine.id,
-        abilityId: WRACKING_GAZE_ID,
-        target: saurus.id,
-      });
-      const roll = events.find((e) => e.t === 'roll' && e.label === 'Wracking Gaze');
-      const die = roll?.t === 'roll' ? roll.dice[0]! : 0;
-      const me = s.units[shrine.id]!;
-      expect(rerollsFailedHits(s, me, s.units[saurus.id]!)).toBe(die <= health);
-      expect(rerollsFailedHits(s, me, s.units[krox.id]!)).toBe(false);
-      // Once per turn for the army.
-      const again = EXT.unitOptions!(scenario, s, me, {
-        kind: 'main',
-        player: 0,
-        phase: 'shooting',
-      });
-      expect(again.some((o) => o.t === 'ability' && o.abilityId === WRACKING_GAZE_ID)).toBe(false);
-      seen |= die <= health ? 1 : 2;
     }
     expect(seen).toBe(3);
   });

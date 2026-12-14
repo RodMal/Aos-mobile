@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **48 implemented, 0 partly, 0 missing** (48 rows). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **43 implemented, 0 partly, 0 missing** (43 rows; the five Scourge of Ghyran rows went with those units on 2026-12-14, I220). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -230,9 +230,6 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14  |
 | Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Implemented | DK15  |
 | Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Implemented | DK15  |
-| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Implemented | DK14b |
-| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Implemented | DK14b |
-| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Implemented | DK14b |
 | Wrathful Repulsion                                           | Hag Queen on Cauldron of Blood             | 556d-e927-533f-1b86 | Implemented | DK13  |
 | Roaring Idol                                                 | Hag Queen on Cauldron of Blood             | f16c-01bc-b26c-c34d | Implemented | DK13  |
 | Lord of Murder Incarnate                                     | Avatar of Khaine                           | f592-56ee-d945-b9c4 | Implemented | DK13  |
@@ -245,8 +242,6 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Implemented | DK13b |
 | Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Implemented | DK13b |
 | Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Implemented | DK13  |
-| Wracking Gaze                                                | Bloodwrack Shrine (Scourge of Ghyran)      | a4c5-a298-e0c6-8c30 | Implemented | DK13  |
-| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Implemented | DK13b |
 | Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Implemented | DK12  |
 | Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Implemented | DK12  |
 | Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Implemented | DK16c |

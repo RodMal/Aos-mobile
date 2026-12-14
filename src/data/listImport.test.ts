@@ -248,7 +248,7 @@ describe('listImport', () => {
       '',
       "General's Regiment",
       'Belthanos, First Thorn of Kurnoth (General) (290)',
-      'Drycha Hamadreth (Scourge of Ghyran) (300)',
+      'Treelord Ancient (Scourge of Aqshy) (290)',
       'Dryads, Reinforced (200)',
       ' • Aspect of Heartwood (Aspect of the Deepwoods)',
     ].join('\n');
@@ -258,7 +258,7 @@ describe('listImport', () => {
     expect(result.list).not.toBeNull();
     expect(result.list!.units).toEqual([
       { name: 'Belthanos, First Thorn of Kurnoth', regiment: 0, general: true },
-      { name: 'Drycha Hamadreth (Scourge of Ghyran)', regiment: 0 },
+      { name: 'Treelord Ancient (Scourge of Aqshy)', regiment: 0 },
       { name: 'Dryads', regiment: 0, reinforced: true, enhancements: ['Aspect of Heartwood'] },
     ]);
   });
