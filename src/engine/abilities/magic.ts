@@ -80,7 +80,7 @@ export const BANISH_RANGE = 30;
 export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
   const power = Math.max(p.wizard ?? 0, p.priest ?? 0);
-  return Math.max(0, power - (unit.castsUsed ?? 0));
+  return Math.max(0, power - (unit.castsUsed ?? 0) - (unit.powerLevelPenalty ?? 0));
 }
 
 /** Place of Power boons that change magic (Core Rules / GHB 2026-27, docs I36). */
@@ -399,8 +399,15 @@ export function magicOptionsForUnit(
           targets: [],
         });
       } else if (def.kind === 'spell') {
+        // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
         const targets = def.target
-          ? legalTargetsForSpec(scenario, state, origin, def.target).map((u) => u.id)
+          ? legalTargetsForSpec(scenario, state, origin, def.target)
+              .filter(
+                (u) =>
+                  u.owner === unit.owner ||
+                  !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
+              )
+              .map((u) => u.id)
           : [];
         if (def.target && targets.length === 0) continue;
         out.push({
@@ -864,9 +871,13 @@ export function declareAbility(
     let die = chantingDie(ctx, unit);
     // In Dark Communion (I156): a chanting roll of 1 is re-rolled, once a turn. A re-rolled
     // roll cannot be re-rolled again, so Wyldwood Revenants is not offered after it.
-    const reroll = die === 1 ? castOrChantRerollOf(ctx.scenario, ctx.s, unit) : null;
+    // The Croneseer (3+ prophecy tokens): every unmodified chanting roll of 1 is re-rolled.
+    const everyTime = die === 1 ? unitGrants(ctx.scenario, ctx.s, unit).chantRerollOnes : undefined;
+    const reroll = everyTime ?? (die === 1 ? castOrChantRerollOf(ctx.scenario, ctx.s, unit) : null);
     if (reroll) {
-      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CAST_OR_CHANT_REROLL_MARK];
+      if (!everyTime) {
+        unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CAST_OR_CHANT_REROLL_MARK];
+      }
       die = rollD6(ctx);
       ctx.events.push({
         t: 'roll',

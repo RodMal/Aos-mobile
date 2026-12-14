@@ -266,6 +266,12 @@ interface DokState extends PackState {
   loyal: { guard: string; target: string }[];
   /** Bloody-Handed Worshippers: anointed fights asked about this phase, and the unit to fight next. */
   worshippers: { asked: string[]; next: string | null; after: string | null };
+  /** The Croneseer: prophecy tokens by unit id (DK14). */
+  prophecy: Record<string, number>;
+  /** Enemy units under Prophecy of Exile until the start of this army's next turn. */
+  exiled: string[];
+  /** The Krethusa whose Omens of Doom effects are being picked. */
+  omensBy: string | null;
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -462,6 +468,7 @@ function countRites(ctx: Ctx, player: PlayerId): void {
     st.rites += 1;
     st.ritesTotal += 1;
     if (ironHeartOf(scenario, s, player)) st.ironHeart += 1;
+    giveProphecy(ctx, player, st);
     ctx.events.push({
       t: 'note',
       text: `Blood Rites: ${unit.name} is destroyed (${why}), a blood rite (${st.rites} this turn).`,
@@ -2147,6 +2154,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       crimson: false,
       loyal: [],
       worshippers: { asked: [], next: null, after: null },
+      prophecy: {},
+      exiled: [],
+      omensBy: null,
     };
   },
   startOfRound(ctx, player) {
@@ -2169,8 +2179,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     if (st.fireFlightAsked) st.fireFlightAsked = [];
     if (st.crimson) st.crimson = false;
     // Fanatical Blademaster lasts until the start of its army's next turn.
-    if (player === ctx.s.active) st.fanatical = [];
-    else askHereticsBane(ctx, player);
+    if (player === ctx.s.active) {
+      st.fanatical = [];
+      endExile(ctx, st);
+    } else askHereticsBane(ctx, player);
     askTenebrous(ctx, player);
   },
   startOfPhase(ctx, player) {
@@ -2453,6 +2465,9 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
         return;
       case 'repulsion':
         applyRepulsion(ctx, player, ids);
+        return;
+      case 'omens':
+        applyOmens(ctx, st, ids);
         return;
     }
   },
@@ -5123,3 +5138,173 @@ registerAbility({
   },
   effectGrants: () => ({ setUpExclusion: { range: 12, units: true } }),
 });
+
+// ─── DK14: Krethusa the Croneseer ───────────────────────────────────────────────
+
+export const CRONESEER_ID = 'bd85-101f-cb5e-6fd2';
+export const OMENS_OF_DOOM_ID = '3fb5-216c-67ab-895e';
+/** The effect Prophecy of Futile Endeavours leaves (not a BSData id). */
+export const FUTILE_ENDEAVOURS_ID = `${OMENS_OF_DOOM_ID}:futile`;
+
+/** Prophecy tokens on `unit` (The Croneseer). */
+export function prophecyTokens(state: GameState, unit: UnitState): number {
+  return dok(state, unit.owner)?.prophecy?.[unit.id] ?? 0;
+}
+
+/** Gives each friendly Krethusa on the battlefield 1 prophecy token, after a blood rite. */
+function giveProphecy(ctx: Ctx, player: PlayerId, st: DokState): void {
+  for (const u of unitsOf(ctx.s, player)) {
+    if (!hasOwn(ctx.scenario, u, CRONESEER_ID)) continue;
+    st.prophecy = { ...(st.prophecy ?? {}), [u.id]: (st.prophecy?.[u.id] ?? 0) + 1 };
+    ctx.events.push({
+      t: 'note',
+      text: `The Croneseer: ${u.name} has ${st.prophecy[u.id]} prophecy token(s).`,
+    });
+  }
+}
+
+/**
+ * The Croneseer: a prophecy token for each blood rite. With 2+ the unit cannot be picked as the
+ * target of enemy shooting attacks or spells; with 3+ its unmodified chanting rolls of 1 are
+ * re-rolled; with 4+ an unmodified hit roll of 1-4 for an attack that targets it fails (I195).
+ */
+registerAbility({
+  id: CRONESEER_ID,
+  name: 'The Croneseer',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, _scenario, state) => {
+    const n = prophecyTokens(state, unit);
+    return {
+      ...(n >= 2 ? { notTargetableByEnemyShootingOrSpells: true } : {}),
+      ...(n >= 3 ? { chantRerollOnes: 'The Croneseer' } : {}),
+      ...(n >= 4 ? { unmodifiedHitsFailUpTo: 4 } : {}),
+    };
+  },
+});
+
+type Omen = 'exile' | 'wings' | 'futile';
+const OMEN_LABEL: Record<Omen, string> = {
+  exile: 'Prophecy of Exile',
+  wings: 'Prophecy of Dark Wings',
+  futile: 'Prophecy of Futile Endeavours',
+};
+
+/** Each Omens of Doom effect with the units it could pick, as `effect:unitId` options. */
+function omenOptions(ctx: Ctx, kreth: UnitState): { id: string; label: string }[] {
+  const { s, scenario } = ctx;
+  const out: { id: string; label: string }[] = [];
+  const seen = (u: UnitState) => isUnitVisible(scenario, s, kreth, u);
+  const enemies = unitsOf(s, opponent(kreth.owner)).filter((u) => !u.isManifestation && seen(u));
+  for (const u of enemies) {
+    if (!unitsWithin(scenario, kreth, u, 18)) continue;
+    const caster =
+      hasEffectiveKeyword(scenario, s, u, 'WIZARD') ||
+      hasEffectiveKeyword(scenario, s, u, 'PRIEST');
+    if (caster) out.push({ id: `exile:${u.id}`, label: `${OMEN_LABEL.exile}: ${u.name}` });
+  }
+  for (const u of unitsOf(s, kreth.owner)) {
+    if (u.isManifestation || !seen(u)) continue;
+    if (!hasKeyword(scenario, u, DOK) || !hasKeyword(scenario, u, 'INFANTRY')) continue;
+    if (!unitWhollyWithin(scenario, kreth, u, WARSCROLL_RANGE) || inCombat(scenario, s, u))
+      continue;
+    out.push({ id: `wings:${u.id}`, label: `${OMEN_LABEL.wings}: ${u.name}` });
+  }
+  for (const u of enemies) {
+    if (!unitsWithin(scenario, kreth, u, WARSCROLL_RANGE)) continue;
+    out.push({ id: `futile:${u.id}`, label: `${OMEN_LABEL.futile}: ${u.name}` });
+  }
+  return out;
+}
+
+/**
+ * Omens of Doom, chanting value 4: 1 effect, or up to 2 different effects on 10+ (I196). The
+ * effect and its unit are picked together, after the chant.
+ */
+registerAbility({
+  id: OMENS_OF_DOOM_ID,
+  name: 'Omens of Doom',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  highChantThreshold: 10,
+  resolve: ({ ctx, unit, roll }) => {
+    const options = omenOptions(ctx, unit);
+    if (options.length === 0) {
+      ctx.events.push({ t: 'note', text: 'Omens of Doom: no unit can be picked for any effect.' });
+      return;
+    }
+    const st = dok(ctx.s, unit.owner);
+    if (st) st.omensBy = unit.id;
+    const first = options.find((o) => o.id.startsWith('futile:')) ?? options[0]!;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player: unit.owner,
+      key: 'omens',
+      title: 'Omens of Doom',
+      prompt:
+        (roll ?? 0) >= 10
+          ? 'Pick up to 2 different effects, each with its unit.'
+          : 'Pick 1 effect and its unit.',
+      options,
+      min: 1,
+      max: (roll ?? 0) >= 10 ? 2 : 1,
+      defaults: [first.id],
+    });
+  },
+});
+
+function applyOmens(ctx: Ctx, st: DokState, ids: string[]): void {
+  const { s, scenario } = ctx;
+  // Unit ids hold colons too: the effect is the part before the first one.
+  const split = (id: string): [Omen, string] => {
+    const at = id.indexOf(':');
+    return [id.slice(0, at) as Omen, id.slice(at + 1)];
+  };
+  const effects = ids.map((id) => split(id)[0]);
+  if (new Set(effects).size !== effects.length) illegal('Omens of Doom: pick different effects.');
+  const kreth = st.omensBy ? s.units[st.omensBy] : undefined;
+  st.omensBy = null;
+  if (!kreth) return;
+  let wings: UnitState | null = null;
+  for (const id of ids) {
+    const [effect, unitId] = split(id);
+    const target = s.units[unitId];
+    if (!target || target.status !== 'battlefield') continue;
+    ctx.events.push({ t: 'note', text: `Omens of Doom: ${OMEN_LABEL[effect]} on ${target.name}.` });
+    if (effect === 'exile') {
+      target.powerLevelPenalty = Math.max(target.powerLevelPenalty ?? 0, 1);
+      st.exiled = [...(st.exiled ?? []), target.id];
+    } else if (effect === 'futile') {
+      castOn(ctx, FUTILE_ENDEAVOURS_ID, OMEN_LABEL.futile, kreth, target, 'startOfNextTurn');
+    } else wings = target;
+  }
+  if (wings) {
+    // A Normal Move now; the unit counts as having run (the place frame keeps 'run').
+    wings.moved = 'run';
+    s.stack.push({
+      t: 'place',
+      unit: wings.id,
+      reason: 'normal',
+      allowance: moveOf(scenario, s, wings),
+      dice: [],
+    });
+  }
+}
+
+/** Prophecy of Futile Endeavours: the unit's attacks cannot score critical hits. */
+registerAbility({
+  id: FUTILE_ENDEAVOURS_ID,
+  name: OMEN_LABEL.futile,
+  kind: 'activated',
+  effectNoCrits: (eff, sit) => eff.targetUnit === sit.attacker.id,
+});
+
+/** Prophecy of Exile lasts until the start of the Krethusa player's next turn. */
+function endExile(ctx: Ctx, st: DokState): void {
+  for (const id of st.exiled ?? []) {
+    const u = ctx.s.units[id];
+    if (u) delete u.powerLevelPenalty;
+  }
+  if (st.exiled?.length) st.exiled = [];
+}

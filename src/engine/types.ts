@@ -152,6 +152,8 @@ export interface UnitState {
    * in each enemy turn. Reset at the start of every turn.
    */
   castsUsed?: number;
+  /** Subtracted from the power level until it is cleared (Prophecy of Exile). */
+  powerLevelPenalty?: number;
   /** The unit miscast this phase: no more spell or summon abilities this phase. */
   miscast?: boolean;
   /** Ritual points accumulated by a Priest across turns until a prayer is answered. */

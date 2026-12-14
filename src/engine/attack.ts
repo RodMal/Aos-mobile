@@ -76,6 +76,8 @@ export interface AttackInput {
   rerolls?: { hit?: boolean; wound?: boolean; save?: boolean };
   /** Every failed roll of these kinds is re-rolled (Wracking Gaze), not counted as a re-roll above. */
   rerollFailed?: { hit?: boolean };
+  /** An unmodified hit roll up to this value fails and the sequence ends (The Croneseer: 4). */
+  hitFailsUpTo?: number;
   chooseReroll?: (kind: 'hit' | 'wound' | 'save', die: number) => boolean;
 }
 
@@ -139,12 +141,16 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
   let hits = 0;
   let crits = 0;
   const critOn = input.critOn ?? 6;
+  const failsUpTo = input.hitFailsUpTo ?? 0;
   for (let i = 0; i < input.attacks; i++) {
     const die = roll(
       'hit',
-      (d) => !(d >= critOn && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit),
+      (d) =>
+        d <= failsUpTo ||
+        (!(d >= critOn && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit)),
     );
     hitDice.push(die);
+    if (die <= failsUpTo) continue;
     if (die >= critOn && crit !== null) crits++;
     else if (hitSucceeds(die, weapon.hit, mods.hit)) hits++;
   }
