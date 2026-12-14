@@ -5,7 +5,7 @@
  * `attackModifiers`.
  */
 import type { Weapon } from '../../data/profile.js';
-import { abilityAttackModifiers } from '../../engine/abilities/effects.js';
+import { abilityAttackModifiers, unitGrants } from '../../engine/abilities/effects.js';
 import '../../engine/abilities/commands.js';
 import '../../engine/abilities/sylvaneth.js';
 import '../../engine/abilities/seraphon.js';
@@ -79,7 +79,18 @@ export function attackModifiers(
   if (charge) {
     out.push({ stat: 'damage', value: charge, source: 'Charge', appliesToCompanion: true });
   }
-  out.push(...abilityAttackModifiers(scenario, state, a));
+  const fromAbilities = abilityAttackModifiers(scenario, state, a);
+  // Beloved Leader (I228): negative hit and wound modifiers from enemy abilities are ignored.
+  const beloved = unitGrants(scenario, state, a.attacker).ignoreEnemyHitWoundPenalties;
+  out.push(
+    ...(beloved
+      ? fromAbilities.filter(
+          (m) =>
+            !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0) ||
+            m.source === 'Covering Fire',
+        )
+      : fromAbilities),
+  );
   out.push(...quetzlModifiers(scenario, state, a.weapon, a.target));
 
   if (unitHasCover(scenario, state, a.attacker, a.target, a.mode)) {

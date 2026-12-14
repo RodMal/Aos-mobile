@@ -219,7 +219,19 @@ export function rollChargeDice(
   unit: UnitState,
 ): { dice: [number, number]; oneDie: boolean } {
   const oneDie = chargeDiceCount(ctx.scenario, ctx.s, unit) === 1;
-  return { dice: [d6(ctx), oneDie ? 0 : d6(ctx)], oneDie };
+  const dice: [number, number] = [d6(ctx), oneDie ? 0 : d6(ctx)];
+  // Sound the Attack: the lowest die is changed to match the highest.
+  if (!oneDie && dice[0] !== dice[1] && unitGrants(ctx.scenario, ctx.s, unit).chargeMatchHighest) {
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Charge roll', dice: [...dice] });
+    const high = Math.max(dice[0], dice[1]);
+    dice[0] = high;
+    dice[1] = high;
+    ctx.events.push({
+      t: 'note',
+      text: `Sound the Attack: ${unit.name}'s lowest charge die becomes a ${high}.`,
+    });
+  }
+  return { dice, oneDie };
 }
 
 const chargeEvent = (unit: UnitState, dice: [number, number], oneDie: boolean, success: boolean) =>

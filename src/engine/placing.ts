@@ -27,6 +27,7 @@ import { startRound } from './turns.js';
 import { checkPlacement, unitOptions } from './decisions.js';
 import { canHiddenHunters, HIDDEN_AGENT_ID, reserveDeployAbility } from './reserve.js';
 import { rollAndPushCharge, useCommandOn } from './commands.js';
+import { packEnemyAttackOptions, packEnemyChargeOptions } from './extensions.js';
 
 export function place(ctx: Ctx, placement: Placement): void {
   const { s } = ctx;
@@ -63,7 +64,10 @@ export function place(ctx: Ctx, placement: Placement): void {
     unit.status = 'battlefield';
     unit.setUpThisTurn = true;
   }
-  if (frame.reason === 'normal' || frame.reason === 'run' || frame.reason === 'retreat') {
+  if (
+    (frame.reason === 'normal' || frame.reason === 'run' || frame.reason === 'retreat') &&
+    !frame.extraMove
+  ) {
     // A Redeploy placement (a `normal` frame on a unit already marked as run) stays a run.
     if (!(frame.reason === 'normal' && unit.moved === 'run')) unit.moved = frame.reason;
   }
@@ -328,6 +332,18 @@ export function declareCharge(ctx: Ctx, unitId: UnitId): void {
     illegal('That unit cannot charge now.');
   const unit = s.units[unitId]!;
   unit.chargeDeclared = true;
+  // The opponent may react to the declared charge before it is rolled (Bristling Attitude).
+  const options = packEnemyChargeOptions(ctx.scenario, s, unit);
+  if (options.length > 0) {
+    s.stack.push({ t: 'chargeRoll', unit: unit.id });
+    s.stack.push({
+      t: 'reaction',
+      player: opponent(unit.owner),
+      options,
+      trigger: `charge:${unit.id}`,
+    });
+    return;
+  }
   rollAndPushCharge(ctx, unit);
 }
 
@@ -363,6 +379,8 @@ export function startAttacks(
       options.push({ command: 'allOutDefence', unit: id, cost: 1 });
     }
   }
+  // The defender's pack reactions to the declared attacks (Throngs of the Faithful).
+  options.push(...packEnemyAttackOptions(ctx.scenario, s, unit, mode));
   if (options.length > 0) {
     s.stack.push(frame);
     s.stack.push({ t: 'reaction', player: defender, options, trigger: `${mode}:${unit.id}` });

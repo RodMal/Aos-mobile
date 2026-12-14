@@ -15,6 +15,7 @@ import type { Ctx } from './ctx.js';
 import { illegal } from './ctx.js';
 import type {
   Action,
+  AttackMode,
   Decision,
   Engine,
   GameState,
@@ -89,6 +90,21 @@ export interface EngineExtension {
    * answer goes to `useAbility`.
    */
   startOfCombatOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
+   * The army's reactions to an enemy unit's declared Charge ability, before its charge roll, as
+   * `pack` reaction options. The answer goes to `useAbility`.
+   */
+  enemyChargeOptions?(scenario: Scenario, state: GameState, charger: UnitState): ReactionOption[];
+  /**
+   * The army's reactions to an enemy unit's declared attacks (shoot or fight), offered beside
+   * All-out Defence, as `pack` reaction options. The answer goes to `useAbility`.
+   */
+  enemyAttackOptions?(
+    scenario: Scenario,
+    state: GameState,
+    attacker: UnitState,
+    mode: AttackMode,
+  ): ReactionOption[];
   /** The answer to one of the pack's questions; the frame is already popped. */
   onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
@@ -193,6 +209,31 @@ export function packStartOfCombatOptions(
   if (EXTENSIONS.length === 0) return [];
   return extensionFor(scenario, player)?.startOfCombatOptions?.(scenario, state, player) ?? [];
 }
+
+/** The reactions of `charger`'s opponent's pack army to its declared charge. */
+export function packEnemyChargeOptions(
+  scenario: Scenario,
+  state: GameState,
+  charger: UnitState,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  const ext = extensionFor(scenario, opponentOf(charger.owner));
+  return ext?.enemyChargeOptions?.(scenario, state, charger) ?? [];
+}
+
+/** The reactions of `attacker`'s opponent's pack army to its declared attacks. */
+export function packEnemyAttackOptions(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  mode: AttackMode,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  const ext = extensionFor(scenario, opponentOf(attacker.owner));
+  return ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [];
+}
+
+const opponentOf = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);
 
 /** Hands an `ability` action to the pack of the acting army; true when the pack took it. */
 export function usePackAbility(

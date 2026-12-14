@@ -23,7 +23,7 @@ import { rollAttackSequence, rollWard } from '../../engine/attack.js';
 import { enemiesInCombat, inCombat, opponent, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { attackModifiers, sumModifiers } from './modifiers.js';
-import { effectiveWard, wardRollModifier } from '../../engine/abilities/effects.js';
+import { effectiveWard, unitGrants, wardRollModifier } from '../../engine/abilities/effects.js';
 
 export const MIN_FURY_LEVEL = 0;
 export const MAX_FURY_LEVEL = 7;
@@ -175,6 +175,14 @@ export function resolveEruptionOfFury(
 
     const engagedEnemies = enemiesInCombat(scenario, s, unit);
     for (const enemy of engagedEnemies) {
+      // Aqshian Order of Merit: the 6s do no mortal damage to it.
+      if (unitGrants(scenario, s, enemy).eruptionSixesImmune) {
+        ctx.events.push({
+          t: 'note',
+          text: `${enemy.name} takes no mortal damage from the Eruption of Fury 6s (Aqshian Order of Merit).`,
+        });
+        continue;
+      }
       let dmgForEnemy = 0;
       for (let k = 0; k < sixes; k++) {
         dmgForEnemy += rollD3(ctx, player, 'Eruption of Fury (6s)');
