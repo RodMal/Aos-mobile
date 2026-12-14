@@ -29,6 +29,7 @@ import {
   enemiesInCombat,
   enemiesWithin,
   footprintsWithin,
+  footprintWhollyWithin,
   hasKeyword,
   inCombat,
   isFactionTerrainUnit,
@@ -371,6 +372,26 @@ export function relocateViolations(
       }
       break;
     }
+    case 'shadows': {
+      // Strike from the Shadows: wholly within 6" of the friendly target and in combat (I206).
+      const anchor = relocate.target ? state.units[relocate.target] : undefined;
+      const anchorFps =
+        anchor && anchor.status === 'battlefield' ? unitFootprints(scenario, anchor) : [];
+      if (!fps.every((fp) => footprintWhollyWithin(fp, anchorFps, STRIKE_FROM_SHADOWS_RANGE))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${STRIKE_FROM_SHADOWS_RANGE}" of ${anchor?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      const enemies = state.unitOrder
+        .map((id) => state.units[id]!)
+        .filter((u) => u.owner !== unit.owner && u.status === 'battlefield');
+      if (!enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
+        out.push({ code: 'TOO_FAR', message: 'Must be set up in combat.', models: all() });
+      }
+      break;
+    }
     case 'tunnel': {
       const allowed = relocate.allowedTerrains ?? [];
       const destinations = scenario.battlefield.terrain
@@ -392,6 +413,9 @@ export function relocateViolations(
 
 /** The Iron Heart of Khaine: more than 9" from all enemy units. */
 export const IRON_HEART_GAP = 9;
+/** Strike from the Shadows: wholly within this of the friendly target. */
+export const STRIKE_FROM_SHADOWS_RANGE = 6;
+
 /** Shadow Leap: more than 9" from all enemy units. */
 export const SHADOW_LEAP_GAP = 9;
 

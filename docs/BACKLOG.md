@@ -14,14 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK15b to DK16 The rest of the Daughters of Khaine range
+### DK16 The rest of the Daughters of Khaine range
 
 - **Before CS3**, in order, one PR each, merged on green (the owner asked for the full range on 2026-12-14). Rows and ids in `docs/ABILITIES.md`, section "Daughters of Khaine: the rest of the range".
-- DK15b: Maleneth Witchblade's Hidden Agent and Strike from the Shadows (a reserve "in hiding" and a set-up in combat). The rest of the Legends units are done (DK15).
 - DK16: the shared manifestation lores the faction may take (Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy), shared with CS7 and CS7b.
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
-- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/rules/factions/daughtersOfKhaineDk15.test.ts`, `data/factions/daughters-of-khaine.json`
+- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/rules/factions/daughtersOfKhaineDk15b.test.ts`, `data/factions/daughters-of-khaine.json`
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
 
 ### CS3 A Cities of Sigmar list to play

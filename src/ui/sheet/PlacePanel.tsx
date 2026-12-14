@@ -256,13 +256,16 @@ export function PlacePanel() {
         <button
           className="btn wide"
           onClick={() => {
-            if (dispatch({ t: 'ability', unit: d.unit, abilityId: HIDDEN_HUNTERS_ID })) {
+            const abilityId = d.ambushAbilityId ?? HIDDEN_HUNTERS_ID;
+            if (dispatch({ t: 'ability', unit: d.unit, abilityId })) {
               setDraft(null);
             }
           }}
           data-testid="hidden-hunters"
         >
-          Hidden Hunters: set up in reserve in ambush
+          {d.ambushAbilityId && d.ambushAbilityId !== HIDDEN_HUNTERS_ID
+            ? 'Hidden Agent: set up in reserve in hiding'
+            : 'Hidden Hunters: set up in reserve in ambush'}
         </button>
       )}
       <div className="confirm-row">

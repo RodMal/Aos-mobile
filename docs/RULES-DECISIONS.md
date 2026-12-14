@@ -219,6 +219,8 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 | I202 | Morgwaeth the Bloodied (DK15) | **Reading**: Morgwaeth is the unit's champion; while that model is alive the unit is Priest (1), chants prayers and counts as a Priest for abilities that pick one. |
 | I203 | Witchbrew, Morgwaeth's Blade-coven (DK15) | **Reading**: in your hero phase it is a choice like other abilities; in the enemy hero phase you are asked at the start of the phase, picking the target or not using it. The unit itself can be the target. Ward (5+) for the rest of the turn on a 3+. |
 | I204 | The Shadeborn (DK15) | **Reading**: Mask of Shadowed Mirrors is used once per combat phase. The Shadeborn's Shadow Leap is not once per turn for the army (unlike the Khainite Shadowstalkers'); having moved stops a second use in the phase. |
+| I205 | Hidden Agent (DK15b) | **Reading**: used like Hidden Hunters, in place of deploying Maleneth: she is in reserve in hiding and counts as deployed. As with other units in reserve, she is destroyed if still in hiding at the start of the fourth battle round. |
+| I206 | Strike from the Shadows (DK15b) | **Reading**: offered once per combat phase, at the start of the phase, while Maleneth is in hiding. On 3+ she is set up wholly within 6" of the friendly Infantry unit (5 or more models) and within 3" of an enemy unit, and has Strike-first for the rest of the turn. Skipping the set-up leaves her in hiding. After a failed roll, the next use passes without a roll. The NPC uses it on its most valuable target and sets her up next to the enemy nearest that unit. |
 
 ## Awaiting the owner's ruling
 
@@ -238,6 +240,7 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 - **I168**: the Manifestations of Khaine as read in DK7b (Unnatural Edge counts damage after wards; Bind and Bite counts Strike-last from any source).
 - **I180 to I184**: the DK12 warscrolls as read (Heartseekers used at once; Exsanguinating Glare usable in combat).
 - **I195 and I196**: Krethusa the Croneseer as read (prophecy tokens; Omens of Doom effects picked with their units, Dark Wings can move Krethusa herself).
+- **I205 and I206**: Maleneth in hiding as read (Hidden Agent works like Hidden Hunters; Strike from the Shadows is offered at the start of the combat phase).
 - **I200 to I204**: the Legends units as read (Acrobatic Bloodshed forces combat targets; Morgwaeth is the champion; Witchbrew in the enemy hero phase is asked at its start; the Shadeborn's Shadow Leap is not once per turn for the army).
 - **I197 to I199**: Krethusa (Scourge of Ghyran) as read (Gift of Foresight is not a core command; Blood Ritual's prophecies hit enemy units in combat with the target; D3 ritual points each enemy hero phase).
 - **I191 to I194**: the DK13b abilities as read (one Avatar at a time; Murder Manifested offered as a Place of Power choice; set-up zones cover summons and units set up again; magic damage matched by ability name).

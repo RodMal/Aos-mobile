@@ -58,6 +58,7 @@ import {
   setUpManifestation,
 } from '../../engine/abilities/magic.js';
 import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
+import { HIDDEN_AGENT_ID } from '../../engine/reserve.js';
 import {
   armyPackState,
   pushPackChoice,
@@ -275,6 +276,8 @@ interface DokState extends PackState {
   omensBy: string | null;
   /** Gift of Foresight has been used (Once Per Battle). */
   giftUsed: boolean;
+  /** Units in hiding whose next Strike from the Shadows roll passes automatically (DK15b). */
+  shadowsAuto: string[];
   /** The Blood Ritual whose effect is being picked. */
   ritual: { caster: string; target: string } | null;
 }
@@ -704,8 +707,13 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
       for (const option of [
         ...paragonOption(scenario, state, unit, d),
         ...witchbrewOption(scenario, state, unit, d),
+        ...bladeBrewOption(scenario, state, unit, d),
+        ...ritualsOption(scenario, state, unit, d),
       ]) {
         if (option.t !== 'ability') continue;
+        if (option.targets.length === 0) {
+          return { t: 'ability', unit: unit.id, abilityId: option.abilityId };
+        }
         const best = option.targets
           .map((id) => state.units[id]!)
           .sort((a, b) => npcScore(b) - npcScore(a))[0]!;
@@ -2172,6 +2180,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       exiled: [],
       omensBy: null,
       giftUsed: false,
+      shadowsAuto: [],
       ritual: null,
     };
   },
@@ -2265,20 +2274,24 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     ];
   },
   startOfCombatOptions(scenario, state, player) {
-    return unitsOf(state, player).flatMap((u) => [
-      ...coilsOption(scenario, state, u),
-      ...crownOption(scenario, state, u),
-      ...crystalTouchOption(scenario, state, u),
-      ...handOfKhaineOption(scenario, state, u),
-      ...catechismsOption(scenario, state, u),
-      ...edgeOption(scenario, state, u),
-      ...coilsOfViperOption(scenario, state, u),
-      ...duellistOption(scenario, state, u),
-      ...danceOption(scenario, state, u),
-      ...ironscaleOption(scenario, state, u),
-      ...acrobaticOption(scenario, state, u),
-      ...maskOption(scenario, state, u),
-    ]);
+    return unitsOf(state, player)
+      .flatMap((u) => [
+        ...coilsOption(scenario, state, u),
+        ...crownOption(scenario, state, u),
+        ...crystalTouchOption(scenario, state, u),
+        ...handOfKhaineOption(scenario, state, u),
+        ...catechismsOption(scenario, state, u),
+        ...edgeOption(scenario, state, u),
+        ...coilsOfViperOption(scenario, state, u),
+        ...duellistOption(scenario, state, u),
+        ...danceOption(scenario, state, u),
+        ...ironscaleOption(scenario, state, u),
+        ...acrobaticOption(scenario, state, u),
+        ...maskOption(scenario, state, u),
+      ])
+      .concat(
+        hiddenUnits(scenario, state, player).flatMap((u) => shadowsOption(scenario, state, u)),
+      );
   },
   useAbility(ctx, action) {
     if (action.abilityId === IN_DARK_COMMUNION_ID) {
@@ -2339,6 +2352,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === MORGWAETH_WITCHBREW_ID) {
       useBladeBrew(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === STRIKE_FROM_SHADOWS_ID) {
+      useShadows(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === MASK_OF_MIRRORS_ID) {
@@ -3348,7 +3365,8 @@ registerAbility({
 // ─── The NPC plays Daughters of Khaine (DK8) ────────────────────────────────────
 
 /** The start-of-combat abilities, in the order the NPC uses them. */
-const NPC_COMBAT_ORDER = [
+/** In a function: the later batches' ids are declared further down the file. */
+const npcCombatOrder = (): string[] => [
   HAND_OF_KHAINE_ID,
   MURDEROUS_DUELLIST_ID,
   COILS_OF_THE_SHADOW_ID,
@@ -3359,6 +3377,9 @@ const NPC_COMBAT_ORDER = [
   CATECHISMS_ID,
   DANCE_OF_DEATH_ID,
   IRONSCALES_FURY_ID,
+  STRIKE_FROM_SHADOWS_ID,
+  ACROBATIC_BLOODSHED_ID,
+  MASK_OF_MIRRORS_ID,
 ];
 
 /** The enemy units of `unit` on the battlefield, nearest first. */
@@ -3423,7 +3444,7 @@ const battered = (unit: UnitState): boolean =>
 function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision): Action | null {
   const { scenario } = engine;
   if (d.kind === 'reaction' && d.player === player) {
-    for (const id of NPC_COMBAT_ORDER) {
+    for (const id of npcCombatOrder()) {
       const option = d.options.find((o) => o.ability === 'pack' && o.abilityId === id);
       if (!option?.unit) continue;
       const targets = option.targets ?? [];
@@ -3457,6 +3478,10 @@ function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision)
       return engine.checkPlacement(state, stay).length === 0
         ? { t: 'place', placement: stay }
         : { t: 'pass' };
+    }
+    if (top.reason === 'relocate' && top.relocate?.kind === 'shadows') {
+      const p = shadowsPlacement(engine, state, unit, top.relocate.target);
+      return p ? { t: 'place', placement: p } : { t: 'pass' };
     }
     if (top.reason === 'relocate' && top.relocate?.kind === 'shadowLeap') {
       const p = shadowLeapPlacement(engine, state, unit);
@@ -5980,3 +6005,150 @@ registerAbility({
 
 /** Shadow Leap (The Shadeborn): as the Shadowstalkers', but not once per turn for the army (I204). */
 registerAbility({ id: SHADEBORN_LEAP_ID, name: 'Shadow Leap', kind: 'activated', bsdata: true });
+
+// ─── DK15b: Maleneth Witchblade in hiding ───────────────────────────────────────
+
+export const STRIKE_FROM_SHADOWS_ID = '5e7f-2e70-8933-5403';
+export const STRIKE_FROM_SHADOWS_FIRST_ID = `${STRIKE_FROM_SHADOWS_ID}:strikeFirst`;
+const SHADOWS_MIN_MODELS = 5;
+
+/** The units of `player` in reserve in hiding (Hidden Agent) that can use Strike from the Shadows. */
+function hiddenUnits(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'reserve' &&
+        u.inAmbush === true &&
+        hasOwn(scenario, u, STRIKE_FROM_SHADOWS_ID),
+    );
+}
+
+/** Friendly Infantry units on the battlefield with 5 or more models. */
+function shadowsTargets(state: GameState, scenario: Scenario, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      hasKeyword(scenario, u, 'INFANTRY') &&
+      u.models.filter((m) => m.alive).length >= SHADOWS_MIN_MODELS,
+  );
+}
+
+/**
+ * Strike from the Shadows (Maleneth Witchblade), any combat phase, while in hiding: a friendly
+ * Infantry unit with 5 or more models. On 3+ (or at once after a failed roll), Maleneth is set up
+ * wholly within 6" of it and in combat, with Strike-first for the rest of the turn (I206).
+ */
+function shadowsOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || usedThisTurn(unit, STRIKE_FROM_SHADOWS_ID)) return [];
+  const targets = shadowsTargets(state, scenario, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: STRIKE_FROM_SHADOWS_ID,
+      name: 'Strike from the Shadows (3+: set up in combat near the target)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useShadows(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit ? shadowsOption(ctx.scenario, ctx.s, unit)[0] : undefined;
+  if (!unit || !option || !hiddenUnits(ctx.scenario, ctx.s, unit.owner).includes(unit)) {
+    illegal('Strike from the Shadows cannot be used now.');
+  }
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal('Pick a friendly Infantry unit with 5 or more models.');
+  }
+  markUsed(ctx, unit, STRIKE_FROM_SHADOWS_ID, false);
+  const st = dok(ctx.s, unit.owner);
+  const auto = st?.shadowsAuto?.includes(unit.id) ?? false;
+  if (!auto) {
+    const roll = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: unit.owner,
+      label: 'Strike from the Shadows',
+      dice: [roll],
+    });
+    if (roll < 3) {
+      if (st) st.shadowsAuto = [...(st.shadowsAuto ?? []), unit.id];
+      ctx.events.push({
+        t: 'note',
+        text: `Strike from the Shadows: ${roll}, ${unit.name} stays in hiding; the next roll passes.`,
+      });
+      return;
+    }
+  } else if (st) {
+    st.shadowsAuto = (st.shadowsAuto ?? []).filter((id) => id !== unit.id);
+    ctx.events.push({ t: 'note', text: 'Strike from the Shadows: the roll passes automatically.' });
+  }
+  addEffect(ctx.s, {
+    id: STRIKE_FROM_SHADOWS_FIRST_ID,
+    name: 'Strike from the Shadows (Strike-first)',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    relocate: { kind: 'shadows', target: targetId },
+  });
+}
+
+registerAbility({
+  id: STRIKE_FROM_SHADOWS_ID,
+  name: 'Strike from the Shadows',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: STRIKE_FROM_SHADOWS_FIRST_ID,
+  name: 'Strike from the Shadows (Strike-first)',
+  kind: 'activated',
+  effectGrants: () => ({ keywords: ['STRIKE-FIRST'] }),
+});
+
+/** Hidden Agent is wired in the core like Hidden Hunters (src/engine/reserve.ts). */
+registerAbility({ id: HIDDEN_AGENT_ID, name: 'Hidden Agent', kind: 'activated', bsdata: true });
+
+/** The NPC's spot for Strike from the Shadows: next to the enemy nearest the target. */
+export function shadowsPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  anchorId: string | undefined,
+): Placement | null {
+  const anchor = anchorId ? state.units[anchorId] : undefined;
+  if (!anchor || anchor.status !== 'battlefield') return null;
+  const c = unitCentre(anchor);
+  const enemies = unitsOf(state, opponent(unit.owner)).sort(
+    (a, b) => unitDistance(engine.scenario, anchor, a) - unitDistance(engine.scenario, anchor, b),
+  );
+  for (const e of enemies.slice(0, 3)) {
+    const ec = unitCentre(e);
+    for (let t = 0.2; t <= 1; t += 0.2) {
+      for (const off of [0, 1.5, -1.5, 3, -3]) {
+        const dx = ec.x - c.x;
+        const dy = ec.y - c.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const centre = { x: c.x + dx * t - (dy / len) * off, y: c.y + dy * t + (dx / len) * off };
+        const facing = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const p = formPlacement(engine.scenario, unit, centre, facing);
+        if (engine.checkPlacement(state, p).length === 0) return p;
+      }
+    }
+  }
+  return null;
+}

@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **45 implemented, 0 partly, 3 missing** (48 rows). Tests for DK10 to DK15 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts` and `daughtersOfKhaineDk15.test.ts`; readings I171 to I204.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **47 implemented, 0 partly, 1 missing** (48 rows). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -222,8 +222,8 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Implemented | DK12  |
 | Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Implemented | DK11  |
 | Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Implemented | DK12  |
-| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Missing     | DK15b |
-| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15b |
+| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Implemented | DK15b |
+| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Implemented | DK15b |
 | Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Implemented | DK15  |
 | Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Implemented | DK15  |
 | The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Implemented | DK14  |
