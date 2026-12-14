@@ -353,6 +353,8 @@ export type Frame =
       at?: number;
       pending?: { target: UnitId; amount: number }[];
       choices?: boolean[];
+      /** Mortal damage the targets' abilities inflict on the attacker afterwards (Ulguan Reactions). */
+      retaliation?: { amount: number; source: string }[];
     }
   /**
    * Attack damage rolled and waiting to be allocated, one entry per target unit, kept under a
@@ -382,13 +384,20 @@ export type Frame =
     }
   /**
    * A spell or summon declared and waiting under a `reaction` frame while Celestial Conduit and
-   * Coatl Familiar are offered (M4h). Answering the last of them declares `action` again with
+   * Coatl Familiar are offered (M4h), or a spell, summon or prayer while a roll reaction is
+   * offered (Talismans of Shadow). Answering the last of them declares `action` again with
    * `used` as the reactions taken. Never the top frame when a decision is asked for.
    */
   | {
       t: 'castReact';
       action: Extract<Action, { t: 'ability' }>;
-      used: { ability: 'celestialConduit' | 'coatlFamiliar'; unit: UnitId }[];
+      /** `pack`: a roll reaction (`abilityId`) that adds `bonus` to the roll (Talismans of Shadow). */
+      used: {
+        ability: 'celestialConduit' | 'coatlFamiliar' | 'pack';
+        unit: UnitId;
+        abilityId?: string;
+        bonus?: number;
+      }[];
     }
   /**
    * A chanting roll of 1 waiting under a `reaction` frame while Wyldwood Revenants is offered
@@ -557,7 +566,9 @@ export interface Relocation {
     /** The Iron Heart of Khaine: set up again more than 9" from all enemy units. */
     | 'ironHeart'
     /** Shadow Leap: set up again more than 9" from all enemy units. */
-    | 'shadowLeap';
+    | 'shadowLeap'
+    /** Shadow Lariat: the enemy target set up again in combat with `target` (the Shadowstalkers). */
+    | 'lariat';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

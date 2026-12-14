@@ -1,5 +1,6 @@
 import { COMMANDS } from '../rules/core/commands.js';
 import { answerCastReaction, answerChantReroll, resolvePendingSpell } from './abilities/magic.js';
+import { useRollReaction } from './abilities/effects.js';
 import {
   FIGHT_THROUGH_THE_PAIN_ID,
   allocateOne,
@@ -107,6 +108,23 @@ export function answerReaction(ctx: Ctx, action: Action): void {
       s.stack.pop(); // reaction
       const spellFrame = s.stack.pop() as Extract<Frame, { t: 'spell' }>;
       resolvePendingSpell(ctx, spellFrame, action.unit);
+      return;
+    }
+    // A roll reaction taken with the unbind (Talismans of Shadow): the unbinder is `unit`.
+    const withReaction =
+      action.t === 'ability'
+        ? reaction.options.find(
+            (o) =>
+              o.ability === 'pack' && o.unit === action.unit && o.abilityId === action.abilityId,
+          )
+        : undefined;
+    if (withReaction) {
+      const unbinder = s.units[withReaction.unit]!;
+      const bonus = useRollReaction(ctx, withReaction.abilityId!, unbinder, 'unbind');
+      if (bonus === null) illegal('That reaction is not available.');
+      s.stack.pop(); // reaction
+      const spellFrame = s.stack.pop() as Extract<Frame, { t: 'spell' }>;
+      resolvePendingSpell(ctx, spellFrame, unbinder.id, bonus);
       return;
     }
     if (action.t === 'pass') {

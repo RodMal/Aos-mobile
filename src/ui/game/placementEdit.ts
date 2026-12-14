@@ -262,6 +262,12 @@ export function setUpLimits(
       limits.push(`Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`);
       gap = 0;
       break;
+    case 'lariat':
+      limits.push(
+        `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`,
+      );
+      gap = 0;
+      break;
     case 'chameleon':
     case 'ironHeart':
     case 'shadowLeap':

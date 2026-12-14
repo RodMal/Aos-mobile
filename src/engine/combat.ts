@@ -10,6 +10,7 @@ import {
   critOnOf,
   effectiveWard,
   forcedFightTarget,
+  saveRetaliation,
   unitGrants,
   wardRollModifier,
 } from './abilities/effects.js';
@@ -20,7 +21,7 @@ import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
 import { illegal, type Ctx } from './ctx.js';
-import { allocateDamage, runMortalFollowUp } from './damage.js';
+import { allocateDamage, inflictMortalDamage, runMortalFollowUp } from './damage.js';
 import { expectedAttacks, expectedDamage, type AttackMods } from './expected.js';
 import {
   COMBAT_RANGE,
@@ -322,6 +323,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
   if (attacker.status !== 'battlefield') return;
   const profile = profileOf(scenario, attacker);
   const pending = new Map<string, number>((frame.pending ?? []).map((p) => [p.target, p.amount]));
+  const retaliation = [...(frame.retaliation ?? [])];
   for (let at = frame.at ?? 0; at < frame.allocations.length; at++) {
     const alloc = frame.allocations[at]!;
     const choices = at === (frame.at ?? 0) ? (frame.choices ?? []) : [];
@@ -384,6 +386,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         at,
         pending: [...pending].map(([t, amount]) => ({ target: t, amount })),
         choices,
+        ...(retaliation.length > 0 ? { retaliation } : {}),
       });
       s.stack.push({
         t: 'reaction',
@@ -432,6 +435,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       dice: { ...roll.dice, ward: ward.dice },
     });
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
+    const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
+    if (back) retaliation.push(back);
     if (ward.taken > 0 && frame.mode === 'shoot') {
       recordDartpipeDamage(scenario, s, attacker, weapon, target);
     }
@@ -443,6 +448,15 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     mode: frame.mode,
     pending: [...pending].map(([target, amount]) => ({ target, amount })),
   });
+  // After the attacks: mortal damage on the attacker from its targets' save rolls (I175).
+  for (const r of retaliation) {
+    if (attacker.status !== 'battlefield') break;
+    ctx.events.push({
+      t: 'note',
+      text: `${r.source}: ${r.amount} mortal damage on ${attacker.name}.`,
+    });
+    inflictMortalDamage(ctx, attacker, r.amount, r.source);
+  }
 }
 
 /** Fight Through the Pain's ability ID in `ability` actions. */

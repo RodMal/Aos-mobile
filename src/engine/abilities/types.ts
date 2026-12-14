@@ -280,6 +280,22 @@ export interface AbilityDefinition {
    * rest of its effect itself; the remaining damage points then have no effect.
    */
   saveFromDestruction?: (ctx: StepCtx, unit: UnitState) => boolean;
+  /**
+   * A combat or shooting attack targeting a unit with this ability has made its save rolls
+   * (`saveDice`, unmodified): the mortal damage to inflict on the attacking unit once the
+   * attacks have been resolved (Ulguan Reactions), or 0.
+   */
+  saveRetaliation?: (mode: 'shoot' | 'fight', saveDice: readonly number[]) => number;
+  /**
+   * A reaction to a casting, chanting or unbinding roll declared by a friendly `actor`: who may
+   * use it (`holder`, a unit with this ability) and what it does. `use` pays for it and returns
+   * the bonus to that roll (Talismans of Shadow).
+   */
+  rollReaction?: {
+    kinds: readonly ('cast' | 'chant' | 'unbind')[];
+    offer: (scenario: Scenario, state: GameState, holder: UnitState, actor: UnitState) => boolean;
+    use: (ctx: StepCtx, holder: UnitState, actor: UnitState) => number;
+  };
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /**
