@@ -1,6 +1,6 @@
 import { rallyPoints, rallySpend, RALLY_ROLLS } from '../rules/core/rally.js';
 import { moveOf } from '../rules/factions/seraphon.js';
-import { healingPrevented, unitGrants } from './abilities/effects.js';
+import { chargeDiceCount, healingPrevented, unitGrants } from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
 import {
@@ -206,9 +206,30 @@ export function forwardToVictory(ctx: Ctx, unitId: UnitId): void {
   rollAndPushCharge(ctx, unit);
 }
 
+/**
+ * Rolls `unit`'s charge dice: 2D6, or 1 die when its charge rolls use a die fewer (Heartseekers),
+ * the second then 0.
+ */
+export function rollChargeDice(
+  ctx: Ctx,
+  unit: UnitState,
+): { dice: [number, number]; oneDie: boolean } {
+  const oneDie = chargeDiceCount(ctx.scenario, ctx.s, unit) === 1;
+  return { dice: [d6(ctx), oneDie ? 0 : d6(ctx)], oneDie };
+}
+
+const chargeEvent = (unit: UnitState, dice: [number, number], oneDie: boolean, success: boolean) =>
+  ({
+    t: 'chargeRoll',
+    unit: unit.id,
+    dice,
+    success,
+    ...(oneDie ? { oneDie: true } : {}),
+  }) as const;
+
 export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
   const { s } = ctx;
-  let dice: [number, number] = [d6(ctx), d6(ctx)];
+  let { dice, oneDie } = rollChargeDice(ctx, unit);
   const grants = unitGrants(ctx.scenario, s, unit);
   const mod = grants.chargeRollModifier;
   // Guardian Of The Glades: the charge may only reach the enemy units it names.
@@ -222,19 +243,25 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
   let success = reaches(roll);
   // Strident War Cry (I157): a failed charge roll is re-rolled, once.
   if (!success && grants.chargeReroll && !unit.chargeRerolled) {
-    ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success });
+    ctx.events.push(chargeEvent(unit, dice, oneDie, success));
     ctx.events.push({
       t: 'note',
       text: `${unit.name} re-rolls its charge roll (${grants.chargeReroll}).`,
     });
     unit.chargeRerolled = true;
-    dice = [d6(ctx), d6(ctx)];
+    ({ dice, oneDie } = rollChargeDice(ctx, unit));
     roll = Math.max(0, dice[0] + dice[1] + mod);
     success = reaches(roll);
   }
-  ctx.events.push({ t: 'chargeRoll', unit: unit.id, dice, success });
+  ctx.events.push(chargeEvent(unit, dice, oneDie, success));
   if (success) {
-    s.stack.push({ t: 'place', unit: unit.id, reason: 'charge', allowance: roll, dice });
+    s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'charge',
+      allowance: roll,
+      dice: oneDie ? [dice[0]] : dice,
+    });
   }
 }
 

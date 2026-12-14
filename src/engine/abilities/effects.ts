@@ -204,6 +204,26 @@ export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
+/** The dice the effects on `target` roll for each of its models slain by a combat attack. */
+export function slainRetaliationDice(
+  scenario: Scenario,
+  state: GameState,
+  target: UnitState,
+): { dice: number; source: string }[] {
+  const out: { dice: number; source: string }[] = [];
+  for (const eff of effectsOnUnit(state, target.id)) {
+    const def = REGISTRY.get(eff.id);
+    const n = def?.effectSlainDice?.(eff, target, scenario, state) ?? 0;
+    if (def && n > 0) out.push({ dice: n, source: def.name });
+  }
+  return out;
+}
+
+/** The number of dice rolled for `unit`'s charge rolls: 2, or fewer (Heartseekers), at least 1. */
+export function chargeDiceCount(scenario: Scenario, state: GameState, unit: UnitState): 1 | 2 {
+  return (unitGrants(scenario, state, unit).chargeDiceFewer ?? 0) > 0 ? 1 : 2;
+}
+
 /** Mortal damage the abilities of `target` inflict on its attacker for these save rolls. */
 export function saveRetaliation(
   scenario: Scenario,
@@ -544,6 +564,13 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.redeployMinimum) {
     into.redeployMinimum = Math.max(into.redeployMinimum ?? 0, add.redeployMinimum);
   }
+  if (add.chargeDiceFewer) {
+    into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
+  }
+  if (add.summonCastingBonus) {
+    into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
+  }
+  if (add.banishBonus) into.banishBonus = (into.banishBonus ?? 0) + add.banishBonus;
 }
 
 export function effectiveWard(

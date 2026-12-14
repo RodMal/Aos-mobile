@@ -60,6 +60,12 @@ export interface UnitGrants {
    * as 4).
    */
   redeployMinimum?: number;
+  /** Charge rolls for the unit use this many fewer dice, to a minimum of 1 (Heartseekers). */
+  chargeDiceFewer?: number;
+  /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
+  summonCastingBonus?: number;
+  /** Added to the unit's banishment rolls (Arcane Resonance). */
+  banishBonus?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -291,6 +297,17 @@ export interface AbilityDefinition {
    * use it (`holder`, a unit with this ability) and what it does. `use` pays for it and returns
    * the bonus to that roll (Talismans of Shadow).
    */
+  /**
+   * An effect on a unit: the dice rolled each time a model in that unit is slain by a combat
+   * attack; each 5+ is 1 mortal damage on the attacking unit once that damage is allocated
+   * (Ironscale's Fury). 0 when the effect does not apply.
+   */
+  effectSlainDice?: (
+    effect: ActiveEffect,
+    target: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
   rollReaction?: {
     kinds: readonly ('cast' | 'chant' | 'unbind')[];
     offer: (scenario: Scenario, state: GameState, holder: UnitState, actor: UnitState) => boolean;

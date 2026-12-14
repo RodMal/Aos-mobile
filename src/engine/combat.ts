@@ -11,6 +11,7 @@ import {
   effectiveWard,
   forcedFightTarget,
   saveRetaliation,
+  slainRetaliationDice,
   unitGrants,
   wardRollModifier,
 } from './abilities/effects.js';
@@ -20,7 +21,7 @@ import { RerollNeeded } from './attack.js';
 import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
-import { illegal, type Ctx } from './ctx.js';
+import { d6s, illegal, type Ctx } from './ctx.js';
 import { allocateDamage, inflictMortalDamage, runMortalFollowUp } from './damage.js';
 import { expectedAttacks, expectedDamage, type AttackMods } from './expected.js';
 import {
@@ -526,7 +527,26 @@ export function allocateOne(
   if (!named && res.destroyed && frame.mode === 'fight' && attacker.charged) {
     s.destroyedByChargeCombat = [...(s.destroyedByChargeCombat ?? []), id];
   }
-  if (followUp) runMortalFollowUp(ctx, followUp, res.destroyed);
+  if (!named && frame.mode === 'fight' && res.slain > 0)
+    slainRetaliation(ctx, id, attacker, res.slain);
+  if (followUp) runMortalFollowUp(ctx, followUp, res, s.units[id]!);
+}
+
+/** Ironscale's Fury: dice for each model of `targetId` slain by `attacker`'s combat attacks (I181). */
+function slainRetaliation(ctx: Ctx, targetId: UnitId, attacker: UnitState, slain: number): void {
+  const target = ctx.s.units[targetId]!;
+  for (const r of slainRetaliationDice(ctx.scenario, ctx.s, target)) {
+    if (attacker.status !== 'battlefield') return;
+    const dice = d6s(ctx, r.dice * slain);
+    ctx.events.push({ t: 'roll', player: target.owner, label: r.source, dice });
+    const amount = dice.filter((d) => d >= 5).length;
+    if (amount === 0) continue;
+    ctx.events.push({
+      t: 'note',
+      text: `${r.source}: ${amount} mortal damage on ${attacker.name}.`,
+    });
+    inflictMortalDamage(ctx, attacker, amount, r.source);
+  }
 }
 
 /**
