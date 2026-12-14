@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **29 implemented, 0 partly, 19 missing** (48 rows). Tests for DK10 to DK13 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts` and `daughtersOfKhaineDk13.test.ts`; readings I171 to I190.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **33 implemented, 0 partly, 15 missing** (48 rows). Tests for DK10 to DK13b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts` and `daughtersOfKhaineDk13b.test.ts`; readings I171 to I194.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -207,7 +207,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Final Frenzy                                                 | Fervent Ritualists (formation)             | 7791-117b-28d4-bc4a | Implemented | DK10  |
 | Shadow-Blooded                                               | Heroic Traits                              | 5aa7-571c-650e-163f | Implemented | DK10  |
 | Murderous Duellist                                           | Heroic Traits                              | b195-c019-848e-623c | Implemented | DK10  |
-| Murder Manifested                                            | Heroic Traits                              | 3f6d-6cdf-0c23-0943 | Missing     | DK13b |
+| Murder Manifested                                            | Heroic Traits                              | 3f6d-6cdf-0c23-0943 | Implemented | DK13b |
 | Loyal Unto Death                                             | Heroic Traits                              | e431-4017-ce60-06fb | Implemented | DK10  |
 | Honoured Among Sects                                         | Heroic Traits                              | 59e3-9378-5f61-5318 | Implemented | DK10  |
 | Crimson Draught                                              | Artefacts of Power                         | 22f2-cf35-15a5-2c6f | Implemented | DK10  |
@@ -242,11 +242,11 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Missing     | DK15  |
 | Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Missing     | DK15  |
 | Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Implemented | DK11  |
-| Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Missing     | DK13b |
-| Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Missing     | DK13b |
+| Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Implemented | DK13b |
+| Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Implemented | DK13b |
 | Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Implemented | DK13  |
 | Wracking Gaze                                                | Bloodwrack Shrine (Scourge of Ghyran)      | a4c5-a298-e0c6-8c30 | Implemented | DK13  |
-| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Missing     | DK13b |
+| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Implemented | DK13b |
 | Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Implemented | DK12  |
 | Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Implemented | DK12  |
 | Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Missing     | DK16  |

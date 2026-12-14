@@ -262,6 +262,9 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       return { t: 'targets', allocations, ...(allOutAttack ? { allOutAttack } : {}) };
     }
     case 'placeOfPower': {
+      // An ability used in place of the boon (Murder Manifested) is taken when offered.
+      const replacement = d.replacements?.[0];
+      if (replacement) return { t: 'choose', value: replacement.id };
       const hero = state.units[d.hero]!;
       const profile = profileOf(engine.scenario, hero);
       // Channelled Wrath only helps a Wizard or Priest in its own turn (casting and chanting

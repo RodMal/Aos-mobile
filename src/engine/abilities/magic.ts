@@ -22,7 +22,7 @@ import {
 } from '../../rules/factions/kroak.js';
 import { tepokBonus } from '../../rules/factions/seraphon.js';
 import { applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
-import { roll2D6, rollD3, rollD6 } from '../ctx.js';
+import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
 import {
   DIST_EPS,
@@ -68,6 +68,7 @@ import {
   castOrChantRerollOf,
   rollReactionOptions,
   unbindReactionOptions,
+  setUpExcluded,
   unitGrants,
   useRollReaction,
 } from './effects.js';
@@ -308,6 +309,8 @@ function searchSummonPlacement(
       }
     }
     if (!footprintWhollyWithin(fp, casterFps, range)) return false;
+    // Aura of Agony and Reflected Agony: never within 12" of that enemy unit.
+    if (setUpExcluded(scenario, state, caster.owner, true, fp)) return false;
     // Never on a feature models cannot stand on (the spires).
     if (
       scenario.battlefield.terrain.some(
@@ -1119,50 +1122,13 @@ export function resolveSpellOrSummon(
   // Necrotic Vortex: a unit has successfully cast a spell (a summon is a spell).
   vortexCast(ctx.scenario, ctx.s, caster);
   if (def.kind === 'summon' && def.summonWarscrollId) {
-    const warscrollId = def.summonWarscrollId;
-    const range = def.summonRange ?? 12;
-    const minEnemyGap = def.summonMinEnemyGap ?? 9;
-    const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
-    if (!pos) return;
-    const profile = ctx.scenario.profiles[warscrollId]!;
-    const unitId = manifestationUnitId(caster.owner, warscrollId);
-    const unitState: UnitState = {
-      id: unitId,
-      owner: caster.owner,
-      profileId: warscrollId,
-      name: profile.name,
-      armyIndex: 99,
-      models: [pos, ...(pos.more ?? [])].map((m) => ({
-        x: m.x,
-        y: m.y,
-        rot: m.rot,
-        alive: true,
-      })),
-      damage: 0,
-      status: 'battlefield',
-      moved: null,
-      charged: false,
-      shot: false,
-      fought: false,
-      setUpThisTurn: true,
-      isManifestation: true,
-      summonedBy: caster.id,
-      // Necrotic Vortex: a point each time the Maelstrom is set up.
-      ...(profile.abilities.some((a) => a.id === NECROTIC_VORTEX_ID) ? { maelstrom: 1 } : {}),
-    };
-    ctx.s.units[unitId] = unitState;
-    if (!ctx.s.unitOrder.includes(unitId)) {
-      ctx.s.unitOrder.push(unitId);
-    }
-    ctx.s.stack.push({
-      t: 'place',
-      unit: unitId,
-      reason: 'summon',
-      allowance: range,
-      dice: [],
-      caster: caster.id,
-      minEnemyGap,
-    });
+    setUpManifestation(
+      ctx,
+      caster,
+      def.summonWarscrollId,
+      def.summonRange ?? 12,
+      def.summonMinEnemyGap ?? 9,
+    );
     return;
   }
 
@@ -1175,6 +1141,62 @@ export function resolveSpellOrSummon(
   }
   if (target && target.status !== 'battlefield') return;
   def.resolve?.({ ctx, unit: caster, target, roll });
+}
+
+/**
+ * Sets up the manifestation `warscrollId` for `caster` (a summon spell, or another ability that
+ * sets one up and counts `caster` as having summoned it): wholly within `range`, more than
+ * `minEnemyGap` from enemy units. False when there is nowhere to set it up.
+ */
+export function setUpManifestation(
+  ctx: Ctx,
+  caster: UnitState,
+  warscrollId: string,
+  range: number,
+  minEnemyGap: number,
+): boolean {
+  const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
+  if (!pos) return false;
+  const profile = ctx.scenario.profiles[warscrollId]!;
+  const unitId = manifestationUnitId(caster.owner, warscrollId);
+  const unitState: UnitState = {
+    id: unitId,
+    owner: caster.owner,
+    profileId: warscrollId,
+    name: profile.name,
+    armyIndex: 99,
+    models: [pos, ...(pos.more ?? [])].map((m) => ({
+      x: m.x,
+      y: m.y,
+      rot: m.rot,
+      alive: true,
+    })),
+    damage: 0,
+    status: 'battlefield',
+    moved: null,
+    charged: false,
+    shot: false,
+    fought: false,
+    setUpThisTurn: true,
+    isManifestation: true,
+    summonedBy: caster.id,
+    // Necrotic Vortex: a point each time the Maelstrom is set up.
+    ...(profile.abilities.some((a) => a.id === NECROTIC_VORTEX_ID) ? { maelstrom: 1 } : {}),
+  };
+  ctx.s.units[unitId] = unitState;
+  if (!ctx.s.unitOrder.includes(unitId)) {
+    ctx.s.unitOrder.push(unitId);
+  }
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unitId,
+    reason: 'summon',
+    allowance: range,
+    dice: [],
+    caster: caster.id,
+    minEnemyGap,
+  });
+  return true;
 }
 
 export type { AbilityOptionKind };

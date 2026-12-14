@@ -1,6 +1,7 @@
 import { hasExtensions, packUnitOptions } from './extensions.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
 import { getAbility, unitGrants } from './abilities/effects.js';
+import { placeOfPowerReplacements } from './terrain.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
 import { checkMovePlacement } from './movement.js';
@@ -133,14 +134,17 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           player: unitById(state, top.unit).owner,
           phase: 'hero',
         };
-      case 'placeOfPower':
+      case 'placeOfPower': {
+        const replacements = placeOfPowerReplacements(scenario, state, unitById(state, top.hero));
         return {
           kind: 'placeOfPower',
           player: top.player,
           hero: top.hero,
           terrain: top.terrain,
           boons: ['ignite_fury', 'channelled_wrath', 'dizzying_rage'],
+          ...(replacements.length > 0 ? { replacements } : {}),
         };
+      }
       case 'alarielleSeason':
         return {
           kind: 'alarielleSeason',

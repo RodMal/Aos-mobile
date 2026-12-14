@@ -1,5 +1,6 @@
 import type { Weapon } from '../../data/profile.js';
 import type { AttackSituation, Modifier } from '../../rules/core/modifiers.js';
+import type { Ctx } from '../ctx.js';
 import type { StepCtx } from '../damage.js';
 import type {
   ActiveEffect,
@@ -72,6 +73,13 @@ export interface UnitGrants {
   rallyPointsD3?: boolean;
   /** Enemy units cannot pick the unit for Banish abilities (Roaring Idol). */
   cannotBeBanished?: boolean;
+  /**
+   * Enemy manifestations (and enemy units too, when `units`) cannot be set up within `range` of
+   * the unit (Aura of Agony, Reflected Agony).
+   */
+  setUpExclusion?: { range: number; units: boolean };
+  /** Ward against mortal damage from Spell and Prayer abilities and manifestations' abilities. */
+  magicWard?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -323,6 +331,15 @@ export interface AbilityDefinition {
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /** An effect on a unit: the most its control score can be (Agonising Spasms). */
   effectMaxControlScore?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
+  /**
+   * A heroic trait used in place of the effect of 'Activate Place of Power' (Murder Manifested):
+   * offered as another choice when `canUse` holds; `resolve` replaces the roll and the boon.
+   */
+  placeOfPowerReplacement?: {
+    text: string;
+    canUse?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+    resolve: (ctx: Ctx, unit: UnitState) => void;
+  };
   /** An effect on an attacking unit: failed hit rolls against `target` are re-rolled (Wracking Gaze). */
   effectRerollFailedHits?: (
     effect: ActiveEffect,

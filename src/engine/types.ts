@@ -777,6 +777,8 @@ export type Decision =
       hero: UnitId;
       terrain: string;
       boons: ('ignite_fury' | 'channelled_wrath' | 'dizzying_rage')[];
+      /** Abilities used in place of the boon and its roll (Murder Manifested); value is the id. */
+      replacements?: { id: string; name: string; text: string }[];
     }
   /** Alarielle's player picks a season of war for the battle round. */
   | {

@@ -31,7 +31,7 @@ import {
 } from './deployment.js';
 import { suggestFugitive } from '../rules/core/battleTactics.js';
 import { initFury, resolveEruptionOfFury } from '../rules/core/fury.js';
-import { resolvePlaceOfPower, type PlaceOfPowerBoon } from './terrain.js';
+import { placeOfPowerReplacements, resolvePlaceOfPower, type PlaceOfPowerBoon } from './terrain.js';
 import {
   autoGrowthAnswer,
   answerEndlessGrowth,
@@ -383,10 +383,13 @@ export function createEngine(scenario: Scenario): Engine {
         }
         if (action.t === 'choose') {
           const boon = action.value as PlaceOfPowerBoon;
-          if (!['ignite_fury', 'channelled_wrath', 'dizzying_rage'].includes(boon)) {
+          const hero = s.units[frame.hero]!;
+          const replaced = placeOfPowerReplacements(scenario, s, hero).some(
+            (r) => r.id === action.value,
+          );
+          if (!replaced && !['ignite_fury', 'channelled_wrath', 'dizzying_rage'].includes(boon)) {
             illegal('Invalid Place of Power boon.');
           }
-          const hero = s.units[frame.hero]!;
           resolvePlaceOfPower(ctx, hero, boon);
           break;
         }

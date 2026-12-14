@@ -7,6 +7,11 @@ import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import { MULTIPLE_PARTS_ID, SOULSNARE_PARTS } from './abilities/manifestations.js';
 import type { Scenario } from './types.js';
 
+/** Manifestations a faction's units set up outside its manifestation lore (the Avatar of Khaine). */
+const UNIT_SUMMONS: Partial<Record<string, readonly string[]>> = {
+  'daughters-of-khaine': ['b4e1-75b3-227b-1a8d'],
+};
+
 export interface ScenarioOptions {
   battlefield?: Battlefield;
   /** Which player is the attacker (takes the battlefield's attacker side). Default 0. */
@@ -44,9 +49,12 @@ export function createScenario(
       }
     }
   }
-  // A faction's own manifestations (Manifestations of Khaine), summoned through its lore.
+  // A faction's own manifestations: those summoned through its lore (Manifestations of Khaine),
+  // and those its units set up themselves (the Avatar of Khaine, set up by a Bloodwrack Shrine
+  // or a hero with Murder Manifested).
   for (const army of armies) {
     const summoned = new Set((army.manifestationLore?.summons ?? []).map((m) => m.warscrollId));
+    for (const id of UNIT_SUMMONS[army.faction] ?? []) summoned.add(id);
     if (summoned.size === 0) continue;
     for (const ws of factionOf(army.faction).warscrolls) {
       if (ws.isManifestation && summoned.has(ws.id) && !profiles[ws.id]) {

@@ -9,7 +9,7 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { hasEffectiveKeyword } from './abilities/effects.js';
+import { hasEffectiveKeyword, setUpExcluded } from './abilities/effects.js';
 import {
   aliveIndices,
   CHARGE_END_RANGE,
@@ -160,6 +160,18 @@ export function checkMovePlacement(
         code: 'TOO_FAR',
         message: `Must be set up wholly within ${formatInches(rules.allowance)} of ${caster?.name ?? 'the caster'}.`,
         models: notWhollyWithin,
+      });
+    }
+    // Aura of Agony and Reflected Agony: no set-up within 12" of that enemy unit.
+    const manifestation = Boolean(unit.isManifestation);
+    const excluded = placement.models
+      .filter((m) => setUpExcluded(scenario, state, unit.owner, manifestation, ends.get(m.i)!))
+      .map((m) => m.i);
+    if (excluded.length > 0) {
+      violations.push({
+        code: 'TOO_CLOSE',
+        message: 'Cannot be set up that close to an enemy unit that bars it.',
+        models: excluded,
       });
     }
     const minGapReq = rules.minEnemyGap ?? 9;
