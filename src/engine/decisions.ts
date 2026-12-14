@@ -516,6 +516,7 @@ export function checkPlacement(
     ...(top?.t === 'place' && top.minEnemyGap !== undefined
       ? { minEnemyGap: top.minEnemyGap }
       : {}),
+    ...(top?.t === 'place' && top.nearerGap ? { nearerGap: top.nearerGap } : {}),
     ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
     ...(top?.t === 'place' && top.replacement?.near
       ? { replacement: { near: top.replacement.near } }

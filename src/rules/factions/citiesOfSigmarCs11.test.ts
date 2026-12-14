@@ -9,7 +9,8 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
-import { modelFootprint, profileOf } from '../../engine/query.js';
+import { hasKeyword, modelFootprint, profileOf, unitFootprints } from '../../engine/query.js';
+import { footprintGap } from '../../geom/geometry.js';
 import { footprintOuterRadius } from '../../geom/index.js';
 import { RngCursor } from '../../engine/rng.js';
 import { editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
@@ -18,11 +19,11 @@ import { attackModifiers } from '../core/modifiers.js';
 import { inflictMortalDamage } from '../../engine/damage.js';
 import { effectHidesUnit } from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
-import { remainingPowerLevel } from '../../engine/abilities/magic.js';
+import { remainingPowerLevel, setUpManifestation } from '../../engine/abilities/magic.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
 import { chargeRestriction } from '../../engine/relocate.js';
 import { reserveDeployDef } from '../../engine/reserve.js';
-import { nearTargetPlacement } from '../../ai/replacement.js';
+import { nearPointPlacement, nearTargetPlacement } from '../../ai/replacement.js';
 
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
@@ -44,6 +45,8 @@ import {
   FOR_SIGMAR_ID,
   SPHERE_CELESTIAL_ID,
   ALL_ABOARD_ID,
+  HAULED_TO_WAR_ID,
+  REALMSPHERE_ID,
   SALLY_FORTH_ID,
   SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
@@ -609,6 +612,45 @@ describe("Cities of Sigmar Toll's Companions in the shadows (CS11d)", () => {
   });
 });
 
+describe('Cities of Sigmar Emerge from the Shadows near the mark (CS11w)', () => {
+  it('Toll\'s Companions may be set up more than 6" from the mark, other enemies stay 9" away', () => {
+    const { fresh, named, foes, ctxOf, scenario, engine } = setup();
+    const s = fresh();
+    const comp = named(s, "Toll's Companions");
+    const ct = named(s, 'Callis and Toll');
+    const mark = markOf(s, 0)!;
+    const other = foes(s).find((f) => f.id !== mark.id)!;
+    keepOnly(s, [comp.id, ct.id, mark.id, other.id]);
+    placeUnit(scenario, s, mark.id, 30, 30);
+    placeUnit(scenario, s, other.id, 30, 58);
+    for (const u of [comp, ct]) {
+      const live = s.units[u.id]!;
+      live.status = 'reserve';
+      live.inAmbush = true;
+    }
+    s.phase = 'movement';
+    s.round = 2;
+    const ctx = ctxOf(s);
+    EXT.onChoice!(ctx, { key: 'cosEmerge', data: { unit: comp.id } } as never, ['yes']);
+    const top = s.stack.at(-1)!;
+    expect(top.t === 'place' && top.nearerGap).toEqual({ unit: mark.id, gap: 6 });
+    const placement = nearTargetPlacement(engine, s, s.units[comp.id]!, s.units[mark.id]!, 12)!;
+    expect(placement).not.toBeNull();
+    const gap = Math.min(
+      ...placement.models.flatMap((m) =>
+        unitFootprints(scenario, s.units[mark.id]!).map((efp) =>
+          footprintGap(modelFootprint(scenario, s.units[comp.id]!, m.i, m), efp),
+        ),
+      ),
+    );
+    expect(gap).toBeGreaterThan(6);
+    expect(gap).toBeLessThan(9);
+    expect(engine.checkPlacement(s, placement)).toEqual([]);
+    if (top.t === 'place') delete top.nearerGap;
+    expect(engine.checkPlacement(s, placement).map((v) => v.code)).toContain('ENEMY_COMBAT_RANGE');
+  });
+});
+
 describe('Cities of Sigmar Wildercorps scouts (CS11e)', () => {
   it('Expert Pathfinders takes the Hunters and up to two others; Prepared Arrival sets them up', () => {
     const { scenario, engine, ctxOf } = setup(SCOUT_LIST);
@@ -1161,3 +1203,92 @@ function setupFort() {
     Object.values(s.units).filter((u) => u.owner === 0 && u.name === name);
   return { ...base, all };
 }
+
+describe('Cities of Sigmar Hauled to War (CS11u)', () => {
+  it('after a Normal Move from within 3", Dawner\'s Triumph is set up again near the unit', () => {
+    const { scenario, engine, fresh, named, foes, gapFor } = setup(DAWNER_LIST);
+    const s = fresh();
+    const wagon = named(s, "Dawner's Triumph");
+    const flag = named(s, 'Flagellants');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [wagon.id, flag.id, enemy.id]);
+    placeUnit(scenario, s, wagon.id, 20, 20);
+    placeUnit(scenario, s, flag.id, 20 + gapFor(wagon, flag) + 1, 20);
+    placeUnit(scenario, s, enemy.id, 55, 40);
+    s.phase = 'movement';
+    let t = engine.apply(s, { t: 'move', unit: flag.id, kind: 'normal' }).state;
+    const f = t.units[flag.id]!;
+    t = engine.apply(t, {
+      t: 'place',
+      placement: {
+        unit: flag.id,
+        models: f.models.map((m, i) => ({ i, x: m.x + 4, y: m.y, rot: m.rot })),
+      },
+    }).state;
+    const ask = t.stack.at(-1)!;
+    expect(ask.t === 'packChoice' && ask.key).toBe('cosHauledToWar');
+    t = engine.apply(t, { t: 'choose', value: 'haul' }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: wagon.id, reason: 'relocate' });
+    const w = t.units[wagon.id]!.models[0]!;
+    const far = { unit: wagon.id, models: [{ i: 0, x: 45, y: 10, rot: w.rot }] };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const by = nearTargetPlacement(engine, t, t.units[wagon.id]!, t.units[flag.id]!, 14)!;
+    expect(by).not.toBeNull();
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(t.units[wagon.id]!.models[0]!.x).not.toBe(w.x);
+    expect(armyUsedIds(t)).toContain(HAULED_TO_WAR_ID);
+  });
+});
+
+describe('Cities of Sigmar Realmsphere Mastery (CS11v)', () => {
+  it("on a roll at least the banishment value, an Endless Spell takes the enemy one's place", () => {
+    const { scenario, engine, fresh, named, foes, ctxOf, optionIds, use } = setup(ZONN_LIST);
+    let done = false;
+    for (let seed = 1; seed < 40 && !done; seed++) {
+      const s = fresh(seed);
+      const zonn = named(s, 'Erasmus Zonn, the Enlightened One');
+      const caster = foes(s).find((u) => hasKeyword(scenario, u, 'WIZARD'))!;
+      keepOnly(s, [zonn.id, caster.id]);
+      placeUnit(scenario, s, zonn.id, 20, 20);
+      placeUnit(scenario, s, caster.id, 34, 20);
+      s.phase = 'hero';
+      const summons = scenario.armies[1].manifestationLore!.summons!;
+      const ws = summons.find((x) =>
+        scenario.profiles[x.warscrollId]!.keywords.includes('ENDLESS SPELL'),
+      )!.warscrollId;
+      const c = ctxOf(s);
+      expect(setUpManifestation(c, caster, ws, 30, 0)).toBe(true);
+      s.stack = [];
+      const spell = Object.values(s.units).find((u) => u.isManifestation && u.owner === 1)!;
+      placeUnit(scenario, s, spell.id, 28, 20);
+      spell.setUpThisTurn = false;
+      expect(optionIds(s, zonn)).toContain(REALMSPHERE_ID);
+      const ctx = use(s, zonn, REALMSPHERE_ID, { target: spell.id });
+      const frame = ctx.s.stack.at(-1);
+      if (frame?.t !== 'packChoice') {
+        expect(s.units[spell.id]!.status).toBe('battlefield');
+        continue;
+      }
+      done = true;
+      expect(frame.key).toBe('cosRealmsphere');
+      ctx.s.stack.pop();
+      EXT.onChoice!(ctxOf(ctx.s), frame, [frame.options[0]!.id]);
+      const t = ctx.s;
+      expect(t.units[spell.id]!.status).toBe('destroyed');
+      const place = t.stack.at(-1)!;
+      expect(place.t === 'place' && place.reason).toBe('relocate');
+      const mine = t.units[(place as { unit: string }).unit]!;
+      expect(mine.owner).toBe(0);
+      expect(mine.summonedBy).toBe(zonn.id);
+      const far = {
+        unit: mine.id,
+        models: mine.models.map((m, i) => ({ i, x: 5 + i * 4, y: 5, rot: m.rot })),
+      };
+      expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+      const rel = place.t === 'place' ? place.relocate! : null;
+      const spot = nearPointPlacement(engine, t, mine, rel!.point!, 6);
+      expect(spot).not.toBeNull();
+    }
+    expect(done).toBe(true);
+  });
+});

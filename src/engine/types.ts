@@ -301,6 +301,8 @@ export type Frame =
       caster?: UnitId;
       /** For `reason: 'summon'`: minimum edge-to-edge distance from enemy units. */
       minEnemyGap?: number;
+      /** One enemy unit that only needs to be more than `gap` away, not `minEnemyGap` (I245). */
+      nearerGap?: { unit: UnitId; gap: number };
       /** For `reason: 'powerThrough'`: the enemy units it was in combat with at the start. */
       engagedWith?: UnitId[];
       /**
@@ -614,7 +616,12 @@ export interface Relocation {
      * Sally Forth: wholly within 6" of `target` (the Conqueror Cogfort), and either not in combat
      * or within 1/2" of an enemy unit; set up in combat, it has charged.
      */
-    | 'sally';
+    | 'sally'
+    /**
+     * Hauled to War: the faction terrain within 2" of `target` (the unit that moved), and within
+     * 7" of where it stood (`point`).
+     */
+    | 'haul';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
