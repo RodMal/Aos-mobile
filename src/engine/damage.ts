@@ -20,7 +20,9 @@ import {
   addEffect,
   effectiveWard,
   healingPrevented,
+  isMagicDamageSource,
   savedFromDestruction,
+  unitGrants,
   wardRollModifier,
 } from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
@@ -140,7 +142,12 @@ export function inflictMortalDamage(
 ): DamageResult {
   let taken = amount;
   if (!opts.noWard) {
-    const wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;
+    let wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;
+    // Aura of Agony: a better ward against mortal damage from spells, prayers and manifestations.
+    const magicWard = unitGrants(ctx.scenario, ctx.s, unit).magicWard;
+    if (magicWard && isMagicDamageSource(ctx.scenario, source)) {
+      wardVal = Math.min(wardVal ?? 7, magicWard);
+    }
     const ward = rollWard(ctx.rng, amount, wardVal, wardRollModifier(ctx.scenario, ctx.s, unit));
     if (ward.dice.length > 0) {
       ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ward', dice: ward.dice });

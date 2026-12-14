@@ -3,11 +3,15 @@ import type { AttackSituation, Modifier } from '../../rules/core/modifiers.js';
 import type { StepCtx } from '../damage.js';
 import { inCreepingOvergrowth } from '../overgrowth.js';
 import { isUnitVisible } from '../terrain.js';
+import type { Footprint } from '../../geom/footprint.js';
+import { footprintGap } from '../../geom/geometry.js';
 import {
+  DIST_EPS,
   enemiesWithin,
   hasKeyword,
   opponent,
   profileOf,
+  unitFootprints,
   unitWhollyWithin,
   unitsOf,
   unitsWithin,
@@ -597,6 +601,59 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   }
   if (add.rallyPointsD3) into.rallyPointsD3 = true;
   if (add.cannotBeBanished) into.cannotBeBanished = true;
+  if (add.setUpExclusion) {
+    const was = into.setUpExclusion;
+    into.setUpExclusion = {
+      range: Math.max(was?.range ?? 0, add.setUpExclusion.range),
+      units: (was?.units ?? false) || add.setUpExclusion.units,
+    };
+  }
+  if (add.magicWard) into.magicWard = Math.min(into.magicWard ?? 7, add.magicWard);
+}
+
+/**
+ * Whether a model of `owner`'s set up at `fp` is too close to an enemy unit that bars set-ups
+ * near it (Aura of Agony, Reflected Agony). `manifestation` is true for a manifestation.
+ */
+export function setUpExcluded(
+  scenario: Scenario,
+  state: GameState,
+  owner: PlayerId,
+  manifestation: boolean,
+  fp: Footprint,
+): boolean {
+  for (const source of unitsOf(state, owner === 0 ? 1 : 0)) {
+    const zone = unitGrants(scenario, state, source).setUpExclusion;
+    if (!zone || (!manifestation && !zone.units)) continue;
+    for (const sfp of unitFootprints(scenario, source)) {
+      if (footprintGap(fp, sfp) <= zone.range + DIST_EPS) return true;
+    }
+  }
+  return false;
+}
+
+const magicNames = new WeakMap<Scenario, Set<string>>();
+
+/**
+ * Whether mortal damage with this `source` comes from a Spell or Prayer ability or from an
+ * ability of a manifestation, matched by the ability's name (I194).
+ */
+export function isMagicDamageSource(scenario: Scenario, source: string): boolean {
+  let names = magicNames.get(scenario);
+  if (!names) {
+    names = new Set<string>();
+    for (const army of scenario.armies) {
+      for (const a of army.spellLore?.abilities ?? []) names.add(a.name);
+      for (const a of army.prayerLore?.abilities ?? []) names.add(a.name);
+    }
+    for (const profile of Object.values(scenario.profiles)) {
+      for (const a of profile.abilities) {
+        if (profile.isManifestation || a.kind === 'spell' || a.kind === 'prayer') names.add(a.name);
+      }
+    }
+    magicNames.set(scenario, names);
+  }
+  return names.has(source);
 }
 
 export function effectiveWard(

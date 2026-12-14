@@ -52,6 +52,10 @@ import {
   returnPosition,
 } from '../../engine/damage.js';
 import { moveOf } from './seraphon.js';
+import {
+  isManifestationInPlayOrBanished,
+  setUpManifestation,
+} from '../../engine/abilities/magic.js';
 import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
 import {
   armyPackState,
@@ -157,6 +161,12 @@ export const LORD_OF_MURDER_ID = 'f592-56ee-d945-b9c4';
 export const WRATH_OF_KHAINE_ID = '0706-e010-8165-e043';
 export const AGONISING_SPASMS_ID = '43ce-1903-7fc9-bf04';
 export const WRACKING_GAZE_ID = 'a4c5-a298-e0c6-8c30';
+export const BORN_OF_SLAUGHTER_ID = 'b21f-9739-5c53-7860';
+export const MURDER_MANIFESTED_ID = '3f6d-6cdf-0c23-0943';
+export const AURA_OF_AGONY_ID = '93af-9bbf-edc6-456e';
+export const REFLECTED_AGONY_ID = '2375-69bd-ca6c-f3a1';
+/** The Avatar of Khaine's warscroll. */
+export const AVATAR_WARSCROLL = 'b4e1-75b3-227b-1a8d';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -2218,6 +2228,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...glareOption(scenario, state, unit, decision),
       ...idolOption(scenario, state, unit, decision),
       ...gazeOption(scenario, state, unit, decision),
+      ...auraOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -2301,6 +2312,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === WRACKING_GAZE_ID) {
       useGaze(ctx, action.unit, action.target);
+      return true;
+    }
+    if (action.abilityId === AURA_OF_AGONY_ID) {
+      useAura(ctx, action.unit);
       return true;
     }
     if (action.abilityId === DANCE_OF_DEATH_ID) {
@@ -3405,6 +3420,35 @@ function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision)
             profileOf(scenario, state.units[a]!).points || (a < b ? -1 : 1),
       )[0]!;
       return { t: 'ability', unit: unit.id, abilityId: EXSANGUINATING_GLARE_ID, target: best };
+    }
+  }
+  // DK13: Wracking Gaze on the enemy worth the most points; DK13 and DK13b hero phase abilities.
+  if (d.kind === 'main' && d.phase === 'shooting' && state.active === player) {
+    for (const unit of unitsOf(state, player)) {
+      const option = gazeOption(scenario, state, unit, d)[0];
+      if (option?.t !== 'ability') continue;
+      const best = [...option.targets].sort(
+        (a, b) =>
+          profileOf(scenario, state.units[b]!).points -
+            profileOf(scenario, state.units[a]!).points || (a < b ? -1 : 1),
+      )[0]!;
+      return { t: 'ability', unit: unit.id, abilityId: WRACKING_GAZE_ID, target: best };
+    }
+  }
+  if (d.kind === 'main' && d.phase === 'hero' && state.active === player) {
+    for (const unit of unitsOf(state, player)) {
+      const aura = auraOption(scenario, state, unit, d)[0];
+      if (aura?.t === 'ability')
+        return { t: 'ability', unit: unit.id, abilityId: AURA_OF_AGONY_ID };
+      const idol = idolOption(scenario, state, unit, d)[0];
+      if (idol?.t === 'ability') {
+        return {
+          t: 'ability',
+          unit: unit.id,
+          abilityId: ROARING_IDOL_ID,
+          target: idol.targets[0]!,
+        };
+      }
     }
   }
   if (d.kind === 'main' && d.phase === 'movement' && state.active === player) {
@@ -4936,4 +4980,146 @@ registerAbility({
   kind: 'activated',
   bsdata: true,
   effectRerollFailedHits: (eff, _attacker, target) => eff.data?.target === target.id,
+});
+
+// ─── DK13b: the Avatar of Khaine set up, and the Bloodwrack Shrines' zones ──────────
+
+const AVATAR_GAP = 9;
+
+const isShrine = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit).name.startsWith('Bloodwrack Shrine');
+
+/**
+ * Born of Slaughter (Bloodwrack Shrine), casting value 6: sets up the Avatar of Khaine wholly
+ * within 12", more than 9" from all enemy units, while there are fewer friendly Avatars than
+ * Bloodwrack Shrines. Only one Avatar can be on the battlefield (I191).
+ */
+registerAbility({
+  id: BORN_OF_SLAUGHTER_ID,
+  name: 'Born of Slaughter',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 6,
+  summonWarscrollId: AVATAR_WARSCROLL,
+  summonRange: WARSCROLL_RANGE,
+  summonMinEnemyGap: AVATAR_GAP,
+  canUse: (scenario, state, unit) => {
+    const friends = unitsOf(state, unit.owner);
+    const avatars = friends.filter((u) => u.profileId === AVATAR_WARSCROLL).length;
+    return avatars < friends.filter((u) => isShrine(scenario, u)).length;
+  },
+});
+
+/**
+ * Murder Manifested (heroic trait): in place of the effect of 'Activate Place of Power', on a 1
+ * D3 mortal damage on the hero, on a 2+ the Avatar of Khaine is set up wholly within 12" of it.
+ * Offered only while no friendly Avatar is on the battlefield (I192).
+ */
+registerAbility({
+  id: MURDER_MANIFESTED_ID,
+  name: 'Murder Manifested',
+  kind: 'activated',
+  bsdata: true,
+  placeOfPowerReplacement: {
+    text: 'Roll a dice: on a 1, D3 mortal damage on this hero; on a 2+, set up the Avatar of Khaine wholly within 12".',
+    canUse: (scenario, state, unit) =>
+      Boolean(scenario.profiles[AVATAR_WARSCROLL]) &&
+      !isManifestationInPlayOrBanished(state, unit.owner, AVATAR_WARSCROLL),
+    resolve: (ctx, unit) => {
+      const roll = rollD6(ctx);
+      ctx.events.push({ t: 'roll', player: unit.owner, label: 'Murder Manifested', dice: [roll] });
+      if (roll === 1) {
+        const dmg = rollD3(ctx, unit.owner, 'Murder Manifested (D3 mortal damage)');
+        inflictMortalDamage(ctx, unit, dmg, 'Murder Manifested');
+        return;
+      }
+      if (!setUpManifestation(ctx, unit, AVATAR_WARSCROLL, WARSCROLL_RANGE, AVATAR_GAP)) {
+        ctx.events.push({
+          t: 'note',
+          text: 'Murder Manifested: there is no room to set up the Avatar of Khaine.',
+        });
+      }
+    },
+  },
+});
+
+/** Aura of Agony (Bloodwrack Shrine, Exalted): once per turn (army), your hero phase (I193). */
+function auraOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || decision.phase !== 'hero') return [];
+  if (state.active !== unit.owner || unit.status !== 'battlefield') return [];
+  if (!hasExalted(scenario, state, unit, AURA_OF_AGONY_ID)) return [];
+  if (armyUsedThisTurn(state, unit.owner, AURA_OF_AGONY_ID)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: AURA_OF_AGONY_ID,
+      name: 'Aura of Agony',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useAura(ctx: Ctx, unitId: string): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('No such unit.');
+  if (
+    auraOption(scenario, s, unit, { kind: 'main', player: s.active, phase: s.phase }).length === 0
+  ) {
+    illegal('Aura of Agony cannot be used now.');
+  }
+  markUsed(ctx, unit, AURA_OF_AGONY_ID, true);
+  addEffect(s, {
+    id: AURA_OF_AGONY_ID,
+    name: 'Aura of Agony',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Aura of Agony: no enemy manifestation can be set up within 12" of ${unit.name}, and it has Ward (4+) against mortal damage from spells, prayers and manifestations, until your next turn.`,
+  });
+}
+
+registerAbility({
+  id: AURA_OF_AGONY_ID,
+  name: 'Aura of Agony',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ setUpExclusion: { range: 12, units: false }, magicWard: 4 }),
+});
+
+/**
+ * Reflected Agony (Bloodwrack Shrine, Scourge of Ghyran), casting value 5: until your next turn,
+ * no enemy unit or manifestation can be set up within 12" of the caster (I193).
+ */
+registerAbility({
+  id: REFLECTED_AGONY_ID,
+  name: 'Reflected Agony',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 5,
+  resolve: ({ ctx, unit }) => {
+    addEffect(ctx.s, {
+      id: REFLECTED_AGONY_ID,
+      name: 'Reflected Agony',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Reflected Agony: no enemy unit or manifestation can be set up within 12" of ${unit.name} until your next turn.`,
+    });
+  },
+  effectGrants: () => ({ setUpExclusion: { range: 12, units: true } }),
 });

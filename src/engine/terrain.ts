@@ -18,11 +18,13 @@ import {
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
+  abilitiesOf,
   addEffect,
   controlOf,
   controlScoreCap,
   effectHidesUnit,
   formationHidesModel,
+  getAbility,
   hasEffectiveKeyword,
 } from './abilities/effects.js';
 import { illegal, type Ctx } from './ctx.js';
@@ -577,6 +579,25 @@ export function placeOfPowerCandidate(
 }
 
 /**
+ * The abilities `unit` may use in place of the effect of 'Activate Place of Power' now
+ * (Murder Manifested), as choices next to the boons.
+ */
+export function placeOfPowerReplacements(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): { id: string; name: string; text: string }[] {
+  const out: { id: string; name: string; text: string }[] = [];
+  for (const a of abilitiesOf(scenario, unit)) {
+    const def = getAbility(a.id);
+    const r = def?.placeOfPowerReplacement;
+    if (!def || !r || (r.canUse && !r.canUse(scenario, state, unit))) continue;
+    out.push({ id: def.id, name: def.name, text: r.text });
+  }
+  return out;
+}
+
+/**
  * Resolves `Activate Place of Power` for `unit` with player's chosen `boon`
  * (Ignite Fury, Channelled Wrath, or Dizzying Rage).
  *
@@ -590,7 +611,7 @@ export function placeOfPowerCandidate(
 export function resolvePlaceOfPower(
   ctx: Ctx,
   unit: UnitState,
-  choice: PlaceOfPowerBoon = 'channelled_wrath',
+  choice: PlaceOfPowerBoon | string = 'channelled_wrath',
 ): void {
   const terrain = canUsePlaceOfPower(ctx.scenario, ctx.s, unit);
   if (!terrain) {
@@ -600,6 +621,15 @@ export function resolvePlaceOfPower(
   ctx.s.placeOfPowerUsedBy = [...(ctx.s.placeOfPowerUsedBy ?? []), unit.owner];
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), PLACE_OF_POWER_ID];
   battleplanRules(ctx.scenario.battlefield.id).onPlaceOfPower?.(ctx, unit, terrain);
+
+  // Murder Manifested: its own effect in place of the roll and the boon.
+  const replacement = placeOfPowerReplacements(ctx.scenario, ctx.s, unit).find(
+    (r) => r.id === choice,
+  );
+  if (replacement) {
+    getAbility(replacement.id)!.placeOfPowerReplacement!.resolve(ctx, unit);
+    return;
+  }
 
   const roll = ctx.rng.int(1, 6);
   ctx.events.push({

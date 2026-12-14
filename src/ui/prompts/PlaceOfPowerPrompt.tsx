@@ -43,6 +43,16 @@ export function PlaceOfPowerPrompt({ d }: { d: Extract<Decision, { kind: 'placeO
             This hero can unbind or banish once this turn, even if it is no Wizard
           </span>
         </button>
+        {(d.replacements ?? []).map((r) => (
+          <button
+            key={r.id}
+            className="btn wide"
+            onClick={() => dispatch({ t: 'choose', value: r.id })}
+          >
+            <strong>{r.name}</strong>
+            <span className="muted small block">{r.text}</span>
+          </button>
+        ))}
         <button className="btn primary wide" onClick={() => dispatch({ t: 'pass' })}>
           Pass
         </button>
