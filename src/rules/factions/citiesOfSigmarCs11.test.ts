@@ -39,6 +39,7 @@ import {
   UNDER_ORDERS_ID,
   INTO_THEM_ID,
   STORM_OF_STEEL_ID,
+  SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
   COMBAT_TACTICIAN_ID,
@@ -163,6 +164,8 @@ const CAV_LIST: ArmyList = {
     { name: 'Freeguild Cavaliers', regiment: 0 },
   ],
 };
+
+const armyUsedIds = (s: GameState) => s.players[0].usedOncePerTurn ?? [];
 
 function setup(list: ArmyList = LIST) {
   const scenario = createScenario([list, SERAPHON_SUNCLAW_STARHOST]);
@@ -867,5 +870,35 @@ describe('Cities of Sigmar Storm of Steel (CS11k)', () => {
     expect(chargeRestriction(scenario, t, t.units[cav.id]!)).toEqual([enemy.id]);
     expect(chargeRestriction(scenario, t, t.units[marshal.id]!)).toEqual([enemy.id]);
     expect(optionIds(t, cav)).not.toContain(STORM_OF_STEEL_ID);
+  });
+});
+
+describe('Cities of Sigmar Swift Shots (CS11l)', () => {
+  it('the Corsairs shoot a unit that charged them, once per turn', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const cors = named(s, 'Black Ark Corsairs');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [cors.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, cors.id, 20 + gapFor(cors, enemy), 20);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+    s.units[enemy.id]!.charged = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosSwiftShots');
+    const ctx = ctxOf(s);
+    EXT.onChoice!(ctx, frame as Extract<typeof frame, { t: 'packChoice' }>, [enemy.id]);
+    const shot =
+      ctx.events.some((e) => e.t === 'attacks' && e.attacker === cors.id && e.mode === 'shoot') ||
+      s.stack.some((f) => f.t === 'resolve' && f.unit === cors.id && f.mode === 'shoot');
+    expect(shot).toBe(true);
+    expect(armyUsedIds(s)).toContain(SWIFT_SHOTS_ID);
+    s.stack = [];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
   });
 });

@@ -57,7 +57,7 @@ import {
   footprintOuterRadius,
 } from '../../geom/index.js';
 import { cornerRegions } from '../../engine/movement.js';
-import { mayShoot } from '../../engine/combat.js';
+import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -85,14 +85,16 @@ import { EMERGE_GAP } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
-import { declareCharge } from '../../engine/placing.js';
+import { declareCharge, startAttacks } from '../../engine/placing.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
 import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
 import type {
   Action,
+  Allocation,
   Decision,
   GameEvent,
   GameState,
+  PackChoiceFrame,
   PlayerId,
   ReactionOption,
   Scenario,
@@ -593,6 +595,9 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     intoThemFights(ctx, player);
     sanctifiedGround(ctx, player);
   },
+  afterActionChoices(ctx, player) {
+    askSwiftShots(ctx, player);
+  },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
     cs10aTurnEnd(ctx, player);
@@ -664,6 +669,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === SWIFT_KEY) {
+      answerSwiftShots(ctx, frame, ids);
+      return;
+    }
     if (frame.key === ARRIVAL_KEY) {
       answerPreparedArrival(ctx, frame, ids);
       return;
@@ -6041,3 +6050,76 @@ CS8_ACTIVATED.push({
     }
   },
 });
+
+// ─── CS11l: Swift Shots ───────────────────────────────────────────────────────────────
+
+export const SWIFT_SHOTS_ID = '489-b25-9937-e4e9';
+const SWIFT_KEY = 'cosSwiftShots';
+registerAbility({ id: SWIFT_SHOTS_ID, name: 'Swift Shots', kind: 'activated', bsdata: true });
+
+/** Enemy units in combat with `unit` that charged this phase (I254). */
+function swiftTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, SWIFT_SHOTS_ID) || armyUsed(state, unit.owner, SWIFT_SHOTS_ID)) {
+    return [];
+  }
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => e.charged && !profileOf(scenario, e).isFactionTerrain,
+  );
+}
+
+/** Swift Shots' attacks: each ranged weapon that may shoot `target` now. */
+function swiftAllocations(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  target: UnitState,
+): Allocation[] {
+  return weaponTargets(scenario, state, unit, 'shoot')
+    .filter((wt) => wt.targets.some((t) => t.unit === target.id))
+    .map((wt) => ({ weaponId: wt.weaponId, target: target.id }));
+}
+
+/**
+ * Swift Shots, Any Charge Phase: once an enemy unit has charged into this unit, you are asked
+ * whether it shoots that unit (once for each unit that charged it) (I254).
+ */
+function askSwiftShots(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    const targets = swiftTargets(ctx.scenario, ctx.s, unit).filter(
+      (e) =>
+        !armyUsed(ctx.s, player, `${SWIFT_SHOTS_ID}:${unit.id}:${e.id}`) &&
+        swiftAllocations(ctx.scenario, ctx.s, unit, e).length > 0,
+    );
+    if (targets.length === 0) continue;
+    for (const e of targets) markArmyUsed(ctx.s, player, `${SWIFT_SHOTS_ID}:${unit.id}:${e.id}`);
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: SWIFT_KEY,
+      title: 'Swift Shots',
+      prompt: `${unit.name} can shoot a unit that charged it this phase (once per turn).`,
+      options: targets.map((e) => ({ id: e.id, label: e.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [targets[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+function answerSwiftShots(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!unit || !target) return;
+  if (!swiftTargets(ctx.scenario, ctx.s, unit).some((e) => e.id === target.id)) {
+    illegal('Swift Shots cannot target that unit now.');
+  }
+  const allocations = swiftAllocations(ctx.scenario, ctx.s, unit, target);
+  if (allocations.length === 0) illegal('Swift Shots: no weapon can shoot that unit.');
+  markArmyUsed(ctx.s, unit.owner, SWIFT_SHOTS_ID);
+  ctx.events.push({ t: 'note', text: `Swift Shots: ${unit.name} shoots ${target.name}.` });
+  startAttacks(ctx, unit, 'shoot', allocations, false);
+}
