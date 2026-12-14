@@ -112,6 +112,8 @@ export interface PlaceRules {
   allowance: number;
   caster?: UnitId;
   minEnemyGap?: number;
+  /** One enemy unit that only needs to be more than `gap` away, not `minEnemyGap` (I245). */
+  nearerGap?: { unit: UnitId; gap: number };
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
   replacement?: { near?: { units: readonly UnitId[]; range: number }; edge?: number };
   /**
@@ -252,7 +254,10 @@ export function checkMovePlacement(
     if (minGapReq > 0) {
       const tooCloseToEnemy = placement.models
         .filter(
-          (m) => gapToEnemies(scenario, state, unit.owner, ends.get(m.i)!) <= minGapReq + DIST_EPS,
+          (m) =>
+            gapToEnemies(scenario, state, unit.owner, ends.get(m.i)!, rules.nearerGap?.unit) <=
+              minGapReq + DIST_EPS ||
+            nearerGapBroken(scenario, state, rules.nearerGap, ends.get(m.i)!),
         )
         .map((m) => m.i);
       if (tooCloseToEnemy.length > 0) {
@@ -566,4 +571,18 @@ export function placementDistance(unit: UnitState, placement: Placement): number
 
 export function formatInches(n: number): string {
   return `${Number.isInteger(n) ? n : n.toFixed(1)}"`;
+}
+
+/** Emerge from the Shadows: the one enemy unit that may be nearer is still kept more than its gap away (I245). */
+function nearerGapBroken(
+  scenario: Scenario,
+  state: GameState,
+  nearer: PlaceRules['nearerGap'],
+  fp: Footprint,
+): boolean {
+  const unit = nearer ? state.units[nearer.unit] : undefined;
+  if (!nearer || !unit || unit.status !== 'battlefield') return false;
+  return unitFootprints(scenario, unit).some(
+    (efp) => footprintGap(fp, efp) <= nearer.gap + DIST_EPS,
+  );
 }

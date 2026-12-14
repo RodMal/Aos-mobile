@@ -9,7 +9,8 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
-import { hasKeyword, modelFootprint, profileOf } from '../../engine/query.js';
+import { hasKeyword, modelFootprint, profileOf, unitFootprints } from '../../engine/query.js';
+import { footprintGap } from '../../geom/geometry.js';
 import { footprintOuterRadius } from '../../geom/index.js';
 import { RngCursor } from '../../engine/rng.js';
 import { editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
@@ -608,6 +609,45 @@ describe("Cities of Sigmar Toll's Companions in the shadows (CS11d)", () => {
     const under = t.stack.at(-2)!;
     expect(top.t === 'place' && top.unit === named(t, "Toll's Companions").id).toBe(true);
     expect(under.t === 'place' && under.relocate?.kind === 'emerge').toBe(true);
+  });
+});
+
+describe('Cities of Sigmar Emerge from the Shadows near the mark (CS11w)', () => {
+  it('Toll\'s Companions may be set up more than 6" from the mark, other enemies stay 9" away', () => {
+    const { fresh, named, foes, ctxOf, scenario, engine } = setup();
+    const s = fresh();
+    const comp = named(s, "Toll's Companions");
+    const ct = named(s, 'Callis and Toll');
+    const mark = markOf(s, 0)!;
+    const other = foes(s).find((f) => f.id !== mark.id)!;
+    keepOnly(s, [comp.id, ct.id, mark.id, other.id]);
+    placeUnit(scenario, s, mark.id, 30, 30);
+    placeUnit(scenario, s, other.id, 30, 58);
+    for (const u of [comp, ct]) {
+      const live = s.units[u.id]!;
+      live.status = 'reserve';
+      live.inAmbush = true;
+    }
+    s.phase = 'movement';
+    s.round = 2;
+    const ctx = ctxOf(s);
+    EXT.onChoice!(ctx, { key: 'cosEmerge', data: { unit: comp.id } } as never, ['yes']);
+    const top = s.stack.at(-1)!;
+    expect(top.t === 'place' && top.nearerGap).toEqual({ unit: mark.id, gap: 6 });
+    const placement = nearTargetPlacement(engine, s, s.units[comp.id]!, s.units[mark.id]!, 12)!;
+    expect(placement).not.toBeNull();
+    const gap = Math.min(
+      ...placement.models.flatMap((m) =>
+        unitFootprints(scenario, s.units[mark.id]!).map((efp) =>
+          footprintGap(modelFootprint(scenario, s.units[comp.id]!, m.i, m), efp),
+        ),
+      ),
+    );
+    expect(gap).toBeGreaterThan(6);
+    expect(gap).toBeLessThan(9);
+    expect(engine.checkPlacement(s, placement)).toEqual([]);
+    if (top.t === 'place') delete top.nearerGap;
+    expect(engine.checkPlacement(s, placement).map((v) => v.code)).toContain('ENEMY_COMBAT_RANGE');
   });
 });
 

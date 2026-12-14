@@ -301,6 +301,8 @@ export type Frame =
       caster?: UnitId;
       /** For `reason: 'summon'`: minimum edge-to-edge distance from enemy units. */
       minEnemyGap?: number;
+      /** One enemy unit that only needs to be more than `gap` away, not `minEnemyGap` (I245). */
+      nearerGap?: { unit: UnitId; gap: number };
       /** For `reason: 'powerThrough'`: the enemy units it was in combat with at the start. */
       engagedWith?: UnitId[];
       /**

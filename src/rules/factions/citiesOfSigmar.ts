@@ -5342,6 +5342,8 @@ function answerCombatTactician(
 export const HIDDEN_AGENTS_ID = 'ec0d-61fe-e091-53c8';
 export const EMERGE_FROM_SHADOWS_ID = 'cae9-c53e-5937-cec3';
 const EMERGE_KEY = 'cosEmerge';
+/** The enemy mark only needs to be more than 6" away when Toll's Companions emerge (I245). */
+const EMERGE_MARK_GAP = 6;
 
 registerAbility({ id: HIDDEN_AGENTS_ID, name: 'Hidden Agents', kind: 'activated', bsdata: true });
 registerAbility({
@@ -5406,6 +5408,7 @@ function answerEmerge(
 ): void {
   const comp = ctx.s.units[String(frame.data?.unit ?? '')];
   if (!comp || ids[0] !== 'yes' || comp.status !== 'reserve') return;
+  const mark = markOf(ctx.s, comp.owner);
   const callis = reserveOf(ctx.s, comp.owner).find(
     (u) =>
       u.status === 'reserve' &&
@@ -5420,6 +5423,7 @@ function answerEmerge(
       allowance: 0,
       dice: [],
       minEnemyGap: EMERGE_GAP,
+      ...(mark ? { nearerGap: { unit: mark.id, gap: EMERGE_MARK_GAP } } : {}),
       relocate: { kind: 'emerge', target: comp.id },
     });
   }
@@ -5430,6 +5434,7 @@ function answerEmerge(
     allowance: 0,
     dice: [],
     minEnemyGap: EMERGE_GAP,
+    ...(mark ? { nearerGap: { unit: mark.id, gap: EMERGE_MARK_GAP } } : {}),
     relocate: { kind: 'chameleon' },
   });
 }
