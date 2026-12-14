@@ -19,6 +19,8 @@ import { inflictMortalDamage } from '../../engine/damage.js';
 import { effectHidesUnit } from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
+import { eligibleFighters } from '../../engine/eligibility.js';
+
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
 import type { Action } from '../../engine/types.js';
@@ -133,6 +135,20 @@ const AQSHY_LIST: ArmyList = {
       general: true,
     },
     { name: 'Flagellants', regiment: 0 },
+  ],
+};
+
+const FOLLOW_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11i-test',
+  units: [
+    { name: 'Warden King', regiment: 0, general: true },
+    { name: 'Ironbreakers', regiment: 0 },
+    { name: 'Longbeards', regiment: 0 },
+    { name: 'Black Ark Fleetmaster', regiment: 1 },
+    { name: 'Black Ark Corsairs', regiment: 1 },
+    { name: 'Freeguild Marshal and Relic Envoy', regiment: 2 },
+    { name: 'Freeguild Steelhelms', regiment: 2 },
   ],
 };
 
@@ -692,5 +708,90 @@ describe('Cities of Sigmar Lantern of All-Knowledge (CS11g)', () => {
     expect(effectHidesUnit(scenario, t, t.units[enemy.id]!, t.units[helms.id]!)).toBe(true);
     placeUnit(scenario, t, enemy.id, 5, 14);
     expect(effectHidesUnit(scenario, t, t.units[enemy.id]!, t.units[helms.id]!)).toBe(false);
+  });
+});
+
+describe('Cities of Sigmar fighting straight after another unit (CS11i)', () => {
+  const fightEvent = (attacker: UnitState, target: UnitState): GameEvent =>
+    ({
+      t: 'attacks',
+      attacker: attacker.id,
+      target: target.id,
+      weapon: 'w',
+      mode: 'fight',
+      attacks: 1,
+      hits: 0,
+      crits: 0,
+      wounds: 0,
+      unsaved: 0,
+      mortal: 0,
+      damage: 0,
+      dice: { hit: [], wound: [], save: [] },
+    }) as unknown as GameEvent;
+
+  it('Fearless Leader: a Duardin unit in combat range fights next, then loses Strike-first', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const king = named(s, 'Warden King');
+    const iron = named(s, 'Ironbreakers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [king.id, iron.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, king.id, 20 - gapFor(king, enemy), 20);
+    placeUnit(scenario, s, iron.id, 20 + gapFor(iron, enemy), 20);
+    s.phase = 'combat';
+    s.units[king.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(king, enemy)]), 0);
+    expect(eligibleFighters(scenario, s, 0).map((u) => u.id)).toEqual([iron.id]);
+    expect(eligibleFighters(scenario, s, 1)).toEqual([]);
+    s.units[iron.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(iron, enemy)]), 0);
+    expect(s.effects?.some((e) => e.targetUnit === iron.id && e.name === 'Fearless Leader')).toBe(
+      false,
+    );
+  });
+
+  it("'At Them, You Curs!': the Corsairs fight next with 1 more attack", () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const fm = named(s, 'Black Ark Fleetmaster');
+    const cors = named(s, 'Black Ark Corsairs');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [fm.id, cors.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, fm.id, 20 - gapFor(fm, enemy), 20);
+    placeUnit(scenario, s, cors.id, 20 + gapFor(cors, enemy), 20);
+    s.phase = 'combat';
+    s.units[fm.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(fm, enemy)]), 0);
+    expect(eligibleFighters(scenario, s, 0).map((u) => u.id)).toEqual([cors.id]);
+    const w = profileOf(scenario, cors).weapons.find((x) => x.kind === 'melee')!;
+    expect(usedWeapon(scenario, s, s.units[cors.id]!, w).attacks.plus).toBe(w.attacks.plus + 1);
+  });
+
+  it('Front-line Commander: once per battle, a unit fights next and then once more with Strike-last', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor, order } = setup(FOLLOW_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Marshal and Relic Envoy');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, helms.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, marshal.id, 20 - gapFor(marshal, enemy), 20);
+    placeUnit(scenario, s, helms.id, 20, 20 + gapFor(helms, enemy));
+    s.phase = 'combat';
+    s.units[marshal.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(marshal, enemy)]), 0);
+    expect(s.effects?.some((e) => e.targetUnit === helms.id)).toBe(false);
+    order(s, marshal);
+    EXT.afterAction!(ctxOf(s, [fightEvent(marshal, enemy)]), 0);
+    expect(eligibleFighters(scenario, s, 0).map((u) => u.id)).toEqual([helms.id]);
+    s.units[helms.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(helms, enemy)]), 0);
+    expect(s.units[helms.id]!.fought).toBe(false);
+    expect(strikeOrder(scenario, s, s.units[helms.id]!)).toBe('strikeLast');
+    s.units[helms.id]!.fought = true;
+    EXT.afterAction!(ctxOf(s, [fightEvent(helms, enemy)]), 0);
+    expect(s.units[helms.id]!.fought).toBe(true);
   });
 });

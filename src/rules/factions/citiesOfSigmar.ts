@@ -74,6 +74,7 @@ import {
   profileOf,
   unitsOf,
   unitsWithin,
+  COMBAT_RANGE,
   unitDistance,
   unitWhollyWithin,
   aliveIndices,
@@ -587,6 +588,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     cracklingWithFaith(ctx, player);
     greatWheelTurns(ctx, player);
     unquenchableFaith(ctx, player);
+    followOnFights(ctx, player);
     sanctifiedGround(ctx, player);
   },
   turnEndChoices(ctx, player) {
@@ -5693,3 +5695,156 @@ CS8_ACTIVATED.push({
     }
   },
 });
+
+// ─── CS11i: fighting straight after another unit ──────────────────────────────────────
+
+export const FEARLESS_LEADER_ID = 'd11f-d74d-dcf7-d97e';
+export const AT_THEM_YOU_CURS_ID = '2fd4-93a5-1c52-261d';
+/** Laid on a unit that may fight straight after another: Strike-first until it fights (I251). */
+const FIGHT_NEXT_ID = `${FEARLESS_LEADER_ID}:next`;
+const CURS_ATTACKS_ID = `${AT_THEM_YOU_CURS_ID}:attacks`;
+export const FRONT_LINE_COMMANDER_ID = '3bce-aa90-96d2-acc9';
+registerAbility({
+  id: FRONT_LINE_COMMANDER_ID,
+  name: 'Front-line Commander',
+  kind: 'activated',
+  bsdata: true,
+});
+const FRONT_LINE_TWICE_ID = `${FRONT_LINE_COMMANDER_ID}:twice`;
+const FRONT_LINE_LAST_ID = `${FRONT_LINE_COMMANDER_ID}:last`;
+registerAbility({ id: FRONT_LINE_TWICE_ID, name: 'Front-line Commander', kind: 'passive' });
+registerAbility({
+  id: FRONT_LINE_LAST_ID,
+  name: 'Front-line Commander (Strike-last)',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-LAST'] } : {}),
+});
+
+registerAbility({
+  id: FEARLESS_LEADER_ID,
+  name: 'Fearless Leader',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: AT_THEM_YOU_CURS_ID,
+  name: "'At Them, You Curs!'",
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FIGHT_NEXT_ID,
+  name: 'Fights next',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-FIRST'] } : {}),
+});
+registerAbility({
+  id: CURS_ATTACKS_ID,
+  name: "'At Them, You Curs!'",
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+interface FollowOn {
+  id: string;
+  name: string;
+  /** Whether `t` may be picked to fight straight after `leader`. */
+  fits: (scenario: Scenario, leader: UnitState, t: UnitState, state: GameState) => boolean;
+  /** Whether the leader may use it now (Front-line Commander: under orders). */
+  ok?: (state: GameState, leader: UnitState) => boolean;
+  /** Once Per Battle (Army), not once each time the unit fights. */
+  perBattle?: boolean;
+  then?: (ctx: Ctx, leader: UnitState, t: UnitState) => void;
+}
+
+const FOLLOW_ONS: FollowOn[] = [
+  {
+    id: FEARLESS_LEADER_ID,
+    name: 'Fearless Leader',
+    fits: (scenario, _leader, t) =>
+      hasKeyword(scenario, t, COS) && hasKeyword(scenario, t, 'DUARDIN'),
+  },
+  {
+    id: AT_THEM_YOU_CURS_ID,
+    name: "'At Them, You Curs!'",
+    fits: (_scenario, _leader, t) => t.name === 'Black Ark Corsairs',
+    then: (ctx, leader, t) => lay(ctx, CURS_ATTACKS_ID, "'At Them, You Curs!'", leader, t, 'turn'),
+  },
+  {
+    id: FRONT_LINE_COMMANDER_ID,
+    name: 'Front-line Commander',
+    perBattle: true,
+    ok: (state, leader) => underOrders(state, leader),
+    fits: (scenario, leader, t) =>
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      (hasKeyword(scenario, t, 'INFANTRY') || hasKeyword(scenario, t, 'MONSTER')) &&
+      unitWhollyWithin(scenario, leader, t, RANGE),
+    then: (ctx, leader, t) =>
+      lay(ctx, FRONT_LINE_TWICE_ID, 'Front-line Commander', leader, t, 'turn'),
+  },
+];
+
+/**
+ * Fearless Leader, 'At Them, You Curs!' and Front-line Commander, used for you when the unit
+ * fights: the friendly unit within its combat range (Front-line Commander: wholly within 12") that
+ * fits, has not fought and is in combat (the most models first)
+ * fights next: it has Strike-first until it has fought (I251).
+ */
+function followOnFights(ctx: Ctx, player: PlayerId): void {
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight') continue;
+    const fought = ctx.s.units[ev.attacker];
+    if (!fought || fought.owner !== player) continue;
+    // The unit that was to fight next has fought: it no longer strikes first.
+    ctx.s.effects = (ctx.s.effects ?? []).filter(
+      (e) => !(e.id === FIGHT_NEXT_ID && e.targetUnit === fought.id),
+    );
+    // Front-line Commander: a second fight this phase, with Strike-last.
+    const twice = effectsOnUnit(ctx.s, fought.id).find((e) => e.id === FRONT_LINE_TWICE_ID);
+    if (twice && fought.status === 'battlefield' && twice.data?.used !== true) {
+      twice.data = { ...twice.data, used: true };
+      fought.fought = false;
+      lay(ctx, FRONT_LINE_LAST_ID, 'Front-line Commander (Strike-last)', fought, fought, 'turn');
+      ctx.events.push({
+        t: 'note',
+        text: `Front-line Commander: ${fought.name} can fight again this phase, with Strike-last.`,
+      });
+    }
+  }
+  const leaders = new Set<string>();
+  for (const ev of ctx.events) {
+    if (ev.t === 'attacks' && ev.mode === 'fight') leaders.add(ev.attacker);
+  }
+  for (const id of leaders) {
+    const leader = ctx.s.units[id];
+    if (!leader || leader.owner !== player) continue;
+    for (const f of FOLLOW_ONS) {
+      if (!carries(ctx.scenario, leader, f.id)) continue;
+      if (f.ok && !f.ok(ctx.s, leader)) continue;
+      const key = f.perBattle ? f.id : `${f.id}:${leader.id}`;
+      const p = ctx.s.players[player];
+      if (f.perBattle ? p.usedOncePerBattle?.includes(key) : armyUsed(ctx.s, player, key)) continue;
+      const t = unitsOf(ctx.s, player)
+        .filter(
+          (u) =>
+            u.id !== leader.id &&
+            u.status === 'battlefield' &&
+            !u.fought &&
+            f.fits(ctx.scenario, leader, u, ctx.s) &&
+            (f.id === FRONT_LINE_COMMANDER_ID ||
+              unitsWithin(ctx.scenario, leader, u, COMBAT_RANGE)) &&
+            enemiesInCombat(ctx.scenario, ctx.s, u).length > 0,
+        )
+        .sort((a, b) => aliveCount(b) - aliveCount(a) || (a.id < b.id ? -1 : 1))[0];
+      if (!t) continue;
+      if (f.perBattle) p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), key];
+      else markArmyUsed(ctx.s, player, key);
+      lay(ctx, FIGHT_NEXT_ID, f.name, leader, t, 'turn');
+      f.then?.(ctx, leader, t);
+      ctx.events.push({ t: 'note', text: `${f.name}: ${t.name} fights next.` });
+    }
+  }
+}
