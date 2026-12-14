@@ -20,6 +20,11 @@ import {
   GUILD_BOMBS_ID,
   TACTICAL_ACUMEN_ID,
   DIRECT_THE_GYROCORPS_ID,
+  FULL_CHARGE_ID,
+  FULL_POWER_ID,
+  HEAT_ID,
+  answerHeat,
+  heatOf,
   DIVISION_COMMANDER_ID,
   FLAMES_OF_AQSHY_ID,
   GHURISH_FEROCITY_ID,
@@ -46,7 +51,7 @@ const LIST: ArmyList = {
   units: [
     { name: 'Freeguild Marshal on Griffon', regiment: 0, general: true },
     { name: 'Battlemage on Griffon', regiment: 1 },
-    { name: 'Conqueror Cogfort', regiment: 2 },
+    { name: 'Conqueror Cogfort', regiment: 2, enhancements: ['Emergency Bellows'] },
     { name: 'Cannonade Cogfort', regiment: 3 },
     { name: 'Celestial Hurricanum', regiment: 0 },
     { name: 'Battlemage on Celestial Hurricanum', regiment: 4 },
@@ -466,5 +471,103 @@ describe('Cities of Sigmar war machines and monsters (CS8a)', () => {
     const c2 = use(s, forger, CRUCIBLE_OF_RAGE_ID, { choice: 'cos-roll-for-rage' });
     const ok = rolls(c2, 'Crucible of Rage')[0]! >= 3;
     expect(unitGrants(scenario, c2.s, pyro).castingBonus ?? 0).toBe(ok ? 1 : 0);
+  });
+
+  describe('heat tokens (CS8b)', () => {
+    it('Full Charge! is offered in your hero phase only, once per turn for the army', () => {
+      const { fresh, named, offered, use } = setup();
+      const s = fresh();
+      s.phase = 'hero';
+      const fort = named(s, 'Conqueror Cogfort');
+      expect(offered(s, fort, FULL_CHARGE_ID)).toHaveLength(1);
+      const ctx = use(s, fort, FULL_CHARGE_ID);
+      expect(ctx.s.stack.at(-1)).toMatchObject({ key: 'cosHeat' });
+      expect(offered(s, fort, FULL_CHARGE_ID)).toHaveLength(0);
+      const s2 = fresh();
+      s2.phase = 'shooting';
+      expect(offered(s2, named(s2, 'Conqueror Cogfort'), FULL_CHARGE_ID)).toHaveLength(0);
+    });
+
+    it('Full Throttle, Repel Boarders! and Disengage Safeties! change the Cogfort for the turn', () => {
+      const { fresh, named, ctxOf, scenario } = setup();
+      const s = fresh();
+      const fort = named(s, 'Conqueror Cogfort');
+      const ctx = ctxOf(s);
+      answerHeat(ctx, fort.id, FULL_CHARGE_ID, [
+        'cos-full-throttle',
+        'cos-repel-boarders',
+        'cos-disengage-safeties',
+      ]);
+      expect(unitGrants(scenario, s, fort).moveBonus).toBe(4);
+      const w = (n: string) => profileOf(scenario, fort).weapons.find((x) => x.name === n)!;
+      expect(usedWeapon(scenario, s, fort, w('Realmscorcher Flame Cannon')).attacks).toEqual({
+        n: 0,
+        sides: 0,
+        plus: 22,
+      });
+      expect(usedWeapon(scenario, s, fort, w("Crew's Leadshotters")).attacks.plus).toBe(8);
+      expect(usedWeapon(scenario, s, fort, w('Crushing Iron Feet')).attacks.plus).toBe(6);
+    });
+
+    it('Overheating rolls a dice per heat token: each 5+ is 1 damage and removes a token', () => {
+      const { fresh, named, ctxOf, rolls } = setup();
+      const s = fresh(7);
+      const fort = named(s, 'Conqueror Cogfort');
+      const ctx = ctxOf(s);
+      answerHeat(ctx, fort.id, FULL_CHARGE_ID, ['cos-get-us-out', 'cos-disengage-safeties']);
+      const dice = rolls(ctx, 'Overheating');
+      expect(dice).toHaveLength(10);
+      const hot = dice.filter((d) => d >= 5).length;
+      expect(heatOf(s, fort)).toBe(10 - hot);
+      expect(fort.damage).toBe(hot);
+    });
+
+    it('Emergency Bellows removes 1 heat token at the end of the turn', () => {
+      const { fresh, named, ctxOf } = setup();
+      const s = fresh();
+      const fort = named(s, 'Conqueror Cogfort');
+      s.effects = [
+        ...(s.effects ?? []),
+        {
+          id: HEAT_ID,
+          name: 'Heat tokens: 3',
+          sourceUnit: fort.id,
+          targetUnit: fort.id,
+          owner: 0,
+          expires: 'battle',
+          data: { heat: 3 },
+        },
+      ];
+      EXT.turnEndChoices!(ctxOf(s), 0);
+      expect(heatOf(s, fort)).toBe(2);
+      const cannonade = named(s, 'Cannonade Cogfort');
+      expect(heatOf(s, cannonade)).toBe(0);
+    });
+
+    it('Launch Countermeasures! gives -1 to hit for shooting at other friendly SIGMARITE units under orders nearby', () => {
+      const { fresh, named, ctxOf, foeWith, hitMod, scenario } = setup();
+      const s = fresh();
+      const fort = named(s, 'Cannonade Cogfort');
+      const tank = named(s, 'Steam Tank');
+      placeUnit(scenario, s, fort.id, 30, 20);
+      placeUnit(scenario, s, tank.id, 34, 20);
+      s.effects = [
+        ...(s.effects ?? []),
+        {
+          id: UNDER_ORDERS_ID,
+          name: 'Under orders',
+          sourceUnit: tank.id,
+          targetUnit: tank.id,
+          owner: 0,
+          expires: 'battle',
+        },
+      ];
+      answerHeat(ctxOf(s), fort.id, FULL_POWER_ID, ['cos-launch-countermeasures']);
+      const foe = foeWith(s, 'INFANTRY');
+      const src = 'Launch Countermeasures!';
+      expect(hitMod(s, foe, tank, 'shoot', src)).toBe(-1);
+      expect(hitMod(s, foe, tank, 'fight', src)).toBe(0);
+      expect(hitMod(s, foe, fort, 'shoot', src)).toBe(0);
+    });
   });
 });

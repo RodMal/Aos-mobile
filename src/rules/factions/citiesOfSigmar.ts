@@ -553,6 +553,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     noteBombarded(ctx, player);
   },
   turnEndChoices(ctx, player) {
+    emergencyBellows(ctx, player);
     askFieldSurgery(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -564,6 +565,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...cs5UnitOptions(scenario, state, unit, decision),
       ...cs5bUnitOptions(scenario, state, unit, decision),
       ...cs8aUnitOptions(scenario, state, unit, decision),
+      ...cs8bUnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -580,6 +582,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     if (cs5bUseAbility(ctx, action)) return true;
     if (cs8aUseAbility(ctx, action)) return true;
     if (cs8aUseCombat(ctx, action)) return true;
+    if (cs8bUseAbility(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -632,6 +635,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     }
     if (frame.key === 'protectiveFocus') {
       if (ids[0]) answerProtectiveFocus(ctx, frame.player, String(frame.data?.unit ?? ''), ids[0]);
+      return;
+    }
+    if (frame.key === HEAT_KEY) {
+      answerHeat(ctx, String(frame.data?.unit ?? ''), String(frame.data?.ability ?? ''), ids);
       return;
     }
     if (frame.key === 'fieldSurgery') {
@@ -2888,5 +2895,248 @@ registerAbility({
       unit.id === source.id ||
       (unit.status === 'battlefield' && unitWhollyWithin(scenario, source, unit, 6));
     return near6 ? { castingBonus: 1 } : {};
+  },
+});
+
+// ─── CS8b: Cogfort heat tokens (Full Charge!, Full Power!, Overheating, Emergency Bellows) ──
+
+export const FULL_CHARGE_ID = '4e71-1c15-438d-85b4';
+export const FULL_POWER_ID = '88ee-cf5d-d383-f720';
+export const CONQUEROR_OVERHEATING_ID = '9d85-fad5-328f-0e82';
+export const CANNONADE_OVERHEATING_ID = 'aad1-f68c-09fc-a9ae';
+export const EMERGENCY_BELLOWS_ID = 'db76-e7a6-9847-877d';
+export const HEAT_ID = 'cos-heat';
+const HEAT_KEY = 'cosHeat';
+
+interface HeatEffect {
+  id: string;
+  name: string;
+  heat: number;
+  expires: 'turn' | 'startOfNextTurn';
+}
+
+const FULL_THROTTLE: HeatEffect = {
+  id: 'cos-full-throttle',
+  name: 'Full Throttle',
+  heat: 2,
+  expires: 'turn',
+};
+const GET_US_OUT: HeatEffect = {
+  id: 'cos-get-us-out',
+  name: 'Get Us Out of Here!',
+  heat: 6,
+  expires: 'turn',
+};
+
+/**
+ * The effects each Cogfort can pick (I236). Breaching Assist! waits for Sally Forth and
+ * Calculate Firing Solution! for its re-rolls, so neither is offered yet.
+ */
+const HEAT_EFFECTS: Record<string, HeatEffect[]> = {
+  [FULL_CHARGE_ID]: [
+    FULL_THROTTLE,
+    { id: 'cos-repel-boarders', name: 'Repel Boarders!', heat: 3, expires: 'turn' },
+    { id: 'cos-disengage-safeties', name: 'Disengage Safeties!', heat: 4, expires: 'turn' },
+    GET_US_OUT,
+  ],
+  [FULL_POWER_ID]: [
+    {
+      id: 'cos-launch-countermeasures',
+      name: 'Launch Countermeasures!',
+      heat: 1,
+      expires: 'startOfNextTurn',
+    },
+    FULL_THROTTLE,
+    GET_US_OUT,
+  ],
+};
+
+export const heatOf = (state: GameState, unit: UnitState): number =>
+  Number(
+    (state.effects ?? []).find((e) => e.id === HEAT_ID && e.targetUnit === unit.id)?.data?.heat ??
+      0,
+  );
+
+function setHeat(ctx: Ctx, unit: UnitState, heat: number): void {
+  ctx.s.effects = (ctx.s.effects ?? []).filter(
+    (e) => !(e.id === HEAT_ID && e.targetUnit === unit.id),
+  );
+  if (heat > 0) {
+    addEffect(ctx.s, {
+      id: HEAT_ID,
+      name: `Heat tokens: ${heat}`,
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+      data: { heat },
+    });
+  }
+}
+
+function heatOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!yourPhase(state, unit, decision, 'hero')) return [];
+  return [FULL_CHARGE_ID, FULL_POWER_ID]
+    .filter((id) => carries(scenario, unit, id) && !armyUsed(state, unit.owner, id))
+    .map((id) => ({
+      t: 'ability',
+      abilityId: id,
+      name: id === FULL_CHARGE_ID ? 'Full Charge!' : 'Full Power!',
+      kind: 'activated',
+      targets: [],
+    }));
+}
+
+export function cs8bUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return heatOptions(scenario, state, unit, decision);
+}
+
+export function cs8bUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  if (action.abilityId !== FULL_CHARGE_ID && action.abilityId !== FULL_POWER_ID) return false;
+  const unit = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (
+    !unit ||
+    !heatOptions(ctx.scenario, ctx.s, unit, decision).some(
+      (o) => o.t === 'ability' && o.abilityId === action.abilityId,
+    )
+  ) {
+    illegal('That ability cannot be used now.');
+  }
+  markArmyUsed(ctx.s, unit.owner, action.abilityId);
+  const effects = HEAT_EFFECTS[action.abilityId]!;
+  const name = action.abilityId === FULL_CHARGE_ID ? 'Full Charge!' : 'Full Power!';
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player: unit.owner,
+    key: HEAT_KEY,
+    title: name,
+    prompt: `Pick 1 or more effects for ${unit.name}. Each gives it the heat tokens shown.`,
+    options: effects.map((e) => ({ id: e.id, label: `${e.name} (${e.heat} heat)` })),
+    min: 1,
+    max: effects.length,
+    defaults: [FULL_THROTTLE.id],
+    data: { unit: unit.id, ability: action.abilityId },
+  });
+  return true;
+}
+
+/** Applies the picked effects, adds their heat tokens, then rolls for Overheating. */
+export function answerHeat(ctx: Ctx, unitId: string, abilityId: string, ids: string[]): void {
+  const unit = ctx.s.units[unitId];
+  const effects = HEAT_EFFECTS[abilityId] ?? [];
+  const picked = effects.filter((e) => ids.includes(e.id));
+  if (!unit || picked.length === 0 || picked.length !== new Set(ids).size) {
+    illegal('Pick 1 or more of the effects offered.');
+  }
+  let heat = heatOf(ctx.s, unit);
+  for (const e of picked) {
+    lay(ctx, e.id, e.name, unit, unit, e.expires);
+    heat += e.heat;
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `${unit.name}: ${picked.map((e) => e.name).join(', ')}; ${heat} heat tokens.`,
+  });
+  // Overheating: one dice per heat token; each 5+ is 1 damage point (no ward) and a token off.
+  const overheats =
+    carries(ctx.scenario, unit, CONQUEROR_OVERHEATING_ID) ||
+    carries(ctx.scenario, unit, CANNONADE_OVERHEATING_ID);
+  if (overheats && heat > 0) {
+    const dice = Array.from({ length: heat }, () => rollD6(ctx));
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Overheating (5+)', dice });
+    const hot = dice.filter((d) => d >= 5).length;
+    heat -= hot;
+    if (hot > 0)
+      inflictMortalDamage(ctx, unit, hot, 'Overheating', { noWard: true, immediate: true });
+  }
+  setHeat(ctx, unit, heat);
+}
+
+/** Emergency Bellows, End of Any Turn: the bearer removes 1 heat token. */
+function emergencyBellows(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (unit.status !== 'battlefield' || !carries(ctx.scenario, unit, EMERGENCY_BELLOWS_ID)) {
+      continue;
+    }
+    const heat = heatOf(ctx.s, unit);
+    if (heat <= 0) continue;
+    setHeat(ctx, unit, heat - 1);
+    ctx.events.push({
+      t: 'note',
+      text: `Emergency Bellows: ${unit.name} removes a heat token (${heat - 1} left).`,
+    });
+  }
+}
+
+for (const [id, name] of [
+  [FULL_CHARGE_ID, 'Full Charge!'],
+  [FULL_POWER_ID, 'Full Power!'],
+  [CONQUEROR_OVERHEATING_ID, 'Overheating'],
+  [CANNONADE_OVERHEATING_ID, 'Overheating'],
+  [EMERGENCY_BELLOWS_ID, 'Emergency Bellows'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+registerAbility({ id: HEAT_ID, name: 'Heat tokens', kind: 'activated' });
+
+registerAbility({
+  id: FULL_THROTTLE.id,
+  name: 'Full Throttle',
+  kind: 'activated',
+  // The Move characteristic is 10" for the rest of the turn.
+  effectGrants: (eff, unit, scenario) =>
+    unit.id === eff.targetUnit ? { moveBonus: 10 - profileOf(scenario, unit).move } : {},
+});
+registerAbility({
+  id: 'cos-repel-boarders',
+  name: 'Repel Boarders!',
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id &&
+    (weapon.name.trim() === "Crew's Leadshotters" || weapon.name.trim() === 'Crushing Iron Feet')
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 2 } }
+      : weapon,
+});
+registerAbility({
+  id: 'cos-disengage-safeties',
+  name: 'Disengage Safeties!',
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.name.trim() === 'Realmscorcher Flame Cannon'
+      ? { ...weapon, attacks: { n: 0, sides: 0, plus: 22 } }
+      : weapon,
+});
+registerAbility({
+  id: GET_US_OUT.id,
+  name: 'Get Us Out of Here!',
+  kind: 'activated',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { retreatAndShoot: true } : {}),
+});
+registerAbility({
+  id: 'cos-launch-countermeasures',
+  name: 'Launch Countermeasures!',
+  kind: 'activated',
+  // Other friendly SIGMARITE units under orders wholly within 12" of the Cogfort (I223).
+  effectModifiers: (eff, sit, scenario, state) => {
+    const fort = state.units[eff.sourceUnit];
+    const t = sit.target;
+    if (sit.mode !== 'shoot' || !fort || fort.status !== 'battlefield') return [];
+    if (t.owner !== eff.owner || t.id === fort.id || !hasKeyword(scenario, t, 'SIGMARITE')) {
+      return [];
+    }
+    return underOrders(state, t) && within(scenario, fort, t)
+      ? [{ stat: 'hit', value: -1, source: 'Launch Countermeasures!' }]
+      : [];
   },
 });
