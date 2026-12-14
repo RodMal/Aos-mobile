@@ -152,7 +152,7 @@ describe('Prismatic Palisade: Blinding Light (fc0c-9252-758c-533c)', () => {
     expect(targets(s)).toContain(DRYADS);
     const pal = manifestationUnitId(0, WS_PALISADE);
     const withFar = editable(s);
-    addManifestation(withFar, 0, WS_PALISADE, [[36, 34]], DURTHU);
+    addManifestation(withFar, 0, WS_PALISADE, [[40, 34]], DURTHU);
     expect(targets(withFar)).toContain(DRYADS);
     expect(targets(withFar)).not.toContain(pal);
     // A Palisade bigger than the gap between the two units blocks every line.
@@ -169,6 +169,32 @@ describe('Prismatic Palisade: Blinding Light (fc0c-9252-758c-533c)', () => {
         w.targets.map((t) => t.unit),
       ),
     ).not.toContain(DRYADS);
+  });
+});
+
+describe('Prismatic Palisade base (I212, owner 2026-12-14)', () => {
+  it('is a 7" by 1.5" wall that blocks lines across its length but not along it', () => {
+    expect(scenario.profiles[WS_PALISADE]!.models[0]!.base).toEqual({
+      kind: 'rect',
+      lengthMm: 177.8,
+      widthMm: 38.1,
+    });
+    const s = arena([HUNTERS, DRYADS], 1, 'shooting');
+    placeUnit(scenario, s, HUNTERS, 30, 30);
+    placeUnit(scenario, s, DRYADS, 30, 42);
+    const targets = (st: GameState) =>
+      weaponTargets(scenario, st, st.units[HUNTERS]!, 'shoot').flatMap((w) =>
+        w.targets.map((t) => t.unit),
+      );
+    // Lying across the line of fire, the wall blocks it.
+    const across = editable(s);
+    addManifestation(across, 0, WS_PALISADE, [[30, 36]], DURTHU);
+    expect(targets(across)).not.toContain(DRYADS);
+    // Turned to lie along the line of fire, 6" to one side, it does not.
+    const beside = editable(s);
+    const pal = addManifestation(beside, 0, WS_PALISADE, [[36, 36]], DURTHU);
+    beside.units[pal]!.models[0]!.rot = 90;
+    expect(targets(beside)).toContain(DRYADS);
   });
 });
 

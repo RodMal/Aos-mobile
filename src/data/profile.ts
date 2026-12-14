@@ -195,16 +195,29 @@ export function buildProfile(warscroll: Warscroll, reinforced = false): UnitProf
     abilities: warscroll.abilities,
     // Faction terrain is one piece with its own footprint, not the 32mm fallback base its
     // "Use model" entry resolves to.
-    models: factionTerrainBase(warscroll, bareKeywords) ?? resolved.models.map((m) => ({
-      base: m.base,
-      champion: m.champion,
-    })),
+    models: factionTerrainBase(warscroll, bareKeywords) ??
+      manifestationBase(warscroll) ??
+      resolved.models.map((m) => ({
+        base: m.base,
+        champion: m.champion,
+      })),
     points: (warscroll.points ?? 0) * (reinforced ? warscroll.reinforce.pointsMultiplier : 1),
     reinforced,
     isHero: warscroll.isHero,
     isManifestation: warscroll.isManifestation,
     isFactionTerrain: bareKeywords.includes('FACTION TERRAIN'),
   };
+}
+
+/**
+ * Base of a manifestation whose data gives none ("Use model"), from the owner's figures: the
+ * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212).
+ */
+function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
+  if (warscroll.isManifestation && warscroll.name === 'Prismatic Palisade') {
+    return [{ base: { kind: 'rect', lengthMm: 177.8, widthMm: 38.1 }, champion: false }];
+  }
+  return null;
 }
 
 /**
