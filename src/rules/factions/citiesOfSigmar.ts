@@ -50,7 +50,13 @@ import {
 import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { knownSpellAndSummonIds, priestLevelOf } from '../../engine/abilities/magic.js';
 import type { AttackSituation } from '../core/modifiers.js';
-import { footprintClosestPoints, footprintGap, footprintOuterRadius } from '../../geom/index.js';
+import {
+  footprintClosestPoints,
+  footprintGap,
+  footprintInsidePolygon,
+  footprintOuterRadius,
+} from '../../geom/index.js';
+import { cornerRegions } from '../../engine/movement.js';
 import { mayShoot } from '../../engine/combat.js';
 import {
   pushPackChoice,
@@ -59,6 +65,7 @@ import {
 } from '../../engine/extensions.js';
 import {
   enemiesInCombat,
+  enemiesWithin,
   hasKeyword,
   inCombat,
   isDamaged,
@@ -5477,3 +5484,86 @@ function answerPreparedArrival(
     relocate: { kind: 'edge', reach: 9 },
   });
 }
+
+// ─── CS11f: Dawner's Triumph, Fury of the Faithful ──────────────────────────────────────
+
+export const FURY_OF_THE_FAITHFUL_ID = '2eca-8671-d0bf-9d12';
+const FURY_RANGE = 6;
+
+registerAbility({
+  id: FURY_OF_THE_FAITHFUL_ID,
+  name: 'Fury of the Faithful',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponAgainst: (eff, sit, scenario) => {
+    if (eff.targetUnit !== sit.target.id || sit.weapon.kind !== 'melee') return undefined;
+    if (sit.attacker.owner !== eff.owner || !hasKeyword(scenario, sit.attacker, 'CITIES OF SIGMAR'))
+      return undefined;
+    if (
+      !hasKeyword(scenario, sit.attacker, 'INFANTRY') &&
+      !hasKeyword(scenario, sit.attacker, 'CAVALRY')
+    )
+      return undefined;
+    if (sit.weapon.abilities.some((a) => a.t === 'critAutoWound')) return undefined;
+    return {
+      ...sit.weapon,
+      abilities: [...sit.weapon.abilities, { t: 'critAutoWound' }],
+      abilityText: [...sit.weapon.abilityText, 'Crit (Auto-wound)'],
+    };
+  },
+});
+
+/**
+ * Fury of the Faithful, any combat phase: a visible enemy unit within 6" of the terrain feature;
+ * in combat it always works, otherwise on a 3+ (I247).
+ */
+COMBAT_ACTIVATED.push({
+  id: FURY_OF_THE_FAITHFUL_ID,
+  name: 'Fury of the Faithful',
+  perUnit: true,
+  targets: (scenario, state, unit) =>
+    enemiesWithin(scenario, state, unit, FURY_RANGE).filter(
+      (e) => !profileOf(scenario, e).isFactionTerrain && isUnitVisible(scenario, state, unit, e),
+    ),
+  use: (ctx, unit, target) => {
+    if (!target) return;
+    const works =
+      inCombat(ctx.scenario, ctx.s, unit) || passes(ctx, unit, 'Fury of the Faithful (3+)');
+    if (works) lay(ctx, FURY_OF_THE_FAITHFUL_ID, 'Fury of the Faithful', unit, target, 'turn');
+  },
+});
+
+// ─── CS11g: Erasmus Zonn ─────────────────────────────────────────────────────────────
+
+export const FOUR_CORNERS_ID = 'a5c0-28d2-cb52-6395';
+export const LANTERN_ID = '9d71-50e8-f139-29c7';
+const CORNER_REACH = 9;
+
+/** Whether `unit` is wholly within 9" of a battlefield corner. */
+export function nearCorner(scenario: Scenario, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield') return false;
+  const fps = unitFootprints(scenario, unit);
+  return cornerRegions(scenario, CORNER_REACH).some((r) =>
+    fps.every((fp) => footprintInsidePolygon(fp, r)),
+  );
+}
+
+/** The Four Corners of the Realms, casting value 6: set up again by a corner (I248). */
+registerAbility({
+  id: FOUR_CORNERS_ID,
+  name: 'The Four Corners of the Realms',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  resolve: ({ ctx, unit }) => {
+    ctx.s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 3,
+      relocate: { kind: 'corner', reach: CORNER_REACH },
+    });
+  },
+});

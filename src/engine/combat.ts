@@ -9,6 +9,7 @@ import {
   abilityWeapon,
   clearExpiredEffects,
   critOnOf,
+  weaponAgainst,
   effectsOnUnit,
   getAbility,
   onCritHits,
@@ -347,7 +348,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
   for (let at = frame.at ?? 0; at < frame.allocations.length; at++) {
     const alloc = frame.allocations[at]!;
     const choices = at === (frame.at ?? 0) ? (frame.choices ?? []) : [];
-    const weapon = usedWeapon(
+    const used = usedWeapon(
       scenario,
       s,
       attacker,
@@ -355,6 +356,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     );
     const target = s.units[alloc.target]!;
     if (target.status !== 'battlefield') continue;
+    const weapon = unitGrants(scenario, s, attacker).weaponAbilitiesOff
+      ? used
+      : weaponAgainst(scenario, s, { attacker, target, weapon: used, mode: frame.mode });
     let allowedRange = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
     if (frame.mode === 'shoot') {
       allowedRange = effectiveWeaponRange(scenario, s, attacker, weapon.range);

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../../data/lists.js';
-import { critOnOf, getAbility, strikeOrder, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  critOnOf,
+  getAbility,
+  strikeOrder,
+  unitGrants,
+  weaponAgainst,
+} from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import { modelFootprint, profileOf } from '../../engine/query.js';
@@ -29,6 +35,9 @@ import {
   COMBAT_TACTICIAN_ID,
   HIDDEN_AGENTS_ID,
   EXPERT_PATHFINDERS_ID,
+  FURY_OF_THE_FAITHFUL_ID,
+  FOUR_CORNERS_ID,
+  nearCorner,
   underOrders,
   WEAPONS_OF_BANISHMENT_ID,
   cs10aCombatOptions,
@@ -85,6 +94,25 @@ const SCOUT_LIST: ArmyList = {
     { name: 'Wildercorps Hunters', regiment: 0 },
     { name: 'Freeguild Steelhelms', regiment: 0 },
     { name: 'Freeguild Fusiliers', regiment: 0 },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const DAWNER_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11f-test',
+  factionTerrain: "Dawner's Triumph",
+  units: [
+    { name: 'Freeguild Cavalier-Marshal', regiment: 0, general: true },
+    { name: 'Flagellants', regiment: 0 },
+  ],
+};
+
+const ZONN_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11g-test',
+  units: [
+    { name: 'Erasmus Zonn, the Enlightened One', regiment: 0, general: true },
     { name: 'Freeguild Steelhelms', regiment: 0 },
   ],
 };
@@ -156,7 +184,20 @@ function setup(list: ArmyList = LIST) {
   };
   const optionIds = (s: GameState, unit: UnitState) =>
     engine.unitOptions(s, unit.id).flatMap((o) => (o.t === 'ability' ? [o.abilityId] : []));
-  return { scenario, engine, fresh, ctxOf, named, foes, fight, order, mods, use, optionIds };
+  return {
+    scenario,
+    engine,
+    fresh,
+    ctxOf,
+    named,
+    foes,
+    fight,
+    gapFor,
+    order,
+    mods,
+    use,
+    optionIds,
+  };
 }
 
 describe('Cities of Sigmar named heroes (CS11a)', () => {
@@ -523,5 +564,62 @@ describe('Cities of Sigmar Wildercorps scouts (CS11e)', () => {
     expect(Object.values(u.units).filter((x) => x.owner === 0 && x.status === 'reserve')).toEqual(
       [],
     );
+  });
+});
+
+describe("Cities of Sigmar Dawner's Triumph (CS11f)", () => {
+  it('Fury of the Faithful gives Cities infantry Crit (Auto-wound) against its target', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(DAWNER_LIST);
+    const s = fresh();
+    const wagon = Object.values(s.units).find(
+      (u) => u.owner === 0 && profileOf(scenario, u).isFactionTerrain,
+    )!;
+    const flag = named(s, 'Flagellants');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [wagon.id, flag.id, enemy.id]);
+    placeUnit(scenario, s, wagon.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 20, 20 + gapFor(wagon, enemy));
+    placeUnit(scenario, s, flag.id, 30, 20);
+    s.phase = 'combat';
+    const opts = cs10aCombatOptions(scenario, s, wagon).filter(
+      (o) => o.abilityId === FURY_OF_THE_FAITHFUL_ID,
+    );
+    expect(opts[0]?.targets).toContain(enemy.id);
+    EXT.useAbility!(ctxOf(s), {
+      t: 'ability',
+      unit: wagon.id,
+      abilityId: FURY_OF_THE_FAITHFUL_ID,
+      target: enemy.id,
+    });
+    const w = profileOf(scenario, flag).weapons.find((x) => x.kind === 'melee')!;
+    const used = weaponAgainst(scenario, s, {
+      attacker: flag,
+      target: enemy,
+      weapon: w,
+      mode: 'fight',
+    });
+    expect(used.abilities.some((a) => a.t === 'critAutoWound')).toBe(true);
+    const ew = profileOf(scenario, enemy).weapons.find((x) => x.kind === 'melee')!;
+    const theirs = weaponAgainst(scenario, s, {
+      attacker: enemy,
+      target: flag,
+      weapon: ew,
+      mode: 'fight',
+    });
+    expect(theirs).toBe(ew);
+  });
+});
+
+describe('Cities of Sigmar Erasmus Zonn (CS11g)', () => {
+  it('The Four Corners of the Realms sets him up again by a corner', () => {
+    const { scenario, engine, fresh, named, ctxOf } = setup(ZONN_LIST);
+    const s = fresh();
+    const zonn = named(s, 'Erasmus Zonn, the Enlightened One');
+    placeUnit(scenario, s, zonn.id, 30, 22);
+    expect(nearCorner(scenario, s.units[zonn.id]!)).toBe(false);
+    s.phase = 'hero';
+    getAbility(FOUR_CORNERS_ID)!.resolve!({ ctx: ctxOf(s), unit: zonn, roll: 8 } as never);
+    const u = engine.apply(s, chooseAction(engine, s)).state;
+    expect(nearCorner(scenario, u.units[zonn.id]!)).toBe(true);
   });
 });

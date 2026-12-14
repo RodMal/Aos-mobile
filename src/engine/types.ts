@@ -602,7 +602,9 @@ export interface Relocation {
      */
     | 'emerge'
     /** Prepared Arrival: wholly within `reach` of a battlefield edge, more than 9" from enemies. */
-    | 'edge';
+    | 'edge'
+    /** The Four Corners of the Realms: wholly within `reach` of a battlefield corner. */
+    | 'corner';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

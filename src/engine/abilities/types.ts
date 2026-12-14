@@ -325,6 +325,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => Partial<UnitGrants>;
+  /**
+   * The weapon used for the attack `sit`, given the target (Fury of the Faithful: Crit
+   * (Auto-wound) against one enemy unit); undefined: no change.
+   */
+  effectWeaponAgainst?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => Weapon | undefined;
   /** An attack in this situation cannot score critical hits (Prophecy of Futile Endeavours). */
   effectNoCrits?: (
     effect: ActiveEffect,
