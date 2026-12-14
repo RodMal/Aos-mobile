@@ -196,9 +196,60 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 | Bind and Bite           | Bloodwrack Viper         | dd01-00e4-35dc-2d36 | Implemented | Manifestation ability | DK7b |
 | Locus of the Murder God | Heart of Fury            | cdc6-d70f-4f4a-8f50 | Implemented | Manifestation ability | DK7b |
 
-### Not in this audit
+### Daughters of Khaine: the rest of the range
 
-Warscrolls and enhancements not on the planned list (the Cauldrons of Blood, the Bloodwrack Shrine and Medusa, Krethusa, the Scourge of Aqshy and Ghyran versions, the Avatar of Khaine, named units and the other enhancements and formations) are left out until a list uses them.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **9 implemented, 0 partly, 39 missing** (48 rows). Tests for DK10 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`; readings I171 to I174.
+
+| Ability                                                      | Unit or group                              | BSData id           | Status      | Task |
+| ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ---- |
+| Heretic's Bane                                               | Frenzied Devotees (formation)              | c41e-7f4c-74b8-0227 | Implemented | DK10 |
+| Bloody-Handed Worshippers                                    | Cold-Hearted Murderers (formation)         | 4b6f-c471-9ca3-9813 | Implemented | DK10 |
+| Final Frenzy                                                 | Fervent Ritualists (formation)             | 7791-117b-28d4-bc4a | Implemented | DK10 |
+| Shadow-Blooded                                               | Heroic Traits                              | 5aa7-571c-650e-163f | Implemented | DK10 |
+| Murderous Duellist                                           | Heroic Traits                              | b195-c019-848e-623c | Implemented | DK10 |
+| Murder Manifested                                            | Heroic Traits                              | 3f6d-6cdf-0c23-0943 | Missing     | DK13 |
+| Loyal Unto Death                                             | Heroic Traits                              | e431-4017-ce60-06fb | Implemented | DK10 |
+| Honoured Among Sects                                         | Heroic Traits                              | 59e3-9378-5f61-5318 | Implemented | DK10 |
+| Crimson Draught                                              | Artefacts of Power                         | 22f2-cf35-15a5-2c6f | Implemented | DK10 |
+| Darkling Elixir                                              | Artefacts of Power                         | 5465-2004-d248-90f1 | Implemented | DK10 |
+| Ulguan Reactions                                             | Boons of Shadow                            | b477-f5f7-e023-5f86 | Missing     | DK11 |
+| Talismans of Shadow                                          | Boons of Shadow                            | 283d-e0bd-3f39-c068 | Missing     | DK11 |
+| Tenebrous Aura                                               | Boons of Shadow                            | 6213-a05c-ccfc-4e7c | Missing     | DK11 |
+| Dance of Death                                               | Sisters of Slaughter                       | 1c60-805d-725e-7ed2 | Missing     | DK12 |
+| Consecrated Revulsion                                        | Slaughter Queen on Cauldron of Blood       | 0caa-e1d5-64e7-a67d | Missing     | DK13 |
+| Icon of Slaughter                                            | Slaughter Queen on Cauldron of Blood       | 1bc5-76b1-223d-8394 | Missing     | DK13 |
+| Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Missing     | DK15 |
+| Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Missing     | DK12 |
+| Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Missing     | DK11 |
+| Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Missing     | DK12 |
+| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Missing     | DK15 |
+| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15 |
+| Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Missing     | DK15 |
+| Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Missing     | DK15 |
+| The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Missing     | DK14 |
+| Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Missing     | DK14 |
+| Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Missing     | DK15 |
+| Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Missing     | DK15 |
+| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Missing     | DK14 |
+| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Missing     | DK14 |
+| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Missing     | DK14 |
+| Wrathful Repulsion                                           | Hag Queen on Cauldron of Blood             | 556d-e927-533f-1b86 | Missing     | DK13 |
+| Roaring Idol                                                 | Hag Queen on Cauldron of Blood             | f16c-01bc-b26c-c34d | Missing     | DK13 |
+| Lord of Murder Incarnate                                     | Avatar of Khaine                           | f592-56ee-d945-b9c4 | Missing     | DK13 |
+| Wrath of Khaine                                              | Avatar of Khaine                           | 0706-e010-8165-e043 | Missing     | DK13 |
+| Exsanguinating Glare                                         | Bloodwrack Medusa                          | c9e5-4ff8-bf47-fc58 | Missing     | DK12 |
+| Arcane Resonance                                             | Bloodwrack Medusa                          | 734f-48a5-13ca-61e0 | Missing     | DK12 |
+| Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Missing     | DK15 |
+| Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Missing     | DK15 |
+| Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Missing     | DK11 |
+| Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Missing     | DK13 |
+| Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Missing     | DK13 |
+| Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Missing     | DK13 |
+| Wracking Gaze                                                | Bloodwrack Shrine (Scourge of Ghyran)      | a4c5-a298-e0c6-8c30 | Missing     | DK13 |
+| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Missing     | DK13 |
+| Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Missing     | DK12 |
+| Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Missing     | DK12 |
+| Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Missing     | DK16 |
 
 ## Cities of Sigmar: Collegiate Exemplars (proposed list)
 

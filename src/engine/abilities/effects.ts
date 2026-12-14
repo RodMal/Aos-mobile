@@ -53,6 +53,7 @@ export function registerAbility(def: AbilityDefinition): void {
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
+  saveCache = undefined;
 }
 
 function areaDefinitions(): AbilityDefinition[] {
@@ -179,6 +180,27 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
 export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
+}
+
+/** The unit `attacker`'s melee attacks must all target, when an effect says so (Murderous Duellist). */
+export function forcedFightTarget(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+): UnitId | undefined {
+  for (const eff of effectsOnUnit(state, attacker.id)) {
+    const id = REGISTRY.get(eff.id)?.effectForcedFightTarget?.(eff, attacker, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+let saveCache: AbilityDefinition[] | undefined;
+
+/** True when an ability stops `unit` being destroyed by damage now (Loyal Unto Death). */
+export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
+  saveCache ??= [...REGISTRY.values()].filter((d) => d.saveFromDestruction);
+  return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
 export function effectsOnUnit(state: GameState, unitId: UnitId): ActiveEffect[] {
@@ -423,6 +445,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
+  if (add.redeployMinimum) {
+    into.redeployMinimum = Math.max(into.redeployMinimum ?? 0, add.redeployMinimum);
+  }
 }
 
 export function effectiveWard(

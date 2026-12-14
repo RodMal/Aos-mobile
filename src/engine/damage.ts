@@ -20,6 +20,7 @@ import {
   addEffect,
   effectiveWard,
   healingPrevented,
+  savedFromDestruction,
   wardRollModifier,
 } from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
@@ -84,6 +85,8 @@ export function allocateDamage(
       }
       slain++;
     } else {
+      // Loyal Unto Death: the last model is not slain, and the rest of the damage is lost.
+      if (aliveIndices(unit).length === 1 && savedFromDestruction(ctx, unit)) break;
       removeModel(ctx.scenario, ctx.s, unit, pickCasualty(ctx.scenario, ctx.s, unit));
       slain++;
     }

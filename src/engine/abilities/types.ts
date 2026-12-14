@@ -1,7 +1,15 @@
 import type { Weapon } from '../../data/profile.js';
 import type { AttackSituation, Modifier } from '../../rules/core/modifiers.js';
 import type { StepCtx } from '../damage.js';
-import type { ActiveEffect, MoveKind, Phase, Scenario, UnitState, GameState } from '../types.js';
+import type {
+  ActiveEffect,
+  MoveKind,
+  Phase,
+  Scenario,
+  UnitId,
+  UnitState,
+  GameState,
+} from '../types.js';
 
 export type AbilityKind = 'spell' | 'prayer' | 'summon' | 'passive' | 'activated' | 'command';
 
@@ -47,6 +55,11 @@ export interface UnitGrants {
    * engine re-rolls a charge roll that fails, once per charge.
    */
   chargeReroll?: string;
+  /**
+   * A Redeploy roll below this counts as this value (Shadow-Blooded: a roll of 1-3 can be used
+   * as 4).
+   */
+  redeployMinimum?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -251,6 +264,22 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => boolean;
+  /**
+   * While an ActiveEffect of this id is on `attacker`, the unit its melee attacks must all target
+   * when that unit is in combat with it (Murderous Duellist), else undefined.
+   */
+  effectForcedFightTarget?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * `unit` would be destroyed by damage now (its last model is about to be slain): return true
+   * when an ability of this definition stops it (Loyal Unto Death). The definition applies the
+   * rest of its effect itself; the remaining damage points then have no effect.
+   */
+  saveFromDestruction?: (ctx: StepCtx, unit: UnitState) => boolean;
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /**

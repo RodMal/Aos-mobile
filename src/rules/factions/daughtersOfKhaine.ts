@@ -33,7 +33,9 @@ import {
   addEffect,
   effectsOnUnit,
   hasEffectiveKeyword,
+  healingPrevented,
   legalTargetsForSpec,
+  unitGrants,
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
@@ -41,7 +43,14 @@ import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { currentFightTier, eligibleFighters } from '../../engine/eligibility.js';
 import { decision as decisionOf } from '../../engine/decisions.js';
-import { destroyUnit, healUnit, inflictMortalDamage } from '../../engine/damage.js';
+import {
+  destroyUnit,
+  healUnit,
+  inflictMortalDamage,
+  modelRoom,
+  returnPosition,
+} from '../../engine/damage.js';
+import { moveOf } from './seraphon.js';
 import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
 import {
   armyPackState,
@@ -113,6 +122,16 @@ export const CROWN_OF_SERPENTS_ID = 'deb0-8004-bd3d-3e2f';
 export const IRON_HEART_ID = 'f064-3a5e-fb26-e0bc';
 export const TWO_BODIES_ID = '69ea-11cf-7610-62bb';
 export const MORATHI = 'Morathi-Khaine';
+// DK10: the other formations, heroic traits and artefacts.
+export const HERETICS_BANE_ID = 'c41e-7f4c-74b8-0227';
+export const BLOODY_HANDED_ID = '4b6f-c471-9ca3-9813';
+export const FINAL_FRENZY_ID = '7791-117b-28d4-bc4a';
+export const SHADOW_BLOODED_ID = '5aa7-571c-650e-163f';
+export const MURDEROUS_DUELLIST_ID = 'b195-c019-848e-623c';
+export const LOYAL_UNTO_DEATH_ID = 'e431-4017-ce60-06fb';
+export const HONOURED_AMONG_SECTS_ID = '59e3-9378-5f61-5318';
+export const CRIMSON_DRAUGHT_ID = '22f2-cf35-15a5-2c6f';
+export const DARKLING_ELIXIR_ID = '5465-2004-d248-90f1';
 const SHADOW_QUEEN = 'The Shadow Queen';
 const WARSCROLL_RANGE = 12;
 const WAR_CRY_RANGE = 12;
@@ -208,6 +227,10 @@ interface DokState extends PackState {
   handFights: string | null;
   /** A Blood Hags unit's combat attacks destroyed an enemy unit this turn (Crimson Offerings). */
   crimson: boolean;
+  /** Loyal Unto Death: each guard and the Hero it protects. */
+  loyal: { guard: string; target: string }[];
+  /** Bloody-Handed Worshippers: anointed fights asked about this phase, and the unit to fight next. */
+  worshippers: { asked: string[]; next: string | null; after: string | null };
 }
 
 function dok(s: GameState, player: PlayerId): DokState | undefined {
@@ -243,8 +266,14 @@ function fanaticalBlessings(state: GameState, unit: UnitState): string[] {
     .flatMap((f) => f.blessings);
 }
 
-const isBlessed = (state: GameState, unit: UnitState, b: Blessing): boolean =>
-  activeBlessings(state, unit.owner).includes(b) || fanaticalBlessings(state, unit).includes(b);
+/** Honoured Among Sects: an anointed Hero with it has every blessing's effect. */
+const honoured = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  isAnointed(state, unit) && carries(scenario, unit, HONOURED_AMONG_SECTS_ID);
+
+const isBlessed = (scenario: Scenario, state: GameState, unit: UnitState, b: Blessing): boolean =>
+  activeBlessings(state, unit.owner).includes(b) ||
+  fanaticalBlessings(state, unit).includes(b) ||
+  honoured(scenario, state, unit);
 
 // ─── Anointed Ritualist and Bloody Succession ───────────────────────────────────
 
@@ -1936,9 +1965,13 @@ function afterFights(ctx: Ctx, player: PlayerId): void {
     const seen = st.fightsSeen ?? [];
     if (!unit.fought || seen.includes(unit.id)) continue;
     st.fightsSeen = [...seen, unit.id];
+    worshippersFight(ctx, unit);
     if (st.handFights === unit.id) {
       st.handFights = null;
       st.fightsSeen = st.fightsSeen.filter((id) => id !== unit.id);
+      if (st.worshippers) {
+        st.worshippers.asked = st.worshippers.asked.filter((id) => id !== unit.id);
+      }
       if (unit.status === 'battlefield') {
         unit.fought = false;
         addEffect(s, {
@@ -1956,6 +1989,9 @@ function afterFights(ctx: Ctx, player: PlayerId): void {
       }
     } else if (danceAgain(s, unit)) {
       st.fightsSeen = st.fightsSeen.filter((id) => id !== unit.id);
+      if (st.worshippers) {
+        st.worshippers.asked = st.worshippers.asked.filter((id) => id !== unit.id);
+      }
       unit.fought = false;
       addEffect(s, {
         id: DANCE_LAST_ID,
@@ -2063,10 +2099,15 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       fightsSeen: [],
       handFights: null,
       crimson: false,
+      loyal: [],
+      worshippers: { asked: [], next: null, after: null },
     };
   },
   startOfRound(ctx, player) {
-    if (ctx.s.round === 1) askAnointed(ctx, player, 'The first battle round begins');
+    if (ctx.s.round === 1) {
+      askLoyal(ctx, player);
+      askAnointed(ctx, player, 'The first battle round begins');
+    }
   },
   startOfTurn(ctx, player) {
     const st = dok(ctx.s, player);
@@ -2083,6 +2124,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     if (st.crimson) st.crimson = false;
     // Fanatical Blademaster lasts until the start of its army's next turn.
     if (player === ctx.s.active) st.fanatical = [];
+    else askHereticsBane(ctx, player);
   },
   startOfPhase(ctx, player) {
     snapshot(ctx, player, true);
@@ -2090,6 +2132,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     const st = dok(ctx.s, player);
     if (st?.fightsSeen?.length) st.fightsSeen = [];
     if (st?.handFights) st.handFights = null;
+    if (st?.worshippers?.asked.length) st.worshippers = { asked: [], next: null, after: null };
     if (st?.succession) {
       st.succession = false;
       askAnointed(ctx, player, 'Bloody Succession');
@@ -2105,10 +2148,13 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
   afterActionChoices(ctx, player) {
     askWarCry(ctx, player);
     askIronHeart(ctx, player);
+    askWorshippers(ctx, player);
     afterFights(ctx, player);
     askFireAndFlight(ctx, player);
   },
   turnEndChoices(ctx, player) {
+    finalFrenzy(ctx, player);
+    askDarklingElixir(ctx, player);
     askBlessing(ctx, player);
     const st = dok(ctx.s, player);
     if (st?.succession) {
@@ -2138,6 +2184,7 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       ...catechismsOption(scenario, state, u),
       ...edgeOption(scenario, state, u),
       ...coilsOfViperOption(scenario, state, u),
+      ...duellistOption(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -2195,6 +2242,10 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
     }
     if (action.abilityId === CATECHISMS_ID) {
       useCatechisms(ctx, action.unit);
+      return true;
+    }
+    if (action.abilityId === MURDEROUS_DUELLIST_ID) {
+      useDuellist(ctx, action.unit, action.target);
       return true;
     }
     if (action.abilityId === HAND_OF_KHAINE_ID) {
@@ -2296,6 +2347,18 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       case 'warCry':
         if (id) startWarCryCharge(ctx, player, id);
         return;
+      case 'hereticsBane':
+        if (id) applyHereticsBane(ctx, player, id);
+        return;
+      case 'worshippers':
+        if (id && st.worshippers) st.worshippers.next = id;
+        return;
+      case 'darkling':
+        if (id) applyDarklingElixir(ctx, player, id);
+        return;
+      case 'loyal':
+        if (id) applyLoyal(ctx, player, id);
+        return;
     }
   },
 };
@@ -2323,29 +2386,30 @@ registerAbility({
     };
     if (
       (activeBlessings(state, unit.owner).length === 0 &&
-        fanaticalBlessings(state, unit).length === 0) ||
+        fanaticalBlessings(state, unit).length === 0 &&
+        !honoured(scenario, state, unit)) ||
       !hasKeyword(scenario, unit, DOK)
     ) {
       return communion;
     }
     return {
       ...communion,
-      ...(isBlessed(state, unit, 'haste') ? { moveBonus: 3 } : {}),
-      ...(isBlessed(state, unit, 'zeal') && unit.charged ? { ward: 5 } : {}),
-      ...(isBlessed(state, unit, 'cruelty')
+      ...(isBlessed(scenario, state, unit, 'haste') ? { moveBonus: 3 } : {}),
+      ...(isBlessed(scenario, state, unit, 'zeal') && unit.charged ? { ward: 5 } : {}),
+      ...(isBlessed(scenario, state, unit, 'cruelty')
         ? { retreatAndShoot: true, retreatAndCharge: true }
         : {}),
-      ...(isBlessed(state, unit, 'clarity') ? { castingBonus: 1 } : {}),
+      ...(isBlessed(scenario, state, unit, 'clarity') ? { castingBonus: 1 } : {}),
     };
   },
   battleTraitModifiers: (sit, scenario, state) => {
     const out: Modifier[] = [];
     const { attacker, target } = sit;
     if (sit.mode === 'fight' && hasKeyword(scenario, attacker, DOK)) {
-      if (isBlessed(state, attacker, 'ruthlessness')) {
+      if (isBlessed(scenario, state, attacker, 'ruthlessness')) {
         out.push({ stat: 'hit', value: 1, source: 'Blessing of Ruthlessness' });
       }
-      if (isBlessed(state, attacker, 'hatred')) {
+      if (isBlessed(scenario, state, attacker, 'hatred')) {
         out.push({ stat: 'wound', value: 1, source: 'Blessing of Hatred' });
       }
     }
@@ -2353,7 +2417,7 @@ registerAbility({
       sit.mode === 'shoot' &&
       target.owner === opponent(attacker.owner) &&
       hasKeyword(scenario, target, DOK) &&
-      isBlessed(state, target, 'shadow')
+      isBlessed(scenario, state, target, 'shadow')
     ) {
       out.push({ stat: 'hit', value: -1, source: 'Blessing of Shadow' });
     }
@@ -3123,6 +3187,7 @@ registerAbility({
 /** The start-of-combat abilities, in the order the NPC uses them. */
 const NPC_COMBAT_ORDER = [
   HAND_OF_KHAINE_ID,
+  MURDEROUS_DUELLIST_ID,
   COILS_OF_THE_SHADOW_ID,
   CRUSHING_COILS_ID,
   UNNATURAL_EDGE_ID,
@@ -3311,4 +3376,500 @@ function npcBuffSpell(
     }
   }
   return null;
+}
+
+// ─── DK10: formations, heroic traits and artefacts ────────────────────────────────
+
+/** Whether `player`'s army fights in the battle formation that has ability `id`. */
+const inFormation = (scenario: Scenario, player: PlayerId, id: string): boolean =>
+  scenario.armies[player].formation.abilities.some((a) => a.id === id);
+
+/** The friendly units on the battlefield carrying enhancement `id`. */
+const carriersOf = (scenario: Scenario, state: GameState, player: PlayerId, id: string) =>
+  unitsOf(state, player).filter((u) => carries(scenario, u, id));
+
+/** Returns up to `n` slain models to `unit`; the number returned. */
+function returnSlain(ctx: Ctx, unit: UnitState, n: number): number {
+  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
+  const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
+  let back = 0;
+  for (const i of dead.slice(0, n)) {
+    const at = returnPosition(ctx.scenario, ctx.s, unit, i);
+    if (!at) break;
+    Object.assign(unit.models[i]!, at, { alive: true });
+    back++;
+  }
+  return back;
+}
+
+/**
+ * Heretic's Bane (Frenzied Devotees), Once Per Turn (Army), Start of Enemy Turn: an enemy
+ * Wizard or Priest; a dice per objective the army controls, each 3+ is -1 to its casting and
+ * chanting rolls for the turn.
+ */
+function askHereticsBane(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (!inFormation(scenario, player, HERETICS_BANE_ID)) return;
+  if (armyUsedThisTurn(s, player, HERETICS_BANE_ID)) return;
+  if (!s.objectives.some((o) => o.controller === player)) return;
+  const targets = unitsOf(s, opponent(player)).filter(
+    (u) =>
+      !u.isManifestation &&
+      (hasEffectiveKeyword(scenario, s, u, 'WIZARD') ||
+        hasEffectiveKeyword(scenario, s, u, 'PRIEST')),
+  );
+  if (targets.length === 0) return;
+  const best = [...targets].sort(
+    (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+  )[0]!;
+  pushPackChoice(ctx, {
+    packId: DOK_PACK_ID,
+    player,
+    key: 'hereticsBane',
+    title: "Heretic's Bane",
+    prompt:
+      'Pick an enemy Wizard or Priest: each 3+ (a dice per objective you control) is -1 to its casting and chanting rolls this turn.',
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [best.id],
+  });
+}
+
+function applyHereticsBane(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const { s } = ctx;
+  const target = s.units[targetId];
+  if (!target || target.status !== 'battlefield') return;
+  const p = s.players[player];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), HERETICS_BANE_ID];
+  const held = s.objectives.filter((o) => o.controller === player).length;
+  const dice = d6s(ctx, held);
+  ctx.events.push({ t: 'roll', player, label: "Heretic's Bane", dice });
+  const n = dice.filter((d) => d >= 3).length;
+  if (n === 0) return;
+  addEffect(s, {
+    id: HERETICS_BANE_ID,
+    name: `Heretic's Bane (-${n} to cast and chant)`,
+    sourceUnit: target.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'turn',
+    data: { n },
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Heretic's Bane: -${n} to ${target.name}'s casting and chanting rolls this turn.`,
+  });
+}
+
+registerAbility({
+  id: HERETICS_BANE_ID,
+  name: "Heretic's Bane",
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff) => ({ castingBonus: -Number(eff.data?.n ?? 0) }),
+});
+
+/**
+ * Bloody-Handed Worshippers (Cold-Hearted Murderers): when an anointed unit is picked to fight,
+ * a friendly non-Hero Daughters of Khaine unit in its combat range that has not fought can fight
+ * right after it, with Crit (Auto-wound), or Crit (Mortal) if it has that already (I172).
+ */
+export function worshipperCandidates(
+  scenario: Scenario,
+  state: GameState,
+  anointed: UnitState,
+): UnitState[] {
+  return unitsOf(state, anointed.owner).filter(
+    (u) =>
+      u.id !== anointed.id &&
+      !u.fought &&
+      !u.isManifestation &&
+      hasKeyword(scenario, u, DOK) &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      (inCombat(scenario, state, u) || u.charged) &&
+      unitDistance(scenario, anointed, u) <= COMBAT_RANGE + DIST_EPS,
+  );
+}
+
+function askWorshippers(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  const st = dok(s, player);
+  if (!st || s.phase !== 'combat' || !inFormation(scenario, player, BLOODY_HANDED_ID)) return;
+  st.worshippers ??= { asked: [], next: null, after: null };
+  const w = st.worshippers;
+  for (const id of st.anointed) {
+    const unit = s.units[id];
+    if (!unit || unit.status !== 'battlefield' || !unit.fought) continue;
+    if (w.asked.includes(id) || (st.fightsSeen ?? []).includes(id)) continue;
+    w.asked = [...w.asked, id];
+    const options = worshipperCandidates(scenario, s, unit);
+    if (options.length === 0) continue;
+    const best = [...options].sort(
+      (a, b) =>
+        Number(inCombat(scenario, s, b)) - Number(inCombat(scenario, s, a)) ||
+        profileOf(scenario, b).points - profileOf(scenario, a).points,
+    )[0]!;
+    w.after = id;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player,
+      key: 'worshippers',
+      title: 'Bloody-Handed Worshippers',
+      prompt: `${unit.name} fights: pick a unit to fight right after it, with Crit (Auto-wound).`,
+      options: options.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [best.id],
+    });
+    return;
+  }
+}
+
+/** Once the anointed unit's fight is resolved, the picked worshippers fight. */
+function worshippersFight(ctx: Ctx, unit: UnitState): void {
+  const { s } = ctx;
+  const w = dok(s, unit.owner)?.worshippers;
+  if (!w?.next || w.after !== unit.id) return;
+  const target = s.units[w.next];
+  w.next = null;
+  w.after = null;
+  if (!target || target.status !== 'battlefield' || target.fought) return;
+  target.fought = true;
+  addEffect(s, {
+    id: BLOODY_HANDED_ID,
+    name: 'Bloody-Handed Worshippers',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: target.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Bloody-Handed Worshippers: ${target.name} fights right after ${unit.name}.`,
+  });
+  s.stack.push({ t: 'targets', unit: target.id, mode: 'fight' });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'pileIn',
+    allowance: PILE_IN_DISTANCE,
+    dice: [],
+  });
+}
+
+registerAbility({
+  id: BLOODY_HANDED_ID,
+  name: 'Bloody-Handed Worshippers',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (eff.targetUnit !== unit.id || weapon.kind !== 'melee') return weapon;
+    if (weapon.abilities.some((a) => a.t === 'critAutoWound')) {
+      return {
+        ...weapon,
+        abilities: [
+          ...weapon.abilities.filter((a) => a.t !== 'critAutoWound'),
+          { t: 'critMortal' },
+        ],
+        abilityText: [
+          ...weapon.abilityText.filter((t) => t !== 'Crit (Auto-wound)'),
+          'Crit (Mortal)',
+        ],
+      };
+    }
+    return meleeWith(weapon, { t: 'critAutoWound' }, 'Crit (Auto-wound)');
+  },
+});
+
+/**
+ * Final Frenzy (Fervent Ritualists), Once Per Turn (Army), End of Any Turn: each friendly
+ * Daughters of Khaine unit contesting an objective gets back up to D3 slain models (Health 2 or
+ * less) or 1 (Health 3 or more). Used whenever a unit has a model to get back (I173).
+ */
+function finalFrenzy(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (!inFormation(scenario, player, FINAL_FRENZY_ID)) return;
+  if (armyUsedThisTurn(s, player, FINAL_FRENZY_ID)) return;
+  const contest = contesting(scenario, s);
+  const targets = unitsOf(s, player).filter(
+    (u) =>
+      contest.has(u.id) &&
+      hasKeyword(scenario, u, DOK) &&
+      modelRoom(u) > 0 &&
+      u.models.some((m) => !m.alive) &&
+      !healingPrevented(s, u),
+  );
+  if (targets.length === 0) return;
+  const p = s.players[player];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), FINAL_FRENZY_ID];
+  for (const u of targets) {
+    const n =
+      profileOf(scenario, u).health <= 2 ? rollD3(ctx, player, `Final Frenzy on ${u.name}`) : 1;
+    const back = returnSlain(ctx, u, n);
+    ctx.events.push({
+      t: 'note',
+      text: `Final Frenzy: ${back} slain model(s) return to ${u.name}.`,
+    });
+  }
+}
+
+/** Shadow-Blooded: a friendly Daughters of Khaine unit wholly within 12" redeploys at least 4". */
+registerAbility({
+  id: SHADOW_BLOODED_ID,
+  name: 'Shadow-Blooded',
+  kind: 'activated',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    source.owner === unit.owner &&
+    hasKeyword(scenario, unit, DOK) &&
+    unitWhollyWithin(scenario, source, unit, WARSCROLL_RANGE)
+      ? { redeployMinimum: 4 }
+      : {},
+});
+
+/** Crimson Draught: charge rolls for the bearer can be re-rolled. */
+registerAbility({
+  id: CRIMSON_DRAUGHT_ID,
+  name: 'Crimson Draught',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ chargeReroll: 'Crimson Draught' }),
+});
+
+/** Honoured Among Sects: read by `isBlessed` and the Blessings of Khaine grants. */
+registerAbility({
+  id: HONOURED_AMONG_SECTS_ID,
+  name: 'Honoured Among Sects',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Murderous Duellist, Any Combat Phase: an enemy unit of 1 model in combat with the bearer; on
+ * 2D6 at or above its Control, its attacks must all target the bearer while they are in combat.
+ */
+export function duellistTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => !e.isManifestation && e.models.filter((m) => m.alive).length <= 1,
+  );
+}
+
+function duellistOption(scenario: Scenario, state: GameState, unit: UnitState): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, MURDEROUS_DUELLIST_ID)) return [];
+  if (usedThisTurn(unit, MURDEROUS_DUELLIST_ID)) return [];
+  const targets = duellistTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: MURDEROUS_DUELLIST_ID,
+      name: 'Murderous Duellist (2D6 at least Control: attacks must target it)',
+      unit: unit.id,
+      cost: 0,
+      targets,
+    },
+  ];
+}
+
+function useDuellist(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || duellistOption(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Murderous Duellist cannot be used now.');
+  }
+  const targets = duellistTargets(ctx.scenario, ctx.s, unit).map((u) => u.id);
+  if (!targetId || !targets.includes(targetId)) {
+    illegal('Pick an enemy unit of 1 model in combat with this unit.');
+  }
+  markUsed(ctx, unit, MURDEROUS_DUELLIST_ID, false);
+  const target = ctx.s.units[targetId]!;
+  const control = profileOf(ctx.scenario, target).control;
+  const dice = d6s(ctx, 2);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Murderous Duellist (${control}+)`,
+    dice,
+  });
+  if (dice[0]! + dice[1]! < control) return;
+  addEffect(ctx.s, {
+    id: MURDEROUS_DUELLIST_ID,
+    name: 'Murderous Duellist',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Murderous Duellist: while in combat with ${unit.name}, ${target.name} must attack it.`,
+  });
+}
+
+registerAbility({
+  id: MURDEROUS_DUELLIST_ID,
+  name: 'Murderous Duellist',
+  kind: 'activated',
+  bsdata: true,
+  effectForcedFightTarget: (eff, attacker, _scenario, state) =>
+    eff.targetUnit === attacker.id && state.units[eff.sourceUnit]?.status === 'battlefield'
+      ? eff.sourceUnit
+      : undefined,
+});
+
+/**
+ * Loyal Unto Death, Deployment Phase: another friendly Daughters of Khaine Hero with at least
+ * the bearer's Health. Asked at the start of the first round, with Anointed Ritualist (I174).
+ */
+function askLoyal(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  const st = dok(s, player);
+  if (!st) return;
+  for (const guard of carriersOf(scenario, s, player, LOYAL_UNTO_DEATH_ID)) {
+    if ((st.loyal ?? []).some((l) => l.guard === guard.id)) continue;
+    const health = profileOf(scenario, guard).health;
+    const options = unitsOf(s, player).filter(
+      (u) =>
+        u.id !== guard.id &&
+        !u.isManifestation &&
+        hasKeyword(scenario, u, DOK) &&
+        hasKeyword(scenario, u, 'HERO') &&
+        profileOf(scenario, u).health >= health,
+    );
+    if (options.length === 0) continue;
+    const best = [...options].sort(
+      (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+    )[0]!;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player,
+      key: 'loyal',
+      title: 'Loyal Unto Death',
+      prompt: `Pick a Hero for ${guard.name} to give its life for.`,
+      options: options.map((u) => ({ id: u.id, label: u.name, detail: guard.id })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [best.id],
+    });
+    return;
+  }
+}
+
+function applyLoyal(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const { s, scenario } = ctx;
+  const st = dok(s, player);
+  if (!st) return;
+  const guard = carriersOf(scenario, s, player, LOYAL_UNTO_DEATH_ID).find(
+    (g) => !(st.loyal ?? []).some((l) => l.guard === g.id),
+  );
+  if (!guard) return;
+  st.loyal = [...(st.loyal ?? []), { guard: guard.id, target: targetId }];
+  ctx.events.push({
+    t: 'note',
+    text: `Loyal Unto Death: ${guard.name} will give its life for ${s.units[targetId]?.name ?? targetId}.`,
+  });
+}
+
+registerAbility({
+  id: LOYAL_UNTO_DEATH_ID,
+  name: 'Loyal Unto Death',
+  kind: 'activated',
+  bsdata: true,
+  saveFromDestruction: (ctx, unit) => {
+    const st = dok(ctx.s, unit.owner);
+    const pair = st?.loyal?.find((l) => l.target === unit.id);
+    if (!st || !pair) return false;
+    const guard = ctx.s.units[pair.guard];
+    if (!guard || guard.status !== 'battlefield' || guard.id === unit.id) return false;
+    if (unitDistance(ctx.scenario, guard, unit) > COMBAT_RANGE + DIST_EPS) return false;
+    st.loyal = (st.loyal ?? []).filter((l) => l !== pair);
+    const health = profileOf(ctx.scenario, unit).health;
+    unit.damage = health;
+    const roll = rollD3(ctx, unit.owner, `Loyal Unto Death: Heal (D3) ${unit.name}`);
+    healUnit(ctx, unit, roll, 'Loyal Unto Death');
+    if (unit.damage >= health) unit.damage = health - 1;
+    ctx.events.push({
+      t: 'note',
+      text: `Loyal Unto Death: ${guard.name} gives its life, and ${unit.name} is not destroyed.`,
+    });
+    destroyUnit(ctx, guard, 'Loyal Unto Death');
+    return true;
+  },
+});
+
+/**
+ * Darkling Elixir, End of Your Turn: a visible friendly Daughters of Khaine unit wholly within
+ * 12" of the bearer; on a 3+ it can Retreat as if it were the movement phase.
+ */
+export function darklingTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return legalTargetsForSpec(scenario, state, unit, {
+    side: 'friendly',
+    range: WARSCROLL_RANGE,
+    whollyWithin: true,
+    keywords: [DOK],
+    filter: (sc, st, _src, t) =>
+      !t.isManifestation &&
+      inCombat(sc, st, t) &&
+      !unitGrants(sc, st, t).cannotRetreat &&
+      !profileOf(sc, t).isFactionTerrain,
+  });
+}
+
+function askDarklingElixir(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (player !== s.active) return;
+  for (const bearer of carriersOf(scenario, s, player, DARKLING_ELIXIR_ID)) {
+    if (usedThisTurn(bearer, DARKLING_ELIXIR_ID)) continue;
+    const options = darklingTargets(scenario, s, bearer);
+    if (options.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: DOK_PACK_ID,
+      player,
+      key: 'darkling',
+      title: 'Darkling Elixir',
+      prompt: `${bearer.name}: pick a unit in combat to Retreat on a 3+.`,
+      options: options.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      // The NPC keeps its units in combat.
+      defaults: [],
+    });
+    return;
+  }
+}
+
+function applyDarklingElixir(ctx: Ctx, player: PlayerId, targetId: string): void {
+  const { s, scenario } = ctx;
+  const bearer = carriersOf(scenario, s, player, DARKLING_ELIXIR_ID).find(
+    (b) =>
+      !usedThisTurn(b, DARKLING_ELIXIR_ID) &&
+      darklingTargets(scenario, s, b).some((t) => t.id === targetId),
+  );
+  if (!bearer) return;
+  markUsed(ctx, bearer, DARKLING_ELIXIR_ID, false);
+  const target = s.units[targetId]!;
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player, label: `Darkling Elixir on ${target.name}`, dice: [roll] });
+  if (roll < 3) return;
+  ctx.events.push({ t: 'note', text: `Darkling Elixir: ${target.name} can Retreat.` });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'retreat',
+    allowance: moveOf(scenario, s, target),
+    dice: [],
+  });
 }
