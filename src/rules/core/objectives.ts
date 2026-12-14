@@ -68,7 +68,7 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const contestingObjectives = new Set<string>();
     const contributed = new Map<string, number>();
     // Agonising Spasms: what the unit adds to each objective, capped once it is all counted.
-    const cap = controlScoreCap(state, unit);
+    const cap = controlScoreCap(state, unit, scenario);
     const before = cap < Infinity ? active.map((o) => scores.get(o.id)![unit.owner]) : [];
     unit.models.forEach((m, i) => {
       if (!m.alive) return;

@@ -254,7 +254,7 @@ export function controlsTerrain(
           own += control;
         }
       }
-      total += Math.min(own, controlScoreCap(state, u));
+      total += Math.min(own, controlScoreCap(state, u, scenario));
     }
     return total;
   };

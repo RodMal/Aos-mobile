@@ -199,11 +199,17 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
 }
 
 /** The most `unit`'s control score can be now (Agonising Spasms), or Infinity. */
-export function controlScoreCap(state: GameState, unit: UnitState): number {
+export function controlScoreCap(state: GameState, unit: UnitState, scenario?: Scenario): number {
   let cap = Infinity;
   for (const eff of effectsOnUnit(state, unit.id)) {
     const v = REGISTRY.get(eff.id)?.effectMaxControlScore?.(eff, unit);
     if (v !== undefined) cap = Math.min(cap, v);
+  }
+  if (scenario) {
+    for (const eff of state.effects ?? []) {
+      const v = REGISTRY.get(eff.id)?.effectAuraMaxControlScore?.(eff, unit, scenario, state);
+      if (v !== undefined) cap = Math.min(cap, v);
+    }
   }
   return cap;
 }
