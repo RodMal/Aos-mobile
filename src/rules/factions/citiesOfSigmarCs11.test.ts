@@ -414,8 +414,8 @@ describe('Cities of Sigmar named heroes (CS11a)', () => {
     expect(optionIds(s, dc)).toContain(SCYTHED_RUNNERS_ID);
   });
 
-  it('Run Down the Foe: offered only once the Cavalier-Marshal has charged', () => {
-    const { fresh, named, foes, fight, optionIds, use } = setup();
+  it('Run Down the Foe: offered only once the Cavalier-Marshal has charged; piles in, then D3', () => {
+    const { fresh, named, foes, fight, optionIds, use, ctxOf } = setup();
     const s = fresh();
     const cm = named(s, 'Freeguild Cavalier-Marshal');
     const enemy = foes(s)[0]!;
@@ -425,7 +425,14 @@ describe('Cities of Sigmar named heroes (CS11a)', () => {
     cm.charged = true;
     expect(optionIds(s, cm)).toContain(RUN_DOWN_THE_FOE_ID);
     const ctx = use(s, cm, RUN_DOWN_THE_FOE_ID);
-    expect(ctx.events.length).toBeGreaterThan(0);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'place' && top.reason === 'pileIn' && top.unit === cm.id).toBe(true);
+    EXT.afterAction!(ctx, 0);
+    expect(ctx.events.some((e) => e.t === 'roll' && /Run Down the Foe/.test(e.label))).toBe(false);
+    s.stack.pop();
+    const after = ctxOf(s);
+    EXT.afterAction!(after, 0);
+    expect(after.events.some((e) => e.t === 'roll' && /Run Down the Foe/.test(e.label))).toBe(true);
   });
 });
 

@@ -56,7 +56,7 @@ import {
   footprintInsidePolygon,
   footprintOuterRadius,
 } from '../../geom/index.js';
-import { cornerRegions } from '../../engine/movement.js';
+import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
 import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
@@ -594,6 +594,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     unquenchableFaith(ctx, player);
     followOnFights(ctx, player);
     intoThemFights(ctx, player);
+    runDownDamage(ctx, player);
     sanctifiedGround(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -4965,13 +4966,16 @@ CS8_ACTIVATED.push(
             within(ctx.scenario, unit, t),
         )
         .slice(0, 2);
+      // Each target piles in first; its D3 comes once its pile-in is done (I257).
       for (const t of [unit, ...others]) {
-        const foe = enemiesInCombat(ctx.scenario, ctx.s, t).sort((a, b) =>
-          a.id < b.id ? -1 : 1,
-        )[0];
-        if (!foe) continue;
-        const roll = rollD3(ctx, unit.owner, `Run Down the Foe (${foe.name}, 2+)`);
-        if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
+        lay(ctx, RUN_DOWN_PENDING_ID, 'Run Down the Foe', unit, t, 'turn');
+        ctx.s.stack.push({
+          t: 'place',
+          unit: t.id,
+          reason: 'pileIn',
+          allowance: PILE_IN_DISTANCE,
+          dice: [],
+        });
       }
     },
   },
@@ -6258,4 +6262,24 @@ function answerFluidCombat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): voi
     minEnemyGap: COMBAT_RANGE,
     relocate: { kind: 'emerge', target: kreel.id, reach: FLUID_REACH },
   });
+}
+
+// ─── CS11o: Run Down the Foe's pile-in ────────────────────────────────────────────────
+
+const RUN_DOWN_PENDING_ID = `${RUN_DOWN_THE_FOE_ID}:pending`;
+registerAbility({ id: RUN_DOWN_PENDING_ID, name: 'Run Down the Foe', kind: 'passive' });
+
+/** Run Down the Foe: once a target's pile-in is done, a D3 on an enemy unit in combat (I257). */
+function runDownDamage(ctx: Ctx, player: PlayerId): void {
+  for (const eff of [...(ctx.s.effects ?? [])]) {
+    if (eff.id !== RUN_DOWN_PENDING_ID || eff.owner !== player) continue;
+    const t = eff.targetUnit ? ctx.s.units[eff.targetUnit] : undefined;
+    if (t && ctx.s.stack.some((f) => f.t === 'place' && f.unit === t.id)) continue;
+    ctx.s.effects = (ctx.s.effects ?? []).filter((e) => e !== eff);
+    if (!t || t.status !== 'battlefield') continue;
+    const foe = enemiesInCombat(ctx.scenario, ctx.s, t).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    if (!foe) continue;
+    const roll = rollD3(ctx, player, `Run Down the Foe (${foe.name}, 2+)`);
+    if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
+  }
 }
