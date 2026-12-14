@@ -165,6 +165,15 @@ const CAV_LIST: ArmyList = {
   ],
 };
 
+const KREEL_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11n-test',
+  units: [
+    { name: 'Jorvan Kreel, Heir of the Kraken', regiment: 0, general: true },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
 const armyUsedIds = (s: GameState) => s.players[0].usedOncePerTurn ?? [];
 
 function setup(list: ArmyList = LIST) {
@@ -897,6 +906,38 @@ describe('Cities of Sigmar Swift Shots (CS11l)', () => {
       s.stack.some((f) => f.t === 'resolve' && f.unit === cors.id && f.mode === 'shoot');
     expect(shot).toBe(true);
     expect(armyUsedIds(s)).toContain(SWIFT_SHOTS_ID);
+    s.stack = [];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+  });
+});
+
+describe('Cities of Sigmar Fluid Combat Style (CS11n)', () => {
+  it('a unit near Jorvan Kreel that has fought can be set up again out of combat', () => {
+    const { scenario, fresh, named, foes, ctxOf, gapFor } = setup(KREEL_LIST);
+    const s = fresh();
+    const kreel = named(s, 'Jorvan Kreel, Heir of the Kraken');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [kreel.id, helms.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, helms.id, 20 + gapFor(helms, enemy), 20);
+    placeUnit(scenario, s, kreel.id, 26, 26);
+    s.phase = 'combat';
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+    s.units[helms.id]!.fought = true;
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosFluidCombat');
+    EXT.onChoice!(ctxOf(s), frame as Extract<typeof frame, { t: 'packChoice' }>, ['move']);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'place' && top.reason === 'relocate' && top.unit === helms.id).toBe(true);
+    expect(top?.t === 'place' && top.relocate).toEqual({
+      kind: 'emerge',
+      target: kreel.id,
+      reach: 12,
+    });
     s.stack = [];
     EXT.afterActionChoices!(ctxOf(s), 0);
     expect(s.stack).toEqual([]);

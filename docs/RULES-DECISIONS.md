@@ -270,6 +270,7 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 | I253 | Storm of Steel (CS11k) | Offered in your charge phase for Freeguild Cavaliers in combat that have not charged; you pick an enemy unit they are in combat with. If they are not under orders, a 3+ is needed. The Cavaliers and the first Freeguild Cavalier-Marshal within their combat range that has not charged each roll a charge although in combat, and each charge must end within ½" of the enemy target. It is not offered in the enemy's charge phase yet. |
 | I254 | Swift Shots (CS11l) | In any charge phase, once an enemy unit has charged and is in combat with the Black Ark Corsairs, you are asked whether they shoot it (asked once for each such unit). If yes, every ranged weapon that may shoot it now attacks it (only Shoot in Combat weapons while in combat), as in the shooting phase. Once Per Turn (Army). |
 | I255 | Sow Havoc's Retreat (CS11m) | When Sow Havoc's 3+ succeeds and the Dark Riders are still in combat, you are asked whether they Retreat; if yes they make a Retreat move at once, at the end of the turn, with no mortal damage. The computer opponent says yes. |
+| I256 | Fluid Combat Style (CS11n) | Once Jorvan Kreel, or a non-Hero Sigmarite Infantry unit wholly within 12" of him, has fought, you are asked whether it is set up again (once each time it fights, by default no). The point within 6" of Kreel is not picked: the unit is set up wholly within 12" of Kreel and more than 3" from enemy units (not in combat). |
 
 ## Awaiting the owner's ruling
 

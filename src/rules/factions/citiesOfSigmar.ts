@@ -598,6 +598,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   },
   afterActionChoices(ctx, player) {
     askSwiftShots(ctx, player);
+    askFluidCombat(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -670,6 +671,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === FLUID_KEY) {
+      answerFluidCombat(ctx, frame, ids);
+      return;
+    }
     if (frame.key === SOW_KEY) {
       answerSowRetreat(ctx, frame, ids);
       return;
@@ -6171,5 +6176,86 @@ function answerSowRetreat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void
     reason: 'retreat',
     allowance: moveOf(ctx.scenario, ctx.s, unit),
     dice: [],
+  });
+}
+
+// ─── CS11n: Fluid Combat Style ────────────────────────────────────────────────────────
+
+export const FLUID_COMBAT_STYLE_ID = '109d-d64b-fe8b-49e0';
+const FLUID_KEY = 'cosFluidCombat';
+const FLUID_REACH = 12;
+registerAbility({
+  id: FLUID_COMBAT_STYLE_ID,
+  name: 'Fluid Combat Style',
+  kind: 'activated',
+  bsdata: true,
+});
+
+const FLUID_RESOLVING: ReadonlySet<string> = new Set([
+  'resolve',
+  'allocate',
+  'targets',
+  'place',
+  'ability',
+]);
+
+/** The Jorvan Kreel whose Fluid Combat Style can move `unit` after it has fought. */
+function fluidKreel(scenario: Scenario, state: GameState, unit: UnitState): UnitState | undefined {
+  return unitsOf(state, unit.owner).find(
+    (k) =>
+      k.status === 'battlefield' &&
+      carries(scenario, k, FLUID_COMBAT_STYLE_ID) &&
+      (k.id === unit.id ||
+        (hasKeyword(scenario, unit, 'SIGMARITE') &&
+          hasKeyword(scenario, unit, 'INFANTRY') &&
+          !hasKeyword(scenario, unit, 'HERO') &&
+          unitWhollyWithin(scenario, k, unit, RANGE))),
+  );
+}
+
+/**
+ * Fluid Combat Style: once Jorvan Kreel, or a non-Hero Sigmarite Infantry unit wholly within 12"
+ * of him, has fought, you are asked whether it is set up again wholly within 12" of Kreel and not
+ * in combat (I256).
+ */
+function askFluidCombat(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.phase !== 'combat' || s.stack.some((f) => FLUID_RESOLVING.has(f.t))) return;
+  for (const unit of unitsOf(s, player)) {
+    if (unit.status !== 'battlefield' || !unit.fought) continue;
+    const key = `${FLUID_COMBAT_STYLE_ID}:${unit.id}`;
+    if (armyUsed(s, player, key)) continue;
+    const kreel = fluidKreel(scenario, s, unit);
+    if (!kreel) continue;
+    markArmyUsed(s, player, key);
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: FLUID_KEY,
+      title: 'Fluid Combat Style',
+      prompt: `${unit.name} has fought: set it up again wholly within 12" of ${kreel.name}, out of combat?`,
+      options: [{ id: 'move', label: 'Set it up again' }],
+      min: 0,
+      max: 1,
+      defaults: [],
+      data: { unit: unit.id, kreel: kreel.id },
+    });
+    return;
+  }
+}
+
+function answerFluidCombat(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const kreel = ctx.s.units[String(frame.data?.kreel ?? '')];
+  if (!unit || !kreel || !ids.includes('move') || unit.status !== 'battlefield') return;
+  ctx.events.push({ t: 'note', text: `Fluid Combat Style: ${unit.name} is set up again.` });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: COMBAT_RANGE,
+    relocate: { kind: 'emerge', target: kreel.id, reach: FLUID_REACH },
   });
 }
