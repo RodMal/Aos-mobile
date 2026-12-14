@@ -14,15 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK16 The rest of the Daughters of Khaine range
-
-- **Before CS3**, in order, one PR each, merged on green (the owner asked for the full range on 2026-12-14). Rows and ids in `docs/ABILITIES.md`, section "Daughters of Khaine: the rest of the range".
-- DK16: the shared manifestation lores the faction may take (Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy), shared with CS7 and CS7b.
-- **Tier**: sonnet+review
-- **Touches**: rules, engine
-- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/rules/factions/daughtersOfKhaineDk15b.test.ts`, `data/factions/daughters-of-khaine.json`
-- **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
-
 ### CS3 A Cities of Sigmar list to play
 
 - **Blocked until the owner approves the proposed list (asked 2026-12-13) or sends a GW app export**
@@ -31,16 +22,16 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `src/rules/army/legality.ts`, `src/ui/drawers/NewGameForm.tsx`, `tests/sim/daughters-of-khaine.test.ts`
 - **Done when**: the list is in `src/data/lists.ts`, passes `checkList`, and its points and model count are tested; the picker offers it for either side; a sim plays it against each of the other three lists to the end of round 5 with the baseline on both sides with no invariant failure; an e2e on a phone project and on `desktop` starts a game with it. Abilities may still be Missing.
 
-### CS4 to CS7b Cities of Sigmar abilities
+### CS4 to CS6 Cities of Sigmar abilities
 
-- **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers; CS7 Forbidden Power summons; CS7b the two-part manifestations (new engine hook). Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
+- **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
 
 ### CS8 The NPC plays Cities of Sigmar
 
-- **After CS7**
+- **After CS6**
 - **Tier**: sonnet+review
 - **Touches**: ai
 - **Read**: the Daughters of Khaine pack hook (`DAUGHTERS_OF_KHAINE_NPC`), `src/ai/baseline.ts`, HANDOVER "DK8 result"

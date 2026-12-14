@@ -33,7 +33,7 @@ import {
   vengeanceCandidates,
 } from '../rules/factions/kroak.js';
 import { healUnit, destroyUnit } from './damage.js';
-import { morbidDetonations } from './manifestations.js';
+import { morbidDetonations, primalEndOfTurn } from './manifestations.js';
 import { AMBUSH_DESTROYED_ROUND, destroyAmbushUnits } from './reserve.js';
 import { PHASES, type Action, type PlayerId, type ReactionOption } from './types.js';
 
@@ -312,6 +312,7 @@ export function endTurn(ctx: Ctx): void {
   runPackHooks(ctx, 'endOfTurn');
   deadForInnumerableAges(ctx);
   morbidDetonations(ctx);
+  primalEndOfTurn(ctx);
   // "For the rest of the turn" lasts through objective control (Celestial Conduit), which is
   // why the turn's effects are cleared after it.
   for (const change of resolveControl(scenario, s)) {

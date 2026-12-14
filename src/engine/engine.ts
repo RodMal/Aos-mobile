@@ -50,11 +50,20 @@ import {
   rerollCharge,
   TIME_FLOW_REROLL_ID,
   useMechanisms,
+  usePassage,
+  useForbidden,
+  usePrimalAbility,
   useOubliette,
 } from './manifestations.js';
 import {
+  ARCANE_PASSAGE_ID,
+  DEATHLY_PASSAGE_ID,
+  TRANSLOCATION_ID,
+  TRAVERSE_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+  BOUNTEOUS_HEALING_ID,
   MECHANISMS_OF_TIME_ID,
+  RAVENING_HUNGER_ID,
 } from './abilities/manifestations.js';
 import { choosePrayer } from './abilities/magic.js';
 import { chooseVengeance } from './vengeance.js';
@@ -216,6 +225,20 @@ export function createEngine(scenario: Scenario): Engine {
           useSylvanethAbility(ctx, action);
         } else if (action.t === 'ability' && action.abilityId === MECHANISMS_OF_TIME_ID) {
           useMechanisms(ctx, action);
+        } else if (
+          action.t === 'ability' &&
+          (action.abilityId === BOUNTEOUS_HEALING_ID || action.abilityId === RAVENING_HUNGER_ID)
+        ) {
+          usePrimalAbility(ctx, action);
+        } else if (action.t === 'ability' && action.abilityId === ARCANE_PASSAGE_ID) {
+          usePassage(ctx, action);
+        } else if (
+          action.t === 'ability' &&
+          (action.abilityId === TRAVERSE_ID ||
+            action.abilityId === TRANSLOCATION_ID ||
+            action.abilityId === DEATHLY_PASSAGE_ID)
+        ) {
+          useForbidden(ctx, action);
         } else if (
           action.t === 'ability' &&
           action.abilityId === BOUND_FOR_THE_GREAT_OUBLIETTE_ID

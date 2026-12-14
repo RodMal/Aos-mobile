@@ -574,7 +574,13 @@ export interface Relocation {
     /** Shadow Lariat: the enemy target set up again in combat with `target` (the Shadowstalkers). */
     | 'lariat'
     /** Strike from the Shadows: wholly within 6" of `target` (a friendly unit) and in combat. */
-    | 'shadows';
+    | 'shadows'
+    /** Traverse the Tides of Death: within 3" of `target` (Lauchon) and not in combat. */
+    | 'traverse'
+    /** Phantasmal Translocation: one part of the Shards wholly within 9" of the other. */
+    | 'translocation'
+    /** Deathly Passage: wholly within 6" of part `part` of `target` (the Soulscream Bridge). */
+    | 'deathlyPassage';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -582,6 +588,8 @@ export interface Relocation {
   target?: UnitId;
   /** Caverns of Slaughter (Navigate the Tunnels): token terrain feature IDs legal as destinations. */
   allowedTerrains?: string[];
+  /** Deathly Passage: the model index of the Bridge part to set up near. */
+  part?: number;
 }
 
 export type PlaceReason =

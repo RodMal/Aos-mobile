@@ -9,7 +9,18 @@ import type { Modifier } from '../../rules/core/modifiers.js';
 import { hasKeyword, profileOf, unitWhollyWithin, unitsWithin } from '../query.js';
 import { registerAbility } from './effects.js';
 import {
+  ARCANE_PASSAGE_ID,
+  DEATHLY_PASSAGE_ID,
+  HARBINGER_ID,
+  SOUL_DRAIN_ID,
+  TRANSLOCATION_ID,
+  TRAVERSE_ID,
+  ARCANE_PREDATOR_ID,
+  BLINDING_LIGHT_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+  BOUNTEOUS_HEALING_ID,
+  BURNING_UP_ID,
+  DEVOURER_OF_MAGICS_ID,
   DANCING_BLADES_ID,
   MECHANISMS_AREA,
   MECHANISMS_OF_TIME_ID,
@@ -18,6 +29,10 @@ import {
   NADIR_RANGE,
   NECROTIC_VORTEX_ID,
   PULL_OF_THE_NADIR_ID,
+  RAVENING_HUNGER_ID,
+  RESTORED_VIGOUR_ID,
+  TENDRILS_ID,
+  WILD_FORM_ID,
 } from './manifestations.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -66,6 +81,35 @@ export const MANIFESTATION_ABILITIES: AbilityDefinition[] = [
     effectGrants: (effect) => ({ moveBonus: -Number(effect.data?.amount ?? 0) }),
   },
   { id: MULTIPLE_PARTS_ID, name: 'Multiple Parts', kind: 'passive', bsdata: true },
+  // Primal Energy and Krondspine Incarnate (DK16): the behaviour is in the engine.
+  { id: BURNING_UP_ID, name: 'Burning Up', kind: 'passive', bsdata: true },
+  { id: RESTORED_VIGOUR_ID, name: 'Restored Vigour', kind: 'activated', bsdata: true },
+  { id: BOUNTEOUS_HEALING_ID, name: 'Bounteous Healing', kind: 'activated', bsdata: true },
+  { id: RAVENING_HUNGER_ID, name: 'Ravening Hunger', kind: 'activated', bsdata: true },
+  { id: DEVOURER_OF_MAGICS_ID, name: 'Devourer of Magics', kind: 'activated', bsdata: true },
+  { id: WILD_FORM_ID, name: 'Wild Form', kind: 'passive', bsdata: true },
+  // Twilit Sorceries (DK16b): the behaviour is in the engine.
+  { id: TENDRILS_ID, name: 'Tendrils of Light and Shadow', kind: 'passive', bsdata: true },
+  { id: BLINDING_LIGHT_ID, name: 'Blinding Light', kind: 'passive', bsdata: true },
+  { id: ARCANE_PASSAGE_ID, name: 'Arcane Passage', kind: 'activated', bsdata: true },
+  { id: ARCANE_PREDATOR_ID, name: 'Arcane Predator', kind: 'passive', bsdata: true },
+  // Forbidden Power (DK16c): the behaviour is in the engine.
+  { id: HARBINGER_ID, name: 'Harbinger of Horror', kind: 'activated', bsdata: true },
+  { id: TRAVERSE_ID, name: 'Traverse the Tides of Death', kind: 'activated', bsdata: true },
+  { id: TRANSLOCATION_ID, name: 'Phantasmal Translocation', kind: 'activated', bsdata: true },
+  { id: SOUL_DRAIN_ID, name: 'Ensnaring Soul-drain', kind: 'passive', bsdata: true },
+  { id: DEATHLY_PASSAGE_ID, name: 'Deathly Passage', kind: 'activated', bsdata: true },
+  ...[
+    'ba4a-41ff-85b6-17e7',
+    '7f8e-f2c5-2638-f35d',
+    '676c-91fa-8432-ee8d',
+    '86da-767f-a1d7-9b8a',
+  ].map((id): AbilityDefinition => ({
+    id,
+    name: 'Multiple Parts',
+    kind: 'passive',
+    bsdata: true,
+  })),
 ];
 
 for (const def of MANIFESTATION_ABILITIES) registerAbility(def);

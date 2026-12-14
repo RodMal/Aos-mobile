@@ -21,7 +21,13 @@ import {
   vassalOf,
 } from '../../rules/factions/kroak.js';
 import { tepokBonus } from '../../rules/factions/seraphon.js';
-import { applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
+import { allocateDamage, applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
+import {
+  hasManifestationAbility,
+  passagePortal,
+  spendPassage,
+  WILD_FORM_ID,
+} from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
 import {
@@ -412,9 +418,20 @@ export function magicOptionsForUnit(
           targets: [],
         });
       } else if (def.kind === 'spell') {
+        // Arcane Passage: range and visibility from either part of the Spellportal too, and +1
+        // to the casting value (I213).
+        const portal = passagePortal(state, unit);
+        const fromPortal =
+          portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
         // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
         const targets = def.target
-          ? legalTargetsForSpec(scenario, state, origin, def.target)
+          ? [
+              ...new Map(
+                [...legalTargetsForSpec(scenario, state, origin, def.target), ...fromPortal].map(
+                  (u) => [u.id, u],
+                ),
+              ).values(),
+            ]
               .filter(
                 (u) =>
                   u.owner === unit.owner ||
@@ -428,7 +445,7 @@ export function magicOptionsForUnit(
           abilityId: def.id,
           name: def.name,
           kind: 'spell',
-          targetValue: def.castingValue,
+          targetValue: (def.castingValue ?? 6) + (portal ? 1 : 0),
           targets,
           ...(def.maxTargets && def.maxTargets > 1 ? { maxTargets: def.maxTargets } : {}),
         });
@@ -767,7 +784,11 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished) {
+    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+      // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
+      ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
+      allocateDamage(ctx, target, 6, 'Wild Form');
+    } else if (banished) {
       destroyUnit(ctx, target, 'Banish Manifestation');
     }
     return;
@@ -779,7 +800,10 @@ export function declareAbility(
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
 
   if (def.kind === 'spell' || def.kind === 'summon') {
-    const cv = def.castingValue ?? 6;
+    // Arcane Passage (I213): the next non-Summon spell this phase, +1 to its casting value.
+    const portal = def.kind === 'spell' ? passagePortal(ctx.s, unit) : null;
+    if (portal) spendPassage(ctx.s, unit);
+    const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Arcane Vassal: the picked Skink Wizard counts as the caster (spell or summon) for range,
     // visibility, set-up, Unbind and the effects; the casting roll and a miscast stay with `unit` (I83).
     const vassal = vassalOf(ctx.s, unit);
@@ -850,7 +874,15 @@ export function declareAbility(
     }
     if (!success) return;
 
-    const unbinders = eligibleUnbinders(ctx.scenario, ctx.s, origin);
+    // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
+    const unbinders = [
+      ...new Map(
+        [
+          ...eligibleUnbinders(ctx.scenario, ctx.s, origin),
+          ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
+        ].map((u) => [u.id, u]),
+      ).values(),
+    ];
     if (unbinders.length > 0) {
       ctx.s.stack.push({
         t: 'spell',

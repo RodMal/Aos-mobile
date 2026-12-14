@@ -16,7 +16,15 @@ import { VENGEANCE_MAX, vengeanceCandidates, vengeanceFoes } from '../rules/fact
 import { asterismOptions } from '../rules/factions/seraphon.js';
 import { scryOptions, starVenomOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
-import { mechanismsOptions, oublietteOptions, timeFlowRerollOptions } from './manifestations.js';
+import {
+  bounteousOptions,
+  forbiddenOptions,
+  mechanismsOptions,
+  oublietteOptions,
+  passageOptions,
+  raveningOptions,
+  timeFlowRerollOptions,
+} from './manifestations.js';
 import { powerUnleashedOptions } from './factionTerrainActive.js';
 import { refreshOption, startOfCombatAbilities } from './anyPhase.js';
 import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js';
@@ -385,6 +393,7 @@ export function unitOptionsInner(
         ...lifebloomOptions(scenario, state, unit),
         ...mechanismsOptions(scenario, state, unit),
         ...oublietteOptions(scenario, state, unit),
+        ...passageOptions(scenario, state, unit),
       );
       return opts;
     }
@@ -402,7 +411,11 @@ export function unitOptionsInner(
       if (goddess.length > 0) {
         opts.push({ t: 'command', command: 'goddessOfLife', cost: 2, targets: goddess });
       }
-      opts.push(...movementSetUpOptions(scenario, state, unit));
+      opts.push(
+        ...movementSetUpOptions(scenario, state, unit),
+        ...bounteousOptions(scenario, state, unit),
+        ...forbiddenOptions(scenario, state, unit),
+      );
       return opts;
     }
     case 'shooting': {
@@ -429,6 +442,7 @@ export function unitOptionsInner(
         ...chargeSetUpOptions(scenario, state, unit),
         ...batteringRamOptions(scenario, state, unit),
         ...timeFlowRerollOptions(scenario, state, unit),
+        ...raveningOptions(scenario, state, unit),
       );
       return opts;
     }

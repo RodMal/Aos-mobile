@@ -96,6 +96,7 @@ import { findSummonPlacement, fitTargets } from '../engine/abilities/magic.js';
 import { unitBounds } from '../engine/query.js';
 import { commandBlocker } from '../engine/eligibility.js';
 import { npcOubliettePicks, npcTimeFlow, TIME_FLOW_REROLL_ID } from '../engine/manifestations.js';
+import { BOUNTEOUS_HEALING_ID, RAVENING_HUNGER_ID } from '../engine/abilities/manifestations.js';
 import {
   GROUNDSHAKER_ID,
   LIFEBLOOM_ID,
@@ -1099,6 +1100,20 @@ function mainAction(
       if (goddess) return goddess;
       const setUp = sylvanethMovementAction(engine, state, player, planHelpers(engine));
       if (setUp) return setUp;
+      // Bounteous Healing: on the most damaged friendly unit in reach (DK16).
+      for (const unit of units) {
+        const heal = engine
+          .unitOptions(state, unit.id)
+          .find((o) => o.t === 'ability' && o.abilityId === BOUNTEOUS_HEALING_ID);
+        if (!heal || heal.t !== 'ability') continue;
+        const hurt = maxBy(
+          heal.targets.map((id) => state.units[id]!).filter((u) => u.damage > 0),
+          (u) => u.damage,
+        );
+        if (hurt) {
+          return { t: 'ability', unit: unit.id, abilityId: BOUNTEOUS_HEALING_ID, target: hurt.id };
+        }
+      }
       for (const unit of units) {
         const action = movementAction(engine, state, unit, opts);
         if (action) return action;
@@ -1144,6 +1159,20 @@ function mainAction(
             .some((o) => o.t === 'ability' && o.abilityId === TIME_FLOW_REROLL_ID)
         ) {
           return { t: 'ability', unit: unit.id, abilityId: TIME_FLOW_REROLL_ID };
+        }
+      }
+      // Ravening Hunger: once the Jaws have charged (DK16).
+      for (const unit of units) {
+        const bite = engine
+          .unitOptions(state, unit.id)
+          .find((o) => o.t === 'ability' && o.abilityId === RAVENING_HUNGER_ID);
+        if (bite && bite.t === 'ability') {
+          return {
+            t: 'ability',
+            unit: unit.id,
+            abilityId: RAVENING_HUNGER_ID,
+            target: bite.targets[0]!,
+          };
         }
       }
       const helpers = planHelpers(engine);

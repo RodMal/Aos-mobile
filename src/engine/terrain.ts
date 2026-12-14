@@ -27,6 +27,7 @@ import {
   getAbility,
   hasEffectiveKeyword,
 } from './abilities/effects.js';
+import { ensnared } from './abilities/manifestations.js';
 import { illegal, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
 import {
@@ -161,7 +162,11 @@ export function climbCost(
     }
   }
   // FLY is the costlier lookup, so it is asked only once a climb is on the path.
-  return cost > 0 && hasEffectiveKeyword(scenario, state, unit, 'FLY') ? 0 : cost;
+  return cost > 0 &&
+    hasEffectiveKeyword(scenario, state, unit, 'FLY') &&
+    !ensnared(scenario, state, unit)
+    ? 0
+    : cost;
 }
 
 /** What a model's straight move counts toward its allowance: flat distance plus climb. */
@@ -210,7 +215,9 @@ export function pathBlockedModels(
   unit: UnitState,
   placement: Placement,
 ): number[] {
-  if (hasEffectiveKeyword(scenario, state, unit, 'FLY')) return [];
+  if (hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit)) {
+    return [];
+  }
 
   const otherFootprints: Footprint[] = [];
   const own = unitBounds(scenario, unit);

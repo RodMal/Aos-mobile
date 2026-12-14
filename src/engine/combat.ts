@@ -3,6 +3,7 @@
  * of one unit. Range is measured base edge to base edge from each model, and only models in
  * range of the chosen target attack. Line of sight comes in M3.
  */
+import { blindingLightBlocks } from './abilities/manifestations.js';
 import { attackModifiers, sumModifiers } from '../rules/core/modifiers.js';
 import {
   abilityWeapon,
@@ -25,6 +26,7 @@ import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
 import { d6s, illegal, type Ctx } from './ctx.js';
 import { allocateDamage, inflictMortalDamage, runMortalFollowUp } from './damage.js';
+import { burningUp, devourerFed, harbingerOfHorror } from './manifestations.js';
 import { expectedAttacks, expectedDamage, type AttackMods } from './expected.js';
 import {
   COMBAT_RANGE,
@@ -207,6 +209,7 @@ export function weaponTargets(
       if (profileOf(scenario, e).isFactionTerrain) return false;
       if (!isUnitVisible(scenario, state, unit, e)) return false;
       if (unitGrants(scenario, state, e).notTargetableByEnemyShootingOrSpells) return false;
+      if (blindingLightBlocks(scenario, state, unit, e)) return false;
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
     });
@@ -474,6 +477,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     });
     inflictMortalDamage(ctx, attacker, r.amount, r.source);
   }
+  // Burning Up: after the Burning Head's Shoot ability (I207).
+  if (frame.mode === 'shoot') burningUp(ctx, attacker);
 }
 
 /** Fight Through the Pain's ability ID in `ability` actions. */
@@ -540,6 +545,8 @@ export function allocateOne(
     amount,
     named ?? `${attacker.name} (${frame.mode})`,
   );
+  if (!named && res.destroyed) devourerFed(ctx.scenario, attacker, s.units[id]!);
+  if (!named && frame.mode === 'shoot') harbingerOfHorror(ctx, attacker, s.units[id]!, res.slain);
   if (!named && res.destroyed && frame.mode === 'fight' && attacker.charged) {
     s.destroyedByChargeCombat = [...(s.destroyedByChargeCombat ?? []), id];
   }

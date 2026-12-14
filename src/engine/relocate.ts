@@ -7,6 +7,14 @@
 import { footprintGapAtLeast } from '../geom/index.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
 import {
+  arcanePredatorPrey,
+  DEATHLY_PASSAGE_GAP,
+  DEATHLY_PASSAGE_RANGE,
+  TRANSLOCATION_GAP,
+  TRANSLOCATION_RANGE,
+  TRAVERSE_RANGE,
+} from './abilities/manifestations.js';
+import {
   GUARDIAN_OF_THE_GLADES_ID,
   HUNTMASTERS_STRIKE_ID,
   MERCILESS_AMBUSH_ID,
@@ -194,6 +202,9 @@ export function chargeRestriction(
   state: GameState,
   unit: UnitState,
 ): UnitId[] | null {
+  // Arcane Predator: the Krondspine's charge with a third die must reach an enemy manifestation.
+  const prey = arcanePredatorPrey(scenario, state, unit);
+  if (prey) return prey;
   if (!effectsOnUnit(state, unit.id).some((e) => e.id === GUARDIAN_OF_THE_GLADES_ID)) return null;
   return guardianTargets(scenario, state, unit);
 }
@@ -392,6 +403,81 @@ export function relocateViolations(
       }
       break;
     }
+    case 'traverse': {
+      // Traverse the Tides of Death: within 3" of Lauchon and not in combat (I216).
+      const lauchon = relocate.target ? state.units[relocate.target] : undefined;
+      const lauchonFps =
+        lauchon && lauchon.status === 'battlefield' ? unitFootprints(scenario, lauchon) : [];
+      if (!footprintsWithin(fps, lauchonFps, TRAVERSE_RANGE)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${TRAVERSE_RANGE}" of ${lauchon?.name ?? 'Lauchon'}.`,
+          models: all(),
+        });
+      }
+      const enemies = unitsOf(state, opponent(unit.owner)).flatMap((e) =>
+        unitFootprints(scenario, e),
+      );
+      if (footprintsWithin(fps, enemies, COMBAT_RANGE)) {
+        out.push({ code: 'TOO_CLOSE', message: 'Cannot be set up in combat.', models: all() });
+      }
+      break;
+    }
+    case 'translocation': {
+      // Phantasmal Translocation: one part moves, wholly within 9" of the other, more than 3"
+      // from all enemy units (I218).
+      const moved = list.filter((m) => {
+        const was = unit.models[m.i]!;
+        const now = placement.models.find((p) => p.i === m.i)!;
+        return Math.hypot(now.x - was.x, now.y - was.y) > DIST_EPS;
+      });
+      if (moved.length > 1) {
+        out.push({
+          code: 'TOO_FAR',
+          message: 'Only one part can be set up again.',
+          models: moved.map((m) => m.i),
+        });
+        break;
+      }
+      const part = moved[0];
+      if (!part) break;
+      const others = list.filter((m) => m.i !== part.i).map((m) => m.fp);
+      if (!footprintWhollyWithin(part.fp, others, TRANSLOCATION_RANGE)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${TRANSLOCATION_RANGE}" of the other part.`,
+          models: [part.i],
+        });
+      }
+      const enemies = unitsOf(state, opponent(unit.owner)).flatMap((e) =>
+        unitFootprints(scenario, e),
+      );
+      if (footprintsWithin([part.fp], enemies, TRANSLOCATION_GAP)) {
+        out.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message: `Must be set up more than ${TRANSLOCATION_GAP}" from all enemy units.`,
+          models: [part.i],
+        });
+      }
+      break;
+    }
+    case 'deathlyPassage': {
+      // Deathly Passage: wholly within 6" of the other part of the Bridge (I219).
+      const bridge = relocate.target ? state.units[relocate.target] : undefined;
+      const model = bridge?.models[relocate.part ?? 0];
+      const anchorFp =
+        bridge && bridge.status === 'battlefield' && model && model.alive
+          ? [modelFootprint(scenario, bridge, relocate.part ?? 0)]
+          : [];
+      if (!fps.every((fp) => footprintWhollyWithin(fp, anchorFp, DEATHLY_PASSAGE_RANGE))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${DEATHLY_PASSAGE_RANGE}" of the other part of the Soulscream Bridge.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'tunnel': {
       const allowed = relocate.allowedTerrains ?? [];
       const destinations = scenario.battlefield.terrain
@@ -435,6 +521,8 @@ export function relocateGap(kind: Relocation['kind']): number {
       return IRON_HEART_GAP;
     case 'shadowLeap':
       return SHADOW_LEAP_GAP;
+    case 'deathlyPassage':
+      return DEATHLY_PASSAGE_GAP;
     default:
       return 0;
   }

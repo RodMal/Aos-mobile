@@ -6,6 +6,21 @@
  * readings in docs/RULES-DECISIONS.md S13 and I116 to I118.
  */
 import {
+  ARCANE_PASSAGE_ID,
+  PASSAGE_RANGE,
+  DEATHLY_PASSAGE_ID,
+  DEATHLY_PASSAGE_RANGE,
+  HARBINGER_ID,
+  TRANSLOCATION_ID,
+  TRAVERSE_ID,
+  TRAVERSE_RANGE,
+  BOUNTEOUS_HEALING_ID,
+  BOUNTEOUS_RANGE,
+  BURNING_UP_ID,
+  DEVOURER_OF_MAGICS_ID,
+  RAVENING_HUNGER_ID,
+  RAVENING_RANGE,
+  RESTORED_VIGOUR_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
   hasManifestationAbility,
@@ -20,11 +35,13 @@ import {
 } from './abilities/manifestations.js';
 import { addEffect } from './abilities/effects.js';
 import { d6, illegal, rollD3, type Ctx } from './ctx.js';
-import { destroyUnit, inflictMortalDamage } from './damage.js';
+import { allocateDamage, destroyUnit, healUnit, inflictMortalDamage } from './damage.js';
 import {
   aliveIndices,
+  footprintWhollyWithin,
   hasKeyword,
   modelFootprint,
+  opponent,
   footprintsWithin,
   profileOf,
   unitFootprints,
@@ -33,6 +50,7 @@ import {
   unitsWithin,
 } from './query.js';
 import { rollAndPushCharge } from './commands.js';
+import { relocateGap } from './relocate.js';
 import type { Action, GameState, Scenario, UnitId, UnitOption, UnitState } from './types.js';
 
 /** The ability actions of these manifestations that are one `ability` action by the unit itself. */
@@ -413,4 +431,358 @@ export function morbidDetonations(ctx: Ctx): void {
     }
     destroyUnit(ctx, unit, 'Morbid Detonation');
   }
+}
+
+// ─── Primal Energy and Krondspine Incarnate (DK16) ──────────────────────────────
+
+/** Marks a Krondspine that destroyed an enemy manifestation this turn (Devourer of Magics). */
+export const DEVOURER_FED = 'devourer-fed';
+
+const notUsed = (unit: UnitState, id: string): boolean => !(unit.abilitiesUsed ?? []).includes(id);
+
+/** Your own `phase`, nothing else going on: when a unit's own ability can be used. */
+const inOwnPhase = (state: GameState, unit: UnitState, phase: GameState['phase']): boolean =>
+  state.phase === phase && state.active === unit.owner && state.stack.length === 0;
+
+const notTerrain = (scenario: Scenario, u: UnitState): boolean =>
+  !profileOf(scenario, u).isFactionTerrain;
+
+/** Bounteous Healing: the friendly units within 3" of the Lifeswarm, not the Lifeswarm itself. */
+export function bounteousTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+  return unitsOf(state, unit.owner)
+    .filter(
+      (u) =>
+        u.id !== unit.id &&
+        notTerrain(scenario, u) &&
+        unitsWithin(scenario, unit, u, BOUNTEOUS_RANGE),
+    )
+    .map((u) => u.id);
+}
+
+/** Bounteous Healing, once in your movement phase: Heal (3) a friendly unit within 3" (I208). */
+export function bounteousOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, BOUNTEOUS_HEALING_ID)) return [];
+  if (!inOwnPhase(state, unit, 'movement') || !notUsed(unit, BOUNTEOUS_HEALING_ID)) return [];
+  const targets = bounteousTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: BOUNTEOUS_HEALING_ID,
+          name: 'Bounteous Healing',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+/** Ravening Hunger: the enemy units within 1" of the Jaws once they have charged this turn. */
+export function raveningOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, RAVENING_HUNGER_ID)) return [];
+  if (!inOwnPhase(state, unit, 'charge') || !unit.charged) return [];
+  if (!notUsed(unit, RAVENING_HUNGER_ID)) return [];
+  const targets = unitsOf(state, opponent(unit.owner))
+    .filter((u) => notTerrain(scenario, u) && unitsWithin(scenario, unit, u, RAVENING_RANGE))
+    .map((u) => u.id);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: RAVENING_HUNGER_ID,
+          name: 'Ravening Hunger',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+/** Uses Bounteous Healing or Ravening Hunger on `action.target`. */
+export function usePrimalAbility(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = [
+    ...bounteousOptions(scenario, s, unit),
+    ...raveningOptions(scenario, s, unit),
+  ].find((o) => o.t === 'ability' && o.abilityId === action.abilityId);
+  if (!option || option.t !== 'ability') illegal('That ability cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (!target || !option.targets.includes(target.id)) illegal(`${option.name}: pick a target.`);
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), action.abilityId];
+  if (action.abilityId === BOUNTEOUS_HEALING_ID) {
+    healUnit(ctx, target, 3, 'Bounteous Healing');
+    return;
+  }
+  const dice = Array.from({ length: 10 }, () => d6(ctx));
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ravening Hunger', dice });
+  const hits = dice.filter((d) => d >= 5).length;
+  if (hits > 0) inflictMortalDamage(ctx, target, hits, 'Ravening Hunger');
+}
+
+/** Burning Up: after the Burning Head shoots, 1 damage point on itself, with no ward roll. */
+export function burningUp(ctx: Ctx, unit: UnitState): void {
+  if (!usableManifestation(ctx.scenario, unit, BURNING_UP_ID)) return;
+  allocateDamage(ctx, unit, 1, 'Burning Up');
+}
+
+/** Devourer of Magics: `attacker` destroyed `target`; a Krondspine remembers an enemy manifestation. */
+export function devourerFed(scenario: Scenario, attacker: UnitState, target: UnitState): void {
+  if (!target.isManifestation || target.owner === attacker.owner) return;
+  if (!usableManifestation(scenario, attacker, DEVOURER_OF_MAGICS_ID)) return;
+  if (notUsed(attacker, DEVOURER_FED)) {
+    attacker.abilitiesUsed = [...(attacker.abilitiesUsed ?? []), DEVOURER_FED];
+  }
+}
+
+/** End of any turn: Restored Vigour heals the Lifeswarm 3; a fed Krondspine heals 6 (I207, I209). */
+export function primalEndOfTurn(ctx: Ctx): void {
+  const { s, scenario } = ctx;
+  for (const id of [...s.unitOrder]) {
+    const unit = s.units[id]!;
+    if (usableManifestation(scenario, unit, RESTORED_VIGOUR_ID)) {
+      healUnit(ctx, unit, 3, 'Restored Vigour');
+    }
+    if (
+      usableManifestation(scenario, unit, DEVOURER_OF_MAGICS_ID) &&
+      !notUsed(unit, DEVOURER_FED)
+    ) {
+      healUnit(ctx, unit, 6, 'Devourer of Magics');
+    }
+  }
+}
+
+// ─── Umbral Spellportal: Arcane Passage (DK16b) ─────────────────────────────────
+
+/**
+ * Arcane Passage, once in your hero phase: pick a friendly Wizard within 3" of the Spellportal;
+ * its next non-Summon spell this phase is measured from either part, at +1 casting value (I213).
+ */
+export function passageOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, ARCANE_PASSAGE_ID)) return [];
+  if (!inOwnHeroPhase(state, unit) || !notUsed(unit, ARCANE_PASSAGE_ID)) return [];
+  const targets = unitsOf(state, unit.owner)
+    .filter(
+      (w) =>
+        w.id !== unit.id &&
+        hasKeyword(scenario, w, 'WIZARD') &&
+        unitsWithin(scenario, unit, w, PASSAGE_RANGE),
+    )
+    .map((w) => w.id);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: ARCANE_PASSAGE_ID,
+          name: 'Arcane Passage',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+export function usePassage(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = passageOptions(scenario, s, unit)[0];
+  if (!option || option.t !== 'ability') illegal('Arcane Passage cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Arcane Passage: pick a friendly Wizard within 3".');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), ARCANE_PASSAGE_ID];
+  addEffect(s, {
+    id: ARCANE_PASSAGE_ID,
+    name: 'Arcane Passage',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `${target.name}: its next spell this phase can be measured from either part of the Spellportal, at +1 casting value.`,
+  });
+}
+
+// ─── Forbidden Power (DK16c) ────────────────────────────────────────────────────
+
+/** Lauchon's move as part of Traverse the Tides of Death. */
+export const LAUCHON_MOVE = 12;
+
+/** Harbinger of Horror: after the Horrorghast's shooting attacks slay models of `target` (I215). */
+export function harbingerOfHorror(
+  ctx: Ctx,
+  attacker: UnitState,
+  target: UnitState,
+  slain: number,
+): void {
+  if (slain <= 0 || target.status !== 'battlefield') return;
+  if (!hasManifestationAbility(ctx.scenario, attacker, HARBINGER_ID)) return;
+  const roll = d6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: attacker.owner,
+    label: 'Harbinger of Horror',
+    dice: [roll],
+  });
+  if (roll >= slain) return;
+  addEffect(ctx.s, {
+    id: HARBINGER_ID,
+    name: 'Harbinger of Horror',
+    sourceUnit: attacker.id,
+    targetUnit: target.id,
+    owner: attacker.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Harbinger of Horror: ${target.name} cannot use commands for the rest of the turn.`,
+  });
+}
+
+/** Deathly Passage: the Bridge part the unit is wholly within 6" of, or null. */
+function passageStart(scenario: Scenario, bridge: UnitState, unit: UnitState): number | null {
+  const fps = unitFootprints(scenario, unit);
+  for (const i of aliveIndices(bridge)) {
+    const part = [modelFootprint(scenario, bridge, i)];
+    if (fps.every((fp) => footprintWhollyWithin(fp, part, DEATHLY_PASSAGE_RANGE))) return i;
+  }
+  return null;
+}
+
+/** The movement-phase abilities of the Forbidden Power manifestations (I216, I218, I219). */
+export function forbiddenOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!unit.isManifestation || !inOwnPhase(state, unit, 'movement')) return [];
+  const out: UnitOption[] = [];
+  if (usableManifestation(scenario, unit, TRAVERSE_ID) && notUsed(unit, TRAVERSE_ID)) {
+    const targets = unitsOf(state, unit.owner)
+      .filter(
+        (w) =>
+          hasKeyword(scenario, w, 'INFANTRY') &&
+          hasKeyword(scenario, w, 'WIZARD') &&
+          hasKeyword(scenario, w, 'HERO') &&
+          unitsWithin(scenario, unit, w, TRAVERSE_RANGE),
+      )
+      .map((w) => w.id);
+    if (targets.length > 0) {
+      out.push({
+        t: 'ability',
+        abilityId: TRAVERSE_ID,
+        name: 'Traverse the Tides of Death',
+        kind: 'activated',
+        targets,
+      });
+    }
+  }
+  if (usableManifestation(scenario, unit, TRANSLOCATION_ID) && notUsed(unit, TRANSLOCATION_ID)) {
+    out.push({
+      t: 'ability',
+      abilityId: TRANSLOCATION_ID,
+      name: 'Phantasmal Translocation',
+      kind: 'activated',
+      targets: [],
+    });
+  }
+  if (
+    usableManifestation(scenario, unit, DEATHLY_PASSAGE_ID) &&
+    notUsed(unit, DEATHLY_PASSAGE_ID) &&
+    aliveIndices(unit).length > 1
+  ) {
+    const targets = unitsOf(state, unit.owner)
+      .filter(
+        (u) =>
+          !u.isManifestation &&
+          !profileOf(scenario, u).isFactionTerrain &&
+          passageStart(scenario, unit, u) !== null,
+      )
+      .map((u) => u.id);
+    if (targets.length > 0) {
+      out.push({
+        t: 'ability',
+        abilityId: DEATHLY_PASSAGE_ID,
+        name: 'Deathly Passage',
+        kind: 'activated',
+        targets,
+      });
+    }
+  }
+  return out;
+}
+
+export function useForbidden(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = forbiddenOptions(scenario, s, unit).find(
+    (o) => o.t === 'ability' && o.abilityId === action.abilityId,
+  );
+  if (!option || option.t !== 'ability') illegal('That ability cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (option.targets.length > 0 && (!target || !option.targets.includes(target.id))) {
+    illegal(`${option.name}: pick one of the highlighted units.`);
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), action.abilityId];
+  if (action.abilityId === TRAVERSE_ID) {
+    // The Wizard is set up after Lauchon's move, so its frame goes under the move's (I216).
+    s.stack.push({
+      t: 'place',
+      unit: target!.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 0,
+      relocate: { kind: 'traverse', target: unit.id },
+    });
+    s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'normal',
+      allowance: LAUCHON_MOVE,
+      dice: [],
+    });
+    return;
+  }
+  if (action.abilityId === TRANSLOCATION_ID) {
+    s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 0,
+      relocate: { kind: 'translocation' },
+    });
+    return;
+  }
+  const start = passageStart(scenario, unit, target!)!;
+  const part = aliveIndices(unit).find((i) => i !== start)!;
+  s.stack.push({
+    t: 'place',
+    unit: target!.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: relocateGap('deathlyPassage'),
+    relocate: { kind: 'deathlyPassage', target: unit.id, part },
+  });
 }
