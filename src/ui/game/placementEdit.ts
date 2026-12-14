@@ -262,6 +262,15 @@ export function setUpLimits(
       limits.push(`Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`);
       gap = 0;
       break;
+    case 'sphere':
+      limits.push(
+        rel.point
+          ? 'Within 1" of the target point'
+          : `Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`,
+      );
+      limits.push('Not in combat');
+      gap = 0;
+      break;
     case 'lariat':
       limits.push(
         `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`,

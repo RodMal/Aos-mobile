@@ -39,6 +39,8 @@ import {
   UNDER_ORDERS_ID,
   INTO_THEM_ID,
   STORM_OF_STEEL_ID,
+  FOR_SIGMAR_ID,
+  SPHERE_CELESTIAL_ID,
   SWIFT_SHOTS_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
@@ -170,6 +172,20 @@ const KREEL_LIST: ArmyList = {
   id: 'cos-cs11n-test',
   units: [
     { name: 'Jorvan Kreel, Heir of the Kraken', regiment: 0, general: true },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const SPHERE_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11s-test',
+  units: [
+    {
+      name: 'Amethyst Knellmage',
+      regiment: 0,
+      general: true,
+      enhancements: ['The Sphere Celestial'],
+    },
     { name: 'Freeguild Steelhelms', regiment: 0 },
   ],
 };
@@ -948,5 +964,100 @@ describe('Cities of Sigmar Fluid Combat Style (CS11n)', () => {
     s.stack = [];
     EXT.afterActionChoices!(ctxOf(s), 0);
     expect(s.stack).toEqual([]);
+  });
+});
+
+describe("Cities of Sigmar 'For Sigmar, For Glory!' (CS11r)", () => {
+  it('after the Marshal counter-charges into combat, Cavaliers within 12" charge with re-rolls', () => {
+    const { scenario, fresh, named, foes, gapFor, ctxOf } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, marshal.id, 20 + gapFor(marshal, enemy), 20);
+    placeUnit(scenario, s, cav.id, 20 + gapFor(marshal, enemy) + 6, 26);
+    s.active = 1;
+    s.phase = 'charge';
+    const declared: GameEvent[] = [
+      { t: 'command', player: 0, command: 'counterCharge', unit: marshal.id },
+    ];
+    EXT.afterAction!(ctxOf(s, declared), 0);
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    const frame = s.stack.pop()!;
+    expect(frame.t === 'packChoice' && frame.key).toBe('cosForSigmar');
+    EXT.onChoice!(ctxOf(s), frame as Extract<typeof frame, { t: 'packChoice' }>, [cav.id]);
+    expect(s.stack.some((f) => f.t === 'place' && f.reason === 'charge' && f.unit === cav.id)).toBe(
+      true,
+    );
+    expect(unitGrants(scenario, s, s.units[cav.id]!).chargeReroll).toBeTruthy();
+    expect(getAbility(FOR_SIGMAR_ID)?.name).toBe("'For Sigmar, For Glory!'");
+  });
+
+  it('is not asked when the Marshal ends out of combat', () => {
+    const { scenario, fresh, named, foes, ctxOf } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 10, 10);
+    placeUnit(scenario, s, marshal.id, 30, 30);
+    placeUnit(scenario, s, cav.id, 36, 30);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.afterAction!(
+      ctxOf(s, [{ t: 'command', player: 0, command: 'counterCharge', unit: marshal.id }]),
+      0,
+    );
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect(s.stack).toEqual([]);
+  });
+});
+
+describe('Cities of Sigmar The Sphere Celestial (CS11s)', () => {
+  it('the bearer and a unit wholly within 18" swap places, and both can still move', () => {
+    const { scenario, engine, fresh, named, foes, optionIds } = setup(SPHERE_LIST);
+    const s = fresh();
+    const mage = named(s, 'Amethyst Knellmage');
+    const helms = named(s, 'Freeguild Steelhelms');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [mage.id, helms.id, enemy.id]);
+    s.phase = 'hero';
+    const spots: [number, number][] = [];
+    for (let x = 6; x < 54; x += 2) for (let y = 6; y < 38; y += 2) spots.push([x, y]);
+    // A spot more than 3" from all terrain, with the Steelhelms 8" away and the enemy far off.
+    const free = spots.find(([x, y]) => {
+      placeUnit(scenario, s, enemy.id, 58, 2);
+      placeUnit(scenario, s, mage.id, x, y);
+      placeUnit(scenario, s, helms.id, x + 8, y);
+      return optionIds(s, mage).includes(SPHERE_CELESTIAL_ID);
+    });
+    expect(free).toBeDefined();
+    const [mx, my] = free!;
+    let t = engine.apply(s, {
+      t: 'ability',
+      unit: mage.id,
+      abilityId: SPHERE_CELESTIAL_ID,
+      target: helms.id,
+    }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: mage.id, reason: 'relocate' });
+    const far = {
+      unit: mage.id,
+      models: t.units[mage.id]!.models.map((_, i) => ({ i, x: mx, y: my, rot: 0 })),
+    };
+    expect(engine.checkPlacement(t, far).map((v) => v.code)).toContain('TOO_FAR');
+    const h = t.units[helms.id]!.models[0]!;
+    const by = { ...far, models: far.models.map((m) => ({ ...m, x: h.x, y: h.y + 2.2 })) };
+    expect(engine.checkPlacement(t, by)).toEqual([]);
+    t = engine.apply(t, { t: 'place', placement: by }).state;
+    expect(engine.decision(t)).toMatchObject({ kind: 'place', unit: helms.id, reason: 'relocate' });
+    const top = t.stack.at(-1)!;
+    expect(top.t === 'place' && top.relocate).toMatchObject({
+      kind: 'sphere',
+      point: { x: mx, y: my },
+    });
+    expect(t.units[mage.id]!.setUpThisTurn).toBeFalsy();
   });
 });

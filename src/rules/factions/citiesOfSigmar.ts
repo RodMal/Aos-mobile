@@ -51,10 +51,13 @@ import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylva
 import { knownSpellAndSummonIds, priestLevelOf } from '../../engine/abilities/magic.js';
 import type { AttackSituation } from '../core/modifiers.js';
 import {
+  circlePolygon,
   footprintClosestPoints,
+  footprintDistanceToPolygon,
   footprintGap,
   footprintInsidePolygon,
   footprintOuterRadius,
+  polygonDistance,
 } from '../../geom/index.js';
 import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
 import { mayShoot, weaponTargets } from '../../engine/combat.js';
@@ -598,11 +601,13 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     followOnFights(ctx, player);
     intoThemFights(ctx, player);
     runDownDamage(ctx, player);
+    noteForSigmar(ctx, player);
     sanctifiedGround(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askSwiftShots(ctx, player);
     askFluidCombat(ctx, player);
+    askForSigmar(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -675,6 +680,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === FOR_SIGMAR_KEY) {
+      answerForSigmar(ctx, frame, ids);
+      return;
+    }
     if (frame.key === FLUID_KEY) {
       answerFluidCombat(ctx, frame, ids);
       return;
@@ -6309,4 +6318,171 @@ registerAbility({
     /godbreaker cannon/i.test(sit.weapon.name)
       ? (['hit', 'wound'] as const)
       : [],
+});
+
+// ─── CS11r: 'For Sigmar, For Glory!' ──────────────────────────────────────────────────
+
+export const FOR_SIGMAR_ID = '9d2f-f3d6-2668-108c';
+const FOR_SIGMAR_PENDING_ID = `${FOR_SIGMAR_ID}:pending`;
+const FOR_SIGMAR_CHARGE_ID = `${FOR_SIGMAR_ID}:charge`;
+const FOR_SIGMAR_KEY = 'cosForSigmar';
+registerAbility({
+  id: FOR_SIGMAR_ID,
+  name: "'For Sigmar, For Glory!'",
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: FOR_SIGMAR_PENDING_ID, name: "'For Sigmar, For Glory!'", kind: 'passive' });
+registerAbility({
+  id: FOR_SIGMAR_CHARGE_ID,
+  name: "'For Sigmar, For Glory!'",
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { chargeReroll: "'For Sigmar, For Glory!'" } : {},
+});
+
+/** Units the Cavalier-Marshal can send in: visible, wholly within 12", out of combat, not run. */
+function forSigmarTargets(scenario: Scenario, state: GameState, marshal: UnitState): UnitState[] {
+  return unitsOf(state, marshal.owner).filter(
+    (u) =>
+      u.id !== marshal.id &&
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SIGMARITE') &&
+      hasKeyword(scenario, u, 'CAVALRY') &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      u.moved !== 'run' &&
+      !u.chargeDeclared &&
+      enemiesInCombat(scenario, state, u).length === 0 &&
+      near(scenario, state, marshal, u),
+  );
+}
+
+/** A Counter-charge by the Cavalier-Marshal notes the units it could send in (I260). */
+function noteForSigmar(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'command' || e.command !== 'counterCharge' || e.player !== player) continue;
+    const marshal = ctx.s.units[e.unit];
+    if (!marshal || !carries(ctx.scenario, marshal, FOR_SIGMAR_ID)) continue;
+    const targets = forSigmarTargets(ctx.scenario, ctx.s, marshal);
+    if (targets.length === 0) continue;
+    lay(ctx, FOR_SIGMAR_PENDING_ID, "'For Sigmar, For Glory!'", marshal, marshal, 'turn', {
+      targets: targets.map((u) => u.id).join(','),
+    });
+  }
+}
+
+/** Once the Marshal's counter-charge is done, and it is in combat, a target may charge. */
+function askForSigmar(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.stack.some((f) => FLUID_RESOLVING.has(f.t))) return;
+  for (const eff of [...(s.effects ?? [])]) {
+    if (eff.id !== FOR_SIGMAR_PENDING_ID || eff.owner !== player) continue;
+    s.effects = (s.effects ?? []).filter((e) => e !== eff);
+    const marshal = eff.targetUnit ? s.units[eff.targetUnit] : undefined;
+    if (!marshal || marshal.status !== 'battlefield') continue;
+    if (enemiesInCombat(scenario, s, marshal).length === 0) continue;
+    const noted = String(eff.data?.targets ?? '').split(',');
+    const targets = forSigmarTargets(scenario, s, marshal).filter((u) => noted.includes(u.id));
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: FOR_SIGMAR_KEY,
+      title: "'For Sigmar, For Glory!'",
+      prompt: `${marshal.name} is in combat: pick a unit to charge now, with charge re-rolls.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      defaults: [targets[0]!.id],
+      data: { marshal: marshal.id },
+    });
+    return;
+  }
+}
+
+function answerForSigmar(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const marshal = ctx.s.units[String(frame.data?.marshal ?? '')];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!marshal || !target || target.status !== 'battlefield') return;
+  lay(ctx, FOR_SIGMAR_CHARGE_ID, "'For Sigmar, For Glory!'", marshal, target, 'turn');
+  target.chargeDeclared = true;
+  ctx.events.push({ t: 'note', text: `'For Sigmar, For Glory!': ${target.name} charges.` });
+  rollAndPushCharge(ctx, target);
+}
+
+// ─── CS11s: The Sphere Celestial ──────────────────────────────────────────────────────
+
+export const SPHERE_CELESTIAL_ID = 'd4cf-cc63-c61c-4f4d';
+const SPHERE_GAP = 3;
+const SPHERE_REACH = 18;
+
+/** The target point: the bearer's own spot, if more than 3" from other units and terrain (I261). */
+function spherePoint(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): { x: number; y: number } | null {
+  const m = unit.models.find((x) => x.alive !== false) ?? unit.models[0];
+  if (!m) return null;
+  const dot = circlePolygon(m.x, m.y, 0.01);
+  const otherUnits = Object.values(state.units).filter(
+    (u) => u.id !== unit.id && u.status === 'battlefield',
+  );
+  for (const u of otherUnits) {
+    if (unitFootprints(scenario, u).some((fp) => footprintDistanceToPolygon(fp, dot) <= SPHERE_GAP))
+      return null;
+  }
+  for (const t of scenario.battlefield.terrain ?? []) {
+    if (polygonDistance(t.polygon, dot) <= SPHERE_GAP) return null;
+  }
+  return { x: m.x, y: m.y };
+}
+
+/**
+ * The Sphere Celestial, your hero phase: the bearer and another Cities of Sigmar INFANTRY unit or
+ * CAVALRY HERO wholly within 18" swap places; both can still move this turn (I261).
+ */
+CS8_ACTIVATED.push({
+  ids: [SPHERE_CELESTIAL_ID],
+  name: 'The Sphere Celestial',
+  label: 'The Sphere Celestial',
+  phase: 'hero',
+  targets: (scenario, state, unit) => {
+    if (enemiesInCombat(scenario, state, unit).length > 0) return [];
+    if (!spherePoint(scenario, state, unit)) return [];
+    return unitsOf(state, unit.owner).filter(
+      (u) =>
+        u.id !== unit.id &&
+        u.status === 'battlefield' &&
+        hasKeyword(scenario, u, COS) &&
+        (hasKeyword(scenario, u, 'INFANTRY') ||
+          (hasKeyword(scenario, u, 'CAVALRY') && hasKeyword(scenario, u, 'HERO'))) &&
+        enemiesInCombat(scenario, state, u).length === 0 &&
+        unitWhollyWithin(scenario, unit, u, SPHERE_REACH) &&
+        isUnitVisible(scenario, state, unit, u),
+    );
+  },
+  use: (ctx, unit, [target]) => {
+    const point = target && spherePoint(ctx.scenario, ctx.s, unit);
+    if (!target || !point) return;
+    ctx.events.push({
+      t: 'note',
+      text: `The Sphere Celestial: ${unit.name} and ${target.name} swap places.`,
+    });
+    // The bearer is set up first (top of the stack), then the target near the point.
+    for (const [u, relocate] of [
+      [target, { kind: 'sphere' as const, point }],
+      [unit, { kind: 'sphere' as const, target: target.id }],
+    ] as const) {
+      ctx.s.stack.push({
+        t: 'place',
+        unit: u.id,
+        reason: 'relocate',
+        allowance: 0,
+        dice: [],
+        minEnemyGap: COMBAT_RANGE,
+        relocate,
+      });
+    }
+  },
 });

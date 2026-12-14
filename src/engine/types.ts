@@ -604,7 +604,12 @@ export interface Relocation {
     /** Prepared Arrival: wholly within `reach` of a battlefield edge, more than 9" from enemies. */
     | 'edge'
     /** The Four Corners of the Realms: wholly within `reach` of a battlefield corner. */
-    | 'corner';
+    | 'corner'
+    /**
+     * The Sphere Celestial: within 1" of `target` (the other unit) or of `point`, not in combat;
+     * the unit can still use MOVE abilities this turn.
+     */
+    | 'sphere';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -614,6 +619,8 @@ export interface Relocation {
   allowedTerrains?: string[];
   /** Deathly Passage: the model index of the Bridge part to set up near. */
   part?: number;
+  /** The Sphere Celestial: the point to set up within 1" of. */
+  point?: { x: number; y: number };
 }
 
 export type PlaceReason =
