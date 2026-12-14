@@ -21,6 +21,12 @@ import {
   TACTICAL_ACUMEN_ID,
   DIRECT_THE_GYROCORPS_ID,
   FULL_CHARGE_ID,
+  GRAPESHOT_ID,
+  HEAVY_SHOT_ID,
+  NULLSHOT_ID,
+  SEARING_BEAM_IDS,
+  SPECIAL_AMMUNITION_ID,
+  beamCrosses,
   FULL_POWER_ID,
   HEAT_ID,
   answerHeat,
@@ -568,6 +574,160 @@ describe('Cities of Sigmar war machines and monsters (CS8a)', () => {
       expect(hitMod(s, foe, tank, 'shoot', src)).toBe(-1);
       expect(hitMod(s, foe, tank, 'fight', src)).toBe(0);
       expect(hitMod(s, foe, fort, 'shoot', src)).toBe(0);
+    });
+  });
+
+  describe('Special Ammunition and Searing Beam of Light (CS8c)', () => {
+    const orders = (s: GameState, u: UnitState) => {
+      s.effects = [
+        ...(s.effects ?? []),
+        {
+          id: UNDER_ORDERS_ID,
+          name: 'Under orders',
+          sourceUnit: u.id,
+          targetUnit: u.id,
+          owner: 0,
+          expires: 'battle',
+        },
+      ];
+    };
+
+    it('Special Ammunition is offered in your shooting phase to a Cannonade under orders', () => {
+      const { fresh, named, offered } = setup();
+      const s = fresh();
+      s.phase = 'shooting';
+      const fort = named(s, 'Cannonade Cogfort');
+      expect(offered(s, fort, SPECIAL_AMMUNITION_ID)).toHaveLength(0);
+      orders(s, fort);
+      expect(
+        offered(s, fort, SPECIAL_AMMUNITION_ID).map((o) => o.t === 'ability' && o.choice),
+      ).toEqual([NULLSHOT_ID, HEAVY_SHOT_ID, GRAPESHOT_ID]);
+      fort.shot = true;
+      expect(offered(s, fort, SPECIAL_AMMUNITION_ID)).toHaveLength(0);
+    });
+
+    it('Nullshot and Heavy Shot change the Godbreaker Cannon only, on a 3+', () => {
+      const { fresh, named, use, rolls, foeWith, scenario } = setup();
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const s = fresh(seed);
+        s.phase = 'shooting';
+        const fort = named(s, 'Cannonade Cogfort');
+        orders(s, fort);
+        const ctx = use(s, fort, SPECIAL_AMMUNITION_ID, { choice: HEAVY_SHOT_ID });
+        const ok = rolls(ctx, 'Special Ammunition')[0]! >= 3;
+        const foe = foeWith(s, 'INFANTRY');
+        const rend = (name: string) =>
+          attackModifiers(scenario, s, {
+            attacker: fort,
+            target: foe,
+            weapon: profileOf(scenario, fort).weapons.find((w) => w.name === name)!,
+            mode: 'shoot',
+          })
+            .filter((m) => m.source === 'Heavy Shot')
+            .reduce((a, m) => a + m.value, 0);
+        expect(rend('Godbreaker Cannon')).toBe(ok ? 1 : 0);
+        expect(rend('Breacher Cannon')).toBe(0);
+      }
+      const s = fresh();
+      s.phase = 'shooting';
+      const fort = named(s, 'Cannonade Cogfort');
+      s.effects = [
+        ...(s.effects ?? []),
+        {
+          id: NULLSHOT_ID,
+          name: 'Nullshot',
+          sourceUnit: fort.id,
+          targetUnit: fort.id,
+          owner: 0,
+          expires: 'turn',
+        },
+      ];
+      expect(unitGrants(scenario, s, fort).weaponWardPenalty).toEqual({ 'Godbreaker Cannon': 1 });
+    });
+
+    it('Grapeshot: D3 mortal damage on each other enemy unit near the one the Godbreaker shot', () => {
+      const { fresh, named, ctxOf, scenario } = setup();
+      const s = fresh();
+      const fort = named(s, 'Cannonade Cogfort');
+      const foes = Object.values(s.units).filter(
+        (u) =>
+          u.owner === 1 && u.status === 'battlefield' && !profileOf(scenario, u).isFactionTerrain,
+      );
+      const [a, b, c] = foes as [UnitState, UnitState, UnitState];
+      keepOnly(s, [fort.id, a.id, b.id, c.id]);
+      placeUnit(scenario, s, fort.id, 10, 10);
+      placeUnit(scenario, s, a.id, 30, 20);
+      placeUnit(scenario, s, b.id, 30, 23);
+      placeUnit(scenario, s, c.id, 50, 40);
+      s.effects = [
+        ...(s.effects ?? []),
+        {
+          id: GRAPESHOT_ID,
+          name: 'Grapeshot',
+          sourceUnit: fort.id,
+          targetUnit: fort.id,
+          owner: 0,
+          expires: 'turn',
+        },
+      ];
+      const ctx = ctxOf(s, [
+        {
+          t: 'attacks',
+          attacker: fort.id,
+          target: a.id,
+          weapon: 'Godbreaker Cannon',
+          mode: 'shoot',
+          attacks: 4,
+          hits: 0,
+          crits: 0,
+          wounds: 0,
+          unsaved: 0,
+          mortal: 0,
+          damage: 0,
+          warded: 0,
+          dice: { hit: [], wound: [], save: [], ward: [] },
+        },
+      ]);
+      s.players[1].rageDice = 0;
+      EXT.afterAction!(ctx, 0);
+      const hurt = ctx.events.filter((e) => e.t === 'damage' && e.source === 'Grapeshot');
+      expect(hurt.map((e) => e.t === 'damage' && e.unit)).toEqual([b.id]);
+      expect((s.effects ?? []).some((e) => e.id === GRAPESHOT_ID)).toBe(false);
+    });
+
+    it('Searing Beam of Light hits every unit across the line, friend or foe', () => {
+      const { fresh, named, use, rolls, scenario, offered } = setup();
+      let checked = 0;
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const s = fresh(seed);
+        s.phase = 'shooting';
+        const lum = named(s, 'Luminark of Hysh');
+        const tank = named(s, 'Steam Tank');
+        const foe = Object.values(s.units).find(
+          (u) =>
+            u.owner === 1 && u.status === 'battlefield' && !profileOf(scenario, u).isFactionTerrain,
+        )!;
+        keepOnly(s, [lum.id, tank.id, foe.id]);
+        placeUnit(scenario, s, lum.id, 10, 20);
+        placeUnit(scenario, s, tank.id, 18, 20);
+        placeUnit(scenario, s, foe.id, 28, 20);
+        s.players[1].rageDice = 0;
+        expect(
+          beamCrosses(scenario, s, lum, foe)
+            .map((u) => u.id)
+            .sort(),
+        ).toEqual([tank.id, foe.id].sort());
+        expect(offered(s, lum, SEARING_BEAM_IDS[0])).toHaveLength(1);
+        const ctx = use(s, lum, SEARING_BEAM_IDS[0], { targets: [foe.id] });
+        expect(lum.shot).toBe(true);
+        const hit = rolls(ctx, 'Searing Beam of Light (2+)')[0]!;
+        const damaged = ctx.events.filter(
+          (e) => e.t === 'damage' && e.source === 'Searing Beam of Light',
+        );
+        expect(damaged).toHaveLength(hit >= 2 ? 2 : 0);
+        checked++;
+      }
+      expect(checked).toBe(8);
     });
   });
 });

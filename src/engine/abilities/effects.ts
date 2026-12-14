@@ -666,6 +666,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
   if (add.cannotUseCommands) into.cannotUseCommands = true;
   if (add.weaponAbilitiesOff) into.weaponAbilitiesOff = true;
+  if (add.weaponWardPenalty) {
+    const merged = { ...(into.weaponWardPenalty ?? {}) };
+    for (const [w, v] of Object.entries(add.weaponWardPenalty)) merged[w] = (merged[w] ?? 0) + v;
+    into.weaponWardPenalty = merged;
+  }
   if (add.combatWardPenalty) {
     into.combatWardPenalty = (into.combatWardPenalty ?? 0) + add.combatWardPenalty;
   }

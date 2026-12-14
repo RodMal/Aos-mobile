@@ -113,6 +113,8 @@ export interface UnitGrants {
   weaponAbilitiesOff?: boolean;
   /** Subtracted from ward rolls against damage from the unit's combat attacks (Prophecy of Retribution). */
   combatWardPenalty?: number;
+  /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
+  weaponWardPenalty?: Record<string, number>;
 }
 
 export interface AbilityTargetSpec {

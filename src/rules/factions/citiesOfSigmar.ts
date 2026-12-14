@@ -33,6 +33,7 @@ import {
   hasEffectiveKeyword,
   abilitiesOf,
   getAbility,
+  unitGrants,
   healingPrevented,
   legalTargetsForSpec,
   registerAbility,
@@ -42,7 +43,8 @@ import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { healUnit, inflictMortalDamage, modelRoom, returnPosition } from '../../engine/damage.js';
 import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { knownSpellAndSummonIds } from '../../engine/abilities/magic.js';
-import { footprintOuterRadius } from '../../geom/index.js';
+import { footprintClosestPoints, footprintGap, footprintOuterRadius } from '../../geom/index.js';
+import { mayShoot } from '../../engine/combat.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -59,6 +61,8 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  aliveIndices,
+  unitFootprints,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { canCharge } from '../../engine/eligibility.js';
@@ -67,6 +71,7 @@ import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared
 import type {
   Action,
   Decision,
+  GameEvent,
   GameState,
   PlayerId,
   ReactionOption,
@@ -551,6 +556,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   },
   afterAction(ctx, player) {
     noteBombarded(ctx, player);
+    grapeshot(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
@@ -566,6 +572,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...cs5bUnitOptions(scenario, state, unit, decision),
       ...cs8aUnitOptions(scenario, state, unit, decision),
       ...cs8bUnitOptions(scenario, state, unit, decision),
+      ...cs8cUnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -583,6 +590,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     if (cs8aUseAbility(ctx, action)) return true;
     if (cs8aUseCombat(ctx, action)) return true;
     if (cs8bUseAbility(ctx, action)) return true;
+    if (cs8cUseAbility(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -3139,4 +3147,237 @@ registerAbility({
       ? [{ stat: 'hit', value: -1, source: 'Launch Countermeasures!' }]
       : [];
   },
+});
+
+// ─── CS8c: Special Ammunition, Searing Beam of Light ─────────────────────────────────────────
+
+export const SPECIAL_AMMUNITION_ID = '40ea-2bd3-30ac-511e';
+export const SEARING_BEAM_IDS = ['a7df-d760-56f5-6443', '3acd-4979-35ef-2dd9'] as const;
+export const NULLSHOT_ID = 'cos-nullshot';
+export const HEAVY_SHOT_ID = 'cos-heavy-shot';
+export const GRAPESHOT_ID = 'cos-grapeshot';
+const GODBREAKER = 'Godbreaker Cannon';
+const AMMO: { id: string; name: string }[] = [
+  { id: NULLSHOT_ID, name: 'Nullshot' },
+  { id: HEAVY_SHOT_ID, name: 'Heavy Shot' },
+  { id: GRAPESHOT_ID, name: 'Grapeshot' },
+];
+
+/**
+ * Special Ammunition is asked for before the Cannonade shoots, in your shooting phase, as the
+ * engine has no window right after a Shoot ability is declared (I237). The choice comes first,
+ * then the roll, as for More Pressure! (I234).
+ */
+function ammoOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    !yourPhase(state, unit, decision, 'shooting') ||
+    unit.shot ||
+    !carries(scenario, unit, SPECIAL_AMMUNITION_ID) ||
+    armyUsed(state, unit.owner, SPECIAL_AMMUNITION_ID) ||
+    !underOrders(state, unit)
+  ) {
+    return [];
+  }
+  return AMMO.map((a) => ({
+    t: 'ability',
+    abilityId: SPECIAL_AMMUNITION_ID,
+    name: `Special Ammunition: ${a.name}`,
+    kind: 'activated',
+    targets: [],
+    choice: a.id,
+  }));
+}
+
+function canBeam(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  const g = unitGrants(scenario, state, unit);
+  return (
+    SEARING_BEAM_IDS.some((id) => carries(scenario, unit, id)) &&
+    mayShoot(unit, g.runAndShoot, g.retreatAndShoot) &&
+    !inCombat(scenario, state, unit)
+  );
+}
+
+function beamOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!yourPhase(state, unit, decision, 'shooting') || !canBeam(scenario, state, unit)) return [];
+  return targetedOption(
+    SEARING_BEAM_IDS[0],
+    'Searing Beam of Light',
+    visibleEnemiesWithin(scenario, state, unit, 24),
+  );
+}
+
+export function cs8cUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return [
+    ...ammoOptions(scenario, state, unit, decision),
+    ...beamOptions(scenario, state, unit, decision),
+  ];
+}
+
+/**
+ * The units the beam passes across, from the centre of the target's model nearest the
+ * Luminark to the closest point on the Luminark's base (I237): every visible unit, friendly or
+ * enemy, other than the Luminark, whose base the line touches.
+ */
+export function beamCrosses(
+  scenario: Scenario,
+  state: GameState,
+  luminark: UnitState,
+  target: UnitState,
+): UnitState[] {
+  const own = unitFootprints(scenario, luminark);
+  let best: { from: [number, number]; to: [number, number]; gap: number } | null = null;
+  for (const i of aliveIndices(target)) {
+    const fp = modelFootprint(scenario, target, i);
+    for (const o of own) {
+      const c = footprintClosestPoints(fp, o);
+      if (!best || c.gap < best.gap) {
+        best = { from: [fp.cx, fp.cy], to: [c.b[0], c.b[1]], gap: c.gap };
+      }
+    }
+  }
+  if (!best) return [target];
+  const { from, to } = best;
+  const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.1));
+  const points = Array.from({ length: steps + 1 }, (_, k) => ({
+    kind: 'circle' as const,
+    cx: from[0] + ((to[0] - from[0]) * k) / steps,
+    cy: from[1] + ((to[1] - from[1]) * k) / steps,
+    r: 0,
+  }));
+  return Object.values(state.units).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      u.id !== luminark.id &&
+      aliveIndices(u).length > 0 &&
+      !profileOf(scenario, u).isFactionTerrain &&
+      (u.id === target.id || isUnitVisible(scenario, state, luminark, u)) &&
+      unitFootprints(scenario, u).some((fp) => points.some((p) => footprintGap(p, fp) <= 1e-6)),
+  );
+}
+
+export function cs8cUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  const unit = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (action.abilityId === SPECIAL_AMMUNITION_ID) {
+    const pick = AMMO.find((a) => a.id === action.choice);
+    if (
+      !unit ||
+      !pick ||
+      !ammoOptions(ctx.scenario, ctx.s, unit, decision).some(
+        (o) => o.t === 'ability' && o.choice === pick.id,
+      )
+    ) {
+      illegal('Special Ammunition cannot be used now.');
+    }
+    markArmyUsed(ctx.s, unit.owner, SPECIAL_AMMUNITION_ID);
+    if (passes(ctx, unit, `Special Ammunition: ${pick.name} (3+)`)) {
+      lay(ctx, pick.id, pick.name, unit, unit, 'turn');
+    }
+    return true;
+  }
+  if (action.abilityId !== SEARING_BEAM_IDS[0]) return false;
+  const target = action.targets?.[0] ? ctx.s.units[action.targets[0]] : undefined;
+  if (
+    !unit ||
+    !target ||
+    !beamOptions(ctx.scenario, ctx.s, unit, decision).some(
+      (o) => o.t === 'ability' && o.targets?.includes(target.id),
+    )
+  ) {
+    illegal('Searing Beam of Light cannot be used now.');
+  }
+  unit.shot = true;
+  const hit = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Searing Beam of Light (2+)',
+    dice: [hit],
+  });
+  if (hit < 2) return true;
+  for (const u of beamCrosses(ctx.scenario, ctx.s, unit, target)) {
+    inflictMortalDamage(
+      ctx,
+      u,
+      rollD3(ctx, unit.owner, 'Searing Beam of Light'),
+      'Searing Beam of Light',
+      { immediate: true },
+    );
+  }
+  return true;
+}
+
+/** Grapeshot: after the Shoot ability, if every Godbreaker attack targeted one enemy unit. */
+function grapeshot(ctx: Ctx, player: PlayerId): void {
+  const shots = ctx.events.filter(
+    (e): e is Extract<GameEvent, { t: 'attacks' }> =>
+      e.t === 'attacks' && e.mode === 'shoot' && e.weapon.trim() === GODBREAKER,
+  );
+  for (const attacker of new Set(shots.map((e) => e.attacker))) {
+    const unit = ctx.s.units[attacker];
+    if (!unit || unit.owner !== player) continue;
+    const eff = (ctx.s.effects ?? []).find(
+      (e) => e.id === GRAPESHOT_ID && e.targetUnit === unit.id,
+    );
+    if (!eff) continue;
+    ctx.s.effects = (ctx.s.effects ?? []).filter((e) => e !== eff);
+    const targets = new Set(shots.filter((e) => e.attacker === attacker).map((e) => e.target));
+    if (targets.size !== 1) continue;
+    const target = ctx.s.units[[...targets][0]!];
+    if (!target) continue;
+    const near = unitsOf(ctx.s, opponent(player)).filter(
+      (e) =>
+        e.id !== target.id &&
+        e.status === 'battlefield' &&
+        aliveIndices(e).length > 0 &&
+        unitsWithin(ctx.scenario, e, target, 3),
+    );
+    for (const e of near) {
+      inflictMortalDamage(ctx, e, rollD3(ctx, player, 'Grapeshot'), 'Grapeshot', {
+        immediate: true,
+      });
+    }
+  }
+}
+
+registerAbility({
+  id: SPECIAL_AMMUNITION_ID,
+  name: 'Special Ammunition',
+  kind: 'activated',
+  bsdata: true,
+});
+for (const id of SEARING_BEAM_IDS) {
+  registerAbility({ id, name: 'Searing Beam of Light', kind: 'activated', bsdata: true });
+}
+registerAbility({ id: GRAPESHOT_ID, name: 'Grapeshot', kind: 'activated' });
+registerAbility({
+  id: NULLSHOT_ID,
+  name: 'Nullshot',
+  kind: 'activated',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { weaponWardPenalty: { [GODBREAKER]: 1 } } : {},
+});
+registerAbility({
+  id: HEAVY_SHOT_ID,
+  name: 'Heavy Shot',
+  kind: 'activated',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.weapon.name.trim() === GODBREAKER
+      ? [{ stat: 'rend', value: 1, source: 'Heavy Shot' }]
+      : [],
 });

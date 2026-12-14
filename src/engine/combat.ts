@@ -440,7 +440,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       roll.damage + roll.mortal,
       targetWard,
       wardRollModifier(scenario, s, target) -
-        (frame.mode === 'fight' ? (unitGrants(scenario, s, attacker).combatWardPenalty ?? 0) : 0),
+        (frame.mode === 'fight' ? (unitGrants(scenario, s, attacker).combatWardPenalty ?? 0) : 0) -
+        (unitGrants(scenario, s, attacker).weaponWardPenalty?.[weapon.name.trim()] ?? 0),
     );
     ctx.events.push({
       t: 'attacks',
