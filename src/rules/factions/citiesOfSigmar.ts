@@ -34,6 +34,7 @@ import {
   abilitiesOf,
   getAbility,
   healingPrevented,
+  legalTargetsForSpec,
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -1963,4 +1964,204 @@ registerAbility({
   name: 'Attendant Relic Envoy',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── CS6: Spells of the Collegiate Arcane and Scriptures of Sigmar ─────────────────────
+
+export const CURSE_OF_SCORCHED_METAL_ID = '2e13-d3dd-9a26-e85';
+export const HIGH_STARS_LIGHT_ID = 'f997-75c4-5486-233';
+export const SPEED_OF_THE_COMET_ID = '1304-72b7-5ee2-2f3d';
+export const HOLY_AEGIS_ID = 'e699-1a18-62bd-dafe';
+export const BENEDICTION_ID = '23be-1f50-f64d-968d';
+export const RECKONING_OF_SINNERS_ID = 'c46c-f2e-df0d-f8ec';
+
+const FRIENDLY_COS = {
+  side: 'friendly' as const,
+  range: RANGE,
+  whollyWithin: true,
+  keywords: [COS],
+  filter: (_scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    !t.isManifestation,
+};
+
+function lay(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  caster: UnitState,
+  target: UnitState,
+  expires: 'turn' | 'startOfNextTurn',
+  data?: Record<string, number | string | boolean>,
+): void {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: caster.id,
+    targetUnit: target.id,
+    owner: caster.owner,
+    expires,
+    ...(data ? { data } : {}),
+  });
+}
+
+export const PIOUS_VETERAN_ID = '8e0d-979a-de56-2489';
+
+/**
+ * Pious Veteran (heroic trait): a friendly bearer that the prayer could pick is an additional
+ * target of the Scriptures of Sigmar, picked for you whenever it is eligible (I233).
+ */
+function withPious(ctx: Ctx, chanter: UnitState, picked: (UnitState | undefined)[]): UnitState[] {
+  const out = picked.filter((t): t is UnitState => !!t);
+  for (const t of legalTargetsForSpec(ctx.scenario, ctx.s, chanter, FRIENDLY_COS)) {
+    if (out.some((o) => o.id === t.id) || !carries(ctx.scenario, t, PIOUS_VETERAN_ID)) continue;
+    ctx.events.push({ t: 'note', text: `Pious Veteran: ${t.name} is an additional target.` });
+    out.push(t);
+  }
+  return out;
+}
+
+registerAbility({ id: PIOUS_VETERAN_ID, name: 'Pious Veteran', kind: 'passive', bsdata: true });
+
+/**
+ * Curse of Scorched Metal, casting value 7: a visible enemy within 18"; until the start of your
+ * next turn, after the first Attack ability it uses, 1 mortal damage on it for each unmodified
+ * hit roll of 1 (I233).
+ */
+registerAbility({
+  id: CURSE_OF_SCORCHED_METAL_ID,
+  name: 'Curse of Scorched Metal',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: { side: 'enemy', range: 18 },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    lay(
+      ctx,
+      CURSE_OF_SCORCHED_METAL_ID,
+      'Curse of Scorched Metal',
+      unit,
+      target,
+      'startOfNextTurn',
+    );
+  },
+  effectHitOnesMortal: true,
+});
+
+/** High Star's Light, casting value 6: +1 Attacks on the target's melee weapons this turn. */
+registerAbility({
+  id: HIGH_STARS_LIGHT_ID,
+  name: "High Star's Light",
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  target: FRIENDLY_COS,
+  resolve: ({ ctx, unit, target }) => {
+    if (target) lay(ctx, HIGH_STARS_LIGHT_ID, "High Star's Light", unit, target, 'turn');
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'melee'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/**
+ * Speed of the Twin-tailed Comet, casting value 6, Unlimited: +3" Move this turn for friendly
+ * non-WAR MACHINE CITIES OF SIGMAR units wholly within 12" of the caster. Distance alone, like
+ * every aura (I223, I233).
+ */
+registerAbility({
+  id: SPEED_OF_THE_COMET_ID,
+  name: 'Speed of the Twin-tailed Comet',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  unlimited: true,
+  resolve: ({ ctx, unit }) => {
+    lay(ctx, SPEED_OF_THE_COMET_ID, 'Speed of the Twin-tailed Comet', unit, unit, 'turn');
+    ctx.events.push({
+      t: 'note',
+      text: `Speed of the Twin-tailed Comet: +3" Move this turn for units wholly within 12" of ${unit.name}.`,
+    });
+  },
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const caster = state.units[eff.sourceUnit];
+    if (!caster || caster.status !== 'battlefield' || unit.owner !== eff.owner) return {};
+    if (!hasKeyword(scenario, unit, COS) || hasKeyword(scenario, unit, 'WAR MACHINE')) return {};
+    const near = unit.id === caster.id || within(scenario, caster, unit);
+    return near ? { moveBonus: 3 } : {};
+  },
+});
+
+/**
+ * Holy Aegis, chanting value 3, Unlimited: until the start of your next turn the first damage
+ * point allocated to the target each phase is ignored; on 7+ a second target too.
+ */
+registerAbility({
+  id: HOLY_AEGIS_ID,
+  name: 'Holy Aegis',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  highChantThreshold: 7,
+  unlimited: true,
+  target: FRIENDLY_COS,
+  resolve: ({ ctx, unit, target, secondTarget }) => {
+    for (const t of withPious(ctx, unit, [target, secondTarget])) {
+      lay(ctx, HOLY_AEGIS_ID, 'Holy Aegis', unit, t, 'startOfNextTurn', {
+        ignoreFirstDamage: true,
+      });
+    }
+  },
+});
+
+/**
+ * Benediction of the High Heavens, chanting value 3: Heal (D3) the target and the chanter; on 7+
+ * Heal (D3) the chanter and each visible friendly CITIES OF SIGMAR unit wholly within 12" of it
+ * instead, each with its own roll (I233).
+ */
+registerAbility({
+  id: BENEDICTION_ID,
+  name: 'Benediction of the High Heavens',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  target: FRIENDLY_COS,
+  resolve: ({ ctx, unit, target, roll }) => {
+    const units =
+      (roll ?? 0) >= 7
+        ? [unit, ...unitsOf(ctx.s, unit.owner).filter((t) => near(ctx.scenario, ctx.s, unit, t))]
+        : [...withPious(ctx, unit, [target]), unit];
+    const seen = new Set<string>();
+    for (const t of units) {
+      if (!t || seen.has(t.id) || !hasKeyword(ctx.scenario, t, COS) || t.isManifestation) continue;
+      seen.add(t.id);
+      if (t.status !== 'battlefield' || t.damage <= 0) continue;
+      healUnit(ctx, t, rollD3(ctx, unit.owner, `Benediction (${t.name})`), 'Benediction');
+    }
+  },
+});
+
+/**
+ * Reckoning of Sinners, chanting value 5: until the start of your next turn, enemy units in combat
+ * with the target have a control score of at most 1; on 10+ a second target too.
+ */
+registerAbility({
+  id: RECKONING_OF_SINNERS_ID,
+  name: 'Reckoning of Sinners',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 5,
+  highChantThreshold: 10,
+  target: FRIENDLY_COS,
+  resolve: ({ ctx, unit, target, secondTarget }) => {
+    for (const t of withPious(ctx, unit, [target, secondTarget])) {
+      lay(ctx, RECKONING_OF_SINNERS_ID, 'Reckoning of Sinners', unit, t, 'startOfNextTurn');
+    }
+  },
+  effectAuraMaxControlScore: (eff, unit, scenario, state) => {
+    const target = state.units[eff.targetUnit];
+    if (!target || target.status !== 'battlefield' || unit.owner === eff.owner) return undefined;
+    return unitsWithin(scenario, unit, target, 3) ? 1 : undefined;
+  },
 });

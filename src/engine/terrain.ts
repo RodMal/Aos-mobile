@@ -538,7 +538,7 @@ export function terrainController(
       const fp = modelFootprint(scenario, unit, i);
       if (footprintWithinTerrain(fp, terrain, TERRAIN_CONTROL_RANGE)) own += control;
     }
-    scores[unit.owner] += Math.min(own, controlScoreCap(state, unit));
+    scores[unit.owner] += Math.min(own, controlScoreCap(state, unit, scenario));
   }
   if (scores[0] > scores[1]) return 0;
   if (scores[1] > scores[0]) return 1;

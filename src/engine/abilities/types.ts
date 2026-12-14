@@ -402,6 +402,22 @@ export interface AbilityDefinition {
   /** An effect on a unit: the most its control score can be (Agonising Spasms). */
   effectMaxControlScore?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /**
+   * The most the control score of any `unit` (not only the effect's target) can be while the
+   * effect is in play (Reckoning of Sinners: enemies in combat with the target), or undefined.
+   */
+  effectAuraMaxControlScore?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number | undefined;
+  /**
+   * The next time the effect's target makes attacks, each unmodified hit roll of 1 is counted;
+   * once those attacks are resolved, that much mortal damage is inflicted on it and the effect
+   * ends (Curse of Scorched Metal).
+   */
+  effectHitOnesMortal?: boolean;
+  /**
    * A heroic trait used in place of the effect of 'Activate Place of Power' (Murder Manifested):
    * offered as another choice when `canUse` holds; `resolve` replaces the roll and the boon.
    */

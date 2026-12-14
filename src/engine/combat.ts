@@ -9,6 +9,8 @@ import {
   abilityWeapon,
   clearExpiredEffects,
   critOnOf,
+  effectsOnUnit,
+  getAbility,
   onCritHits,
   effectiveWard,
   forcedFightTarget,
@@ -457,6 +459,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       dice: { ...roll.dice, ward: ward.dice },
     });
     if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
+    countHitOnes(s, attacker, roll.dice.hit);
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
@@ -480,8 +483,37 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     });
     inflictMortalDamage(ctx, attacker, r.amount, r.source);
   }
+  hitOnesMortal(ctx, attacker);
   // Burning Up: after the Burning Head's Shoot ability (I207).
   if (frame.mode === 'shoot') burningUp(ctx, attacker);
+}
+
+/** Counts unmodified hit rolls of 1 on effects that punish them (Curse of Scorched Metal). */
+function countHitOnes(s: GameState, attacker: UnitState, hits: readonly number[]): void {
+  const ones = hits.filter((d) => d === 1).length;
+  for (const eff of effectsOnUnit(s, attacker.id)) {
+    if (!getAbility(eff.id)?.effectHitOnesMortal) continue;
+    eff.data = { ...eff.data, ones: Number(eff.data?.ones ?? 0) + ones, armed: true };
+  }
+}
+
+/** After an Attack ability: the counted 1s as mortal damage on the attacker, once (Curse of Scorched Metal). */
+function hitOnesMortal(ctx: Ctx, attacker: UnitState): void {
+  const done = effectsOnUnit(ctx.s, attacker.id).filter(
+    (e) => getAbility(e.id)?.effectHitOnesMortal && e.data?.armed === true,
+  );
+  if (done.length === 0) return;
+  ctx.s.effects = (ctx.s.effects ?? []).filter((e) => !done.includes(e));
+  for (const eff of done) {
+    const amount = Number(eff.data?.ones ?? 0);
+    ctx.events.push({
+      t: 'note',
+      text: `${eff.name}: ${amount} mortal damage on ${attacker.name}.`,
+    });
+    if (amount > 0 && attacker.status === 'battlefield') {
+      inflictMortalDamage(ctx, attacker, amount, eff.name);
+    }
+  }
 }
 
 /** Fight Through the Pain's ability ID in `ability` actions. */
