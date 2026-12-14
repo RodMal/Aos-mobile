@@ -319,12 +319,59 @@ export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
   factionTerrain: 'Shrine of Dark Tribute',
 };
 
+/**
+ * The proposed Cities of Sigmar list (CS2, built in CS3): Collegiate Exemplars, 1920 points,
+ * after the Cherokee Open 2026 winner. Each Freeguild Command Corps is the data's three
+ * warscrolls together: Adjutants (200 points) with Auxiliaries and Whisperblade (0 points).
+ */
+export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
+  id: 'cities-of-sigmar-collegiate-exemplars',
+  title: 'Cities of Sigmar: Collegiate Exemplars',
+  faction: 'cities-of-sigmar',
+  formation: 'Collegiate Exemplars',
+  spellLore: 'Spells of the Collegiate Arcane',
+  prayerLore: 'Scriptures of Sigmar',
+  manifestationLore: 'Forbidden Power',
+  tacticCards: ['Burning for Vengeance', 'Blazing Onslaught'],
+  units: [
+    {
+      name: 'Fusil-Major on Ogor Warhulk',
+      regiment: 0,
+      general: true,
+      enhancements: ['Cosmopolitan Leader'],
+    },
+    { name: 'Freeguild Cavaliers', regiment: 0, reinforced: true },
+    { name: 'Freeguild Command Corps Adjutants', regiment: 0 },
+    { name: 'Freeguild Command Corps Auxiliaries', regiment: 0 },
+    { name: 'Freeguild Command Corps Whisperblade', regiment: 0 },
+    { name: 'Ironweld Great Cannon', regiment: 0 },
+    {
+      name: 'Freeguild Marshal and Relic Envoy',
+      regiment: 1,
+      enhancements: ['Bones of Saint Ignifus'],
+    },
+    { name: 'Freeguild Command Corps Adjutants', regiment: 1 },
+    { name: 'Freeguild Command Corps Auxiliaries', regiment: 1 },
+    { name: 'Freeguild Command Corps Whisperblade', regiment: 1 },
+    { name: 'Freeguild Command Corps Adjutants', regiment: 1 },
+    { name: 'Freeguild Command Corps Auxiliaries', regiment: 1 },
+    { name: 'Freeguild Command Corps Whisperblade', regiment: 1 },
+    { name: 'Freeguild Marshal and Relic Envoy', regiment: 2 },
+    { name: 'Freeguild Command Corps Adjutants', regiment: 2 },
+    { name: 'Freeguild Command Corps Auxiliaries', regiment: 2 },
+    { name: 'Freeguild Command Corps Whisperblade', regiment: 2 },
+    { name: 'Ironweld Great Cannon', regiment: 2 },
+    { name: 'Battlemage', regiment: 3 },
+  ],
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
   SERAPHON_SUNCLAW_STARHOST,
   SERAPHON_SUNCLAW_KROAK,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

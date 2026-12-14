@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILT_IN_LISTS,
+  CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   listPoints,
   LORE_POINTS_COUNTED,
@@ -70,6 +71,17 @@ describe('built-in lists (I121)', () => {
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(44);
+  });
+  it('the Cities of Sigmar list (CS3) is 1920 points and 40 models from the data', () => {
+    const list = CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS;
+    expect(list.title).toBe('Cities of Sigmar: Collegiate Exemplars');
+    expect(checkList(list).legal).toBe(true);
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1900, 0, 20, 0, 0, 1920,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);
   });
 });
 
