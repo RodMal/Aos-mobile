@@ -206,6 +206,9 @@ export function chargeRestriction(
   // Arcane Predator: the Krondspine's charge with a third die must reach an enemy manifestation.
   const prey = arcanePredatorPrey(scenario, state, unit);
   if (prey) return prey;
+  // Storm of Steel: a charge from combat must end in combat with the enemy target.
+  const only = effectsOnUnit(state, unit.id).find((e) => typeof e.data?.chargeOnly === 'string');
+  if (only) return [only.data!.chargeOnly as UnitId];
   if (!effectsOnUnit(state, unit.id).some((e) => e.id === GUARDIAN_OF_THE_GLADES_ID)) return null;
   return guardianTargets(scenario, state, unit);
 }

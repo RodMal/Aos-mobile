@@ -86,6 +86,7 @@ import { isUnitVisible } from '../../engine/terrain.js';
 import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
 import { declareCharge } from '../../engine/placing.js';
+import { rollAndPushCharge } from '../../engine/commands.js';
 import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
 import type {
   Action,
@@ -5997,3 +5998,46 @@ function intoThemFights(ctx: Ctx, player: PlayerId): void {
     }
   }
 }
+
+// ─── CS11k: Storm of Steel ────────────────────────────────────────────────────────────
+
+export const STORM_OF_STEEL_ID = 'c70-e671-f193-3c85';
+const STORM_CHARGE_ID = `${STORM_OF_STEEL_ID}:charge`;
+registerAbility({ id: STORM_OF_STEEL_ID, name: 'Storm of Steel', kind: 'activated', bsdata: true });
+registerAbility({ id: STORM_CHARGE_ID, name: 'Storm of Steel', kind: 'passive' });
+
+/**
+ * Storm of Steel, your charge phase: the Cavaliers, in combat and not having charged, and a
+ * Cavalier-Marshal within their combat range, charge although in combat; each charge must end in
+ * combat with the enemy target (I253). Not offered in the enemy's charge phase yet.
+ */
+CS8_ACTIVATED.push({
+  ids: [STORM_OF_STEEL_ID],
+  name: 'Storm of Steel',
+  label: 'Storm of Steel',
+  phase: 'charge',
+  targets: (scenario, state, unit) =>
+    unit.charged || unit.chargeDeclared
+      ? []
+      : enemiesInCombat(scenario, state, unit).filter(
+          (e) => !profileOf(scenario, e).isFactionTerrain,
+        ),
+  use: (ctx, unit, [enemy]) => {
+    if (!enemy) return;
+    if (!underOrders(ctx.s, unit) && !passes(ctx, unit, 'Storm of Steel')) return;
+    const marshal = unitsOf(ctx.s, unit.owner).find(
+      (u) =>
+        u.status === 'battlefield' &&
+        u.name === 'Freeguild Cavalier-Marshal' &&
+        !u.chargeDeclared &&
+        !u.charged &&
+        unitsWithin(ctx.scenario, unit, u, COMBAT_RANGE),
+    );
+    for (const u of marshal ? [marshal, unit] : [unit]) {
+      lay(ctx, STORM_CHARGE_ID, 'Storm of Steel', unit, u, 'turn', { chargeOnly: enemy.id });
+      u.chargeDeclared = true;
+      ctx.events.push({ t: 'note', text: `Storm of Steel: ${u.name} charges ${enemy.name}.` });
+      rollAndPushCharge(ctx, u);
+    }
+  },
+});

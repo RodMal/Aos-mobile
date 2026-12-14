@@ -20,6 +20,7 @@ import { effectHidesUnit } from '../../engine/abilities/effects.js';
 import { usedWeapon } from '../../engine/combat.js';
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
+import { chargeRestriction } from '../../engine/relocate.js';
 
 import { eligibleUnbinders } from '../../engine/abilities/magic.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
@@ -37,6 +38,7 @@ import {
   SCYTHED_RUNNERS_ID,
   UNDER_ORDERS_ID,
   INTO_THEM_ID,
+  STORM_OF_STEEL_ID,
   RUNES_OF_SPELLBREAKING_ID,
   VESSEL_OF_SIGMAR_ID,
   COMBAT_TACTICIAN_ID,
@@ -150,6 +152,15 @@ const FOLLOW_LIST: ArmyList = {
     { name: 'Black Ark Corsairs', regiment: 1 },
     { name: 'Freeguild Marshal and Relic Envoy', regiment: 2 },
     { name: 'Freeguild Steelhelms', regiment: 2 },
+  ],
+};
+
+const CAV_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11k-test',
+  units: [
+    { name: 'Freeguild Cavalier-Marshal', regiment: 0, general: true },
+    { name: 'Freeguild Cavaliers', regiment: 0 },
   ],
 };
 
@@ -831,5 +842,30 @@ describe('Cities of Sigmar fighting straight after another unit (CS11i)', () => 
     t.units[first!.id]!.fought = true;
     EXT.afterAction!(ctxOf(t, [fightEvent(first!, enemy)]), 0);
     expect(eligibleFighters(scenario, t, 0).map((u) => u.id)).toEqual([second!.id]);
+  });
+});
+
+describe('Cities of Sigmar Storm of Steel (CS11k)', () => {
+  it('the Cavaliers and the Cavalier-Marshal charge from combat, ending in combat with the target', () => {
+    const { scenario, fresh, named, foes, gapFor, order, use, optionIds } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 20, 20);
+    placeUnit(scenario, s, cav.id, 20 + gapFor(cav, enemy), 20);
+    placeUnit(scenario, s, marshal.id, 20 + gapFor(cav, enemy) + gapFor(cav, marshal) - 0.4, 20);
+    s.phase = 'charge';
+    expect(optionIds(s, cav)).toContain(STORM_OF_STEEL_ID);
+    order(s, cav);
+    const t = use(s, cav, STORM_OF_STEEL_ID, { target: enemy.id }).s;
+    const frames = t.stack.filter((f) => f.t === 'place' && f.reason === 'charge');
+    expect(frames.map((f) => (f as { unit: string }).unit).sort()).toEqual(
+      [cav.id, marshal.id].sort(),
+    );
+    expect(chargeRestriction(scenario, t, t.units[cav.id]!)).toEqual([enemy.id]);
+    expect(chargeRestriction(scenario, t, t.units[marshal.id]!)).toEqual([enemy.id]);
+    expect(optionIds(t, cav)).not.toContain(STORM_OF_STEEL_ID);
   });
 });
