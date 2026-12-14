@@ -31,7 +31,12 @@ import {
 import { commandBlocker } from './eligibility.js';
 import { startRound } from './turns.js';
 import { checkPlacement, unitOptions } from './decisions.js';
-import { canHiddenHunters, HIDDEN_AGENT_ID, reserveDeployAbility } from './reserve.js';
+import {
+  canHiddenHunters,
+  HIDDEN_AGENT_ID,
+  reserveDeployAbility,
+  reserveDeployDef,
+} from './reserve.js';
 import { rollAndPushCharge, useCommandOn } from './commands.js';
 import { packEnemyAttackOptions, packEnemyChargeOptions } from './extensions.js';
 
@@ -321,6 +326,14 @@ export function hiddenHunters(ctx: Ctx, unitId: UnitId): void {
   }
   s.stack.pop();
   unit.inAmbush = true;
+  const abilityId = reserveDeployAbility(ctx.scenario, unit, s);
+  const def = reserveDeployDef(abilityId);
+  const partners = def?.partners?.(ctx.scenario, s, unit) ?? [];
+  for (const p of partners) {
+    p.inAmbush = true;
+    s.stack = s.stack.filter((f) => !(f.t === 'place' && f.reason === 'deploy' && f.unit === p.id));
+  }
+  def?.after?.(ctx, unit, partners);
   if (s.deploymentFinishedFirst == null) {
     const more = s.stack.some(
       (f) => f.t === 'place' && f.reason === 'deploy' && s.units[f.unit]?.owner === unit.owner,
@@ -329,8 +342,9 @@ export function hiddenHunters(ctx: Ctx, unitId: UnitId): void {
   }
   ctx.events.push({
     t: 'note',
-    text:
-      reserveDeployAbility(ctx.scenario, unit) === HIDDEN_AGENT_ID
+    text: def
+      ? def.note.replace('{unit}', [unit, ...partners].map((u) => u.name).join(' and '))
+      : abilityId === HIDDEN_AGENT_ID
         ? `${unit.name} is set up in reserve in hiding (Hidden Agent).`
         : `${unit.name} is set up in reserve in ambush (Hidden Hunters).`,
   });

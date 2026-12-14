@@ -115,7 +115,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           canHiddenHunters(scenario, state, unitById(state, top.unit))
             ? {
                 canAmbush: true,
-                ambushAbilityId: reserveDeployAbility(scenario, unitById(state, top.unit)),
+                ambushAbilityId: reserveDeployAbility(scenario, unitById(state, top.unit), state),
               }
             : {}),
           ...(top.reason === 'pileIn' && !inCombat(scenario, state, unitById(state, top.unit))

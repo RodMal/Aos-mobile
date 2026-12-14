@@ -64,6 +64,7 @@ import {
 } from '../seraphonActive.js';
 import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../sylvanethActive.js';
 import {
+  abilitiesOf,
   addEffect,
   extraRollDieEffect,
   getAbility,
@@ -112,6 +113,15 @@ function placeOfPowerBoon(state: GameState, unit: UnitState): string | null {
 /** Channelled Wrath: +1 to casting and chanting rolls for the hero this turn. */
 function channelledWrathBonus(state: GameState, unit: UnitState): number {
   return placeOfPowerBoon(state, unit) === 'channelled_wrath' ? 1 : 0;
+}
+
+/** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
+function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
+  return (
+    unit.status === 'battlefield' &&
+    remainingPowerLevel(scenario, unit) > 0 &&
+    abilitiesOf(scenario, unit).some((ab) => getAbility(ab.id)?.unbindsAsWizard)
+  );
 }
 
 /** Dizzying Rage: the hero can unbind or banish once this turn, even if it is no wizard. */
@@ -541,7 +551,7 @@ export function eligibleUnbinders(
 ): UnitState[] {
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
-      (canCastSpells(scenario, u) || hasDizzyingRage(state, u)) &&
+      (canCastSpells(scenario, u) || hasDizzyingRage(state, u) || unbindsAsWizard(scenario, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
         unitsWithin(scenario, caster, u, UNBIND_RANGE)),

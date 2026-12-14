@@ -1,0 +1,527 @@
+import { describe, expect, it } from 'vitest';
+import { SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../../data/lists.js';
+import { critOnOf, getAbility, strikeOrder, unitGrants } from '../../engine/abilities/effects.js';
+import type { Ctx } from '../../engine/ctx.js';
+import { createEngine, createScenario, type GameState } from '../../engine/index.js';
+import { modelFootprint, profileOf } from '../../engine/query.js';
+import { footprintOuterRadius } from '../../geom/index.js';
+import { RngCursor } from '../../engine/rng.js';
+import { editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
+import type { GameEvent, UnitState } from '../../engine/types.js';
+import { attackModifiers } from '../core/modifiers.js';
+import { eligibleUnbinders } from '../../engine/abilities/magic.js';
+import { npcDeployPlacement } from '../../engine/deployment.js';
+import type { Action } from '../../engine/types.js';
+import { chooseAction } from '../../ai/baseline.js';
+import {
+  CITIES_OF_SIGMAR_EXTENSION as EXT,
+  DEATHLY_CANDLELIGHT_ID,
+  FLAMEWOOD_STAKES_ID,
+  HUNT_WITH_CONVICTION_ID,
+  OMINOUS_PRESENCE_ID,
+  PROWLING_ASH_PANTHER_ID,
+  RELENTLESS_HUNTERS_ID,
+  RUN_DOWN_THE_FOE_ID,
+  SCYTHED_RUNNERS_ID,
+  UNDER_ORDERS_ID,
+  RUNES_OF_SPELLBREAKING_ID,
+  VESSEL_OF_SIGMAR_ID,
+  COMBAT_TACTICIAN_ID,
+  HIDDEN_AGENTS_ID,
+  EXPERT_PATHFINDERS_ID,
+  underOrders,
+  WEAPONS_OF_BANISHMENT_ID,
+  cs10aCombatOptions,
+  markOf,
+} from './citiesOfSigmar.js';
+
+const LIST: ArmyList = {
+  id: 'cos-cs11-test',
+  title: 'CS11 test',
+  faction: 'cities-of-sigmar',
+  formation: 'Zealous Hordes',
+  spellLore: 'Spells of the Collegiate Arcane',
+  prayerLore: 'Scriptures of Sigmar',
+  manifestationLore: 'Forbidden Power',
+  tacticCards: ['Burning for Vengeance', 'Blazing Onslaught'],
+  units: [
+    { name: 'Freeguild Cavalier-Marshal', regiment: 0, general: true },
+    { name: 'Freeguild Cavaliers', regiment: 0 },
+    { name: 'Freeguild Cavaliers', regiment: 0 },
+    { name: 'Drakespawn Chariot', regiment: 0 },
+    { name: 'Amethyst Knellmage', regiment: 1 },
+    { name: 'Callis and Toll', regiment: 1 },
+    { name: "Toll's Companions", regiment: 1 },
+    { name: 'Galen and Doralia ven Denst', regiment: 1 },
+    { name: "Hexbane's Hunters", regiment: 1 },
+    { name: 'Jorvan Kreel, Heir of the Kraken', regiment: 1 },
+  ],
+};
+
+const DEVOTED_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11b-test',
+  units: [
+    { name: 'Pontifex Zenestra, Matriarch of the Great Wheel', regiment: 0, general: true },
+    { name: 'Flagellants', regiment: 0 },
+    { name: 'Runelord', regiment: 0 },
+  ],
+};
+
+const TAHLIA_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11c-test',
+  units: [
+    { name: 'Tahlia Vedra, Lioness of the Parch', regiment: 0, general: true },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+const SCOUT_LIST: ArmyList = {
+  ...LIST,
+  id: 'cos-cs11e-test',
+  units: [
+    { name: 'Freeguild Cavalier-Marshal', regiment: 0, general: true },
+    { name: 'Wildercorps Hunters', regiment: 0 },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+    { name: 'Freeguild Fusiliers', regiment: 0 },
+    { name: 'Freeguild Steelhelms', regiment: 0 },
+  ],
+};
+
+function setup(list: ArmyList = LIST) {
+  const scenario = createScenario([list, SERAPHON_SUNCLAW_STARHOST]);
+  const engine = createEngine(scenario);
+  const fresh = (seed = 1): GameState => {
+    const s = editable(startGame(engine, seed));
+    s.effects = (s.effects ?? []).filter((e) => e.id !== UNDER_ORDERS_ID);
+    s.stack = [];
+    s.active = 0;
+    s.players[0].rageDice = 0;
+    s.players[1].rageDice = 0;
+    return s;
+  };
+  const ctxOf = (s: GameState, events: GameEvent[] = []): Ctx => ({
+    scenario,
+    s,
+    events,
+    rng: new RngCursor(s.rng),
+  });
+  const named = (s: GameState, name: string) =>
+    Object.values(s.units).find((u) => u.owner === 0 && u.name === name)!;
+  const foes = (s: GameState) =>
+    Object.values(s.units).filter(
+      (u) =>
+        u.owner === 1 && u.status === 'battlefield' && !profileOf(scenario, u).isFactionTerrain,
+    );
+  const radius = (u: UnitState) => footprintOuterRadius(modelFootprint(scenario, u, 0));
+  const gapFor = (a: UnitState, b: UnitState) => radius(a) + radius(b) + 0.5;
+  const fight = (s: GameState, unit: UnitState, enemy: UnitState, keep: UnitState[] = []) => {
+    keepOnly(s, [unit.id, enemy.id, ...keep.map((k) => k.id)]);
+    placeUnit(scenario, s, unit.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 20, 20 + gapFor(unit, enemy));
+    s.phase = 'combat';
+  };
+  const order = (s: GameState, unit: UnitState) => {
+    s.effects = [
+      ...(s.effects ?? []),
+      {
+        id: UNDER_ORDERS_ID,
+        name: 'Under orders',
+        sourceUnit: unit.id,
+        targetUnit: unit.id,
+        owner: unit.owner,
+        expires: 'battle',
+      },
+    ];
+  };
+  const mods = (
+    s: GameState,
+    attacker: UnitState,
+    target: UnitState,
+    mode: 'fight' | 'shoot',
+    source: string,
+  ) => {
+    const weapons = profileOf(scenario, attacker).weapons;
+    const weapon =
+      weapons.find((w) => w.kind === (mode === 'fight' ? 'melee' : 'ranged')) ?? weapons[0]!;
+    return attackModifiers(scenario, s, { attacker, target, weapon, mode }).filter(
+      (m) => m.source === source,
+    );
+  };
+  const use = (s: GameState, unit: UnitState, abilityId: string, extra = {}) => {
+    const ctx = ctxOf(s);
+    EXT.useAbility!(ctx, { t: 'ability', unit: unit.id, abilityId, ...extra });
+    return ctx;
+  };
+  const optionIds = (s: GameState, unit: UnitState) =>
+    engine.unitOptions(s, unit.id).flatMap((o) => (o.t === 'ability' ? [o.abilityId] : []));
+  return { scenario, engine, fresh, ctxOf, named, foes, fight, order, mods, use, optionIds };
+}
+
+describe('Cities of Sigmar named heroes (CS11a)', () => {
+  it('Ominous Presence and Deathly Candlelight: 18" range, and no commands for the target', () => {
+    const { fresh, named, foes, use, optionIds, scenario, ctxOf } = setup();
+    const s = fresh();
+    const km = named(s, 'Amethyst Knellmage');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [km.id, enemy.id]);
+    placeUnit(scenario, s, km.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 20, 35);
+    const spell = getAbility(DEATHLY_CANDLELIGHT_ID)!;
+    const ok = () => spell.target!.filter!(scenario, s, km, enemy);
+    expect(ok()).toBe(false);
+    s.phase = 'hero';
+    expect(optionIds(s, km)).toContain(OMINOUS_PRESENCE_ID);
+    // Roll until it passes: the effect is laid only on a 3+.
+    let tries = 0;
+    while (!s.effects?.some((e) => e.id === OMINOUS_PRESENCE_ID) && tries++ < 20) {
+      s.players[0].usedOncePerTurn = [];
+      use(s, km, OMINOUS_PRESENCE_ID);
+    }
+    expect(ok()).toBe(true);
+    const ctx = ctxOf(s);
+    spell.resolve!({ ctx, unit: km, target: enemy, roll: 8 } as never);
+    expect(unitGrants(scenario, s, enemy).cannotUseCommands).toBe(true);
+  });
+
+  it('Relentless Hunters and Right Tools: the mark takes double melee Damage', () => {
+    const { fresh, named, foes, mods, scenario } = setup();
+    const s = fresh();
+    const ct = named(s, 'Callis and Toll');
+    const mark = markOf(s, 0);
+    expect(mark).toBeDefined();
+    expect(profileOf(scenario, mark!).keywords).toContain('HERO');
+    const melee = profileOf(scenario, ct).weapons.find((w) => w.kind === 'melee')!;
+    expect(mods(s, ct, mark!, 'fight', 'Right Tools for the Job')).toEqual([
+      { stat: 'damage', value: melee.damage.plus, source: 'Right Tools for the Job' },
+    ]);
+    const other = foes(s).find((f) => f.id !== mark!.id)!;
+    expect(mods(s, ct, other, 'fight', 'Right Tools for the Job')).toHaveLength(0);
+    expect(getAbility(RELENTLESS_HUNTERS_ID)).toBeDefined();
+  });
+
+  it("Saviours of Cinderfall: ward 5+ for Callis and Toll and Toll's Companions together", () => {
+    const { fresh, named, scenario } = setup();
+    const s = fresh();
+    const ct = named(s, 'Callis and Toll');
+    const comp = named(s, "Toll's Companions");
+    placeUnit(scenario, s, ct.id, 20, 20);
+    placeUnit(scenario, s, comp.id, 50, 40);
+    expect(unitGrants(scenario, s, comp).ward).toBeUndefined();
+    const m = ct.models.find((x) => x.alive)!;
+    placeUnit(scenario, s, comp.id, m.x + 2.2, m.y);
+    expect(unitGrants(scenario, s, comp).ward).toBe(5);
+    expect(unitGrants(scenario, s, ct).ward).toBe(5);
+  });
+
+  it('Guardian and Mentor: ward 5+ while both Galen and Doralia live', () => {
+    const { fresh, named, scenario } = setup();
+    const s = fresh();
+    const gd = named(s, 'Galen and Doralia ven Denst');
+    expect(unitGrants(scenario, s, gd).ward).toBe(5);
+    gd.models[1]!.alive = false;
+    expect(unitGrants(scenario, s, gd).ward).toBeUndefined();
+  });
+
+  it('Weapons of Banishment: +1 Damage in combat against Wizards and Priests', () => {
+    const { fresh, named, foes, order, use, mods, optionIds, scenario } = setup();
+    const s = fresh();
+    const gd = named(s, 'Galen and Doralia ven Denst');
+    const wiz = foes(s).find((f) =>
+      profileOf(scenario, f).keywords.some((k) => k.startsWith('WIZARD')),
+    )!;
+    const plain = foes(s).find(
+      (f) => !profileOf(scenario, f).keywords.some((k) => k.startsWith('WIZARD') || k === 'PRIEST'),
+    )!;
+    s.phase = 'hero';
+    expect(optionIds(s, gd)).not.toContain(WEAPONS_OF_BANISHMENT_ID);
+    order(s, gd);
+    expect(optionIds(s, gd)).toContain(WEAPONS_OF_BANISHMENT_ID);
+    use(s, gd, WEAPONS_OF_BANISHMENT_ID, { target: gd.id });
+    expect(mods(s, gd, wiz, 'fight', 'Weapons of Banishment')).toEqual([
+      { stat: 'damage', value: 1, source: 'Weapons of Banishment' },
+    ]);
+    expect(mods(s, gd, plain, 'fight', 'Weapons of Banishment')).toHaveLength(0);
+  });
+
+  it('Hunt with Conviction: +1 Damage against the unit picked at the start', () => {
+    const { fresh, named, foes, mods } = setup();
+    const s = fresh();
+    const hx = named(s, "Hexbane's Hunters");
+    const eff = s.effects?.find((e) => e.id === HUNT_WITH_CONVICTION_ID);
+    expect(eff).toBeDefined();
+    const hunted = s.units[eff!.targetUnit]!;
+    expect(mods(s, hx, hunted, 'fight', 'Hunt with Conviction')).toEqual([
+      { stat: 'damage', value: 1, source: 'Hunt with Conviction' },
+    ]);
+    const other = foes(s).find((f) => f.id !== hunted.id)!;
+    expect(mods(s, hx, other, 'fight', 'Hunt with Conviction')).toHaveLength(0);
+  });
+
+  it('Flamewood Stakes: mortal damage at the end of the turn to an enemy in combat', () => {
+    const { fresh, named, foes, fight, ctxOf } = setup();
+    const s = fresh();
+    const hx = named(s, "Hexbane's Hunters");
+    const enemy = foes(s)[0]!;
+    fight(s, hx, enemy);
+    const before = JSON.stringify(enemy.models);
+    let changed = false;
+    for (let seed = 1; seed < 10 && !changed; seed++) {
+      const t = fresh(seed);
+      const h = named(t, "Hexbane's Hunters");
+      const e = t.units[enemy.id]!;
+      fight(t, h, e);
+      const b = JSON.stringify(e.models) + (e.damage ?? 0);
+      EXT.turnEndChoices!(ctxOf(t), 0);
+      changed = JSON.stringify(e.models) + (e.damage ?? 0) !== b;
+    }
+    expect(before).toBeTruthy();
+    expect(changed).toBe(true);
+    expect(getAbility(FLAMEWOOD_STAKES_ID)).toBeDefined();
+  });
+
+  it('Prowling Ash Panther and Harrying Attacks: the enemy Thexa watches cannot score crits', () => {
+    const { fresh, named, foes, fight, ctxOf, scenario } = setup();
+    const s = fresh();
+    const jk = named(s, 'Jorvan Kreel, Heir of the Kraken');
+    const enemy = foes(s)[0]!;
+    fight(s, jk, enemy);
+    const opts = cs10aCombatOptions(scenario, s, jk).filter(
+      (o) => o.abilityId === PROWLING_ASH_PANTHER_ID,
+    );
+    expect(opts.length).toBeGreaterThan(0);
+    EXT.useAbility!(ctxOf(s), {
+      t: 'ability',
+      unit: jk.id,
+      abilityId: PROWLING_ASH_PANTHER_ID,
+      target: enemy.id,
+    });
+    const w = profileOf(scenario, enemy).weapons[0]!;
+    expect(critOnOf(scenario, s, { attacker: enemy, target: jk, weapon: w, mode: 'fight' })).toBe(
+      7,
+    );
+  });
+
+  it('Scythed Runners: after charging, D3 mortal damage to an enemy within 1"', () => {
+    const { fresh, named, foes, fight, optionIds } = setup();
+    const s = fresh();
+    const dc = named(s, 'Drakespawn Chariot');
+    fight(s, dc, foes(s)[0]!);
+    s.phase = 'charge';
+    expect(optionIds(s, dc)).not.toContain(SCYTHED_RUNNERS_ID);
+    dc.charged = true;
+    expect(optionIds(s, dc)).toContain(SCYTHED_RUNNERS_ID);
+  });
+
+  it('Run Down the Foe: offered only once the Cavalier-Marshal has charged', () => {
+    const { fresh, named, foes, fight, optionIds, use } = setup();
+    const s = fresh();
+    const cm = named(s, 'Freeguild Cavalier-Marshal');
+    const enemy = foes(s)[0]!;
+    fight(s, cm, enemy);
+    s.phase = 'charge';
+    expect(optionIds(s, cm)).not.toContain(RUN_DOWN_THE_FOE_ID);
+    cm.charged = true;
+    expect(optionIds(s, cm)).toContain(RUN_DOWN_THE_FOE_ID);
+    const ctx = use(s, cm, RUN_DOWN_THE_FOE_ID);
+    expect(ctx.events.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Cities of Sigmar Runelord and Pontifex Zenestra (CS11b)', () => {
+  it('Runes of Spellbreaking: the Runelord can unbind as if it were a Wizard (1)', () => {
+    const { fresh, named, foes, scenario } = setup(DEVOTED_LIST);
+    const s = fresh();
+    const rl = named(s, 'Runelord');
+    const caster = foes(s).find((f) => (profileOf(scenario, f).wizard ?? 0) > 0)!;
+    keepOnly(s, [rl.id, caster.id]);
+    placeUnit(scenario, s, rl.id, 20, 20);
+    placeUnit(scenario, s, caster.id, 20, 40);
+    expect(getAbility(RUNES_OF_SPELLBREAKING_ID)?.unbindsAsWizard).toBe(true);
+    expect(eligibleUnbinders(scenario, s, caster).map((u) => u.id)).toContain(rl.id);
+    rl.castsUsed = 1;
+    expect(eligibleUnbinders(scenario, s, caster).map((u) => u.id)).not.toContain(rl.id);
+  });
+
+  it('The Great Wheel Turns: slain Flagellants hit back with zealotry rolls', () => {
+    const { fresh, named, foes, ctxOf, scenario } = setup(DEVOTED_LIST);
+    let hurt = false;
+    for (let seed = 1; seed < 8 && !hurt; seed++) {
+      const s = fresh(seed);
+      const zen = named(s, 'Pontifex Zenestra, Matriarch of the Great Wheel');
+      const fl = named(s, 'Flagellants');
+      const enemy = foes(s)[0]!;
+      keepOnly(s, [zen.id, fl.id, enemy.id]);
+      placeUnit(scenario, s, fl.id, 20, 20);
+      placeUnit(scenario, s, zen.id, 20, 26);
+      placeUnit(scenario, s, enemy.id, 40, 40);
+      const before = JSON.stringify(enemy.models) + (enemy.damage ?? 0);
+      const events: GameEvent[] = [
+        {
+          t: 'attacks',
+          attacker: enemy.id,
+          target: fl.id,
+          weapon: 'x',
+          mode: 'fight',
+          attacks: 10,
+          hits: 6,
+          crits: 0,
+          wounds: 6,
+          unsaved: 6,
+          mortal: 0,
+          damage: 6,
+          warded: 0,
+          dice: [],
+        } as never,
+        { t: 'damage', unit: fl.id, amount: 6, slain: 6, destroyed: false, source: 'x' },
+      ];
+      EXT.afterAction!(ctxOf(s, events), 0);
+      hurt = JSON.stringify(enemy.models) + (enemy.damage ?? 0) !== before;
+    }
+    expect(hurt).toBe(true);
+  });
+
+  it('Vessel of Sigmar: asks for one effect, or two on 10+; Sanctified Ground makes chargers strike last', () => {
+    const { fresh, named, foes, ctxOf, scenario } = setup(DEVOTED_LIST);
+    const s = fresh();
+    const zen = named(s, 'Pontifex Zenestra, Matriarch of the Great Wheel');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [zen.id, enemy.id]);
+    placeUnit(scenario, s, zen.id, 20, 20);
+    placeUnit(scenario, s, enemy.id, 20, 27);
+    const ctx = ctxOf(s);
+    getAbility(VESSEL_OF_SIGMAR_ID)!.resolve!({ ctx, unit: zen, roll: 11 } as never);
+    const frame = s.stack.at(-1) as unknown as { key: string; max: number; player: 0 };
+    expect(frame.max).toBe(2);
+    EXT.onChoice!(ctx, frame as never, ['sanctified']);
+    EXT.afterAction!(
+      ctxOf(s, [{ t: 'chargeRoll', unit: enemy.id, dice: [4, 4], success: true }]),
+      0,
+    );
+    expect(strikeOrder(scenario, s, enemy)).toBe('strikeLast');
+  });
+});
+
+describe('Cities of Sigmar Combat Tactician (CS11c)', () => {
+  it('in the enemy hero phase, a Sigmarite Infantry unit moves and is under orders', () => {
+    const { fresh, named, foes, ctxOf, scenario, engine } = setup(TAHLIA_LIST);
+    const s = fresh();
+    const tv = named(s, 'Tahlia Vedra, Lioness of the Parch');
+    const sh = named(s, 'Freeguild Steelhelms');
+    keepOnly(s, [tv.id, sh.id, foes(s)[0]!.id]);
+    placeUnit(scenario, s, tv.id, 20, 20);
+    placeUnit(scenario, s, sh.id, 28, 20);
+    placeUnit(scenario, s, foes(s)[0]!.id, 40, 50);
+    s.phase = 'hero';
+    s.active = 1;
+    const ctx = ctxOf(s);
+    EXT.startOfPhase!(ctx, 0);
+    const frame = s.stack.at(-1) as unknown as { key: string; options: { id: string }[] };
+    expect(frame.options.map((o) => o.id)).toEqual([sh.id, 'none']);
+    s.stack.pop();
+    EXT.onChoice!(ctx, frame as never, [sh.id]);
+    expect(underOrders(s, sh)).toBe(true);
+    const top = s.stack.at(-1)!;
+    expect(top.t === 'place' && top.unit === sh.id && top.reason === 'normal').toBe(true);
+    expect(engine.decision(s)).toMatchObject({ kind: 'place', unit: sh.id });
+    expect(getAbility(COMBAT_TACTICIAN_ID)).toBeDefined();
+  });
+});
+
+describe("Cities of Sigmar Toll's Companions in the shadows (CS11d)", () => {
+  it('Hidden Agents takes Callis and Toll into the shadows; Emerge sets both up again', () => {
+    const { scenario, engine, named, ctxOf } = setup();
+    let s = engine.newGame(3, { deploy: true });
+    let offered = false;
+    for (let i = 0; i < 200; i++) {
+      const d = engine.decision(s);
+      if (!d || d.kind !== 'place' || d.reason !== 'deploy') break;
+      const unit = s.units[d.unit]!;
+      let action: Action;
+      if (unit.name === "Toll's Companions") {
+        expect(d).toMatchObject({ canAmbush: true, ambushAbilityId: HIDDEN_AGENTS_ID });
+        offered = true;
+        action = { t: 'ability', unit: d.unit, abilityId: HIDDEN_AGENTS_ID };
+      } else {
+        action = { t: 'place', placement: npcDeployPlacement(scenario, s, unit)! };
+      }
+      s = engine.apply(s, action).state;
+    }
+    expect(offered).toBe(true);
+    const comp = named(s, "Toll's Companions");
+    const ct = named(s, 'Callis and Toll');
+    expect(comp).toMatchObject({ status: 'reserve', inAmbush: true });
+    expect(ct).toMatchObject({ status: 'reserve', inAmbush: true });
+
+    const t = editable(s);
+    t.stack = [];
+    t.phase = 'movement';
+    t.active = 0;
+    t.round = 2;
+    const ctx = ctxOf(t);
+    EXT.startOfPhase!(ctx, 0);
+    const frame = t.stack.pop() as unknown as { key: string; defaults: string[] };
+    expect(frame.defaults).toEqual(['yes']);
+    EXT.onChoice!(ctx, frame as never, ['yes']);
+    const top = t.stack.at(-1)!;
+    const under = t.stack.at(-2)!;
+    expect(top.t === 'place' && top.unit === named(t, "Toll's Companions").id).toBe(true);
+    expect(under.t === 'place' && under.relocate?.kind === 'emerge').toBe(true);
+  });
+});
+
+describe('Cities of Sigmar Wildercorps scouts (CS11e)', () => {
+  it('Expert Pathfinders takes the Hunters and up to two others; Prepared Arrival sets them up', () => {
+    const { scenario, engine, ctxOf } = setup(SCOUT_LIST);
+    let s = engine.newGame(3, { deploy: true });
+    const joined: string[] = [];
+    let huntersDone = false;
+    for (let i = 0; i < 200; i++) {
+      const d = engine.decision(s);
+      if (!d || d.kind !== 'place' || d.reason !== 'deploy') break;
+      const unit = s.units[d.unit]!;
+      let action: Action;
+      if (unit.owner === 0 && unit.name === 'Wildercorps Hunters') {
+        expect(d).toMatchObject({ canAmbush: true, ambushAbilityId: EXPERT_PATHFINDERS_ID });
+        action = { t: 'ability', unit: d.unit, abilityId: EXPERT_PATHFINDERS_ID };
+        huntersDone = true;
+      } else if (
+        unit.owner === 0 &&
+        huntersDone &&
+        'canAmbush' in d &&
+        d.canAmbush &&
+        d.ambushAbilityId === EXPERT_PATHFINDERS_ID
+      ) {
+        joined.push(unit.name);
+        action = { t: 'ability', unit: d.unit, abilityId: EXPERT_PATHFINDERS_ID };
+      } else {
+        action = { t: 'place', placement: npcDeployPlacement(scenario, s, unit)! };
+      }
+      s = engine.apply(s, action).state;
+    }
+    expect(huntersDone).toBe(true);
+    expect(joined.length).toBe(2);
+    const scouting = Object.values(s.units).filter((u) => u.owner === 0 && u.status === 'reserve');
+    expect(scouting.length).toBe(3);
+
+    const t = editable(s);
+    t.stack = [];
+    t.phase = 'movement';
+    t.active = 0;
+    t.round = 2;
+    const ctx = ctxOf(t);
+    EXT.startOfPhase!(ctx, 0);
+    const frame = t.stack.pop() as unknown as { key: string; defaults: string[] };
+    expect(frame.key).toBe('cosPreparedArrival');
+    expect(frame.defaults).toEqual(['yes']);
+    EXT.onChoice!(ctx, frame as never, ['yes']);
+    const kinds = t.stack.map((f) => (f.t === 'place' ? f.relocate?.kind : undefined));
+    expect(kinds).toEqual(['emerge', 'emerge', 'edge']);
+    let u: GameState = t;
+    for (let i = 0; i < 3; i++) u = engine.apply(u, chooseAction(engine, u)).state;
+    expect(Object.values(u.units).filter((x) => x.owner === 0 && x.status === 'reserve')).toEqual(
+      [],
+    );
+  });
+});

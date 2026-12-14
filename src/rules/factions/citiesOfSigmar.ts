@@ -72,6 +72,8 @@ import {
   aliveIndices,
   unitFootprints,
 } from '../../engine/query.js';
+import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
+import { EMERGE_GAP } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { contestedObjective } from '../core/objectives.js';
 import { canCharge } from '../../engine/eligibility.js';
@@ -558,10 +560,17 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     // Pushed last, so asked first.
     askFormUp(ctx, player);
     askHaveNoMercy(ctx, player);
+    askMark(ctx, player);
+  },
+  startOfPhase(ctx, player) {
+    askCombatTactician(ctx, player);
+    askEmerge(ctx, player);
+    askPreparedArrival(ctx, player);
   },
   startOfGame(ctx, player) {
     // The last question pushed is asked first: the Last Blade, then Protective Focus.
     askGrudge(ctx, player);
+    askHunted(ctx, player);
     askProtectiveFocus(ctx, player);
     askLastBlade(ctx, player);
   },
@@ -569,12 +578,15 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     noteBombarded(ctx, player);
     grapeshot(ctx, player);
     cracklingWithFaith(ctx, player);
+    greatWheelTurns(ctx, player);
+    sanctifiedGround(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
     cs10aTurnEnd(ctx, player);
     sowHavoc(ctx, player);
     cindersAndAshes(ctx, player);
+    flamewoodStakes(ctx, player);
     askFieldSurgery(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -635,6 +647,30 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     return false;
   },
   onChoice(ctx, frame, ids) {
+    if (frame.key === ARRIVAL_KEY) {
+      answerPreparedArrival(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === EMERGE_KEY) {
+      answerEmerge(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === TACTICIAN_KEY) {
+      answerCombatTactician(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === VESSEL_KEY) {
+      answerVessel(ctx, frame, ids);
+      return;
+    }
+    if (frame.key === MARK_KEY) {
+      answerTarget(ctx, frame.player, RELENTLESS_HUNTERS_ID, 'The mark', frame, ids);
+      return;
+    }
+    if (frame.key === HUNTED_KEY) {
+      answerTarget(ctx, frame.player, HUNT_WITH_CONVICTION_ID, 'Hunted by the Order', frame, ids);
+      return;
+    }
     if (frame.key === GRUDGE_KEY) {
       answerGrudge(ctx, frame.player, String(frame.data?.unit ?? ''), ids);
       return;
@@ -4599,3 +4635,845 @@ registerAbility({
   effectGrants: (eff, unit) =>
     unit.id === eff.targetUnit && eff.data?.high === true && unit.charged ? { ward: 5 } : {},
 });
+
+// ─── CS11a: named heroes and the rest, first batch ─────────────────────────────────────
+
+export const DEATHLY_CANDLELIGHT_ID = '352b-b850-4fd5-eca5';
+export const OMINOUS_PRESENCE_ID = '0cda-e71a-a2a1-dd6e';
+export const RELENTLESS_HUNTERS_ID = 'ad1e-dc0e-d0d4-9016';
+export const RIGHT_TOOLS_ID = '913d-a159-a223-9eb9';
+export const SAVIOURS_OF_CINDERFALL_ID = '8d00-d4df-22fd-5950';
+export const GUARDIAN_AND_MENTOR_ID = '554-45f7-4ec0-53e2';
+export const WEAPONS_OF_BANISHMENT_ID = '79d9-79cb-1fab-684e';
+export const FLAMEWOOD_STAKES_ID = '5305-45e1-e7dc-2500';
+export const HUNT_WITH_CONVICTION_ID = '89c2-f7db-3ae0-9e44';
+export const HARRYING_ATTACKS_ID = '0758-9662-bc46-755e';
+export const PROWLING_ASH_PANTHER_ID = 'ebde-a75b-562f-c7fb';
+export const SCYTHED_RUNNERS_ID = 'e7e-9463-722-f0b9';
+export const RUN_DOWN_THE_FOE_ID = 'b1f7-272d-c217-cb7c';
+const MARK_KEY = 'cosMark';
+const HUNTED_KEY = 'cosHunted';
+
+/** Deathly Candlelight, casting value 7: the target cannot use commands this turn. */
+registerAbility({
+  id: DEATHLY_CANDLELIGHT_ID,
+  name: 'Deathly Candlelight',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'enemy',
+    range: 18,
+    // Ominous Presence: 18" instead of 12" for the rest of the turn.
+    filter: (scenario, state, source, t) =>
+      unitsWithin(scenario, source, t, 12) ||
+      effectsOnUnit(state, source.id).some((e) => e.id === OMINOUS_PRESENCE_ID),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (target) lay(ctx, DEATHLY_CANDLELIGHT_ID, 'Deathly Candlelight', unit, target, 'turn');
+  },
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
+});
+
+/** The enemy unit that is the mark, if any (Relentless Hunters). */
+export const markOf = (state: GameState, player: PlayerId): UnitState | undefined => {
+  const eff = (state.effects ?? []).find(
+    (e) => e.id === RELENTLESS_HUNTERS_ID && e.owner === player,
+  );
+  return eff ? state.units[eff.targetUnit] : undefined;
+};
+
+/**
+ * Relentless Hunters, Start of Battle Round: with no mark yet, pick an enemy Hero on the
+ * battlefield (any enemy unit when there is none). The default answer is the costliest (I242).
+ */
+function askMark(ctx: Ctx, player: PlayerId): void {
+  const hunters = unitsOf(ctx.s, player).find(
+    (u) => u.status !== 'destroyed' && carries(ctx.scenario, u, RELENTLESS_HUNTERS_ID),
+  );
+  if (!hunters || markOf(ctx.s, player)) return;
+  const onField = unitsOf(ctx.s, opponent(player)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !e.isManifestation &&
+      !profileOf(ctx.scenario, e).isFactionTerrain,
+  );
+  const heroes = onField.filter((e) => hasKeyword(ctx.scenario, e, 'HERO'));
+  const pool = heroes.length > 0 ? heroes : onField;
+  if (pool.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: MARK_KEY,
+    title: 'Relentless Hunters',
+    prompt: `Pick the mark for ${hunters.name}: its melee weapons do double damage against it.`,
+    options: pool.map((f) => ({ id: f.id, label: f.name })),
+    min: 1,
+    max: 1,
+    defaults: [costliest(ctx.scenario, pool).id],
+    data: { unit: hunters.id },
+  });
+}
+
+const costliest = (scenario: Scenario, units: UnitState[]): UnitState =>
+  [...units].sort(
+    (a, b) =>
+      profileOf(scenario, b).points - profileOf(scenario, a).points || (a.id < b.id ? -1 : 1),
+  )[0]!;
+
+/** Hunt with Conviction: asked at the start of the battle; a Wizard Hero if there is one (I242). */
+function askHunted(ctx: Ctx, player: PlayerId): void {
+  const hunters = unitsOf(ctx.s, player).find((u) =>
+    carries(ctx.scenario, u, HUNT_WITH_CONVICTION_ID),
+  );
+  if (!hunters) return;
+  const foes = unitsOf(ctx.s, opponent(player)).filter(
+    (e) => !e.isManifestation && !profileOf(ctx.scenario, e).isFactionTerrain,
+  );
+  const kw = (e: UnitState, k: string) => hasKeyword(ctx.scenario, e, k);
+  const wizardHeroes = foes.filter((e) => kw(e, 'WIZARD') && kw(e, 'HERO'));
+  const pool =
+    wizardHeroes.length > 0 ? wizardHeroes : foes.filter((e) => kw(e, 'WIZARD') || kw(e, 'HERO'));
+  if (pool.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: HUNTED_KEY,
+    title: 'Hunt with Conviction',
+    prompt: `Pick the unit hunted by the Order: +1 damage for ${hunters.name}'s attacks against it.`,
+    options: pool.map((f) => ({ id: f.id, label: f.name })),
+    min: 1,
+    max: 1,
+    defaults: [costliest(ctx.scenario, pool).id],
+    data: { unit: hunters.id },
+  });
+}
+
+function answerTarget(
+  ctx: Ctx,
+  player: PlayerId,
+  id: string,
+  name: string,
+  frame: { data?: Record<string, unknown> },
+  ids: readonly string[],
+): void {
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  const source = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!target || !source) return;
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: source.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'battle',
+  });
+}
+
+/** Right Tools for the Job: melee Damage doubled against the mark (fixed values only). */
+registerAbility({
+  id: RIGHT_TOOLS_ID,
+  name: 'Right Tools for the Job',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (self, sit, _scenario, state) => {
+    const d = sit.weapon.damage;
+    return sit.mode === 'fight' &&
+      sit.weapon.kind === 'melee' &&
+      d.n === 0 &&
+      markOf(state, self.owner)?.id === sit.target.id
+      ? [{ stat: 'damage', value: d.plus, source: 'Right Tools for the Job' }]
+      : [];
+  },
+});
+
+/** Ward (5+) for `source` and a friendly unit named `partner` wholly within its 3" (I242). */
+function pairWard(
+  scenario: Scenario,
+  state: GameState,
+  source: UnitState,
+  unit: UnitState,
+  partner: string,
+) {
+  if (source.status !== 'battlefield' || unit.owner !== source.owner) return {};
+  const near = (k: UnitState) =>
+    k.status === 'battlefield' &&
+    typeOf(scenario, k) === partner &&
+    unitWhollyWithin(scenario, source, k, 3);
+  if (unit.id === source.id) return unitsOf(state, unit.owner).some(near) ? { ward: 5 } : {};
+  return near(unit) ? { ward: 5 } : {};
+}
+
+registerAbility({
+  id: SAVIOURS_OF_CINDERFALL_ID,
+  name: 'Saviours of Cinderfall',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) =>
+    pairWard(scenario, state, source, unit, 'Callis and Toll'),
+});
+
+registerAbility({
+  id: GUARDIAN_AND_MENTOR_ID,
+  name: 'Guardian and Mentor',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit) => (aliveIndices(unit).length >= 2 ? { ward: 5 } : {}),
+});
+
+/** Harrying Attacks: the enemy unit Thexa is next to cannot score critical hits. */
+registerAbility({
+  id: HARRYING_ATTACKS_ID,
+  name: 'Harrying Attacks',
+  kind: 'passive',
+  bsdata: true,
+});
+
+const thexaOn = (state: GameState, unit: UnitState) =>
+  (state.effects ?? []).find(
+    (e) =>
+      e.id === PROWLING_ASH_PANTHER_ID &&
+      e.sourceUnit === unit.id &&
+      state.units[e.targetUnit]?.status === 'battlefield',
+  );
+
+COMBAT_ACTIVATED.push({
+  id: PROWLING_ASH_PANTHER_ID,
+  name: 'Prowling Ash Panther',
+  perUnit: true,
+  ok: (_scenario, state, unit) => !thexaOn(state, unit),
+  targets: (scenario, state, unit) => enemiesInCombat(scenario, state, unit),
+  use: (ctx, unit, target) => {
+    if (!target) return;
+    ctx.s.effects = (ctx.s.effects ?? []).filter(
+      (e) => !(e.id === PROWLING_ASH_PANTHER_ID && e.sourceUnit === unit.id),
+    );
+    addEffect(ctx.s, {
+      id: PROWLING_ASH_PANTHER_ID,
+      name: 'Thexa',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+    const roll = rollD3(ctx, unit.owner, `Prowling Ash Panther (${target.name}, 2+)`);
+    if (roll >= 2)
+      inflictMortalDamage(ctx, target, roll, 'Prowling Ash Panther', { immediate: true });
+  },
+});
+
+CS8_ACTIVATED.push(
+  {
+    ids: [OMINOUS_PRESENCE_ID],
+    name: 'Ominous Presence',
+    label: 'Ominous Presence',
+    phase: 'hero',
+    targets: (_scenario, state, unit) =>
+      selfIf(!effectsOnUnit(state, unit.id).some((e) => e.id === OMINOUS_PRESENCE_ID), unit),
+    use: (ctx, unit) => {
+      if (passes(ctx, unit, 'Ominous Presence (3+)'))
+        lay(ctx, OMINOUS_PRESENCE_ID, 'Ominous Presence', unit, unit, 'turn');
+    },
+  },
+  {
+    ids: [WEAPONS_OF_BANISHMENT_ID],
+    name: 'Weapons of Banishment',
+    label: 'Weapons of Banishment',
+    phase: 'hero',
+    targets: (scenario, state, unit) =>
+      unitsOf(state, unit.owner).filter(
+        (t) =>
+          !t.isManifestation &&
+          hasKeyword(scenario, t, 'SIGMARITE') &&
+          underOrders(state, t) &&
+          (t.id === unit.id || near(scenario, state, unit, t)),
+      ),
+    use: (ctx, unit, [t]) => {
+      if (t)
+        lay(ctx, WEAPONS_OF_BANISHMENT_ID, 'Weapons of Banishment', unit, t, 'startOfNextTurn');
+    },
+  },
+  {
+    ids: [SCYTHED_RUNNERS_ID],
+    name: 'Scythed Runners',
+    label: 'Scythed Runners',
+    phase: 'charge',
+    targets: (scenario, state, unit) =>
+      unit.charged
+        ? unitsOf(state, opponent(unit.owner)).filter(
+            (e) =>
+              e.status === 'battlefield' && !e.isManifestation && unitsWithin(scenario, unit, e, 1),
+          )
+        : [],
+    use: (ctx, unit, [t]) => {
+      if (!t) return;
+      const roll = rollD3(ctx, unit.owner, `Scythed Runners (${t.name}, 2+)`);
+      if (roll >= 2) inflictMortalDamage(ctx, t, roll, 'Scythed Runners', { immediate: true });
+    },
+  },
+  {
+    ids: [RUN_DOWN_THE_FOE_ID],
+    name: 'Run Down the Foe',
+    label: 'Run Down the Foe',
+    phase: 'charge',
+    targets: (_scenario, _state, unit) => selfIf(unit.charged, unit),
+    use: (ctx, unit) => {
+      const others = unitsOf(ctx.s, unit.owner)
+        .filter(
+          (t) =>
+            t.charged &&
+            hasKeyword(ctx.scenario, t, 'SIGMARITE') &&
+            hasKeyword(ctx.scenario, t, 'CAVALRY') &&
+            !hasKeyword(ctx.scenario, t, 'HERO') &&
+            within(ctx.scenario, unit, t),
+        )
+        .slice(0, 2);
+      for (const t of [unit, ...others]) {
+        const foe = enemiesInCombat(ctx.scenario, ctx.s, t).sort((a, b) =>
+          a.id < b.id ? -1 : 1,
+        )[0];
+        if (!foe) continue;
+        const roll = rollD3(ctx, unit.owner, `Run Down the Foe (${foe.name}, 2+)`);
+        if (roll >= 2) inflictMortalDamage(ctx, foe, roll, 'Run Down the Foe', { immediate: true });
+      }
+    },
+  },
+);
+
+/** Flamewood Stakes, End of Any Turn: used for you on the first enemy unit in combat (I242). */
+function flamewoodStakes(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (unit.status !== 'battlefield' || !carries(ctx.scenario, unit, FLAMEWOOD_STAKES_ID))
+      continue;
+    const foe = enemiesInCombat(ctx.scenario, ctx.s, unit).sort((a, b) =>
+      a.id < b.id ? -1 : 1,
+    )[0];
+    if (!foe) continue;
+    const roll = rollD3(ctx, player, `Flamewood Stakes (${foe.name}, 2+)`);
+    if (roll < 2) continue;
+    const bonus = ['DEATH', 'DAEMON', 'WIZARD'].some((k) => hasKeyword(ctx.scenario, foe, k))
+      ? 1
+      : 0;
+    inflictMortalDamage(ctx, foe, roll + bonus, 'Flamewood Stakes', { immediate: true });
+  }
+}
+
+for (const [id, name] of [
+  [OMINOUS_PRESENCE_ID, 'Ominous Presence'],
+  [RELENTLESS_HUNTERS_ID, 'Relentless Hunters'],
+  [WEAPONS_OF_BANISHMENT_ID, 'Weapons of Banishment'],
+  [FLAMEWOOD_STAKES_ID, 'Flamewood Stakes'],
+  [HUNT_WITH_CONVICTION_ID, 'Hunt with Conviction'],
+  [PROWLING_ASH_PANTHER_ID, 'Prowling Ash Panther'],
+  [SCYTHED_RUNNERS_ID, 'Scythed Runners'],
+  [RUN_DOWN_THE_FOE_ID, 'Run Down the Foe'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+reg(PROWLING_ASH_PANTHER_ID, {
+  // Harrying Attacks: while Thexa is next to the unit, its attacks cannot score critical hits.
+  effectNoCrits: (eff, sit, scenario, state) => {
+    const kreel = state.units[eff.sourceUnit];
+    return (
+      sit.attacker.id === eff.targetUnit &&
+      kreel?.status === 'battlefield' &&
+      carries(scenario, kreel, HARRYING_ATTACKS_ID)
+    );
+  },
+});
+reg(HUNT_WITH_CONVICTION_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.sourceUnit && sit.target.id === eff.targetUnit
+      ? [{ stat: 'damage', value: 1, source: 'Hunt with Conviction' }]
+      : [],
+});
+reg(WEAPONS_OF_BANISHMENT_ID, {
+  effectModifiers: (eff, sit, scenario, state) => {
+    if (sit.mode !== 'fight' || sit.attacker.id !== eff.targetUnit) return [];
+    const galen = state.units[eff.sourceUnit];
+    const t = sit.target;
+    const foeOk =
+      t.isManifestation || hasKeyword(scenario, t, 'WIZARD') || hasKeyword(scenario, t, 'PRIEST');
+    const stillNear =
+      !!galen &&
+      galen.status === 'battlefield' &&
+      underOrders(state, sit.attacker) &&
+      (galen.id === sit.attacker.id || unitWhollyWithin(scenario, galen, sit.attacker, RANGE));
+    return foeOk && stillNear
+      ? [{ stat: 'damage', value: 1, source: 'Weapons of Banishment' }]
+      : [];
+  },
+});
+
+// ─── CS11b: Runelord and Pontifex Zenestra ────────────────────────────────────────────
+
+export const RUNES_OF_SPELLBREAKING_ID = '2b08-4cd-6cbe-7479';
+export const GREAT_WHEEL_TURNS_ID = 'c3e7-338c-f601-da40';
+export const VESSEL_OF_SIGMAR_ID = 'ff25-d46d-a55f-3561';
+const VESSEL_KEY = 'cosVessel';
+const SANCTIFIED_GROUND = 'sanctified';
+const ARDENT_PRAYERS = 'ardent';
+const CAST_OUT_EVIL = 'castOut';
+const SANCTIFIED_STRIKE_LAST_ID = `${VESSEL_OF_SIGMAR_ID}:strike-last`;
+
+registerAbility({
+  id: RUNES_OF_SPELLBREAKING_ID,
+  name: 'Runes of Spellbreaking',
+  kind: 'passive',
+  bsdata: true,
+  unbindsAsWizard: true,
+});
+
+const vesselOn = (state: GameState, unit: UnitState, effect: string): boolean =>
+  (state.effects ?? []).some(
+    (e) =>
+      e.id === VESSEL_OF_SIGMAR_ID && e.sourceUnit === unit.id && e.data?.['effect'] === effect,
+  );
+
+/**
+ * The Great Wheel Turns: for each model of a friendly Sigmarite unit wholly within 12" of
+ * Zenestra slain by a combat attack, zealotry rolls of D6 equal to its Health; each 6+ (5+ with
+ * Ardent Prayers) is 1 mortal damage on the attacker (I243).
+ */
+function greatWheelTurns(ctx: Ctx, player: PlayerId): void {
+  const wheels = unitsOf(ctx.s, player).filter(
+    (u) => u.status === 'battlefield' && carries(ctx.scenario, u, GREAT_WHEEL_TURNS_ID),
+  );
+  if (wheels.length === 0) return;
+  const owed = new Map<string, number>();
+  let last: Extract<GameEvent, { t: 'attacks' }> | undefined;
+  for (const ev of ctx.events) {
+    if (ev.t === 'attacks') last = ev.mode === 'fight' ? ev : undefined;
+    if (ev.t !== 'damage' || ev.slain <= 0 || !last || ev.unit !== last.target) continue;
+    const target = ctx.s.units[ev.unit];
+    const attacker = ctx.s.units[last.attacker];
+    if (!target || !attacker || target.owner !== player || attacker.owner === player) continue;
+    if (!hasKeyword(ctx.scenario, target, 'SIGMARITE')) continue;
+    const wheel = wheels.find(
+      (z) =>
+        z.id === target.id ||
+        (unitWhollyWithin(ctx.scenario, z, target, RANGE) &&
+          isUnitVisible(ctx.scenario, ctx.s, z, target)),
+    );
+    if (!wheel) continue;
+    const need = vesselOn(ctx.s, wheel, ARDENT_PRAYERS) ? 5 : 6;
+    const health = profileOf(ctx.scenario, target).health;
+    let hits = 0;
+    for (let i = 0; i < ev.slain * health; i++) if (rollD6(ctx) >= need) hits++;
+    if (hits > 0) owed.set(attacker.id, (owed.get(attacker.id) ?? 0) + hits);
+  }
+  for (const [id, amount] of owed) {
+    const attacker = ctx.s.units[id];
+    if (attacker?.status === 'battlefield')
+      inflictMortalDamage(ctx, attacker, amount, 'The Great Wheel Turns', { immediate: true });
+  }
+}
+
+/** Sanctified Ground: an enemy unit that makes a charge roll within 9" of Zenestra strikes last. */
+function sanctifiedGround(ctx: Ctx, player: PlayerId): void {
+  for (const ev of ctx.events) {
+    if (ev.t !== 'chargeRoll') continue;
+    const charger = ctx.s.units[ev.unit];
+    if (!charger || charger.owner === player) continue;
+    const zen = unitsOf(ctx.s, player).find(
+      (z) =>
+        z.status === 'battlefield' &&
+        vesselOn(ctx.s, z, SANCTIFIED_GROUND) &&
+        unitsWithin(ctx.scenario, z, charger, 9) &&
+        isUnitVisible(ctx.scenario, ctx.s, z, charger),
+    );
+    if (zen) lay(ctx, SANCTIFIED_STRIKE_LAST_ID, 'Sanctified Ground', zen, charger, 'turn');
+  }
+}
+
+registerAbility({
+  id: SANCTIFIED_STRIKE_LAST_ID,
+  name: 'Sanctified Ground',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-LAST'] } : {}),
+});
+
+const wizardsAndPriests = (scenario: Scenario, state: GameState, zen: UnitState) =>
+  unitsOf(state, opponent(zen.owner)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      (hasKeyword(scenario, e, 'PRIEST') || (profileOf(scenario, e).wizard ?? 0) > 0) &&
+      isUnitVisible(scenario, state, zen, e),
+  );
+
+/** Vessel of Sigmar, chanting value 5: one effect, or two different ones on 10+ (I243). */
+registerAbility({
+  id: VESSEL_OF_SIGMAR_ID,
+  name: 'Vessel of Sigmar',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 5,
+  resolve: ({ ctx, unit, roll }) => {
+    const options = [
+      { id: SANCTIFIED_GROUND, label: 'Sanctified Ground: chargers within 9" strike last' },
+      { id: ARDENT_PRAYERS, label: 'Ardent Prayers: +1 to zealotry rolls' },
+      {
+        id: CAST_OUT_EVIL,
+        label: 'Cast Out Evil: D3 mortal damage to each enemy Wizard and Priest',
+      },
+    ];
+    const max = (roll ?? 0) >= 10 ? 2 : 1;
+    const defaults =
+      wizardsAndPriests(ctx.scenario, ctx.s, unit).length > 0
+        ? [CAST_OUT_EVIL, SANCTIFIED_GROUND].slice(0, max)
+        : [SANCTIFIED_GROUND, ARDENT_PRAYERS].slice(0, max);
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player: unit.owner,
+      key: VESSEL_KEY,
+      title: 'Vessel of Sigmar',
+      prompt: max === 2 ? 'Pick up to 2 different effects.' : 'Pick 1 effect.',
+      options,
+      min: 1,
+      max,
+      defaults,
+      data: { unit: unit.id },
+    });
+  },
+});
+
+function answerVessel(
+  ctx: Ctx,
+  frame: { data?: Record<string, unknown> },
+  ids: readonly string[],
+): void {
+  const zen = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!zen) return;
+  for (const id of new Set(ids)) {
+    if (id === CAST_OUT_EVIL) {
+      for (const e of wizardsAndPriests(ctx.scenario, ctx.s, zen)) {
+        const roll = rollD3(ctx, zen.owner, `Cast Out Evil (${e.name}, 2+)`);
+        if (roll >= 2) inflictMortalDamage(ctx, e, roll, 'Cast Out Evil', { immediate: true });
+      }
+    } else {
+      lay(ctx, VESSEL_OF_SIGMAR_ID, 'Vessel of Sigmar', zen, zen, 'startOfNextTurn', {
+        effect: id,
+      });
+    }
+  }
+}
+
+// ─── CS11c: Tahlia Vedra's Combat Tactician ────────────────────────────────────────────
+
+export const COMBAT_TACTICIAN_ID = 'b2eb-5ea1-28d9-2b4e';
+const TACTICIAN_KEY = 'cosCombatTactician';
+
+registerAbility({
+  id: COMBAT_TACTICIAN_ID,
+  name: 'Combat Tactician',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Friendly Sigmarite Infantry not in combat, wholly within 18" of and visible to Tahlia. */
+function tacticianTargets(scenario: Scenario, state: GameState, tahlia: UnitState): UnitState[] {
+  return unitsOf(state, tahlia.owner).filter(
+    (t) =>
+      t.status === 'battlefield' &&
+      !t.isManifestation &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      hasKeyword(scenario, t, 'INFANTRY') &&
+      enemiesInCombat(scenario, state, t).length === 0 &&
+      unitWhollyWithin(scenario, tahlia, t, 18) &&
+      isUnitVisible(scenario, state, tahlia, t),
+  );
+}
+
+/**
+ * Combat Tactician, enemy hero phase: asked at its start while Tahlia is not in combat. The
+ * target makes a Normal Move and is under orders for the rest of the battle round (I244).
+ */
+function askCombatTactician(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'hero' || ctx.s.active === player) return;
+  const tahlia = unitsOf(ctx.s, player).find(
+    (u) =>
+      u.status === 'battlefield' &&
+      carries(ctx.scenario, u, COMBAT_TACTICIAN_ID) &&
+      enemiesInCombat(ctx.scenario, ctx.s, u).length === 0,
+  );
+  if (!tahlia) return;
+  const targets = tacticianTargets(ctx.scenario, ctx.s, tahlia);
+  if (targets.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: TACTICIAN_KEY,
+    title: 'Combat Tactician',
+    prompt: `Pick a unit for ${tahlia.name}'s Combat Tactician: it makes a Normal Move and is under orders this battle round.`,
+    options: [
+      ...targets.map((t) => ({ id: t.id, label: t.name })),
+      { id: 'none', label: 'Do not use it' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: ['none'],
+    data: { unit: tahlia.id },
+  });
+}
+
+function answerCombatTactician(
+  ctx: Ctx,
+  frame: { data?: Record<string, unknown> },
+  ids: readonly string[],
+): void {
+  const tahlia = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ids[0] && ids[0] !== 'none' ? ctx.s.units[ids[0]] : undefined;
+  if (!tahlia || !target) return;
+  if (!tacticianTargets(ctx.scenario, ctx.s, tahlia).some((t) => t.id === target.id)) {
+    illegal('Pick a friendly Sigmarite Infantry unit wholly within 18" and not in combat.');
+  }
+  if (!underOrders(ctx.s, target)) {
+    addEffect(ctx.s, {
+      id: UNDER_ORDERS_ID,
+      name: 'Under orders',
+      sourceUnit: tahlia.id,
+      targetUnit: target.id,
+      owner: tahlia.owner,
+      expires: 'battle',
+    });
+  }
+  ctx.s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'normal',
+    allowance: profileOf(ctx.scenario, target).move,
+    dice: [],
+    neverInCombat: true,
+    extraMove: true,
+  });
+}
+
+// ─── CS11d: Toll's Companions in the shadows ───────────────────────────────────────────
+
+export const HIDDEN_AGENTS_ID = 'ec0d-61fe-e091-53c8';
+export const EMERGE_FROM_SHADOWS_ID = 'cae9-c53e-5937-cec3';
+const EMERGE_KEY = 'cosEmerge';
+
+registerAbility({ id: HIDDEN_AGENTS_ID, name: 'Hidden Agents', kind: 'activated', bsdata: true });
+registerAbility({
+  id: EMERGE_FROM_SHADOWS_ID,
+  name: 'Emerge from the Shadows',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Hidden Agents: Toll's Companions take an undeployed Callis and Toll into the shadows (I245). */
+registerReserveDeploy(HIDDEN_AGENTS_ID, {
+  label: 'Hidden Agents: set up in reserve in the shadows with Callis and Toll',
+  note: '{unit} are set up in reserve in the shadows (Hidden Agents).',
+  needsPartners: true,
+  partners: (scenario, state, unit) =>
+    undeployed(state, unit)
+      .filter((u) => typeOf(scenario, u) === 'Callis and Toll')
+      .slice(0, 1),
+});
+
+/**
+ * Emerge from the Shadows, asked at the start of your movement phase while Toll's Companions
+ * are in the shadows: they are set up more than 9" from all enemy units, then Callis and Toll
+ * wholly within 6" of them and more than 9" from all enemy units (I245).
+ */
+/** `player`'s units waiting in reserve. */
+const reserveOf = (state: GameState, player: PlayerId): UnitState[] =>
+  state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter((u) => u.owner === player && u.status === 'reserve');
+
+function askEmerge(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement' || ctx.s.active !== player) return;
+  const comp = reserveOf(ctx.s, player).find(
+    (u) =>
+      u.status === 'reserve' &&
+      u.inAmbush === true &&
+      carries(ctx.scenario, u, EMERGE_FROM_SHADOWS_ID),
+  );
+  if (!comp) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: EMERGE_KEY,
+    title: 'Emerge from the Shadows',
+    prompt: `Set up ${comp.name} and Callis and Toll from the shadows now?`,
+    options: [
+      { id: 'yes', label: 'Emerge now' },
+      { id: 'no', label: 'Stay in the shadows' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: [ctx.s.round >= 2 ? 'yes' : 'no'],
+    data: { unit: comp.id },
+  });
+}
+
+function answerEmerge(
+  ctx: Ctx,
+  frame: { data?: Record<string, unknown> },
+  ids: readonly string[],
+): void {
+  const comp = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!comp || ids[0] !== 'yes' || comp.status !== 'reserve') return;
+  const callis = reserveOf(ctx.s, comp.owner).find(
+    (u) =>
+      u.status === 'reserve' &&
+      u.inAmbush === true &&
+      typeOf(ctx.scenario, u) === 'Callis and Toll',
+  );
+  if (callis) {
+    ctx.s.stack.push({
+      t: 'place',
+      unit: callis.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: EMERGE_GAP,
+      relocate: { kind: 'emerge', target: comp.id },
+    });
+  }
+  ctx.s.stack.push({
+    t: 'place',
+    unit: comp.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: EMERGE_GAP,
+    relocate: { kind: 'chameleon' },
+  });
+}
+
+// ─── CS11e: Wildercorps Hunters scouting ahead ─────────────────────────────────────────
+
+export const EXPERT_PATHFINDERS_ID = '4493-25a0-a260-4032';
+export const PREPARED_ARRIVAL_ID = '999-bad3-ee40-5bca';
+const SCOUTING_ID = `${EXPERT_PATHFINDERS_ID}:scouting`;
+const ARRIVAL_KEY = 'cosPreparedArrival';
+const PATHFINDER_COMPANIONS = 2;
+
+registerAbility({
+  id: EXPERT_PATHFINDERS_ID,
+  name: 'Expert Pathfinders',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: PREPARED_ARRIVAL_ID,
+  name: 'Prepared Arrival',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: SCOUTING_ID, name: 'Scouting ahead', kind: 'passive' });
+
+/** Units scouting ahead with the Wildercorps Hunters `hunters` (the Hunters not included). */
+const scoutsWith = (state: GameState, hunters: UnitState): UnitState[] =>
+  (state.effects ?? [])
+    .filter(
+      (e) => e.id === SCOUTING_ID && e.sourceUnit === hunters.id && e.targetUnit !== hunters.id,
+    )
+    .map((e) => state.units[e.targetUnit]!)
+    .filter((u) => u?.status === 'reserve');
+
+/** Hunters of `player` scouting ahead, still in reserve. */
+const scoutingHunters = (state: GameState, player: PlayerId): UnitState[] =>
+  reserveOf(state, player).filter((u) =>
+    (state.effects ?? []).some(
+      (e) => e.id === SCOUTING_ID && e.sourceUnit === u.id && e.targetUnit === u.id,
+    ),
+  );
+
+const pathfinderOk = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'SIGMARITE') &&
+  !hasKeyword(scenario, unit, 'MONSTER') &&
+  !hasKeyword(scenario, unit, 'WAR MACHINE') &&
+  !profileOf(scenario, unit).isFactionTerrain;
+
+/**
+ * Expert Pathfinders: the Hunters go into reserve scouting ahead when they deploy; then up to
+ * two other undeployed eligible units may join them, each in place of deploying (I246).
+ */
+registerReserveDeploy(EXPERT_PATHFINDERS_ID, {
+  label: 'Expert Pathfinders: set up in reserve scouting ahead',
+  note: '{unit} set up in reserve scouting ahead (Expert Pathfinders).',
+  offeredTo: (scenario, state, unit) => {
+    if (carries(scenario, unit, EXPERT_PATHFINDERS_ID))
+      return scoutingHunters(state, unit.owner).length === 0;
+    if (!pathfinderOk(scenario, unit)) return false;
+    return scoutingHunters(state, unit.owner).some(
+      (h) => scoutsWith(state, h).length < PATHFINDER_COMPANIONS,
+    );
+  },
+  after: (ctx, unit) => {
+    const hunters = carries(ctx.scenario, unit, EXPERT_PATHFINDERS_ID)
+      ? unit
+      : scoutingHunters(ctx.s, unit.owner).find(
+          (h) => scoutsWith(ctx.s, h).length < PATHFINDER_COMPANIONS,
+        );
+    if (!hunters) return;
+    addEffect(ctx.s, {
+      id: SCOUTING_ID,
+      name: 'Scouting ahead',
+      sourceUnit: hunters.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+  },
+});
+
+/**
+ * Prepared Arrival, asked at the start of your movement phase while the Hunters scout ahead:
+ * they are set up wholly within 9" of a battlefield edge and more than 9" from all enemy units,
+ * then each unit scouting with them wholly within 12" of them (I246).
+ */
+function askPreparedArrival(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement' || ctx.s.active !== player) return;
+  const hunters = scoutingHunters(ctx.s, player)[0];
+  if (!hunters) return;
+  pushPackChoice(ctx, {
+    packId: COS_PACK_ID,
+    player,
+    key: ARRIVAL_KEY,
+    title: 'Prepared Arrival',
+    prompt: `Set up ${hunters.name} and the units scouting with them now?`,
+    options: [
+      { id: 'yes', label: 'Arrive now' },
+      { id: 'no', label: 'Keep scouting' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: [ctx.s.round >= 2 ? 'yes' : 'no'],
+    data: { unit: hunters.id },
+  });
+}
+
+function answerPreparedArrival(
+  ctx: Ctx,
+  frame: { data?: Record<string, unknown> },
+  ids: readonly string[],
+): void {
+  const hunters = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!hunters || ids[0] !== 'yes' || hunters.status !== 'reserve') return;
+  for (const u of [...scoutsWith(ctx.s, hunters)].reverse()) {
+    ctx.s.stack.push({
+      t: 'place',
+      unit: u.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: EMERGE_GAP,
+      relocate: { kind: 'emerge', target: hunters.id, reach: 12 },
+    });
+  }
+  ctx.s.stack.push({
+    t: 'place',
+    unit: hunters.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: EMERGE_GAP,
+    relocate: { kind: 'edge', reach: 9 },
+  });
+}

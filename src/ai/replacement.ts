@@ -72,6 +72,33 @@ export function replacementPlacement(
 }
 
 /**
+ * A spot wholly within `reach` of `target` (Emerge from the Shadows, Prepared Arrival): rings
+ * round the target, nearest first, each facing the nearest objective it wants.
+ */
+export function nearTargetPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  target: UnitState,
+  reach: number,
+): Placement | null {
+  const c = unitCentre(target);
+  const goal = wantedObjectives(engine, state, unit.owner, unit)[0] ?? c;
+  for (let r = 2; r <= reach; r += 2) {
+    for (let a = 0; a < 360; a += 30) {
+      const centre = {
+        x: c.x + Math.cos((a * Math.PI) / 180) * r,
+        y: c.y + Math.sin((a * Math.PI) / 180) * r,
+      };
+      const facing = (Math.atan2(goal.y - centre.y, goal.x - centre.x) * 180) / Math.PI;
+      const p = formPlacement(engine.scenario, unit, centre, facing);
+      if (engine.checkPlacement(state, p).length === 0) return p;
+    }
+  }
+  return null;
+}
+
+/**
  * The command to take now, or null. `phase` is the NPC's own: movement for The Goddess Of Life
  * (Alarielle, once she is destroyed), end for The Land Awakens (the destroyed unit worth the
  * most points; more models first on a tie).

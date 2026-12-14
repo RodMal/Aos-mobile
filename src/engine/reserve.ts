@@ -30,8 +30,75 @@ const has = (scenario: Scenario, unit: UnitState, id: string): boolean =>
 /** Hidden Agent (Maleneth Witchblade): set up in reserve in hiding, used like Hidden Hunters (I205). */
 export const HIDDEN_AGENT_ID = '5fc0-6950-3c0a-e660';
 
+/**
+ * A faction's deployment ability that sets a unit up in reserve like Hidden Hunters (Hidden
+ * Agents of Toll's Companions). `partners` are other undeployed units that go into reserve with
+ * it; with `needsPartners`, the ability cannot be used without them.
+ */
+export interface ReserveDeploy {
+  /** The button text, e.g. 'Hidden Agents: set up in reserve in the shadows'. */
+  label: string;
+  /** The note when it is used; `{unit}` is replaced by the units' names. */
+  note: string;
+  partners?: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[];
+  needsPartners?: boolean;
+  /**
+   * Who may use it, in place of carrying the ability (Expert Pathfinders: other units join the
+   * Wildercorps Hunters scouting ahead).
+   */
+  offeredTo?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+  /** Run once the unit and its partners are in reserve. */
+  after?: (ctx: Ctx, unit: UnitState, partners: UnitState[]) => void;
+}
+
+const RESERVE_DEPLOYS = new Map<string, ReserveDeploy>();
+
+export function registerReserveDeploy(id: string, def: ReserveDeploy): void {
+  RESERVE_DEPLOYS.set(id, def);
+}
+
+/** True for any ability id that sets a unit up in reserve at deployment. */
+export function isReserveDeployId(id: string): boolean {
+  return id === HIDDEN_HUNTERS_ID || id === HIDDEN_AGENT_ID || RESERVE_DEPLOYS.has(id);
+}
+
+export function reserveDeployDef(id: string): ReserveDeploy | undefined {
+  return RESERVE_DEPLOYS.get(id);
+}
+
+/** Undeployed units of `unit`'s army still waiting for their deployment `place` frame. */
+export function undeployed(state: GameState, unit: UnitState): UnitState[] {
+  return state.stack.flatMap((f) => {
+    if (f.t !== 'place' || f.reason !== 'deploy') return [];
+    const u = state.units[f.unit];
+    return u && u.owner === unit.owner && u.id !== unit.id && !u.inAmbush ? [u] : [];
+  });
+}
+
+/** A registered reserve deployment that `unit` can use now, if any. */
+function factionReserveDeploy(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): string | null {
+  for (const [id, def] of RESERVE_DEPLOYS) {
+    if (def.offeredTo ? !def.offeredTo(scenario, state, unit) : !has(scenario, unit, id)) continue;
+    if (def.needsPartners && (def.partners?.(scenario, state, unit) ?? []).length === 0) continue;
+    return id;
+  }
+  return null;
+}
+
 /** The deployment ability that sets `unit` up in reserve: Hidden Agent or Hidden Hunters. */
-export function reserveDeployAbility(scenario: Scenario, unit: UnitState): string {
+export function reserveDeployAbility(
+  scenario: Scenario,
+  unit: UnitState,
+  state?: GameState,
+): string {
+  if (state) {
+    const own = factionReserveDeploy(scenario, state, unit);
+    if (own) return own;
+  }
   return has(scenario, unit, HIDDEN_AGENT_ID) ? HIDDEN_AGENT_ID : HIDDEN_HUNTERS_ID;
 }
 
@@ -45,7 +112,9 @@ export function canHiddenHunters(scenario: Scenario, state: GameState, unit: Uni
     unit.status === 'reserve' &&
     !unit.inAmbush &&
     !isFactionTerrainUnit(scenario, unit) &&
-    (has(scenario, unit, HIDDEN_HUNTERS_ID) || has(scenario, unit, HIDDEN_AGENT_ID))
+    (has(scenario, unit, HIDDEN_HUNTERS_ID) ||
+      has(scenario, unit, HIDDEN_AGENT_ID) ||
+      factionReserveDeploy(scenario, state, unit) !== null)
   );
 }
 

@@ -1,5 +1,6 @@
 /** Placing a unit (move, run, retreat, charge, pile-in): status, re-form tools, confirm. */
 import { HIDDEN_HUNTERS_ID } from '../../engine/abilities/seraphon.js';
+import { reserveDeployDef } from '../../engine/reserve.js';
 import { commandBlocker } from '../../rules/core/commands.js';
 import { TIME_FLOW_REROLL_ID, timeFlowReroll } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
@@ -263,9 +264,11 @@ export function PlacePanel() {
           }}
           data-testid="hidden-hunters"
         >
-          {d.ambushAbilityId && d.ambushAbilityId !== HIDDEN_HUNTERS_ID
-            ? 'Hidden Agent: set up in reserve in hiding'
-            : 'Hidden Hunters: set up in reserve in ambush'}
+          {d.ambushAbilityId && reserveDeployDef(d.ambushAbilityId)
+            ? reserveDeployDef(d.ambushAbilityId)!.label
+            : d.ambushAbilityId && d.ambushAbilityId !== HIDDEN_HUNTERS_ID
+              ? 'Hidden Agent: set up in reserve in hiding'
+              : 'Hidden Hunters: set up in reserve in ambush'}
         </button>
       )}
       <div className="confirm-row">

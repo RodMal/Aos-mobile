@@ -108,8 +108,8 @@ import {
 } from './commands.js';
 import { flushMortalDamage, npcGlamourweaveReroll } from './combat.js';
 import { chooseSweep, declareCharge, hiddenHunters, place, skipPlace } from './placing.js';
-import { chameleonAmbush, HIDDEN_AGENT_ID } from './reserve.js';
-import { CHAMELEON_AMBUSH_ID, HIDDEN_HUNTERS_ID } from './abilities/seraphon.js';
+import { chameleonAmbush, isReserveDeployId } from './reserve.js';
+import { CHAMELEON_AMBUSH_ID } from './abilities/seraphon.js';
 import { answerReaction, offerEndOfPhaseReaction } from './reactions.js';
 import { declareFight, declareShoot, declareTargets, settle } from './declare.js';
 
@@ -364,7 +364,7 @@ export function createEngine(scenario: Scenario): Engine {
           rerollCharge(ctx, action.unit);
         } else if (
           action.t === 'ability' &&
-          (action.abilityId === HIDDEN_HUNTERS_ID || action.abilityId === HIDDEN_AGENT_ID) &&
+          isReserveDeployId(action.abilityId) &&
           d.reason === 'deploy' &&
           action.unit === d.unit
         ) {

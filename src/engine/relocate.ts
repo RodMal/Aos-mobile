@@ -4,7 +4,8 @@
  * who may use each and the limits on where a unit is set up again; `relocating.ts` does the
  * actions. Printed text is in data/factions/sylvaneth.json; readings in docs/RULES-DECISIONS.md.
  */
-import { footprintGapAtLeast } from '../geom/index.js';
+import { footprintGapAtLeast, footprintInsidePolygon } from '../geom/index.js';
+import { edgeStrips } from './movement.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
 import {
   arcanePredatorPrey,
@@ -403,6 +404,34 @@ export function relocateViolations(
       }
       break;
     }
+    case 'emerge': {
+      // Emerge from the Shadows: Callis and Toll wholly within 6" of Toll's Companions (I245).
+      const anchor = relocate.target ? state.units[relocate.target] : undefined;
+      const anchorFps =
+        anchor && anchor.status === 'battlefield' ? unitFootprints(scenario, anchor) : [];
+      const range = relocate.reach ?? EMERGE_RANGE;
+      if (!fps.every((fp) => footprintWhollyWithin(fp, anchorFps, range))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of ${anchor?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'edge': {
+      // Prepared Arrival: wholly within 9" of a battlefield edge (I246).
+      const range = relocate.reach ?? EMERGE_GAP;
+      const strips = edgeStrips(scenario, range);
+      if (!strips.some((strip) => fps.every((fp) => footprintInsidePolygon(fp, strip)))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a battlefield edge.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'traverse': {
       // Traverse the Tides of Death: within 3" of Lauchon and not in combat (I216).
       const lauchon = relocate.target ? state.units[relocate.target] : undefined;
@@ -505,6 +534,10 @@ export const STRIKE_FROM_SHADOWS_RANGE = 6;
 /** Shadow Leap: more than 9" from all enemy units. */
 export const SHADOW_LEAP_GAP = 9;
 
+/** Emerge from the Shadows: wholly within this of Toll's Companions, more than 9" from enemies. */
+export const EMERGE_RANGE = 6;
+export const EMERGE_GAP = 9;
+
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {
   switch (kind) {
@@ -521,6 +554,9 @@ export function relocateGap(kind: Relocation['kind']): number {
       return IRON_HEART_GAP;
     case 'shadowLeap':
       return SHADOW_LEAP_GAP;
+    case 'emerge':
+    case 'edge':
+      return EMERGE_GAP;
     case 'deathlyPassage':
       return DEATHLY_PASSAGE_GAP;
     default:

@@ -595,7 +595,14 @@ export interface Relocation {
     /** Phantasmal Translocation: one part of the Shards wholly within 9" of the other. */
     | 'translocation'
     /** Deathly Passage: wholly within 6" of part `part` of `target` (the Soulscream Bridge). */
-    | 'deathlyPassage';
+    | 'deathlyPassage'
+    /**
+     * Emerge from the Shadows and Prepared Arrival: wholly within `reach` (6" if unset) of
+     * `target` and more than 9" from enemy units.
+     */
+    | 'emerge'
+    /** Prepared Arrival: wholly within `reach` of a battlefield edge, more than 9" from enemies. */
+    | 'edge';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

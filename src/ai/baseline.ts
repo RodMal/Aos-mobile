@@ -75,7 +75,7 @@ import {
   type BehaviourOpts,
 } from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
-import { replacementAction, replacementPlacement } from './replacement.js';
+import { nearTargetPlacement, replacementAction, replacementPlacement } from './replacement.js';
 import { chameleonPlacement, npcChameleonAction, npcHiddenHunters } from './reserve.js';
 import {
   relocatePlacement,
@@ -716,7 +716,17 @@ function placeAction(
     const placement =
       top?.t === 'place' && top.relocate?.kind === 'chameleon'
         ? chameleonPlacement(engine, state, unit, false, opts)
-        : relocatePlacement(engine, state, unit);
+        : top?.t === 'place' && top.relocate?.kind === 'edge'
+          ? edgeReplacementPlacement(engine, state, unit, top.relocate.reach ?? 9)
+          : top?.t === 'place' && top.relocate?.kind === 'emerge' && top.relocate.target
+            ? nearTargetPlacement(
+                engine,
+                state,
+                unit,
+                state.units[top.relocate.target]!,
+                top.relocate.reach ?? 6,
+              )
+            : relocatePlacement(engine, state, unit);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'summon') {
