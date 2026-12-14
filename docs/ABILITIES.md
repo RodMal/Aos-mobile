@@ -299,6 +299,141 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 | Summon Shards of Valagharr      | Forbidden Power                 | da-661d-5e6c-46dc   | Implemented | Summon a two-part manifestation; Phantasmal Translocation, Ensnaring Soul-drain | DK16c |
 | Summon Soulscream Bridge        | Forbidden Power                 | c400-fd73-7e04-eade | Implemented | Summon a two-part manifestation; Deathly Passage                                | DK16c |
 
+### Cities of Sigmar: the rest of the range
+
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405` after the Scourge of Ghyran prune (I220): every formation, enhancement and warscroll ability not in the rows above. Counts: **0 implemented, 0 partly, 128 missing** (128 rows). Batches: CS4 formations and enhancements, CS8 war machines and monsters, CS9 duardin, the Devoted of Sigmar and the Freeguild, CS10 the Darkling Covens and the Scourge Privateers, CS11 named heroes and the rest.
+
+| Ability                                         | Unit or group                                                      | BSData id           | Status  | Task |
+| ----------------------------------------------- | ------------------------------------------------------------------ | ------------------- | ------- | ---- |
+| To the Last                                     | Stalwart Guardians (formation)                                     | b49a-35fc-1cf5-7848 | Missing | CS4  |
+| Throngs of the Faithful                         | Zealous Hordes (formation)                                         | f184-caa1-5d57-f9be | Missing | CS4  |
+| Dawnbringer Crusade                             | Swift Reinforcements (formation)                                   | f462-cd42-adfd-a4ac | Missing | CS4  |
+| Have No Mercy                                   | Thrall Warhost (formation)                                         | c28c-0093-550a-d7d0 | Missing | CS4  |
+| I've Seen Worse and Killed Better               | Grudgebound War Throng (formation)                                 | f1d5-c4b2-abe2-7a7c | Missing | CS4  |
+| Stentorian General                              | Heroic Traits                                                      | 4959-5ede-1b79-3ce1 | Missing | CS4  |
+| Beloved Leader                                  | Heroic Traits                                                      | 50bc-2de2-fd14-7f25 | Missing | CS4  |
+| Grizzled Drillmaster                            | Heroic Traits                                                      | 64bf-6ab8-2a48-192  | Missing | CS4  |
+| Pious Veteran                                   | Heroic Traits                                                      | 8e0d-979a-de56-2489 | Missing | CS4  |
+| Bristling Attitude                              | Heroic Traits                                                      | c6d2-baa2-0a6e-bbf3 | Missing | CS4  |
+| The Last Blade of Embergard                     | Artefacts of Power                                                 | 96b7-38d0-c137-856  | Missing | CS4  |
+| The Sphere Celestial                            | Artefacts of Power                                                 | d4cf-cc63-c61c-4f4d | Missing | CS4  |
+| Twin-tailed Comet of Honour                     | Decorations for Valour                                             | a8dc-1c3e-5c04-e9bf | Missing | CS4  |
+| The Living City Cross                           | Decorations for Valour                                             | 15a0-434e-936f-4a6c | Missing | CS4  |
+| Aqshian Order of Merit                          | Decorations for Valour                                             | 153b-7b1e-a4e2-1d46 | Missing | CS4  |
+| Prototype Arco-Combustor Uninhibitor            | Ironweld Innovations                                               | 052d-bf63-8151-b10d | Missing | CS4  |
+| Emergency Bellows                               | Ironweld Innovations                                               | db76-e7a6-9847-877d | Missing | CS4  |
+| Grapple-net Launcher                            | Ironweld Innovations                                               | 5926-de73-f84a-465b | Missing | CS4  |
+| Runic Crucible                                  | Alchemite Warforger                                                | 9494-ad55-d1f4-e146 | Missing | CS8  |
+| Crucible of Rage                                | Alchemite Warforger (Scourge of Aqshy)                             | 6456-4a7a-d0e4-b3c8 | Missing | CS8  |
+| Incandescent Incineration                       | Aqshian Pyrocaster                                                 | f726-3695-c3c0-458c | Missing | CS8  |
+| The Flames of Aqshy                             | Aqshian Pyrocaster                                                 | 18a1-61b5-2577-80dd | Missing | CS8  |
+| Storm of Shemtek                                | Battlemage on Celestial Hurricanum                                 | 590e-ea03-6f45-eb7f | Missing | CS8  |
+| Portents of Battle                              | Battlemage on Celestial Hurricanum                                 | 3e84-9072-f8af-e91d | Missing | CS8  |
+| Ghurish Ferocity                                | Battlemage on Griffon                                              | 6eb1-8714-3982-1690 | Missing | CS8  |
+| Battle Damaged                                  | Battlemage on Griffon                                              | e944-5a45-a99-3bce  | Missing | CS8  |
+| Searing Beam of Light                           | Battlemage on Luminark of Hysh                                     | 3acd-4979-35ef-2dd9 | Missing | CS8  |
+| Aura of Protection                              | Battlemage on Luminark of Hysh                                     | 492a-3d01-ab36-6409 | Missing | CS8  |
+| Battle Damaged                                  | Cannonade Cogfort                                                  | 98a3-ec31-ff23-06ad | Missing | CS8  |
+| Full Power!                                     | Cannonade Cogfort                                                  | 88ee-cf5d-d383-f720 | Missing | CS8  |
+| Overheating                                     | Cannonade Cogfort                                                  | aad1-f68c-09fc-a9ae | Missing | CS8  |
+| Special Ammunition                              | Cannonade Cogfort                                                  | 40ea-2bd3-30ac-511e | Missing | CS8  |
+| Storm of Shemtek                                | Celestial Hurricanum                                               | 3d36-c99d-6221-d9fd | Missing | CS8  |
+| Portents of Battle                              | Celestial Hurricanum                                               | 2ad4-9e95-8cb8-a74c | Missing | CS8  |
+| Direct the Gyrocorps                            | Cogsmith                                                           | eed6-7-7562-e58a    | Missing | CS8  |
+| Battle Damaged                                  | Conqueror Cogfort                                                  | 5678-54a5-4957-02ea | Missing | CS8  |
+| Full Charge!                                    | Conqueror Cogfort                                                  | 4e71-1c15-438d-85b4 | Missing | CS8  |
+| Overheating                                     | Conqueror Cogfort                                                  | 9d85-fad5-328f-0e82 | Missing | CS8  |
+| All Aboard!                                     | Conqueror Cogfort                                                  | a24a-0a0a-4abf-6c6b | Missing | CS8  |
+| Sally Forth                                     | Conqueror Cogfort                                                  | 7e00-4344-45b2-25cf | Missing | CS8  |
+| 'For Sigmar, For Glory!'                        | Freeguild Cavalier-Marshal                                         | 9d2f-f3d6-2668-108c | Missing | CS8  |
+| Run Down the Foe                                | Freeguild Cavalier-Marshal                                         | b1f7-272d-c217-cb7c | Missing | CS8  |
+| Battle Damaged                                  | Freeguild Marshal on Griffon                                       | 644e-a351-447b-1552 | Missing | CS8  |
+| Tactical Acumen                                 | Freeguild Marshal on Griffon                                       | 2402-bae6-698b-bd1  | Missing | CS8  |
+| Piercing Bloodroar                              | Freeguild Marshal on Griffon                                       | fa49-a1dc-a44e-95c4 | Missing | CS8  |
+| Grudgebuster Bombs                              | Gyrobomber                                                         | 63ec-904c-b04d-116f | Missing | CS8  |
+| Guild Bombs                                     | Gyrocopter                                                         | a4-12f1-9264-1ccb   | Missing | CS8  |
+| Searing Beam of Light                           | Luminark of Hysh                                                   | a7df-d760-56f5-6443 | Missing | CS8  |
+| Aura of Protection                              | Luminark of Hysh                                                   | e1f4-90e5-462c-541  | Missing | CS8  |
+| More Pressure!                                  | Steam Tank                                                         | 6224-23ad-e7b2-152c | Missing | CS8  |
+| Division Commander                              | Steam Tank Commander                                               | 149d-21e8-ee37-ede  | Missing | CS8  |
+| More Pressure!                                  | Steam Tank Commander                                               | 321e-760e-c267-6548 | Missing | CS8  |
+| Pater Filius                                    | Brethren of the Bolt                                               | 2288-e899-d70f-8856 | Missing | CS9  |
+| Crackling with Faith                            | Brethren of the Bolt                                               | cc19-4eab-a306-e92d | Missing | CS9  |
+| Bolt from the Blue                              | Brethren of the Bolt                                               | e4fe-770f-7c25-5bc8 | Missing | CS9  |
+| Hauled to War                                   | Dawner's Triumph                                                   | 9233-1d25-f3ba-22b7 | Missing | CS9  |
+| Fury of the Faithful                            | Dawner's Triumph                                                   | 2eca-8671-d0bf-9d12 | Missing | CS9  |
+| Glorious Martyrs                                | Flagellants                                                        | e283-1b5c-f063-7bbe | Missing | CS9  |
+| Blackpowder Squire                              | Freeguild Fusiliers                                                | 2214-ac5-b7da-48db  | Missing | CS9  |
+| Fortified Position                              | Freeguild Fusiliers                                                | 9a99-6613-4950-9725 | Missing | CS9  |
+| Not One Step Back                               | Freeguild Gallants                                                 | 9995-6b0e-9171-90a3 | Missing | CS9  |
+| Break Them Upon the Walls                       | Freeguild Gallants                                                 | ccc8-16f8-f643-24bd | Missing | CS9  |
+| Cinders and Ashes                               | Freeguild Grenadiers                                               | b8f0-9e29-abce-6515 | Missing | CS9  |
+| Steel of Helm and Heart                         | Freeguild Steelhelms                                               | 39c2-986b-b2ea-3032 | Missing | CS9  |
+| Aggressive Defenders                            | Gate Gargants                                                      | 9d6f-bfcc-2fcf-8f91 | Missing | CS9  |
+| Open the Gates!                                 | Gate Gargants                                                      | a0f1-03ef-6a56-5862 | Missing | CS9  |
+| Oathsworn                                       | Hammerers                                                          | 113d-37a8-29ee-d117 | Missing | CS9  |
+| Gromril Shieldwall                              | Ironbreakers                                                       | b3cc-aaa3-2bbc-adb  | Missing | CS9  |
+| Cinderblast Bomb                                | Irondrakes                                                         | 2459-ce75-84d5-99b6 | Missing | CS9  |
+| 'I Thought Duardin Were Made of Sterner Stuff!' | Longbeards                                                         | d7bb-dcf-51b7-4ca3  | Missing | CS9  |
+| Consecrate the Land                             | Mallus Forgepriest                                                 | 8557-65b2-78d9-cb1b | Missing | CS9  |
+| The Great Wheel Turns                           | Pontifex Zenestra, Matriarch of the Great Wheel                    | c3e7-338c-f601-da40 | Missing | CS9  |
+| Vessel of Sigmar                                | Pontifex Zenestra, Matriarch of the Great Wheel                    | ff25-d46d-a55f-3561 | Missing | CS9  |
+| Sigmar's Blessing                               | Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy) | 716c-d583-050d-5534 | Missing | CS9  |
+| Unquenchable Faith                              | Pontifex Zenestra, Matriarch of the Great Wheel (Scourge of Aqshy) | b319-9e7a-b5c1-48a6 | Missing | CS9  |
+| Runes of Spellbreaking                          | Runelord                                                           | 2b08-4cd-6cbe-7479  | Missing | CS9  |
+| Forgefire                                       | Runelord                                                           | f804-1d1d-1d46-ace3 | Missing | CS9  |
+| Fearless Leader                                 | Warden King                                                        | d11f-d74d-dcf7-d97e | Missing | CS9  |
+| Ancestral Grudgebearer                          | Warden King                                                        | e357-61bc-2b75-d574 | Missing | CS9  |
+| Expert Pathfinders                              | Wildercorps Hunters                                                | 4493-25a0-a260-4032 | Missing | CS9  |
+| Prepared Arrival                                | Wildercorps Hunters                                                | 999-bad3-ee40-5bca  | Missing | CS9  |
+| Hidden Murderer                                 | Assassin                                                           | 6fb9-29a3-16c5-2851 | Missing | CS10 |
+| In for the Kill                                 | Assassin                                                           | 35d1-d1c0-3364-d5da | Missing | CS10 |
+| Swift Shots                                     | Black Ark Corsairs                                                 | 489-b25-9937-e4e9   | Missing | CS10 |
+| 'At Them, You Curs!'                            | Black Ark Fleetmaster                                              | 2fd4-93a5-1c52-261d | Missing | CS10 |
+| Steel and Sorcery                               | Black Guard                                                        | fc1c-a4bf-aef4-7514 | Missing | CS10 |
+| Merciless Conquerors                            | Bleakswords                                                        | 8df-c63e-2224-9798  | Missing | CS10 |
+| Sow Havoc                                       | Dark Riders                                                        | 21b3-c72b-7455-2c76 | Missing | CS10 |
+| Storm of Iron-tipped Bolts                      | Darkshards                                                         | 6b8c-ca35-d898-5d86 | Missing | CS10 |
+| Scythed Runners                                 | Drakespawn Chariot                                                 | e7e-9463-722-f0b9   | Missing | CS10 |
+| Bestial Instincts                               | Drakespawn Knights                                                 | 1017-ea7d-e224-1a96 | Missing | CS10 |
+| Battle Damaged                                  | Dreadlord on Black Dragon                                          | 650b-d27b-8a3a-6a9  | Missing | CS10 |
+| Indiscriminate Slaughter                        | Dreadlord on Black Dragon                                          | 5ef-778e-b78-43b5   | Missing | CS10 |
+| Under the Shadow of Black Wings                 | Dreadlord on Black Dragon                                          | b90a-83db-3f89-431d | Missing | CS10 |
+| Coven Guard                                     | Dreadspears                                                        | d41d-3e44-4917-1095 | Missing | CS10 |
+| Severing Strike                                 | Executioners                                                       | e76c-cdd0-eb05-9ae1 | Missing | CS10 |
+| Goaded and Whipped                              | Kharibdyss                                                         | 9fcb-40dd-c4b9-deed | Missing | CS10 |
+| Abyssal Howl                                    | Kharibdyss                                                         | 0b9d-2620-aa0c-0e4f | Missing | CS10 |
+| Prize Specimens                                 | Scourgerunner Chariot                                              | e867-d4c3-7101-bc1d | Missing | CS10 |
+| Cruel Sacrifice                                 | Sorceress                                                          | ee9f-911b-b02f-dcbb | Missing | CS10 |
+| Word of Pain                                    | Sorceress                                                          | d5c4-3344-ed34-3a3f | Missing | CS10 |
+| Battle Damaged                                  | Sorceress on Black Dragon                                          | a54a-5d5e-a32e-7921 | Missing | CS10 |
+| Command Underlings                              | Sorceress on Black Dragon                                          | 34e3-2b10-ba1f-34d2 | Missing | CS10 |
+| Feed on Life Force                              | Sorceress on Black Dragon                                          | dfe-3402-3fce-d63f  | Missing | CS10 |
+| Dark Sorcery                                    | Sorceress on Black Dragon                                          | 7883-3890-cdaa-e2df | Missing | CS10 |
+| Impossible To Destroy                           | War Hydra                                                          | 88c1-736c-9c99-3ec5 | Missing | CS10 |
+| Six-headed Strike                               | War Hydra                                                          | f183-fbad-6a6e-27dd | Missing | CS10 |
+| Deathly Candlelight                             | Amethyst Knellmage                                                 | 352b-b850-4fd5-eca5 | Missing | CS11 |
+| Ominous Presence                                | Amethyst Knellmage                                                 | 0cda-e71a-a2a1-dd6e | Missing | CS11 |
+| Relentless Hunters                              | Callis and Toll                                                    | ad1e-dc0e-d0d4-9016 | Missing | CS11 |
+| Right Tools for the Job                         | Callis and Toll                                                    | 913d-a159-a223-9eb9 | Missing | CS11 |
+| Lantern of All-Knowledge                        | Erasmus Zonn, the Enlightened One                                  | 9d71-50e8-f139-29c7 | Missing | CS11 |
+| Realmsphere Mastery                             | Erasmus Zonn, the Enlightened One                                  | c1b4-a293-388c-ac8e | Missing | CS11 |
+| The Four Corners of the Realms                  | Erasmus Zonn, the Enlightened One                                  | a5c0-28d2-cb52-6395 | Missing | CS11 |
+| Guardian and Mentor                             | Galen and Doralia ven Denst                                        | 554-45f7-4ec0-53e2  | Missing | CS11 |
+| Weapons of Banishment                           | Galen and Doralia ven Denst                                        | 79d9-79cb-1fab-684e | Missing | CS11 |
+| Flamewood Stakes                                | Hexbane's Hunters                                                  | 5305-45e1-e7dc-2500 | Missing | CS11 |
+| Hunt with Conviction                            | Hexbane's Hunters                                                  | 89c2-f7db-3ae0-9e44 | Missing | CS11 |
+| Harrying Attacks                                | Jorvan Kreel, Heir of the Kraken                                   | 0758-9662-bc46-755e | Missing | CS11 |
+| Prowling Ash Panther                            | Jorvan Kreel, Heir of the Kraken                                   | ebde-a75b-562f-c7fb | Missing | CS11 |
+| Fluid Combat Style                              | Jorvan Kreel, Heir of the Kraken                                   | 109d-d64b-fe8b-49e0 | Missing | CS11 |
+| Battle Damaged                                  | Tahlia Vedra, Lioness of the Parch                                 | 19b1-3b68-557a-23f0 | Missing | CS11 |
+| Combat Tactician                                | Tahlia Vedra, Lioness of the Parch                                 | b2eb-5ea1-28d9-2b4e | Missing | CS11 |
+| Lead from the Front                             | Tahlia Vedra, Lioness of the Parch                                 | 537e-11a5-8592-b785 | Missing | CS11 |
+| Paralysing Venom                                | Tahlia Vedra, Lioness of the Parch                                 | d0cd-c950-586e-dd44 | Missing | CS11 |
+| Hidden Agents                                   | Toll's Companions                                                  | ec0d-61fe-e091-53c8 | Missing | CS11 |
+| Emerge from the Shadows                         | Toll's Companions                                                  | cae9-c53e-5937-cec3 | Missing | CS11 |
+| Saviours of Cinderfall                          | Toll's Companions                                                  | 8d00-d4df-22fd-5950 | Missing | CS11 |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

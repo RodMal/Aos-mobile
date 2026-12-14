@@ -14,24 +14,24 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### CS4 to CS6 Cities of Sigmar abilities
+### CS4 to CS11 Cities of Sigmar abilities (the full range)
 
-- **After CS3**, in order: CS4 battle traits, formation and enhancements (under orders first); CS5 and CS5b warscrolls; CS6 spells and prayers. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, section "Cities of Sigmar: Collegiate Exemplars"
+- **Owner (2026-12-14)**: "Build the full range of cities of Sigmar units". In order: CS4 battle traits, the six formations and all fifteen enhancements (under orders first); CS5 and CS5b the proposed list's warscrolls; CS6 spells and prayers; CS8 war machines and monsters; CS9 duardin, the Devoted of Sigmar and the Freeguild; CS10 the Darkling Covens and the Scourge Privateers; CS11 named heroes and the rest. CS7 and CS7b (Forbidden Power) came with DK16c. Rows and ids in `docs/ABILITIES.md`, sections "Cities of Sigmar: Collegiate Exemplars" and "Cities of Sigmar: the rest of the range" (152 missing)
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
 
-### CS8 The NPC plays Cities of Sigmar
+### CS12 The NPC plays Cities of Sigmar
 
-- **After CS6**
+- **After CS11**
 - **Tier**: sonnet+review
 - **Touches**: ai
 - **Read**: the Daughters of Khaine pack hook (`DAUGHTERS_OF_KHAINE_NPC`), `src/ai/baseline.ts`, HANDOVER "DK8 result"
 - **Done when**: as DK8: the NPC uses the faction's activated abilities, with tests; `pnpm selfplay A=champion B=champion LISTS=...` against each faction, both seats, seeds 1-40, recorded in HANDOVER; champion v4 unchanged; training still skips owner games of other armies.
 
-### CS9 Four factions everywhere
+### CS13 Four factions everywhere
 
-- **After CS8**
+- **After CS12**
 - **Tier**: haiku
 - **Touches**: docs, ui/drawers
 - **Done when**: as DK9 for four factions; the owner is asked to play one game with Cities of Sigmar on a phone.
