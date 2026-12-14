@@ -40,7 +40,13 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { healUnit, inflictMortalDamage, modelRoom, returnPosition } from '../../engine/damage.js';
+import {
+  allocateDamage,
+  healUnit,
+  inflictMortalDamage,
+  modelRoom,
+  returnPosition,
+} from '../../engine/damage.js';
 import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { knownSpellAndSummonIds } from '../../engine/abilities/magic.js';
 import { footprintClosestPoints, footprintGap, footprintOuterRadius } from '../../geom/index.js';
@@ -560,6 +566,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
+    cs10aTurnEnd(ctx, player);
     askFieldSurgery(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -581,6 +588,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
       ...seenWorseOption(scenario, state, u),
       ...grappleOption(scenario, state, u),
       ...cs8aCombatOptions(scenario, state, u),
+      ...cs10aCombatOptions(scenario, state, u),
     ]);
   },
   useAbility(ctx, action) {
@@ -591,6 +599,7 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     if (cs8aUseCombat(ctx, action)) return true;
     if (cs8bUseAbility(ctx, action)) return true;
     if (cs8cUseAbility(ctx, action)) return true;
+    if (cs10aUseCombat(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -3380,4 +3389,396 @@ registerAbility({
     sit.attacker.id === eff.targetUnit && sit.weapon.name.trim() === GODBREAKER
       ? [{ stat: 'rend', value: 1, source: 'Heavy Shot' }]
       : [],
+});
+
+// ─── CS10a: monsters, Tahlia Vedra and the Darkling Covens ───────────────────────────────────
+
+export const DREADLORD_DAMAGED_ID = '650b-d27b-8a3a-6a9';
+export const SORCERESS_DRAGON_DAMAGED_ID = 'a54a-5d5e-a32e-7921';
+export const TAHLIA_DAMAGED_ID = '19b1-3b68-557a-23f0';
+export const LEAD_FROM_THE_FRONT_ID = '537e-11a5-8592-b785';
+export const PARALYSING_VENOM_ID = 'd0cd-c950-586e-dd44';
+export const INDISCRIMINATE_SLAUGHTER_ID = '5ef-778e-b78-43b5';
+export const SHADOW_OF_BLACK_WINGS_ID = 'b90a-83db-3f89-431d';
+export const CRUEL_SACRIFICE_ID = 'ee9f-911b-b02f-dcbb';
+export const WORD_OF_PAIN_ID = 'd5c4-3344-ed34-3a3f';
+export const IMPOSSIBLE_TO_DESTROY_ID = '88c1-736c-9c99-3ec5';
+export const SIX_HEADED_STRIKE_ID = 'f183-fbad-6a6e-27dd';
+export const COMMAND_UNDERLINGS_ID = '34e3-2b10-ba1f-34d2';
+export const FEED_ON_LIFE_FORCE_ID = 'dfe-3402-3fce-d63f';
+export const DARK_SORCERY_ID = '7883-3890-cdaa-e2df';
+export const GOADED_AND_WHIPPED_ID = '9fcb-40dd-c4b9-deed';
+export const ABYSSAL_HOWL_ID = '0b9d-2620-aa0c-0e4f';
+export const DARK_SORCERY_TOKENS_ID = 'cos-dark-sorcery-tokens';
+
+registerAbility(battleDamaged(DREADLORD_DAMAGED_ID, "Black Dragon's Claws", 4));
+registerAbility(battleDamaged(SORCERESS_DRAGON_DAMAGED_ID, "Black Dragon's Claws", 4));
+registerAbility(battleDamaged(TAHLIA_DAMAGED_ID, "Infernadine's Leonine Jaws", 2));
+
+const isAelf = (scenario: Scenario, u: UnitState): boolean =>
+  hasKeyword(scenario, u, COS) && hasKeyword(scenario, u, 'AELF');
+
+CS8_ACTIVATED.push(
+  {
+    ids: [CRUEL_SACRIFICE_ID],
+    name: 'Cruel Sacrifice',
+    label: 'Cruel Sacrifice',
+    phase: 'hero',
+    targets: (scenario, state, unit) =>
+      friendsNear(scenario, state, unit, 6, (t) => t.id !== unit.id && isAelf(scenario, t)),
+    use: (ctx, unit, [target]) => {
+      lay(ctx, CRUEL_SACRIFICE_ID, 'Cruel Sacrifice', unit, unit, 'turn');
+      const die = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: 'Cruel Sacrifice (4+)',
+        dice: [die],
+      });
+      if (die >= 4 && target) {
+        const health = profileOf(ctx.scenario, target).health;
+        allocateDamage(ctx, target, Math.max(1, health - target.damage), 'Cruel Sacrifice');
+      }
+    },
+  },
+  {
+    ids: [COMMAND_UNDERLINGS_ID],
+    name: 'Command Underlings',
+    label: 'Command Underlings',
+    phase: 'hero',
+    upTo: 3,
+    targets: (scenario, state, unit) =>
+      unitsOf(state, unit.owner).filter(
+        (t) =>
+          t.id !== unit.id &&
+          !t.isManifestation &&
+          isAelf(scenario, t) &&
+          hasKeyword(scenario, t, 'INFANTRY') &&
+          within(scenario, unit, t),
+      ),
+    use: (ctx, unit, targets) => {
+      for (const t of targets)
+        lay(ctx, COMMAND_UNDERLINGS_ID, 'Command Underlings', unit, t, 'turn');
+    },
+  },
+);
+
+interface CombatActivated {
+  id: string;
+  name: string;
+  /** Once Per Battle for the unit. */
+  perBattle?: boolean;
+  /** No Once Per Turn (Army) limit: once per combat phase for the unit. */
+  perUnit?: boolean;
+  /** Enemy units to pick from; with none, the ability picks its own targets. */
+  targets?: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[];
+  ok?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+  use: (ctx: Ctx, unit: UnitState, target?: UnitState) => void;
+}
+
+const combatKey = (def: CombatActivated, unit: UnitState): string =>
+  def.perBattle || def.perUnit ? `${unit.id}:${def.id}` : def.id;
+
+function combatUsed(state: GameState, unit: UnitState, def: CombatActivated): boolean {
+  const p = state.players[unit.owner];
+  return def.perBattle
+    ? (p.usedOncePerBattle ?? []).includes(combatKey(def, unit))
+    : (p.usedOncePerTurn ?? []).includes(combatKey(def, unit));
+}
+
+const COMBAT_ACTIVATED: CombatActivated[] = [
+  {
+    id: LEAD_FROM_THE_FRONT_ID,
+    name: 'Lead from the Front',
+    perBattle: true,
+    ok: (scenario, state, unit) => inCombat(scenario, state, unit),
+    use: (ctx, unit) => {
+      const targets = friendsNear(
+        ctx.scenario,
+        ctx.s,
+        unit,
+        12,
+        (t) => t.id !== unit.id && hasKeyword(ctx.scenario, t, 'SIGMARITE'),
+      );
+      for (const t of targets)
+        lay(ctx, LEAD_FROM_THE_FRONT_ID, 'Lead from the Front', unit, t, 'turn');
+    },
+  },
+  {
+    id: PARALYSING_VENOM_ID,
+    name: 'Paralysing Venom',
+    perUnit: true,
+    targets: enemiesInCombat,
+    use: (ctx, unit, target) => {
+      const die = rollD6(ctx);
+      ctx.events.push({ t: 'roll', player: unit.owner, label: 'Paralysing Venom', dice: [die] });
+      if (target && die <= profileOf(ctx.scenario, target).health) {
+        lay(ctx, PARALYSING_VENOM_ID, 'Paralysing Venom', unit, target, 'turn');
+      }
+    },
+  },
+  {
+    id: INDISCRIMINATE_SLAUGHTER_ID,
+    name: 'Indiscriminate Slaughter',
+    ok: (scenario, state, unit) => slaughterTargets(scenario, state, unit).length > 0,
+    use: (ctx, unit) => {
+      for (const t of slaughterTargets(ctx.scenario, ctx.s, unit)) {
+        const roll = rollD3(ctx, unit.owner, `Indiscriminate Slaughter (${t.name}, 2+)`);
+        if (roll >= 2) {
+          inflictMortalDamage(ctx, t, roll, 'Indiscriminate Slaughter', { immediate: true });
+        }
+      }
+    },
+  },
+  {
+    id: WORD_OF_PAIN_ID,
+    name: 'Word of Pain',
+    targets: enemiesInCombat,
+    use: (ctx, unit, target) => {
+      if (target && passes(ctx, unit, 'Word of Pain (3+)')) {
+        lay(ctx, WORD_OF_PAIN_ID, 'Word of Pain', unit, target, 'startOfNextTurn');
+      }
+    },
+  },
+  {
+    id: SIX_HEADED_STRIKE_ID,
+    name: 'Six-headed Strike',
+    targets: enemiesInCombat,
+    use: (ctx, unit, target) => {
+      const dice = Array.from({ length: 6 }, () => rollD6(ctx));
+      ctx.events.push({ t: 'roll', player: unit.owner, label: 'Six-headed Strike (3+)', dice });
+      const hits = dice.filter((d) => d >= 3).length;
+      if (target && hits > 0) {
+        inflictMortalDamage(ctx, target, hits, 'Six-headed Strike', { immediate: true });
+      }
+    },
+  },
+  {
+    id: GOADED_AND_WHIPPED_ID,
+    name: 'Goaded and Whipped',
+    use: (ctx, unit) => lay(ctx, GOADED_AND_WHIPPED_ID, 'Goaded and Whipped', unit, unit, 'turn'),
+  },
+];
+
+/** Each other unit, friendly or enemy, within this unit's combat range (3"). */
+function slaughterTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return Object.values(state.units).filter(
+    (u) =>
+      u.id !== unit.id &&
+      u.status === 'battlefield' &&
+      !u.isManifestation &&
+      aliveIndices(u).length > 0 &&
+      !profileOf(scenario, u).isFactionTerrain &&
+      unitsWithin(scenario, unit, u, 3),
+  );
+}
+
+function cs10aCombatOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  def: CombatActivated,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, def.id) || combatUsed(state, unit, def)) return [];
+  if (def.ok && !def.ok(scenario, state, unit)) return [];
+  const targets = def.targets?.(scenario, state, unit);
+  if (targets && targets.length === 0) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: def.id,
+      name: def.name,
+      unit: unit.id,
+      cost: 0,
+      targets: (targets ?? []).map((t) => t.id),
+    },
+  ];
+}
+
+export function cs10aCombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  return COMBAT_ACTIVATED.flatMap((def) => cs10aCombatOption(scenario, state, unit, def));
+}
+
+export function cs10aUseCombat(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  const def = COMBAT_ACTIVATED.find((d) => d.id === action.abilityId);
+  if (!def) return false;
+  const unit = ctx.s.units[action.unit];
+  const option = unit ? cs10aCombatOption(ctx.scenario, ctx.s, unit, def)[0] : undefined;
+  if (!unit || !option) illegal(`${def.name} cannot be used now.`);
+  const targets = option.targets ?? [];
+  const targetId = targets.length > 0 ? (action.target ?? targets[0]) : undefined;
+  if (targetId !== undefined && !targets.includes(targetId)) illegal('Pick a target offered.');
+  const p = ctx.s.players[unit.owner];
+  if (def.perBattle) p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), combatKey(def, unit)];
+  else markArmyUsed(ctx.s, unit.owner, combatKey(def, unit));
+  def.use(ctx, unit, targetId ? ctx.s.units[targetId] : undefined);
+  return true;
+}
+
+/**
+ * End of Any Turn: Impossible To Destroy, Feed on Life Force and Abyssal Howl are used for you
+ * when they can do something (I238). The first enemy unit in combat, by id, is the target.
+ */
+function cs10aTurnEnd(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (unit.status !== 'battlefield') continue;
+    if (
+      carries(ctx.scenario, unit, IMPOSSIBLE_TO_DESTROY_ID) &&
+      unit.damage > 0 &&
+      !armyUsed(ctx.s, player, IMPOSSIBLE_TO_DESTROY_ID)
+    ) {
+      markArmyUsed(ctx.s, player, IMPOSSIBLE_TO_DESTROY_ID);
+      healUnit(ctx, unit, 6, 'Impossible To Destroy');
+    }
+    const foe = enemiesInCombat(ctx.scenario, ctx.s, unit).sort((a, b) =>
+      a.id < b.id ? -1 : 1,
+    )[0];
+    if (!foe) continue;
+    if (
+      carries(ctx.scenario, unit, FEED_ON_LIFE_FORCE_ID) &&
+      !armyUsed(ctx.s, player, FEED_ON_LIFE_FORCE_ID)
+    ) {
+      markArmyUsed(ctx.s, player, FEED_ON_LIFE_FORCE_ID);
+      const roll = rollD3(ctx, player, `Feed on Life Force (${foe.name}, 2+)`);
+      if (roll >= 2) {
+        const r = inflictMortalDamage(ctx, foe, roll, 'Feed on Life Force', { immediate: true });
+        if (r.slain > 0) addDarkSorcery(ctx, unit);
+      }
+    }
+    if (
+      carries(ctx.scenario, unit, ABYSSAL_HOWL_ID) &&
+      !armyUsed(ctx.s, player, ABYSSAL_HOWL_ID) &&
+      foe.status === 'battlefield'
+    ) {
+      markArmyUsed(ctx.s, player, ABYSSAL_HOWL_ID);
+      if (passes(ctx, unit, `Abyssal Howl (${foe.name}, 3+)`)) {
+        lay(ctx, ABYSSAL_HOWL_ID, 'Abyssal Howl', unit, foe, 'turn');
+      }
+    }
+  }
+}
+
+export const darkSorceryTokens = (state: GameState, unit: UnitState): number =>
+  Number(
+    (state.effects ?? []).find((e) => e.id === DARK_SORCERY_TOKENS_ID && e.targetUnit === unit.id)
+      ?.data?.tokens ?? 0,
+  );
+
+function addDarkSorcery(ctx: Ctx, unit: UnitState): void {
+  const tokens = Math.min(3, darkSorceryTokens(ctx.s, unit) + 1);
+  ctx.s.effects = (ctx.s.effects ?? []).filter(
+    (e) => !(e.id === DARK_SORCERY_TOKENS_ID && e.targetUnit === unit.id),
+  );
+  addEffect(ctx.s, {
+    id: DARK_SORCERY_TOKENS_ID,
+    name: `Dark sorcery tokens: ${tokens}`,
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'battle',
+    data: { tokens },
+  });
+}
+
+for (const [id, name] of [
+  [LEAD_FROM_THE_FRONT_ID, 'Lead from the Front'],
+  [PARALYSING_VENOM_ID, 'Paralysing Venom'],
+  [INDISCRIMINATE_SLAUGHTER_ID, 'Indiscriminate Slaughter'],
+  [WORD_OF_PAIN_ID, 'Word of Pain'],
+  [SIX_HEADED_STRIKE_ID, 'Six-headed Strike'],
+  [GOADED_AND_WHIPPED_ID, 'Goaded and Whipped'],
+  [CRUEL_SACRIFICE_ID, 'Cruel Sacrifice'],
+  [COMMAND_UNDERLINGS_ID, 'Command Underlings'],
+  [IMPOSSIBLE_TO_DESTROY_ID, 'Impossible To Destroy'],
+  [FEED_ON_LIFE_FORCE_ID, 'Feed on Life Force'],
+  [ABYSSAL_HOWL_ID, 'Abyssal Howl'],
+  [DARK_SORCERY_ID, 'Dark Sorcery'],
+] as const) {
+  if (getAbility(id)) continue;
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+
+// Effects of the abilities above, keyed by the ability id the effect carries.
+const reg = (
+  id: string,
+  extra: Omit<Parameters<typeof registerAbility>[0], 'id' | 'name' | 'kind'>,
+) => registerAbility({ ...getAbility(id)!, ...extra });
+
+reg(LEAD_FROM_THE_FRONT_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [
+          { stat: 'hit', value: 1, source: 'Lead from the Front' },
+          { stat: 'wound', value: 1, source: 'Lead from the Front' },
+        ]
+      : [],
+});
+reg(PARALYSING_VENOM_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: -1, source: 'Paralysing Venom' }]
+      : [],
+});
+reg(WORD_OF_PAIN_ID, {
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [
+          { stat: 'hit', value: -1, source: 'Word of Pain' },
+          { stat: 'wound', value: -1, source: 'Word of Pain' },
+        ]
+      : [],
+});
+reg(GOADED_AND_WHIPPED_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id &&
+    weapon.kind === 'melee' &&
+    weapon.abilities.some((a) => a.t === 'companion')
+      ? {
+          ...weapon,
+          attacks: {
+            ...weapon.attacks,
+            n: weapon.attacks.n * 2,
+            plus: weapon.attacks.plus * 2,
+          },
+        }
+      : weapon,
+});
+reg(CRUEL_SACRIFICE_ID, {
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { castingBonus: 1 } : {}),
+});
+reg(COMMAND_UNDERLINGS_ID, {
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { moveBonus: 3 } : {}),
+});
+reg(ABYSSAL_HOWL_ID, {
+  effectMaxControlScore: (eff, unit) => (unit.id === eff.targetUnit ? 1 : undefined),
+});
+registerAbility({
+  id: DARK_SORCERY_TOKENS_ID,
+  name: 'Dark sorcery tokens',
+  kind: 'activated',
+  // Dark Sorcery: +1 to casting rolls for each token.
+  effectGrants: (eff, unit, scenario) =>
+    unit.id === eff.targetUnit && carries(scenario, unit, DARK_SORCERY_ID)
+      ? { castingBonus: Number(eff.data?.tokens ?? 0) }
+      : {},
+});
+registerAbility({
+  id: SHADOW_OF_BLACK_WINGS_ID,
+  name: 'Under the Shadow of Black Wings',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    source.status === 'battlefield' &&
+    unit.owner === source.owner &&
+    hasKeyword(scenario, unit, COS) &&
+    hasKeyword(scenario, unit, 'AELF') &&
+    hasKeyword(scenario, unit, 'CAVALRY') &&
+    within(scenario, source, unit)
+      ? { chargeRollModifier: 1 }
+      : {},
 });
