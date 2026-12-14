@@ -260,6 +260,8 @@ export interface AbilityDefinition {
    * Attacks that target a unit whose warscroll has this ability cannot score critical hits while
    * this returns true (Gromril Shieldwall).
    */
+  /** The unit can use the 'Unbind' ability as if it had Wizard (1) (Runes of Spellbreaking). */
+  unbindsAsWizard?: boolean;
   noCritsAgainst?: (
     self: UnitState,
     sit: AttackSituation,
