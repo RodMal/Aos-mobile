@@ -139,6 +139,16 @@ export function clearExpiredEffects(
 }
 
 /** The lowest unmodified hit roll that is a critical hit for the attack `sit` (6 unless changed). */
+/** The weapon for the attack `sit` once its target is known (Fury of the Faithful). */
+export function weaponAgainst(scenario: Scenario, state: GameState, sit: AttackSituation): Weapon {
+  let weapon = sit.weapon;
+  for (const eff of state.effects ?? []) {
+    const w = REGISTRY.get(eff.id)?.effectWeaponAgainst?.(eff, { ...sit, weapon }, scenario, state);
+    if (w) weapon = w;
+  }
+  return weapon;
+}
+
 export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituation): number {
   let best = 6;
   for (const eff of state.effects ?? []) {

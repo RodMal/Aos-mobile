@@ -5,7 +5,7 @@
  * actions. Printed text is in data/factions/sylvaneth.json; readings in docs/RULES-DECISIONS.md.
  */
 import { footprintGapAtLeast, footprintInsidePolygon } from '../geom/index.js';
-import { edgeStrips } from './movement.js';
+import { cornerRegions, edgeStrips } from './movement.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
 import {
   arcanePredatorPrey,
@@ -432,6 +432,19 @@ export function relocateViolations(
       }
       break;
     }
+    case 'corner': {
+      // The Four Corners of the Realms: wholly within 9" of a battlefield corner (I248).
+      const range = relocate.reach ?? 9;
+      const regions = cornerRegions(scenario, range);
+      if (!regions.some((r) => fps.every((fp) => footprintInsidePolygon(fp, r)))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a battlefield corner.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'traverse': {
       // Traverse the Tides of Death: within 3" of Lauchon and not in combat (I216).
       const lauchon = relocate.target ? state.units[relocate.target] : undefined;
@@ -557,6 +570,8 @@ export function relocateGap(kind: Relocation['kind']): number {
     case 'emerge':
     case 'edge':
       return EMERGE_GAP;
+    case 'corner':
+      return 3;
     case 'deathlyPassage':
       return DEATHLY_PASSAGE_GAP;
     default:

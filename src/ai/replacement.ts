@@ -82,10 +82,20 @@ export function nearTargetPlacement(
   target: UnitState,
   reach: number,
 ): Placement | null {
-  const c = unitCentre(target);
+  return nearPointPlacement(engine, state, unit, unitCentre(target), reach);
+}
+
+/** A spot near `c`, rings out to `reach`, each facing the nearest objective it wants. */
+export function nearPointPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  c: { x: number; y: number },
+  reach: number,
+): Placement | null {
   const goal = wantedObjectives(engine, state, unit.owner, unit)[0] ?? c;
-  for (let r = 2; r <= reach; r += 2) {
-    for (let a = 0; a < 360; a += 30) {
+  for (let r = 0; r <= reach; r += 2) {
+    for (let a = 0; a < (r === 0 ? 1 : 360); a += 30) {
       const centre = {
         x: c.x + Math.cos((a * Math.PI) / 180) * r,
         y: c.y + Math.sin((a * Math.PI) / 180) * r,
@@ -94,6 +104,29 @@ export function nearTargetPlacement(
       const p = formPlacement(engine.scenario, unit, centre, facing);
       if (engine.checkPlacement(state, p).length === 0) return p;
     }
+  }
+  return null;
+}
+
+/** A spot wholly within `reach` of a battlefield corner, the corner nearest the objectives first. */
+export function cornerPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  reach: number,
+): Placement | null {
+  const { width: w, height: h } = engine.scenario.battlefield;
+  const goal = wantedObjectives(engine, state, unit.owner, unit)[0] ?? { x: w / 2, y: h / 2 };
+  const inset = reach / 2;
+  const corners = [
+    { x: inset, y: inset },
+    { x: w - inset, y: inset },
+    { x: w - inset, y: h - inset },
+    { x: inset, y: h - inset },
+  ].sort((a, b) => Math.hypot(a.x - goal.x, a.y - goal.y) - Math.hypot(b.x - goal.x, b.y - goal.y));
+  for (const c of corners) {
+    const p = nearPointPlacement(engine, state, unit, c, inset);
+    if (p) return p;
   }
   return null;
 }

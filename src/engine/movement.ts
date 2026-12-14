@@ -55,6 +55,28 @@ export function boardPolygon(scenario: Scenario): Polygon {
 }
 
 /** The strips of the battlefield within `range` of each of its four edges. */
+/**
+ * The four corner regions: points within `range` of a battlefield corner, each a quarter disc
+ * drawn as a polygon inside the arc (so a footprint inside it is wholly within range).
+ */
+export function cornerRegions(scenario: Scenario, range: number): Polygon[] {
+  const { width: w, height: h } = scenario.battlefield;
+  const corners: [number, number, number][] = [
+    [0, 0, 0],
+    [w, 0, 90],
+    [w, h, 180],
+    [0, h, 270],
+  ];
+  return corners.map(([cx, cy, start]) => {
+    const poly: [number, number][] = [[cx, cy]];
+    for (let a = 0; a <= 90; a += 10) {
+      const r = ((start + a) * Math.PI) / 180;
+      poly.push([cx + Math.cos(r) * range, cy + Math.sin(r) * range]);
+    }
+    return poly;
+  });
+}
+
 export function edgeStrips(scenario: Scenario, range: number): Polygon[] {
   const { width: w, height: h } = scenario.battlefield;
   return [
