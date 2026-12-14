@@ -28,7 +28,7 @@ import {
   unitsOf,
 } from './query.js';
 import { modelsOutsideOvergrowth } from './overgrowth.js';
-import { hasMultipleParts, PARTS_RANGE } from './abilities/manifestations.js';
+import { partsOf } from './abilities/manifestations.js';
 import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
 import type {
@@ -293,19 +293,20 @@ export function checkMovePlacement(
     });
   }
 
-  // Soulsnare Shackles: each part within 3" of at least 1 other part, not the unit's ½".
-  const parts = hasMultipleParts(scenario, unit);
+  // Multiple Parts: each part within 3" (Soulsnare Shackles) or 9" (the two-part manifestations)
+  // of at least 1 other part, not the unit's ½".
+  const parts = partsOf(scenario, unit);
   const coherency = parts
     ? checkCoherencyFootprints(
         alive.map((i) => ends.get(i)!),
-        PARTS_RANGE,
+        parts.range,
       )
     : checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message: parts
-        ? 'Each part must be within 3" of at least 1 other part.'
+        ? `Each part must be within ${parts.range}" of at least 1 other part.`
         : coherency.required === 2
           ? 'Each model must be within ½" of two others in its unit.'
           : 'Each model must be within ½" of another model in its unit.',

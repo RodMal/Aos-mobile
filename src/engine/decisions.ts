@@ -20,6 +20,7 @@ import {
   bounteousOptions,
   mechanismsOptions,
   oublietteOptions,
+  passageOptions,
   raveningOptions,
   timeFlowRerollOptions,
 } from './manifestations.js';
@@ -391,6 +392,7 @@ export function unitOptionsInner(
         ...lifebloomOptions(scenario, state, unit),
         ...mechanismsOptions(scenario, state, unit),
         ...oublietteOptions(scenario, state, unit),
+        ...passageOptions(scenario, state, unit),
       );
       return opts;
     }

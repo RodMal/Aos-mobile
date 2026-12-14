@@ -200,58 +200,58 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **47 implemented, 1 partly, 0 missing** (48 rows). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
 
-| Ability                                                      | Unit or group                              | BSData id           | Status      | Task         |
-| ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ------------ |
-| Heretic's Bane                                               | Frenzied Devotees (formation)              | c41e-7f4c-74b8-0227 | Implemented | DK10         |
-| Bloody-Handed Worshippers                                    | Cold-Hearted Murderers (formation)         | 4b6f-c471-9ca3-9813 | Implemented | DK10         |
-| Final Frenzy                                                 | Fervent Ritualists (formation)             | 7791-117b-28d4-bc4a | Implemented | DK10         |
-| Shadow-Blooded                                               | Heroic Traits                              | 5aa7-571c-650e-163f | Implemented | DK10         |
-| Murderous Duellist                                           | Heroic Traits                              | b195-c019-848e-623c | Implemented | DK10         |
-| Murder Manifested                                            | Heroic Traits                              | 3f6d-6cdf-0c23-0943 | Implemented | DK13b        |
-| Loyal Unto Death                                             | Heroic Traits                              | e431-4017-ce60-06fb | Implemented | DK10         |
-| Honoured Among Sects                                         | Heroic Traits                              | 59e3-9378-5f61-5318 | Implemented | DK10         |
-| Crimson Draught                                              | Artefacts of Power                         | 22f2-cf35-15a5-2c6f | Implemented | DK10         |
-| Darkling Elixir                                              | Artefacts of Power                         | 5465-2004-d248-90f1 | Implemented | DK10         |
-| Ulguan Reactions                                             | Boons of Shadow                            | b477-f5f7-e023-5f86 | Implemented | DK11         |
-| Talismans of Shadow                                          | Boons of Shadow                            | 283d-e0bd-3f39-c068 | Implemented | DK11         |
-| Tenebrous Aura                                               | Boons of Shadow                            | 6213-a05c-ccfc-4e7c | Implemented | DK11         |
-| Dance of Death                                               | Sisters of Slaughter                       | 1c60-805d-725e-7ed2 | Implemented | DK12         |
-| Consecrated Revulsion                                        | Slaughter Queen on Cauldron of Blood       | 0caa-e1d5-64e7-a67d | Implemented | DK13         |
-| Icon of Slaughter                                            | Slaughter Queen on Cauldron of Blood       | 1bc5-76b1-223d-8394 | Implemented | DK13         |
-| Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Implemented | DK15         |
-| Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Implemented | DK12         |
-| Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Implemented | DK11         |
-| Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Implemented | DK12         |
-| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Implemented | DK15b        |
-| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Implemented | DK15b        |
-| Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Implemented | DK15         |
-| Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Implemented | DK15         |
-| The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Implemented | DK14         |
-| Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14         |
-| Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Implemented | DK15         |
-| Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Implemented | DK15         |
-| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Implemented | DK14b        |
-| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Implemented | DK14b        |
-| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Implemented | DK14b        |
-| Wrathful Repulsion                                           | Hag Queen on Cauldron of Blood             | 556d-e927-533f-1b86 | Implemented | DK13         |
-| Roaring Idol                                                 | Hag Queen on Cauldron of Blood             | f16c-01bc-b26c-c34d | Implemented | DK13         |
-| Lord of Murder Incarnate                                     | Avatar of Khaine                           | f592-56ee-d945-b9c4 | Implemented | DK13         |
-| Wrath of Khaine                                              | Avatar of Khaine                           | 0706-e010-8165-e043 | Implemented | DK13         |
-| Exsanguinating Glare                                         | Bloodwrack Medusa                          | c9e5-4ff8-bf47-fc58 | Implemented | DK12         |
-| Arcane Resonance                                             | Bloodwrack Medusa                          | 734f-48a5-13ca-61e0 | Implemented | DK12         |
-| Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Implemented | DK15         |
-| Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Implemented | DK15         |
-| Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Implemented | DK11         |
-| Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Implemented | DK13b        |
-| Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Implemented | DK13b        |
-| Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Implemented | DK13         |
-| Wracking Gaze                                                | Bloodwrack Shrine (Scourge of Ghyran)      | a4c5-a298-e0c6-8c30 | Implemented | DK13         |
-| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Implemented | DK13b        |
-| Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Implemented | DK12         |
-| Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Implemented | DK12         |
-| Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Partly      | DK16b, DK16c |
+| Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
+| ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
+| Heretic's Bane                                               | Frenzied Devotees (formation)              | c41e-7f4c-74b8-0227 | Implemented | DK10  |
+| Bloody-Handed Worshippers                                    | Cold-Hearted Murderers (formation)         | 4b6f-c471-9ca3-9813 | Implemented | DK10  |
+| Final Frenzy                                                 | Fervent Ritualists (formation)             | 7791-117b-28d4-bc4a | Implemented | DK10  |
+| Shadow-Blooded                                               | Heroic Traits                              | 5aa7-571c-650e-163f | Implemented | DK10  |
+| Murderous Duellist                                           | Heroic Traits                              | b195-c019-848e-623c | Implemented | DK10  |
+| Murder Manifested                                            | Heroic Traits                              | 3f6d-6cdf-0c23-0943 | Implemented | DK13b |
+| Loyal Unto Death                                             | Heroic Traits                              | e431-4017-ce60-06fb | Implemented | DK10  |
+| Honoured Among Sects                                         | Heroic Traits                              | 59e3-9378-5f61-5318 | Implemented | DK10  |
+| Crimson Draught                                              | Artefacts of Power                         | 22f2-cf35-15a5-2c6f | Implemented | DK10  |
+| Darkling Elixir                                              | Artefacts of Power                         | 5465-2004-d248-90f1 | Implemented | DK10  |
+| Ulguan Reactions                                             | Boons of Shadow                            | b477-f5f7-e023-5f86 | Implemented | DK11  |
+| Talismans of Shadow                                          | Boons of Shadow                            | 283d-e0bd-3f39-c068 | Implemented | DK11  |
+| Tenebrous Aura                                               | Boons of Shadow                            | 6213-a05c-ccfc-4e7c | Implemented | DK11  |
+| Dance of Death                                               | Sisters of Slaughter                       | 1c60-805d-725e-7ed2 | Implemented | DK12  |
+| Consecrated Revulsion                                        | Slaughter Queen on Cauldron of Blood       | 0caa-e1d5-64e7-a67d | Implemented | DK13  |
+| Icon of Slaughter                                            | Slaughter Queen on Cauldron of Blood       | 1bc5-76b1-223d-8394 | Implemented | DK13  |
+| Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Implemented | DK15  |
+| Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Implemented | DK12  |
+| Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Implemented | DK11  |
+| Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Implemented | DK12  |
+| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Implemented | DK15b |
+| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Implemented | DK15b |
+| Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Implemented | DK15  |
+| Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Implemented | DK15  |
+| The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Implemented | DK14  |
+| Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14  |
+| Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Implemented | DK15  |
+| Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Implemented | DK15  |
+| Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Implemented | DK14b |
+| Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Implemented | DK14b |
+| The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Implemented | DK14b |
+| Wrathful Repulsion                                           | Hag Queen on Cauldron of Blood             | 556d-e927-533f-1b86 | Implemented | DK13  |
+| Roaring Idol                                                 | Hag Queen on Cauldron of Blood             | f16c-01bc-b26c-c34d | Implemented | DK13  |
+| Lord of Murder Incarnate                                     | Avatar of Khaine                           | f592-56ee-d945-b9c4 | Implemented | DK13  |
+| Wrath of Khaine                                              | Avatar of Khaine                           | 0706-e010-8165-e043 | Implemented | DK13  |
+| Exsanguinating Glare                                         | Bloodwrack Medusa                          | c9e5-4ff8-bf47-fc58 | Implemented | DK12  |
+| Arcane Resonance                                             | Bloodwrack Medusa                          | 734f-48a5-13ca-61e0 | Implemented | DK12  |
+| Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Implemented | DK15  |
+| Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Implemented | DK15  |
+| Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Implemented | DK11  |
+| Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Implemented | DK13b |
+| Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Implemented | DK13b |
+| Agonising Spasms                                             | Bloodwrack Shrine                          | 43ce-1903-7fc9-bf04 | Implemented | DK13  |
+| Wracking Gaze                                                | Bloodwrack Shrine (Scourge of Ghyran)      | a4c5-a298-e0c6-8c30 | Implemented | DK13  |
+| Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Implemented | DK13b |
+| Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Implemented | DK12  |
+| Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Implemented | DK12  |
+| Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Partly      | DK16c |
 
-Shared manifestation lores: the Primal Energy and Krondspine summons and their manifestations are in (DK16, rows under Summoned manifestations) except Arcane Predator; Twilit Sorceries and Arcane Predator are DK16b; Forbidden Power is DK16c (the same work as CS7 and CS7b).
+Shared manifestation lores: Primal Energy, Krondspine Incarnate and Twilit Sorceries are in (DK16 and DK16b, rows under Summoned manifestations); Forbidden Power is DK16c (the same work as CS7 and CS7b).
 
 ## Cities of Sigmar: Collegiate Exemplars (proposed list)
 
@@ -327,7 +327,12 @@ Summoning is tested (above). The movement abilities of the Pendulum, the Purple 
 | Ravening Hunger               | Ravenak's Gnashing Jaws | 9b8b-617a-3c69-2af9 | Implemented | `primal-energy.test.ts`; I208                                                                                                                                                                                           | DK16  |
 | Devourer of Magics            | Krondspine Incarnate    | 61af-1ae8-5d5e-d349 | Implemented | `primal-energy.test.ts`; I209                                                                                                                                                                                           | DK16  |
 | Wild Form                     | Krondspine Incarnate    | 4f4-6041-9f7e-2585  | Implemented | `primal-energy.test.ts`; I209                                                                                                                                                                                           | DK16  |
-| Arcane Predator               | Krondspine Incarnate    | 9456-22b9-7885-e464 | Missing     | A third charge die near enemy manifestations needs charge rolls of more than 2 dice                                                                                                                                     | DK16b |
+| Arcane Predator               | Krondspine Incarnate    | 9456-22b9-7885-e464 | Implemented | `twilit-sorceries.test.ts`; I214. Used whenever an enemy manifestation is within 18"                                                                                                                                    | DK16b |
+| Tendrils of Light and Shadow  | Geminids of Uhl-Gysh    | 7752-7084-5da1-812b | Implemented | `twilit-sorceries.test.ts`; I211                                                                                                                                                                                        | DK16b |
+| Multiple Parts                | Geminids of Uhl-Gysh    | 7f8e-f2c5-2638-f35d | Implemented | `twilit-sorceries.test.ts` (2 parts within 9", destroyed together); I210                                                                                                                                                | DK16b |
+| Blinding Light                | Prismatic Palisade      | fc0c-9252-758c-533c | Implemented | `twilit-sorceries.test.ts`; I212 (the base is the 32mm the data gives, awaiting the owner)                                                                                                                              | DK16b |
+| Arcane Passage                | Umbral Spellportal      | b327-e576-8829-814d | Implemented | `twilit-sorceries.test.ts`; I213. The NPC does not use it                                                                                                                                                               | DK16b |
+| Multiple Parts                | Umbral Spellportal      | ba4a-41ff-85b6-17e7 | Implemented | `twilit-sorceries.test.ts`; I210                                                                                                                                                                                        | DK16b |
 
 ## Battle tactic cards
 

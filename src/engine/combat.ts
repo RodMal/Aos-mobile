@@ -3,6 +3,7 @@
  * of one unit. Range is measured base edge to base edge from each model, and only models in
  * range of the chosen target attack. Line of sight comes in M3.
  */
+import { blindingLightBlocks } from './abilities/manifestations.js';
 import { attackModifiers, sumModifiers } from '../rules/core/modifiers.js';
 import {
   abilityWeapon,
@@ -208,6 +209,7 @@ export function weaponTargets(
       if (profileOf(scenario, e).isFactionTerrain) return false;
       if (!isUnitVisible(scenario, state, unit, e)) return false;
       if (unitGrants(scenario, state, e).notTargetableByEnemyShootingOrSpells) return false;
+      if (blindingLightBlocks(scenario, state, unit, e)) return false;
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
     });

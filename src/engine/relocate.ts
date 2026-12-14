@@ -6,6 +6,7 @@
  */
 import { footprintGapAtLeast } from '../geom/index.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
+import { arcanePredatorPrey } from './abilities/manifestations.js';
 import {
   GUARDIAN_OF_THE_GLADES_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -194,6 +195,9 @@ export function chargeRestriction(
   state: GameState,
   unit: UnitState,
 ): UnitId[] | null {
+  // Arcane Predator: the Krondspine's charge with a third die must reach an enemy manifestation.
+  const prey = arcanePredatorPrey(scenario, state, unit);
+  if (prey) return prey;
   if (!effectsOnUnit(state, unit.id).some((e) => e.id === GUARDIAN_OF_THE_GLADES_ID)) return null;
   return guardianTargets(scenario, state, unit);
 }

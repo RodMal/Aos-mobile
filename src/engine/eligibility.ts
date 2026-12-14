@@ -1,3 +1,4 @@
+import { arcanePredatorPrey, inTendrils } from './abilities/manifestations.js';
 import {
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
@@ -53,6 +54,10 @@ export function commandBlocker(
   // Prophecy of Tyranny: no commands while in combat with Blood Ritual's target.
   if (unitGrants(scenario, state, unit).cannotUseCommands) {
     return `${unit.name} cannot use commands this turn.`;
+  }
+  // Tendrils of Light and Shadow: no commands within 3" of an enemy Geminids (I211).
+  if (inTendrils(scenario, state, unit)) {
+    return `${unit.name} cannot use commands within 3" of the Geminids of Uhl-Gysh.`;
   }
   return baseCommandBlocker(
     state,
@@ -191,6 +196,8 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
   }
   if (unit.moved === 'run' && !grants.runAndCharge) return false;
   if (inCombat(scenario, state, unit)) return false;
+  // Arcane Predator: a third die reaches 6" further, towards enemy manifestations only.
+  if (arcanePredatorPrey(scenario, state, unit)) return true;
   return enemiesWithin(scenario, state, unit, MAX_CHARGE_REACH).length > 0;
 }
 

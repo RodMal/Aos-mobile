@@ -50,10 +50,12 @@ import {
   rerollCharge,
   TIME_FLOW_REROLL_ID,
   useMechanisms,
+  usePassage,
   usePrimalAbility,
   useOubliette,
 } from './manifestations.js';
 import {
+  ARCANE_PASSAGE_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   BOUNTEOUS_HEALING_ID,
   MECHANISMS_OF_TIME_ID,
@@ -224,6 +226,8 @@ export function createEngine(scenario: Scenario): Engine {
           (action.abilityId === BOUNTEOUS_HEALING_ID || action.abilityId === RAVENING_HUNGER_ID)
         ) {
           usePrimalAbility(ctx, action);
+        } else if (action.t === 'ability' && action.abilityId === ARCANE_PASSAGE_ID) {
+          usePassage(ctx, action);
         } else if (
           action.t === 'ability' &&
           action.abilityId === BOUND_FOR_THE_GREAT_OUBLIETTE_ID

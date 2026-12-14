@@ -420,6 +420,38 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     summonMinEnemyGap: 9,
   },
 
+  // ─── Twilit Sorceries (Manifestation Summons, DK16b) ─────────────────────────
+  {
+    id: '477a-4ba9-95b1-5921',
+    name: 'Summon Geminids of Uhl-Gysh',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 7,
+    summonWarscrollId: 'd420-1699-5ad9-1956',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: 'c32f-88f8-b295-6f92',
+    name: 'Summon Prismatic Palisade',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 7,
+    summonWarscrollId: '015a-4e4f-322f-ccff',
+    summonRange: 18,
+    summonMinEnemyGap: 0,
+  },
+  {
+    id: '9a62-87d2-eda2-388b',
+    name: 'Summon Umbral Spellportal',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 7,
+    summonWarscrollId: '0552-183c-1b2a-d117',
+    summonRange: 18,
+    summonMinEnemyGap: 0,
+  },
+
   // ─── Morbid Conjuration (Manifestation Summons) ─────────────────────────────
   {
     id: '1b29-60f4-48d2-a6bb',

@@ -7,14 +7,18 @@
  * The registered definitions are in `manifestation-defs.ts`; the behaviour that is more than a
  * modifier lives in `src/engine/manifestations.ts`.
  */
+import { distancePointToSegment, footprintOuterRadius } from '../../geom/index.js';
 import {
+  aliveIndices,
   footprintsWithin,
   modelFootprint,
   profileOf,
   unitFootprints,
   unitsWithin,
+  opponent,
+  unitsOf,
 } from '../query.js';
-import type { GameState, Scenario, UnitState } from '../types.js';
+import type { GameState, Scenario, UnitId, UnitState } from '../types.js';
 
 export const MECHANISMS_OF_TIME_ID = 'ad92-932-6f56-1d97';
 export const DANCING_BLADES_ID = '7b11-c623-fc14-4639';
@@ -67,9 +71,34 @@ export function hasManifestationAbility(scenario: Scenario, unit: UnitState, id:
   );
 }
 
-/** True for the Soulsnare Shackles' kind of unit: several parts that stand and fall together. */
+/**
+ * Multiple Parts, by the warscroll's own ability id: how many parts, and how close each part
+ * must be to another (the Soulsnare Shackles, I118; the two-part manifestations, I210).
+ */
+export const MULTIPLE_PARTS: Readonly<Record<string, { parts: number; range: number }>> = {
+  [MULTIPLE_PARTS_ID]: { parts: SOULSNARE_PARTS, range: PARTS_RANGE },
+  'ba4a-41ff-85b6-17e7': { parts: 2, range: 9 }, // Umbral Spellportal
+  '7f8e-f2c5-2638-f35d': { parts: 2, range: 9 }, // Geminids of Uhl-Gysh
+  '676c-91fa-8432-ee8d': { parts: 2, range: 9 }, // Soulscream Bridge
+  '86da-767f-a1d7-9b8a': { parts: 2, range: 9 }, // Shards of Valagharr
+};
+
+/** The parts of a manifestation with Multiple Parts, else null. */
+export function partsOf(
+  scenario: Scenario,
+  unit: UnitState,
+): { parts: number; range: number } | null {
+  if (unit.isManifestation !== true) return null;
+  for (const a of profileOf(scenario, unit).abilities) {
+    const parts = MULTIPLE_PARTS[a.id];
+    if (parts) return parts;
+  }
+  return null;
+}
+
+/** True for a manifestation of several parts that stand and fall together. */
 export const hasMultipleParts = (scenario: Scenario, unit: UnitState): boolean =>
-  hasManifestationAbility(scenario, unit, MULTIPLE_PARTS_ID);
+  partsOf(scenario, unit) !== null;
 
 // ─── Necrotic Vortex: maelstrom points ──────────────────────────────────────────
 
@@ -114,4 +143,97 @@ export function vortexSlain(
       addMaelstromPoint(vortex);
     }
   }
+}
+
+// ─── Twilit Sorceries (DK16b) ───────────────────────────────────────────────────
+
+export const TENDRILS_ID = '7752-7084-5da1-812b';
+export const BLINDING_LIGHT_ID = 'fc0c-9252-758c-533c';
+export const ARCANE_PASSAGE_ID = 'b327-e576-8829-814d';
+/** Tendrils of Light and Shadow reach 3" from either part. */
+export const TENDRILS_RANGE = 3;
+/** Arcane Passage: a friendly Wizard within 3" of the Spellportal. */
+export const PASSAGE_RANGE = 3;
+
+const onBattlefieldWith = (scenario: Scenario, state: GameState, id: string): UnitState[] =>
+  state.unitOrder
+    .map((u) => state.units[u]!)
+    .filter((u) => u.status === 'battlefield' && hasManifestationAbility(scenario, u, id));
+
+/** Tendrils of Light and Shadow: `unit` is within 3" of a part of an enemy Geminids (I211). */
+export function inTendrils(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return onBattlefieldWith(scenario, state, TENDRILS_ID).some(
+    (g) => g.owner !== unit.owner && unitsWithin(scenario, g, unit, TENDRILS_RANGE),
+  );
+}
+
+/**
+ * Blinding Light: a Prismatic Palisade cannot be targeted by shooting attacks, and neither can a
+ * unit when every line from a model of `attacker` to a model of `target` (centre to centre)
+ * passes across a Palisade (I212).
+ */
+export function blindingLightBlocks(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  target: UnitState,
+): boolean {
+  if (hasManifestationAbility(scenario, target, BLINDING_LIGHT_ID)) return true;
+  const from = aliveIndices(attacker).map((i) => attacker.models[i]!);
+  const to = aliveIndices(target).map((i) => target.models[i]!);
+  return onBattlefieldWith(scenario, state, BLINDING_LIGHT_ID).some((p) => {
+    if (p.id === attacker.id || p.id === target.id) return false;
+    return aliveIndices(p).some((pi) => {
+      const fp = modelFootprint(scenario, p, pi);
+      const r = footprintOuterRadius(fp);
+      return from.every((a) =>
+        to.every((b) => distancePointToSegment([fp.cx, fp.cy], [a.x, a.y], [b.x, b.y]) <= r),
+      );
+    });
+  });
+}
+
+/**
+ * Arcane Passage: the Spellportal whose passage `wizard` holds this phase (from the effect that
+ * the portal's ability put on it), while the portal is on the battlefield (I213).
+ */
+export function passagePortal(state: GameState, wizard: UnitState): UnitState | null {
+  const effect = (state.effects ?? []).find(
+    (e) => e.id === ARCANE_PASSAGE_ID && e.targetUnit === wizard.id,
+  );
+  const portal = effect ? state.units[effect.sourceUnit] : undefined;
+  return portal && portal.status === 'battlefield' ? portal : null;
+}
+
+/** Uses up `wizard`'s Arcane Passage (its next non-Summon spell this phase). */
+export function spendPassage(state: GameState, wizard: UnitState): void {
+  state.effects = (state.effects ?? []).filter(
+    (e) => !(e.id === ARCANE_PASSAGE_ID && e.targetUnit === wizard.id),
+  );
+}
+
+// ─── Krondspine Incarnate: Arcane Predator (DK16b) ──────────────────────────────
+
+export const ARCANE_PREDATOR_RANGE = 18;
+
+/**
+ * Arcane Predator: the enemy manifestations within 18" of a Krondspine about to roll a charge.
+ * While there are any, the charge roll gets a third die and the charge must end within 1/2" of
+ * one of them (used whenever it can be, I214); else null.
+ */
+export function arcanePredatorPrey(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId[] | null {
+  if (
+    unit.status !== 'battlefield' ||
+    !hasManifestationAbility(scenario, unit, ARCANE_PREDATOR_ID)
+  ) {
+    return null;
+  }
+  const prey = unitsOf(state, opponent(unit.owner))
+    .filter((u) => u.isManifestation && unitsWithin(scenario, unit, u, ARCANE_PREDATOR_RANGE))
+    .map((u) => u.id);
+  return prey.length > 0 ? prey : null;
 }

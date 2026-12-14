@@ -2,6 +2,7 @@ import { rallyPoints, rallySpend, RALLY_ROLLS } from '../rules/core/rally.js';
 import { moveOf } from '../rules/factions/seraphon.js';
 import { chargeDiceCount, healingPrevented, unitGrants } from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
+import { arcanePredatorPrey } from './abilities/manifestations.js';
 import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
 import {
   CHARGE_END_RANGE,
@@ -242,7 +243,16 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
     unitsOf(s, opponent(unit.owner))
       .filter((e) => !isFactionTerrainUnit(ctx.scenario, e) && (!only || only.includes(e.id)))
       .some((e) => unitsWithin(ctx.scenario, unit, e, roll + CHARGE_END_RANGE));
-  let roll = Math.max(0, dice[0] + dice[1] + mod);
+  // Arcane Predator (I214): a third die while an enemy manifestation is within 18".
+  const predator = arcanePredatorPrey(ctx.scenario, s, unit) !== null;
+  const extraDie = (): number => {
+    if (!predator) return 0;
+    const die = d6(ctx);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Arcane Predator', dice: [die] });
+    return die;
+  };
+  let extra = extraDie();
+  let roll = Math.max(0, dice[0] + dice[1] + extra + mod);
   let success = reaches(roll);
   // Strident War Cry (I157): a failed charge roll is re-rolled, once.
   if (!success && grants.chargeReroll && !unit.chargeRerolled) {
@@ -253,7 +263,8 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
     });
     unit.chargeRerolled = true;
     ({ dice, oneDie } = rollChargeDice(ctx, unit));
-    roll = Math.max(0, dice[0] + dice[1] + mod);
+    extra = extraDie();
+    roll = Math.max(0, dice[0] + dice[1] + extra + mod);
     success = reaches(roll);
   }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
@@ -263,7 +274,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
       unit: unit.id,
       reason: 'charge',
       allowance: roll,
-      dice: oneDie ? [dice[0]] : dice,
+      dice: [...(oneDie ? [dice[0]] : dice), ...(predator ? [extra] : [])],
     });
   }
 }

@@ -6,6 +6,8 @@
  * readings in docs/RULES-DECISIONS.md S13 and I116 to I118.
  */
 import {
+  ARCANE_PASSAGE_ID,
+  PASSAGE_RANGE,
   BOUNTEOUS_HEALING_ID,
   BOUNTEOUS_RANGE,
   BURNING_UP_ID,
@@ -549,4 +551,63 @@ export function primalEndOfTurn(ctx: Ctx): void {
       healUnit(ctx, unit, 6, 'Devourer of Magics');
     }
   }
+}
+
+// ─── Umbral Spellportal: Arcane Passage (DK16b) ─────────────────────────────────
+
+/**
+ * Arcane Passage, once in your hero phase: pick a friendly Wizard within 3" of the Spellportal;
+ * its next non-Summon spell this phase is measured from either part, at +1 casting value (I213).
+ */
+export function passageOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!usableManifestation(scenario, unit, ARCANE_PASSAGE_ID)) return [];
+  if (!inOwnHeroPhase(state, unit) || !notUsed(unit, ARCANE_PASSAGE_ID)) return [];
+  const targets = unitsOf(state, unit.owner)
+    .filter(
+      (w) =>
+        w.id !== unit.id &&
+        hasKeyword(scenario, w, 'WIZARD') &&
+        unitsWithin(scenario, unit, w, PASSAGE_RANGE),
+    )
+    .map((w) => w.id);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: ARCANE_PASSAGE_ID,
+          name: 'Arcane Passage',
+          kind: 'activated',
+          targets,
+        },
+      ];
+}
+
+export function usePassage(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = passageOptions(scenario, s, unit)[0];
+  if (!option || option.t !== 'ability') illegal('Arcane Passage cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Arcane Passage: pick a friendly Wizard within 3".');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), ARCANE_PASSAGE_ID];
+  addEffect(s, {
+    id: ARCANE_PASSAGE_ID,
+    name: 'Arcane Passage',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `${target.name}: its next spell this phase can be measured from either part of the Spellportal, at +1 casting value.`,
+  });
 }

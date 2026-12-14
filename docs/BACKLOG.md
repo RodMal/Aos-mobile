@@ -14,14 +14,13 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### DK16b and DK16c The rest of the Daughters of Khaine range
+### DK16c The rest of the Daughters of Khaine range
 
 - **Before CS3**, in order, one PR each, merged on green (the owner asked for the full range on 2026-12-14). Rows and ids in `docs/ABILITIES.md`, section "Daughters of Khaine: the rest of the range".
-- DK16b: Twilit Sorceries (Geminids of Uhl-Gysh and Umbral Spellportal have two parts; Prismatic Palisade) and the Krondspine's Arcane Predator (charge rolls of 3 dice).
-- DK16c: Forbidden Power (Horrorghast, Lauchon the Soulseeker, and the two-part Shards of Valagharr and Soulscream Bridge), which is also CS7 and CS7b.
+- DK16c: Forbidden Power (Horrorghast, Lauchon the Soulseeker, and the two-part Shards of Valagharr and Soulscream Bridge), which is also CS7 and CS7b. The two-part manifestations already work (I210); Soulscream Bridge and Shards of Valagharr need their movement-phase abilities and the 9" set-up ban of Ensnaring Soul-drain.
 - **Tier**: sonnet+review
 - **Touches**: rules, engine
-- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/engine/abilities/primal-energy.test.ts`, `src/engine/manifestations.ts`, `data/factions/daughters-of-khaine.json`
+- **Read**: `src/rules/factions/daughtersOfKhaine.ts`, `src/engine/abilities/twilit-sorceries.test.ts`, `src/engine/manifestations.ts`, `data/factions/daughters-of-khaine.json`
 - **Done when** (each batch): every ability in the batch is hand-written, keyed by BSData id, with one test each; readings in `docs/RULES-DECISIONS.md`; the audit marks them Implemented; `pnpm game-hashes` IDENTICAL; `RULES_VERSION` bumped when replays change.
 
 ### CS3 A Cities of Sigmar list to play

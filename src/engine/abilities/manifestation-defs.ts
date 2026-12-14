@@ -9,6 +9,9 @@ import type { Modifier } from '../../rules/core/modifiers.js';
 import { hasKeyword, profileOf, unitWhollyWithin, unitsWithin } from '../query.js';
 import { registerAbility } from './effects.js';
 import {
+  ARCANE_PASSAGE_ID,
+  ARCANE_PREDATOR_ID,
+  BLINDING_LIGHT_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   BOUNTEOUS_HEALING_ID,
   BURNING_UP_ID,
@@ -23,6 +26,7 @@ import {
   PULL_OF_THE_NADIR_ID,
   RAVENING_HUNGER_ID,
   RESTORED_VIGOUR_ID,
+  TENDRILS_ID,
   WILD_FORM_ID,
 } from './manifestations.js';
 import type { AbilityDefinition } from './types.js';
@@ -79,6 +83,17 @@ export const MANIFESTATION_ABILITIES: AbilityDefinition[] = [
   { id: RAVENING_HUNGER_ID, name: 'Ravening Hunger', kind: 'activated', bsdata: true },
   { id: DEVOURER_OF_MAGICS_ID, name: 'Devourer of Magics', kind: 'activated', bsdata: true },
   { id: WILD_FORM_ID, name: 'Wild Form', kind: 'passive', bsdata: true },
+  // Twilit Sorceries (DK16b): the behaviour is in the engine.
+  { id: TENDRILS_ID, name: 'Tendrils of Light and Shadow', kind: 'passive', bsdata: true },
+  { id: BLINDING_LIGHT_ID, name: 'Blinding Light', kind: 'passive', bsdata: true },
+  { id: ARCANE_PASSAGE_ID, name: 'Arcane Passage', kind: 'activated', bsdata: true },
+  { id: ARCANE_PREDATOR_ID, name: 'Arcane Predator', kind: 'passive', bsdata: true },
+  ...['ba4a-41ff-85b6-17e7', '7f8e-f2c5-2638-f35d'].map((id): AbilityDefinition => ({
+    id,
+    name: 'Multiple Parts',
+    kind: 'passive',
+    bsdata: true,
+  })),
 ];
 
 for (const def of MANIFESTATION_ABILITIES) registerAbility(def);
