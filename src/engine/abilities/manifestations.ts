@@ -7,7 +7,12 @@
  * The registered definitions are in `manifestation-defs.ts`; the behaviour that is more than a
  * modifier lives in `src/engine/manifestations.ts`.
  */
-import { distancePointToSegment, footprintOuterRadius } from '../../geom/index.js';
+import {
+  distancePointToSegment,
+  footprintPolygon,
+  pointInPolygon,
+  segmentsIntersect,
+} from '../../geom/index.js';
 import {
   aliveIndices,
   footprintsWithin,
@@ -176,7 +181,7 @@ export function inTendrils(scenario: Scenario, state: GameState, unit: UnitState
 /**
  * Blinding Light: a Prismatic Palisade cannot be targeted by shooting attacks, and neither can a
  * unit when every line from a model of `attacker` to a model of `target` (centre to centre)
- * passes across a Palisade (I212).
+ * passes across a Palisade, a wall about 7" by 1.5" (I212).
  */
 export function blindingLightBlocks(
   scenario: Scenario,
@@ -191,12 +196,23 @@ export function blindingLightBlocks(
     if (p.id === attacker.id || p.id === target.id) return false;
     return aliveIndices(p).some((pi) => {
       const fp = modelFootprint(scenario, p, pi);
-      const r = footprintOuterRadius(fp);
       return from.every((a) =>
-        to.every((b) => distancePointToSegment([fp.cx, fp.cy], [a.x, a.y], [b.x, b.y]) <= r),
+        to.every((b) => segmentCrossesFootprint(fp, [a.x, a.y], [b.x, b.y])),
       );
     });
   });
+}
+
+/** True when the segment a-b touches or passes across the footprint `fp` (its outline or inside). */
+function segmentCrossesFootprint(
+  fp: Footprint,
+  a: readonly [number, number],
+  b: readonly [number, number],
+): boolean {
+  if (fp.kind === 'circle') return distancePointToSegment([fp.cx, fp.cy], a, b) <= fp.r;
+  const poly = footprintPolygon(fp);
+  if (pointInPolygon(a, poly) || pointInPolygon(b, poly)) return true;
+  return poly.some((q, i) => segmentsIntersect(a, b, q, poly[(i + 1) % poly.length]!));
 }
 
 /**
