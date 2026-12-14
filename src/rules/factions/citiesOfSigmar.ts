@@ -88,7 +88,10 @@ import { canCharge } from '../../engine/eligibility.js';
 import { declareCharge, startAttacks } from '../../engine/placing.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
 import { moveOf } from './seraphon.js';
-import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
+import {
+  unitContestsTerrain,
+  unitWhollyWithinRangeOfFriendlyTerritory,
+} from '../core/tactics/shared.js';
 import type {
   Action,
   Allocation,
@@ -4272,9 +4275,16 @@ function cindersAndAshes(ctx: Ctx, player: PlayerId): void {
         m.alive ? [contestedObjective(ctx.scenario, unit, i, ctx.s)?.id].filter(Boolean) : [],
       ) as string[],
     );
-    const best = [...ids]
-      .map((id) => contesting(ctx.scenario, ctx.s, player, id))
-      .sort((a, b) => b.length - a.length)[0];
+    // Terrain features the unit contests, each with the enemy units contesting it (I258).
+    const terrains = ctx.scenario.battlefield.terrain
+      .filter((t) => unitContestsTerrain(ctx.scenario, unit, t))
+      .map((t) =>
+        unitsOf(ctx.s, opponent(player)).filter((e) => unitContestsTerrain(ctx.scenario, e, t)),
+      );
+    const best = [
+      ...[...ids].map((id) => contesting(ctx.scenario, ctx.s, player, id)),
+      ...terrains,
+    ].sort((a, b) => b.length - a.length)[0];
     if (!best || best.length === 0) continue;
     markArmyUsed(ctx.s, player, CINDERS_AND_ASHES_ID);
     for (const e of best) {
