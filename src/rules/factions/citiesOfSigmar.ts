@@ -48,7 +48,8 @@ import {
   returnPosition,
 } from '../../engine/damage.js';
 import { BATTLE_DAMAGED_FROM, battleDamaged } from '../../engine/abilities/sylvaneth.js';
-import { knownSpellAndSummonIds } from '../../engine/abilities/magic.js';
+import { knownSpellAndSummonIds, priestLevelOf } from '../../engine/abilities/magic.js';
+import type { AttackSituation } from '../core/modifiers.js';
 import { footprintClosestPoints, footprintGap, footprintOuterRadius } from '../../geom/index.js';
 import { mayShoot } from '../../engine/combat.js';
 import {
@@ -66,6 +67,7 @@ import {
   profileOf,
   unitsOf,
   unitsWithin,
+  unitDistance,
   unitWhollyWithin,
   aliveIndices,
   unitFootprints,
@@ -565,11 +567,13 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   afterAction(ctx, player) {
     noteBombarded(ctx, player);
     grapeshot(ctx, player);
+    cracklingWithFaith(ctx, player);
   },
   turnEndChoices(ctx, player) {
     emergencyBellows(ctx, player);
     cs10aTurnEnd(ctx, player);
     sowHavoc(ctx, player);
+    cindersAndAshes(ctx, player);
     askFieldSurgery(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -2283,7 +2287,7 @@ interface Cs8Activated {
   ids: readonly string[];
   name: string;
   label: string;
-  phase: 'hero' | 'shooting' | 'movement';
+  phase: 'hero' | 'shooting' | 'movement' | 'charge';
   /** Once Per Battle for the unit, not Once Per Turn (Army). */
   perBattle?: boolean;
   /** Up to this many targets, all picked for you (I234); otherwise one target you pick. */
@@ -3997,5 +4001,331 @@ registerAbility({
     return screened && !exposed
       ? { notTargetableByEnemyAttacks: true, notTargetableByEnemyShootingOrSpells: true }
       : {};
+  },
+});
+
+// ─── CS9a: Freeguild and Devoted warscroll abilities ───────────────────────────────────
+
+export const FORTIFIED_POSITION_ID = '9a99-6613-4950-9725';
+export const BLACKPOWDER_SQUIRE_ID = '2214-ac5-b7da-48db';
+export const GLORIOUS_MARTYRS_ID = 'e283-1b5c-f063-7bbe';
+export const NOT_ONE_STEP_BACK_ID = '9995-6b0e-9171-90a3';
+export const BREAK_THEM_ID = 'ccc8-16f8-f643-24bd';
+export const AGGRESSIVE_DEFENDERS_ID = '9d6f-bfcc-2fcf-8f91';
+export const OPEN_THE_GATES_ID = 'a0f1-03ef-6a56-5862';
+export const CINDERS_AND_ASHES_ID = 'b8f0-9e29-abce-6515';
+export const PATER_FILIUS_ID = '2288-e899-d70f-8856';
+export const CRACKLING_WITH_FAITH_ID = 'cc19-4eab-a306-e92d';
+export const BOLT_FROM_THE_BLUE_ID = 'e4fe-770f-7c25-5bc8';
+export const STEEL_OF_HELM_ID = '39c2-986b-b2ea-3032';
+
+/** Fortified Position (Fusiliers): under orders, Shoot in Combat and -1 Rend against it. */
+registerAbility({
+  id: FORTIFIED_POSITION_ID,
+  name: 'Fortified Position',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon, _scenario, state) =>
+    weapon.kind === 'ranged' &&
+    underOrders(state, unit) &&
+    !weapon.abilities.some((a) => a.t === 'shootInCombat')
+      ? { ...weapon, abilities: [...weapon.abilities, { t: 'shootInCombat' }] }
+      : weapon,
+  defenceModifiers: (self, sit, _scenario, state) =>
+    sit.target.id === self.id && underOrders(state, self)
+      ? [{ stat: 'rend', value: -1, source: 'Fortified Position' }]
+      : [],
+});
+
+/** Glorious Martyrs (Flagellants): +1 to wound in combat while a Sigmarite Priest is close. */
+registerAbility({
+  id: GLORIOUS_MARTYRS_ID,
+  name: 'Glorious Martyrs',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (self, sit, scenario, state) =>
+    sit.mode === 'fight' &&
+    unitsOf(state, self.owner).some(
+      (p) =>
+        p.id !== self.id &&
+        p.status === 'battlefield' &&
+        hasKeyword(scenario, p, 'SIGMARITE') &&
+        (hasKeyword(scenario, p, 'PRIEST') || priestLevelOf(scenario, p) > 0) &&
+        unitWhollyWithin(scenario, self, p, 3),
+    )
+      ? [{ stat: 'wound', value: 1, source: 'Glorious Martyrs' }]
+      : [],
+});
+
+/** Not One Step Back (Gallants): +1 Attacks and Damage in melee when it has not charged. */
+registerAbility({
+  id: NOT_ONE_STEP_BACK_ID,
+  name: 'Not One Step Back',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon) =>
+    weapon.kind === 'melee' && !unit.charged
+      ? {
+          ...weapon,
+          attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 },
+          damage: { ...weapon.damage, plus: weapon.damage.plus + 1 },
+        }
+      : weapon,
+});
+
+registerAbility({
+  id: BREAK_THEM_ID,
+  name: 'Break Them Upon the Walls',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Break Them Upon the Walls: melee attacks of other friendly Sigmarite units wholly within 12" of
+ * a Freeguild Gallants unit under orders get +1 Rend against a target that charged (I240).
+ */
+function breakThemUponTheWalls(sit: AttackSituation, scenario: Scenario, state: GameState) {
+  const { attacker, target } = sit;
+  if (sit.mode !== 'fight' || !target.charged) return [];
+  if (!hasKeyword(scenario, attacker, 'SIGMARITE') || !hasKeyword(scenario, attacker, COS))
+    return [];
+  if (carries(scenario, attacker, BREAK_THEM_ID)) return [];
+  const walls = unitsOf(state, attacker.owner).some(
+    (g) =>
+      g.status === 'battlefield' &&
+      carries(scenario, g, BREAK_THEM_ID) &&
+      underOrders(state, g) &&
+      unitWhollyWithin(scenario, g, attacker, RANGE),
+  );
+  return walls ? [{ stat: 'rend' as const, value: 1, source: 'Break Them Upon the Walls' }] : [];
+}
+reg(FORM_UP_ID, { battleTraitModifiers: breakThemUponTheWalls });
+
+/** Pater Filius (Brethren of the Bolt): Priest (1) while Pater Filius, the champion, lives. */
+const paterAlive = (scenario: Scenario, unit: UnitState): boolean =>
+  unit.status === 'battlefield' &&
+  profileOf(scenario, unit).models.some((m, i) => m.champion && unit.models[i]?.alive);
+
+registerAbility({
+  id: PATER_FILIUS_ID,
+  name: 'Pater Filius',
+  kind: 'passive',
+  bsdata: true,
+  priestLevel: (unit, scenario) => (paterAlive(scenario, unit) ? 1 : 0),
+  passiveGrants: (unit, scenario) => (paterAlive(scenario, unit) ? { keywords: ['PRIEST'] } : {}),
+});
+
+/**
+ * Bolt from the Blue, chanting value 5: Ward (5+) for the rest of the turn, and D3 mortal damage
+ * (3 on 10+) on the closest visible enemy unit within 12", picked for you (I240).
+ */
+registerAbility({
+  id: BOLT_FROM_THE_BLUE_ID,
+  name: 'Bolt from the Blue',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 5,
+  resolve: ({ ctx, unit, roll }) => {
+    lay(ctx, BOLT_FROM_THE_BLUE_ID, 'Bolt from the Blue', unit, unit, 'turn');
+    const target = visibleEnemiesWithin(ctx.scenario, ctx.s, unit, 12)
+      .map((e) => ({ e, gap: unitDistance(ctx.scenario, unit, e) }))
+      .sort((a, b) => a.gap - b.gap || (a.e.id < b.e.id ? -1 : 1))[0]?.e;
+    if (!target) return;
+    const dmg = (roll ?? 0) >= 10 ? 3 : rollD3(ctx, unit.owner, 'Bolt from the Blue');
+    inflictMortalDamage(ctx, target, dmg, 'Bolt from the Blue', { immediate: true });
+  },
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { ward: 5 } : {}),
+});
+
+/**
+ * Crackling with Faith: after this unit fights, each critical hit inflicts 1 mortal damage on
+ * another enemy unit within 6" that was not that attack's target, the first by id (I240).
+ */
+function cracklingWithFaith(ctx: Ctx, player: PlayerId): void {
+  const fights = ctx.events.filter(
+    (e): e is Extract<GameEvent, { t: 'attacks' }> =>
+      e.t === 'attacks' && e.mode === 'fight' && e.crits > 0,
+  );
+  for (const ev of fights) {
+    const unit = ctx.s.units[ev.attacker];
+    if (!unit || unit.owner !== player || !carries(ctx.scenario, unit, CRACKLING_WITH_FAITH_ID))
+      continue;
+    for (let i = 0; i < ev.crits; i++) {
+      const other = unitsOf(ctx.s, opponent(player))
+        .filter(
+          (e) =>
+            e.id !== ev.target &&
+            e.status === 'battlefield' &&
+            !e.isManifestation &&
+            aliveIndices(e).length > 0 &&
+            unitsWithin(ctx.scenario, unit, e, 6),
+        )
+        .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+      if (!other) break;
+      inflictMortalDamage(ctx, other, 1, 'Crackling with Faith', { immediate: true });
+    }
+  }
+}
+
+/** The Cindergout is the first model of a Freeguild Grenadiers unit (I240). */
+const cindergoutAlive = (unit: UnitState): boolean => unit.models[0]?.alive === true;
+
+/** Enemy units contesting objective `id`. */
+const contesting = (scenario: Scenario, state: GameState, player: PlayerId, id: string) =>
+  unitsOf(state, opponent(player)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      e.models.some((m, i) => m.alive && contestedObjective(scenario, e, i, state)?.id === id),
+  );
+
+/**
+ * Cinders and Ashes, End of Any Turn: used for you on the objective this unit contests with the
+ * most enemy units contesting it; terrain features are not picked (I240).
+ */
+function cindersAndAshes(ctx: Ctx, player: PlayerId): void {
+  if (armyUsed(ctx.s, player, CINDERS_AND_ASHES_ID)) return;
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (unit.status !== 'battlefield' || !carries(ctx.scenario, unit, CINDERS_AND_ASHES_ID))
+      continue;
+    if (!cindergoutAlive(unit)) continue;
+    const ids = new Set(
+      unit.models.flatMap((m, i) =>
+        m.alive ? [contestedObjective(ctx.scenario, unit, i, ctx.s)?.id].filter(Boolean) : [],
+      ) as string[],
+    );
+    const best = [...ids]
+      .map((id) => contesting(ctx.scenario, ctx.s, player, id))
+      .sort((a, b) => b.length - a.length)[0];
+    if (!best || best.length === 0) continue;
+    markArmyUsed(ctx.s, player, CINDERS_AND_ASHES_ID);
+    for (const e of best) {
+      const roll = rollD3(ctx, player, `Cinders and Ashes (${e.name}, 2+)`);
+      if (roll >= 2) inflictMortalDamage(ctx, e, roll, 'Cinders and Ashes', { immediate: true });
+    }
+    return;
+  }
+}
+
+const BLACKPOWDER_USED = (unit: UnitState): string => `${unit.id}:${BLACKPOWDER_SQUIRE_ID}`;
+
+CS8_ACTIVATED.push(
+  {
+    ids: [BLACKPOWDER_SQUIRE_ID],
+    name: 'Blackpowder Squire',
+    label: 'Blackpowder Squire',
+    phase: 'shooting',
+    targets: (scenario, state, unit) =>
+      selfIf(
+        !unit.shot &&
+          inCombat(scenario, state, unit) &&
+          !(state.players[unit.owner].usedOncePerBattle ?? []).includes(BLACKPOWDER_USED(unit)),
+        unit,
+      ),
+    use: (ctx, unit) => {
+      const p = ctx.s.players[unit.owner];
+      p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), BLACKPOWDER_USED(unit)];
+      lay(ctx, BLACKPOWDER_SQUIRE_ID, 'Blackpowder Squire', unit, unit, 'turn');
+    },
+  },
+  {
+    ids: [AGGRESSIVE_DEFENDERS_ID],
+    name: 'Aggressive Defenders',
+    label: 'Aggressive Defenders',
+    phase: 'movement',
+    upTo: 3,
+    targets: (scenario, state, unit) => {
+      const foes = enemiesInCombat(scenario, state, unit);
+      return unitsOf(state, unit.owner).filter(
+        (t) =>
+          t.id !== unit.id &&
+          t.status === 'battlefield' &&
+          !t.isManifestation &&
+          hasKeyword(scenario, t, 'SIGMARITE') &&
+          enemiesInCombat(scenario, state, t).some((e) => foes.some((f) => f.id === e.id)),
+      );
+    },
+    use: (ctx, unit, targets) => {
+      for (const t of targets)
+        lay(ctx, AGGRESSIVE_DEFENDERS_ID, 'Aggressive Defenders', unit, t, 'turn');
+    },
+  },
+  {
+    ids: [OPEN_THE_GATES_ID],
+    name: 'Open the Gates!',
+    label: 'Open the Gates!',
+    phase: 'charge',
+    targets: (scenario, state, unit) =>
+      unitsOf(state, unit.owner).filter(
+        (t) =>
+          !t.isManifestation &&
+          !t.charged &&
+          hasKeyword(scenario, t, COS) &&
+          !hasKeyword(scenario, t, 'WAR MACHINE') &&
+          within(scenario, unit, t) &&
+          isUnitVisible(scenario, state, unit, t),
+      ),
+    use: (ctx, unit, [t]) => {
+      if (t) lay(ctx, OPEN_THE_GATES_ID, 'Open the Gates!', unit, t, 'turn');
+    },
+  },
+);
+
+COMBAT_ACTIVATED.push({
+  id: STEEL_OF_HELM_ID,
+  name: 'Steel of Helm and Heart',
+  ok: (_scenario, _state, unit) => aliveIndices(unit).length >= 5,
+  targets: (scenario, state, unit) => enemiesInCombat(scenario, state, unit),
+  use: (ctx, unit, target) => {
+    if (!target) return;
+    let ok = underOrders(ctx.s, unit);
+    if (!ok) {
+      const die = rollD6(ctx);
+      const monster = hasKeyword(ctx.scenario, target, 'MONSTER') ? 1 : 0;
+      ctx.events.push({
+        t: 'roll',
+        player: unit.owner,
+        label: `Steel of Helm and Heart (${target.name}, 4+)`,
+        dice: [die],
+      });
+      ok = die - monster >= 4;
+    }
+    // The target is the unit forced to fight this one; the effect sits on it (I240).
+    if (ok) lay(ctx, STEEL_OF_HELM_ID, 'Steel of Helm and Heart', unit, target, 'turn');
+  },
+});
+
+for (const [id, name] of [
+  [BLACKPOWDER_SQUIRE_ID, 'Blackpowder Squire'],
+  [AGGRESSIVE_DEFENDERS_ID, 'Aggressive Defenders'],
+  [OPEN_THE_GATES_ID, 'Open the Gates!'],
+  [CINDERS_AND_ASHES_ID, 'Cinders and Ashes'],
+  [CRACKLING_WITH_FAITH_ID, 'Crackling with Faith'],
+  [STEEL_OF_HELM_ID, 'Steel of Helm and Heart'],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true });
+}
+reg(BLACKPOWDER_SQUIRE_ID, {
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id && weapon.kind === 'ranged'
+      ? { ...weapon, rend: weapon.rend + 1 }
+      : weapon,
+});
+reg(AGGRESSIVE_DEFENDERS_ID, {
+  effectGrants: (eff, unit) =>
+    selfEffect(eff, unit)
+      ? { retreatAndShoot: true, retreatAndCharge: true, noRetreatDamage: true }
+      : {},
+});
+reg(OPEN_THE_GATES_ID, {
+  effectGrants: (eff, unit) => (selfEffect(eff, unit) ? { chargeRollModifier: 2 } : {}),
+});
+reg(STEEL_OF_HELM_ID, {
+  effectForcedFightTarget: (eff, attacker, scenario, state) => {
+    const helms = state.units[eff.sourceUnit];
+    return eff.targetUnit === attacker.id &&
+      helms?.status === 'battlefield' &&
+      unitsWithin(scenario, attacker, helms, 3)
+      ? helms.id
+      : undefined;
   },
 });
