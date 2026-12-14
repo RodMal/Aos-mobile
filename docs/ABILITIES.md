@@ -252,7 +252,7 @@ Shared manifestation lores: all four are in (DK16, DK16b and DK16c, rows under S
 
 Audit of 2026-12-13 (task CS2), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405`. It covers the list proposed in `docs/factions/cities-of-sigmar.md` (The list), awaiting the owner's approval before CS3.
 
-Counts: **10 implemented, 0 partly, 18 missing** (28 rows; six came with CS4 and the four Forbidden Power rows with DK16c, and the Forbidden Power manifestation warscrolls' own abilities named in their summon rows). These rows are not in the Counts line at the top.
+Counts: **15 implemented, 0 partly, 13 missing** (28 rows; six came with CS4 and the four Forbidden Power rows with DK16c, and the Forbidden Power manifestation warscrolls' own abilities named in their summon rows). These rows are not in the Counts line at the top.
 
 Every row is Missing: units play on their profiles until their batch lands. New army state: which units are **under orders** this battle round (Form Up), used by most rows; it goes in CS4 first.
 
@@ -262,7 +262,7 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 | ---------------------- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | Form Up                | ba11-eaf6-71e9-213  | Implemented | `citiesOfSigmarCs4.test.ts`: Start of the battle round, offered again while a legal trio remains; **under orders** is an effect shown as a chip; I221 | CS4  |
 | Take Aim               | 11c5-c994-64df-350a | Implemented | `citiesOfSigmarCs4.test.ts`: one option per ranged weapon; I221                                                                                       | CS4  |
-| Sound the Attack       | 7b07-d086-b6a7-c4a0 | Missing     | Reaction to a charge by a unit under orders: lowest charge die matches the highest                                                                    | CS4  |
+| Sound the Attack       | 7b07-d086-b6a7-c4a0 | Implemented | Reaction to a charge by a unit under orders: lowest charge die matches the highest                                                                    | CS4c |
 | Into Them, You Dogs!   | c8e5-fb20-1bc4-bb45 | Missing     | Combat phase, once per turn: a field officer's first fight may target a unit that has not fought                                                      | CS4  |
 | Hurl Them Back!        | 61f3-1539-8aa3-9e05 | Implemented | `citiesOfSigmarCs4.test.ts`: offered at the start of the combat phase; I222                                                                           | CS4  |
 | Masters of the Arcane  | df89-8c5c-57fa-fd29 | Implemented | `citiesOfSigmarCs4.test.ts`: +1 to banishment for Wizards under orders; arcane manipulation comes with the warscrolls that use it (CS5)               | CS4  |
@@ -271,18 +271,18 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 
 ### Warscrolls
 
-| Ability                | Unit                                 | BSData id           | Status  | Gap                                                                                                   | Task |
-| ---------------------- | ------------------------------------ | ------------------- | ------- | ----------------------------------------------------------------------------------------------------- | ---- |
-| Coordinate Attacks     | Fusil-Major on Ogor Warhulk          | cd9f-99d3-f8e8-d966 | Missing | Your shooting phase: +1 to hit for Sigmarite units under orders against one enemy                     | CS5  |
-| Storm of Steel         | Freeguild Cavaliers                  | c70-e671-f193-3c85  | Missing | Charge phase: this unit and a friendly target act together (3+ unless under orders)                   | CS5  |
-| Freeguild Adjutants    | Freeguild Command Corps Adjutants    | 88cf-5414-c11d-9bac | Missing | Your hero phase: +5 control score (3+ unless in combat)                                               | CS5  |
-| Seize the Souls        | Freeguild Command Corps Auxiliaries  | b071-044d-17c9-c221 | Missing | Your hero phase, 3+: the target cannot be healed or have models returned                              | CS5  |
-| Field Surgery          | Freeguild Command Corps Auxiliaries  | 3bae-2d21-ca5f-f064 | Missing | End of any turn, 3+: return slain models (D3 Infantry, 1 Cavalry)                                     | CS5  |
-| Lurking Spymaster      | Freeguild Command Corps Whisperblade | 9859-f9c6-1dc3-e6a0 | Missing | Passive: never under orders; protection near Sigmarite Infantry                                       | CS5b |
-| Relentless Bombardment | Ironweld Great Cannon                | 81a9-6f2b-e63b-d6df | Missing | Shooting phase, 3+ (+1 under orders): -2 to the target's charge and run rolls                         | CS5b |
-| Front-line Commander   | Freeguild Marshal and Relic Envoy    | 3bce-aa90-96d2-acc9 | Missing | Once per battle, reaction to its fight: a nearby Sigmarite Infantry or Monster fights too             | CS5b |
-| Attendant Relic Envoy  | Freeguild Marshal and Relic Envoy    | 2112-548a-2352-e516 | Missing | Your hero phase: the Relic Envoy is placed next to a target, which gains a benefit while under orders | CS5b |
-| Protective Focus       | Battlemage                           | 6df7-9a6c-1b90-ddad | Missing | Deployment, once per battle: no miscast damage for one chosen spell                                   | CS5b |
+| Ability                | Unit                                 | BSData id           | Status      | Gap                                                                                                   | Task |
+| ---------------------- | ------------------------------------ | ------------------- | ----------- | ----------------------------------------------------------------------------------------------------- | ---- |
+| Coordinate Attacks     | Fusil-Major on Ogor Warhulk          | cd9f-99d3-f8e8-d966 | Implemented | Your shooting phase: +1 to hit for Sigmarite units under orders against one enemy                     | CS5  |
+| Storm of Steel         | Freeguild Cavaliers                  | c70-e671-f193-3c85  | Missing     | Charge phase: this unit and a friendly target act together (3+ unless under orders)                   | CS5b |
+| Freeguild Adjutants    | Freeguild Command Corps Adjutants    | 88cf-5414-c11d-9bac | Implemented | Your hero phase: +5 control score (3+ unless in combat)                                               | CS5  |
+| Seize the Souls        | Freeguild Command Corps Auxiliaries  | b071-044d-17c9-c221 | Implemented | Your hero phase, 3+: the target cannot be healed or have models returned                              | CS5  |
+| Field Surgery          | Freeguild Command Corps Auxiliaries  | 3bae-2d21-ca5f-f064 | Implemented | End of any turn, 3+: return slain models (D3 Infantry, 1 Cavalry)                                     | CS5  |
+| Lurking Spymaster      | Freeguild Command Corps Whisperblade | 9859-f9c6-1dc3-e6a0 | Missing     | Passive: never under orders; protection near Sigmarite Infantry                                       | CS5b |
+| Relentless Bombardment | Ironweld Great Cannon                | 81a9-6f2b-e63b-d6df | Missing     | Shooting phase, 3+ (+1 under orders): -2 to the target's charge and run rolls                         | CS5b |
+| Front-line Commander   | Freeguild Marshal and Relic Envoy    | 3bce-aa90-96d2-acc9 | Missing     | Once per battle, reaction to its fight: a nearby Sigmarite Infantry or Monster fights too             | CS5b |
+| Attendant Relic Envoy  | Freeguild Marshal and Relic Envoy    | 2112-548a-2352-e516 | Missing     | Your hero phase: the Relic Envoy is placed next to a target, which gains a benefit while under orders | CS5b |
+| Protective Focus       | Battlemage                           | 6df7-9a6c-1b90-ddad | Missing     | Deployment, once per battle: no miscast damage for one chosen spell                                   | CS5b |
 
 ### Lores
 
@@ -301,25 +301,25 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 
 ### Cities of Sigmar: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405` after the Scourge of Ghyran prune (I220): every formation, enhancement and warscroll ability not in the rows above. Counts: **10 implemented, 0 partly, 118 missing** (128 rows). Batches: CS4 formations and enhancements, CS8 war machines and monsters, CS9 duardin, the Devoted of Sigmar and the Freeguild, CS10 the Darkling Covens and the Scourge Privateers, CS11 named heroes and the rest.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405` after the Scourge of Ghyran prune (I220): every formation, enhancement and warscroll ability not in the rows above. Counts: **15 implemented, 0 partly, 113 missing** (128 rows). Batches: CS4 formations and enhancements, CS8 war machines and monsters, CS9 duardin, the Devoted of Sigmar and the Freeguild, CS10 the Darkling Covens and the Scourge Privateers, CS11 named heroes and the rest.
 
 | Ability                                         | Unit or group                                                      | BSData id           | Status                                                                      | Task |
 | ----------------------------------------------- | ------------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------------- | ---- |
 | To the Last                                     | Stalwart Guardians (formation)                                     | b49a-35fc-1cf5-7848 | Implemented (`citiesOfSigmarCs4.test.ts`)                                   | CS4  |
-| Throngs of the Faithful                         | Zealous Hordes (formation)                                         | f184-caa1-5d57-f9be | Missing                                                                     | CS4  |
-| Dawnbringer Crusade                             | Swift Reinforcements (formation)                                   | f462-cd42-adfd-a4ac | Missing                                                                     | CS4  |
+| Throngs of the Faithful                         | Zealous Hordes (formation)                                         | f184-caa1-5d57-f9be | Implemented (`citiesOfSigmarCs4c.test.ts`)                                  | CS4c |
+| Dawnbringer Crusade                             | Swift Reinforcements (formation)                                   | f462-cd42-adfd-a4ac | Implemented (`citiesOfSigmarCs4c.test.ts`)                                  | CS4c |
 | Have No Mercy                                   | Thrall Warhost (formation)                                         | c28c-0093-550a-d7d0 | Implemented (`citiesOfSigmarCs4b.test.ts`; asked before Form Up)            | CS4  |
 | I've Seen Worse and Killed Better               | Grudgebound War Throng (formation)                                 | f1d5-c4b2-abe2-7a7c | Implemented (`citiesOfSigmarCs4b.test.ts`; start of the enemy combat phase) | CS4  |
 | Stentorian General                              | Heroic Traits                                                      | 4959-5ede-1b79-3ce1 | Implemented (`citiesOfSigmarCs4.test.ts`; I223)                             | CS4  |
-| Beloved Leader                                  | Heroic Traits                                                      | 50bc-2de2-fd14-7f25 | Missing                                                                     | CS4  |
+| Beloved Leader                                  | Heroic Traits                                                      | 50bc-2de2-fd14-7f25 | Implemented (`citiesOfSigmarCs4c.test.ts`)                                  | CS4c |
 | Grizzled Drillmaster                            | Heroic Traits                                                      | 64bf-6ab8-2a48-192  | Implemented (`citiesOfSigmarCs4.test.ts`; I223)                             | CS4  |
 | Pious Veteran                                   | Heroic Traits                                                      | 8e0d-979a-de56-2489 | Missing                                                                     | CS4  |
-| Bristling Attitude                              | Heroic Traits                                                      | c6d2-baa2-0a6e-bbf3 | Missing                                                                     | CS4  |
+| Bristling Attitude                              | Heroic Traits                                                      | c6d2-baa2-0a6e-bbf3 | Implemented (`citiesOfSigmarCs4c.test.ts`)                                  | CS4c |
 | The Last Blade of Embergard                     | Artefacts of Power                                                 | 96b7-38d0-c137-856  | Implemented (`citiesOfSigmarCs4b.test.ts`)                                  | CS4  |
 | The Sphere Celestial                            | Artefacts of Power                                                 | d4cf-cc63-c61c-4f4d | Missing                                                                     | CS4  |
 | Twin-tailed Comet of Honour                     | Decorations for Valour                                             | a8dc-1c3e-5c04-e9bf | Implemented (`citiesOfSigmarCs4b.test.ts`; objectives only (I227))          | CS4  |
 | The Living City Cross                           | Decorations for Valour                                             | 15a0-434e-936f-4a6c | Implemented (`citiesOfSigmarCs4b.test.ts`)                                  | CS4  |
-| Aqshian Order of Merit                          | Decorations for Valour                                             | 153b-7b1e-a4e2-1d46 | Missing                                                                     | CS4  |
+| Aqshian Order of Merit                          | Decorations for Valour                                             | 153b-7b1e-a4e2-1d46 | Implemented (`citiesOfSigmarCs4c.test.ts`)                                  | CS4c |
 | Prototype Arco-Combustor Uninhibitor            | Ironweld Innovations                                               | 052d-bf63-8151-b10d | Implemented (`citiesOfSigmarCs4b.test.ts`)                                  | CS4  |
 | Emergency Bellows                               | Ironweld Innovations                                               | db76-e7a6-9847-877d | Missing                                                                     | CS4  |
 | Grapple-net Launcher                            | Ironweld Innovations                                               | 5926-de73-f84a-465b | Implemented (`citiesOfSigmarCs4b.test.ts`; I226)                            | CS4  |

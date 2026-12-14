@@ -20,6 +20,7 @@ import {
   rhythmOfTheChase,
 } from './relocating.js';
 import { illegal, type Ctx } from './ctx.js';
+import { rollAndPushCharge } from './commands.js';
 import {
   endOfMovementAbilities,
   endOfPhaseAbilities,
@@ -136,10 +137,37 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     illegal('Unbind the spell or pass.');
   }
 
-  // 2. All-out Defence reaction to pending attacks
+  // 1b. A pack reaction to a declared charge (Bristling Attitude), then the charge roll.
+  if (under?.t === 'chargeRoll') {
+    if (action.t === 'ability') {
+      if (!useReactionAbility(ctx, reaction.options, action)) {
+        illegal('That reaction is not available.');
+      }
+    } else if (action.t !== 'pass') {
+      illegal('Use a reaction or pass.');
+    }
+    s.stack.pop(); // reaction
+    const frame = s.stack.pop() as Extract<Frame, { t: 'chargeRoll' }>;
+    rollAndPushCharge(ctx, s.units[frame.unit]!);
+    return;
+  }
+
+  // 2. All-out Defence (and pack reactions) to pending attacks
   if (under?.t === 'resolve') {
     let defended: UnitId[] = [];
-    if (action.t === 'command') {
+    // A pack reaction (Throngs of the Faithful) keeps the window open for the rest.
+    if (action.t === 'ability') {
+      if (!useReactionAbility(ctx, reaction.options, action)) {
+        illegal('That reaction is not available.');
+      }
+      const rest = reaction.options.filter(
+        (o) => !(o.ability === 'pack' && o.abilityId === action.abilityId),
+      );
+      if (rest.length > 0) {
+        s.stack[s.stack.length - 1] = { ...reaction, options: rest };
+        return;
+      }
+    } else if (action.t === 'command') {
       const ok = reaction.options.some(
         (o) => o.command === action.command && o.unit === action.unit,
       );

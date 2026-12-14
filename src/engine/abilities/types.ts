@@ -46,6 +46,16 @@ export interface UnitGrants {
   retreatAndCharge?: boolean;
   /** Retreat abilities inflict no mortal damage on the unit (Prototype Arco-Combustor Uninhibitor). */
   noRetreatDamage?: boolean;
+  /** The lowest charge die is changed to match the highest (Sound the Attack). */
+  chargeMatchHighest?: boolean;
+  /**
+   * Negative hit and wound modifiers from enemy abilities are ignored for the unit's attacks
+   * (Beloved Leader). Cover, Guarded Hero, battleplan rules and the unit's own Covering Fire
+   * still apply (I228).
+   */
+  ignoreEnemyHitWoundPenalties?: boolean;
+  /** Unmodified 6s of an enemy Eruption of Fury do no D3 mortal damage to it (Aqshian Order of Merit). */
+  eruptionSixesImmune?: boolean;
   /** Added to the unit's casting and chanting rolls. */
   castingBonus?: number;
   /**
@@ -307,6 +317,8 @@ export interface AbilityDefinition {
    * (Crown of Serpents).
    */
   effectPreventsHealing?: boolean;
+  /** Added to the control score of the unit the effect is on (Freeguild Adjutants). */
+  effectControlScoreBonus?: (eff: ActiveEffect, unit: UnitState) => number;
   /**
    * The effect's target unit is not visible to `attacker` (an enemy unit) now (The Iron Heart of
    * Khaine: only visible within combat range).

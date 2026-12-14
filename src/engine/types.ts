@@ -272,6 +272,11 @@ export interface ActiveEffect {
  * with an empty stack the decision is the current phase's main decision.
  */
 export type Frame =
+  /**
+   * A declared charge waiting for its roll while the opponent answers a reaction to it
+   * (Bristling Attitude). Resolved by the reaction handler, never decided on directly.
+   */
+  | { t: 'chargeRoll'; unit: UnitId }
   | {
       t: 'priority';
       winner: PlayerId;
@@ -316,6 +321,11 @@ export type Frame =
       leaveCombat?: true;
       /** A move that can never come within combat range, even for a flying unit (Fire and Flight). */
       neverInCombat?: true;
+      /**
+       * A move made outside the movement phase that does not count as the unit's Normal Move
+       * (Dawnbringer Crusade): `moved` is left as it was.
+       */
+      extraMove?: true;
       /**
        * After the move, a D3 is rolled for each enemy unit it passed across, and on a 2+ that
        * much mortal damage is inflicted on it; the value names the ability (Fight and Flight).

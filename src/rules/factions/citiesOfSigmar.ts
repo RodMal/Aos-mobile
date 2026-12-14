@@ -32,10 +32,12 @@ import {
   effectsOnUnit,
   hasEffectiveKeyword,
   abilitiesOf,
+  healingPrevented,
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal, rollD6 } from '../../engine/ctx.js';
+import { illegal, rollD3, rollD6 } from '../../engine/ctx.js';
+import { healUnit, modelRoom, returnPosition } from '../../engine/damage.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -44,14 +46,20 @@ import {
 import {
   enemiesInCombat,
   hasKeyword,
+  inCombat,
   isDamaged,
   opponent,
   profileOf,
   unitsOf,
+  unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
+import { canCharge } from '../../engine/eligibility.js';
+import { declareCharge } from '../../engine/placing.js';
+import { unitWhollyWithinRangeOfFriendlyTerritory } from '../core/tactics/shared.js';
 import type {
+  Action,
   Decision,
   GameState,
   PlayerId,
@@ -514,11 +522,16 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
   startOfGame(ctx, player) {
     askLastBlade(ctx, player);
   },
+  turnEndChoices(ctx, player) {
+    askFieldSurgery(ctx, player);
+  },
   unitOptions(scenario, state, unit, decision) {
     return [
       ...arcoOption(scenario, state, unit, decision),
       ...takeAimOption(state, unit, decision, scenario),
       ...cosmopolitanOption(scenario, state, unit, decision),
+      ...cs4cUnitOptions(scenario, state, unit, decision),
+      ...cs5UnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
@@ -529,6 +542,8 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
     ]);
   },
   useAbility(ctx, action) {
+    if (cs4cUseAbility(ctx, action)) return true;
+    if (cs5UseAbility(ctx, action)) return true;
     if (action.abilityId === TAKE_AIM_ID) {
       useTakeAim(ctx, action.unit, action.choice);
       return true;
@@ -577,6 +592,10 @@ export const CITIES_OF_SIGMAR_EXTENSION: EngineExtension = {
         t: 'note',
         text: `Have No Mercy: ${ctx.s.units[ids[0]]?.name ?? ids[0]} is marked until the next battle round.`,
       });
+      return;
+    }
+    if (frame.key === 'fieldSurgery') {
+      if (ids[0]) answerFieldSurgery(ctx, frame.player, String(frame.data?.unit ?? ''), ids[0]);
       return;
     }
     if (frame.key === 'lastBlade' && ids[0]) {
@@ -947,3 +966,689 @@ registerAbility({
   bsdata: true,
   effectGrants: () => ({ moveBonus: 3, retreatAndShoot: true, noRetreatDamage: true }),
 });
+
+// ─── CS4c: Sound the Attack, Throngs, Dawnbringer and three enhancements ─────────────
+
+export const SOUND_THE_ATTACK_ID = '7b07-d086-b6a7-c4a0';
+export const THRONGS_OF_THE_FAITHFUL_ID = 'f184-caa1-5d57-f9be';
+export const DAWNBRINGER_CRUSADE_ID = 'f462-cd42-adfd-a4ac';
+export const BELOVED_LEADER_ID = '50bc-2de2-fd14-7f25';
+export const BRISTLING_ATTITUDE_ID = 'c6d2-baa2-0a6e-bbf3';
+export const AQSHIAN_ORDER_ID = '153b-7b1e-a4e2-1d46';
+
+const DAWNBRINGER_MOVE = 6;
+const BRISTLING_RANGE = 12;
+
+const hasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
+  scenario.armies[player].battleTraits.some((t) => t.id === id);
+
+// Sound the Attack, Once Per Turn (Army), Reaction: you declared a Charge for a unit under
+// orders. Offered as its own charge option, "Charge (Sound the Attack)", which declares the
+// charge and changes the lowest charge die to match the highest (I228).
+
+function soundOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'charge' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    !hasTrait(scenario, unit.owner, SOUND_THE_ATTACK_ID) ||
+    armyUsed(state, unit.owner, SOUND_THE_ATTACK_ID) ||
+    !underOrders(state, unit) ||
+    !canCharge(scenario, state, unit)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: SOUND_THE_ATTACK_ID,
+      name: 'Charge (Sound the Attack)',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useSound(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (!unit || soundOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Sound the Attack cannot be used now.');
+  }
+  markArmyUsed(ctx.s, unit.owner, SOUND_THE_ATTACK_ID);
+  addEffect(ctx.s, {
+    id: SOUND_THE_ATTACK_ID,
+    name: 'Sound the Attack',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  declareCharge(ctx, unit.id);
+}
+
+registerAbility({
+  id: SOUND_THE_ATTACK_ID,
+  name: 'Sound the Attack',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: () => ({ chargeMatchHighest: true }),
+});
+
+// Throngs of the Faithful (Zealous Hordes), Once Per Turn (Army), Reaction: your opponent
+// declared a Fight ability. Offered when the enemy unit's attacks are declared (I229).
+
+function throngsOptions(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  mode: string,
+): ReactionOption[] {
+  const player = opponent(attacker.owner);
+  if (mode !== 'fight' || !inFormation(scenario, player, THRONGS_OF_THE_FAITHFUL_ID)) return [];
+  if (armyUsed(state, player, THRONGS_OF_THE_FAITHFUL_ID)) return [];
+  const user = unitsOf(state, player).find(
+    (u) => u.status === 'battlefield' && hasKeyword(scenario, u, 'SIGMARITE'),
+  );
+  if (!user) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: THRONGS_OF_THE_FAITHFUL_ID,
+      name: `Throngs of the Faithful (+1 to wound ${attacker.name})`,
+      unit: user.id,
+      cost: 0,
+      targets: [attacker.id],
+    },
+  ];
+}
+
+function useThrongs(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): void {
+  const frame = [...ctx.s.stack].reverse().find((f) => f.t === 'resolve');
+  const attacker = frame?.t === 'resolve' ? ctx.s.units[frame.unit] : undefined;
+  const user = ctx.s.units[action.unit];
+  if (
+    !attacker ||
+    !user ||
+    !throngsOptions(ctx.scenario, ctx.s, attacker, frame?.t === 'resolve' ? frame.mode : '').some(
+      (o) => o.unit === user.id,
+    )
+  ) {
+    illegal('Throngs of the Faithful cannot be used now.');
+  }
+  markArmyUsed(ctx.s, user.owner, THRONGS_OF_THE_FAITHFUL_ID);
+  addEffect(ctx.s, {
+    id: THRONGS_OF_THE_FAITHFUL_ID,
+    name: 'Throngs of the Faithful',
+    sourceUnit: user.id,
+    targetUnit: attacker.id,
+    owner: user.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Throngs of the Faithful: +1 to wound for Sigmarite combat attacks against ${attacker.name} this turn.`,
+  });
+}
+
+registerAbility({
+  id: THRONGS_OF_THE_FAITHFUL_ID,
+  name: 'Throngs of the Faithful',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario) =>
+    sit.mode === 'fight' &&
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'SIGMARITE')
+      ? [{ stat: 'wound', value: 1, source: 'Throngs of the Faithful' }]
+      : [],
+});
+
+// Dawnbringer Crusade (Swift Reinforcements), Once Per Turn (Army), Your Hero Phase: a non-HERO
+// CITIES OF SIGMAR INFANTRY unit wholly within friendly territory moves 6". It is not the unit's
+// Normal Move, so the unit can still move in the movement phase (I230).
+
+function dawnbringerOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'hero' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    !inFormation(scenario, unit.owner, DAWNBRINGER_CRUSADE_ID) ||
+    armyUsed(state, unit.owner, DAWNBRINGER_CRUSADE_ID) ||
+    !hasKeyword(scenario, unit, COS) ||
+    !hasKeyword(scenario, unit, 'INFANTRY') ||
+    hasKeyword(scenario, unit, 'HERO') ||
+    !unitWhollyWithinRangeOfFriendlyTerritory(scenario, unit.owner, unit, 0)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: DAWNBRINGER_CRUSADE_ID,
+      name: 'Dawnbringer Crusade (move 6")',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+function useDawnbringer(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (!unit || dawnbringerOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Dawnbringer Crusade cannot be used now.');
+  }
+  markArmyUsed(ctx.s, unit.owner, DAWNBRINGER_CRUSADE_ID);
+  const engagedWith = enemiesInCombat(ctx.scenario, ctx.s, unit).map((e) => e.id);
+  ctx.s.stack.push(
+    engagedWith.length > 0
+      ? {
+          t: 'place',
+          unit: unit.id,
+          reason: 'powerThrough',
+          allowance: DAWNBRINGER_MOVE,
+          dice: [],
+          engagedWith,
+        }
+      : {
+          t: 'place',
+          unit: unit.id,
+          reason: 'normal',
+          allowance: DAWNBRINGER_MOVE,
+          dice: [],
+          neverInCombat: true,
+          extraMove: true,
+        },
+  );
+}
+
+// Beloved Leader: units under orders wholly within 12" of the bearer ignore negative hit and
+// wound modifiers from enemy abilities (I228). An aura, so no visibility check (I223).
+
+registerAbility({
+  id: BELOVED_LEADER_ID,
+  name: 'Beloved Leader',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) =>
+    unit.owner === source.owner && underOrders(state, unit) && within(scenario, source, unit)
+      ? { ignoreEnemyHitWoundPenalties: true }
+      : {},
+});
+
+// Aqshian Order of Merit: while the unit has a champion, the 6s of an enemy Eruption of Fury do
+// it no mortal damage.
+
+registerAbility({
+  id: AQSHIAN_ORDER_ID,
+  name: 'Aqshian Order of Merit',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    unit.id === source.id && hasChampion(scenario, unit) ? { eruptionSixesImmune: true } : {},
+});
+
+// Bristling Attitude, Reaction: your opponent declared a Charge for a visible unit within 12" of
+// the bearer. Spend rage dice (all of them unless the action says how many); the opponent's
+// fury rises by 1 if it is lower; each 3+ on that many dice is -1 to the charge roll.
+
+function bristlingOptions(
+  scenario: Scenario,
+  state: GameState,
+  charger: UnitState,
+): ReactionOption[] {
+  const player = opponent(charger.owner);
+  if ((state.players[player].rageDice ?? 0) < 1) return [];
+  return unitsOf(state, player)
+    .filter(
+      (u) =>
+        u.status === 'battlefield' &&
+        carries(scenario, u, BRISTLING_ATTITUDE_ID) &&
+        unitsWithin(scenario, u, charger, BRISTLING_RANGE) &&
+        isUnitVisible(scenario, state, u, charger),
+    )
+    .map((u) => ({
+      ability: 'pack' as const,
+      abilityId: BRISTLING_ATTITUDE_ID,
+      name: `Bristling Attitude (rage dice against ${charger.name}'s charge)`,
+      unit: u.id,
+      cost: 0,
+      targets: [charger.id],
+    }));
+}
+
+function useBristling(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): void {
+  const frame = [...ctx.s.stack].reverse().find((f) => f.t === 'chargeRoll');
+  const charger = frame?.t === 'chargeRoll' ? ctx.s.units[frame.unit] : undefined;
+  const holder = ctx.s.units[action.unit];
+  if (
+    !charger ||
+    !holder ||
+    !bristlingOptions(ctx.scenario, ctx.s, charger).some((o) => o.unit === holder.id)
+  ) {
+    illegal('Bristling Attitude cannot be used now.');
+  }
+  const me = ctx.s.players[holder.owner];
+  const them = ctx.s.players[charger.owner];
+  const have = me.rageDice ?? 0;
+  const spend = action.rageDice ?? have;
+  if (!Number.isInteger(spend) || spend < 1 || spend > have) {
+    illegal(`Spend between 1 and ${have} rage dice on Bristling Attitude.`);
+  }
+  me.rageDice = have - spend;
+  if ((them.furyLevel ?? 0) < (me.furyLevel ?? 0)) {
+    them.furyLevel = clampFury((them.furyLevel ?? 0) + 1);
+    ctx.events.push({
+      t: 'note',
+      text: `Bristling Attitude raises the opponent's fury level to ${them.furyLevel}.`,
+    });
+  }
+  const dice = Array.from({ length: spend }, () => rollD6(ctx));
+  ctx.events.push({ t: 'roll', player: holder.owner, label: 'Bristling Attitude', dice });
+  const minus = dice.filter((d) => d >= 3).length;
+  if (minus > 0) {
+    addEffect(ctx.s, {
+      id: BRISTLING_ATTITUDE_ID,
+      name: `Bristling Attitude (-${minus} charge)`,
+      sourceUnit: holder.id,
+      targetUnit: charger.id,
+      owner: holder.owner,
+      expires: 'phase',
+      data: { minus },
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Bristling Attitude: -${minus} to ${charger.name}'s charge roll.`,
+  });
+}
+
+registerAbility({
+  id: BRISTLING_ATTITUDE_ID,
+  name: 'Bristling Attitude',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff) => ({ chargeRollModifier: -Number(eff.data?.minus ?? 0) }),
+});
+
+/** Hands the CS4c abilities to the extension. */
+export function cs4cUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return [
+    ...soundOption(scenario, state, unit, decision),
+    ...dawnbringerOption(scenario, state, unit, decision),
+  ];
+}
+
+export function cs4cUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  switch (action.abilityId) {
+    case SOUND_THE_ATTACK_ID:
+      useSound(ctx, action.unit);
+      return true;
+    case DAWNBRINGER_CRUSADE_ID:
+      useDawnbringer(ctx, action.unit);
+      return true;
+    case THRONGS_OF_THE_FAITHFUL_ID:
+      useThrongs(ctx, action);
+      return true;
+    case BRISTLING_ATTITUDE_ID:
+      useBristling(ctx, action);
+      return true;
+    default:
+      return false;
+  }
+}
+
+CITIES_OF_SIGMAR_EXTENSION.enemyChargeOptions = (scenario, state, charger) =>
+  bristlingOptions(scenario, state, charger);
+CITIES_OF_SIGMAR_EXTENSION.enemyAttackOptions = (scenario, state, attacker, mode) =>
+  throngsOptions(scenario, state, attacker, mode);
+
+// ─── CS5: the list's warscrolls (Fusil-Major, Adjutants, Auxiliaries) ───────────────────
+
+export const COORDINATE_ATTACKS_ID = 'cd9f-99d3-f8e8-d966';
+export const FREEGUILD_ADJUTANTS_ID = '88cf-5414-c11d-9bac';
+export const SEIZE_THE_SOULS_ID = 'b071-044d-17c9-c221';
+export const FIELD_SURGERY_ID = '3bae-2d21-ca5f-f064';
+
+/** Auxiliaries models, in warscroll order (I231): the Soul Shepherd, then the War Surgeon. */
+const SOUL_SHEPHERD = 0;
+const WAR_SURGEON = 1;
+
+const modelAlive = (unit: UnitState, i: number): boolean => unit.models[i]?.alive === true;
+
+function yourPhase(state: GameState, unit: UnitState, decision: Decision, phase: string): boolean {
+  return (
+    decision.kind === 'main' &&
+    decision.phase === phase &&
+    state.active === unit.owner &&
+    state.stack.length === 0 &&
+    unit.status === 'battlefield'
+  );
+}
+
+const visibleEnemiesWithin = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+): UnitState[] =>
+  unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !e.isManifestation &&
+      unitsWithin(scenario, unit, e, range) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+
+function targetedOption(id: string, name: string, targets: UnitState[]): UnitOption[] {
+  return targets.length === 0
+    ? []
+    : [{ t: 'ability', abilityId: id, name, kind: 'activated', targets: targets.map((u) => u.id) }];
+}
+
+// Coordinate Attacks (Fusil-Major on Ogor Warhulk), Once Per Turn (Army), Your Shooting Phase: a
+// visible enemy within 24"; +1 to hit for attacks by friendly SIGMARITE units under orders that
+// target it, for the rest of the turn.
+
+function coordinateTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+) {
+  if (
+    !yourPhase(state, unit, decision, 'shooting') ||
+    !carries(scenario, unit, COORDINATE_ATTACKS_ID) ||
+    armyUsed(state, unit.owner, COORDINATE_ATTACKS_ID)
+  ) {
+    return [];
+  }
+  return visibleEnemiesWithin(scenario, state, unit, 24);
+}
+
+// Freeguild Adjutants, Once Per Turn (Army), Your Hero Phase: a friendly SIGMARITE unit under
+// orders wholly within 12"; in combat, or on a 3+, +5 control score until your next turn.
+
+function adjutantsTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+) {
+  if (
+    !yourPhase(state, unit, decision, 'hero') ||
+    !carries(scenario, unit, FREEGUILD_ADJUTANTS_ID) ||
+    armyUsed(state, unit.owner, FREEGUILD_ADJUTANTS_ID)
+  ) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      (t.id === unit.id || within(scenario, unit, t)) &&
+      t.status === 'battlefield' &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      underOrders(state, t),
+  );
+}
+
+// Seize the Souls (Auxiliaries, Soul Shepherd), Once Per Turn (Army), Your Hero Phase: a visible
+// enemy within 18"; on a 3+ it cannot be healed or have models returned until your next turn.
+
+function seizeTargets(scenario: Scenario, state: GameState, unit: UnitState, decision: Decision) {
+  if (
+    !yourPhase(state, unit, decision, 'hero') ||
+    !carries(scenario, unit, SEIZE_THE_SOULS_ID) ||
+    !modelAlive(unit, SOUL_SHEPHERD) ||
+    armyUsed(state, unit.owner, SEIZE_THE_SOULS_ID)
+  ) {
+    return [];
+  }
+  return visibleEnemiesWithin(scenario, state, unit, 18);
+}
+
+export function cs5UnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  return [
+    ...targetedOption(
+      COORDINATE_ATTACKS_ID,
+      'Coordinate Attacks',
+      coordinateTargets(scenario, state, unit, decision),
+    ),
+    ...targetedOption(
+      FREEGUILD_ADJUTANTS_ID,
+      'Freeguild Adjutants (+5 control score)',
+      adjutantsTargets(scenario, state, unit, decision),
+    ),
+    ...targetedOption(
+      SEIZE_THE_SOULS_ID,
+      'Seize the Souls',
+      seizeTargets(scenario, state, unit, decision),
+    ),
+  ];
+}
+
+function pickTarget(
+  ctx: Ctx,
+  action: Extract<Action, { t: 'ability' }>,
+  targets: (s: Scenario, st: GameState, u: UnitState, d: Decision) => UnitState[],
+  name: string,
+): { unit: UnitState; target: UnitState } {
+  const unit = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const legal = unit ? targets(ctx.scenario, ctx.s, unit, decision) : [];
+  const target = legal.find((t) => t.id === (action.target ?? legal[0]?.id));
+  if (!unit || !target) illegal(`${name} cannot be used on that unit now.`);
+  markArmyUsed(ctx.s, unit.owner, action.abilityId);
+  return { unit, target };
+}
+
+function passes(ctx: Ctx, unit: UnitState, name: string): boolean {
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: name, dice: [die] });
+  if (die < 3) ctx.events.push({ t: 'note', text: `${name} fails (${die}).` });
+  return die >= 3;
+}
+
+export function cs5UseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): boolean {
+  switch (action.abilityId) {
+    case COORDINATE_ATTACKS_ID: {
+      const { unit, target } = pickTarget(ctx, action, coordinateTargets, 'Coordinate Attacks');
+      addEffect(ctx.s, {
+        id: COORDINATE_ATTACKS_ID,
+        name: 'Coordinate Attacks',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'turn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Coordinate Attacks: +1 to hit for Sigmarite units under orders attacking ${target.name} this turn.`,
+      });
+      return true;
+    }
+    case FREEGUILD_ADJUTANTS_ID: {
+      const { unit, target } = pickTarget(ctx, action, adjutantsTargets, 'Freeguild Adjutants');
+      if (!inCombat(ctx.scenario, ctx.s, unit) && !passes(ctx, unit, 'Freeguild Adjutants')) {
+        return true;
+      }
+      addEffect(ctx.s, {
+        id: FREEGUILD_ADJUTANTS_ID,
+        name: 'Freeguild Adjutants (+5 control)',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'startOfNextTurn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Freeguild Adjutants: +5 to ${target.name}'s control score until your next turn.`,
+      });
+      return true;
+    }
+    case SEIZE_THE_SOULS_ID: {
+      const { unit, target } = pickTarget(ctx, action, seizeTargets, 'Seize the Souls');
+      if (!passes(ctx, unit, 'Seize the Souls')) return true;
+      addEffect(ctx.s, {
+        id: SEIZE_THE_SOULS_ID,
+        name: 'Seize the Souls',
+        sourceUnit: unit.id,
+        targetUnit: target.id,
+        owner: unit.owner,
+        expires: 'startOfNextTurn',
+      });
+      ctx.events.push({
+        t: 'note',
+        text: `Seize the Souls: ${target.name} cannot be healed or have models returned until your next turn.`,
+      });
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+registerAbility({
+  id: COORDINATE_ATTACKS_ID,
+  name: 'Coordinate Attacks',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario, state) =>
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'SIGMARITE') &&
+    underOrders(state, sit.attacker)
+      ? [{ stat: 'hit', value: 1, source: 'Coordinate Attacks' }]
+      : [],
+});
+
+registerAbility({
+  id: FREEGUILD_ADJUTANTS_ID,
+  name: 'Freeguild Adjutants',
+  kind: 'activated',
+  bsdata: true,
+  effectControlScoreBonus: () => 5,
+});
+
+registerAbility({
+  id: SEIZE_THE_SOULS_ID,
+  name: 'Seize the Souls',
+  kind: 'activated',
+  bsdata: true,
+  effectPreventsHealing: true,
+});
+
+// Field Surgery (Auxiliaries, War Surgeon), Once Per Turn (Army), End of Any Turn: if the unit is
+// not in combat, a visible friendly non-WAR MACHINE SIGMARITE unit wholly within 12"; on a 3+,
+// D3 slain models back to non-HERO INFANTRY, 1 to non-HERO CAVALRY, Heal (D3) for a HERO or
+// MONSTER. Asked of the first Auxiliaries that can use it; only units it would help are offered.
+
+function surgeryHelps(scenario: Scenario, state: GameState, t: UnitState): boolean {
+  if (healingPrevented(state, t)) return false;
+  const hero = hasKeyword(scenario, t, 'HERO');
+  if (hero || hasKeyword(scenario, t, 'MONSTER')) return t.damage > 0;
+  const slain = t.models.some((m) => !m.alive) && modelRoom(t) > 0;
+  return slain && (hasKeyword(scenario, t, 'INFANTRY') || hasKeyword(scenario, t, 'CAVALRY'));
+}
+
+function surgeryTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (
+    unit.status !== 'battlefield' ||
+    !carries(scenario, unit, FIELD_SURGERY_ID) ||
+    !modelAlive(unit, WAR_SURGEON) ||
+    inCombat(scenario, state, unit)
+  ) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      (t.id === unit.id || near(scenario, state, unit, t)) &&
+      t.status === 'battlefield' &&
+      hasKeyword(scenario, t, 'SIGMARITE') &&
+      !hasKeyword(scenario, t, 'WAR MACHINE') &&
+      surgeryHelps(scenario, state, t),
+  );
+}
+
+export function askFieldSurgery(ctx: Ctx, player: PlayerId): void {
+  if (armyUsed(ctx.s, player, FIELD_SURGERY_ID)) return;
+  for (const unit of unitsOf(ctx.s, player)) {
+    const targets = surgeryTargets(ctx.scenario, ctx.s, unit);
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: COS_PACK_ID,
+      player,
+      key: 'fieldSurgery',
+      title: 'Field Surgery',
+      prompt: `${unit.name}: pick a unit for Field Surgery (on a 3+, slain models return or a Hero or Monster heals).`,
+      options: targets.map((t) => ({ id: t.id, label: t.name })),
+      units: true,
+      min: 0,
+      max: 1,
+      defaults: [targets[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+export function answerFieldSurgery(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  targetId: string,
+): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? surgeryTargets(ctx.scenario, ctx.s, unit).find((t) => t.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, player, FIELD_SURGERY_ID)) {
+    illegal('Field Surgery cannot be used on that unit now.');
+  }
+  markArmyUsed(ctx.s, player, FIELD_SURGERY_ID);
+  if (!passes(ctx, unit, 'Field Surgery')) return;
+  const { scenario } = ctx;
+  if (hasKeyword(scenario, target, 'HERO') || hasKeyword(scenario, target, 'MONSTER')) {
+    healUnit(ctx, target, rollD3(ctx, player, 'Field Surgery (Heal D3)'), 'Field Surgery');
+    return;
+  }
+  const n = hasKeyword(scenario, target, 'INFANTRY')
+    ? rollD3(ctx, player, 'Field Surgery (D3 models)')
+    : 1;
+  const dead = target.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(target));
+  let back = 0;
+  for (const i of dead.slice(0, n)) {
+    const at = returnPosition(ctx.scenario, ctx.s, target, i);
+    if (!at) break;
+    Object.assign(target.models[i]!, at, { alive: true });
+    back++;
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Field Surgery: ${back} slain model${back === 1 ? '' : 's'} return${back === 1 ? 's' : ''} to ${target.name}.`,
+  });
+}

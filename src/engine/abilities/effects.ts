@@ -192,6 +192,9 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const a of abilitiesOf(scenario, unit)) {
     bonus += REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state) ?? 0;
   }
+  for (const eff of effectsOnUnit(state, unit.id)) {
+    bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
+  }
   return bonus;
 }
 
@@ -614,6 +617,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeRollModifier) into.chargeRollModifier += add.chargeRollModifier;
   if (add.retreatAndShoot) into.retreatAndShoot = true;
   if (add.noRetreatDamage) into.noRetreatDamage = true;
+  if (add.chargeMatchHighest) into.chargeMatchHighest = true;
+  if (add.ignoreEnemyHitWoundPenalties) into.ignoreEnemyHitWoundPenalties = true;
+  if (add.eruptionSixesImmune) into.eruptionSixesImmune = true;
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
