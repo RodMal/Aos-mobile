@@ -10,6 +10,7 @@ import {
   critOnOf,
   effectiveWard,
   forcedFightTarget,
+  rerollsFailedHits,
   saveRetaliation,
   slainRetaliationDice,
   unitGrants,
@@ -372,6 +373,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         target: { save: tp.save, ward: targetWard },
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls: glamourRerolls(scenario, s, attacker, target),
+        ...(rerollsFailedHits(s, attacker, target) ? { rerollFailed: { hit: true } } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
           throw new RerollNeeded(kind, die);

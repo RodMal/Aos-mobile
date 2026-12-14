@@ -7,7 +7,7 @@
  */
 import type { ObjectiveSpec } from '../../data/battlefield.js';
 import { footprintGap, type Footprint } from '../../geom/index.js';
-import { controlOf } from '../../engine/abilities/effects.js';
+import { controlOf, controlScoreCap } from '../../engine/abilities/effects.js';
 import { DIST_EPS, modelFootprint, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { battleplanRules } from '../battleplans/index.js';
@@ -67,6 +67,9 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
     const contestingObjectives = new Set<string>();
     const contributed = new Map<string, number>();
+    // Agonising Spasms: what the unit adds to each objective, capped once it is all counted.
+    const cap = controlScoreCap(state, unit);
+    const before = cap < Infinity ? active.map((o) => scores.get(o.id)![unit.owner]) : [];
     unit.models.forEach((m, i) => {
       if (!m.alive) return;
       const o = contestedObjective(scenario, unit, i, state);
@@ -95,6 +98,12 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
           scores.get(objId)![unit.owner] += bonus;
         }
       }
+    }
+    if (cap < Infinity) {
+      active.forEach((o, i) => {
+        const score = scores.get(o.id)!;
+        score[unit.owner] = Math.min(score[unit.owner], before[i]! + cap);
+      });
     }
   }
   return scores;

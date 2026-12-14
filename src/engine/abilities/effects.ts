@@ -178,6 +178,27 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
   return control;
 }
 
+/** The most `unit`'s control score can be now (Agonising Spasms), or Infinity. */
+export function controlScoreCap(state: GameState, unit: UnitState): number {
+  let cap = Infinity;
+  for (const eff of effectsOnUnit(state, unit.id)) {
+    const v = REGISTRY.get(eff.id)?.effectMaxControlScore?.(eff, unit);
+    if (v !== undefined) cap = Math.min(cap, v);
+  }
+  return cap;
+}
+
+/** Whether every failed hit roll of `attacker`'s attacks on `target` is re-rolled (Wracking Gaze). */
+export function rerollsFailedHits(
+  state: GameState,
+  attacker: UnitState,
+  target: UnitState,
+): boolean {
+  return effectsOnUnit(state, attacker.id).some(
+    (e) => REGISTRY.get(e.id)?.effectRerollFailedHits?.(e, attacker, target) ?? false,
+  );
+}
+
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
 export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
@@ -571,6 +592,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }
   if (add.banishBonus) into.banishBonus = (into.banishBonus ?? 0) + add.banishBonus;
+  if (add.extraRallyRolls) {
+    into.extraRallyRolls = Math.max(into.extraRallyRolls ?? 0, add.extraRallyRolls);
+  }
+  if (add.rallyPointsD3) into.rallyPointsD3 = true;
+  if (add.cannotBeBanished) into.cannotBeBanished = true;
 }
 
 export function effectiveWard(
