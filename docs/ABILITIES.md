@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **38 implemented, 0 partly, 10 missing** (48 rows). Tests for DK10 to DK14b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts` and `daughtersOfKhaineDk14b.test.ts`; readings I171 to I199.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **45 implemented, 0 partly, 3 missing** (48 rows). Tests for DK10 to DK15 are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts` and `daughtersOfKhaineDk15.test.ts`; readings I171 to I204.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -218,18 +218,18 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Dance of Death                                               | Sisters of Slaughter                       | 1c60-805d-725e-7ed2 | Implemented | DK12  |
 | Consecrated Revulsion                                        | Slaughter Queen on Cauldron of Blood       | 0caa-e1d5-64e7-a67d | Implemented | DK13  |
 | Icon of Slaughter                                            | Slaughter Queen on Cauldron of Blood       | 1bc5-76b1-223d-8394 | Implemented | DK13  |
-| Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Missing     | DK15  |
+| Acrobatic Bloodshed                                          | Gryselle's Arenai                          | 0b4a-e3e9-278a-f17c | Implemented | DK15  |
 | Heartseekers                                                 | Blood Stalkers                             | f16d-95a0-bfc6-b0e7 | Implemented | DK12  |
 | Frenzied Slaughter                                           | Melusai Ironscale (Scourge of Aqshy)       | f867-1ae2-c487-1e5c | Implemented | DK11  |
 | Outmanoeuvre                                                 | Doomfire Warlocks                          | 7691-e6cc-d272-6d02 | Implemented | DK12  |
-| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Missing     | DK15  |
-| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15  |
-| Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Missing     | DK15  |
-| Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Missing     | DK15  |
+| Hidden Agent                                                 | Maleneth Witchblade                        | 5fc0-6950-3c0a-e660 | Missing     | DK15b |
+| Strike from the Shadows                                      | Maleneth Witchblade                        | 5e7f-2e70-8933-5403 | Missing     | DK15b |
+| Vial of Secrets                                              | Maleneth Witchblade                        | f378-e436-3f43-6557 | Implemented | DK15  |
+| Rituals of Prophecy                                          | Knives of the Crone                        | 932c-d8b9-92a1-6e79 | Implemented | DK15  |
 | The Croneseer                                                | Krethusa the Croneseer                     | bd85-101f-cb5e-6fd2 | Implemented | DK14  |
 | Omens of Doom                                                | Krethusa the Croneseer                     | 3fb5-216c-67ab-895e | Implemented | DK14  |
-| Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Missing     | DK15  |
-| Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Missing     | DK15  |
+| Morgwaeth the Bloodied                                       | Morgwaeth's Blade-coven                    | 8426-7a64-2ab4-dd45 | Implemented | DK15  |
+| Witchbrew                                                    | Morgwaeth's Blade-coven                    | 8c8e-6da2-618c-3421 | Implemented | DK15  |
 | Gift of Foresight                                            | Krethusa the Croneseer (Scourge of Ghyran) | b734-f8f1-4d15-8275 | Implemented | DK14b |
 | Blood Ritual                                                 | Krethusa the Croneseer (Scourge of Ghyran) | 428f-5c35-4723-56b4 | Implemented | DK14b |
 | The Croneseer                                                | Krethusa the Croneseer (Scourge of Ghyran) | b205-3423-c4ff-f488 | Implemented | DK14b |
@@ -239,8 +239,8 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Wrath of Khaine                                              | Avatar of Khaine                           | 0706-e010-8165-e043 | Implemented | DK13  |
 | Exsanguinating Glare                                         | Bloodwrack Medusa                          | c9e5-4ff8-bf47-fc58 | Implemented | DK12  |
 | Arcane Resonance                                             | Bloodwrack Medusa                          | 734f-48a5-13ca-61e0 | Implemented | DK12  |
-| Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Missing     | DK15  |
-| Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Missing     | DK15  |
+| Mask of Shadowed Mirrors                                     | The Shadeborn                              | 681f-98d5-f154-1943 | Implemented | DK15  |
+| Shadow Leap                                                  | The Shadeborn                              | c888-c4dc-7003-80f2 | Implemented | DK15  |
 | Shadow Lariat                                                | Khainite Shadowstalkers (Scourge of Aqshy) | f1ba-8868-3655-6ce5 | Implemented | DK11  |
 | Aura of Agony                                                | Bloodwrack Shrine                          | 93af-9bbf-edc6-456e | Implemented | DK13b |
 | Born of Slaughter                                            | Bloodwrack Shrine                          | b21f-9739-5c53-7860 | Implemented | DK13b |

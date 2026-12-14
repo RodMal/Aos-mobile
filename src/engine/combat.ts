@@ -8,6 +8,7 @@ import {
   abilityWeapon,
   clearExpiredEffects,
   critOnOf,
+  onCritHits,
   effectiveWard,
   forcedFightTarget,
   rerollsFailedHits,
@@ -449,6 +450,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       warded: roll.damage + roll.mortal - ward.taken,
       dice: { ...roll.dice, ward: ward.dice },
     });
+    if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);

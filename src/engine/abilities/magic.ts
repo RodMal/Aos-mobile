@@ -77,9 +77,20 @@ import type { AbilityDefinition } from './types.js';
 export const UNBIND_RANGE = 30;
 export const BANISH_RANGE = 30;
 
+/** The unit's Priest level: its warscroll's, or more while an ability gives it one. */
+export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
+  const p = profileOf(scenario, unit);
+  let level = p.priest ?? 0;
+  for (const a of p.abilities) {
+    const given = getAbility(a.id)?.priestLevel?.(unit, scenario) ?? 0;
+    if (given > level) level = given;
+  }
+  return level;
+}
+
 export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
-  const power = Math.max(p.wizard ?? 0, p.priest ?? 0);
+  const power = Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit));
   return Math.max(0, power - (unit.castsUsed ?? 0) - (unit.powerLevelPenalty ?? 0));
 }
 
@@ -117,14 +128,16 @@ export function canCastSpells(scenario: Scenario, unit: UnitState): boolean {
 
 export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
-  return (p.priest ?? 0) > 0 && remainingPowerLevel(scenario, unit) > 0;
+  return priestLevelOf(scenario, unit) > 0 && remainingPowerLevel(scenario, unit) > 0;
 }
 
 export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
   const p = profileOf(scenario, unit);
-  return ((p.wizard ?? 0) > 0 || (p.priest ?? 0) > 0) && remainingPowerLevel(scenario, unit) > 0;
+  return (
+    ((p.wizard ?? 0) > 0 || priestLevelOf(scenario, unit) > 0) &&
+    remainingPowerLevel(scenario, unit) > 0
+  );
 }
 
 export function knownSpellAndSummonIds(scenario: Scenario, unit: UnitState): string[] {

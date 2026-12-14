@@ -320,6 +320,19 @@ export interface AbilityDefinition {
    * While an ActiveEffect of this id is on `attacker`, the unit its melee attacks must all target
    * when that unit is in combat with it (Murderous Duellist), else undefined.
    */
+  /**
+   * While an ActiveEffect of this id is on `attacker`, called after each of its attack rolls
+   * against `target` that scored any critical hits (Acrobatic Bloodshed).
+   */
+  effectOnCritHits?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    attacker: UnitState,
+    target: UnitState,
+    mode: 'shoot' | 'fight',
+  ) => void;
+  /** The Priest level this ability gives `unit` now, when its profile has the ability (Morgwaeth the Bloodied). */
+  priestLevel?: (unit: UnitState, scenario: Scenario) => number;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,
