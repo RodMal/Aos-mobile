@@ -10,6 +10,11 @@ import { hasKeyword, profileOf, unitWhollyWithin, unitsWithin } from '../query.j
 import { registerAbility } from './effects.js';
 import {
   ARCANE_PASSAGE_ID,
+  DEATHLY_PASSAGE_ID,
+  HARBINGER_ID,
+  SOUL_DRAIN_ID,
+  TRANSLOCATION_ID,
+  TRAVERSE_ID,
   ARCANE_PREDATOR_ID,
   BLINDING_LIGHT_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
@@ -88,7 +93,18 @@ export const MANIFESTATION_ABILITIES: AbilityDefinition[] = [
   { id: BLINDING_LIGHT_ID, name: 'Blinding Light', kind: 'passive', bsdata: true },
   { id: ARCANE_PASSAGE_ID, name: 'Arcane Passage', kind: 'activated', bsdata: true },
   { id: ARCANE_PREDATOR_ID, name: 'Arcane Predator', kind: 'passive', bsdata: true },
-  ...['ba4a-41ff-85b6-17e7', '7f8e-f2c5-2638-f35d'].map((id): AbilityDefinition => ({
+  // Forbidden Power (DK16c): the behaviour is in the engine.
+  { id: HARBINGER_ID, name: 'Harbinger of Horror', kind: 'activated', bsdata: true },
+  { id: TRAVERSE_ID, name: 'Traverse the Tides of Death', kind: 'activated', bsdata: true },
+  { id: TRANSLOCATION_ID, name: 'Phantasmal Translocation', kind: 'activated', bsdata: true },
+  { id: SOUL_DRAIN_ID, name: 'Ensnaring Soul-drain', kind: 'passive', bsdata: true },
+  { id: DEATHLY_PASSAGE_ID, name: 'Deathly Passage', kind: 'activated', bsdata: true },
+  ...[
+    'ba4a-41ff-85b6-17e7',
+    '7f8e-f2c5-2638-f35d',
+    '676c-91fa-8432-ee8d',
+    '86da-767f-a1d7-9b8a',
+  ].map((id): AbilityDefinition => ({
     id,
     name: 'Multiple Parts',
     kind: 'passive',

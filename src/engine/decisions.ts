@@ -18,6 +18,7 @@ import { scryOptions, starVenomOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
 import {
   bounteousOptions,
+  forbiddenOptions,
   mechanismsOptions,
   oublietteOptions,
   passageOptions,
@@ -413,6 +414,7 @@ export function unitOptionsInner(
       opts.push(
         ...movementSetUpOptions(scenario, state, unit),
         ...bounteousOptions(scenario, state, unit),
+        ...forbiddenOptions(scenario, state, unit),
       );
       return opts;
     }

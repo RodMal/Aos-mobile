@@ -79,6 +79,10 @@ export function place(ctx: Ctx, placement: Placement): void {
     unit.setUpThisTurn = true;
     // Set up again: not a move. Merciless Ambush counts as a charge; Shadowcreep adds 1 to charges.
     if (frame.relocate?.kind === 'ambush') unit.charged = true;
+    // Traverse the Tides of Death: 1 mortal damage once the Wizard is set up again (I216).
+    if (frame.relocate?.kind === 'traverse') {
+      inflictMortalDamage(ctx, unit, 1, 'Traverse the Tides of Death');
+    }
     if (frame.relocate?.kind === 'shadowcreep') {
       addEffect(s, {
         id: SHADOWCREEP_ID,

@@ -198,7 +198,7 @@ Every row is Missing: units play on their profiles (stats, weapons and weapon ab
 
 ### Daughters of Khaine: the rest of the range
 
-Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **47 implemented, 1 partly, 0 missing** (48 rows). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
+Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/daughters-of-khaine.json` at BSData `28ca9405`: every formation, enhancement and warscroll ability not in the rows above. Counts: **48 implemented, 0 partly, 0 missing** (48 rows). Tests for DK10 to DK15b are in `src/rules/factions/daughtersOfKhaineDk10.test.ts`, `daughtersOfKhaineDk11.test.ts`, `daughtersOfKhaineDk12.test.ts`, `daughtersOfKhaineDk13.test.ts`, `daughtersOfKhaineDk13b.test.ts`, `daughtersOfKhaineDk14.test.ts`, `daughtersOfKhaineDk14b.test.ts`, `daughtersOfKhaineDk15.test.ts` and `daughtersOfKhaineDk15b.test.ts`; readings I171 to I206.
 
 | Ability                                                      | Unit or group                              | BSData id           | Status      | Task  |
 | ------------------------------------------------------------ | ------------------------------------------ | ------------------- | ----------- | ----- |
@@ -249,17 +249,17 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/da
 | Reflected Agony                                              | Bloodwrack Shrine (Scourge of Ghyran)      | 2375-69bd-ca6c-f3a1 | Implemented | DK13b |
 | Ironscale's Fury                                             | Melusai Ironscale                          | 0abd-128d-c3c6-bd17 | Implemented | DK12  |
 | Frenzied Fervour                                             | Witch Aelves                               | 1f03-da3d-a7b1-f0e6 | Implemented | DK12  |
-| Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Partly      | DK16c |
+| Forbidden Power, Krondspine, Twilit Sorceries, Primal Energy | Shared manifestation lores                 | (several)           | Implemented | DK16c |
 
-Shared manifestation lores: Primal Energy, Krondspine Incarnate and Twilit Sorceries are in (DK16 and DK16b, rows under Summoned manifestations); Forbidden Power is DK16c (the same work as CS7 and CS7b).
+Shared manifestation lores: all four are in (DK16, DK16b and DK16c, rows under Summoned manifestations). Forbidden Power was also CS7 and CS7b, so those rows below are Implemented.
 
 ## Cities of Sigmar: Collegiate Exemplars (proposed list)
 
 Audit of 2026-12-13 (task CS2), from `data/factions/cities-of-sigmar.json` at BSData `28ca9405`. It covers the list proposed in `docs/factions/cities-of-sigmar.md` (The list), awaiting the owner's approval before CS3.
 
-Counts: **0 implemented, 0 partly, 28 missing** (28 rows, the Forbidden Power manifestation warscrolls' own abilities named in their summon rows). These rows are not in the Counts line at the top.
+Counts: **4 implemented, 0 partly, 24 missing** (28 rows; the four Forbidden Power rows came with DK16c, and the Forbidden Power manifestation warscrolls' own abilities named in their summon rows). These rows are not in the Counts line at the top.
 
-Every row is Missing: units play on their profiles until their batch lands. New army state: which units are **under orders** this battle round (Form Up), used by most rows; it goes in CS4 first. The two-part manifestations (Shards of Valagharr, Soulscream Bridge) need an engine hook for a manifestation set up as two parts (CS7b, `sonnet+review`).
+Every row is Missing: units play on their profiles until their batch lands. New army state: which units are **under orders** this battle round (Form Up), used by most rows; it goes in CS4 first.
 
 ### Battle traits, formation and enhancements
 
@@ -291,18 +291,18 @@ Every row is Missing: units play on their profiles until their batch lands. New 
 
 ### Lores
 
-| Ability                         | Lore                            | BSData id           | Status  | Gap                                                                             | Task |
-| ------------------------------- | ------------------------------- | ------------------- | ------- | ------------------------------------------------------------------------------- | ---- |
-| Curse of Scorched Metal         | Spells of the Collegiate Arcane | 2e13-d3dd-9a26-e85  | Missing | Spell: hit rolls of 1 hurt the target on its next attack                        | CS6  |
-| High Star's Light               | Spells of the Collegiate Arcane | f997-75c4-5486-233  | Missing | Spell: +1 Attacks on the target's melee weapons                                 | CS6  |
-| Speed of the Twin-tailed Comet  | Spells of the Collegiate Arcane | 1304-72b7-5ee2-2f3d | Missing | Spell: +3" Move for non-War Machine units wholly within 12"                     | CS6  |
-| Holy Aegis                      | Scriptures of Sigmar            | e699-1a18-62bd-dafe | Missing | Prayer: ignore the first damage point each phase; second target on 7+           | CS6  |
-| Benediction of the High Heavens | Scriptures of Sigmar            | 23be-1f50-f64d-968d | Missing | Prayer: Heal (D3) the target and the chanter; more on 7+                        | CS6  |
-| Reckoning of Sinners            | Scriptures of Sigmar            | c46c-f2e-df0d-f8ec  | Missing | Prayer: enemy units get a maximum on a roll; second target on 10+               | CS6  |
-| Summon Horrorghast              | Forbidden Power                 | fa9f-9111-a3e2-cdcd | Missing | Summon; Harbinger of Horror (a59-1e45-94a8-3c90)                                | CS7  |
-| Summon Lauchon the Soulseeker   | Forbidden Power                 | eba-b6d2-203a-8ba3  | Missing | Summon; Traverse the Tides of Death (2e3f-3b03-af72-7a50)                       | CS7  |
-| Summon Shards of Valagharr      | Forbidden Power                 | da-661d-5e6c-46dc   | Missing | Summon a two-part manifestation; Phantasmal Translocation, Ensnaring Soul-drain | CS7b |
-| Summon Soulscream Bridge        | Forbidden Power                 | c400-fd73-7e04-eade | Missing | Summon a two-part manifestation; Deathly Passage                                | CS7b |
+| Ability                         | Lore                            | BSData id           | Status      | Gap                                                                             | Task  |
+| ------------------------------- | ------------------------------- | ------------------- | ----------- | ------------------------------------------------------------------------------- | ----- |
+| Curse of Scorched Metal         | Spells of the Collegiate Arcane | 2e13-d3dd-9a26-e85  | Missing     | Spell: hit rolls of 1 hurt the target on its next attack                        | CS6   |
+| High Star's Light               | Spells of the Collegiate Arcane | f997-75c4-5486-233  | Missing     | Spell: +1 Attacks on the target's melee weapons                                 | CS6   |
+| Speed of the Twin-tailed Comet  | Spells of the Collegiate Arcane | 1304-72b7-5ee2-2f3d | Missing     | Spell: +3" Move for non-War Machine units wholly within 12"                     | CS6   |
+| Holy Aegis                      | Scriptures of Sigmar            | e699-1a18-62bd-dafe | Missing     | Prayer: ignore the first damage point each phase; second target on 7+           | CS6   |
+| Benediction of the High Heavens | Scriptures of Sigmar            | 23be-1f50-f64d-968d | Missing     | Prayer: Heal (D3) the target and the chanter; more on 7+                        | CS6   |
+| Reckoning of Sinners            | Scriptures of Sigmar            | c46c-f2e-df0d-f8ec  | Missing     | Prayer: enemy units get a maximum on a roll; second target on 10+               | CS6   |
+| Summon Horrorghast              | Forbidden Power                 | fa9f-9111-a3e2-cdcd | Implemented | Summon; Harbinger of Horror (a59-1e45-94a8-3c90)                                | DK16c |
+| Summon Lauchon the Soulseeker   | Forbidden Power                 | eba-b6d2-203a-8ba3  | Implemented | Summon; Traverse the Tides of Death (2e3f-3b03-af72-7a50)                       | DK16c |
+| Summon Shards of Valagharr      | Forbidden Power                 | da-661d-5e6c-46dc   | Implemented | Summon a two-part manifestation; Phantasmal Translocation, Ensnaring Soul-drain | DK16c |
+| Summon Soulscream Bridge        | Forbidden Power                 | c400-fd73-7e04-eade | Implemented | Summon a two-part manifestation; Deathly Passage                                | DK16c |
 
 ## Summoned manifestations
 
@@ -332,6 +332,13 @@ Summoning is tested (above). The movement abilities of the Pendulum, the Purple 
 | Multiple Parts                | Geminids of Uhl-Gysh    | 7f8e-f2c5-2638-f35d | Implemented | `twilit-sorceries.test.ts` (2 parts within 9", destroyed together); I210                                                                                                                                                | DK16b |
 | Blinding Light                | Prismatic Palisade      | fc0c-9252-758c-533c | Implemented | `twilit-sorceries.test.ts`; I212 (the base is the 32mm the data gives, awaiting the owner)                                                                                                                              | DK16b |
 | Arcane Passage                | Umbral Spellportal      | b327-e576-8829-814d | Implemented | `twilit-sorceries.test.ts`; I213. The NPC does not use it                                                                                                                                                               | DK16b |
+| Harbinger of Horror           | Horrorghast             | a59-1e45-94a8-3c90  | Implemented | `forbidden-power.test.ts`; I215                                                                                                                                                                                         | DK16c |
+| Traverse the Tides of Death   | Lauchon the Soulseeker  | 2e3f-3b03-af72-7a50 | Implemented | `forbidden-power.test.ts`; I216. The NPC does not use it                                                                                                                                                                | DK16c |
+| Phantasmal Translocation      | Shards of Valagharr     | 425b-721a-d7a1-26d4 | Implemented | `forbidden-power.test.ts`; I218. The NPC does not use it                                                                                                                                                                | DK16c |
+| Ensnaring Soul-drain          | Shards of Valagharr     | 9d0c-ae55-1df5-ec0e | Implemented | `forbidden-power.test.ts`; I217                                                                                                                                                                                         | DK16c |
+| Multiple Parts                | Shards of Valagharr     | 86da-767f-a1d7-9b8a | Implemented | I210                                                                                                                                                                                                                    | DK16c |
+| Deathly Passage               | Soulscream Bridge       | f4c4-3de7-898a-b7d8 | Implemented | `forbidden-power.test.ts`; I219. The NPC does not use it                                                                                                                                                                | DK16c |
+| Multiple Parts                | Soulscream Bridge       | 676c-91fa-8432-ee8d | Implemented | I210                                                                                                                                                                                                                    | DK16c |
 | Multiple Parts                | Umbral Spellportal      | ba4a-41ff-85b6-17e7 | Implemented | `twilit-sorceries.test.ts`; I210                                                                                                                                                                                        | DK16b |
 
 ## Battle tactic cards

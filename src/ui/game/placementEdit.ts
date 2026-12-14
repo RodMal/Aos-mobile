@@ -268,6 +268,19 @@ export function setUpLimits(
       );
       gap = 0;
       break;
+    case 'traverse':
+      limits.push(`Within 3" of ${(rel.target && state.units[rel.target]?.name) || 'Lauchon'}`);
+      limits.push('Not in combat');
+      gap = 0;
+      break;
+    case 'translocation':
+      limits.push('Set up one part again wholly within 9" of the other part');
+      limits.push('More than 3" from all enemy units');
+      gap = 0;
+      break;
+    case 'deathlyPassage':
+      limits.push('Wholly within 6" of the other part of the Soulscream Bridge');
+      break;
     case 'chameleon':
     case 'ironHeart':
     case 'shadowLeap':

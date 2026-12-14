@@ -18,6 +18,7 @@ import {
   opponent,
   unitsOf,
 } from '../query.js';
+import type { Footprint } from '../../geom/index.js';
 import type { GameState, Scenario, UnitId, UnitState } from '../types.js';
 
 export const MECHANISMS_OF_TIME_ID = 'ad92-932-6f56-1d97';
@@ -158,7 +159,12 @@ export const PASSAGE_RANGE = 3;
 const onBattlefieldWith = (scenario: Scenario, state: GameState, id: string): UnitState[] =>
   state.unitOrder
     .map((u) => state.units[u]!)
-    .filter((u) => u.status === 'battlefield' && hasManifestationAbility(scenario, u, id));
+    .filter(
+      (u) =>
+        u.isManifestation === true &&
+        u.status === 'battlefield' &&
+        hasManifestationAbility(scenario, u, id),
+    );
 
 /** Tendrils of Light and Shadow: `unit` is within 3" of a part of an enemy Geminids (I211). */
 export function inTendrils(scenario: Scenario, state: GameState, unit: UnitState): boolean {
@@ -237,3 +243,48 @@ export function arcanePredatorPrey(
     .map((u) => u.id);
   return prey.length > 0 ? prey : null;
 }
+
+// ─── Forbidden Power (DK16c) ────────────────────────────────────────────────────
+
+export const HARBINGER_ID = 'a59-1e45-94a8-3c90';
+export const TRAVERSE_ID = '2e3f-3b03-af72-7a50';
+export const TRANSLOCATION_ID = '425b-721a-d7a1-26d4';
+export const SOUL_DRAIN_ID = '9d0c-ae55-1df5-ec0e';
+export const DEATHLY_PASSAGE_ID = 'f4c4-3de7-898a-b7d8';
+/** Ensnaring Soul-drain reaches 9" from either part of the Shards. */
+export const SOUL_DRAIN_RANGE = 9;
+/** Traverse the Tides of Death: the Wizard within 3" of Lauchon, set up again within 3" of it. */
+export const TRAVERSE_RANGE = 3;
+/** Phantasmal Translocation: wholly within 9" of the other part, more than 3" from enemies. */
+export const TRANSLOCATION_RANGE = 9;
+export const TRANSLOCATION_GAP = 3;
+/** Deathly Passage: wholly within 6" of a part, set up more than 9" from enemies. */
+export const DEATHLY_PASSAGE_RANGE = 6;
+export const DEATHLY_PASSAGE_GAP = 9;
+
+/**
+ * Ensnaring Soul-drain: `unit` is within 9" of a part of an enemy Shards of Valagharr, so the
+ * effects of Fly do not apply to its moves (I217).
+ */
+export function ensnared(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return onBattlefieldWith(scenario, state, SOUL_DRAIN_ID).some(
+    (sh) => sh.owner !== unit.owner && unitsWithin(scenario, sh, unit, SOUL_DRAIN_RANGE),
+  );
+}
+
+/** Ensnaring Soul-drain: a model of `owner` set up at `fp` would be within 9" of enemy Shards. */
+export function soulDrainBarsSetUp(
+  scenario: Scenario,
+  state: GameState,
+  owner: UnitState['owner'],
+  fp: Footprint,
+): boolean {
+  return onBattlefieldWith(scenario, state, SOUL_DRAIN_ID).some(
+    (sh) =>
+      sh.owner !== owner && footprintsWithin([fp], unitFootprints(scenario, sh), SOUL_DRAIN_RANGE),
+  );
+}
+
+/** Harbinger of Horror: `unit` cannot use commands for the rest of the turn (I215). */
+export const harbingerStruck = (state: GameState, unit: UnitState): boolean =>
+  (state.effects ?? []).some((e) => e.id === HARBINGER_ID && e.targetUnit === unit.id);

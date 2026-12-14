@@ -28,7 +28,7 @@ import {
   unitsOf,
 } from './query.js';
 import { modelsOutsideOvergrowth } from './overgrowth.js';
-import { partsOf } from './abilities/manifestations.js';
+import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
 import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
 import type {
@@ -215,6 +215,17 @@ export function checkMovePlacement(
         models: excluded,
       });
     }
+    // Ensnaring Soul-drain: never set up within 9" of an enemy Shards of Valagharr (I217).
+    const drained = placement.models
+      .filter((m) => soulDrainBarsSetUp(scenario, state, unit.owner, ends.get(m.i)!))
+      .map((m) => m.i);
+    if (drained.length > 0) {
+      violations.push({
+        code: 'TOO_CLOSE',
+        message: 'Cannot be set up within 9" of the Shards of Valagharr.',
+        models: drained,
+      });
+    }
     const minGapReq = rules.minEnemyGap ?? 9;
     if (minGapReq > 0) {
       const tooCloseToEnemy = placement.models
@@ -378,7 +389,10 @@ export function checkMovePlacement(
       rules.allowance + COMBAT_RANGE,
       rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : [],
     );
-    const fly = !rules.neverInCombat && hasEffectiveKeyword(scenario, state, unit, 'FLY');
+    const fly =
+      !rules.neverInCombat &&
+      hasEffectiveKeyword(scenario, state, unit, 'FLY') &&
+      !ensnared(scenario, state, unit);
     const inRange = (fp: Footprint): boolean =>
       enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS));
     const endsInRange: number[] = [];

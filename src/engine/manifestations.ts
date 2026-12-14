@@ -8,6 +8,12 @@
 import {
   ARCANE_PASSAGE_ID,
   PASSAGE_RANGE,
+  DEATHLY_PASSAGE_ID,
+  DEATHLY_PASSAGE_RANGE,
+  HARBINGER_ID,
+  TRANSLOCATION_ID,
+  TRAVERSE_ID,
+  TRAVERSE_RANGE,
   BOUNTEOUS_HEALING_ID,
   BOUNTEOUS_RANGE,
   BURNING_UP_ID,
@@ -32,6 +38,7 @@ import { d6, illegal, rollD3, type Ctx } from './ctx.js';
 import { allocateDamage, destroyUnit, healUnit, inflictMortalDamage } from './damage.js';
 import {
   aliveIndices,
+  footprintWhollyWithin,
   hasKeyword,
   modelFootprint,
   opponent,
@@ -43,6 +50,7 @@ import {
   unitsWithin,
 } from './query.js';
 import { rollAndPushCharge } from './commands.js';
+import { relocateGap } from './relocate.js';
 import type { Action, GameState, Scenario, UnitId, UnitOption, UnitState } from './types.js';
 
 /** The ability actions of these manifestations that are one `ability` action by the unit itself. */
@@ -609,5 +617,172 @@ export function usePassage(ctx: Ctx, action: AbilityAction): void {
   ctx.events.push({
     t: 'note',
     text: `${target.name}: its next spell this phase can be measured from either part of the Spellportal, at +1 casting value.`,
+  });
+}
+
+// ─── Forbidden Power (DK16c) ────────────────────────────────────────────────────
+
+/** Lauchon's move as part of Traverse the Tides of Death. */
+export const LAUCHON_MOVE = 12;
+
+/** Harbinger of Horror: after the Horrorghast's shooting attacks slay models of `target` (I215). */
+export function harbingerOfHorror(
+  ctx: Ctx,
+  attacker: UnitState,
+  target: UnitState,
+  slain: number,
+): void {
+  if (slain <= 0 || target.status !== 'battlefield') return;
+  if (!hasManifestationAbility(ctx.scenario, attacker, HARBINGER_ID)) return;
+  const roll = d6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: attacker.owner,
+    label: 'Harbinger of Horror',
+    dice: [roll],
+  });
+  if (roll >= slain) return;
+  addEffect(ctx.s, {
+    id: HARBINGER_ID,
+    name: 'Harbinger of Horror',
+    sourceUnit: attacker.id,
+    targetUnit: target.id,
+    owner: attacker.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Harbinger of Horror: ${target.name} cannot use commands for the rest of the turn.`,
+  });
+}
+
+/** Deathly Passage: the Bridge part the unit is wholly within 6" of, or null. */
+function passageStart(scenario: Scenario, bridge: UnitState, unit: UnitState): number | null {
+  const fps = unitFootprints(scenario, unit);
+  for (const i of aliveIndices(bridge)) {
+    const part = [modelFootprint(scenario, bridge, i)];
+    if (fps.every((fp) => footprintWhollyWithin(fp, part, DEATHLY_PASSAGE_RANGE))) return i;
+  }
+  return null;
+}
+
+/** The movement-phase abilities of the Forbidden Power manifestations (I216, I218, I219). */
+export function forbiddenOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitOption[] {
+  if (!unit.isManifestation || !inOwnPhase(state, unit, 'movement')) return [];
+  const out: UnitOption[] = [];
+  if (usableManifestation(scenario, unit, TRAVERSE_ID) && notUsed(unit, TRAVERSE_ID)) {
+    const targets = unitsOf(state, unit.owner)
+      .filter(
+        (w) =>
+          hasKeyword(scenario, w, 'INFANTRY') &&
+          hasKeyword(scenario, w, 'WIZARD') &&
+          hasKeyword(scenario, w, 'HERO') &&
+          unitsWithin(scenario, unit, w, TRAVERSE_RANGE),
+      )
+      .map((w) => w.id);
+    if (targets.length > 0) {
+      out.push({
+        t: 'ability',
+        abilityId: TRAVERSE_ID,
+        name: 'Traverse the Tides of Death',
+        kind: 'activated',
+        targets,
+      });
+    }
+  }
+  if (usableManifestation(scenario, unit, TRANSLOCATION_ID) && notUsed(unit, TRANSLOCATION_ID)) {
+    out.push({
+      t: 'ability',
+      abilityId: TRANSLOCATION_ID,
+      name: 'Phantasmal Translocation',
+      kind: 'activated',
+      targets: [],
+    });
+  }
+  if (
+    usableManifestation(scenario, unit, DEATHLY_PASSAGE_ID) &&
+    notUsed(unit, DEATHLY_PASSAGE_ID) &&
+    aliveIndices(unit).length > 1
+  ) {
+    const targets = unitsOf(state, unit.owner)
+      .filter(
+        (u) =>
+          !u.isManifestation &&
+          !profileOf(scenario, u).isFactionTerrain &&
+          passageStart(scenario, unit, u) !== null,
+      )
+      .map((u) => u.id);
+    if (targets.length > 0) {
+      out.push({
+        t: 'ability',
+        abilityId: DEATHLY_PASSAGE_ID,
+        name: 'Deathly Passage',
+        kind: 'activated',
+        targets,
+      });
+    }
+  }
+  return out;
+}
+
+export function useForbidden(ctx: Ctx, action: AbilityAction): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[action.unit];
+  if (!unit) illegal('Unknown unit.');
+  const option = forbiddenOptions(scenario, s, unit).find(
+    (o) => o.t === 'ability' && o.abilityId === action.abilityId,
+  );
+  if (!option || option.t !== 'ability') illegal('That ability cannot be used now.');
+  const target = action.target ? s.units[action.target] : undefined;
+  if (option.targets.length > 0 && (!target || !option.targets.includes(target.id))) {
+    illegal(`${option.name}: pick one of the highlighted units.`);
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), action.abilityId];
+  if (action.abilityId === TRAVERSE_ID) {
+    // The Wizard is set up after Lauchon's move, so its frame goes under the move's (I216).
+    s.stack.push({
+      t: 'place',
+      unit: target!.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 0,
+      relocate: { kind: 'traverse', target: unit.id },
+    });
+    s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'normal',
+      allowance: LAUCHON_MOVE,
+      dice: [],
+    });
+    return;
+  }
+  if (action.abilityId === TRANSLOCATION_ID) {
+    s.stack.push({
+      t: 'place',
+      unit: unit.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: 0,
+      relocate: { kind: 'translocation' },
+    });
+    return;
+  }
+  const start = passageStart(scenario, unit, target!)!;
+  const part = aliveIndices(unit).find((i) => i !== start)!;
+  s.stack.push({
+    t: 'place',
+    unit: target!.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: relocateGap('deathlyPassage'),
+    relocate: { kind: 'deathlyPassage', target: unit.id, part },
   });
 }

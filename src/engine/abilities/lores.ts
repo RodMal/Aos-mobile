@@ -451,6 +451,47 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     summonRange: 18,
     summonMinEnemyGap: 0,
   },
+  // Forbidden Power (DK16c).
+  {
+    id: 'fa9f-9111-a3e2-cdcd',
+    name: 'Summon Horrorghast',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 6,
+    summonWarscrollId: 'f935-2383-94ba-3be2',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: 'eba-b6d2-203a-8ba3',
+    name: 'Summon Lauchon the Soulseeker',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 7,
+    summonWarscrollId: 'a26b-cd08-8f9d-90b0',
+    summonRange: 12,
+    summonMinEnemyGap: 9,
+  },
+  {
+    id: 'da-661d-5e6c-46dc',
+    name: 'Summon Shards of Valagharr',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 6,
+    summonWarscrollId: '94f6-4321-fd80-f20e',
+    summonRange: 18,
+    summonMinEnemyGap: 0,
+  },
+  {
+    id: 'c400-fd73-7e04-eade',
+    name: 'Summon Soulscream Bridge',
+    kind: 'summon',
+    bsdata: true,
+    castingValue: 6,
+    summonWarscrollId: '523f-bd78-e418-9922',
+    summonRange: 18,
+    summonMinEnemyGap: 0,
+  },
 
   // ─── Morbid Conjuration (Manifestation Summons) ─────────────────────────────
   {

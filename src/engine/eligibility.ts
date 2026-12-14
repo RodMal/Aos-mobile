@@ -1,4 +1,4 @@
-import { arcanePredatorPrey, inTendrils } from './abilities/manifestations.js';
+import { arcanePredatorPrey, harbingerStruck, inTendrils } from './abilities/manifestations.js';
 import {
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
@@ -58,6 +58,10 @@ export function commandBlocker(
   // Tendrils of Light and Shadow: no commands within 3" of an enemy Geminids (I211).
   if (inTendrils(scenario, state, unit)) {
     return `${unit.name} cannot use commands within 3" of the Geminids of Uhl-Gysh.`;
+  }
+  // Harbinger of Horror: no commands for the rest of the turn (I215).
+  if (harbingerStruck(state, unit)) {
+    return `${unit.name} cannot use commands this turn (Harbinger of Horror).`;
   }
   return baseCommandBlocker(
     state,
