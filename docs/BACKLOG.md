@@ -14,18 +14,12 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### D1b The owner's Raptadon Hunters units (2026 Seraphon)
-
-- **Tier**: opus
-- **Touches**: rules, engine, ai
-- **Done when**: the abilities of the units in `SERAPHON_RAPTADON_HUNTERS` work and are tested, from the 2026 data: Stegadon (Stegadon Charge, Lead the Stampede), Stegadon Chief (Call of Itzl, Thunderous Charge), Blessed Tetaxi, Prophet of Tepok (Guardian of the Skies, Dark Omens, The Stone of Tehemundi, Tepok's Will), Bastiladon with Ark of Sotek (Gauntlet of Serpents), Skink Starseer (Astral Revelation; re-check Scry the Stars against its new text). One PR per two or three warscrolls.
-- **Notes**: Owner (2026-12-15) sent this list as his Seraphon army after D1a. Rules that name an asterism or the Great Plan wait for D1c; leave a test that says so.
-
 ### D1c Seraphon battle traits (2026)
 
 - **Tier**: opus
 - **Touches**: rules, engine, ui, ai
 - **Done when**: Interpret the Great Plan (pick 3 stages), Will of the Old Ones, Heed the Stars and the four asterisms (Coils of Sotek, Rays of Chotec, Jaws of Itzl, Eye of Tepok) work, with their prompts, and Lord Kroak's Astral Meditations and Might of the Old Ones that build on them.
+- **Notes**: Left by D1b (I266, I269): record each witnessed asterism in `PlayerState.ext.seraphon.asterisms` (read by `witnessedAsterisms` in `src/rules/factions/seraphon.ts`); Scry the Stars' X counts them, so it is offered from then on. Offer Tepok's Will at the end of the player's turn when `tepoksWillReady` (`src/rules/factions/seraphonExtension.ts`) holds, with an asterism prompt, and update the test "Tepok's Will waits on D1c" in `src/rules/factions/seraphonD1b.test.ts` and "waits on D1c" in `src/engine/seraphonActive.test.ts`. `tests/e2e/seraphon-r12.spec.ts` looks for the Scry the Stars prompt in NPC games, which no longer comes up while no asterism can be witnessed: it passes again once the NPC witnesses one.
 
 ### D1d Seraphon battle formations (2026)
 
@@ -36,6 +30,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: heroic traits (Chosen Hunter, Arcane Receptivity, Being of the Stars, Arcane Determination, Lord of Space and Time), artefacts (Coatl Familiar, Crest of Chotec, Golden Almanac) and monstrous traits (Armour Cruncher, Titanic Slam, Chameleonic Camouflage) match the 2026 text. Coatl Familiar and Armour Cruncher still run their old text. Armour Cruncher and Calm and Collected use rage dice and fury levels, which the app does not have yet: ask the owner how to treat them before building them.
+- **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first.
 
 ### D1f Seraphon lores (2026)
 

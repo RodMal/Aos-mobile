@@ -4,13 +4,17 @@
  * Sotek, Star-venom, Blood Frenzy, Maim and Tear and Celestial Conduit are gone with the 2026
  * battletome (D1a). This module holds who may use each and what it
  * does; the effects that last are registered in `abilities/seraphon.ts`. Printed text is in
- * data/factions/seraphon.json; readings in docs/RULES-DECISIONS.md I104 and I105.
+ * data/factions/seraphon.json; readings in docs/RULES-DECISIONS.md I104, I105 and I266 (Scry the
+ * Stars' 2026 text, D1b). The other 2026 warscroll abilities are in
+ * `../rules/factions/seraphonExtension.ts`.
  */
 import { clampFury } from '../rules/core/fury.js';
 import { isWizard } from '../rules/factions/kroak.js';
+import { witnessedAsterisms } from '../rules/factions/seraphon.js';
 import { abilitiesOf, addEffect } from './abilities/effects.js';
 import { ARMOUR_CRUNCHER_ID, COATL_FAMILIAR_ID, SCRY_THE_STARS_ID } from './abilities/seraphon.js';
-import { d6s, illegal, rollD6, type Ctx } from './ctx.js';
+import { illegal, rollD6, type Ctx } from './ctx.js';
+import { isUnitVisible } from './terrain.js';
 import { battleKey, usedThisBattle } from './relocate.js';
 import {
   COMBAT_RANGE,
@@ -25,6 +29,7 @@ import {
 import type {
   Action,
   GameState,
+  PlayerId,
   ReactionOption,
   Scenario,
   UnitId,
@@ -41,7 +46,7 @@ export const ARMOUR_CRUNCHER_ROLL_ID = 'f6fe-3e8d-dd90-00b8:roll';
 /** The abilities that are one `ability` action by the unit itself (the reactions are answers). */
 export const SERAPHON_ACTIVATED_IDS: readonly string[] = [SCRY_THE_STARS_ID];
 
-export const SCRY_RANGE = 18;
+export const SCRY_RANGE = 12;
 export const COATL_REACTION = 'coatlFamiliar';
 
 const has = (scenario: Scenario, unit: UnitState, id: string): boolean =>
@@ -66,25 +71,46 @@ function option(
 
 // ─── Options ────────────────────────────────────────────────────────────────────
 
-/** Scry the Stars: "Once Per Battle (Army), Your Hero Phase". */
+/**
+ * Scry the Stars (2026 text): "Once Per Battle (Army), Any Hero Phase". This is the option in
+ * the player's own hero phase; in the opponent's hero phase it is offered once that player has
+ * finished (Core 13.0), by the Seraphon extension (`seraphonExtension.ts`).
+ */
 export function scryOptions(scenario: Scenario, state: GameState, unit: UnitState): UnitOption[] {
   if (state.phase !== 'hero' || state.active !== unit.owner || state.stack.length > 0) return [];
-  if (!usable(scenario, unit) || !has(scenario, unit, SCRY_THE_STARS_ID)) return [];
-  if ((state.players[unit.owner].usedOncePerBattle ?? []).includes(SCRY_THE_STARS_ID)) return [];
-  // The dice are rolled first and the units are picked afterwards (R12): no target here.
-  return scryCandidates(scenario, state, unit).length === 0
-    ? []
-    : [option(SCRY_THE_STARS_ID, 'Scry the Stars', [])];
+  return scryUsable(scenario, state, unit) ? [option(SCRY_THE_STARS_ID, 'Scry the Stars', [])] : [];
 }
 
-/** The friendly Seraphon units Scry the Stars may protect: wholly within 18" (the unit itself too). */
+/**
+ * Whether `unit` may use Scry the Stars now, the timing aside: it has the ability, the army has
+ * not used it this battle, X (the asterisms witnessed) is at least 1 and a unit can be picked.
+ * The units are picked once it is used (`chooseScry`), so the option has no target.
+ */
+export function scryUsable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (!usable(scenario, unit) || !has(scenario, unit, SCRY_THE_STARS_ID)) return false;
+  if ((state.players[unit.owner].usedOncePerBattle ?? []).includes(SCRY_THE_STARS_ID)) return false;
+  if (scryMax(state, unit.owner) < 1) return false;
+  return scryCandidates(scenario, state, unit).length > 0;
+}
+
+/**
+ * X, the most units Scry the Stars may pick: the number of asterisms the player has witnessed.
+ * Asterisms are witnessed through the battle traits of task D1c; until then X is 0.
+ */
+export function scryMax(state: GameState, player: PlayerId): number {
+  return witnessedAsterisms(state, player).length;
+}
+
+/** The friendly Seraphon units Scry the Stars may pick: visible and wholly within 12" (the unit itself too). */
 export function scryCandidates(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
   return unitsOf(state, unit.owner)
     .filter(
       (u) =>
         usable(scenario, u) &&
         hasKeyword(scenario, u, 'SERAPHON') &&
-        (u.id === unit.id || unitWhollyWithin(scenario, unit, u, SCRY_RANGE)),
+        (u.id === unit.id ||
+          (unitWhollyWithin(scenario, unit, u, SCRY_RANGE) &&
+            isUnitVisible(scenario, state, unit, u))),
     )
     .map((u) => u.id);
 }
@@ -135,26 +161,17 @@ export function useSeraphonAbility(ctx: Ctx, action: AbilityAction): void {
 }
 
 /**
- * Scry the Stars: a dice for each battle round, rolled first (R12, owner 2026-11-19). Each 3+
- * gives Ward (5+) to a unit the player then picks (`chooseScry`); no 3+ gives nothing.
+ * Scry the Stars: no dice. The player then picks up to X units (`chooseScry`), X being the
+ * asterisms witnessed; each gets Ward (5+) until the start of the player's next turn.
  */
-function scryTheStars(ctx: Ctx, unit: UnitState): void {
+export function scryTheStars(ctx: Ctx, unit: UnitState): void {
   const { s } = ctx;
   const p = s.players[unit.owner];
   p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), SCRY_THE_STARS_ID];
   markUnit(unit, SCRY_THE_STARS_ID);
-  const dice = d6s(ctx, Math.max(1, s.round));
-  roll(ctx, unit, 'Scry the Stars', dice);
-  const successes = dice.filter((d) => d >= 3).length;
   const units = scryCandidates(ctx.scenario, s, unit);
-  if (successes === 0 || units.length === 0) {
-    ctx.events.push({
-      t: 'note',
-      text: `${unit.name} scries the stars: 0 of ${dice.length} dice on 3+.`,
-    });
-    return;
-  }
-  s.stack.push({ t: 'scry', player: unit.owner, unit: unit.id, dice, successes, units });
+  const max = scryMax(s, unit.owner);
+  s.stack.push({ t: 'scry', player: unit.owner, unit: unit.id, dice: [], successes: max, units });
 }
 
 /** Answers the Scry the Stars pick: `value` is 1 to `successes` unit ids joined by commas. */
@@ -173,7 +190,7 @@ export function chooseScry(ctx: Ctx, value: string): void {
   ];
   if (picks.length < 1 || picks.length > max) illegal(`Pick 1 to ${max} units for Ward (5+).`);
   if (picks.some((id) => !frame.units.includes(id))) {
-    illegal('Scry the Stars protects friendly Seraphon units wholly within 18".');
+    illegal('Scry the Stars protects visible friendly Seraphon units wholly within 12".');
   }
   s.stack.pop();
   for (const id of picks) {
@@ -189,7 +206,7 @@ export function chooseScry(ctx: Ctx, value: string): void {
   ctx.events.push({
     t: 'note',
     text:
-      `${s.units[frame.unit]!.name} scries the stars: ${frame.successes} of ${frame.dice.length} dice on 3+; ` +
+      `${s.units[frame.unit]!.name} scries the stars: ` +
       `${picks.map((id) => s.units[id]!.name).join(', ')} ${picks.length > 1 ? 'have' : 'has'} Ward (5+).`,
   });
 }

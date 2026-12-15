@@ -491,7 +491,10 @@ export type Frame =
    * choice settles. Never the top frame when a decision is asked for.
    */
   | { t: 'roundBegin' }
-  /** Scry the Stars: `successes` dice were 3+; the player picks the units that get Ward (5+) (R12). */
+  /**
+   * Scry the Stars: the player picks up to `successes` units for Ward (5+). Since the 2026 text
+   * (I266) `successes` is X, the asterisms witnessed, and `dice` is empty (R12 rolled them).
+   */
   | {
       t: 'scry';
       player: PlayerId;
@@ -873,7 +876,7 @@ export type Decision =
       max: number;
     }
   /**
-   * Scry the Stars, after its dice are rolled: answer `choose` with 1 to `max` of `units` joined
+   * Scry the Stars (`dice` is empty since the 2026 text, I266): answer `choose` with 1 to `max` of `units` joined
    * by commas; each gets Ward (5+) until the start of the player's next turn.
    */
   | { kind: 'scry'; player: PlayerId; unit: UnitId; dice: number[]; units: UnitId[]; max: number }

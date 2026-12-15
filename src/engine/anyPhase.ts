@@ -33,7 +33,7 @@ import {
   useLifebloom,
 } from './sylvanethActive.js';
 import { unitsOf } from './query.js';
-import { packStartOfCombatOptions, usePackAbility } from './extensions.js';
+import { packEndOfPhaseOptions, packStartOfCombatOptions, usePackAbility } from './extensions.js';
 import { BOUND_FOR_THE_GREAT_OUBLIETTE_ID } from './abilities/manifestations.js';
 import { oublietteReaction, useOubliette } from './manifestations.js';
 import { canScythingBlade, moveOptions } from './eligibility.js';
@@ -161,12 +161,15 @@ export function endOfPhaseAbilities(
       : state.phase === 'charge'
         ? ['livingBatteringRam']
         : [];
-  return unitsOf(state, player).flatMap((u) =>
+  const core = unitsOf(state, player).flatMap((u) =>
     kinds.flatMap((kind) => {
       const o = current(scenario, state, kind, u);
       return o ? [o] : [];
     }),
   );
+  if (state.phase !== 'hero' && state.phase !== 'charge') return core;
+  const pack = packEndOfPhaseOptions(scenario, state, player);
+  return pack.length === 0 ? core : [...core, ...pack];
 }
 
 /**

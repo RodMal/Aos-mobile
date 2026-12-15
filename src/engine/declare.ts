@@ -83,6 +83,15 @@ export function settle(ctx: Ctx): void {
       s.stack.pop();
       continue;
     }
+    if (
+      top.t === 'place' &&
+      top.reason === 'charge' &&
+      s.units[top.unit]?.status !== 'battlefield'
+    ) {
+      // The charging unit was destroyed after its roll (Gauntlet of Serpents): no move is left.
+      s.stack.pop();
+      continue;
+    }
     if (top.t === 'placeOfPower') {
       const u = s.units[top.hero];
       if (!u || !canUsePlaceOfPower(ctx.scenario, s, u)) {

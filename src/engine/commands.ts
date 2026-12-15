@@ -250,7 +250,11 @@ const chargeEvent = (unit: UnitState, dice: [number, number], oneDie: boolean, s
     ...(oneDie ? { oneDie: true } : {}),
   }) as const;
 
-export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
+/**
+ * Rolls `unit`'s charge roll and, when it reaches an enemy unit, asks for the charge move.
+ * Returns the final roll unmodified: the sum of its dice (Gauntlet of Serpents).
+ */
+export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
   const { s } = ctx;
   let { dice, oneDie } = rollChargeDice(ctx, unit);
   const grants = unitGrants(ctx.scenario, s, unit);
@@ -270,8 +274,17 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
     ctx.events.push({ t: 'roll', player: unit.owner, label: 'Arcane Predator', dice: [die] });
     return die;
   };
+  // Stegadon Charge (D1b): 1 more dice, to a maximum of 3 dice in all.
+  const more = Boolean(grants.chargeExtraDie) && (oneDie ? 1 : 2) + (predator ? 1 : 0) < 3;
+  const moreDie = (): number => {
+    if (!more) return 0;
+    const die = d6(ctx);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: grants.chargeExtraDie!, dice: [die] });
+    return die;
+  };
   let extra = extraDie();
-  let roll = Math.max(0, dice[0] + dice[1] + extra + mod);
+  let third = moreDie();
+  let roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
   let success = reaches(roll);
   // Strident War Cry (I157): a failed charge roll is re-rolled, once.
   if (!success && grants.chargeReroll && !unit.chargeRerolled) {
@@ -283,7 +296,8 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
     unit.chargeRerolled = true;
     ({ dice, oneDie } = rollChargeDice(ctx, unit));
     extra = extraDie();
-    roll = Math.max(0, dice[0] + dice[1] + extra + mod);
+    third = moreDie();
+    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
     success = reaches(roll);
   }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
@@ -293,9 +307,14 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): void {
       unit: unit.id,
       reason: 'charge',
       allowance: roll,
-      dice: [...(oneDie ? [dice[0]] : dice), ...(predator ? [extra] : [])],
+      dice: [
+        ...(oneDie ? [dice[0]] : dice),
+        ...(predator ? [extra] : []),
+        ...(more ? [third] : []),
+      ],
     });
   }
+  return dice[0] + dice[1] + extra + third;
 }
 
 /** Hero phase: sets up a further Awakened Wyldwood (the piece in `choice`, else the next) at a suggested legal spot, then places it. */

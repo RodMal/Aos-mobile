@@ -1,0 +1,249 @@
+/**
+ * How the NPC uses the 2026 Seraphon warscroll abilities of the Raptadon Hunters list (D1b,
+ * readings I266 to I273): the baseline asks these first, so the champion's version-0 config still
+ * plays the baseline. Cheap checks only, no simulation.
+ *
+ * - Reactions: Gauntlet of Serpents always; Thunderous Charge always, on a Monster first and
+ *   otherwise the unit closest to being destroyed; Lead the Stampede (the opponent's charge
+ *   phase) on the target with the most friendly chargers around it; Call of Itzl only for a
+ *   target that 2 or more friendly Skink Monsters are fighting; Scry the Stars in the
+ *   opponent's hero phase as in the player's own (`npcScryWorthUsing`).
+ * - Hero phase: Dark Omens on the Stone of Tehemundi's best target, then the Stone at it (the
+ *   chance a model is slain times its points); Astral Revelation at the enemy closest to the army.
+ * - Charge phase: Lead the Stampede at once; Stegadon Charge for a Stegadon 7" to 11" from the
+ *   nearest enemy, which then charges.
+ * - Gauntlet of Serpents' question to the charging player keeps its default (`engine.defaultAction`).
+ */
+import {
+  enemiesInCombat,
+  hasKeyword,
+  isFactionTerrainUnit,
+  opponent,
+  profileOf,
+  unitDistance,
+  unitsOf,
+} from '../engine/query.js';
+import { scryCandidates } from '../engine/seraphonActive.js';
+import { SCRY_THE_STARS_ID } from '../engine/abilities/seraphon.js';
+import type {
+  Action,
+  Engine,
+  GameState,
+  PlayerId,
+  ReactionOption,
+  Scenario,
+  UnitId,
+  UnitOption,
+  UnitState,
+} from '../engine/types.js';
+import {
+  ASTRAL_REVELATION_ID,
+  CALL_OF_ITZL_ID,
+  DARK_OMENS_ID,
+  GAUNTLET_OF_SERPENTS_ID,
+  LEAD_THE_STAMPEDE_ID,
+  STEGADON_CHARGE_ID,
+  STONE_OF_TEHEMUNDI_ID,
+  THUNDEROUS_CHARGE_ID,
+  isDarkOmen,
+  stampedeChargers,
+} from '../rules/factions/seraphonExtension.js';
+import { npcScryWorthUsing } from './seraphon.js';
+
+const usable = (scenario: Scenario, unit: UnitState): boolean =>
+  unit.status === 'battlefield' && !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
+
+const woundsLeft = (scenario: Scenario, unit: UnitState): number =>
+  profileOf(scenario, unit).health * unit.models.filter((m) => m.alive).length - unit.damage;
+
+/** P(2D6 > h). */
+const twoDiceAbove = (h: number): number => {
+  let n = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b > h) n++;
+  return n / 36;
+};
+
+/** The Stone of Tehemundi's worth against `target`: the chance a model is slain times its points. */
+function stoneScore(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  target: UnitState,
+  omen: boolean,
+): number {
+  const health = profileOf(scenario, target).health;
+  const chance =
+    omen || isDarkOmen(state, player, target) ? twoDiceAbove(health) : Math.max(0, 6 - health) / 6;
+  const perModel = profileOf(scenario, target).points / Math.max(1, target.models.length);
+  return chance * perModel;
+}
+
+const byId = (a: UnitState, b: UnitState): number => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+function best(units: readonly UnitState[], score: (u: UnitState) => number): UnitState | undefined {
+  let top: UnitState | undefined;
+  let topScore = -Infinity;
+  for (const u of [...units].sort(byId)) {
+    const v = score(u);
+    if (v > topScore) {
+      top = u;
+      topScore = v;
+    }
+  }
+  return top;
+}
+
+const abilityAction = (unit: UnitId, abilityId: string, target?: UnitId): Action =>
+  target === undefined
+    ? { t: 'ability', unit, abilityId }
+    : { t: 'ability', unit, abilityId, target };
+
+/**
+ * The answer to a reaction decision of `player` among the Seraphon warscroll reactions of D1b,
+ * or null (the baseline goes on with its other reactions).
+ */
+export function seraphonUnitsReaction(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  options: readonly ReactionOption[],
+): Action | null {
+  const { scenario } = engine;
+  const ours = options.filter((o) => o.ability === 'pack' && o.abilityId && o.unit);
+  for (const o of ours) {
+    const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
+    switch (o.abilityId) {
+      case GAUNTLET_OF_SERPENTS_ID:
+        return abilityAction(o.unit, o.abilityId);
+      case THUNDEROUS_CHARGE_ID: {
+        // A Monster first (Strike-last), else the unit closest to being destroyed.
+        const t = best(
+          targets,
+          (u) => (hasKeyword(scenario, u, 'MONSTER') ? 1000 : 0) - woundsLeft(scenario, u),
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
+      case LEAD_THE_STAMPEDE_ID: {
+        const t = best(
+          targets,
+          (u) =>
+            100 * stampedeChargers(scenario, state, player, u).length - woundsLeft(scenario, u),
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
+      case CALL_OF_ITZL_ID: {
+        // Once a battle: kept for a target that 2 or more friendly Skink Monsters are fighting.
+        const monsters = (t: UnitState): number =>
+          unitsOf(state, player).filter(
+            (u) =>
+              usable(scenario, u) &&
+              hasKeyword(scenario, u, 'SKINK') &&
+              hasKeyword(scenario, u, 'MONSTER') &&
+              enemiesInCombat(scenario, state, u).some((e) => e.id === t.id),
+          ).length;
+        const t = best(
+          targets.filter((u) => monsters(u) >= 2),
+          (u) => monsters(u) * 1000 + profileOf(scenario, u).points,
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
+      case SCRY_THE_STARS_ID: {
+        const unit = state.units[o.unit]!;
+        if (npcScryWorthUsing(scenario, state, player, scryCandidates(scenario, state, unit))) {
+          return abilityAction(o.unit, o.abilityId);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return null;
+}
+
+const enemiesOf = (scenario: Scenario, state: GameState, player: PlayerId): UnitState[] =>
+  unitsOf(state, opponent(player)).filter(
+    (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e) && !e.isManifestation,
+  );
+
+/**
+ * The Seraphon warscroll abilities of D1b in `player`'s own hero and charge phases, or null.
+ */
+export function seraphonUnitsMain(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+): Action | null {
+  const { scenario } = engine;
+  const mine = unitsOf(state, player).filter((u) => usable(scenario, u));
+  const optionsOf = (u: UnitState) =>
+    engine
+      .unitOptions(state, u.id)
+      .filter((o): o is Extract<UnitOption, { t: 'ability' }> => o.t === 'ability');
+  if (state.phase === 'hero') {
+    for (const u of mine) {
+      const opts = optionsOf(u);
+      const omens = opts.find((o) => o.abilityId === DARK_OMENS_ID);
+      const stone = opts.find((o) => o.abilityId === STONE_OF_TEHEMUNDI_ID);
+      // Dark Omens first, on the Stone of Tehemundi's best target, while the Stone can be chanted.
+      if (omens && stone) {
+        const targets = omens.targets
+          .filter((id) => stone.targets.includes(id))
+          .map((id) => state.units[id]!);
+        const t = best(targets, (e) => stoneScore(scenario, state, player, e, true));
+        if (t && stoneScore(scenario, state, player, t, true) > 0)
+          return abilityAction(u.id, DARK_OMENS_ID, t.id);
+      }
+      if (stone) {
+        const targets = stone.targets.map((id) => state.units[id]!);
+        const t = best(targets, (e) => stoneScore(scenario, state, player, e, false));
+        if (t && stoneScore(scenario, state, player, t, false) > 0) {
+          return abilityAction(u.id, STONE_OF_TEHEMUNDI_ID, t.id);
+        }
+      }
+      const astral = opts.find((o) => o.abilityId === ASTRAL_REVELATION_ID);
+      if (astral) {
+        // The enemy unit closest to the army: the likeliest to be fought this turn and the next.
+        const targets = astral.targets.map((id) => state.units[id]!);
+        const near = (e: UnitState): number =>
+          Math.min(
+            ...mine.filter((f) => f.id !== u.id).map((f) => unitDistance(scenario, f, e)),
+            99,
+          );
+        const t = best(targets, (e) => -near(e) * 1000 + profileOf(scenario, e).points);
+        if (t) return abilityAction(u.id, ASTRAL_REVELATION_ID, t.id);
+      }
+    }
+    return null;
+  }
+  if (state.phase !== 'charge') return null;
+  const enemies = enemiesOf(scenario, state, player);
+  for (const u of mine) {
+    const opts = optionsOf(u);
+    const stampede = opts.find((o) => o.abilityId === LEAD_THE_STAMPEDE_ID);
+    if (stampede) {
+      const targets = stampede.targets.map((id) => state.units[id]!);
+      const t = best(
+        targets,
+        (e) => 100 * stampedeChargers(scenario, state, player, e).length - woundsLeft(scenario, e),
+      );
+      if (t) return abilityAction(u.id, LEAD_THE_STAMPEDE_ID, t.id);
+    }
+    // A Stegadon that took Stegadon Charge charges at once.
+    const boosted = (state.effects ?? []).some(
+      (e) => e.id === STEGADON_CHARGE_ID && e.targetUnit === u.id,
+    );
+    if (boosted && engine.unitOptions(state, u.id).some((o) => o.t === 'charge')) {
+      return { t: 'charge', unit: u.id };
+    }
+    // Stegadon Charge when 2 dice are unlikely to reach the nearest enemy and 3 dice may.
+    if (opts.some((o) => o.abilityId === STEGADON_CHARGE_ID)) {
+      const gap = Math.min(...enemies.map((e) => unitDistance(scenario, u, e)), 99);
+      if (gap > 7 && gap <= 11) return abilityAction(u.id, STEGADON_CHARGE_ID);
+    }
+  }
+  return null;
+}

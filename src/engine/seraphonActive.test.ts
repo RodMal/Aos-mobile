@@ -248,8 +248,9 @@ describe('Armour Cruncher (f6fe-3e8d-dd90-00b8)', () => {
   });
 });
 
-describe('Scry the Stars (b8a5-8e24-ad08-d213)', () => {
-  const field = (round: number) => {
+describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
+  /** The Starseer with the Warriors and the Astrolith Bearer 8" away, the Hunters far off. */
+  const field = (asterisms: string[]) => {
     const s = arena(
       {
         [STARSEER]: [30, 20],
@@ -260,43 +261,42 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213)', () => {
       },
       'hero',
     );
-    s.round = round;
+    s.round = 2;
+    s.players[0].ext = { seraphon: { asterisms } };
     return s;
   };
-  /** Rolls the dice from `s` until `ok(dice)` and returns the state waiting on the pick. */
-  const rolled = (s: GameState, ok: (dice: number[]) => boolean) =>
-    applyUntil(
-      engine,
-      s,
-      use(STARSEER, SCRY_THE_STARS_ID),
-      (x) => ok(rolls(x.events, 'Scry the Stars')) && engine.decision(x.state)?.kind === 'scry',
-    );
+  const scried = (s: GameState) => engine.apply(s, use(STARSEER, SCRY_THE_STARS_ID));
 
-  it('is used with no target: the dice come first, the units are picked afterwards', () => {
-    const s = field(2);
+  it('waits on D1c: with no asterism witnessed X is 0, so it is not offered', () => {
+    // Asterisms are witnessed through the 2026 battle traits (task D1c); until then no game
+    // records one and Scry the Stars is never offered.
+    const s = field([]);
+    expect(option(s, STARSEER, SCRY_THE_STARS_ID)).toBeUndefined();
+    expect(() => scried(s)).toThrow();
+  });
+
+  it('rolls no dice: up to X units, X being the asterisms witnessed, are picked at once', () => {
+    const s = field(['Coils of Sotek', 'Jaws of Itzl']);
     const opt = option(s, STARSEER, SCRY_THE_STARS_ID);
     expect(opt).toMatchObject({ targets: [] });
-    expect(opt && 'maxTargets' in opt ? opt.maxTargets : undefined).toBeUndefined();
-    const r = rolled(s, (d) => d.length === 2 && d.every((v) => v >= 3));
-    expect(rolls(r.events, 'Scry the Stars')).toHaveLength(2);
+    const r = scried(s);
+    expect(r.events.some((e) => e.t === 'roll')).toBe(false);
     expect(effectsOf(r.state, SCRY_THE_STARS_ID)).toHaveLength(0);
     const d = engine.decision(r.state);
     expect(d).toMatchObject({ kind: 'scry', player: 0, unit: STARSEER, max: 2 });
+    // Wholly within 12" (the Starseer itself too); the Hunters 40" away are not.
     expect(d?.kind === 'scry' ? [...d.units].sort() : []).toEqual(
       [STARSEER, WARRIORS, ASTROLITH].sort(),
     );
   });
 
-  it('asks which units get the Ward (5+) for each 3+, once per battle', () => {
-    const r = rolled(field(3), (d) => d.length === 3 && d.filter((v) => v >= 3).length === 2);
-    const d = engine.decision(r.state);
-    expect(d).toMatchObject({ kind: 'scry', max: 2 });
+  it('gives the picked units Ward (5+) until the start of the next turn, once per battle', () => {
+    const r = scried(field(['Coils of Sotek', 'Jaws of Itzl']));
     const done = engine.apply(r.state, { t: 'choose', value: `${WARRIORS},${ASTROLITH}` });
     expect(effectiveWard(scenario, done.state, done.state.units[WARRIORS]!)).toBe(5);
     expect(effectiveWard(scenario, done.state, done.state.units[ASTROLITH]!)).toBe(5);
     // The Starseer was not picked: it keeps the Ward (6+) the Astrolith Bearer gives it.
     expect(effectiveWard(scenario, done.state, done.state.units[STARSEER]!)).toBe(6);
-    // Until the start of the player's next turn.
     const next = editable(done.state);
     clearExpiredEffects(next, 'startOfNextTurn', 1);
     expect(effectiveWard(scenario, next, next.units[WARRIORS]!)).toBe(5);
@@ -306,22 +306,30 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213)', () => {
     expect(engine.decision(done.state)).toMatchObject({ kind: 'main', phase: 'hero' });
   });
 
-  it('gives nothing, and asks nothing, when no dice is a 3+', () => {
-    const r = applyUntil(engine, field(1), use(STARSEER, SCRY_THE_STARS_ID), (x) =>
-      rolls(x.events, 'Scry the Stars').every((v) => v < 3),
-    );
-    expect(effectsOf(r.state, SCRY_THE_STARS_ID)).toHaveLength(0);
-    expect(engine.decision(r.state)).toMatchObject({ kind: 'main' });
-    expect(option(r.state, STARSEER, SCRY_THE_STARS_ID)).toBeUndefined();
-  });
-
-  it('refuses a unit beyond 18", an enemy unit, no unit and more picks than 3+ dice', () => {
-    const r = rolled(field(2), (d) => d.length === 2 && d.filter((v) => v >= 3).length === 1);
+  it('refuses a unit beyond 12", an enemy unit, no unit and more units than X', () => {
+    const r = scried(field(['Eye of Tepok']));
     expect(engine.decision(r.state)).toMatchObject({ kind: 'scry', max: 1 });
     for (const value of [HUNTERS, DRYADS, '', `${WARRIORS},${ASTROLITH}`]) {
       expect(() => engine.apply(r.state, { t: 'choose', value })).toThrow();
     }
     expect(() => engine.apply(r.state, { t: 'pass' })).toThrow();
+  });
+
+  it("is offered in the opponent's hero phase once they have finished it (Any Hero Phase, I106)", () => {
+    const s = field(['Eye of Tepok']);
+    s.active = 1;
+    const after = engine.apply(s, { t: 'pass' }).state;
+    const d = engine.decision(after);
+    if (d?.kind !== 'reaction') throw new Error('Scry the Stars was not offered');
+    expect(d).toMatchObject({ player: 0, trigger: 'phase:hero' });
+    expect(d.options).toContainEqual(
+      expect.objectContaining({ ability: 'pack', abilityId: SCRY_THE_STARS_ID, unit: STARSEER }),
+    );
+    const r = engine.apply(after, use(STARSEER, SCRY_THE_STARS_ID));
+    expect(engine.decision(r.state)).toMatchObject({ kind: 'scry', player: 0, max: 1 });
+    const done = engine.apply(r.state, { t: 'choose', value: WARRIORS });
+    expect(effectiveWard(scenario, done.state, done.state.units[WARRIORS]!)).toBe(5);
+    expect(done.state.players[0].usedOncePerBattle).toContain(SCRY_THE_STARS_ID);
   });
 });
 

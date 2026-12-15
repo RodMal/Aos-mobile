@@ -40,6 +40,10 @@ export const CHAMELEON_AMBUSH_ID = '4a89-1c50-df0e-4b2b';
 const isFriend = (scenario: Scenario, source: UnitState, unit: UnitState): boolean =>
   unit.owner === source.owner && !profileOf(scenario, unit).isFactionTerrain;
 
+export const BATTLE_DAMAGED_STEGADON_ID = '358a-1736-e974-6cba';
+export const BATTLE_DAMAGED_STEGADON_CHIEF_ID = 'ee1a-e075-6f04-d332';
+const STEGADON_HORNS = "Stegadon's Horns and Feet";
+
 export const SERAPHON_PASSIVES: AbilityDefinition[] = [
   // The first damage point of each phase is ignored by `applyStarspawned` (starspawned.ts).
   { id: STARSPAWNED_ID, name: 'Starspawned', kind: 'passive', bsdata: true },
@@ -102,6 +106,9 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
   // M5u.
   battleDamaged(BATTLE_DAMAGED_OLDBLOOD_ID, CARNOSAUR_JAWS, 4),
   battleDamaged(BATTLE_DAMAGED_SCAR_VETERAN_ID, CARNOSAUR_JAWS, 4),
+  // D1b: 10 or more damage points, Stegadon's Horns and Feet has 4 Attacks.
+  battleDamaged(BATTLE_DAMAGED_STEGADON_ID, STEGADON_HORNS, 4),
+  battleDamaged(BATTLE_DAMAGED_STEGADON_CHIEF_ID, STEGADON_HORNS, 4),
 ];
 
 /**

@@ -91,6 +91,13 @@ export interface EngineExtension {
    */
   startOfCombatOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
   /**
+   * The army's "Any Hero Phase" and "Any Charge Phase" abilities in the opponent's turn, offered
+   * once the active player has finished the phase (Core 13.0), as `pack` reaction options.
+   * Recomputed each time the window comes up, so a used ability must no longer be offered. The
+   * answer goes to `useAbility`.
+   */
+  endOfPhaseOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
    * The army's reactions to an enemy unit's declared Charge ability, before its charge roll, as
    * `pack` reaction options. The answer goes to `useAbility`.
    */
@@ -208,6 +215,16 @@ export function packStartOfCombatOptions(
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
   return extensionFor(scenario, player)?.startOfCombatOptions?.(scenario, state, player) ?? [];
+}
+
+/** The end-of-phase options of `player`'s pack army in the opponent's turn (none for core armies). */
+export function packEndOfPhaseOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  return extensionFor(scenario, player)?.endOfPhaseOptions?.(scenario, state, player) ?? [];
 }
 
 /** The reactions of `charger`'s opponent's pack army to its declared charge. */

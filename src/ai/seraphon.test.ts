@@ -28,16 +28,20 @@ function arena(at: Record<string, [number, number]>, phase: GameState['phase']):
   s.phase = phase;
   s.stack = [];
   s.round = 2;
+  // Scry the Stars picks up to one unit per asterism witnessed (I266); nothing witnesses one
+  // until the 2026 battle traits (D1c), so the tests record one.
+  s.players[0].ext = { seraphon: { asterisms: ['Eye of Tepok'] } };
   return s;
 }
 
 describe('Scry the Stars (NPC)', () => {
-  it('is used from round 2 when a unit it can ward has an enemy within reach, not otherwise', () => {
+  it('is used when a unit it can ward has an enemy within reach, not otherwise', () => {
     const near = arena({ [STARSEER]: [30, 20], [WARRIORS]: [30, 26], [DRYADS]: [30, 36] }, 'hero');
     const cands = scryCandidates(scenario, near, near.units[STARSEER]!);
     expect(npcScryWorthUsing(scenario, near, 0, cands)).toBe(true);
+    // The 2026 Scry the Stars rolls no dice (I266): round 1 is no reason to wait.
     near.round = 1;
-    expect(npcScryWorthUsing(scenario, near, 0, cands)).toBe(false);
+    expect(npcScryWorthUsing(scenario, near, 0, cands)).toBe(true);
     const far = arena({ [STARSEER]: [10, 10], [WARRIORS]: [10, 14], [DRYADS]: [55, 40] }, 'hero');
     expect(
       npcScryWorthUsing(scenario, far, 0, scryCandidates(scenario, far, far.units[STARSEER]!)),

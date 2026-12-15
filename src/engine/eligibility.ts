@@ -202,7 +202,9 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
   if (inCombat(scenario, state, unit)) return false;
   // Arcane Predator: a third die reaches 6" further, towards enemy manifestations only.
   if (arcanePredatorPrey(scenario, state, unit)) return true;
-  return enemiesWithin(scenario, state, unit, MAX_CHARGE_REACH).length > 0;
+  // Stegadon Charge: a third dice reaches 6" further.
+  const reach = MAX_CHARGE_REACH + (grants.chargeExtraDie && !grants.chargeDiceFewer ? 6 : 0);
+  return enemiesWithin(scenario, state, unit, reach).length > 0;
 }
 
 export function canRally(scenario: Scenario, state: GameState, unit: UnitState): boolean {

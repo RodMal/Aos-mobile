@@ -137,14 +137,14 @@ export function answerReaction(ctx: Ctx, action: Action): void {
 
   // 1b. A pack reaction to a declared charge (Bristling Attitude), then the charge roll.
   if (under?.t === 'chargeRoll') {
-    if (action.t === 'ability') {
-      if (!useReactionAbility(ctx, reaction.options, action)) {
-        illegal('That reaction is not available.');
-      }
-    } else if (action.t !== 'pass') {
-      illegal('Use a reaction or pass.');
-    }
+    if (action.t !== 'ability' && action.t !== 'pass') illegal('Use a reaction or pass.');
     s.stack.pop(); // reaction
+    if (action.t === 'ability' && !useReactionAbility(ctx, reaction.options, action)) {
+      illegal('That reaction is not available.');
+    }
+    // A reaction that asks a question first (Gauntlet of Serpents) leaves the charge roll waiting
+    // under it: the answer rolls it, or not.
+    if (s.stack[s.stack.length - 1]?.t !== 'chargeRoll') return;
     const frame = s.stack.pop() as Extract<Frame, { t: 'chargeRoll' }>;
     rollAndPushCharge(ctx, s.units[frame.unit]!);
     return;

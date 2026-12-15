@@ -53,6 +53,8 @@ import {
   npcScryWorthUsing,
 } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
+import { seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
+import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
   DEFAULT_MIN_BANISH_CHANCE,
@@ -154,6 +156,11 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       const revenants = d.options.find((o) => o.ability === 'wyldwoodRevenants');
       if (revenants) {
         return { t: 'ability', unit: revenants.unit, abilityId: WYLDWOOD_REVENANTS_ID };
+      }
+      // The 2026 Seraphon warscroll reactions (D1b: Gauntlet of Serpents, Thunderous Charge, ...).
+      if (isCoreSeraphonArmy(engine.scenario, d.player)) {
+        const seraphon = seraphonUnitsReaction(engine, state, d.player, d.options);
+        if (seraphon) return seraphon;
       }
       // "Any phase" abilities and the start-of-combat abilities (R13, R14, I108): each is free
       // and helps when it has a target, so the NPC takes them; Lifebloom only when hurt.
@@ -853,8 +860,8 @@ function chooseHeroAbilityAction(
       .filter((o): o is Extract<UnitOption, { t: 'ability' }> => o.t === 'ability');
     if (abilOpts.length === 0) continue;
 
-    // Scry the Stars (once a battle): from round 2, when it rolls at least two dice. The
-    // units it may protect, the most valuable first.
+    // Scry the Stars (once a battle, I266): when a unit it can ward is within reach of an
+    // enemy. The units it may protect, the most valuable first.
     const scry = abilOpts.find((o) => o.abilityId === SCRY_THE_STARS_ID);
     if (
       scry &&
@@ -1027,6 +1034,12 @@ function mainAction(
 ): Action | null {
   const units = unitsOf(state, player);
   const cp = state.players[player].cp;
+  // The 2026 Seraphon warscroll abilities (D1b: Dark Omens, the Stone of Tehemundi, Stegadon
+  // Charge, ...), in the hero and charge phases.
+  if (isCoreSeraphonArmy(engine.scenario, player) && state.stack.length === 0) {
+    const seraphon = seraphonUnitsMain(engine, state, player);
+    if (seraphon) return seraphon;
+  }
   switch (phase) {
     case 'hero': {
       // Lifebloom heals Alarielle for 2D6 whenever she is hurt.

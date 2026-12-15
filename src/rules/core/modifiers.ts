@@ -12,6 +12,7 @@ import '../../engine/abilities/seraphon.js';
 import '../../engine/abilities/manifestation-defs.js';
 import '../factions/daughtersOfKhaine.js';
 import '../factions/citiesOfSigmar.js';
+import '../factions/seraphonExtension.js';
 import type { AttackMods } from '../../engine/expected.js';
 import { hasKeyword } from '../../engine/query.js';
 import { isGuardedHero, unitHasCover } from '../../engine/terrain.js';

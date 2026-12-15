@@ -22,14 +22,16 @@ function exposed(scenario: Scenario, unit: UnitState, enemies: readonly UnitStat
   return enemies.some((e) => unitDistance(scenario, unit, e) <= THREAT_RANGE);
 }
 
-/** Scry the Stars: from round 2 (the dice are the round number), when a unit it can ward is exposed. */
+/**
+ * Scry the Stars (2026 text, I266): when a unit it can ward is exposed. It rolls no dice any more,
+ * so the round does not matter; it is offered only once an asterism has been witnessed (D1c).
+ */
 export function npcScryWorthUsing(
   scenario: Scenario,
   state: GameState,
   player: PlayerId,
   candidates: readonly UnitId[],
 ): boolean {
-  if (state.round < 2) return false;
   const enemies = enemiesOf(scenario, state, player);
   return candidates.some((id) => exposed(scenario, state.units[id]!, enemies));
 }
