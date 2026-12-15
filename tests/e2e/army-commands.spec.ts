@@ -5,9 +5,12 @@
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
 
-for (const [command, label, phase, seeds] of [
-  ['goddessOfLife', 'The Goddess Of Life', 'movement', 150],
-  ['landAwakens', 'The Land Awakens', 'end', 20],
+// The first seed searched, and how many: The Goddess Of Life needs a Sylvaneth unit destroyed
+// before a Sylvaneth movement phase, which seed 186 is the first from 5 to reach under the 2026
+// Seraphon data (D1a).
+for (const [command, label, phase, first, seeds] of [
+  ['goddessOfLife', 'The Goddess Of Life', 'movement', 186, 20],
+  ['landAwakens', 'The Land Awakens', 'end', 5, 20],
 ] as const) {
   test(`${label} is offered as an army command`, async ({ page }, info) => {
     test.setTimeout(420_000);
@@ -20,7 +23,7 @@ for (const [command, label, phase, seeds] of [
       }
       return null;
     }`;
-    const pos = await openPosition(page, 5, new Function(`return ${stop}`)() as never, {
+    const pos = await openPosition(page, first, new Function(`return ${stop}`)() as never, {
       seeds,
     });
     const name = pos.state.units[pos.note]!.name;
