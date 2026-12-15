@@ -75,7 +75,7 @@ import {
   castOrChantRerollOf,
   rollReactionOptions,
   unbindReactionOptions,
-  setUpExcluded,
+  setUpExclusionTest,
   unitGrants,
   useRollReaction,
 } from './effects.js';
@@ -317,6 +317,7 @@ function searchSummonPlacement(
     }
   }
   positions.sort((a, b) => b.score - a.score);
+  const isExcluded = setUpExclusionTest(scenario, state, caster.owner, true);
   const legal = (fp: Footprint): boolean => {
     // The board is a rectangle: a base whose outer circle (the one the exact tests use)
     // is inside it needs no polygon test, and one whose centre is off it is never inside.
@@ -339,7 +340,7 @@ function searchSummonPlacement(
     }
     if (!footprintWhollyWithin(fp, casterFps, range)) return false;
     // Aura of Agony: never within 12" of that enemy unit.
-    if (setUpExcluded(scenario, state, caster.owner, true, fp)) return false;
+    if (isExcluded(fp)) return false;
     // Never on a feature models cannot stand on (the spires).
     if (
       scenario.battlefield.terrain.some(

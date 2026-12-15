@@ -9,7 +9,7 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { hasEffectiveKeyword, setUpExcluded } from './abilities/effects.js';
+import { hasEffectiveKeyword, setUpExclusionTest } from './abilities/effects.js';
 import {
   aliveIndices,
   CHARGE_END_RANGE,
@@ -229,9 +229,8 @@ export function checkMovePlacement(
     }
     // Aura of Agony: no set-up within 12" of that enemy unit.
     const manifestation = Boolean(unit.isManifestation);
-    const excluded = placement.models
-      .filter((m) => setUpExcluded(scenario, state, unit.owner, manifestation, ends.get(m.i)!))
-      .map((m) => m.i);
+    const isExcluded = setUpExclusionTest(scenario, state, unit.owner, manifestation);
+    const excluded = placement.models.filter((m) => isExcluded(ends.get(m.i)!)).map((m) => m.i);
     if (excluded.length > 0) {
       violations.push({
         code: 'TOO_CLOSE',

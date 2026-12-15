@@ -25,6 +25,7 @@ import {
   effectHidesUnit,
   formationHidesModel,
   getAbility,
+  hasAnyEffectiveKeyword,
   hasEffectiveKeyword,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
@@ -296,11 +297,7 @@ export function segmentCrossesPolygon(a: ReadonlyPoint, b: ReadonlyPoint, poly: 
  * within 1" of that feature, and the unit does not have `MONSTER`, `WAR MACHINE`, or `FLY`.
  */
 export function isUnitObscured(scenario: Scenario, state: GameState, unit: UnitState): boolean {
-  if (
-    hasEffectiveKeyword(scenario, state, unit, 'MONSTER') ||
-    hasEffectiveKeyword(scenario, state, unit, 'WAR MACHINE') ||
-    hasEffectiveKeyword(scenario, state, unit, 'FLY')
-  ) {
+  if (hasAnyEffectiveKeyword(scenario, state, unit, ['MONSTER', 'WAR MACHINE', 'FLY'])) {
     return false;
   }
   return scenario.battlefield.terrain.some(
@@ -366,11 +363,7 @@ export function isModelVisibleToModel(
     return false;
   }
 
-  if (
-    hasEffectiveKeyword(scenario, state, target, 'MONSTER') ||
-    hasEffectiveKeyword(scenario, state, target, 'WAR MACHINE') ||
-    hasEffectiveKeyword(scenario, state, target, 'FLY')
-  ) {
+  if (hasAnyEffectiveKeyword(scenario, state, target, ['MONSTER', 'WAR MACHINE', 'FLY'])) {
     return true;
   }
 
