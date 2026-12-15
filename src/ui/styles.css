@@ -2208,3 +2208,22 @@ button {
   flex-direction: column;
   gap: 4px;
 }
+
+/* About: above the menu drawer it opens from. */
+.about-wrap {
+  z-index: 35;
+}
+.modal.about dl {
+  margin: 0 0 12px;
+}
+.about-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid #262d34;
+}
+.about-row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

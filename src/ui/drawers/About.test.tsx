@@ -1,0 +1,31 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import championJson from '../../ai/params/champion.json';
+import { RULES_VERSION } from '../game/rulesVersion.js';
+import { About } from './About.js';
+
+const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+const source = readFileSync(new URL('../../../data/SOURCE.md', import.meta.url), 'utf8');
+const bsdata = /BSData\/age-of-sigmar-4th\]\([^)]*\) at commit `([0-9a-f]{40})`/.exec(source)![1]!;
+
+describe('About', () => {
+  const html = renderToStaticMarkup(<About onClose={() => {}} />);
+
+  it('shows the app version from package.json', () => {
+    expect(html).toContain(`>${pkg.version}<`);
+  });
+  it('shows the rules version', () => {
+    expect(html).toContain(`>${RULES_VERSION}<`);
+  });
+  it('shows the NPC champion version', () => {
+    expect(html).toContain(`champion v${championJson.version}`);
+  });
+  it('shows the BSData commit recorded in data/SOURCE.md', () => {
+    expect(html).toContain(`>${bsdata.slice(0, 8)}<`);
+    expect(html).toContain(`title="${bsdata}"`);
+  });
+});

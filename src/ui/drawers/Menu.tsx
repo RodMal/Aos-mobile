@@ -1,9 +1,11 @@
 /** New game, resume, army rules, and the game record for bug reports. */
 import { useState } from 'react';
+import { version as appVersion } from '../../../package.json';
 import { useGame } from '../game/instance.js';
 import { toRecord } from '../game/session.js';
 import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
+import { About } from './About.js';
 import { Drawer } from './Drawer.js';
 import { NewGameForm } from './NewGameForm.js';
 
@@ -11,6 +13,7 @@ export function Menu() {
   const session = useGame((s) => s.session);
   const showToast = useGame((s) => s.showToast);
   const [record, setRecord] = useState<string | null>(null);
+  const [about, setAbout] = useState(false);
   const ui = useUi.getState();
   // Read when the menu opens; the memory is never reset, so there is no control for it (M5m).
   const [remembered] = useState(() => rememberedGames());
@@ -57,8 +60,11 @@ export function Menu() {
           />
         )}
       </section>
+      <button className="btn wide" onClick={() => setAbout(true)} data-testid="open-about">
+        About
+      </button>
       <p className="muted small credits" data-testid="version-tag">
-        AoS Mobile · Milestone M3b (Fury Season & Battle Tactics)
+        AoS Mobile · {appVersion}
         <br />
         Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
         Unofficial fan project.
@@ -72,6 +78,7 @@ export function Menu() {
           {remembered > 0 ? ` (${remembered} remembered)` : ''}.
         </span>
       </p>
+      {about && <About onClose={() => setAbout(false)} />}
     </Drawer>
   );
 }
