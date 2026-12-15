@@ -22,8 +22,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </p>
         <h3>Move a unit</h3>
         <p>
-          When the sheet offers a move, drag the unit to where it should go. The ghost shows the
-          new spot and turns red when the move is not legal. Confirm to make the move.
+          When the sheet offers a move, drag the unit to where it should go. The ghost shows the new
+          spot and turns red when the move is not legal. Confirm to make the move.
         </p>
         <h3>Adjust single models</h3>
         <p>
@@ -43,13 +43,13 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </p>
         <h3>The log</h3>
         <p>
-          The Log button lists every roll and result so far. Undo takes back your last action
-          when the game allows it.
+          The Log button lists every roll and result so far. Undo takes back your last action when
+          the game allows it.
         </p>
         <h3>The computer&apos;s turn</h3>
         <p>
-          While the computer opponent is deciding, the top bar shows that it is thinking. Wait
-          for it to finish; you will be asked when a choice is yours.
+          While the computer opponent is deciding, the top bar shows that it is thinking. Wait for
+          it to finish; you will be asked when a choice is yours.
         </p>
         <button className="btn primary wide" onClick={onClose} data-testid="how-to-play-close">
           Close
