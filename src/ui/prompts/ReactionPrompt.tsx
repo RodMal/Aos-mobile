@@ -9,7 +9,6 @@ import {
   CELESTIAL_CONDUIT_ID,
   BLOOD_FRENZY_ID,
   MAIM_AND_TEAR_ID,
-  THUNDEROUS_ROAR_ID,
   COATL_FAMILIAR_ID,
   GROUNDSHAKER_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -252,7 +251,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
             o.ability === 'livingBatteringRam' ||
             o.ability === 'groundshaker' ||
             o.ability === 'venomiteSwarm' ||
-            o.ability === 'thunderousRoar' ||
             o.ability === 'maimAndTear' ||
             o.ability === 'armourCruncher' ||
             o.ability === 'armourCruncherRoll'
@@ -265,11 +263,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               ],
               groundshaker: ['Groundshaker', GROUNDSHAKER_ID, 'groundshaker'],
               venomiteSwarm: ['Venomite Swarm', VENOMITE_SWARM_ID, 'venomite-swarm'],
-              thunderousRoar: [
-                'Thunderous Roar (3+: no commands)',
-                THUNDEROUS_ROAR_ID,
-                'thunderous-roar',
-              ],
               maimAndTear: ['Maim and Tear', MAIM_AND_TEAR_ID, 'maim-and-tear'],
               armourCruncher: [
                 'Armour Cruncher (spend a rage dice)',

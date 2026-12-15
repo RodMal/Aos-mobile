@@ -12,7 +12,6 @@ import {
   ARK_OF_SOTEK_ID,
   BLOOD_FRENZY_ID,
   MAIM_AND_TEAR_ID,
-  THUNDEROUS_ROAR_ID,
   ARMOUR_CRUNCHER_ID,
   CELESTIAL_CONDUIT_ID,
   COATL_FAMILIAR_ID,
@@ -215,45 +214,6 @@ export function bloodFrenzyUsable(scenario: Scenario, state: GameState, unit: Un
   return enemiesInCombat(scenario, state, unit).some(
     (e) => isDamaged(e) && hasKeyword(scenario, e, 'MONSTER'),
   );
-}
-
-/**
- * Thunderous Roar: "Once Per Turn (Army), Any Combat Phase", a RAMPAGE start-of-combat ability
- * like Blood Frenzy (I129): the enemy units in combat with the unit.
- */
-export function thunderousRoarTargets(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-): UnitId[] {
-  if (state.phase !== 'combat' || !usable(scenario, unit)) return [];
-  if (!has(scenario, unit, THUNDEROUS_ROAR_ID) || usedThisTurn(state, unit, THUNDEROUS_ROAR_ID)) {
-    return [];
-  }
-  return enemiesInCombat(scenario, state, unit).map((e) => e.id);
-}
-
-/** Thunderous Roar: a dice; on a 3+ the target cannot use commands for the rest of the turn. */
-export function thunderousRoar(ctx: Ctx, unit: UnitState, target: UnitState): void {
-  markArmy(ctx, unit, THUNDEROUS_ROAR_ID);
-  const die = rollD6(ctx);
-  roll(ctx, unit, 'Thunderous Roar', [die]);
-  if (die < 3) {
-    ctx.events.push({ t: 'note', text: `${unit.name}: Thunderous Roar fails (${die}).` });
-    return;
-  }
-  addEffect(ctx.s, {
-    id: THUNDEROUS_ROAR_ID,
-    name: 'Thunderous Roar',
-    sourceUnit: unit.id,
-    targetUnit: target.id,
-    owner: unit.owner,
-    expires: 'turn',
-  });
-  ctx.events.push({
-    t: 'note',
-    text: `${target.name} cannot use commands for the rest of the turn.`,
-  });
 }
 
 /**

@@ -17,7 +17,7 @@
  *   the end of turn 1 when unused CP are lost, I5).
  * - Reactions: unbinds, cast reactions (Coatl Familiar, Celestial Conduit), start-of-combat
  *   abilities (Groundshaker, Rhythm of the Chase, Fury of The Forest, Venomite Swarm, Ark of
- *   Sotek, Armour Cruncher, Blood Frenzy, Thunderous Roar), Covering Fire, Magical Intervention,
+ *   Sotek, Armour Cruncher, Blood Frenzy), Covering Fire, Magical Intervention,
  *   Fight Through the Pain, Glamourweave, Star-venom, Living Battering Ram, Huntmaster's Strike,
  *   Maim and Tear and Scything Blade.
  *
@@ -66,11 +66,7 @@ import {
   DETONATION_RANGE,
   MECHANISMS_OF_TIME_ID,
 } from '../engine/abilities/manifestations.js';
-import {
-  BLOOD_FRENZY_ID,
-  MAIM_AND_TEAR_ID,
-  THUNDEROUS_ROAR_ID,
-} from '../engine/abilities/seraphon.js';
+import { BLOOD_FRENZY_ID, MAIM_AND_TEAR_ID } from '../engine/abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -188,7 +184,6 @@ const FREE_BENEFICIAL_REACTIONS = new Set<string>([
   'vengefulForestSpirits',
   'armourCruncherRoll',
   'bloodFrenzy',
-  'thunderousRoar',
   'maimAndTear',
   'livingBatteringRam',
   'lifebloom',
@@ -520,11 +515,6 @@ function sideEffectsValue(
         const dmg = baselineMeleeOutput(scenario, t);
         if (dmg > 0 && inCombat(scenario, state, t)) {
           score += dmg * 0.45 * avgEnemyWoundVp;
-        }
-      } else if (eff.id === THUNDEROUS_ROAR_ID) {
-        if (t.owner === side) continue;
-        if (state.players[them].cp > 0 && inCombat(scenario, state, t)) {
-          score += 0.25;
         }
       } else if (eff.id === CELESTIAL_CONDUIT_ID) {
         const bearer = state.units[eff.sourceUnit];
@@ -1369,7 +1359,6 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
     case 'armourCruncherRoll':
     case 'livingBatteringRam':
     case 'starVenom':
-    case 'thunderousRoar':
     case 'maimAndTear': {
       const idMap: Record<string, string> = {
         groundshaker: GROUNDSHAKER_ID,
@@ -1379,7 +1368,6 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
         armourCruncherRoll: ARMOUR_CRUNCHER_ROLL_ID,
         livingBatteringRam: LIVING_BATTERING_RAM_ID,
         starVenom: STAR_VENOM_ID,
-        thunderousRoar: THUNDEROUS_ROAR_ID,
         maimAndTear: MAIM_AND_TEAR_ID,
       };
       const abilityId = idMap[o.ability]!;

@@ -14,7 +14,6 @@ import {
   ARMOUR_CRUNCHER_ID,
   BLOOD_FRENZY_ID,
   MAIM_AND_TEAR_ID,
-  THUNDEROUS_ROAR_ID,
   VENOMITE_SWARM_ID,
 } from './abilities/seraphon.js';
 import {
@@ -39,8 +38,6 @@ import {
   bloodFrenzyUsable,
   maimAndTear,
   maimAndTearTargets,
-  thunderousRoar,
-  thunderousRoarTargets,
   cruncherAvailable,
   arkTargets,
   venomiteSwarm,
@@ -80,7 +77,6 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [VENOMITE_SWARM_ID]: 'venomiteSwarm',
   [ARK_OF_SOTEK_ID]: 'arkOfSotek',
   [BLOOD_FRENZY_ID]: 'bloodFrenzy',
-  [THUNDEROUS_ROAR_ID]: 'thunderousRoar',
   [MAIM_AND_TEAR_ID]: 'maimAndTear',
   [ARMOUR_CRUNCHER_ID]: 'armourCruncher',
   [ARMOUR_CRUNCHER_ROLL_ID]: 'armourCruncherRoll',
@@ -124,10 +120,6 @@ function current(
     }
     case 'bloodFrenzy':
       return bloodFrenzyUsable(scenario, state, unit) ? base : null;
-    case 'thunderousRoar': {
-      const targets = thunderousRoarTargets(scenario, state, unit);
-      return targets.length > 0 ? { ...base, targets } : null;
-    }
     case 'maimAndTear': {
       const targets = maimAndTearTargets(scenario, state, unit);
       return targets.length > 0 ? { ...base, targets } : null;
@@ -167,7 +159,6 @@ export const isStartOfCombatKind = (kind: Kind | undefined): boolean =>
   kind === 'arkOfSotek' ||
   kind === 'armourCruncher' ||
   kind === 'bloodFrenzy' ||
-  kind === 'thunderousRoar' ||
   kind === 'armourCruncherRoll' ||
   kind === 'vengefulForestSpirits';
 
@@ -188,7 +179,6 @@ export function startOfCombatAbilities(
     'armourCruncher',
     'armourCruncherRoll',
     'bloodFrenzy',
-    'thunderousRoar',
     'vengefulForestSpirits',
   ];
   const core = unitsOf(state, player).flatMap((u) =>
@@ -326,9 +316,6 @@ export function useReactionAbility(
       break;
     case 'bloodFrenzy':
       bloodFrenzy(ctx, unit);
-      break;
-    case 'thunderousRoar':
-      thunderousRoar(ctx, unit, one());
       break;
     case 'maimAndTear':
       maimAndTear(ctx, unit, one());
