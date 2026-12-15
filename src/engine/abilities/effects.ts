@@ -111,6 +111,35 @@ function lateAuraDefinitions(): AbilityDefinition[] {
   return lateAuraCache;
 }
 
+/** Each aura (or late aura) definition's place in its list, by ability id. */
+const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
+
+/**
+ * The aura definitions `abilities` carries, in registration order, each once. The same as
+ * filtering `defs` by `abilities.some(...)`, without scanning every unit's abilities once per
+ * registered aura.
+ */
+function aurasCarried(
+  defs: AbilityDefinition[],
+  abilities: readonly { id: string }[],
+): AbilityDefinition[] {
+  let order = auraOrders.get(defs);
+  if (!order) {
+    order = new Map(defs.map((d, i) => [d.id, i]));
+    auraOrders.set(defs, order);
+  }
+  let found: number[] | null = null;
+  for (const a of abilities) {
+    const i = order.get(a.id);
+    if (i === undefined) continue;
+    if (!found) found = [i];
+    else if (!found.includes(i)) found.push(i);
+  }
+  if (!found) return [];
+  if (found.length > 1) found.sort((x, y) => x - y);
+  return found.map((i) => defs[i]!);
+}
+
 export function getAbility(id: string): AbilityDefinition | undefined {
   return REGISTRY.get(id);
 }
@@ -551,11 +580,8 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     for (const id of state.unitOrder) {
       const source = state.units[id]!;
       if (source.status !== 'battlefield') continue;
-      const sourceAbilities = abilitiesOf(scenario, source);
-      for (const def of auras) {
-        if (sourceAbilities.some((a) => a.id === def.id)) {
-          mergeGrants(grants, def.auraGrants!(source, unit, scenario, state));
-        }
+      for (const def of aurasCarried(auras, abilitiesOf(scenario, source))) {
+        mergeGrants(grants, def.auraGrants!(source, unit, scenario, state));
       }
     }
   }
@@ -580,11 +606,8 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
       for (const id of state.unitOrder) {
         const source = state.units[id]!;
         if (source.status !== 'battlefield') continue;
-        const sourceAbilities = abilitiesOf(scenario, source);
-        for (const def of late) {
-          if (sourceAbilities.some((a) => a.id === def.id)) {
-            mergeGrants(grants, def.lateAuraGrants!(source, unit, scenario, state, current));
-          }
+        for (const def of aurasCarried(late, abilitiesOf(scenario, source))) {
+          mergeGrants(grants, def.lateAuraGrants!(source, unit, scenario, state, current));
         }
       }
     }
@@ -741,14 +764,34 @@ export function setUpExcluded(
   manifestation: boolean,
   fp: Footprint,
 ): boolean {
+  return setUpExclusionTest(scenario, state, owner, manifestation)(fp);
+}
+
+/**
+ * `setUpExcluded` for many footprints in the same state: the enemy units' zones are worked out
+ * once, not once per footprint (placement searches test hundreds of positions).
+ */
+export function setUpExclusionTest(
+  scenario: Scenario,
+  state: GameState,
+  owner: PlayerId,
+  manifestation: boolean,
+): (fp: Footprint) => boolean {
+  const zones: { range: number; fps: Footprint[] }[] = [];
   for (const source of unitsOf(state, owner === 0 ? 1 : 0)) {
     const zone = unitGrants(scenario, state, source).setUpExclusion;
     if (!zone || (!manifestation && !zone.units)) continue;
-    for (const sfp of unitFootprints(scenario, source)) {
-      if (footprintGap(fp, sfp) <= zone.range + DIST_EPS) return true;
-    }
+    zones.push({ range: zone.range, fps: unitFootprints(scenario, source) });
   }
-  return false;
+  if (zones.length === 0) return () => false;
+  return (fp) => {
+    for (const zone of zones) {
+      for (const sfp of zone.fps) {
+        if (footprintGap(fp, sfp) <= zone.range + DIST_EPS) return true;
+      }
+    }
+    return false;
+  };
 }
 
 const magicNames = new WeakMap<Scenario, Set<string>>();
@@ -794,14 +837,31 @@ export function hasEffectiveKeyword(
   return unitGrants(scenario, state, unit).keywords.includes(keyword);
 }
 
+/** Whether `unit` has any of `keywords`, its own or granted (works out its grants once). */
+export function hasAnyEffectiveKeyword(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  keywords: readonly string[],
+): boolean {
+  if (keywords.some((kw) => hasKeyword(scenario, unit, kw))) return true;
+  const granted = unitGrants(scenario, state, unit).keywords;
+  return keywords.some((kw) => granted.includes(kw));
+}
+
 /**
  * Strike order tier for `unit` in the combat phase.
  * If a unit has both STRIKE-FIRST and STRIKE-LAST, they cancel out and the unit fights in the
  * normal tier (Core Rules 19.0).
  */
 export function strikeOrder(scenario: Scenario, state: GameState, unit: UnitState): FightTier {
-  const first = hasEffectiveKeyword(scenario, state, unit, 'STRIKE-FIRST');
-  const last = hasEffectiveKeyword(scenario, state, unit, 'STRIKE-LAST');
+  let first = hasKeyword(scenario, unit, 'STRIKE-FIRST');
+  let last = hasKeyword(scenario, unit, 'STRIKE-LAST');
+  if (!first || !last) {
+    const granted = unitGrants(scenario, state, unit).keywords;
+    first ||= granted.includes('STRIKE-FIRST');
+    last ||= granted.includes('STRIKE-LAST');
+  }
   if (first && !last) return 'strikeFirst';
   if (last && !first) return 'strikeLast';
   return 'normal';
