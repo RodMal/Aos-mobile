@@ -47,8 +47,8 @@ export function About({ onClose }: { onClose: () => void }) {
           ))}
         </dl>
         <p className="muted small">
-          Game data from the community BSData project. Warhammer Age of Sigmar is © Games
-          Workshop. Unofficial fan project.
+          Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
+          Unofficial fan project.
         </p>
         <button className="btn primary wide" onClick={onClose} data-testid="about-close">
           Close

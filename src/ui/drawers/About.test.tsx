@@ -6,9 +6,8 @@ import championJson from '../../ai/params/champion.json';
 import { RULES_VERSION } from '../game/rulesVersion.js';
 import { About } from './About.js';
 
-const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
-  version: string;
-};
+const pkgText = readFileSync(new URL('../../../package.json', import.meta.url), 'utf8');
+const pkg = JSON.parse(pkgText) as { version: string };
 const source = readFileSync(new URL('../../../data/SOURCE.md', import.meta.url), 'utf8');
 const bsdata = /BSData\/age-of-sigmar-4th\]\([^)]*\) at commit `([0-9a-f]{40})`/.exec(source)![1]!;
 
