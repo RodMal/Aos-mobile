@@ -220,7 +220,7 @@ There is **no reset control** in the app UI (`src/ui/drawers/Menu.tsx`, `src/ui/
 
 - Faction battle traits and warscroll abilities (about 90 abilities) are queued for M4: heroes currently rely on their profile stats, weapons, spells/prayers, commands, and season rules.
 - Start-of-round and start-of-turn faction mechanics (Sylvaneth Creeping Overgrowth / Endless Growth, Creeping Dread, Seraphon Asterisms, Alarielle's Seasons) are scheduled for M4.
-- UI: the top bar shows whose turn it is, not whose decision it is, so it can say "Seraphon turn" while the owner is choosing a unit to fight. In Adjust mode a model is tapped and then dragged from anywhere, not dragged directly. While placing a unit, one finger moves the unit and two fingers pan.
+- UI: the top bar shows whose turn it is, not whose decision it is, so it can say "Seraphon turn" while the owner is choosing a unit to fight. While placing a unit, one finger moves the unit and two fingers pan.
 - Not verified on real hardware: iOS Safari install, Android launcher icon, and general feel on a phone.
 
 ### The gate's seeds (M5q)

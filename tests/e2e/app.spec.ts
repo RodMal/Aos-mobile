@@ -106,6 +106,12 @@ test('a single model can be adjusted', async ({ page }) => {
   expect(after.x - before.x).toBeGreaterThan(0.3);
   expect(await modelTablePos(page, '[data-ghost-model="1"]')).toEqual(others);
   await expect(page.locator('[data-ghost-model="0"]')).toHaveClass(/active/);
+  // A press off every model pans the board, even with a model selected.
+  const placed = await modelTablePos(page, '[data-ghost-model="0"]');
+  const p = await boardPoint(page);
+  await drag(page, p, { x: p.x + 60, y: p.y + 40 });
+  expect(await modelTablePos(page, '[data-ghost-model="0"]')).toEqual(placed);
+  expect(await modelTablePos(page, '[data-ghost-model="1"]')).toEqual(others);
 });
 
 test('pinch-zoom and the zoom buttons change the scale', async ({ page }) => {
