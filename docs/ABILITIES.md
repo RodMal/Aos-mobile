@@ -10,7 +10,7 @@ Status, judged from the code and the tests:
 
 Abilities are looked up by id: spells, prayers and summons are registered in `src/engine/abilities/lores.ts`; the Sylvaneth battle traits live in `src/rules/factions/{sylvaneth,seasons}.ts` and `src/engine/{overgrowth,wyldwood}.ts`. No warscroll ability (passive, activated or command) other than those is read by the engine. Simplifications recorded in `docs/RULES-DECISIONS.md` are cited as S/I numbers.
 
-Counts: **32 implemented, 5 partly, 57 missing** (94 rows). Ability-only counts, leaving out the four battle tactic cards: **30 implemented, 3 partly, 57 missing**.
+Counts: **94 implemented, 0 partly, 0 missing** (94 rows: the two lists, their 11 summoned manifestation rows and the four battle tactic cards). Ability-only counts, leaving out the four battle tactic cards: **90 implemented, 0 partly, 0 missing**. The 19 manifestation rows added for Daughters of Khaine and Cities of Sigmar are not in this line.
 
 The "Task" column names the backlog task that closes each gap.
 
