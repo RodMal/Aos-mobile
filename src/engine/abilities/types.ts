@@ -93,7 +93,7 @@ export interface UnitGrants {
   cannotBeBanished?: boolean;
   /**
    * Enemy manifestations (and enemy units too, when `units`) cannot be set up within `range` of
-   * the unit (Aura of Agony, Reflected Agony).
+   * the unit (Aura of Agony).
    */
   setUpExclusion?: { range: number; units: boolean };
   /** Ward against mortal damage from Spell and Prayer abilities and manifestations' abilities. */
@@ -107,12 +107,10 @@ export interface UnitGrants {
   chantRerollOnes?: string;
   /** An unmodified hit roll up to this value for an attack that targets the unit fails (The Croneseer). */
   unmodifiedHitsFailUpTo?: number;
-  /** The unit cannot use commands (Prophecy of Tyranny). */
+  /** The unit cannot use commands. */
   cannotUseCommands?: boolean;
-  /** Other than Companion, the unit's weapon abilities have no effect (Prophecy of Shelter). */
+  /** Other than Companion, the unit's weapon abilities have no effect. */
   weaponAbilitiesOff?: boolean;
-  /** Subtracted from ward rolls against damage from the unit's combat attacks (Prophecy of Retribution). */
-  combatWardPenalty?: number;
   /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
   weaponWardPenalty?: Record<string, number>;
 }
@@ -316,7 +314,7 @@ export interface AbilityDefinition {
     state: GameState,
   ) => number | undefined;
   /**
-   * Grants an ActiveEffect of this id gives to any unit, not only its target (Blood Ritual: enemy
+   * Grants an ActiveEffect of this id gives to any unit, not only its target (for example, enemy
    * units in combat with the target). It must not read the grants of `unit`.
    */
   effectAuraGrants?: (
@@ -464,12 +462,6 @@ export interface AbilityDefinition {
     canUse?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
     resolve: (ctx: Ctx, unit: UnitState) => void;
   };
-  /** An effect on an attacking unit: failed hit rolls against `target` are re-rolled (Wracking Gaze). */
-  effectRerollFailedHits?: (
-    effect: ActiveEffect,
-    attacker: UnitState,
-    target: UnitState,
-  ) => boolean;
   /**
    * A battle formation ability that hides `target`'s model `targetIdx` from `attacker`'s model
    * `attackerIdx`. Asked only while `target`'s army has this ability in its battle formation.

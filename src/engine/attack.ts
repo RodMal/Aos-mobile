@@ -74,7 +74,7 @@ export interface AttackInput {
    * Without `chooseReroll` the first failed roll is re-rolled.
    */
   rerolls?: { hit?: boolean; wound?: boolean; save?: boolean };
-  /** Every failed roll of these kinds is re-rolled (Wracking Gaze), not counted as a re-roll above. */
+  /** Every failed roll of these kinds is re-rolled, not counted as a re-roll above. */
   rerollFailed?: { hit?: boolean };
   /** An unmodified hit roll up to this value fails and the sequence ends (The Croneseer: 4). */
   hitFailsUpTo?: number;

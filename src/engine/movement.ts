@@ -227,7 +227,7 @@ export function checkMovePlacement(
         models: notWhollyWithin,
       });
     }
-    // Aura of Agony and Reflected Agony: no set-up within 12" of that enemy unit.
+    // Aura of Agony: no set-up within 12" of that enemy unit.
     const manifestation = Boolean(unit.isManifestation);
     const excluded = placement.models
       .filter((m) => setUpExcluded(scenario, state, unit.owner, manifestation, ends.get(m.i)!))

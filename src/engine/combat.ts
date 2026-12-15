@@ -15,7 +15,6 @@ import {
   onCritHits,
   effectiveWard,
   forcedFightTarget,
-  rerollsFailedHits,
   oneRerolls,
   spendOneRerolls,
   saveRetaliation,
@@ -66,7 +65,7 @@ export function usedWeapon(
   weapon: Weapon,
 ): Weapon {
   const used = abilityWeapon(scenario, state, unit, asterismWeapon(scenario, state, unit, weapon));
-  // Prophecy of Shelter: other than Companion, weapon abilities have no effect.
+  // Other than Companion, weapon abilities have no effect.
   if (!unitGrants(scenario, state, unit).weaponAbilitiesOff) return used;
   return {
     ...used,
@@ -409,7 +408,6 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         target: { save: tp.save, ward: targetWard },
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
-        ...(rerollsFailedHits(s, attacker, target) ? { rerollFailed: { hit: true } } : {}),
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
@@ -473,7 +471,6 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       roll.damage + roll.mortal,
       targetWard,
       wardRollModifier(scenario, s, target) -
-        (frame.mode === 'fight' ? (unitGrants(scenario, s, attacker).combatWardPenalty ?? 0) : 0) -
         (unitGrants(scenario, s, attacker).weaponWardPenalty?.[weapon.name.trim()] ?? 0),
     );
     ctx.events.push({

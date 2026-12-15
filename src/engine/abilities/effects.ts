@@ -280,17 +280,6 @@ export function controlScoreCap(state: GameState, unit: UnitState, scenario?: Sc
   return cap;
 }
 
-/** Whether every failed hit roll of `attacker`'s attacks on `target` is re-rolled (Wracking Gaze). */
-export function rerollsFailedHits(
-  state: GameState,
-  attacker: UnitState,
-  target: UnitState,
-): boolean {
-  return effectsOnUnit(state, attacker.id).some(
-    (e) => REGISTRY.get(e.id)?.effectRerollFailedHits?.(e, attacker, target) ?? false,
-  );
-}
-
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
 export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
@@ -733,9 +722,6 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     for (const [w, v] of Object.entries(add.weaponWardPenalty)) merged[w] = (merged[w] ?? 0) + v;
     into.weaponWardPenalty = merged;
   }
-  if (add.combatWardPenalty) {
-    into.combatWardPenalty = (into.combatWardPenalty ?? 0) + add.combatWardPenalty;
-  }
   if (add.unmodifiedHitsFailUpTo) {
     into.unmodifiedHitsFailUpTo = Math.max(
       into.unmodifiedHitsFailUpTo ?? 0,
@@ -746,7 +732,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
 
 /**
  * Whether a model of `owner`'s set up at `fp` is too close to an enemy unit that bars set-ups
- * near it (Aura of Agony, Reflected Agony). `manifestation` is true for a manifestation.
+ * near it (Aura of Agony). `manifestation` is true for a manifestation.
  */
 export function setUpExcluded(
   scenario: Scenario,

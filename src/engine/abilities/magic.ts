@@ -338,7 +338,7 @@ function searchSummonPlacement(
       }
     }
     if (!footprintWhollyWithin(fp, casterFps, range)) return false;
-    // Aura of Agony and Reflected Agony: never within 12" of that enemy unit.
+    // Aura of Agony: never within 12" of that enemy unit.
     if (setUpExcluded(scenario, state, caster.owner, true, fp)) return false;
     // Never on a feature models cannot stand on (the spires).
     if (
