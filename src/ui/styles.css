@@ -133,6 +133,11 @@ button {
   color: var(--enemy);
   border-style: dashed;
 }
+/* F2: whose decision it is, when it is not the player whose turn it is. */
+.turn-chip.decider {
+  font-weight: 600;
+  border-style: solid;
+}
 
 /* The desktop sheet shows the tactics tracker under the decision; phones open the drawer. */
 .desktop-tactics {
