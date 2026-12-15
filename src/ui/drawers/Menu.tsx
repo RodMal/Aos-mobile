@@ -7,12 +7,14 @@ import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
 import { Drawer } from './Drawer.js';
+import { HowToPlay } from './HowToPlay.js';
 import { NewGameForm } from './NewGameForm.js';
 
 export function Menu() {
   const session = useGame((s) => s.session);
   const showToast = useGame((s) => s.showToast);
   const [record, setRecord] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
   const [about, setAbout] = useState(false);
   const ui = useUi.getState();
   // Read when the menu opens; the memory is never reset, so there is no control for it (M5m).
@@ -40,6 +42,9 @@ export function Menu() {
         data-testid="open-army-rules"
       >
         Army rules
+      </button>
+      <button className="btn wide" onClick={() => setHelp(true)} data-testid="open-how-to-play">
+        How to play
       </button>
       <NewGameForm initialSide={session.humanPlayer} />
       <section className="menu-section">
@@ -78,6 +83,7 @@ export function Menu() {
           {remembered > 0 ? ` (${remembered} remembered)` : ''}.
         </span>
       </p>
+      {help && <HowToPlay onClose={() => setHelp(false)} />}
       {about && <About onClose={() => setAbout(false)} />}
     </Drawer>
   );

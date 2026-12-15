@@ -2209,6 +2209,22 @@ button {
   gap: 4px;
 }
 
+/* How to play: above the menu drawer it opens from. */
+.help-wrap {
+  z-index: 35;
+}
+.modal.help h3 {
+  margin: 14px 0 4px;
+  font-family: var(--serif);
+  font-size: 16px;
+}
+.modal.help p {
+  margin: 0;
+}
+.modal.help .btn {
+  margin-top: 16px;
+}
+
 /* About: above the menu drawer it opens from. */
 .about-wrap {
   z-index: 35;
