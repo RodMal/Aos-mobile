@@ -17,6 +17,12 @@ test('a reaction can be collapsed to see the map, and a tapped unit is highlight
     if ((await minimalPlayerStep(page)) === null) await page.waitForTimeout(100);
   }
   expect(offered).toBe(true);
+  // F2: the top bar names whose decision it is when it is not the player whose turn it is.
+  if ((await page.getByTestId('turn').textContent()) === 'Your turn') {
+    await expect(page.getByTestId('decider')).toHaveCount(0);
+  } else {
+    await expect(page.getByTestId('decider')).toHaveText('Your choice');
+  }
   // The text names units, never bare ids.
   await expect(page.getByTestId('reaction-text')).not.toHaveText(/^\d+ /);
   const chip = reaction.locator('[data-reaction-unit]').last();
