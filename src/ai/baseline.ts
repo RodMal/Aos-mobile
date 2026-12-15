@@ -52,8 +52,8 @@ import {
   npcScryPicks,
   npcScryWorthUsing,
 } from './seraphon.js';
-import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
-import { seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
+import { seraphonChargeOk, seraphonGoal, seraphonMeleeCharger } from './seraphonPlan.js';
+import { seraphonStampede, seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
 import {
   seraphonAsterismBefore,
   seraphonTraitsChoice,
@@ -557,6 +557,18 @@ export function isRanged(engine: Engine, unit: UnitState): boolean {
       .filter((w) => w.kind === kind)
       .reduce((n, w) => n + diceMean(w.attacks) * diceMean(w.damage), 0);
   return output('ranged') > output('melee');
+}
+
+/**
+ * A ranged unit (`isRanged`) stays out of melee: it does not charge. A manifestation still does,
+ * and so does a unit the Seraphon plan sends in as a hammer (a Stegadon, D1h).
+ */
+export function staysOutOfCombat(engine: Engine, state: GameState, unit: UnitState): boolean {
+  return (
+    isRanged(engine, unit) &&
+    !unit.isManifestation &&
+    !seraphonMeleeCharger(engine.scenario, state, unit)
+  );
 }
 
 export function nearestEnemy(
@@ -1153,7 +1165,7 @@ function mainAction(
       if (pin) return pin;
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
-        if (isRanged(engine, unit) && !unit.isManifestation) continue;
+        if (staysOutOfCombat(engine, state, unit)) continue;
         const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
         const near = ashBlocked
           ? (() => {
@@ -1173,6 +1185,11 @@ function mainAction(
         }
         if (seraphonChargeOk(engine.scenario, state, unit, near.enemy) === false) continue;
         return { t: 'charge', unit: unit.id };
+      }
+      // Lead the Stampede once the charges are in, so it counts every friendly charger (D1h).
+      if (isCoreSeraphonArmy(engine.scenario, player) && state.stack.length === 0) {
+        const stampede = seraphonStampede(engine, state, player);
+        if (stampede) return stampede;
       }
       return sylvanethChargeAction(engine, state, player, helpers, 'ambush');
     }

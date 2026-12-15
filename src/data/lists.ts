@@ -201,8 +201,8 @@ export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
 };
 
 /**
- * A second legal Seraphon army, kept as a fixture for the engine's unit tests. The app and
- * the simulations play `SERAPHON_SUNCLAW_STARHOST`; the owner's current list is `SERAPHON_RAPTADON_HUNTERS`.
+ * A second legal Seraphon army, kept as a fixture for the engine's unit tests. The simulations
+ * play `SIM_LISTS` (the owner's `SERAPHON_RAPTADON_HUNTERS`).
  */
 export const SERAPHON_PLACEHOLDER: ArmyList = {
   id: 'seraphon-placeholder',
@@ -230,8 +230,8 @@ export const SERAPHON_PLACEHOLDER: ArmyList = {
  * The owner's earlier Seraphon list (Sigdex export, data v42), first built as a Sunclaw Starhost; the 2026
  * battletome has no Sunclaw Starhost, so it is a Thunderquake Warhost (D1a). 1950 points under
  * the 2026 data: units 1900, Armour Cruncher 10, Morbid Conjuration 20 and the Realmshaper Engine
- * 20 (Coatl Familiar is free now). 3 drops. The simulations and test fixtures still play it;
- * the owner's current list is `SERAPHON_RAPTADON_HUNTERS`.
+ * 20 (Coatl Familiar is free now). 3 drops. A built-in list and the unit tests' fixture; the
+ * simulations, the strength gate and `pnpm game-hashes` play `SIM_LISTS` instead (D1h).
  */
 export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
   id: 'seraphon-sunclaw-starhost',
@@ -403,6 +403,16 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
     { name: 'Battlemage', regiment: 3 },
   ],
 };
+
+/**
+ * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
+ * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
+ * the owner's Seraphon list.
+ */
+export const SIM_LISTS: [ArmyList, ArmyList] = [
+  SYLVANETH_LORDS_OF_THE_CLAN,
+  SERAPHON_RAPTADON_HUNTERS,
+];
 
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [

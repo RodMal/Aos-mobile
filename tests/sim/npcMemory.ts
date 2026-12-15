@@ -20,7 +20,7 @@ import {
 } from '../../src/ai/memory.js';
 import type { Policy } from '../../src/ai/search.js';
 import { playMatch, type NpcSpec } from '../../src/ai/selfplay.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../src/data/lists.js';
+import { SIM_LISTS } from '../../src/data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -29,9 +29,7 @@ import {
 } from '../../src/engine/index.js';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
 
-export const engine = createEngine(
-  createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-);
+export const engine = createEngine(createScenario(SIM_LISTS));
 
 /** The champion at the CI search budget (as the gate plays it). */
 export const champion: NpcConfig = withCiBudget(loadChampion());

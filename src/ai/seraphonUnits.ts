@@ -10,8 +10,9 @@
  *   opponent's hero phase as in the player's own (`npcScryWorthUsing`).
  * - Hero phase: Dark Omens on the Stone of Tehemundi's best target, then the Stone at it (the
  *   chance a model is slain times its points); Astral Revelation at the enemy closest to the army.
- * - Charge phase: Lead the Stampede at once; Stegadon Charge for a Stegadon 7" to 11" from the
- *   nearest enemy, which then charges.
+ * - Charge phase: Stegadon Charge for a Stegadon 7" to 11" from the nearest enemy, which then
+ *   charges; Lead the Stampede once no other unit will charge (`seraphonStampede`, which the
+ *   baseline asks after its own charges, D1h), so it counts every friendly charger.
  * - Gauntlet of Serpents' question to the charging player keeps its default (`engine.defaultAction`).
  */
 import {
@@ -164,6 +165,33 @@ export function seraphonUnitsReaction(
   return null;
 }
 
+/**
+ * Lead the Stampede in `player`'s own charge phase, on the target with the most friendly chargers
+ * around it (then the one closest to being destroyed), or null. Asked once no other unit charges.
+ */
+export function seraphonStampede(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+): Action | null {
+  const { scenario } = engine;
+  for (const u of unitsOf(state, player).filter((x) => usable(scenario, x))) {
+    const stampede = engine
+      .unitOptions(state, u.id)
+      .find(
+        (o): o is Extract<UnitOption, { t: 'ability' }> =>
+          o.t === 'ability' && o.abilityId === LEAD_THE_STAMPEDE_ID,
+      );
+    if (!stampede) continue;
+    const t = best(
+      stampede.targets.map((id) => state.units[id]!),
+      (e) => 100 * stampedeChargers(scenario, state, player, e).length - woundsLeft(scenario, e),
+    );
+    if (t) return abilityAction(u.id, LEAD_THE_STAMPEDE_ID, t.id);
+  }
+  return null;
+}
+
 const enemiesOf = (scenario: Scenario, state: GameState, player: PlayerId): UnitState[] =>
   unitsOf(state, opponent(player)).filter(
     (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e) && !e.isManifestation,
@@ -223,15 +251,6 @@ export function seraphonUnitsMain(
   const enemies = enemiesOf(scenario, state, player);
   for (const u of mine) {
     const opts = optionsOf(u);
-    const stampede = opts.find((o) => o.abilityId === LEAD_THE_STAMPEDE_ID);
-    if (stampede) {
-      const targets = stampede.targets.map((id) => state.units[id]!);
-      const t = best(
-        targets,
-        (e) => 100 * stampedeChargers(scenario, state, player, e).length - woundsLeft(scenario, e),
-      );
-      if (t) return abilityAction(u.id, LEAD_THE_STAMPEDE_ID, t.id);
-    }
     // A Stegadon that took Stegadon Charge charges at once.
     const boosted = (state.effects ?? []).some(
       (e) => e.id === STEGADON_CHARGE_ID && e.targetUnit === u.id,

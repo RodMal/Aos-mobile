@@ -8,7 +8,7 @@ import { chooseAction } from '../../src/ai/baseline.js';
 import {
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   SERAPHON_SUNCLAW_KROAK,
-  SERAPHON_SUNCLAW_STARHOST,
+  SERAPHON_RAPTADON_HUNTERS,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
 } from '../../src/data/lists.js';
@@ -21,7 +21,7 @@ const DOK = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
 
 const MATCHUPS: [ArmyList, ArmyList][] = [
   [DOK, SYLVANETH_LORDS_OF_THE_CLAN],
-  [SERAPHON_SUNCLAW_STARHOST, DOK],
+  [SERAPHON_RAPTADON_HUNTERS, DOK],
   [DOK, SERAPHON_SUNCLAW_KROAK],
 ];
 

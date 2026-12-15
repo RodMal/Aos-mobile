@@ -82,6 +82,7 @@ import {
   isRanged,
   maelstromSpotIsHostile,
   nearestEnemy,
+  staysOutOfCombat,
 } from './baseline.js';
 import {
   DEFAULT_MIN_BANISH_CHANCE,
@@ -161,7 +162,6 @@ const FREE_HERO_ABILITIES = new Set<string>([
   MECHANISMS_OF_TIME_ID,
   'awakened-wyldwood-setup',
   'place-of-power',
-  '1f2e-c722-562b-d29b', // Scry the Stars
 ]);
 
 /** Free reaction abilities that have no downside and should never be skipped due to roll variance. */
@@ -1323,7 +1323,7 @@ function reactionChoice(
           Boolean(opts.safeHeroes) &&
           near !== null &&
           supportHeroChargeUnsafe(scenario, state, u, near.enemy);
-        return { o, gap, dmg, ranged: isRanged(engine, u) && !u.isManifestation, unsafeHero };
+        return { o, gap, dmg, ranged: staysOutOfCombat(engine, state, u), unsafeHero };
       })
       .filter(
         (x) =>

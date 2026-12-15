@@ -78,7 +78,7 @@ describe('Seraphon roles (M5t)', () => {
     const role = (id: string) => seraphonRole(scenario, s, s.units[id]!);
     expect(role(KROAK)).toBe('slann');
     expect(role(KROXIGOR)).toBe('hammer');
-    expect(role(BASTILADON)).toBe('secondHammer');
+    expect(role(BASTILADON)).toBe('bastion');
     expect(role(WARRIORS)).toBe('anvil');
     expect(role(GUARD)).toBe('anvil');
     expect(role(HUNTERS)).toBe('skirmisher');

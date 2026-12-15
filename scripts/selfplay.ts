@@ -5,6 +5,9 @@
  *   pnpm selfplay A=champion B=baseline N=40 FROM=41   # seeds 41..80
  *   pnpm selfplay A=baseline B=baseline LISTS=dok,seraphon   # other armies (default sylvaneth,seraphon)
  *
+ * `seraphon` is the owner's Raptadon Hunters list (`SIM_LISTS`, D1h); `sunclaw` is the earlier
+ * Sunclaw Starhost list (`SERAPHON_SUNCLAW_STARHOST`).
+ *
  * `A` and `B` are `baseline`, `champion`, or a path to an NpcConfig JSON file. Prints A's
  * win/draw/loss, mean VP margin and the time per decision and per NPC turn (Node, this machine;
  * see HANDOVER for the Node-to-phone factor). Results are deterministic; only timings vary.
@@ -15,6 +18,7 @@ import { playMatch, type NpcSpec } from '../src/ai/selfplay.js';
 import {
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  SERAPHON_RAPTADON_HUNTERS,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
@@ -44,7 +48,8 @@ const deploy = args.deploy === '1' || args.deploy === 'true';
 for (let seed = FROM; seed < FROM + N; seed++) refuseHeldOut(seed, 'pnpm selfplay');
 const LIST_KEYS: Record<string, [string, ArmyList]> = {
   sylvaneth: ['Sylvaneth', SYLVANETH_LORDS_OF_THE_CLAN],
-  seraphon: ['Seraphon', SERAPHON_SUNCLAW_STARHOST],
+  seraphon: ['Seraphon', SERAPHON_RAPTADON_HUNTERS],
+  sunclaw: ['Seraphon (Sunclaw Starhost)', SERAPHON_SUNCLAW_STARHOST],
   dok: ['Daughters of Khaine', DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD],
   cos: ['Cities of Sigmar', CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS],
 };

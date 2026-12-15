@@ -42,8 +42,8 @@ import {
   bestAllocations,
   canAllOutAttack,
   chooseAction,
-  isRanged,
   nearestEnemy,
+  staysOutOfCombat,
 } from './baseline.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
 import { plannedDeployAction, plannedPriorityAction } from './deployPlan.js';
@@ -547,7 +547,7 @@ function chargePlan(
   chargers.forEach(({ u, near }, i) => {
     if (candidates.length >= max) return;
     // A ranged unit stays out of melee, as in the baseline.
-    if (isRanged(engine, u) && !u.isManifestation) return;
+    if (staysOutOfCombat(engine, state, u)) return;
     if (opts.safeHeroes && near && supportHeroChargeUnsafe(engine.scenario, state, u, near.enemy)) {
       return;
     }

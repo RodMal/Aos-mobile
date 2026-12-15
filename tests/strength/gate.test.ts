@@ -36,7 +36,7 @@ import {
 import { heldOutSeed } from '../../src/ai/seeds.js';
 import { playMatch } from '../../src/ai/selfplay.js';
 import ladderJson from '../../src/ai/params/ladder.json';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../src/data/lists.js';
+import { SIM_LISTS } from '../../src/data/lists.js';
 import { createEngine, createScenario } from '../../src/engine/index.js';
 import { startGame } from '../../src/engine/test-helpers.js';
 import { InvariantChecker } from '../sim/invariants.js';
@@ -69,9 +69,7 @@ describe('champion gate', () => {
   const branch = loadChampion();
   const main = mainChampion();
   const bumped = versionBumped(branch, main);
-  const engine = createEngine(
-    createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-  );
+  const engine = createEngine(createScenario(SIM_LISTS));
   startGame(engine, 0); // warm-up: set-up is computed once per engine
 
   type Job = { kind: Matchup | 'invariants'; seed: number; swapped: boolean };

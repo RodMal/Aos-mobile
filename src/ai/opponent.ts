@@ -25,7 +25,7 @@ import {
   type PlayerId,
   type UnitState,
 } from '../engine/index.js';
-import { chooseAction, isRanged } from './baseline.js';
+import { chooseAction, isRanged, staysOutOfCombat } from './baseline.js';
 import type { Policy } from './search.js';
 
 /** A decayed count: `[times it happened, times it could have]`. */
@@ -82,12 +82,15 @@ function nearestGap(engine: Engine, state: GameState, unit: UnitState): number {
   return best;
 }
 
-/** Melee units of `player` that may declare a charge now. */
+/**
+ * Melee units of `player` that may declare a charge now: those the baseline would charge with
+ * (`staysOutOfCombat`, so a Stegadon the Seraphon plan sends in counts, D1h).
+ */
 export function chargeCandidates(engine: Engine, state: GameState, player: PlayerId): UnitState[] {
   return unitsOf(state, player).filter(
     (u) =>
       !u.isManifestation &&
-      !isRanged(engine, u) &&
+      !staysOutOfCombat(engine, state, u) &&
       engine.unitOptions(state, u.id).some((o) => o.t === 'charge'),
   );
 }
@@ -202,7 +205,7 @@ function chargeAction(
   const bucket = (u: UnitState) => chargeBucket(nearestGap(engine, state, u));
   if (base.t === 'charge') {
     const u = state.units[base.unit];
-    if (!u || isRanged(engine, u)) return base;
+    if (!u || staysOutOfCombat(engine, state, u)) return base;
     const b = bucket(u);
     const r = seen(b);
     if (r === null || r > CHARGE_LESS) return base;

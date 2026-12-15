@@ -39,11 +39,11 @@
     {
       "version": 4,
       "games": 400,
-      "wins": 311,
+      "wins": 287,
       "draws": 3,
-      "losses": 86,
-      "winRate": 0.7775,
-      "meanVpMargin": 18.235,
+      "losses": 110,
+      "winRate": 0.7175,
+      "meanVpMargin": 10.1775,
       "shipRule": "noWorse"
     }
   ]
