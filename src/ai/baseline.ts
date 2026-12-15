@@ -12,15 +12,10 @@
  * - Seraphon units follow the Seraphon game plan (M5t) where it has an opinion: `seraphon.ts`,
  *   `seraphonPlan.ts`, `seraphonMagic.ts`.
  */
-import { BLOOD_FRENZY_ID } from '../engine/abilities/seraphon.js';
 import {
-  ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
-  CELESTIAL_CONDUIT_ID,
   COATL_FAMILIAR_ID,
   SCRY_THE_STARS_ID,
-  STAR_VENOM_ID,
-  VENOMITE_SWARM_ID,
   aliveIndices,
   controlScores,
   currentPlacement,
@@ -52,14 +47,10 @@ import { terrainController } from '../engine/terrain.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
 import {
-  npcConduitHelps,
   npcCoatlHelps,
   declaredCastingValue,
   npcScryPicks,
   npcScryWorthUsing,
-  npcStarVenomTarget,
-  seraphonAsterism,
-  venomShot,
 } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
@@ -91,7 +82,7 @@ import {
   type PlanHelpers,
 } from './sylvaneth.js';
 import { chargePlacement, moveTowards, pileInPlacement, sweepPlacement } from './placement.js';
-import { engineScreenPlacement, pinCharge, pinTarget, purpleSunPlacement } from './patterns.js';
+import { pinCharge, pinTarget, purpleSunPlacement } from './patterns.js';
 import { autoSweepPicks, SCYTHING_BLADE_ID, sweepKind } from '../engine/sweep.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
@@ -109,11 +100,7 @@ import {
   LIVING_BATTERING_RAM_ID,
   WYLDWOOD_REVENANTS_ID,
 } from '../engine/abilities/sylvaneth.js';
-import {
-  POWER_UNLEASHED_ID,
-  VENGEFUL_FOREST_SPIRITS_ID,
-  powerGroups,
-} from '../engine/factionTerrainActive.js';
+import { VENGEFUL_FOREST_SPIRITS_ID } from '../engine/factionTerrainActive.js';
 import { autoGrowthAnswer } from '../rules/factions/sylvaneth.js';
 import {
   edgeReplacementPlacement,
@@ -157,22 +144,12 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       }
       const pain = d.options.find((o) => o.ability === 'fightThroughThePain');
       if (pain) return painAction(engine, state, pain);
-      // Coatl Familiar (once per battle) only when the extra D6 turns a likely failed cast into a likely success (R18). Celestial Conduit only
-      // when a unit it helps is within reach of an objective the army does not hold (R12).
+      // Coatl Familiar (once per battle) only when the extra D6 turns a likely failed cast into a
+      // likely success (R18).
       const boost = d.options.find(
-        (o) =>
-          (o.ability === 'coatlFamiliar' && npcCoatlHelps(declaredCastingValue(state) ?? 6)) ||
-          (o.ability === 'celestialConduit' &&
-            npcConduitHelps(engine.scenario, state, state.units[o.unit]!)),
+        (o) => o.ability === 'coatlFamiliar' && npcCoatlHelps(declaredCastingValue(state) ?? 6),
       );
-      if (boost) {
-        return {
-          t: 'ability',
-          unit: boost.unit,
-          abilityId:
-            boost.ability === 'celestialConduit' ? CELESTIAL_CONDUIT_ID : COATL_FAMILIAR_ID,
-        };
-      }
+      if (boost) return { t: 'ability', unit: boost.unit, abilityId: COATL_FAMILIAR_ID };
       // Wyldwood Revenants re-rolls a chanting roll of 1: always used.
       const revenants = d.options.find((o) => o.ability === 'wyldwoodRevenants');
       if (revenants) {
@@ -196,20 +173,7 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       if (unbindOpt) {
         return { t: 'ability', unit: unbindOpt.unit, abilityId: 'unbind' };
       }
-      // Star-venom, after Covering Fire: against the target worth the most that can fight a unit.
-      for (const o of d.options) {
-        if (o.ability !== 'starVenom') continue;
-        const target = npcStarVenomTarget(
-          engine.scenario,
-          state,
-          state.units[o.unit]!,
-          o.targets ?? [],
-        );
-        if (target) return { t: 'ability', unit: o.unit, abilityId: STAR_VENOM_ID, target };
-      }
-      if (d.options.every((o) => o.ability === 'starVenom' || o.ability === 'celestialConduit')) {
-        return { t: 'pass' };
-      }
+      if (d.options.every((o) => o.ability === 'coatlFamiliar')) return { t: 'pass' };
       const sylvaneth = sylvanethReaction(engine, state, d.options, planHelpers(engine));
       if (sylvaneth) return sylvaneth;
       const cp = state.players[d.player].cp;
@@ -309,26 +273,13 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
     case 'prayer':
       // Always answer: a prayer that is answered now beats points that may be lost to a 1 later.
       return { t: 'choose', value: 'use' };
-    case 'asterism': {
-      const pick = seraphonAsterism(engine.scenario, state, d.player, d.stage);
-      return pick
-        ? { t: 'choose', value: pick.key ? `${pick.key},${pick.id}` : pick.id }
-        : { t: 'pass' };
-    }
-    case 'vengeance': {
-      // Always worth it (a free pile-in and mortal damage): every unit offered, up to the
-      // maximum, in list order; against the enemy worth the most points (the first on a tie).
-      if (d.stage === 'pick') {
-        return d.units.length > 0
-          ? { t: 'choose', value: `vengeance:${d.units.slice(0, d.max).join(',')}` }
-          : { t: 'choose', value: 'none' };
-      }
-      const foe = maxBy(d.units, (id) => points(engine, state, id));
-      return { t: 'choose', value: foe ?? d.units[0]! };
-    }
     case 'fugitive':
       // The engine's default is the sensible pick: the enemy Hero easiest to slay.
       return engine.defaultAction(state);
+    case 'asterism':
+    case 'vengeance':
+      // The old Seraphon battletome's questions (D1a): the engine no longer asks them.
+      return { t: 'pass' };
     case 'packChoice':
       // A private pack's question: its NPC hook answers first; else the pack's own default.
       return engine.defaultAction(state);
@@ -395,21 +346,16 @@ const ANY_PHASE_IDS = {
   lifebloom: LIFEBLOOM_ID,
   livingBatteringRam: LIVING_BATTERING_RAM_ID,
   groundshaker: GROUNDSHAKER_ID,
-  venomiteSwarm: VENOMITE_SWARM_ID,
-  arkOfSotek: ARK_OF_SOTEK_ID,
   armourCruncher: ARMOUR_CRUNCHER_ID,
   armourCruncherRoll: ARMOUR_CRUNCHER_ROLL_ID,
   vengefulForestSpirits: VENGEFUL_FOREST_SPIRITS_ID,
   oubliette: BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
 } as const;
 
-/** Reactions taken only behind a switch (M5x). */
-const SWITCHED_ANY_PHASE_IDS = { bloodFrenzy: BLOOD_FRENZY_ID } as const;
-
 /**
- * The reactions of Lifebloom (the unit is hurt), Living Battering Ram, Groundshaker, Venomite
- * Swarm and Ark of Sotek: free, so used whenever offered; the target worth the most points (the
- * Ark takes as many as it may).
+ * The reactions of Lifebloom (the unit is hurt), Living Battering Ram, Groundshaker, Armour
+ * Cruncher, Vengeful Forest Spirits and the Oubliette: free, so used whenever offered; the target
+ * worth the most points.
  */
 function anyPhaseReaction(
   engine: Engine,
@@ -418,13 +364,9 @@ function anyPhaseReaction(
   opts?: BehaviourOpts,
 ): Action | null {
   for (const o of options) {
-    if (opts?.bloodFrenzy && o.ability === 'bloodFrenzy') {
-      return { t: 'ability', unit: o.unit, abilityId: SWITCHED_ANY_PHASE_IDS.bloodFrenzy };
-    }
     const abilityId = o.ability && ANY_PHASE_IDS[o.ability as keyof typeof ANY_PHASE_IDS];
     if (!abilityId) continue;
-    // Mortal damage (Venomite Swarm, Ark of Sotek, the Ram) goes at the enemy it is likeliest to
-    // finish, like Rhythm of the Chase; Groundshaker at the one worth the most points.
+    // Mortal damage (the Ram) goes at the enemy it is likeliest to finish, like Rhythm of the Chase; Groundshaker at the one worth the most points.
     const left = (id: string): number => {
       const t = state.units[id]!;
       return profileOf(engine.scenario, t).health * aliveIndices(t).length - t.damage;
@@ -450,9 +392,7 @@ function anyPhaseReaction(
       if (picks.length === 0) continue;
       return { t: 'ability', unit: o.unit, abilityId, targets: picks };
     }
-    return o.ability === 'arkOfSotek'
-      ? { t: 'ability', unit: o.unit, abilityId, targets: ranked.slice(0, o.maxTargets ?? 1) }
-      : { t: 'ability', unit: o.unit, abilityId, target: ranked[0]! };
+    return { t: 'ability', unit: o.unit, abilityId, target: ranked[0]! };
   }
   return null;
 }
@@ -697,8 +637,6 @@ function placeAction(
   if (d.reason === 'deploy') {
     const ambush = npcHiddenHunters(engine, state, d);
     if (ambush) return ambush;
-    const screen = opts?.engineScreen ? engineScreenPlacement(engine.scenario, state, unit) : null;
-    if (screen) return { t: 'place', placement: screen };
     const placement = npcDeployPlacement(engine.scenario, state, unit);
     return placement ? { t: 'place', placement } : null;
   }
@@ -790,13 +728,9 @@ function placeAction(
 
 /** Ids of the spells and summons the wizard play singles out. */
 const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
-/** Damage spells with one target and no `maxTargets`: Celestial Deliverance, Comet's Call, Metamorphosis. */
+/** Damage spells with one target and no `maxTargets`: Comet's Call, Metamorphosis. */
 /** In order of preference. */
-const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = [
-  'f7bf-5a9-2828-a74',
-  '78d-5a7e-a6c9-7674',
-  'b4bf-ef71-9dfe-e837',
-];
+const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['78d-5a7e-a6c9-7674', 'b4bf-ef71-9dfe-e837'];
 
 /**
  * Owner decision, 2026-11-29 / 2026-11-30 (I130): Malevolent Maelstrom summoning stays off.
@@ -964,24 +898,7 @@ function chooseHeroAbilityAction(
       };
     }
 
-    // Power Unleashed (Realmshaper Engine): free, so used whenever a group exists; the group of
-    // up to 3 enemies around one terrain feature that is worth the most points.
-    const power = abilOpts.find((o) => o.abilityId === POWER_UNLEASHED_ID);
-    if (power) {
-      const best = powerGroups(engine.scenario, state, unit)
-        .map((g) => {
-          const ids = [...g.targets]
-            .sort((a, b) => points(engine, state, b) - points(engine, state, a) || (a < b ? -1 : 1))
-            .slice(0, power.maxTargets ?? 3);
-          return { ids, value: ids.reduce((n, id) => n + points(engine, state, id), 0) };
-        })
-        .sort((a, b) => b.value - a.value)[0];
-      if (best) {
-        return { t: 'ability', unit: unit.id, abilityId: power.abilityId, targets: best.ids };
-      }
-    }
-
-    // The Seraphon wizards' plan (M5t): Arcane Vassal, Celestial Doom, then the mortal spells.
+    // The Seraphon wizards' plan (M5t): the mortal spells.
     if (magic === undefined) magic = seraphonMagicAction(engine, state, unit.owner, opts);
     if (magic) return magic;
 
@@ -1041,8 +958,7 @@ function chooseHeroAbilityAction(
         ),
       };
     }
-    // 2. A damage spell with no `maxTargets` of its own (Celestial Deliverance picks its other
-    // targets itself): cast it before summoning, aimed at the unit it is likeliest to finish.
+    // 2. A damage spell with no `maxTargets` of its own: cast it before summoning, aimed at the unit it is likeliest to finish.
     const volley = avoidSpells
       ? undefined
       : UNCAPPED_DAMAGE_SPELL_IDS.map((id) =>
@@ -1156,21 +1072,7 @@ function mainAction(
     }
     case 'shooting':
       for (const unit of units) {
-        // Star-venom, once the Dartpipe has done damage.
-        const venom = engine
-          .unitOptions(state, unit.id)
-          .find((o) => o.t === 'ability' && o.abilityId === STAR_VENOM_ID);
-        const venomTarget =
-          venom && venom.t === 'ability'
-            ? npcStarVenomTarget(engine.scenario, state, unit, venom.targets)
-            : null;
-        if (venomTarget) {
-          return { t: 'ability', unit: unit.id, abilityId: STAR_VENOM_ID, target: venomTarget };
-        }
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'shoot')) continue;
-        // Skinks shoot the melee unit Star-venom is worth using on (M5t).
-        const venomAim = venomShot(engine, state, unit);
-        if (venomAim) return { t: 'shoot', unit: unit.id, allocations: venomAim.allocations };
         const { allocations, value } = bestAllocations(engine, state, unit, 'shoot', opts);
         if (allocations.length === 0) continue;
         const allOutAttack = value >= 2 && canAllOutAttack(state, unit);

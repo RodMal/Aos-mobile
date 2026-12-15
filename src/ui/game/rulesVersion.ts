@@ -4,7 +4,8 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 68;
+export const RULES_VERSION = 69;
+// 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

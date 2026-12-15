@@ -25,6 +25,7 @@ import {
   type StepResult,
   type UnitId,
 } from '../index.js';
+import { registerAbility } from './effects.js';
 import { LIFEBLOOM_ID, WYLDWOOD_REVENANTS_ID } from './sylvaneth.js';
 import { chooseAction } from '../../ai/baseline.js';
 import {
@@ -33,7 +34,6 @@ import {
   editable,
   keepOnly,
   passTo,
-  skipDeclareReactions,
   placeUnit,
   weapon,
   startGame,
@@ -72,7 +72,6 @@ const DRYADS_2 = '0:7';
 const KROAK = '1:0'; // Wizard (3)
 const KROXIGOR = '1:1';
 const SAURUS_GUARD = '1:3'; // 10 models
-const STARSEER = '1:6'; // Wizard (2)
 const HUNTERS = '1:8'; // Ranged + melee, Health 1, 5 models
 
 // Ability IDs
@@ -83,8 +82,6 @@ const SONG_OF_THE_LOST = 'a865-102f-ce95-480c';
 const SONG_OF_DREAD = '4c37-4bd5-f9d5-170a';
 const SONG_OF_WAR = '1b5b-a2e8-6dd3-17fb';
 const COMETS_CALL = '78d-5a7e-a6c9-7674';
-const MYSTICAL_UNFORGING = 'e0c2-6f59-3b19-9e51';
-const SPEED_OF_HUANCHI = '6086-ce9b-38be-28b2';
 const SUMMON_PENDULUM = '678b-96e1-66bb-1de8';
 const SUMMON_COGS = 'c402-d205-c59f-e84b';
 const SUMMON_SWORDS = 'd4da-e543-192d-84ae';
@@ -174,44 +171,6 @@ describe('Magic & Prayers Core Mechanics', () => {
         .unitOptions(castRoots.state, WARSONG)
         .some((o) => o.t === 'ability' && o.abilityId === GRASPING_ROOTS),
     ).toBe(false);
-
-    // 4. Verify Seraphon UNLIMITED (Mystical Unforging) vs non-UNLIMITED (Comet's Call)
-    const s3 = baseArena([DRYADS, KROAK, STARSEER]);
-    s3.active = 1;
-    placeUnit(scenario, s3, KROAK, 30, 22);
-    placeUnit(scenario, s3, STARSEER, 30, 28);
-    placeUnit(scenario, s3, DRYADS, 22, 25);
-
-    const afterComet = applyUntil(
-      engine,
-      s3,
-      { t: 'ability', unit: KROAK, abilityId: COMETS_CALL, target: DRYADS },
-      (r) => r.events.some((e) => e.t === 'cast' && e.success),
-    ).state;
-    // Starseer cannot attempt Comet's Call
-    expect(
-      engine
-        .unitOptions(afterComet, STARSEER)
-        .some((o) => o.t === 'ability' && o.abilityId === COMETS_CALL),
-    ).toBe(false);
-
-    const afterUnforging = applyUntil(
-      engine,
-      afterComet,
-      { t: 'ability', unit: KROAK, abilityId: MYSTICAL_UNFORGING, target: DRYADS },
-      (r) => r.events.some((e) => e.t === 'cast' && e.success),
-    ).state;
-    // Kroak cannot attempt Mystical Unforging again, but Starseer CAN
-    expect(
-      engine
-        .unitOptions(afterUnforging, KROAK)
-        .some((o) => o.t === 'ability' && o.abilityId === MYSTICAL_UNFORGING),
-    ).toBe(false);
-    expect(
-      engine
-        .unitOptions(afterUnforging, STARSEER)
-        .some((o) => o.t === 'ability' && o.abilityId === MYSTICAL_UNFORGING),
-    ).toBe(true);
   });
 
   it('resolves Miscast on unmodified double 1: spell fails, D3 mortal damage, no more casts this phase', () => {
@@ -770,60 +729,6 @@ describe('M3a Lore Abilities (16 abilities)', () => {
         Math.min(fives, 1),
       );
     });
-
-    it('Mystical Unforging (e0c2-6f59-3b19-9e51): subtracts 1 from Rend of target enemy weapons (clamped at 0 in attack resolution)', () => {
-      const s = baseArena([DURTHU, KROAK]);
-      s.active = 1;
-      placeUnit(scenario, s, KROAK, 30, 22);
-      placeUnit(scenario, s, DURTHU, 22, 22);
-
-      const r = applyUntil(
-        engine,
-        s,
-        { t: 'ability', unit: KROAK, abilityId: MYSTICAL_UNFORGING, target: DURTHU },
-        (res) => res.events.some((e) => e.t === 'cast' && e.success),
-      );
-      const mods = weaponMods(
-        scenario,
-        r.state,
-        r.state.units[DURTHU]!,
-        r.state.units[KROAK]!,
-        weapon({ kind: 'melee', rend: 2 }),
-        'fight',
-      );
-      expect(mods.rend).toBe(-1);
-    });
-
-    it('Speed of Huanchi (6086-ce9b-38be-28b2): target friendly Seraphon unit can Run and still Shoot and/or Charge', () => {
-      const s = baseArena([DRYADS, KROAK, HUNTERS]);
-      s.active = 1;
-      s.players[0].cp = 0;
-      s.players[1].cp = 0;
-      placeUnit(scenario, s, KROAK, 30, 22);
-      placeUnit(scenario, s, HUNTERS, 26, 22);
-      placeUnit(scenario, s, DRYADS, 15, 22);
-
-      const r = applyUntil(
-        engine,
-        s,
-        { t: 'ability', unit: KROAK, abilityId: SPEED_OF_HUANCHI, target: HUNTERS },
-        (res) => res.events.some((e) => e.t === 'cast' && e.success),
-      );
-      const grants = unitGrants(scenario, r.state, r.state.units[HUNTERS]!);
-      expect(grants.runAndShoot).toBe(true);
-      expect(grants.runAndCharge).toBe(true);
-
-      let st = passTo(engine, r.state, 'movement');
-      st = engine.apply(st, { t: 'move', unit: HUNTERS, kind: 'run' }).state;
-      st = engine.apply(st, { t: 'pass' }).state;
-      expect(st.units[HUNTERS]!.moved).toBe('run');
-
-      st = passTo(engine, st, 'shooting');
-      expect(engine.unitOptions(st, HUNTERS)).toContainEqual({ t: 'shoot' });
-
-      st = passTo(engine, st, 'charge');
-      expect(engine.unitOptions(st, HUNTERS)).toContainEqual({ t: 'charge' });
-    });
   });
 
   describe('Aetherwrought Machineries (3 summons)', () => {
@@ -1124,12 +1029,20 @@ describe('Six Remaining Commands', () => {
   });
 
   it('a unit that has run keeps Covering Fire and Counter-charge with run-and-shoot / run-and-charge', () => {
+    // A stand-in effect that grants both, as the old Speed of Huanchi did.
+    registerAbility({
+      id: 'test-run-shoot-charge',
+      name: 'Run, shoot and charge',
+      kind: 'activated',
+      effectGrants: (eff, unit) =>
+        unit.id === eff.targetUnit ? { runAndShoot: true, runAndCharge: true } : {},
+    });
     const huanchi = (s: GameState, id: UnitId): void => {
       s.effects = [
         ...(s.effects ?? []),
         {
-          id: '6086-ce9b-38be-28b2', // Speed of Huanchi: run and shoot, run and charge
-          name: 'Speed of Huanchi',
+          id: 'test-run-shoot-charge',
+          name: 'Run, shoot and charge',
           sourceUnit: id,
           targetUnit: id,
           owner: 1,
@@ -1336,19 +1249,19 @@ describe('Six Remaining Commands', () => {
       phase: 'hero',
     });
 
-    // Cast Mystical Unforging (CV 6) via Magical Intervention: dice - 1, +2 for Kroak (Supreme Master of Order)
+    // Cast Comet's Call (CV 7) via Magical Intervention: dice - 1, +2 for Kroak (Supreme Master of Order)
     const castRes = applyUntil(
       engine,
       intervened.state,
-      { t: 'ability', unit: KROAK, abilityId: MYSTICAL_UNFORGING, target: DRYADS },
-      (r) => r.events.some((e) => e.t === 'cast' && e.dice[0] + e.dice[1] === 7),
+      { t: 'ability', unit: KROAK, abilityId: COMETS_CALL, target: DRYADS },
+      (r) => r.events.some((e) => e.t === 'cast' && e.dice[0] + e.dice[1] === 6),
     );
     const castEv = castRes.events.find((e) => e.t === 'cast');
     expect(castEv).toMatchObject({
       t: 'cast',
       unit: KROAK,
-      total: 8,
-      targetValue: 6,
+      total: 7,
+      targetValue: 7,
       success: true,
     });
     expect(castRes.state.phase).toBe('movement');
@@ -1480,8 +1393,6 @@ describe('Strike-first / Strike-last Combat Order', () => {
 describe('Warscroll Spells (Wizard-Specific)', () => {
   const METAMORPHOSIS = 'b4bf-ef71-9dfe-e837';
   const ENRAGE_THE_SPITES = 'a924-fd6e-9278-4d4c';
-  const CELESTIAL_DELIVERANCE = 'f7bf-5a9-2828-a74';
-  const CELESTIAL_DOOM = '2209-9b15-d3f-15ed';
 
   it('Metamorphosis (Alarielle only): inflicts 2D3 mortal damage within 12" and overgrows closest terrain or splashes D3 on kill', () => {
     const s = baseArena([ALARIELLE, DRYCHA, SAURUS_GUARD, HUNTERS]);
@@ -1761,107 +1672,6 @@ describe('Warscroll Spells (Wizard-Specific)', () => {
       }
       throw new Error('the NPC did not cast Enrage The Spites');
     });
-  });
-
-  it('Celestial Deliverance (Lord Kroak only): hits up to 3 enemies within 18" for D3 mortal damage and can be cast multiple times per phase', () => {
-    const s = baseArena([DRYADS, DRYADS_2, DURTHU, KROAK, STARSEER]);
-    s.active = 1;
-    placeUnit(scenario, s, KROAK, 30, 22);
-    placeUnit(scenario, s, STARSEER, 55, 22);
-    placeUnit(scenario, s, DRYADS, 20, 18);
-    placeUnit(scenario, s, DRYADS_2, 20, 22);
-    placeUnit(scenario, s, DURTHU, 20, 26);
-
-    // Only Kroak knows Celestial Deliverance; Starseer does not
-    expect(
-      engine
-        .unitOptions(s, KROAK)
-        .some((o) => o.t === 'ability' && o.abilityId === CELESTIAL_DELIVERANCE),
-    ).toBe(true);
-    expect(
-      engine
-        .unitOptions(s, STARSEER)
-        .some((o) => o.t === 'ability' && o.abilityId === CELESTIAL_DELIVERANCE),
-    ).toBe(false);
-
-    // First cast hits all 3 enemy units within 18"
-    const cast1 = applyUntil(
-      engine,
-      s,
-      { t: 'ability', unit: KROAK, abilityId: CELESTIAL_DELIVERANCE, target: DRYADS },
-      (r) => r.events.some((e) => e.t === 'cast' && e.success),
-    );
-    const hit1 = cast1.events.filter(
-      (e) => e.t === 'damage' && e.source === 'Celestial Deliverance',
-    );
-    expect(hit1).toHaveLength(3);
-    expect(cast1.state.units[KROAK]!.castsUsed).toBe(1);
-
-    // Kroak can cast Celestial Deliverance a second time in the same phase!
-    expect(
-      engine
-        .unitOptions(cast1.state, KROAK)
-        .some((o) => o.t === 'ability' && o.abilityId === CELESTIAL_DELIVERANCE),
-    ).toBe(true);
-    const cast2 = applyUntil(
-      engine,
-      cast1.state,
-      { t: 'ability', unit: KROAK, abilityId: CELESTIAL_DELIVERANCE, target: DURTHU },
-      (r) => r.events.some((e) => e.t === 'cast' && e.success),
-    );
-    expect(cast2.state.units[KROAK]!.castsUsed).toBe(2);
-  });
-
-  it('Celestial Doom (Skink Starseer only): disables ward rolls on the target for the rest of the turn', () => {
-    const s = baseArena([ALARIELLE, KROAK, STARSEER]);
-    s.active = 1;
-    placeUnit(scenario, s, STARSEER, 30, 22);
-    placeUnit(scenario, s, KROAK, 55, 22);
-    placeUnit(scenario, s, ALARIELLE, 20, 22); // Alarielle has native 5+ Ward
-
-    // Only Starseer knows Celestial Doom; Kroak does not
-    expect(
-      engine
-        .unitOptions(s, STARSEER)
-        .some((o) => o.t === 'ability' && o.abilityId === CELESTIAL_DOOM),
-    ).toBe(true);
-    expect(
-      engine.unitOptions(s, KROAK).some((o) => o.t === 'ability' && o.abilityId === CELESTIAL_DOOM),
-    ).toBe(false);
-
-    // Before casting, Alarielle has her 5+ ward
-    expect(unitGrants(scenario, s, s.units[ALARIELLE]!).ward).toBe(5);
-    expect(unitGrants(scenario, s, s.units[ALARIELLE]!).disableWard).toBeUndefined();
-
-    // Coatl Familiar is offered at the declaration: skip it, then roll the cast.
-    const start = skipDeclareReactions(engine, s, {
-      t: 'ability',
-      unit: STARSEER,
-      abilityId: CELESTIAL_DOOM,
-      target: ALARIELLE,
-    });
-    const cast = applyUntil(engine, start.state, start.action, (r) =>
-      r.events.some((e) => e.t === 'cast' && e.success),
-    );
-    const afterDoom =
-      engine.decision(cast.state)?.kind === 'reaction'
-        ? engine.apply(cast.state, { t: 'pass' }).state
-        : cast.state;
-    expect(unitGrants(scenario, afterDoom, afterDoom.units[ALARIELLE]!).disableWard).toBe(true);
-
-    // Subsequent mortal damage on Alarielle makes NO Ward roll
-    afterDoom.units[ALARIELLE]!.castsUsed = 3; // no unbind left
-    placeUnit(scenario, afterDoom, KROAK, 28, 22);
-    const second = skipDeclareReactions(engine, afterDoom, {
-      t: 'ability',
-      unit: KROAK,
-      abilityId: CELESTIAL_DELIVERANCE,
-      target: ALARIELLE,
-    });
-    const nuked = applyUntil(engine, second.state, second.action, (r) =>
-      r.events.some((e) => e.t === 'cast' && e.success),
-    );
-    expect(nuked.events.some((e) => e.t === 'roll' && e.label === 'Ward')).toBe(false);
   });
 });
 

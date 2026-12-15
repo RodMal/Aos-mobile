@@ -35,24 +35,6 @@ describe('playMatch', () => {
     expect(JSON.stringify(timed.finalState)).toBe(JSON.stringify(plain.finalState));
   }, 20_000); // two whole games
 
-  it('the NPC answers the pre-battle choices: Seraphon prophesies an Asterism (I119)', () => {
-    let state = engine.newGame(3);
-    for (let i = 0; i < 30; i++) {
-      const d = engine.decision(state);
-      if (!d || d.kind === 'main') break;
-      state = engine.apply(state, chooseAction(engine, state)).state;
-    }
-    expect(state.asterisms?.[1]?.prophesied.length).toBeGreaterThan(0);
-    // The default answer passes on the Asterism, which is what self-play used to do.
-    let dflt = engine.newGame(3);
-    for (let i = 0; i < 30; i++) {
-      const d = engine.decision(dflt);
-      if (!d || d.kind === 'main') break;
-      dflt = engine.apply(dflt, engine.defaultAction(dflt)).state;
-    }
-    expect(dflt.asterisms?.[1]?.prophesied ?? []).toEqual([]);
-  });
-
   it('plays a deploy-mode game when { deploy: true } is passed', () => {
     const quick = playMatch(engine, 4, ['baseline', 'baseline']);
     const deployed = playMatch(engine, 4, ['baseline', 'baseline'], { deploy: true });

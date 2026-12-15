@@ -8,7 +8,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import fakeFaction from '../../tests/fixtures/packs/fake-pack/faction.json';
 import { chooseNpcAction, loadChampion } from '../ai/index.js';
-import { listPoints, SERAPHON_SUNCLAW_STARHOST, type ArmyList } from '../data/lists.js';
+import {
+  listPoints,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+  type ArmyList,
+} from '../data/lists.js';
 import { checkList } from '../rules/army/legality.js';
 import { abilityWeapon, addEffect, registerAbility } from '../engine/abilities/effects.js';
 import { armyPackState, pushPackChoice } from '../engine/extensions.js';
@@ -207,8 +212,10 @@ describe('generic pack hooks (N1)', () => {
 
 describe('pushPackChoice (N1)', () => {
   it('refuses a question whose defaults are not a legal answer', () => {
+    // Sylvaneth go first, with spells to cast (in a Seraphon mirror Lord Kroak's Comet's Call
+    // has no target in round 1, leaving only summons).
     const engine = createEngine(
-      createScenario([SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_STARHOST]),
+      createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
     );
     const s = engine.newGame(1);
     const ctx = { scenario: engine.scenario, s, events: [], rng: new RngCursor(s.rng) };
@@ -249,16 +256,20 @@ describe('faction terrain points (N1)', () => {
     expect(withFolly.terrain).toBe(15);
     expect(withFolly.total).toBe(base + 15);
     expect(checkList({ ...LIST, factionTerrain: 'Pretend Folly' }).problems).toEqual([]);
-    const core = listPoints(SERAPHON_SUNCLAW_STARHOST);
-    expect(core.terrain).toBe(0);
+    // Core faction terrain counts what the data prices it at: the Awakened Wyldwood has no
+    // price, the 2026 Realmshaper Engine costs 20.
+    expect(listPoints(SYLVANETH_LORDS_OF_THE_CLAN).terrain).toBe(0);
+    expect(listPoints(SERAPHON_SUNCLAW_STARHOST).terrain).toBe(20);
   });
 });
 
 describe('extraRollDie (N1)', () => {
   it('a casting roll with the effect rolls three dice and keeps the highest two, once', () => {
     registerAbility({ id: EXTRA, name: 'Test Extra Die', kind: 'activated', extraRollDie: true });
+    // Sylvaneth go first, with spells to cast (in a Seraphon mirror Lord Kroak's Comet's Call
+    // has no target in round 1, leaving only summons).
     const engine = createEngine(
-      createScenario([SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_STARHOST]),
+      createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
     );
     let s = engine.newGame(2);
     while (engine.decision(s)!.kind !== 'main' || s.phase !== 'hero') {

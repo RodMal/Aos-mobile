@@ -14,19 +14,43 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### D1 BSData data sync
+### D1b The owner's Raptadon Hunters units (2026 Seraphon)
 
-- **Blocked until the new Seraphon battletome is officially released (owner, 2026-12-10)**
 - **Tier**: opus
-- **Touches**: data, rules, engine, ai
-- **Done when**:
-  - `data/` is re-extracted at the new BSData commit, and the commit and its date are recorded in `data/SOURCE.md`;
-  - every hand-written Seraphon ability (keyed by BSData id) is re-checked against the new text, with changed or removed ids fixed and tested;
-  - the built-in Seraphon list is re-checked for legality, and changes are reported for owner approval;
-  - the NPC's Seraphon game plan (`seraphonPlan.ts`, `seraphonMagic.ts`) is re-checked and the strength gate re-run;
-  - `RULES_VERSION` is bumped.
-- **Source found (2026-12-10)**: the owner says the new Seraphon data is on the fork RodMal/aos-data-ogp. Its branch `seraphon` (three commits of 2026-11-29: "November 2026 battle profiles", "Battletome (November 2026)", "Interpret the Great Plan is a choice of 3 stages") changes `Seraphon.cat`, `Seraphon - Library.cat`, `Lores.cat`, `Regiments of Renown.cat` and `Age of Sigmar 4.0.gst`. Owner (2026-12-10): "Wait for the release". D1 stays blocked until the book is officially released (I131 holds until then); after release, D1 may re-extract from BSData or from this fork, whichever has the released book first. A D1 session also needs RodMal/BSData-parser to regenerate the JSON from the fork.
-- **Notes**: Owner (2026-11-30): points have not changed since the project started, so the current pin `28ca9405` is up to date and no check is needed now. A new Seraphon battletome is due in about two weeks, mid-December 2026. Once BSData publishes it, sync the data. The owner has approved attaching `BSData/age-of-sigmar-4th` read-only to the session (add_repo) for that sync. The new book will likely change warscrolls, abilities and points.
+- **Touches**: rules, engine, ai
+- **Done when**: the abilities of the units in `SERAPHON_RAPTADON_HUNTERS` work and are tested, from the 2026 data: Stegadon (Stegadon Charge, Lead the Stampede), Stegadon Chief (Call of Itzl, Thunderous Charge), Blessed Tetaxi, Prophet of Tepok (Guardian of the Skies, Dark Omens, The Stone of Tehemundi, Tepok's Will), Bastiladon with Ark of Sotek (Gauntlet of Serpents), Skink Starseer (Astral Revelation; re-check Scry the Stars against its new text). One PR per two or three warscrolls.
+- **Notes**: Owner (2026-12-15) sent this list as his Seraphon army after D1a. Rules that name an asterism or the Great Plan wait for D1c; leave a test that says so.
+
+### D1c Seraphon battle traits (2026)
+
+- **Tier**: opus
+- **Touches**: rules, engine, ui, ai
+- **Done when**: Interpret the Great Plan (pick 3 stages), Will of the Old Ones, Heed the Stars and the four asterisms (Coils of Sotek, Rays of Chotec, Jaws of Itzl, Eye of Tepok) work, with their prompts, and Lord Kroak's Astral Meditations and Might of the Old Ones that build on them.
+
+### D1d Seraphon battle formations (2026)
+
+- **Tier**: sonnet
+- **Done when**: Living Bastions (Thunderquake), Expert Beasthandlers (Brightfang), Stealthy Stalkers (Shadowstrike) and Agile Skirmishers (Swiftfeather) work and are tested. Thunderquake first: the owner's list uses it.
+
+### D1e Seraphon enhancements (2026)
+
+- **Tier**: sonnet
+- **Done when**: heroic traits (Chosen Hunter, Arcane Receptivity, Being of the Stars, Arcane Determination, Lord of Space and Time), artefacts (Coatl Familiar, Crest of Chotec, Golden Almanac) and monstrous traits (Armour Cruncher, Titanic Slam, Chameleonic Camouflage) match the 2026 text. Coatl Familiar and Armour Cruncher still run their old text. Armour Cruncher and Calm and Collected use rage dice and fury levels, which the app does not have yet: ask the owner how to treat them before building them.
+
+### D1f Seraphon lores (2026)
+
+- **Tier**: sonnet
+- **Done when**: the Lore of Celestial Manipulation (Empower Celestite, Celestial Reinforcements, Bite of Chotec, Speed of Huanchi; re-check Comet's Call, which still runs its old text) and Prayers to the Old Ones (Teachings of Tepok and the rest) work and are tested.
+
+### D1g Other Seraphon warscrolls (2026)
+
+- **Tier**: sonnet
+- **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
+
+### D1h The NPC plays the 2026 Seraphon
+
+- **Tier**: opus
+- **Done when**: the NPC's Seraphon plan uses the new abilities, the simulations and `pnpm game-hashes` play the owner's Raptadon Hunters list, and the strength gate passes. After D1b to D1g.
 
 ## Waiting on the owner
 

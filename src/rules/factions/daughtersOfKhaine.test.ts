@@ -3,6 +3,7 @@ import {
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
+  type ArmyList,
 } from '../../data/lists.js';
 import { canCharge } from '../../engine/eligibility.js';
 import {
@@ -93,7 +94,18 @@ import {
   isConstricted,
 } from './daughtersOfKhaine.js';
 
-const scenario = createScenario([DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD, SERAPHON_SUNCLAW_STARHOST]);
+/**
+ * The Coven of Blood list, plus the Khainite Shadowstalkers it fielded until the 2026 data costed
+ * them 130 (the list now takes the Scourge of Aqshy ones), for the Shadow Leap tests.
+ */
+const COVEN: ArmyList = {
+  ...DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  units: [
+    ...DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD.units,
+    { name: 'Khainite Shadowstalkers', regiment: 1 },
+  ],
+};
+const scenario = createScenario([COVEN, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 const named = (s: GameState, name: string) => Object.values(s.units).find((u) => u.name === name)!;
 const dok = (s: GameState) => s.players[0].ext![DOK_PACK_ID]!;
@@ -277,7 +289,7 @@ describe(`Blessings of Khaine (${BLESSINGS_OF_KHAINE_ID})`, () => {
     const s = fresh();
     const sisters = named(s, 'Blood Sisters');
     const kroxigor = named(s, 'Kroxigor');
-    const hunters = named(s, 'Hunters of Huanchi with Dartpipes');
+    const hunters = named(s, 'Hunters of Huanchi');
     const fight = (a: UnitState, t: UnitState) => ({
       attacker: a,
       target: t,

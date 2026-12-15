@@ -169,46 +169,6 @@ describe('session', () => {
     expect(isOutdated(legacy)).toBe(true);
   });
 
-  it('replays a game saved before Seraphon Asterisms existed (no answer to The Great Plan)', () => {
-    const s = toMovement();
-    const asks = s.history.filter((h) => engine.decision(h.before)?.kind === 'asterism');
-    expect(asks.length).toBeGreaterThan(0);
-    const old = toRecord(s);
-    old.actions = s.history.filter((h) => !asks.includes(h)).map((h) => h.action);
-    expect(old.actions.length).toBe(s.history.length - asks.length);
-    expect(replay(engine, old).state).toEqual(s.state);
-  });
-
-  it('replays a game saved before Vengeance of Azyr existed (no answer to it)', () => {
-    let old: ReturnType<typeof toRecord> | null = null;
-    let played: ReturnType<typeof newSession> | null = null;
-    for (let seed = 1; seed < 40 && !old; seed++) {
-      let s = newSession(engine, seed, 1);
-      let asked = 0;
-      for (let i = 0; i < 3000 && engine.decision(s.state); i++) {
-        const d = engine.decision(s.state)!;
-        // The NPC plays both sides; Vengeance of Azyr is declined, as the old game never used it.
-        const action =
-          d.kind === 'vengeance' ? engine.defaultAction(s.state) : chooseAction(engine, s.state);
-        if (d.kind === 'vengeance') asked++;
-        s = applyToSession(engine, s, action).session;
-      }
-      if (asked === 0) continue;
-      const answers = s.history.filter((h) => engine.decision(h.before)?.kind === 'vengeance');
-      const record = toRecord(s);
-      record.actions = s.history.filter((h) => !answers.includes(h)).map((h) => h.action);
-      old = record;
-      played = s;
-    }
-    expect(old).not.toBeNull();
-    // A question asked after the last recorded action (the game's final turn end) is still open.
-    let replayed = replay(engine, old!);
-    while (engine.decision(replayed.state)?.kind === 'vengeance') {
-      replayed = applyToSession(engine, replayed, { t: 'choose', value: 'none' }).session;
-    }
-    expect(replayed.state).toEqual(played!.state);
-  }, 30_000);
-
   it('replays a game saved before an answered prayer could be banked (no answer to it)', () => {
     let old: ReturnType<typeof toRecord> | null = null;
     let played: ReturnType<typeof newSession> | null = null;
@@ -234,27 +194,6 @@ describe('session', () => {
     expect(replayed.state).toEqual(played!.state);
   });
 
-  it('saves and replays a game where Further the Great Plan was answered with a key and a new Asterism', () => {
-    let s = newSession(engine, 5, 1);
-    let further = 0;
-    for (let i = 0; i < 600 && further < 2; i++) {
-      const d = engine.decision(s.state);
-      if (!d) break;
-      let action = engine.defaultAction(s.state);
-      if (d.kind === 'asterism' && d.stage === 'great') {
-        action = { t: 'choose', value: d.options[3]!.id };
-      } else if (d.kind === 'asterism') {
-        const key = d.keys.find((k) => k.met)!;
-        action = { t: 'choose', value: `${key.id},${d.options[0]!.id}` };
-        further++;
-      }
-      s = applyToSession(engine, s, action).session;
-    }
-    expect(further).toBeGreaterThan(0);
-    const record = parseRecord(JSON.stringify(toRecord(s)))!;
-    expect(replay(engine, record).state).toEqual(s.state);
-  });
-
   it('stores the full lists played, so a replay never depends on saved lists (L3)', () => {
     const s = toMovement();
     const record = parseRecord(JSON.stringify(toRecord(s)))!;
@@ -266,7 +205,7 @@ describe('session', () => {
     let k = newSession(kroak, 9, 1, { deploy: true });
     for (let i = 0; i < 10; i++) k = applyToSession(kroak, k, chooseAction(kroak, k.state)).session;
     const saved = parseRecord(JSON.stringify(toRecord(k)))!;
-    expect(saved.lists![0].title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+    expect(saved.lists![0].title).toBe('Seraphon – Thunderquake Warhost (Kroak)');
     const rebuilt = createEngine(createScenario(saved.lists!));
     expect(replay(rebuilt, saved).state).toEqual(k.state);
   });

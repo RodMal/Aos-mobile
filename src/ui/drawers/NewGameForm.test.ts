@@ -17,16 +17,16 @@ describe('NewGameForm quick start with reserve / deep-strike abilities (M5k)', (
     expect(listHasDeployReserve(SYLVANETH_LORDS_OF_THE_CLAN)).toBe(false);
     expect(listHasDeployReserve(SERAPHON_PLACEHOLDER)).toBe(false);
 
-    // Any custom list containing a unit with a DEPLOY reserve ability (e.g. Starstone Bolas).
-    const customWithBolas: ArmyList = {
+    // Any custom list containing a unit with a DEPLOY reserve ability (e.g. The Hunt Begins).
+    const customWithHunt: ArmyList = {
       ...SERAPHON_PLACEHOLDER,
-      id: 'custom-bolas-test',
+      id: 'custom-hunt-test',
       units: [
         ...SERAPHON_PLACEHOLDER.units,
-        { name: 'Hunters of Huanchi with Starstone Bolas', regiment: 2 },
+        { name: 'Saurus Scar-Veteran on Aggradon (Scourge of Aqshy)', regiment: 3 },
       ],
     };
-    expect(listHasDeployReserve(customWithBolas)).toBe(true);
+    expect(listHasDeployReserve(customWithHunt)).toBe(true);
   });
 
   it('forces deploy mode on Quick start when either army has reserve / deep-strike abilities', () => {

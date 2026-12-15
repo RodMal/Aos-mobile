@@ -1,6 +1,7 @@
 /**
- * Seraphon activated abilities (M4h) through the touch UI: Coatl Familiar and Celestial Conduit
- * are offered when a spell is declared, and the combat abilities are offered while a fighter is
+ * Seraphon activated abilities (M4h) through the touch UI: Coatl Familiar (on the Skink Starseer)
+ * is offered when Lord Kroak declares a spell (D1a: the Starseer is a Priest now, and Celestial
+ * Conduit went with the old battletome), and the combat abilities are offered while a fighter is
  * picked without being listed under "Can fight".
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -15,7 +16,7 @@ interface Found {
   target: string;
 }
 
-/** The computer plays both sides until the Seraphon player (side 1) may cast with the Starseer. */
+/** The computer plays both sides until the Seraphon player (side 1) may cast with Lord Kroak. */
 async function findCast(page: Page): Promise<Found> {
   await page.goto('./?e2e=1&seed=5&side=1&fast=1&new=1');
   await page.waitForFunction(() => !!(window as unknown as { __aosTest?: unknown }).__aosTest);
@@ -30,7 +31,7 @@ async function findCast(page: Page): Promise<Found> {
         if (!d) break;
         if (d.kind === 'main' && d.player === 1 && d.phase === 'hero') {
           const starseer = Object.values(state.units).find(
-            (u: any) => u.owner === 1 && u.name === 'Skink Starseer' && u.status === 'battlefield',
+            (u: any) => u.owner === 1 && u.name === 'Lord Kroak' && u.status === 'battlefield',
           ) as any;
           const spell = starseer
             ? engine
@@ -100,7 +101,7 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
   await page.screenshot({ path: info.outputPath(`coatl-${info.project.name}.png`) });
   await coatl.click();
 
-  // The Astrolith Bearer's Celestial Conduit may still be offered; skipping casts the spell.
+  // Any other reaction still offered is skipped; that casts the spell.
   const skip = prompt.getByRole('button', { name: 'Skip', exact: true });
   for (let i = 0; i < 3 && (await prompt.isVisible().catch(() => false)); i++) {
     await skip.click();
@@ -109,6 +110,6 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
   await expect(prompt).toBeHidden();
   await page.getByRole('button', { name: 'Log' }).click();
   const log = (await page.getByTestId('log-list').textContent()) ?? '';
-  expect(log).toMatch(/Skink Starseer (casts|fails to cast|miscasts)/);
+  expect(log).toMatch(/Lord Kroak (casts|fails to cast|miscasts)/);
   expect(log).toContain('Coatl Familiar adds');
 });

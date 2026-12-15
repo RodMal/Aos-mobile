@@ -8,8 +8,6 @@ import { type Action, type PlayerId, type UnitId } from './types.js';
 import { currentFightTier, eligibleFighters } from './eligibility.js';
 import { advanceEndlessGrowth } from '../rules/factions/sylvaneth.js';
 import { advancePhase, finishTurn, startTurn } from './turns.js';
-import { vengeanceCandidates } from '../rules/factions/kroak.js';
-import { advanceVengeance } from './vengeance.js';
 import { startOfCombatOptions, unitOptions } from './decisions.js';
 import { startAttacks } from './placing.js';
 import { offerEndOfPhaseReaction } from './reactions.js';
@@ -113,21 +111,8 @@ export function settle(ctx: Ctx): void {
       continue;
     }
     if (
-      top.t === 'vengeance' &&
-      top.stage === 'pick' &&
-      vengeanceCandidates(ctx.scenario, s, top.player).length === 0
-    ) {
-      // Asked before the other player's Vengeance resolved; nothing is left in combat now.
-      s.stack.pop();
-      continue;
-    }
-    if (top.t === 'vengeance' && top.stage !== 'pick') {
-      if (advanceVengeance(ctx, top)) continue;
-      break;
-    }
-    if (
       top.t === 'reaction' &&
-      (top.trigger === 'start:combat' || top.options.some((o) => o.ability === 'maimAndTear')) &&
+      top.trigger === 'start:combat' &&
       startOfCombatOptions(ctx.scenario, s, top).length === 0
     ) {
       // An earlier ability used in this window left nothing for this one to do.

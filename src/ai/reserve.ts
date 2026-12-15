@@ -348,7 +348,7 @@ function tacticAmbushSpot(
 }
 
 /**
- * Deep strike within ranged weapon range (e.g. 10" Dartpipes for Star-venom) of a high-value
+ * Deep strike within ranged weapon range (e.g. 10" Dartpipes) of a high-value
  * enemy melee threat, staying >9" from all enemies and safe from hurting enemy faction terrain.
  */
 function rangedThreatAmbushSpot(

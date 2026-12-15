@@ -204,7 +204,9 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     const s = editable(startGame(engine, 1));
     // Round 1, Seraphon's Kroxigor alone facing Alarielle + Belthanos + Durthu in range of advancing.
     keepOnly(s, ['1:1', '0:0', '0:1', '0:2']);
-    placeUnit(scenario, s, '1:1', 42, 22);
+    // At 43" (not 42"): the Kroxigor's Move is 6" in the 2026 battletome, and one inch nearer it
+    // could charge this turn, when holding back no longer applies.
+    placeUnit(scenario, s, '1:1', 43, 22);
     placeUnit(scenario, s, '0:0', 22, 18); // Alarielle (Move 14)
     placeUnit(scenario, s, '0:1', 22, 22); // Belthanos (Move 12 + 2 War-horn = 14)
     placeUnit(scenario, s, '0:2', 24, 26); // Durthu (Move 6 + shooting 12)
@@ -216,11 +218,11 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     // Switch OFF: hammer walks forward alone toward the Monsters.
     const offGoal = seraphonGoal(scenario, s, s.units['1:1']!);
     expect(offGoal).not.toBeNull();
-    expect(offGoal!.x).toBeLessThan(42);
+    expect(offGoal!.x).toBeLessThan(43);
 
     // Switch ON: hammer refuses to advance alone into the multi-Monster kill zone (holds or steps back).
     const onGoal = seraphonGoal(scenario, s, s.units['1:1']!, { protectHammer: true });
-    expect(onGoal === null || (onGoal !== undefined && onGoal.x >= 42)).toBe(true);
+    expect(onGoal === null || (onGoal !== undefined && onGoal.x >= 43)).toBe(true);
   });
 
   // ─── 5. Threat focus: focus teleport-away threats (Belthanos) ───────────────

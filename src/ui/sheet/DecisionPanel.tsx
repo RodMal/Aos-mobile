@@ -85,23 +85,6 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
       return mine
         ? { title: 'Prayer answered', hint: 'Use the prayer now, or bank the ritual points.' }
         : { title: `${who} chants`, hint: 'The opponent is choosing…' };
-    case 'asterism':
-      return mine
-        ? {
-            title: d.stage === 'great' ? 'The Great Plan' : 'Further the Great Plan',
-            hint: 'Prophesy an Asterism.',
-          }
-        : { title: `${who} prophesies`, hint: 'The opponent is choosing…' };
-    case 'vengeance':
-      return mine
-        ? {
-            title: 'Vengeance of Azyr',
-            hint:
-              d.stage === 'pick'
-                ? 'Pick up to 3 Saurus or Kroxigor units in combat, or skip.'
-                : 'Pick the enemy unit to strike.',
-          }
-        : { title: `${who} Vengeance of Azyr`, hint: 'The opponent is choosing…' };
     case 'packChoice':
     case 'battleplanChoice':
       return mine
@@ -111,6 +94,10 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
       return mine
         ? { title: 'Pick the fugitive', hint: 'Burning for Vengeance: pick an enemy Hero.' }
         : { title: `${who} pick a fugitive`, hint: 'The opponent is choosing…' };
+    case 'asterism':
+    case 'vengeance':
+      // Asterisms and Vengeance of Azyr went with the old Seraphon battletome (D1a): never asked.
+      return { title: `${who} decision`, hint: 'The opponent is choosing…' };
   }
 }
 

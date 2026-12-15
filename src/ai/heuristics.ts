@@ -34,11 +34,7 @@ import {
 import { abilitiesOf, effectiveWard } from '../engine/abilities/effects.js';
 import { magicOptionsForUnit } from '../engine/abilities/magic.js';
 import { HUNTMASTERS_STRIKE_ID } from '../engine/abilities/sylvaneth.js';
-import {
-  FIERCE_GUARDIANS_ID,
-  POWER_UNLEASHED_ID,
-  VENGEFUL_FOREST_SPIRITS_ID,
-} from '../engine/factionTerrainActive.js';
+import { VENGEFUL_FOREST_SPIRITS_ID } from '../engine/factionTerrainActive.js';
 import { footprintsWithin } from '../engine/query.js';
 import { supremeUnbindBonus } from '../rules/factions/kroak.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
@@ -64,8 +60,6 @@ export interface BehaviourOpts extends PatternOpts {
   smartAmbush?: boolean;
   /** 8. Do not spend Magical Intervention on low-odds banishes. */
   smartIntervention?: boolean;
-  /** 9. M5x: the baseline uses Blood Frenzy whenever it is offered (free; the Oldblood's Strike-first). */
-  bloodFrenzy?: boolean;
   /** 10. M5x: Eruption of Fury spends the most rage dice even on a unit about to die. */
   doomedRage?: boolean;
   /** 11. M5x: Power Through prefers tagging an enemy shooter. */
@@ -95,7 +89,6 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     safeHeroes: Boolean(f.safeHeroes),
     smartAmbush: Boolean(f.smartAmbush),
     smartIntervention: Boolean(f.smartIntervention),
-    bloodFrenzy: Boolean(f.bloodFrenzy),
     doomedRage: Boolean(f.doomedRage),
     powerThroughTag: Boolean(f.powerThroughTag),
     tempoCounterCharge: Boolean(f.tempoCounterCharge),
@@ -146,11 +139,7 @@ export function unitExpectedDamage(
 
 // ─── 1. Targets: deprioritise enemy faction terrain ─────────────────────────────
 
-const IMPORTANT_TERRAIN_ABILITIES = new Set<string>([
-  VENGEFUL_FOREST_SPIRITS_ID,
-  POWER_UNLEASHED_ID,
-  FIERCE_GUARDIANS_ID,
-]);
+const IMPORTANT_TERRAIN_ABILITIES = new Set<string>([VENGEFUL_FOREST_SPIRITS_ID]);
 
 /**
  * True when destroying an enemy faction terrain piece clearly matters enough to attack it over
@@ -461,7 +450,7 @@ export function isLowOddsBanish(
  * True when `unit` has at least one worthwhile option under Magical Intervention: a castable
  * spell (respecting the Maelstrom guard), a prayer, a valid non-Maelstrom summon, or a banish
  * with success probability at least `minChance`. Returns false if the only thing the unit would
- * do is a low-odds banish (or Arcane Vassal alone).
+ * do is a low-odds banish.
  */
 export function interventionHasGoodOption(
   engine: Engine,

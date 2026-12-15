@@ -54,6 +54,8 @@ describe('position evaluation', () => {
           u.owner === 1 &&
           u.status === 'battlefield' &&
           scenario.profiles[u.profileId]!.points > 0 &&
+          // Faction terrain (the Realmshaper Engine now costs points) is not part of the army.
+          !scenario.profiles[u.profileId]!.isFactionTerrain &&
           u.models.some((m) => m.alive),
       )!;
 

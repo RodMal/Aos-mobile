@@ -1,12 +1,10 @@
 /**
- * Seraphon passives (M4f): Brutal Blows, Starspawned, Scaled Protectors, Beastmaster,
- * Selfless Protectors, Revivifying Energies and Ordered Cohorts. Readings: I100 to I102.
+ * Seraphon passives (M4f): Starspawned, Selfless Protectors, Revivifying Energies and Ordered
+ * Cohorts. Readings: I100 to I102.
  */
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import { attackModifiers } from '../../rules/core/modifiers.js';
-import { moveOf } from '../../rules/factions/seraphon.js';
-import { weaponMods } from '../combat.js';
 import type { Ctx } from '../ctx.js';
 import { allocatePending } from '../combat.js';
 import { allocateDamage } from '../damage.js';
@@ -48,45 +46,6 @@ const unit = (s: GameState, id: UnitId) => s.units[id]!;
 function ctxFor(s: GameState): Ctx {
   return { scenario, s, events: [], rng: new RngCursor(1) };
 }
-
-describe('Brutal Blows (786b-b219-e23-42f8)', () => {
-  const hammer = profileOf(scenario, unit(arena({ [KROXIGOR]: [30, 22] }), KROXIGOR)).weapons[0]!;
-
-  it('adds 1 Damage in melee against a unit of 10 or more models, not 9', () => {
-    const s = arena({ [KROXIGOR]: [30, 22], [DRYADS]: [30, 26] });
-    const dryads = unit(s, DRYADS);
-    const sit = {
-      attacker: unit(s, KROXIGOR),
-      target: dryads,
-      weapon: hammer,
-      mode: 'fight' as const,
-    };
-    expect(dryads.models.filter((m) => m.alive).length).toBeGreaterThanOrEqual(10);
-    const damage = (): number =>
-      attackModifiers(scenario, s, sit)
-        .filter((m) => m.stat === 'damage' && m.source === 'Brutal Blows')
-        .reduce((n, m) => n + m.value, 0);
-    expect(damage()).toBe(1);
-    expect(weaponMods(scenario, s, sit.attacker, dryads, hammer, 'fight').damage).toBe(1);
-    const alive = dryads.models.filter((m) => m.alive);
-    for (const m of alive.slice(0, alive.length - 9)) m.alive = false;
-    expect(dryads.models.filter((m) => m.alive)).toHaveLength(9);
-    expect(damage()).toBe(0);
-  });
-
-  it('does not apply to shooting attacks', () => {
-    const s = arena({ [KROXIGOR]: [30, 22], [DRYADS]: [30, 26] });
-    const sit = {
-      attacker: unit(s, KROXIGOR),
-      target: unit(s, DRYADS),
-      weapon: hammer,
-      mode: 'shoot' as const,
-    };
-    expect(attackModifiers(scenario, s, sit).filter((m) => m.source === 'Brutal Blows')).toEqual(
-      [],
-    );
-  });
-});
 
 describe('Starspawned (f571-744e-c103-8568)', () => {
   it('ignores the first damage point each phase for a Saurus or Kroxigor unit within 12"', () => {
@@ -150,53 +109,12 @@ describe('Starspawned and Fight Through the Pain', () => {
   });
 });
 
-describe('Scaled Protectors (3ffa-e9b3-901b-8d06)', () => {
-  it('ignores save modifiers and Rend for the Sunblood Pack only', () => {
-    const s = arena({ [SUNBLOOD]: [30, 22], [KROXIGOR]: [30, 28], [DRYADS]: [30, 40] });
-    const weapon = profileOf(scenario, unit(s, DRYADS)).weapons.find((w) => w.rend > 0);
-    const w = weapon ?? profileOf(scenario, unit(s, DRYADS)).weapons[0]!;
-    expect(unitGrants(scenario, s, unit(s, SUNBLOOD)).ignoreSaveModifiers).toBe(true);
-    expect(unitGrants(scenario, s, unit(s, KROXIGOR)).ignoreSaveModifiers).toBeUndefined();
-    const against = (id: UnitId) =>
-      weaponMods(scenario, s, unit(s, DRYADS), unit(s, id), w, 'fight');
-    expect(against(SUNBLOOD).save).toBe(0);
-    expect(against(SUNBLOOD).rend).toBe(-w.rend);
-    expect(against(KROXIGOR).rend).toBe(0);
-  });
-});
-
-describe('Beastmaster (5e50-d938-39d2-19a6)', () => {
-  it('adds 2" to Seraphon Cavalry and Monsters wholly within 12" of the bearer', () => {
-    const s = arena({
-      [SUNBLOOD]: [30, 22],
-      [BASTILADON]: [30, 28],
-      [KROXIGOR]: [30, 32],
-      [HUNTERS]: [30, 60],
-    });
-    expect(unit(s, SUNBLOOD).armyIndex).toBe(2);
-    const base = profileOf(scenario, unit(s, BASTILADON)).move;
-    expect(moveOf(scenario, s, unit(s, BASTILADON))).toBe(base + 2);
-    // Infantry get nothing, even in range.
-    expect(moveOf(scenario, s, unit(s, KROXIGOR))).toBe(
-      profileOf(scenario, unit(s, KROXIGOR)).move,
-    );
-  });
-
-  it('gives nothing to a Monster beyond 12" or once the bearer is gone', () => {
-    const far = arena({ [SUNBLOOD]: [30, 22], [BASTILADON]: [30, 60] });
-    const base = profileOf(scenario, unit(far, BASTILADON)).move;
-    expect(moveOf(scenario, far, unit(far, BASTILADON))).toBe(base);
-    const gone = arena({ [BASTILADON]: [30, 28] });
-    expect(moveOf(scenario, gone, unit(gone, BASTILADON))).toBe(base);
-  });
-});
-
 describe('Selfless Protectors (e49d-3d7e-2eee-a5e0)', () => {
   it('gives Ward (5+) to the unit and a Slann in its combat range', () => {
     const s = arena({ [GUARD]: [30, 22], [KROAK]: [30, 25.5], [WARRIORS]: [30, 50] });
     expect(effectiveWard(scenario, s, unit(s, GUARD))).toBe(5);
-    // Lord Kroak has Ward (4+) already, which is better.
-    expect(effectiveWard(scenario, s, unit(s, KROAK))).toBe(4);
+    // Lord Kroak has a printed Ward (5+) since the 2026 battletome: the same.
+    expect(effectiveWard(scenario, s, unit(s, KROAK))).toBe(5);
     expect(effectiveWard(scenario, s, unit(s, WARRIORS))).toBeUndefined();
   });
 

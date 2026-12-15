@@ -202,13 +202,13 @@ export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
 
 /**
  * A second legal Seraphon army, kept as a fixture for the engine's unit tests. The app and
- * the simulations play the owner's list, `SERAPHON_SUNCLAW_STARHOST`.
+ * the simulations play `SERAPHON_SUNCLAW_STARHOST`; the owner's current list is `SERAPHON_RAPTADON_HUNTERS`.
  */
 export const SERAPHON_PLACEHOLDER: ArmyList = {
   id: 'seraphon-placeholder',
-  title: 'Seraphon: Sunclaw Starhost (placeholder)',
+  title: 'Seraphon: Thunderquake Warhost (placeholder)',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Thunderquake Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   tacticCards: ['Siege of Ashes', 'Blazing Onslaught'],
   units: [
@@ -227,57 +227,94 @@ export const SERAPHON_PLACEHOLDER: ArmyList = {
 };
 
 /**
- * The owner's Seraphon list (Sigdex export, data v42): Sunclaw Starhost, 2000 points,
- * 3 drops, 137 wounds. Sigdex lists unit costs without enhancements: Coatl Familiar (20),
- * Armour Cruncher (10) and Morbid Conjuration (20) make up the last 50 points.
+ * The owner's earlier Seraphon list (Sigdex export, data v42), first built as a Sunclaw Starhost; the 2026
+ * battletome has no Sunclaw Starhost, so it is a Thunderquake Warhost (D1a). 1950 points under
+ * the 2026 data: units 1900, Armour Cruncher 10, Morbid Conjuration 20 and the Realmshaper Engine
+ * 20 (Coatl Familiar is free now). 3 drops. The simulations and test fixtures still play it;
+ * the owner's current list is `SERAPHON_RAPTADON_HUNTERS`.
  */
 export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
   id: 'seraphon-sunclaw-starhost',
-  title: 'Seraphon: Sunclaw Starhost',
+  title: 'Seraphon: Thunderquake Warhost',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Thunderquake Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   manifestationLore: 'Morbid Conjuration',
   tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
   units: [
     { name: 'Lord Kroak', regiment: 0, general: true },
     { name: 'Kroxigor', regiment: 0, reinforced: true, weapons: { 'Moonstone Hammer': 2 } },
-    { name: 'Sunblood Pack', regiment: 0, enhancements: ['Beastmaster'] },
+    { name: 'Sunblood Pack', regiment: 0 },
     { name: 'Saurus Guard', regiment: 0, reinforced: true },
     { name: 'Saurus Astrolith Bearer', regiment: 1 },
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Skink Starseer', regiment: 2, enhancements: ['Coatl Familiar'] },
     { name: 'Bastiladon with Ark of Sotek', regiment: 2, enhancements: ['Armour Cruncher'] },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 2 },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 2 },
+    { name: 'Hunters of Huanchi', regiment: 2 },
+    { name: 'Hunters of Huanchi', regiment: 2 },
   ],
   factionTerrain: 'Realmshaper Engine',
 };
 
 /**
+ * The owner's Seraphon list for the 2026 battletome (Sigdex export "Raptadon Hunters", data
+ * v43, General's Handbook 2026-27, owner 2026-12-15): Thunderquake Warhost around Blessed
+ * Tetaxi, eight Stegadons and a Stegadon Chief, 2000 points, 3 drops, 154 wounds. The app's
+ * default Seraphon army. Coatl Familiar and Being of the Stars cost nothing; Titanic Slam is 10.
+ */
+export const SERAPHON_RAPTADON_HUNTERS: ArmyList = {
+  id: 'seraphon-raptadon-hunters',
+  title: 'Seraphon: Raptadon Hunters',
+  faction: 'seraphon',
+  formation: 'Thunderquake Warhost',
+  spellLore: 'Lore of Celestial Manipulation',
+  prayerLore: 'Prayers to the Old Ones',
+  tacticCards: ['Blazing Onslaught', 'Burning for Vengeance'],
+  units: [
+    { name: 'Blessed Tetaxi, Prophet of Tepok', regiment: 0, general: true },
+    { name: 'Bastiladon with Ark of Sotek', regiment: 0 },
+    { name: 'Stegadon', regiment: 0 },
+    { name: 'Stegadon', regiment: 0 },
+    { name: 'Stegadon', regiment: 0 },
+    { name: 'Skink Starseer', regiment: 1 },
+    { name: 'Stegadon', regiment: 1 },
+    { name: 'Stegadon', regiment: 1 },
+    { name: 'Stegadon', regiment: 1 },
+    {
+      name: 'Stegadon Chief',
+      regiment: 2,
+      enhancements: ['Coatl Familiar', 'Being of the Stars', 'Titanic Slam'],
+    },
+    { name: 'Stegadon', regiment: 2 },
+    { name: 'Stegadon', regiment: 2 },
+  ],
+};
+
+/**
  * A tournament-style Seraphon list (an Old Town Throwdown 2026 list the owner supplied, see
- * the OTTD list in docs/research): Sunclaw Starhost around Lord Kroak, the Kroxigor and three
- * Saurus Warriors blocks, 2000 points under the pinned data with Morbid Conjuration's 20.
- * Named for the army, never a player (I123).
+ * the OTTD list in docs/research): built around Lord Kroak, the Kroxigor and three Saurus
+ * Warriors blocks. Under the 2026 battletome (D1a) it is a Thunderquake Warhost (no Sunclaw
+ * Starhost any more), and its Skink Starseer is dropped: Lord Kroak can't take one in his
+ * regiment, and with it the list was 2030 points. 1910 points: units 1860, Armour Cruncher 10,
+ * Morbid Conjuration 20 and the Realmshaper Engine 20. Named for the army, never a player (I123).
  */
 export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
   id: 'seraphon-sunclaw-kroak',
-  title: 'Seraphon – Sunclaw Starhost (Kroak)',
+  title: 'Seraphon – Thunderquake Warhost (Kroak)',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Thunderquake Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   manifestationLore: 'Morbid Conjuration',
   tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
   units: [
     { name: 'Lord Kroak', regiment: 0, general: true },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
-    { name: 'Hunters of Huanchi with Dartpipes', regiment: 0 },
+    { name: 'Hunters of Huanchi', regiment: 0 },
+    { name: 'Hunters of Huanchi', regiment: 0 },
     { name: 'Kroxigor', regiment: 0, reinforced: true, weapons: { 'Moonstone Hammer': 2 } },
-    { name: 'Skink Starseer', regiment: 0 },
     {
       name: 'Saurus Scar-Veteran on Carnosaur',
       regiment: 1,
-      enhancements: ['Incandescent Rectrices', 'Armour Cruncher', 'Being of the Stars'],
+      enhancements: ['Armour Cruncher', 'Being of the Stars'],
     },
     { name: 'Saurus Warriors', regiment: 1 },
     { name: 'Saurus Warriors', regiment: 1 },
@@ -292,8 +329,10 @@ export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
  * A Daughters of Khaine army built from recent tournament results (owner, 2026-12-13: no GW
  * export; build one from recent results). Modelled on a Coven of Blood list from the AoS Madrid
  * Championship 2026 (Woehammer, "Top Three AoS Lists for the AoS Madrid Championship 2026"),
- * fitted to 2000 points at the pinned points: its Blood Hags are not reinforced. The Shadow Queen
- * has no points: she comes with Morathi-Khaine, in her regiment. Task DK3.
+ * fitted to 2000 points at the pinned points: its Blood Hags are not reinforced, and since the
+ * 2026 data costs the Khainite Shadowstalkers 130 (was 100) it takes the Scourge of Aqshy
+ * Shadowstalkers (120) instead (D1a). The Shadow Queen has no points: she comes with
+ * Morathi-Khaine, in her regiment. Task DK3.
  */
 export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
   id: 'daughters-of-khaine-coven-of-blood',
@@ -314,7 +353,7 @@ export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
     { name: 'Slaughter Queen', regiment: 2, enhancements: ['Witchbrew'] },
     { name: 'Blood Hags', regiment: 2 },
     { name: 'High Gladiatrix', regiment: 2 },
-    { name: 'Khainite Shadowstalkers', regiment: 2 },
+    { name: 'Khainite Shadowstalkers (Scourge of Aqshy)', regiment: 2 },
   ],
   factionTerrain: 'Shrine of Dark Tribute',
 };
@@ -368,6 +407,7 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
+  SERAPHON_RAPTADON_HUNTERS,
   SERAPHON_SUNCLAW_STARHOST,
   SERAPHON_SUNCLAW_KROAK,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,

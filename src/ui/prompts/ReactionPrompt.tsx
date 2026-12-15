@@ -2,13 +2,9 @@
 import { useEffect, useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import {
-  ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
   ARMOUR_CRUNCHER_ROLL_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
-  CELESTIAL_CONDUIT_ID,
-  BLOOD_FRENZY_ID,
-  MAIM_AND_TEAR_ID,
   COATL_FAMILIAR_ID,
   GROUNDSHAKER_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -17,8 +13,6 @@ import {
   MERCILESS_AMBUSH_ID,
   RHYTHM_OF_THE_CHASE_ID,
   SCYTHING_BLADE_ID,
-  STAR_VENOM_ID,
-  VENOMITE_SWARM_ID,
   VENGEFUL_FOREST_SPIRITS_ID,
   WYLDWOOD_REVENANTS_ID,
 } from '../../engine/index.js';
@@ -36,7 +30,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
   const [peek, setPeek] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
-  const [ark, setArk] = useState<string[]>([]);
+  const [picks, setPicks] = useState<string[]>([]);
   const cp = state.players[human].cp;
   const trigger = triggerUnit(d.trigger);
   const listed = [...new Set(d.options.map((o) => o.unit))];
@@ -164,19 +158,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               </button>
             );
           }
-          if (o.ability === 'bloodFrenzy') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="blood-frenzy"
-                {...hover}
-                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId: BLOOD_FRENZY_ID })}
-              >
-                Blood Frenzy (3+ for Strike-first) · {unitName} · Free
-              </button>
-            );
-          }
           if (o.ability === 'vengefulForestSpirits') {
             return (
               <button
@@ -193,20 +174,15 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               </button>
             );
           }
-          if (o.ability === 'arkOfSotek' || o.ability === 'oubliette') {
-            const oubliette = o.ability === 'oubliette';
+          if (o.ability === 'oubliette') {
             const max = o.maxTargets ?? 1;
-            const mine = ark.filter((t) => o.targets?.includes(t));
+            const mine = picks.filter((t) => o.targets?.includes(t));
             return (
-              <div
-                key={i}
-                className="stack"
-                data-testid={oubliette ? 'bound-oubliette' : 'ark-of-sotek'}
-              >
+              <div key={i} className="stack" data-testid="bound-oubliette">
                 <div
                   className="row-chips"
                   role="group"
-                  aria-label={`${oubliette ? 'Bound for the Great Oubliette' : 'Ark of Sotek'} targets, up to ${max}`}
+                  aria-label={`Bound for the Great Oubliette targets, up to ${max}`}
                 >
                   {(o.targets ?? []).map((t) => (
                     <button
@@ -219,7 +195,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                           !canAddAbilityTarget({ option: o, targets: mine }, t))
                       }
                       onClick={() =>
-                        setArk(mine.includes(t) ? mine.filter((x) => x !== t) : [...mine, t])
+                        setPicks(mine.includes(t) ? mine.filter((x) => x !== t) : [...mine, t])
                       }
                     >
                       {state.units[t]?.name ?? t}
@@ -228,21 +204,21 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                 </div>
                 <button
                   className="btn wide"
-                  data-testid={oubliette ? 'bound-oubliette-use' : 'ark-of-sotek-use'}
+                  data-testid="bound-oubliette-use"
                   disabled={mine.length === 0}
                   {...hover}
                   onClick={() => {
                     dispatch({
                       t: 'ability',
                       unit: o.unit,
-                      abilityId: oubliette ? BOUND_FOR_THE_GREAT_OUBLIETTE_ID : ARK_OF_SOTEK_ID,
+                      abilityId: BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
                       targets: mine,
                     });
-                    setArk([]);
+                    setPicks([]);
                   }}
                 >
-                  {oubliette ? 'Bound for the Great Oubliette' : 'Ark of Sotek'} · {unitName} ·{' '}
-                  {mine.length} of up to {max} targets · Free
+                  Bound for the Great Oubliette · {unitName} · {mine.length} of up to {max} targets
+                  · Free
                 </button>
               </div>
             );
@@ -250,8 +226,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
           if (
             o.ability === 'livingBatteringRam' ||
             o.ability === 'groundshaker' ||
-            o.ability === 'venomiteSwarm' ||
-            o.ability === 'maimAndTear' ||
             o.ability === 'armourCruncher' ||
             o.ability === 'armourCruncherRoll'
           ) {
@@ -262,8 +236,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                 'living-battering-ram',
               ],
               groundshaker: ['Groundshaker', GROUNDSHAKER_ID, 'groundshaker'],
-              venomiteSwarm: ['Venomite Swarm', VENOMITE_SWARM_ID, 'venomite-swarm'],
-              maimAndTear: ['Maim and Tear', MAIM_AND_TEAR_ID, 'maim-and-tear'],
               armourCruncher: [
                 'Armour Cruncher (spend a rage dice)',
                 ARMOUR_CRUNCHER_ID,
@@ -315,21 +287,6 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               </button>
             ));
           }
-          if (o.ability === 'starVenom') {
-            return (o.targets ?? []).map((target) => (
-              <button
-                key={`${i}-${target}`}
-                className="btn wide"
-                data-testid="star-venom"
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: STAR_VENOM_ID, target })
-                }
-              >
-                Star-venom · {unitName} on {state.units[target]?.name ?? target} · Free
-              </button>
-            ));
-          }
           if (o.ability === 'mercilessAmbush') {
             return (
               <button
@@ -361,23 +318,18 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               </button>
             );
           }
-          if (o.ability === 'celestialConduit' || o.ability === 'coatlFamiliar') {
-            const conduit = o.ability === 'celestialConduit';
+          if (o.ability === 'coatlFamiliar') {
             return (
               <button
                 key={i}
                 className="btn wide"
-                data-testid={conduit ? 'celestial-conduit' : 'coatl-familiar'}
+                data-testid="coatl-familiar"
                 {...hover}
                 onClick={() =>
-                  dispatch({
-                    t: 'ability',
-                    unit: o.unit,
-                    abilityId: conduit ? CELESTIAL_CONDUIT_ID : COATL_FAMILIAR_ID,
-                  })
+                  dispatch({ t: 'ability', unit: o.unit, abilityId: COATL_FAMILIAR_ID })
                 }
               >
-                {conduit ? 'Celestial Conduit' : 'Coatl Familiar (add D6)'} · {unitName} · Free
+                Coatl Familiar (add D6) · {unitName} · Free
               </button>
             );
           }

@@ -1,8 +1,11 @@
-/** Groundshaker, Venomite Swarm and Ark of Sotek are offered in the start-of-combat window (R14). */
+/**
+ * Groundshaker and Armour Cruncher are offered in the start-of-combat window (R14). Venomite Swarm
+ * and Ark of Sotek went with the old Seraphon battletome (D1a).
+ */
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
 
-test('the start-of-combat window offers Groundshaker, Venomite Swarm or Ark of Sotek before any fighter is picked', async ({
+test('the start-of-combat window offers Groundshaker or Armour Cruncher before any fighter is picked', async ({
   page,
 }, info) => {
   test.setTimeout(240_000);
@@ -10,21 +13,13 @@ test('the start-of-combat window offers Groundshaker, Venomite Swarm or Ark of S
     d.kind === 'reaction' &&
     d.player === 0 &&
     d.trigger === 'start:combat' &&
-    d.options.some(
-      (o) =>
-        o.ability === 'groundshaker' || o.ability === 'venomiteSwarm' || o.ability === 'arkOfSotek',
-    )
+    d.options.some((o) => o.ability === 'groundshaker' || o.ability === 'armourCruncherRoll')
       ? 'window'
       : null,
   );
   const prompt = page.getByTestId('reaction');
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText('before any unit fights');
-  // The Ark picks its targets first: its button is there but disabled until one is chosen.
-  const ark = prompt.getByTestId('ark-of-sotek-use');
-  if ((await ark.count()) > 0 && (await ark.isDisabled())) {
-    await prompt.locator('[data-testid="ark-of-sotek"] .chip').first().click();
-  }
   await page.screenshot({ path: `test-results/start-of-combat-${info.project.name}.png` });
   const clicked = prompt.locator('button', { hasText: /Free$/ }).first();
   const label = (await clicked.textContent()) ?? '';

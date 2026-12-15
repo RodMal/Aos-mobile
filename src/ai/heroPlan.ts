@@ -6,8 +6,7 @@
  * `DECISION_NODES` / `TURN_NODES` budget (`budget.ts`), comparing CP spending against
  * `priors.cpValue` per CP kept:
  *
- * - Hero phase magic: spell and prayer targets, cast order (resolving a follow-up cast for
- *   combo setup spells like Celestial Doom), manifestation summons (Malevolent Maelstrom stays
+ * - Hero phase magic: spell and prayer targets, cast order, manifestation summons (Malevolent Maelstrom stays
  *   off per I130; casters avoid spells within 12" of an own Maelstrom per M5w2) and banishments.
  * - Command-point spending and kept CP: Rally (own and enemy hero phase), All-out Attack
  *   (shooting and combat, when the `targets` switch is off), All-out Defence, Counter-charge,
@@ -15,23 +14,18 @@
  *   phase, preserving objective control). Kept CP is valued by `priors.cpValue` (with a 1.5x
  *   reserve premium on the first 2 CP kept in turn 0 for the opponent's turn, tapering to 0 at
  *   the end of turn 1 when unused CP are lost, I5).
- * - Reactions: unbinds, cast reactions (Coatl Familiar, Celestial Conduit), start-of-combat
- *   abilities (Groundshaker, Rhythm of the Chase, Fury of The Forest, Venomite Swarm, Ark of
- *   Sotek, Armour Cruncher, Blood Frenzy), Covering Fire, Magical Intervention,
- *   Fight Through the Pain, Glamourweave, Star-venom, Living Battering Ram, Huntmaster's Strike,
- *   Maim and Tear and Scything Blade.
+ * - Reactions: unbinds, cast reactions (Coatl Familiar), start-of-combat abilities
+ *   (Groundshaker, Rhythm of the Chase, Fury of The Forest, Armour Cruncher), Covering Fire,
+ *   Magical Intervention, Fight Through the Pain, Glamourweave, Living Battering Ram,
+ *   Huntmaster's Strike and Scything Blade.
  *
  * Pure: no DOM, React, clock or `Math.random`; never reads `state.rng` and never mutates `state`.
  */
 import { activeObjectives } from '../rules/core/objectives.js';
 import {
-  ARK_OF_SOTEK_ID,
   ARMOUR_CRUNCHER_ID,
-  CELESTIAL_CONDUIT_ID,
   COATL_FAMILIAR_ID,
   IllegalActionError,
-  STAR_VENOM_ID,
-  VENOMITE_SWARM_ID,
   aliveCount,
   currentPlacement,
   enemiesInCombat,
@@ -44,7 +38,6 @@ import {
   profileOf,
   unitCentre,
   unitDistance,
-  unitWhollyWithin,
   unitsOf,
   unitsWithin,
   type Action,
@@ -66,7 +59,6 @@ import {
   DETONATION_RANGE,
   MECHANISMS_OF_TIME_ID,
 } from '../engine/abilities/manifestations.js';
-import { BLOOD_FRENZY_ID, MAIM_AND_TEAR_ID } from '../engine/abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -76,12 +68,12 @@ import {
   WYLDWOOD_REVENANTS_ID,
 } from '../engine/abilities/sylvaneth.js';
 import { canRally, commandBlocker, powerThroughTargets } from '../engine/eligibility.js';
-import { POWER_UNLEASHED_ID, VENGEFUL_FOREST_SPIRITS_ID } from '../engine/factionTerrainActive.js';
+import { VENGEFUL_FOREST_SPIRITS_ID } from '../engine/factionTerrainActive.js';
 import { npcOubliettePicks } from '../engine/manifestations.js';
 import { inCreepingOvergrowth } from '../engine/overgrowth.js';
 import { ARMOUR_CRUNCHER_ROLL_ID } from '../engine/seraphonActive.js';
 import { SCYTHING_BLADE_ID } from '../engine/sweep.js';
-import { ARCANE_VASSAL_ID, supremeUnbindBonus } from '../rules/factions/kroak.js';
+import { supremeUnbindBonus } from '../rules/factions/kroak.js';
 import {
   MAELSTROM_SUMMON_ENABLED,
   bestAllocations,
@@ -114,7 +106,7 @@ import {
   RESOLVE_MAX_ACTIONS,
   type SearchBudget,
 } from './search.js';
-import { CELESTIAL_DELIVERANCE_ID, CELESTIAL_DOOM_ID, COMETS_CALL_ID } from './seraphonMagic.js';
+import { COMETS_CALL_ID } from './seraphonMagic.js';
 import { twoDiceChance } from './sylvaneth.js';
 
 /** Bitmask bits in `priors.heroOff` for measuring or turning off individual sub-behaviours. */
@@ -151,8 +143,6 @@ const GRASPING_ROOTS_ID = '77cf-59bd-fc8e-f6c7';
 const SONG_OF_THE_LOST_ID = 'a865-102f-ce95-480c';
 const SONG_OF_DREAD_ID = '4c37-4bd5-f9d5-170a';
 const SONG_OF_WAR_ID = '1b5b-a2e8-6dd3-17fb';
-const MYSTICAL_UNFORGING_ID = 'e0c2-6f59-3b19-9e51';
-const SPEED_OF_HUANCHI_ID = '6086-ce9b-38be-28b2';
 const METAMORPHOSIS_ID = 'b4bf-ef71-9dfe-e837';
 const ENRAGE_THE_SPITES_ID = 'a924-fd6e-9278-4d4c';
 
@@ -169,7 +159,6 @@ const FREE_HERO_ABILITIES = new Set<string>([
   LIFEBLOOM_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   MECHANISMS_OF_TIME_ID,
-  POWER_UNLEASHED_ID,
   'awakened-wyldwood-setup',
   'place-of-power',
   '1f2e-c722-562b-d29b', // Scry the Stars
@@ -177,14 +166,10 @@ const FREE_HERO_ABILITIES = new Set<string>([
 
 /** Free reaction abilities that have no downside and should never be skipped due to roll variance. */
 const FREE_BENEFICIAL_REACTIONS = new Set<string>([
-  'arkOfSotek',
-  'venomiteSwarm',
   'groundshaker',
   'rhythmOfTheChase',
   'vengefulForestSpirits',
   'armourCruncherRoll',
-  'bloodFrenzy',
-  'maimAndTear',
   'livingBatteringRam',
   'lifebloom',
   'oubliette',
@@ -341,20 +326,6 @@ function baselineMeleeOutput(scenario: Scenario, u: UnitState): number {
   return total;
 }
 
-/** Expected melee damage of `u`'s weapons that have Rend >= 1. */
-function rendingMeleeOutput(scenario: Scenario, u: UnitState): number {
-  const n = aliveCount(u);
-  if (n === 0) return 0;
-  const p = profileOf(scenario, u);
-  const champions = u.models.filter((m, i) => m.alive && p.models[i]?.champion).length;
-  let total = 0;
-  for (const w of p.weapons) {
-    if (w.kind !== 'melee' || w.rend <= 0) continue;
-    total += expectedDamage(w, expectedAttacks(w, n, champions), { save: 4, ward: null }).total;
-  }
-  return total;
-}
-
 /** Expected melee damage `u` deals against a specific target `t`. */
 function meleeInto(scenario: Scenario, u: UnitState, t: UnitState): number {
   const n = aliveCount(u);
@@ -431,8 +402,7 @@ function sideEffectsValue(
         const engaged = inCombat(scenario, state, t);
         const gap = engaged ? 0 : nearestGap(t, theirs);
         const hasRunCharge = effects.some(
-          (e) =>
-            e.targetUnit === t.id && (e.id === ZEPHYRSPITE_RUSH_ID || e.id === SPEED_OF_HUANCHI_ID),
+          (e) => e.targetUnit === t.id && e.id === ZEPHYRSPITE_RUSH_ID,
         );
         const reach = tp.move + (hasRunCharge ? 11.5 : 7.5);
         let prob = 0;
@@ -441,7 +411,7 @@ function sideEffectsValue(
         else if (ownTurn && gap <= reach + 3) prob = 0.35;
         else if (eff.id === SONG_OF_WAR_ID && gap <= 14) prob = 0.35;
         score += dmg * 0.24 * prob * avgEnemyWoundVp;
-      } else if (eff.id === ZEPHYRSPITE_RUSH_ID || eff.id === SPEED_OF_HUANCHI_ID) {
+      } else if (eff.id === ZEPHYRSPITE_RUSH_ID) {
         if (t.owner !== side || inCombat(scenario, state, t)) continue;
         if (state.round === 1 && hasKeyword(scenario, t, 'MONSTER')) continue;
         const dmg = baselineMeleeOutput(scenario, t);
@@ -470,35 +440,11 @@ function sideEffectsValue(
         if (gap <= tp.move + 12) {
           score += dmg * 0.16 * avgOwnWoundVp;
         }
-      } else if (eff.id === MYSTICAL_UNFORGING_ID) {
-        if (t.owner === side) continue;
-        const dmg = rendingMeleeOutput(scenario, t);
-        if (dmg <= 0) continue;
-        const gap = inCombat(scenario, state, t) ? 0 : nearestGap(t, mine);
-        if (gap <= 14) {
-          score += dmg * 0.2 * avgOwnWoundVp;
-        }
       } else if (eff.id === SONG_OF_DREAD_ID) {
         if (t.owner === side || inCombat(scenario, state, t)) continue;
         const inOver = inCreepingOvergrowth(scenario, state, t, side, false);
         const mult = inOver ? 1.5 : 0.4;
         score += mult * woundVpWithTotal(scenario, t, theirTotal, aliveWeight);
-      } else if (eff.id === CELESTIAL_DOOM_ID) {
-        if (t.owner === side) continue;
-        const ward = tp.ward ?? unitGrants(scenario, state, t).ward;
-        if (ward == null) continue;
-        const wardSave = (7 - ward) / 6;
-        const gap = nearestGap(t, mine);
-        const reachFactor = gap <= 18 ? 1 : 0.3;
-        score +=
-          4 * wardSave * reachFactor * woundVpWithTotal(scenario, t, theirTotal, aliveWeight);
-      } else if (eff.id === STAR_VENOM_ID) {
-        if (t.owner === side) continue;
-        const dmg = baselineMeleeOutput(scenario, t);
-        const gap = inCombat(scenario, state, t) ? 0 : nearestGap(t, mine);
-        if (dmg > 0 && gap <= 12) {
-          score += dmg * 0.22 * avgOwnWoundVp;
-        }
       } else if (eff.id === ARMOUR_CRUNCHER_ID) {
         if (t.owner === side) continue;
         const attackers = mine.filter((u) => !u.fought && unitDistance(scenario, u, t) <= 3.1);
@@ -510,24 +456,12 @@ function sideEffectsValue(
         if (dmg > 0 && inCombat(scenario, state, t)) {
           score += dmg * 0.35 * avgOwnWoundVp;
         }
-      } else if (eff.id === FURY_OF_THE_FOREST_ID || eff.id === BLOOD_FRENZY_ID) {
+      } else if (eff.id === FURY_OF_THE_FOREST_ID) {
         if (t.owner !== side || t.fought) continue;
         const dmg = baselineMeleeOutput(scenario, t);
         if (dmg > 0 && inCombat(scenario, state, t)) {
           score += dmg * 0.45 * avgEnemyWoundVp;
         }
-      } else if (eff.id === CELESTIAL_CONDUIT_ID) {
-        const bearer = state.units[eff.sourceUnit];
-        if (!bearer || bearer.status !== 'battlefield') continue;
-        const helped = mine.some(
-          (u) =>
-            (u.id === bearer.id || unitWhollyWithin(scenario, bearer, u, 12)) &&
-            activeObjectives(scenario, state).some((o) => {
-              const c = unitCentre(u);
-              return Math.hypot(o.x - c.x, o.y - c.y) <= 12 + o.radius;
-            }),
-        );
-        if (helped) score += 0.35;
       }
     }
   }
@@ -703,19 +637,13 @@ function positionValue(
 
 // ─── Rollout helpers (forked dice, bounded horizon, budgeted) ───────────────────
 
-/**
- * Resolves `action` in `player`'s hero phase. When `playFollowUp` is true (combo setup like
- * Celestial Doom against a warded enemy), resolves up to 1 follow-up cast while budget allows,
- * counting every extra `resolve` against `budget`.
- */
+/** Resolves `action` in `player`'s hero phase. */
 function resolveHeroMagic(
   engine: Engine,
   fork: GameState,
   action: Action,
   player: PlayerId,
   isIntervention: boolean,
-  playFollowUp: boolean,
-  budget: SearchBudget,
   opts?: BehaviourOpts,
 ): GameState {
   if (isIntervention) {
@@ -724,15 +652,7 @@ function resolveHeroMagic(
   const theirs = opponentPolicy();
   const policy = (e: Engine, st: GameState) =>
     engine.decision(st)?.player === player ? chooseAction(e, st, opts) : theirs(e, st);
-  let s = resolve(engine, fork, action, player, policy);
-  if (!playFollowUp || budget.used >= budget.nodes) return s;
-  const d = engine.decision(s);
-  if (!d || d.kind !== 'main' || d.phase !== 'hero' || d.player !== player) return s;
-  const next = policy(engine, s);
-  if (next.t === 'pass' || next.t === 'command') return s;
-  budget.used++;
-  s = resolve(engine, s, next, player, policy);
-  return s;
+  return resolve(engine, fork, action, player, policy);
 }
 
 /**
@@ -873,16 +793,8 @@ function staticTargetScore(
   if (abilityId === COMETS_CALL_ID) {
     return dupPenalty + teleBonus + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
   }
-  if (
-    abilityId === CELESTIAL_DELIVERANCE_ID ||
-    abilityId === METAMORPHOSIS_ID ||
-    abilityId === ENRAGE_THE_SPITES_ID
-  ) {
+  if (abilityId === METAMORPHOSIS_ID || abilityId === ENRAGE_THE_SPITES_ID) {
     return dupPenalty + teleBonus + (n === 1 && left <= 3 ? 1000 : 0) + p.points;
-  }
-  if (abilityId === CELESTIAL_DOOM_ID) {
-    const ward = p.ward ?? unitGrants(scenario, state, u).ward;
-    return dupPenalty + teleBonus + (ward != null ? 1500 : -500) + p.points;
   }
   if (abilityId === JADE_THORNS_ID || abilityId === SONG_OF_WAR_ID) {
     const engaged = inCombat(scenario, state, u);
@@ -890,7 +802,7 @@ function staticTargetScore(
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
     return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
   }
-  if (abilityId === ZEPHYRSPITE_RUSH_ID || abilityId === SPEED_OF_HUANCHI_ID) {
+  if (abilityId === ZEPHYRSPITE_RUSH_ID) {
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
     const bandBonus = near > p.move + 5.5 && near <= p.move + 13.5 ? 800 : 0;
@@ -899,9 +811,6 @@ function staticTargetScore(
   if (abilityId === GRASPING_ROOTS_ID) {
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;
     return dupPenalty + teleBonus + baselineMeleeOutput(scenario, u) * 30 + p.points * 0.2;
-  }
-  if (abilityId === MYSTICAL_UNFORGING_ID) {
-    return dupPenalty + teleBonus + rendingMeleeOutput(scenario, u) * 35 + p.points * 0.2;
   }
   if (abilityId === SONG_OF_THE_LOST_ID) {
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
@@ -939,13 +848,7 @@ function magicCandidates(
       .unitOptions(state, unit.id)
       .filter((o): o is Extract<UnitOption, { t: 'ability' }> => o.t === 'ability');
     for (const o of opts) {
-      if (
-        o.kind !== 'spell' &&
-        o.kind !== 'prayer' &&
-        o.kind !== 'summon' &&
-        o.kind !== 'banish' &&
-        o.abilityId !== ARCANE_VASSAL_ID
-      ) {
+      if (o.kind !== 'spell' && o.kind !== 'prayer' && o.kind !== 'summon' && o.kind !== 'banish') {
         continue;
       }
       // M5w2 (I130): do not cast spells (summons included) within 12" of our own Maelstrom.
@@ -989,19 +892,6 @@ function magicCandidates(
         continue;
       }
 
-      if (o.abilityId === ARCANE_VASSAL_ID) {
-        for (const tid of o.targets) {
-          if (nearOwnMaelstrom(scenario, state, state.units[tid]!)) continue;
-          ranked.push({
-            action: { t: 'ability', unit: unit.id, abilityId: ARCANE_VASSAL_ID, target: tid },
-            score: 800,
-            kind: 'vassal',
-            abilityId: ARCANE_VASSAL_ID,
-          });
-        }
-        continue;
-      }
-
       if (o.targets.length === 0) {
         ranked.push({
           action: { t: 'ability', unit: unit.id, abilityId: o.abilityId },
@@ -1038,13 +928,7 @@ function magicCandidates(
         for (const tid of sortedTargets.slice(0, 2)) {
           const s = staticTargetScore(engine, state, o.abilityId, tid, focusTele);
           const damageBoost =
-            o.abilityId === CELESTIAL_DELIVERANCE_ID ||
-            o.abilityId === COMETS_CALL_ID ||
-            o.abilityId === METAMORPHOSIS_ID
-              ? 600
-              : o.abilityId === CELESTIAL_DOOM_ID
-                ? 500
-                : 0;
+            o.abilityId === COMETS_CALL_ID || o.abilityId === METAMORPHOSIS_ID ? 600 : 0;
           ranked.push({
             action: { t: 'ability', unit: unit.id, abilityId: o.abilityId, target: tid },
             score: damageBoost + s,
@@ -1286,8 +1170,6 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
   switch (o.ability) {
     case 'unbind':
       return [{ t: 'ability', unit: o.unit, abilityId: 'unbind' }];
-    case 'celestialConduit':
-      return [{ t: 'ability', unit: o.unit, abilityId: CELESTIAL_CONDUIT_ID }];
     case 'coatlFamiliar':
       return [{ t: 'ability', unit: o.unit, abilityId: COATL_FAMILIAR_ID }];
     case 'wyldwoodRevenants':
@@ -1336,39 +1218,17 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
           ]
         : [];
     }
-    case 'arkOfSotek': {
-      const ranked = [...(o.targets ?? [])].sort(
-        (a, b) =>
-          profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
-      );
-      return ranked.length > 0
-        ? [
-            {
-              t: 'ability',
-              unit: o.unit,
-              abilityId: ARK_OF_SOTEK_ID,
-              targets: ranked.slice(0, o.maxTargets ?? 1),
-            },
-          ]
-        : [];
-    }
     case 'groundshaker':
     case 'rhythmOfTheChase':
-    case 'venomiteSwarm':
     case 'armourCruncher':
     case 'armourCruncherRoll':
-    case 'livingBatteringRam':
-    case 'starVenom':
-    case 'maimAndTear': {
+    case 'livingBatteringRam': {
       const idMap: Record<string, string> = {
         groundshaker: GROUNDSHAKER_ID,
         rhythmOfTheChase: RHYTHM_OF_THE_CHASE_ID,
-        venomiteSwarm: VENOMITE_SWARM_ID,
         armourCruncher: ARMOUR_CRUNCHER_ID,
         armourCruncherRoll: ARMOUR_CRUNCHER_ROLL_ID,
         livingBatteringRam: LIVING_BATTERING_RAM_ID,
-        starVenom: STAR_VENOM_ID,
-        maimAndTear: MAIM_AND_TEAR_ID,
       };
       const abilityId = idMap[o.ability]!;
       const targets = [...(o.targets ?? [])].sort(
@@ -1391,8 +1251,6 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
         .slice(0, 2)
         .map((target): Action => ({ t: 'ability', unit: o.unit, abilityId, target }));
     }
-    case 'bloodFrenzy':
-      return [{ t: 'ability', unit: o.unit, abilityId: BLOOD_FRENZY_ID }];
     case 'huntmastersStrike':
       return [{ t: 'ability', unit: o.unit, abilityId: HUNTMASTERS_STRIKE_ID }];
     default:
@@ -1645,7 +1503,7 @@ function reactionChoice(
   }
 
   // 6. All other reactions (unbind, castReact, start:combat, coveringFire, fightThroughThePain,
-  //    glamourweave, wyldwoodRevenants, starVenom, livingBatteringRam, huntmastersStrike, maimAndTear).
+  //    glamourweave, wyldwoodRevenants, livingBatteringRam, huntmastersStrike).
   if (isOff(config, HERO_OFF.reactions)) return baseline;
   if (d.options.every((o) => o.ability === 'wyldwoodRevenants')) return baseline;
 
@@ -1721,25 +1579,8 @@ export function plannedHeroAction(
 
     const isIntervention = state.stack[state.stack.length - 1]?.t === 'magicalIntervention';
 
-    // 1a. Magic: spells, prayers, manifestation summons, banishments, Arcane Vassal.
+    // 1a. Magic: spells, prayers, manifestation summons, banishments.
     if (!isOff(config, HERO_OFF.magic)) {
-      // Preserve the Seraphon magic plan (M5t, I127) for Arcane Vassal and unwarded Celestial
-      // Deliverance so dice noise never overrides Kroak's mortal-wound plan (like I132).
-      if (baseline.t === 'ability' && baseline.abilityId === ARCANE_VASSAL_ID) {
-        return baseline;
-      }
-      if (baseline.t === 'ability' && baseline.abilityId === CELESTIAL_DELIVERANCE_ID) {
-        const tgt = baseline.target ? state.units[baseline.target] : undefined;
-        const tgtWard =
-          tgt &&
-          (profileOf(engine.scenario, tgt).ward ?? unitGrants(engine.scenario, state, tgt).ward) !=
-            null;
-        const doomed =
-          tgt &&
-          (state.effects ?? []).some((e) => e.id === CELESTIAL_DOOM_ID && e.targetUnit === tgt.id);
-        if (!tgtWard || doomed) return baseline;
-      }
-
       const magicCap = Math.min(maxCands, Math.floor(prior(config, 'heroCandidates', 3)));
       const cands = magicCandidates(
         engine,
@@ -1762,12 +1603,7 @@ export function plannedHeroAction(
             salt: SALT.magic + state.round * 17 + (isIntervention ? 99 : 0),
             samples: magicSamples,
             margin: prior(config, 'heroMagicMargin', 0.25),
-            rollout: (fork, a, b) => {
-              const followUp =
-                a.t === 'ability' &&
-                (a.abilityId === CELESTIAL_DOOM_ID || a.abilityId === ARCANE_VASSAL_ID);
-              return resolveHeroMagic(engine, fork, a, d.player, isIntervention, followUp, b, opts);
-            },
+            rollout: (fork, a) => resolveHeroMagic(engine, fork, a, d.player, isIntervention, opts),
           },
           meter,
         );

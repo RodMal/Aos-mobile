@@ -27,7 +27,8 @@ import type { Placement } from '../types.js';
 
 const DRYADS = '0:6';
 const DURTHU = '0:2';
-const STARSEER = '1:6';
+const KROAK = '1:0'; // a Wizard (the Skink Starseer is a Priest since the 2026 battletome)
+const STARSEER = '1:6'; // Fly
 const SAURUS_GUARD = '1:3';
 
 const WS_HORRORGHAST = 'f935-2383-94ba-3be2';
@@ -126,28 +127,28 @@ describe('Horrorghast: Harbinger of Horror (a59-1e45-94a8-3c90)', () => {
 
 describe('Lauchon the Soulseeker: Traverse the Tides of Death (2e3f-3b03-af72-7a50)', () => {
   it('moves Lauchon, then sets the Wizard up within 3" of it, not in combat, for 1 mortal damage', () => {
-    const s = arena([STARSEER, DRYADS], 1, 'movement');
-    placeUnit(scenario, s, STARSEER, 10, 10);
+    const s = arena([KROAK, DRYADS], 1, 'movement');
+    placeUnit(scenario, s, KROAK, 10, 10);
     placeUnit(scenario, s, DRYADS, 40, 40);
-    const lauchon = addManifestation(s, 1, WS_LAUCHON, [[12, 10]], STARSEER);
+    const lauchon = addManifestation(s, 1, WS_LAUCHON, [[12, 10]], KROAK);
     const opt = engine
       .unitOptions(s, lauchon)
       .find((o) => o.t === 'ability' && o.abilityId === TRAVERSE_ID);
-    expect(opt).toMatchObject({ targets: [STARSEER] });
+    expect(opt).toMatchObject({ targets: [KROAK] });
     let st = engine.apply(s, {
       t: 'ability',
       unit: lauchon,
       abilityId: TRAVERSE_ID,
-      target: STARSEER,
+      target: KROAK,
     }).state;
     expect(st.stack.at(-1)).toMatchObject({ unit: lauchon, reason: 'normal', allowance: 12 });
     st = engine.apply(st, { t: 'place', placement: one(lauchon, 20, 16) }).state;
-    expect(st.stack.at(-1)).toMatchObject({ unit: STARSEER, relocate: { kind: 'traverse' } });
-    expect(engine.checkPlacement(st, one(STARSEER, 10, 10)).length).toBeGreaterThan(0);
-    const before = st.units[STARSEER]!.damage;
-    st = engine.apply(st, { t: 'place', placement: one(STARSEER, 20, 18.5) }).state;
-    expect(st.units[STARSEER]!.models[0]).toMatchObject({ x: 20, y: 18.5 });
-    expect(st.units[STARSEER]!.damage).toBe(before + 1);
+    expect(st.stack.at(-1)).toMatchObject({ unit: KROAK, relocate: { kind: 'traverse' } });
+    expect(engine.checkPlacement(st, one(KROAK, 10, 10)).length).toBeGreaterThan(0);
+    const before = st.units[KROAK]!.damage;
+    st = engine.apply(st, { t: 'place', placement: one(KROAK, 20, 19.5) }).state;
+    expect(st.units[KROAK]!.models[0]).toMatchObject({ x: 20, y: 19.5 });
+    expect(st.units[KROAK]!.damage).toBe(before + 1);
   });
 });
 

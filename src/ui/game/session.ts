@@ -237,23 +237,17 @@ export function parseRecord(json: string | null): GameRecord | null {
 
 /**
  * The answer a game saved before a question existed gets, when the game now waits on one and the
- * recorded action is not a legal answer to it: a pass to an Asterism, `none` to Vengeance of
- * Azyr (which does not accept a pass, so a recorded pass of the old game is never taken for it),
- * `use` to an answered prayer (a game saved before the choice to bank it).
- * `engine.apply` is pure, so trying is safe.
+ * recorded action is not a legal answer to it: `use` to an answered prayer (a game saved before
+ * the choice to bank it). `engine.apply` is pure, so trying is safe.
  */
 function missingAnswer(engine: Engine, session: Session, action: Action): Action | null {
-  const kind = engine.decision(session.state)?.kind;
-  if (kind !== 'asterism' && kind !== 'vengeance' && kind !== 'prayer') return null;
+  if (engine.decision(session.state)?.kind !== 'prayer') return null;
   try {
     engine.apply(session.state, action);
     return null;
   } catch (e) {
-    if (e instanceof IllegalActionError) {
-      if (kind === 'asterism') return { t: 'pass' };
-      // A chanting roll that answered the prayer was always used at once.
-      return { t: 'choose', value: kind === 'prayer' ? 'use' : 'none' };
-    }
+    // A chanting roll that answered the prayer was always used at once.
+    if (e instanceof IllegalActionError) return { t: 'choose', value: 'use' };
     throw e;
   }
 }
@@ -271,9 +265,7 @@ export function replay(engine: Engine, record: GameRecord): Session {
   );
   if (record.npc) session = { ...session, npc: record.npc };
   for (const action of record.actions) {
-    // A game saved before Seraphon Asterisms existed has no answer to The Great Plan or Further
-    // the Great Plan: it replays as a pass (nothing prophesied), as it was played.
-    // Likewise Vengeance of Azyr, answered as none.
+    // A game saved before a question existed has no answer to it (see `missingAnswer`).
     const missing = missingAnswer(engine, session, action);
     if (missing) session = applyToSession(engine, session, missing).session;
     session = applyToSession(engine, session, action).session;

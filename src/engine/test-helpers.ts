@@ -90,7 +90,7 @@ export function applyUntil(
 }
 
 /**
- * Celestial Conduit and Coatl Familiar are offered when a spell is declared. For a test that
+ * Coatl Familiar is offered when a spell is declared. For a test that
  * wants the casting roll: the state and action to roll it from (the reactions skipped with a
  * pass when they are offered, else the declaration itself).
  */

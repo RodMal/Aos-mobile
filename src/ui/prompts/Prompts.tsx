@@ -1,9 +1,7 @@
 /** Prompt router: picks the component for the human's pending decision. */
 import { useGameState, useHuman, useHumanDecision } from '../game/hooks.js';
-import { AsterismPrompt } from './AsterismPrompt.js';
 import { CreepingDreadPrompt } from './CreepingDreadPrompt.js';
 import { FugitivePrompt } from './FugitivePrompt.js';
-import { VengeancePrompt } from './VengeancePrompt.js';
 import { PrayerPrompt } from './PrayerPrompt.js';
 import { PainPrompt } from './PainPrompt.js';
 import { PackChoicePrompt } from './PackChoicePrompt.js';
@@ -30,10 +28,6 @@ export function DecisionPrompts() {
     return <FugitivePrompt key="fugitive" d={d} />;
   }
   if (d.kind === 'prayer') return <PrayerPrompt key={`${d.unit}:${d.points}`} d={d} />;
-  if (d.kind === 'asterism') return <AsterismPrompt key={`${state.round}`} d={d} />;
-  if (d.kind === 'vengeance') {
-    return <VengeancePrompt key={`${d.stage}:${d.unit ?? ''}`} d={d} />;
-  }
   if (d.kind === 'reaction') {
     const glamour = d.options.find((o) => o.ability === 'glamourweave');
     if (glamour?.reroll)

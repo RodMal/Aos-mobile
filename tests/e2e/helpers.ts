@@ -272,10 +272,6 @@ export async function minimalPlayerStep(page: Page): Promise<string | null> {
         )
         .first(),
     ],
-    // The Great Plan, and Further the Great Plan (a key whose condition is met, then an Asterism).
-    ['asterism', page.locator('[data-asterism]').first()],
-    ['asterism key', page.locator('[data-key]:not([disabled])').first()],
-    ['asterism pass', page.getByTestId('asterism-pass')],
     // Endless Growth: Aspect of Heartwood, then heal or return.
     ['growth aspect', page.getByTestId('growth-d6')],
     ['growth effect', page.getByTestId('growth-heal')],

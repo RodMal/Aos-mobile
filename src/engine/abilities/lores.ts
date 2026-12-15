@@ -293,58 +293,8 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
       }
     },
   },
-  {
-    id: 'e0c2-6f59-3b19-9e51',
-    name: 'Mystical Unforging',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 6,
-    unlimited: true,
-    target: {
-      side: 'enemy',
-      range: 12,
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      addEffect(ctx.s, {
-        id: 'e0c2-6f59-3b19-9e51',
-        name: 'Mystical Unforging',
-        sourceUnit: unit.id,
-        targetUnit: target.id,
-        owner: unit.owner,
-        expires: 'startOfNextTurn',
-      });
-    },
-    effectModifiers: (eff, sit) => {
-      if (eff.targetUnit !== sit.attacker.id) return [];
-      return [{ stat: 'rend', value: -1, source: 'Mystical Unforging' }];
-    },
-  },
-  {
-    id: '6086-ce9b-38be-28b2',
-    name: 'Speed of Huanchi',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 6,
-    target: {
-      side: 'friendly',
-      range: 12,
-      whollyWithin: true,
-      keywords: ['SERAPHON'],
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      addEffect(ctx.s, {
-        id: '6086-ce9b-38be-28b2',
-        name: 'Speed of Huanchi',
-        sourceUnit: unit.id,
-        targetUnit: target.id,
-        owner: unit.owner,
-        expires: 'startOfNextTurn',
-      });
-    },
-    effectGrants: () => ({ runAndShoot: true, runAndCharge: true }),
-  },
+  // Mystical Unforging and Speed of Huanchi left the lore with the 2026 battletome (D1a); their
+  // ids now name Empower Celestite and Celestial Reinforcements, which are not implemented yet.
 
   // ─── Aetherwrought Machineries (Manifestation Summons) ──────────────────────
   {
@@ -605,56 +555,6 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
         applyMortalDamage(ctx, tgt, dmg, 'Enrage The Spites');
       }
     },
-  },
-  {
-    id: 'f7bf-5a9-2828-a74',
-    name: 'Celestial Deliverance',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 7,
-    repeatSameUnit: true,
-    target: {
-      side: 'enemy',
-      range: 18,
-    },
-    resolve: ({ ctx, unit, target, secondTarget }) => {
-      const targets = pickUpToThreeTargets(
-        ctx.scenario,
-        ctx.s,
-        unit,
-        { side: 'enemy', range: 18 },
-        target,
-        secondTarget,
-      );
-      for (const tgt of targets) {
-        if (tgt.status !== 'battlefield') continue;
-        const dmg = rollD3(ctx, unit.owner, 'Celestial Deliverance damage');
-        applyMortalDamage(ctx, tgt, dmg, 'Celestial Deliverance');
-      }
-    },
-  },
-  {
-    id: '2209-9b15-d3f-15ed',
-    name: 'Celestial Doom',
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 7,
-    target: {
-      side: 'enemy',
-      range: 18,
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      addEffect(ctx.s, {
-        id: '2209-9b15-d3f-15ed',
-        name: 'Celestial Doom',
-        sourceUnit: unit.id,
-        targetUnit: target.id,
-        owner: unit.owner,
-        expires: 'turn',
-      });
-    },
-    effectGrants: () => ({ disableWard: true }),
   },
 ];
 

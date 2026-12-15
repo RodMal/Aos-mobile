@@ -58,7 +58,7 @@ describe('ability registry', () => {
     }
   });
 
-  it('registers all 20 M3a lore and warscroll spell abilities', () => {
+  it('registers all 16 M3a lore and warscroll spell abilities still in the data', () => {
     const expectedIds = [
       // Lore of the Deepwood
       '97df-e136-9fb4-5aca',
@@ -68,10 +68,9 @@ describe('ability registry', () => {
       'a865-102f-ce95-480c',
       '4c37-4bd5-f9d5-170a',
       '1b5b-a2e8-6dd3-17fb',
-      // Lore of Celestial Manipulation
+      // Lore of Celestial Manipulation (Mystical Unforging and Speed of Huanchi left with the old
+      // battletome, D1a; their ids now name spells not implemented yet)
       '78d-5a7e-a6c9-7674',
-      'e0c2-6f59-3b19-9e51',
-      '6086-ce9b-38be-28b2',
       // Aetherwrought Machineries
       '678b-96e1-66bb-1de8',
       'c402-d205-c59f-e84b',
@@ -84,9 +83,8 @@ describe('ability registry', () => {
       // Warscroll Spells
       'b4bf-ef71-9dfe-e837',
       'a924-fd6e-9278-4d4c',
-      'f7bf-5a9-2828-a74',
-      '2209-9b15-d3f-15ed',
     ];
+    expect(expectedIds).toHaveLength(16);
     for (const id of expectedIds) {
       expect(getAbility(id), `expected ability ${id} to be registered`).toBeDefined();
     }

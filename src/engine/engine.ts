@@ -41,7 +41,7 @@ import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js'
 import { friendlyWyldwoods } from './overgrowth.js';
 import { WYLDWOOD_SETUP_ID } from './wyldwood.js';
 import { declareMercilessAmbush, undoRelocation, useSetUpAbility } from './relocating.js';
-import { POWER_UNLEASHED_ID, VENGEFUL_FOREST_SPIRITS_ID } from './factionTerrainActive.js';
+import { VENGEFUL_FOREST_SPIRITS_ID } from './factionTerrainActive.js';
 import { SERAPHON_ACTIVATED_IDS, chooseScry, useSeraphonAbility } from './seraphonActive.js';
 import { SYLVANETH_ACTIVATED_IDS, useSylvanethAbility } from './sylvanethActive.js';
 import { SET_UP_ABILITY_IDS } from './relocate.js';
@@ -66,7 +66,6 @@ import {
   RAVENING_HUNGER_ID,
 } from './abilities/manifestations.js';
 import { choosePrayer } from './abilities/magic.js';
-import { chooseVengeance } from './vengeance.js';
 import {
   type Action,
   type Decision,
@@ -83,7 +82,6 @@ import { eligibleFighters } from './eligibility.js';
 import { cloneState } from './clone.js';
 import {
   advancePhase,
-  chooseAsterism,
   chooseCreepingDread,
   chooseFugitive,
   choosePriority,
@@ -170,7 +168,6 @@ export function createEngine(scenario: Scenario): Engine {
         d.player,
         action.t === 'ability' &&
           (action.abilityId === WYLDWOOD_SETUP_ID ||
-            action.abilityId === POWER_UNLEASHED_ID ||
             action.abilityId === VENGEFUL_FOREST_SPIRITS_ID ||
             terrainPackAbility(state, action.unit, action.abilityId, d)),
       );
@@ -470,12 +467,6 @@ export function createEngine(scenario: Scenario): Engine {
       case 'prayer':
         choosePrayer(ctx, action);
         break;
-      case 'asterism':
-        chooseAsterism(ctx, action);
-        break;
-      case 'vengeance':
-        chooseVengeance(ctx, action);
-        break;
       case 'endlessGrowth':
         if (action.t === 'choose') answerEndlessGrowth(ctx, action.value);
         else illegal('Choose how Endless Growth resolves for this unit.');
@@ -584,10 +575,6 @@ export function createEngine(scenario: Scenario): Engine {
       case 'prayer':
         // The prayer is answered, as it always was before the choice existed.
         return { t: 'choose', value: 'use' };
-      case 'asterism':
-        // Optional for engine-driven games, like a Place of Power: the default prophesies
-        // nothing (the NPC picks, see `chooseAction`).
-        return { t: 'pass' };
       case 'endlessGrowth':
         return { t: 'choose', value: autoGrowthAnswer(d.stage, d.options) };
       case 'scry':
@@ -614,9 +601,6 @@ export function createEngine(scenario: Scenario): Engine {
         }
         return { t: 'pass' };
       }
-      case 'vengeance':
-        // Optional, like the others: the default declines (`pass` is not an answer to it).
-        return { t: 'choose', value: d.stage === 'pick' ? 'none' : d.units[0]! };
       case 'fightPick':
         if (d.canPass) return { t: 'pass' };
         return { t: 'fight', unit: eligibleFighters(scenario, state, d.player)[0]!.id };
