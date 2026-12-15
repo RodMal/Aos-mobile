@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Footprint } from '../../geom/index.js';
-import { distanceToFootprint, hitTest, pick, snapPoint } from './hitTest.js';
+import { adjustDrag, distanceToFootprint, hitTest, pick, snapPoint } from './hitTest.js';
 
 const circle = (cx: number, cy: number, r = 0.5): Footprint => ({ kind: 'circle', cx, cy, r });
 
@@ -56,5 +56,22 @@ describe('snapPoint', () => {
     expect(snapPoint(table, objs, { x: 59, y: 43 }, 2)).toEqual({ x: 60, y: 44 });
     expect(snapPoint(table, objs, { x: 30.5, y: 21.5 }, 2)).toEqual({ x: 30, y: 22 });
     expect(snapPoint(table, objs, { x: 10, y: 10 }, 2)).toEqual({ x: 10, y: 10 });
+  });
+});
+
+describe('adjustDrag', () => {
+  const targets = [
+    { key: 'a', footprints: [circle(0, 0)] },
+    { key: 'b', footprints: [circle(1.5, 0)] },
+  ];
+  it('drags the model under the press, the nearest when two are close', () => {
+    const inside = hitTest(targets, { x: 0.1, y: 0 }, 0.3);
+    expect(adjustDrag(inside)).toEqual({ kind: 'model', key: 'a' });
+    const between = hitTest(targets, { x: 0.9, y: 0 }, 0.5);
+    expect(adjustDrag(between)).toEqual({ kind: 'model', key: 'b' });
+  });
+  it('pans when the press is off every model', () => {
+    expect(adjustDrag(hitTest(targets, { x: 10, y: 10 }, 0.3))).toEqual({ kind: 'pan' });
+    expect(adjustDrag([])).toEqual({ kind: 'pan' });
   });
 });

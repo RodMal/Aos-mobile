@@ -45,6 +45,17 @@ export function hitTest<K>(targets: readonly HitTarget<K>[], p: Pt, slop: number
   return hits.sort((a, b) => a.distance - b.distance);
 }
 
+export type AdjustDrag<K> = { kind: 'model'; key: K } | { kind: 'pan' };
+
+/**
+ * What a one-finger drag in Adjust mode does (F3): a press on a model's base (within the slop)
+ * drags that model, the nearest one when several are close; a press anywhere else pans the
+ * board, even when a model is already selected.
+ */
+export function adjustDrag<K>(hits: readonly Hit<K>[]): AdjustDrag<K> {
+  return hits.length > 0 ? { kind: 'model', key: hits[0]!.key } : { kind: 'pan' };
+}
+
 export type PickResult<K> = { t: 'none' } | { t: 'one'; key: K } | { t: 'choose'; keys: K[] };
 
 /**

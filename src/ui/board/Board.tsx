@@ -11,7 +11,7 @@ import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
-import { hitTest, pick, snapPoint, type HitTarget } from './hitTest.js';
+import { adjustDrag, hitTest, pick, snapPoint, type HitTarget } from './hitTest.js';
 import {
   Defs,
   LabelsLayer,
@@ -162,12 +162,10 @@ export function Board() {
           key: m.i,
           footprints: [modelFootprint(scenario, unit, m.i, m)],
         }));
-        const hits = hitTest(targets, screenToTable(v, p), SLOP_PX / v.scale);
-        if (hits.length > 0) {
-          useUi.getState().setDraft({ ...draft, activeModel: hits[0]!.key });
-          return 'model';
-        }
-        return draft.activeModel !== null ? 'model' : 'pan';
+        const choice = adjustDrag(hitTest(targets, screenToTable(v, p), SLOP_PX / v.scale));
+        if (choice.kind === 'pan') return 'pan';
+        useUi.getState().setDraft({ ...draft, activeModel: choice.key });
+        return 'model';
       },
       onDrag(kind, dx, dy) {
         const pd = pendingDrag.current;

@@ -219,7 +219,7 @@ There is **no reset control** in the app UI (`src/ui/drawers/Menu.tsx`, `src/ui/
 ## Known gaps in what is deployed
 
 - Abilities: M4 is done. Every battle trait, warscroll ability and start-of-round or start-of-turn mechanic on the two built-in lists is implemented (`docs/ABILITIES.md`).
-- UI: in Adjust mode a model is tapped and then dragged from anywhere, not dragged directly. While placing a unit, one finger moves the unit and two fingers pan.
+- UI: while placing a unit, one finger moves the unit and two fingers pan.
 - Not verified on real hardware: iOS Safari install, Android launcher icon, and general feel on a phone.
 
 ### The gate's seeds (M5q)
