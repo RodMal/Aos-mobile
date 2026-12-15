@@ -2,7 +2,8 @@
 import { PHASES, type PlayerId } from '../../engine/index.js';
 import { phaseName } from '../game/actions.js';
 import { playerName, scenario } from '../game/engine.js';
-import { useGameState, useHuman } from '../game/hooks.js';
+import { useDecision, useGameState, useHuman } from '../game/hooks.js';
+import { deciderLabel } from '../game/decider.js';
 import { useUi } from '../game/uiStore.js';
 import { Icon } from '../components/Icon.js';
 import { tacticCardsView } from '../game/tactics.js';
@@ -14,6 +15,8 @@ export function TopBar() {
   const thinking = useUi((s) => s.npcThinking);
   const enemy = human === 0 ? 1 : 0;
   const yourTurn = state.active === human;
+  const decision = useDecision();
+  const decider = deciderLabel(decision, state.active, human, playerName);
   const phaseIndex = PHASES.indexOf(state.phase);
   return (
     <header className="topbar" data-testid="topbar">
@@ -32,6 +35,14 @@ export function TopBar() {
           <span className={`turn-chip ${yourTurn ? 'friendly' : 'enemy'}`} data-testid="turn">
             {yourTurn ? 'Your turn' : `${playerName(enemy)} turn`}
           </span>
+          {decider && (
+            <span
+              className={`turn-chip decider ${decision?.player === human ? 'friendly' : 'enemy'}`}
+              data-testid="decider"
+            >
+              {decider}
+            </span>
+          )}
         </div>
         <button
           className="tactics-btn"
