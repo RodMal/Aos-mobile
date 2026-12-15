@@ -206,7 +206,8 @@ describe('generic pack hooks (N1)', () => {
     expect(st.actions).toBe(n);
     // Round 1: two turns of five phases (hero to end), and round 2's first hero phase.
     expect(st.phases).toBeGreaterThanOrEqual(10);
-    expect(s.players[1].ext).toBeUndefined();
+    // The pack's state is the pack army's only (the Seraphon army keeps its own, I274).
+    expect(s.players[1].ext?.[ID]).toBeUndefined();
   }, 20_000);
 });
 

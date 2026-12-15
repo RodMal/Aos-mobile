@@ -250,7 +250,7 @@ describe('Armour Cruncher (f6fe-3e8d-dd90-00b8)', () => {
 
 describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
   /** The Starseer with the Warriors and the Astrolith Bearer 8" away, the Hunters far off. */
-  const field = (asterisms: string[]) => {
+  const field = (asterisms: string[], kroak = false) => {
     const s = arena(
       {
         [STARSEER]: [30, 20],
@@ -258,6 +258,7 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
         [ASTROLITH]: [38, 20],
         [HUNTERS]: [30, 60],
         [DRYADS]: [50, 20],
+        ...(kroak ? { [KROAK]: [10, 10] as [number, number] } : {}),
       },
       'hero',
     );
@@ -267,12 +268,21 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
   };
   const scried = (s: GameState) => engine.apply(s, use(STARSEER, SCRY_THE_STARS_ID));
 
-  it('waits on D1c: with no asterism witnessed X is 0, so it is not offered', () => {
-    // Asterisms are witnessed through the 2026 battle traits (task D1c); until then no game
-    // records one and Scry the Stars is never offered.
+  it('needs X of 1 or more: no asterism witnessed and no Lord Kroak, so it is not offered', () => {
     const s = field([]);
     expect(option(s, STARSEER, SCRY_THE_STARS_ID)).toBeUndefined();
     expect(() => scried(s)).toThrow();
+  });
+
+  it("counts Lord Kroak's Astral Meditations as 1 more asterism while he is on the battlefield (I280)", () => {
+    const s = field([], true);
+    expect(option(s, STARSEER, SCRY_THE_STARS_ID)).toMatchObject({ targets: [] });
+    expect(engine.decision(scried(s).state)).toMatchObject({ kind: 'scry', max: 1 });
+    // With 2 witnessed he makes it 3; once he is destroyed he counts no more.
+    const two = field(['Coils of Sotek', 'Jaws of Itzl'], true);
+    expect(engine.decision(scried(two).state)).toMatchObject({ kind: 'scry', max: 3 });
+    keepOnly(two, [STARSEER, WARRIORS, ASTROLITH, HUNTERS, DRYADS]);
+    expect(engine.decision(scried(two).state)).toMatchObject({ kind: 'scry', max: 2 });
   });
 
   it('rolls no dice: up to X units, X being the asterisms witnessed, are picked at once', () => {

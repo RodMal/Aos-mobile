@@ -17,8 +17,9 @@
  * - Dark Omens (d8ab-57dd-3d69-a4f0), Your Hero Phase: the target is a dark omen this turn.
  * - The Stone of Tehemundi (7126-aa54-97fd-52bd), a prayer: a dice, or 2D6 against a dark omen or
  *   on a chanting roll of 8+; above the target's Health, 1 model is slain.
- * - Tepok's Will (5f26-11d8-fc9b-d639): picks an asterism, which waits on the battle traits of
- *   task D1c. `tepoksWillReady` tells when it would be offered; it is not offered yet.
+ * - Tepok's Will (5f26-11d8-fc9b-d639), Once Per Battle, End of Your Turn: a question at the end
+ *   of the player's turn when an enemy dark omen was destroyed this turn; the answer witnesses an
+ *   asterism (I278).
  * - Gauntlet of Serpents (717d-6934-a055-1cb2), Bastiladon, a reaction to a declared charge: the
  *   charging player picks Avoid (the charge has no effect) or Brave (the charge is rolled, then
  *   a dice for each point of the unmodified roll, 1 mortal damage on each 4+).
@@ -26,8 +27,10 @@
  *   attacks that target the enemy unit (a second one on 6+) until the start of the next turn.
  * - Scry the Stars (b8a5-8e24-ad08-d213) in the opponent's hero phase, after they finish (I106).
  *
- * The NPC's use of them is `src/ai/seraphonUnits.ts`, asked by the baseline. Readings are I266
- * to I273 in docs/RULES-DECISIONS.md.
+ * The battle traits (task D1c) and Living Bastions (task D1d) are `seraphonTraits.ts`, whose hooks
+ * this extension calls. The NPC's use of them is `src/ai/seraphonUnits.ts` and
+ * `src/ai/seraphonTraits.ts`, asked by the baseline. Readings are I266 to I281 in
+ * docs/RULES-DECISIONS.md.
  */
 import { abilitiesOf, addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
@@ -65,6 +68,20 @@ import type {
   UnitState,
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
+import {
+  asterismOptions,
+  initTraits,
+  traitsAfterAction,
+  traitsEndOfPhase,
+  traitsOnChoice,
+  traitsStartOfCombat,
+  traitsStartOfRound,
+  traitsStartOfTurn,
+  traitsUnitOptions,
+  traitsUseAbility,
+  unwitnessed,
+  witness,
+} from './seraphonTraits.js';
 import { SCRY_THE_STARS_ID } from '../../engine/abilities/seraphon.js';
 
 export const STEGADON_CHARGE_ID = '17e1-486e-009c-810a';
@@ -81,6 +98,8 @@ export const ASTRAL_REVELATION_ID = 'dc96-0a4f-b901-f54b';
 export const THUNDEROUS_STRIKE_LAST_ID = 'e937-bbba-e679-ab18:strike-last';
 /** The question Gauntlet of Serpents puts to the charging player. */
 export const GAUNTLET_KEY = 'gauntletOfSerpents';
+/** The question of Tepok's Will at the end of the player's turn. */
+export const TEPOKS_WILL_KEY = 'tepoksWill';
 
 const GUARDIAN_RANGE = 12;
 const DARK_OMENS_RANGE = 12;
@@ -512,21 +531,50 @@ registerAbility({
 });
 
 /**
- * Tepok's Will, Once Per Battle, End of Your Turn: whether it would be offered to `unit` now (an
- * enemy dark omen of its player was destroyed this turn). The asterism it witnesses is part of
- * the 2026 battle traits, task D1c, so nothing offers it yet: this waits on D1c.
+ * Tepok's Will, Once Per Battle, End of Your Turn: whether it can be used by `unit` now (an enemy
+ * dark omen of its player was destroyed this turn). It is asked as a question at the end of the
+ * player's turn while an asterism is left to witness (`askTepoksWill`, I278).
  */
 export function tepoksWillReady(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (!usable(scenario, unit) || !carries(scenario, unit, TEPOKS_WILL_ID)) return false;
   if (armyUsedBattle(state, unit.owner, TEPOKS_WILL_ID) || usedByUnit(unit, TEPOKS_WILL_ID)) {
     return false;
   }
+  // Dark omens last for the turn, so one on a destroyed enemy was destroyed this turn.
   return (state.effects ?? []).some(
     (e) =>
       e.id === DARK_OMENS_ID &&
       e.owner === unit.owner &&
       state.units[e.targetUnit]?.status === 'destroyed',
   );
+}
+
+/** The question of Tepok's Will at the end of `player`'s turn (min 0: it can be passed). */
+function askTepoksWill(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.active !== player || unwitnessed(s, player).length === 0) return;
+  const unit = unitsOf(s, player).find((u) => tepoksWillReady(scenario, s, u));
+  if (!unit) return;
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    key: TEPOKS_WILL_KEY,
+    player,
+    title: "Tepok's Will",
+    prompt: `An enemy dark omen was destroyed this turn: ${unit.name} can pick 1 asterism to witness (once per battle).`,
+    options: asterismOptions(s, player),
+    min: 0,
+    max: 1,
+    defaults: [unwitnessed(s, player)[0]!],
+    data: { unit: unit.id },
+  });
+}
+
+function answerTepoksWill(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!ids[0] || !unit || !tepoksWillReady(ctx.scenario, ctx.s, unit)) return;
+  markArmyBattle(ctx.s, unit.owner, TEPOKS_WILL_ID);
+  markUnit(unit, TEPOKS_WILL_ID);
+  witness(ctx, unit.owner, ids[0], "Tepok's Will");
 }
 
 registerAbility({ id: TEPOKS_WILL_ID, name: "Tepok's Will", kind: 'activated', bsdata: true });
@@ -682,10 +730,26 @@ function scryReaction(scenario: Scenario, state: GameState, player: PlayerId): R
 export const SERAPHON_EXTENSION: EngineExtension = {
   packId: SERAPHON_PACK_ID,
   factions: ['seraphon'],
+  initArmy() {
+    return initTraits();
+  },
+  startOfRound(ctx, player) {
+    traitsStartOfRound(ctx, player);
+  },
+  startOfTurn(ctx, player) {
+    traitsStartOfTurn(ctx, player);
+  },
+  afterAction(ctx, player) {
+    traitsAfterAction(ctx, player);
+  },
+  turnEndChoices(ctx, player) {
+    askTepoksWill(ctx, player);
+  },
   unitOptions(scenario, state, unit, decision) {
     const out = [
       ...stegadonChargeOptions(scenario, state, unit, decision),
       ...darkOmensOptions(scenario, state, unit, decision),
+      ...traitsUnitOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -695,13 +759,20 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     return out;
   },
   startOfCombatOptions(scenario, state, player) {
-    return unitsOf(state, player).flatMap((u) => [
-      ...thunderousOptions(scenario, state, u),
-      ...callOfItzlOptions(scenario, state, u),
-    ]);
+    return unitsOf(state, player)
+      .flatMap((u) => [
+        ...thunderousOptions(scenario, state, u),
+        ...callOfItzlOptions(scenario, state, u),
+      ])
+      .concat(traitsStartOfCombat(scenario, state, player));
   },
   endOfPhaseOptions(scenario, state, player) {
-    if (state.phase === 'hero') return scryReaction(scenario, state, player);
+    if (state.phase === 'hero') {
+      return [
+        ...scryReaction(scenario, state, player),
+        ...traitsEndOfPhase(scenario, state, player),
+      ];
+    }
     if (state.phase !== 'charge' || state.active === player) return [];
     return unitsOf(state, player).flatMap((u) => {
       const targets = stampedeTargets(scenario, state, u);
@@ -714,6 +785,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     return gauntletOptions(scenario, state, charger);
   },
   useAbility(ctx, action) {
+    if (traitsUseAbility(ctx, action)) return true;
     const unit = ctx.s.units[action.unit];
     if (!unit) return false;
     switch (action.abilityId) {
@@ -749,6 +821,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   onChoice(ctx, frame, ids) {
     if (frame.key === GAUNTLET_KEY) answerGauntlet(ctx, frame, ids);
+    else if (frame.key === TEPOKS_WILL_KEY) answerTepoksWill(ctx, frame, ids);
+    else traitsOnChoice(ctx, frame, ids);
   },
 };
 

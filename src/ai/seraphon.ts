@@ -24,7 +24,7 @@ function exposed(scenario: Scenario, unit: UnitState, enemies: readonly UnitStat
 
 /**
  * Scry the Stars (2026 text, I266): when a unit it can ward is exposed. It rolls no dice any more,
- * so the round does not matter; it is offered only once an asterism has been witnessed (D1c).
+ * so the round does not matter; it is offered once an asterism counts (D1c, I280).
  */
 export function npcScryWorthUsing(
   scenario: Scenario,

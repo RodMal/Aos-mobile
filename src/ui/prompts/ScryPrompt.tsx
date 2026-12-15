@@ -1,4 +1,7 @@
-/** Scry the Stars (2026): pick up to X units, X the asterisms witnessed, for Ward (5+). */
+/**
+ * Scry the Stars (2026): pick up to X units, X the asterisms witnessed (Astral Meditations
+ * counting, I280), for Ward (5+).
+ */
 import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';

@@ -130,13 +130,15 @@ describe('Revivifying Energies (15e-ebba-9386-bd1a)', () => {
       [ASTROLITH]: [30, 22],
       [WARRIORS]: [30, 28],
       [HUNTERS]: [30, 34],
-      [BASTILADON]: [30, 40],
+      // Not within 12" of the Warriors: the list's Thunderquake Warhost (Living Bastions, I279)
+      // would give them Ward (6+) already.
+      [BASTILADON]: [30, 10],
     });
     expect(effectiveWard(scenario, s, unit(s, WARRIORS))).toBe(6);
     // Hunters have Ward (5+) of their own already.
     expect(effectiveWard(scenario, s, unit(s, HUNTERS))).toBe(5);
-    // A Monster is not Infantry.
-    expect(effectiveWard(scenario, s, unit(s, BASTILADON))).toBeUndefined();
+    // A Monster is not Infantry: Living Bastions' Ward (6+) only, not made 5+.
+    expect(effectiveWard(scenario, s, unit(s, BASTILADON))).toBe(6);
   });
 
   it('turns a printed Ward (6+) into 5+', () => {

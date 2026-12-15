@@ -37,10 +37,12 @@ import {
   STEGADON_CHARGE_ID,
   STONE_OF_TEHEMUNDI_ID,
   TEPOKS_WILL_ID,
+  TEPOKS_WILL_KEY,
   THUNDEROUS_CHARGE_ID,
   isDarkOmen,
   tepoksWillReady,
 } from './seraphonExtension.js';
+import { ASTERISMS, witnessedAsterisms } from './seraphon.js';
 
 const scenario = createScenario([SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -343,16 +345,73 @@ describe("Dark Omens (d8ab-57dd-3d69-a4f0) and Tepok's Will (5f26-11d8-fc9b-d639
     expect(() => engine.apply(s, use(TETAXI, DARK_OMENS_ID, { target: BELTHANOS }))).toThrow();
   });
 
-  it("Tepok's Will waits on D1c: never offered, though it would be once a dark omen is destroyed", () => {
-    // The asterism it lets the player witness is part of the 2026 battle traits (task D1c).
+  /** Passes until the end of the turn's questions: the Tepok's Will question or the next turn. */
+  function toTurnEnd(s0: GameState): GameState {
+    let s = s0;
+    for (let i = 0; i < 60 && s.active === 0; i++) {
+      const d = engine.decision(s)!;
+      if (d.kind === 'packChoice' && d.key === TEPOKS_WILL_KEY) return s;
+      s = engine.apply(s, d.kind === 'packChoice' ? engine.defaultAction(s) : { t: 'pass' }).state;
+    }
+    return s;
+  }
+  /** The dark omen on the Dryads, then the Dryads destroyed, in the hero phase. */
+  function omenDestroyed(): GameState {
+    const s = editable(engine.apply(field(), use(TETAXI, DARK_OMENS_ID, { target: DRYADS })).state);
+    keepOnly(s, [TETAXI, BELTHANOS]);
+    s.players[0].ext = { seraphon: { asterisms: ['Coils of Sotek'], stages: ['malefactor'] } };
+    return s;
+  }
+
+  it("Tepok's Will: offered at the end of the turn once a dark omen was destroyed this turn (I278)", () => {
     const s = engine.apply(field(), use(TETAXI, DARK_OMENS_ID, { target: DRYADS })).state;
     expect(tepoksWillReady(scenario, s, s.units[TETAXI]!)).toBe(false);
-    const gone = editable(s);
-    gone.units[DRYADS]!.status = 'destroyed';
+    // Never a unit option: a question at the end of the player's turn.
+    expect(abilityOption(s, TETAXI, TEPOKS_WILL_ID)).toBeUndefined();
+    // With no destroyed dark omen nothing is asked: the turn ends.
+    expect(toTurnEnd(s).active).toBe(1);
+    const gone = omenDestroyed();
     expect(tepoksWillReady(scenario, gone, gone.units[TETAXI]!)).toBe(true);
-    expect(abilityOption(gone, TETAXI, TEPOKS_WILL_ID)).toBeUndefined();
-    gone.phase = 'end';
-    expect(abilityOption(gone, TETAXI, TEPOKS_WILL_ID)).toBeUndefined();
+    const end = toTurnEnd(gone);
+    const d = engine.decision(end);
+    expect(d).toMatchObject({
+      kind: 'packChoice',
+      player: 0,
+      key: TEPOKS_WILL_KEY,
+      min: 0,
+      max: 1,
+    });
+    // Only the asterisms not witnessed yet.
+    expect(d?.kind === 'packChoice' ? d.options.map((o) => o.id) : []).toEqual([
+      'Rays of Chotec',
+      'Jaws of Itzl',
+      'Eye of Tepok',
+    ]);
+    expect(() => engine.apply(end, { t: 'choose', value: 'Coils of Sotek' })).toThrow();
+    const r = engine.apply(end, { t: 'choose', value: 'Jaws of Itzl' });
+    expect(witnessedAsterisms(r.state, 0)).toEqual(['Coils of Sotek', 'Jaws of Itzl']);
+    expect(r.events.some((e) => e.t === 'note' && e.text.includes("Tepok's Will"))).toBe(true);
+    // Once per battle.
+    expect(tepoksWillReady(scenario, r.state, r.state.units[TETAXI]!)).toBe(false);
+    expect(r.state.players[0].usedOncePerBattle).toContain(TEPOKS_WILL_ID);
+  });
+
+  it("Tepok's Will can be passed (it stays for later) and is not asked with every asterism witnessed", () => {
+    const end = toTurnEnd(omenDestroyed());
+    const passed = engine.apply(end, { t: 'pass' }).state;
+    expect(witnessedAsterisms(passed, 0)).toEqual(['Coils of Sotek']);
+    expect(passed.players[0].usedOncePerBattle ?? []).not.toContain(TEPOKS_WILL_ID);
+    const all = omenDestroyed();
+    all.players[0].ext = { seraphon: { asterisms: [...ASTERISMS], stages: ['malefactor'] } };
+    expect(toTurnEnd(all).active).toBe(1);
+  });
+
+  it("Tepok's Will is the NPC's: it witnesses an asterism", () => {
+    const end = toTurnEnd(omenDestroyed());
+    const a = chooseAction(engine, end);
+    expect(a.t).toBe('choose');
+    const r = engine.apply(end, a);
+    expect(witnessedAsterisms(r.state, 0)).toHaveLength(2);
   });
 });
 

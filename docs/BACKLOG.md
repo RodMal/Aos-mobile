@@ -14,17 +14,11 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### D1c Seraphon battle traits (2026)
-
-- **Tier**: opus
-- **Touches**: rules, engine, ui, ai
-- **Done when**: Interpret the Great Plan (pick 3 stages), Will of the Old Ones, Heed the Stars and the four asterisms (Coils of Sotek, Rays of Chotec, Jaws of Itzl, Eye of Tepok) work, with their prompts, and Lord Kroak's Astral Meditations and Might of the Old Ones that build on them.
-- **Notes**: Left by D1b (I266, I269): record each witnessed asterism in `PlayerState.ext.seraphon.asterisms` (read by `witnessedAsterisms` in `src/rules/factions/seraphon.ts`); Scry the Stars' X counts them, so it is offered from then on. Offer Tepok's Will at the end of the player's turn when `tepoksWillReady` (`src/rules/factions/seraphonExtension.ts`) holds, with an asterism prompt, and update the test "Tepok's Will waits on D1c" in `src/rules/factions/seraphonD1b.test.ts` and "waits on D1c" in `src/engine/seraphonActive.test.ts`. `tests/e2e/seraphon-r12.spec.ts` looks for the Scry the Stars prompt in NPC games, which no longer comes up while no asterism can be witnessed: it passes again once the NPC witnesses one.
-
 ### D1d Seraphon battle formations (2026)
 
 - **Tier**: sonnet
-- **Done when**: Living Bastions (Thunderquake), Expert Beasthandlers (Brightfang), Stealthy Stalkers (Shadowstrike) and Agile Skirmishers (Swiftfeather) work and are tested. Thunderquake first: the owner's list uses it.
+- **Done when**: Expert Beasthandlers (Brightfang), Stealthy Stalkers (Shadowstrike) and Agile Skirmishers (Swiftfeather) work and are tested.
+- **Notes**: Living Bastions (Thunderquake) was done with D1c (I279, `livingBastionWard` in `src/rules/factions/seraphonTraits.ts`).
 
 ### D1e Seraphon enhancements (2026)
 
@@ -40,7 +34,8 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 ### D1g Other Seraphon warscrolls (2026)
 
 - **Tier**: sonnet
-- **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
+- **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
+- **Notes**: Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. Ask the owner what the casting roll of 2D6 does (it names no casting value) before building it.
 
 ### D1h The NPC plays the 2026 Seraphon
 

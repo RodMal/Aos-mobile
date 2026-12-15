@@ -54,6 +54,12 @@ import {
 } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal } from './seraphonPlan.js';
 import { seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
+import {
+  seraphonAsterismBefore,
+  seraphonTraitsChoice,
+  seraphonTraitsMain,
+  seraphonTraitsReaction,
+} from './seraphonTraits.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
@@ -159,7 +165,9 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       }
       // The 2026 Seraphon warscroll reactions (D1b: Gauntlet of Serpents, Thunderous Charge, ...).
       if (isCoreSeraphonArmy(engine.scenario, d.player)) {
-        const seraphon = seraphonUnitsReaction(engine, state, d.player, d.options);
+        const seraphon =
+          seraphonUnitsReaction(engine, state, d.player, d.options) ??
+          seraphonTraitsReaction(engine, state, d.options);
         if (seraphon) return seraphon;
       }
       // "Any phase" abilities and the start-of-combat abilities (R13, R14, I108): each is free
@@ -287,14 +295,27 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
     case 'vengeance':
       // The old Seraphon battletome's questions (D1a): the engine no longer asks them.
       return { t: 'pass' };
-    case 'packChoice':
+    case 'packChoice': {
+      // The 2026 Seraphon battle traits' questions (D1c): the Great Plan, the asterisms.
+      const frame = state.stack[state.stack.length - 1];
+      if (frame?.t === 'packChoice' && isCoreSeraphonArmy(engine.scenario, d.player)) {
+        const seraphon = seraphonTraitsChoice(engine, state, frame);
+        if (seraphon) return seraphon;
+      }
       // A private pack's question: its NPC hook answers first; else the pack's own default.
       return engine.defaultAction(state);
+    }
     case 'battleplanChoice':
       // A battleplan twist question: its npcAction hook answers first; else its own default.
       return engine.defaultAction(state);
-    case 'main':
-      return mainAction(engine, state, d.player, d.phase, opts) ?? { t: 'pass' };
+    case 'main': {
+      const act = mainAction(engine, state, d.player, d.phase, opts) ?? { t: 'pass' };
+      // Eye of Tepok before a cast or chant, Rays of Chotec before a run (D1c).
+      if (isCoreSeraphonArmy(engine.scenario, d.player)) {
+        return seraphonAsterismBefore(engine, state, d.player, act) ?? act;
+      }
+      return act;
+    }
   }
 }
 
@@ -1037,7 +1058,8 @@ function mainAction(
   // The 2026 Seraphon warscroll abilities (D1b: Dark Omens, the Stone of Tehemundi, Stegadon
   // Charge, ...), in the hero and charge phases.
   if (isCoreSeraphonArmy(engine.scenario, player) && state.stack.length === 0) {
-    const seraphon = seraphonUnitsMain(engine, state, player);
+    const seraphon =
+      seraphonUnitsMain(engine, state, player) ?? seraphonTraitsMain(engine, state, player);
     if (seraphon) return seraphon;
   }
   switch (phase) {

@@ -28,8 +28,8 @@ function arena(at: Record<string, [number, number]>, phase: GameState['phase']):
   s.phase = phase;
   s.stack = [];
   s.round = 2;
-  // Scry the Stars picks up to one unit per asterism witnessed (I266); nothing witnesses one
-  // until the 2026 battle traits (D1c), so the tests record one.
+  // Scry the Stars picks up to one unit per asterism witnessed (I266): the tests record one
+  // (the arena has no Lord Kroak, whose Astral Meditations would count as one more).
   s.players[0].ext = { seraphon: { asterisms: ['Eye of Tepok'] } };
   return s;
 }

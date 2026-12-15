@@ -10,7 +10,7 @@
  */
 import { clampFury } from '../rules/core/fury.js';
 import { isWizard } from '../rules/factions/kroak.js';
-import { witnessedAsterisms } from '../rules/factions/seraphon.js';
+import { asterismCount } from '../rules/factions/seraphon.js';
 import { abilitiesOf, addEffect } from './abilities/effects.js';
 import { ARMOUR_CRUNCHER_ID, COATL_FAMILIAR_ID, SCRY_THE_STARS_ID } from './abilities/seraphon.js';
 import { illegal, rollD6, type Ctx } from './ctx.js';
@@ -89,16 +89,16 @@ export function scryOptions(scenario: Scenario, state: GameState, unit: UnitStat
 export function scryUsable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (!usable(scenario, unit) || !has(scenario, unit, SCRY_THE_STARS_ID)) return false;
   if ((state.players[unit.owner].usedOncePerBattle ?? []).includes(SCRY_THE_STARS_ID)) return false;
-  if (scryMax(state, unit.owner) < 1) return false;
+  if (scryMax(scenario, state, unit.owner) < 1) return false;
   return scryCandidates(scenario, state, unit).length > 0;
 }
 
 /**
- * X, the most units Scry the Stars may pick: the number of asterisms the player has witnessed.
- * Asterisms are witnessed through the battle traits of task D1c; until then X is 0.
+ * X, the most units Scry the Stars may pick: the number of asterisms the player has witnessed
+ * (the 2026 battle traits, D1c), 1 more while Lord Kroak's Astral Meditations counts (I280).
  */
-export function scryMax(state: GameState, player: PlayerId): number {
-  return witnessedAsterisms(state, player).length;
+export function scryMax(scenario: Scenario, state: GameState, player: PlayerId): number {
+  return asterismCount(scenario, state, player);
 }
 
 /** The friendly Seraphon units Scry the Stars may pick: visible and wholly within 12" (the unit itself too). */
@@ -170,7 +170,7 @@ export function scryTheStars(ctx: Ctx, unit: UnitState): void {
   p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), SCRY_THE_STARS_ID];
   markUnit(unit, SCRY_THE_STARS_ID);
   const units = scryCandidates(ctx.scenario, s, unit);
-  const max = scryMax(s, unit.owner);
+  const max = scryMax(ctx.scenario, s, unit.owner);
   s.stack.push({ t: 'scry', player: unit.owner, unit: unit.id, dice: [], successes: max, units });
 }
 
