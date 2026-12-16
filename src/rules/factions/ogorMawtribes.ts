@@ -55,8 +55,10 @@ import {
   COMBAT_RANGE,
   currentPlacement,
   enemiesInCombat,
+  enemiesWithin,
   hasKeyword,
   inCombat,
+  isDamaged,
   modelsWithinRangeOf,
   opponent,
   profileOf,
@@ -78,7 +80,7 @@ import {
 } from '../../geom/index.js';
 import { clampFury } from '../core/fury.js';
 import { unitWhollyOutsideFriendlyTerritory } from '../core/tactics/shared.js';
-import type { Modifier } from '../core/modifiers.js';
+import { chargeDamage, type Modifier } from '../core/modifiers.js';
 import type {
   Action,
   ActiveEffect,
@@ -606,6 +608,8 @@ function useBullCharge(ctx: Ctx, unitId: string, targetId: string | undefined): 
   } else {
     markArmyUsed(ctx.s, unit.owner, BULL_CHARGE_ID);
   }
+  // Earth-Shattering Charge and Stonehorn Avalanche need "has not used Bull Charge this turn".
+  markUsed(unit, BULL_CHARGE_ID);
   // The opponent's move of up to 3" is not offered: the target stays where it is (I301).
   note(ctx, `Bull Charge: ${unit.name} slams into ${target.name}, which holds its ground.`);
   const models = modelsWithinRangeOf(ctx.scenario, unit, target, BULL_RANGE).length;
@@ -698,7 +702,10 @@ registerReserveDeploy(JAWS_OF_THE_BEAST_ID, {
   label: 'Jaws of the Beast: set up in reserve tracking the prey',
   note: '{unit} are set up in reserve tracking the prey (Jaws of the Beast).',
   needsPartners: true,
-  offeredTo: (scenario, state, unit) => jawsPartner(scenario, state, unit) !== undefined,
+  // Masters of Ambush takes its place for an Icebrow Hunter and its Frost Sabres (I347).
+  offeredTo: (scenario, state, unit) =>
+    jawsPartner(scenario, state, unit) !== undefined &&
+    mastersHunter(scenario, state, unit) === undefined,
   partners: (scenario, state, unit) => {
     const p = jawsPartner(scenario, state, unit);
     return p ? [p] : [];
@@ -3392,7 +3399,9 @@ registerAbility({ id: GUTLESS_ID, name: 'Gutless', kind: 'passive', bsdata: true
 
 /** Whether `unit` may use Bull Charge now, given the army's uses this turn. */
 function bullChargeOpen(scenario: Scenario, state: GameState, unit: UnitState): boolean {
-  if (carries(scenario, unit, GUTLESS_ID)) return false;
+  if (carries(scenario, unit, GUTLESS_ID) || carries(scenario, unit, SABRES_GUTLESS_ID)) {
+    return false;
+  }
   if (!armyUsed(state, unit.owner, BULL_CHARGE_ID)) return true;
   return (
     carries(scenario, unit, DISPLAYS_OF_MIGHT_ID) &&
@@ -3713,7 +3722,7 @@ function useRain(ctx: Ctx, unit: UnitState, target: UnitState): void {
 interface GutActivated {
   id: string;
   name: string;
-  phase: 'hero' | 'movement' | 'shooting' | 'charge';
+  phase: 'hero' | 'movement' | 'shooting' | 'charge' | 'combat';
   opponentsTurn?: boolean;
   needsTarget: boolean;
   targets: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[] | null;
@@ -3723,7 +3732,7 @@ interface GutActivated {
 const onceFree = (state: GameState, unit: UnitState, id: string): boolean =>
   !armyUsed(state, unit.owner, id);
 
-const GUT_ACTIVATED: readonly GutActivated[] = [
+const GUT_ACTIVATED: GutActivated[] = [
   {
     id: VESSEL_ID,
     name: 'Vessel of the Gulping God',
@@ -3930,7 +3939,8 @@ function useGutAbility(ctx: Ctx, unitId: string, abilityId: string, targetId?: s
     useTaste(ctx, unit);
     return true;
   }
-  const def = GUT_ACTIVATED.find((d) => d.id === abilityId);
+  const def =
+    GUT_ACTIVATED.find((d) => d.id === abilityId) ?? BEAST_COMBAT.find((d) => d.id === abilityId);
   if (!def) return false;
   const unit = s.units[unitId];
   const targets = unit ? gutTargets(scenario, s, unit, def) : null;
@@ -3962,6 +3972,1280 @@ function resetGutTurn(ctx: Ctx, player: PlayerId): void {
   delete gut.potFoes;
 }
 
+// ─── OM6d: the Beastclaw Raiders ──────────────────────────────────────────────────
+
+export const FROSTLORD_STONEHORN_SKELETON_ID = '8fed-f7ce-eda5-ebd9';
+export const FROSTLORD_STONEHORN_DAMAGED_ID = 'e18a-7ee6-3240-d7f4';
+export const EARTH_SHATTERING_CHARGE_ID = 'ca37-732e-6739-65e5';
+export const ENRAGED_ROAR_ID = '44bb-535d-e916-0b38';
+export const HUSKARD_STONEHORN_DAMAGED_ID = 'f966-df5a-b463-5d8f';
+export const HUSKARD_STONEHORN_SKELETON_ID = 'b772-aa70-7172-f460';
+export const PRIMAL_BELLOW_ID = 'bccf-3dcb-8a3c-cb98';
+export const FROSTLORD_THUNDERTUSK_DAMAGED_ID = '9513-e557-8a9d-8441';
+export const BLESSED_OF_THE_OLD_ICE_ID = '296f-bf42-7edc-d487';
+export const SWEEPING_TUSKS_ID = '62e8-c626-390a-f782';
+export const SCOURGE_FROSTLORD_DAMAGED_ID = '2833-b219-8437-0f7f';
+export const SNOW_PLOUGH_ID = '2ebd-54e4-9925-965e';
+export const COLD_FURY_ID = '6837-849e-0bf3-6cc8';
+export const HUSKARD_THUNDERTUSK_DAMAGED_ID = 'd449-a92a-160f-82f4';
+export const WINTERS_CRUELTY_ID = '87f1-d976-66b3-8d04';
+export const FREEZING_AURA_ID = 'c5e1-bb1c-3cf5-4ded';
+export const STONEHORN_BEASTRIDERS_DAMAGED_ID = 'f460-f6d6-1391-ed7a';
+export const STONEHORN_BEASTRIDERS_SKELETON_ID = '70ba-d81e-d125-6477';
+export const STONEHORN_AVALANCHE_ID = '1750-b4b1-9817-221b';
+export const THUNDERTUSK_BEASTRIDERS_DAMAGED_ID = '7e28-20b1-00ec-cb7e';
+export const PLOUGH_THE_ICEPATH_ID = 'fb29-d25a-6e0a-a286';
+export const CHILLING_ONSLAUGHT_ID = '6dbd-886e-7bcb-1579';
+export const ALPHA_CAVALRY_ID = 'aedb-3fcf-b1c9-b703';
+export const HUNTERS_OF_THE_FROZEN_WILDS_ID = '4659-aaed-5769-40f3';
+export const SABRES_GUTLESS_ID = 'd1be-af8c-2a56-92e3';
+export const BEAST_ID = '8e01-c681-8a44-8f44';
+export const MASTERS_OF_AMBUSH_ID = 'b4f2-dae1-5bcb-a57a';
+export const THE_HUNT_IS_ON_ID = '166-c7f0-b1cf-33e8';
+export const BOUNDING_LEAPS_ID = '4725-1412-71e9-fefb';
+export const ACCOMPLICES_ID = '0ea7-78e3-8719-5a26';
+export const JUST_A_LITTLE_CLOSER_ID = '9700-5486-35bc-f5c9';
+export const TRAPPED_ID = '39fe-f779-c3bb-b055';
+
+const STONEHORN_WEAPON = "Stonehorn's Rock-hard Horns and Hooves";
+const THUNDERTUSK_WEAPON = "Thundertusk's Colossal Tusks";
+const ICE_BLAST = 'Ice Blast';
+const FROST_SABRES = 'Frost Sabres';
+const BLESSED_RANGE = 12;
+const BLESSED_TARGET = 3;
+const SWEEPING_TARGET = 5;
+const AVALANCHE_TARGET = 3;
+const AVALANCHE_UNIT_DAMAGE = 3;
+const AVALANCHE_TERRAIN_DAMAGE = 6;
+const BELLOW_TARGET = 4;
+const BELLOW_CHARGED_BONUS = 2;
+const FREEZING_TARGET = 3;
+const CHILLING_TARGET = 4;
+/** Snow Plough: a charge roll of this or less from combat does not count as a charge. */
+const PLOUGH_CHARGE_MAX = 2;
+const PLOUGH_RANGE = 6;
+const HIDE_TERRAIN_RANGE = 3;
+const HIDE_ENEMY_RANGE = 9;
+const BEAST_MAX_CONTROL = 1;
+const MASTERS_SABRES = 2;
+const HUNT_EDGE_RANGE = 9;
+const HUNT_SABRES_RANGE = 12;
+const LEAP_DISTANCE = 3;
+const ACCOMPLICE_TOKENS = 3;
+const PLOUGH_KEY = 'ogorPloughTheIcepath';
+const HUNT_KEY = 'ogorTheHuntIsOn';
+const CLOSER_KEY = 'ogorJustALittleCloser';
+const SNOW_PLOUGH_EFFECT_ID = `${SNOW_PLOUGH_ID}:plough`;
+const BLESSED_EFFECT_ID = `${BLESSED_OF_THE_OLD_ICE_ID}:blessed`;
+const PLOUGHED_EFFECT_ID = `${PLOUGH_THE_ICEPATH_ID}:ploughed`;
+const BELLOW_CRIT_ID = `${PRIMAL_BELLOW_ID}:crit`;
+const BELLOW_HIT_ID = `${PRIMAL_BELLOW_ID}:hit`;
+const CHILLING_EFFECT_ID = `${CHILLING_ONSLAUGHT_ID}:hit`;
+const FREEZING_EFFECT_ID = `${FREEZING_AURA_ID}:attacks`;
+const CRUELTY_EFFECT_ID = `${WINTERS_CRUELTY_ID}:damage`;
+const TRAPPED_EFFECT_ID = `${TRAPPED_ID}:trapped`;
+
+/** The pack state OM6d adds (under the army's `OgorState`, as plain JSON). */
+interface BeastState {
+  /** Masters of Ambush: each Icebrow Hunter outflanking the prey, and the Frost Sabres with it. */
+  outflank?: { [hunter: string]: string[] };
+  /** Plough the Icepath: the Thundertusks asked this turn (`round:player`). */
+  ploughTurn?: string;
+  ploughAsked?: string[];
+  /**
+   * Plough the Icepath: the Thundertusk moving, the units it could carry (where it started) and
+   * the move's kind; once asked, `asked`; once a unit is picked, the unit being set up again.
+   */
+  plough?: { by: string; candidates?: string[]; reason?: string; asked?: boolean; unit?: string };
+  /** Winter's Cruelty: damage this phase (`round:player:phase`) by each unit's Ice Blast. */
+  icePhase?: string;
+  ice?: { [unit: string]: { [target: string]: number } };
+  /** Trapped!: enemy units each Mantrapper's shooting attacks damaged this turn (`round:player`). */
+  trapTurn?: string;
+  trapped?: { [unit: string]: string[] };
+  /** Mantrapper's Accomplices: tokens next to enemy units, and tokens removed, per Mantrapper. */
+  accomplices?: { [mantrapper: string]: { on: { [enemy: string]: number }; lost: number } };
+}
+
+const beastState = (s: GameState, player: PlayerId): BeastState =>
+  stateOf(s, player) as unknown as BeastState;
+const readBeast = (s: GameState, player: PlayerId): BeastState =>
+  readState(s, player) as unknown as BeastState;
+
+const isCompanion = (weapon: Weapon): boolean => weapon.abilities.some((a) => a.t === 'companion');
+
+/** The warscroll itself has the ability (a cheap check for the per-damage hooks). */
+const onWarscroll = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  profileOf(scenario, unit).abilities.some((a) => a.id === id);
+
+// Battle Damaged: Stonehorns are Attacks 4, Thundertusks Attacks 2, at 10+ damage points.
+for (const id of [
+  FROSTLORD_STONEHORN_DAMAGED_ID,
+  HUSKARD_STONEHORN_DAMAGED_ID,
+  STONEHORN_BEASTRIDERS_DAMAGED_ID,
+]) {
+  registerAbility(battleDamaged(id, STONEHORN_WEAPON, 4));
+}
+for (const id of [
+  FROSTLORD_THUNDERTUSK_DAMAGED_ID,
+  SCOURGE_FROSTLORD_DAMAGED_ID,
+  HUSKARD_THUNDERTUSK_DAMAGED_ID,
+  THUNDERTUSK_BEASTRIDERS_DAMAGED_ID,
+]) {
+  registerAbility(battleDamaged(id, THUNDERTUSK_WEAPON, 2));
+}
+
+// Stone Skeleton: the first damage point allocated to the unit in each phase is ignored.
+for (const id of [
+  FROSTLORD_STONEHORN_SKELETON_ID,
+  HUSKARD_STONEHORN_SKELETON_ID,
+  STONEHORN_BEASTRIDERS_SKELETON_ID,
+]) {
+  registerAbility({
+    id,
+    name: 'Stone Skeleton',
+    kind: 'passive',
+    bsdata: true,
+    ignoresFirstDamage: (scenario, _state, unit) => onWarscroll(scenario, unit, id),
+  });
+}
+
+// Enraged Roar: one effect for the army; +1 Attacks for the Companion weapons of other friendly
+// Ogor Mawtribes units within the combat range of a damaged Frostlord on Stonehorn (once, I340).
+registerAbility({
+  id: ENRAGED_ROAR_ID,
+  name: 'Enraged Roar',
+  kind: 'passive',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon, scenario, state) => {
+    if (unit.owner !== eff.owner || unit.status !== 'battlefield' || !isCompanion(weapon)) {
+      return weapon;
+    }
+    if (!hasKeyword(scenario, unit, MAWTRIBES)) return weapon;
+    const roaring = unitsOf(state, unit.owner).some(
+      (f) =>
+        f.id !== unit.id &&
+        isDamaged(f) &&
+        carries(scenario, f, ENRAGED_ROAR_ID) &&
+        unitsWithin(scenario, f, unit, COMBAT_RANGE),
+    );
+    return roaring
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon;
+  },
+});
+
+// Cold Fury, Reaction to the unit's Eruption of Fury: always used (it only helps), so the unit's
+// Eruption of Fury deals 3 per 6 and 1 per 1 (I341).
+registerAbility({
+  id: COLD_FURY_ID,
+  name: 'Cold Fury',
+  kind: 'activated',
+  bsdata: true,
+  passiveGrants: () => ({ coldFury: true }),
+});
+
+// Alpha Cavalry: Charge (+1 Damage) has no effect on attacks that target the unit.
+registerAbility({
+  id: ALPHA_CAVALRY_ID,
+  name: 'Alpha Cavalry',
+  kind: 'passive',
+  bsdata: true,
+  defenceModifiers: (_self, sit) => {
+    const charge = chargeDamage(sit.weapon, sit.attacker);
+    return charge > 0
+      ? [{ stat: 'damage', value: -charge, source: 'Alpha Cavalry', appliesToCompanion: true }]
+      : [];
+  },
+});
+
+// Hunters of the Frozen Wilds and Beast: an effect on each Frost Sabres unit (I342).
+registerAbility({
+  id: HUNTERS_OF_THE_FROZEN_WILDS_ID,
+  name: 'Hunters of the Frozen Wilds',
+  kind: 'passive',
+  bsdata: true,
+  effectHidesUnit: (eff, _attacker, target, scenario, state) =>
+    target.id === eff.targetUnit && frozenWildsHidden(scenario, state, target),
+});
+registerAbility({
+  id: BEAST_ID,
+  name: 'Beast',
+  kind: 'passive',
+  bsdata: true,
+  effectMaxControlScore: (eff, unit) =>
+    unit.id === eff.targetUnit ? BEAST_MAX_CONTROL : undefined,
+});
+registerAbility({ id: SABRES_GUTLESS_ID, name: 'Gutless', kind: 'passive', bsdata: true });
+
+/** Within 3" of a terrain feature and more than 9" from all enemy units. */
+export function frozenWildsHidden(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield') return false;
+  if (
+    unitsOf(state, opponent(unit.owner)).some((e) =>
+      unitsWithin(scenario, e, unit, HIDE_ENEMY_RANGE),
+    )
+  ) {
+    return false;
+  }
+  return terrainFeatures(scenario, state).some((f) =>
+    nearFeature(scenario, unit, f, HIDE_TERRAIN_RANGE),
+  );
+}
+
+/** Lays the effects that carry the army's Beastclaw passives (Enraged Roar, Frost Sabres). */
+function ensureBeastclawEffects(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const has = (unit: UnitState, id: string): boolean =>
+    effectsOnUnit(s, unit.id).some((e) => e.id === id);
+  const lay = (unit: UnitState, id: string, name: string): void => {
+    if (has(unit, id)) return;
+    addEffect(s, {
+      id,
+      name,
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: player,
+      expires: 'battle',
+    });
+  };
+  for (const u of armyOf(s, player)) {
+    if (u.status === 'destroyed') continue;
+    if (onWarscroll(scenario, u, HUNTERS_OF_THE_FROZEN_WILDS_ID)) {
+      lay(u, HUNTERS_OF_THE_FROZEN_WILDS_ID, 'Hunters of the Frozen Wilds');
+    }
+    if (onWarscroll(scenario, u, BEAST_ID)) lay(u, BEAST_ID, 'Beast');
+  }
+  const roar = (s.effects ?? []).some((e) => e.id === ENRAGED_ROAR_ID && e.owner === player);
+  if (!roar) {
+    const frostlord = armyOf(s, player).find((u) => onWarscroll(scenario, u, ENRAGED_ROAR_ID));
+    if (frostlord) lay(frostlord, ENRAGED_ROAR_ID, 'Enraged Roar');
+  }
+}
+
+// ─── OM6d: activated abilities in a phase ───
+
+registerAbility({
+  id: EARTH_SHATTERING_CHARGE_ID,
+  name: 'Earth-Shattering Charge',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: STONEHORN_AVALANCHE_ID,
+  name: 'Stonehorn Avalanche',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: SWEEPING_TUSKS_ID, name: 'Sweeping Tusks', kind: 'activated', bsdata: true });
+registerAbility({
+  id: BLESSED_OF_THE_OLD_ICE_ID,
+  name: 'Blessed of the Old Ice',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: BLESSED_EFFECT_ID,
+  name: 'Blessed of the Old Ice',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit
+      ? { runAndShoot: true, runAndCharge: true, retreatAndShoot: true, retreatAndCharge: true }
+      : {},
+});
+registerAbility({ id: SNOW_PLOUGH_ID, name: 'Snow Plough', kind: 'activated', bsdata: true });
+registerAbility({
+  id: SNOW_PLOUGH_EFFECT_ID,
+  name: 'Snow Plough',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { chargeInCombat: true } : {}),
+});
+registerAbility({
+  id: WINTERS_CRUELTY_ID,
+  name: "Winter's Cruelty",
+  kind: 'activated',
+  bsdata: true,
+});
+// -1 Damage for the target's weapons; a fixed Damage characteristic stays at 1 or more (as I226).
+registerAbility({
+  id: CRUELTY_EFFECT_ID,
+  name: "Winter's Cruelty",
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit) return weapon;
+    const { n, plus } = weapon.damage;
+    return {
+      ...weapon,
+      damage: { ...weapon.damage, plus: n === 0 ? Math.max(1, plus - 1) : plus - 1 },
+    };
+  },
+});
+registerAbility({ id: TRAPPED_ID, name: 'Trapped!', kind: 'activated', bsdata: true });
+registerAbility({
+  id: TRAPPED_EFFECT_ID,
+  name: 'Trapped!',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { chargeDiceFewer: 1 } : {}),
+  effectRemovesKeywords: ['FLY'],
+});
+
+/** Whether `unit` used Bull Charge this turn (Earth-Shattering Charge, Stonehorn Avalanche). */
+const usedBullCharge = (unit: UnitState): boolean => usedThisPhase(unit, BULL_CHARGE_ID);
+
+/** The targets of Earth-Shattering Charge: visible enemy units within 1" of a unit that charged. */
+export function shatteringTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (!unit.charged || usedBullCharge(unit)) return [];
+  return enemyUnitsInCombat(scenario, state, unit).filter((e) =>
+    isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function useShatteringCharge(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, unit.owner, EARTH_SHATTERING_CHARGE_ID);
+  markUsed(unit, EARTH_SHATTERING_CHARGE_ID);
+  inflictMortalDamage(
+    ctx,
+    target,
+    rollD3(ctx, unit.owner, 'Earth-Shattering Charge'),
+    'Earth-Shattering Charge',
+  );
+  const dice = d6s(ctx, 2);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Earth-Shattering Charge (2D6)', dice });
+  if (unit.status !== 'battlefield') return;
+  // It must end the move in combat with the target, or, once the target is gone, with each enemy
+  // unit it is still in combat with (I343).
+  const stay =
+    target.status === 'battlefield'
+      ? [target.id]
+      : enemyUnitsInCombat(scenario, s, unit).map((e) => e.id);
+  if (stay.length === 0) {
+    note(
+      ctx,
+      `Earth-Shattering Charge: ${unit.name} is in combat with no enemy unit and stays put.`,
+    );
+    return;
+  }
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: dice[0]! + dice[1]!,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    stayInCombatWith: stay,
+  });
+}
+
+/** Stonehorn Avalanche: enemy units (and enemy faction terrain) in combat with a unit that charged. */
+export function avalancheTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (!unit.charged || usedBullCharge(unit)) return [];
+  return enemiesWithin(scenario, state, unit, COMBAT_RANGE, true);
+}
+
+function useAvalanche(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, STONEHORN_AVALANCHE_ID);
+  markUsed(unit, STONEHORN_AVALANCHE_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Stonehorn Avalanche (3+)',
+    dice: [die],
+  });
+  if (die < AVALANCHE_TARGET) return;
+  const terrain = profileOf(ctx.scenario, target).isFactionTerrain;
+  inflictMortalDamage(
+    ctx,
+    target,
+    terrain ? AVALANCHE_TERRAIN_DAMAGE : AVALANCHE_UNIT_DAMAGE,
+    'Stonehorn Avalanche',
+  );
+}
+
+function useSweepingTusks(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, SWEEPING_TUSKS_ID);
+  markUsed(unit, SWEEPING_TUSKS_ID);
+  const dice = d6s(ctx, target.models.filter((m) => m.alive).length);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Sweeping Tusks (5+)', dice });
+  const mortal = dice.filter((d) => d >= SWEEPING_TARGET).length;
+  if (mortal > 0) inflictMortalDamage(ctx, target, mortal, 'Sweeping Tusks');
+}
+
+/** Blessed of the Old Ice: visible friendly Ogor Mawtribes units wholly within 12" (itself too). */
+export function blessedTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      isArmyUnit(scenario, u) &&
+      (u.id === unit.id || whollyWithinAndVisible(scenario, state, unit, u, BLESSED_RANGE)),
+  );
+}
+
+function useBlessed(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, BLESSED_OF_THE_OLD_ICE_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Blessed of the Old Ice (3+)',
+    dice: [die],
+  });
+  if (die < BLESSED_TARGET) return;
+  addEffect(ctx.s, {
+    id: BLESSED_EFFECT_ID,
+    name: 'Blessed of the Old Ice',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(
+    ctx,
+    `Blessed of the Old Ice: ${target.name} can shoot and charge after a run or retreat this turn.`,
+  );
+}
+
+function useSnowPlough(ctx: Ctx, unit: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, SNOW_PLOUGH_ID);
+  markUsed(unit, SNOW_PLOUGH_ID);
+  addEffect(ctx.s, {
+    id: SNOW_PLOUGH_EFFECT_ID,
+    name: 'Snow Plough',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Snow Plough: ${unit.name} can charge this turn even though it is in combat.`);
+}
+
+/** After a charge from combat with Snow Plough: a charge roll of 2 or less is not a charge (I344). */
+function settleSnowPlough(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const effects = (s.effects ?? []).filter(
+    (e) => e.id === SNOW_PLOUGH_EFFECT_ID && e.owner === player,
+  );
+  for (const eff of effects) {
+    const unit = s.units[eff.targetUnit];
+    if (!unit?.chargeDeclared) continue;
+    const pending = s.stack.some(
+      (f) =>
+        (f.t === 'place' && f.unit === unit.id && f.reason === 'charge') ||
+        (f.t === 'chargeRoll' && f.unit === unit.id),
+    );
+    if (pending) continue;
+    const roll = readState(s, player).chargeRolls?.[unit.id];
+    if (unit.charged && roll !== undefined && roll <= PLOUGH_CHARGE_MAX) {
+      unit.charged = false;
+      note(
+        ctx,
+        `Snow Plough: a charge roll of ${roll}, so ${unit.name} does not count as having charged.`,
+      );
+    }
+    s.effects = (s.effects ?? []).filter((e) => e !== eff);
+  }
+}
+
+/** Winter's Cruelty: visible enemy units the unit's Ice Blast allocated damage points to this phase. */
+export function crueltyDealt(state: GameState, unit: UnitState): { [target: string]: number } {
+  const b = readBeast(state, unit.owner);
+  if (b.icePhase !== `${state.round}:${state.active}:${state.phase}`) return {};
+  return b.ice?.[unit.id] ?? {};
+}
+
+export function crueltyTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  const dealt = crueltyDealt(state, unit);
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) => (dealt[e.id] ?? 0) > 0 && isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function useCruelty(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, WINTERS_CRUELTY_ID);
+  const dealt = crueltyDealt(ctx.s, unit)[target.id] ?? 0;
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Winter's Cruelty (${dealt} or less)`,
+    dice: [die],
+  });
+  if (die > dealt) return;
+  addEffect(ctx.s, {
+    id: CRUELTY_EFFECT_ID,
+    name: "Winter's Cruelty",
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(ctx, `Winter's Cruelty: -1 Damage for ${target.name}'s weapons until your next turn.`);
+}
+
+/** Trapped!: enemy units on the battlefield that the Mantrapper's shooting damaged this turn. */
+export function trappedTargets(state: GameState, unit: UnitState): UnitState[] {
+  const b = readBeast(state, unit.owner);
+  if (b.trapTurn !== turnKey(state)) return [];
+  return (b.trapped?.[unit.id] ?? [])
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => u?.status === 'battlefield');
+}
+
+/** Friendly Mantrapper accomplices next to the enemy unit `target`. */
+export function accomplicesOn(state: GameState, player: PlayerId, target: string): number {
+  return Object.values(readBeast(state, player).accomplices ?? {}).reduce(
+    (n, a) => n + (a.on[target] ?? 0),
+    0,
+  );
+}
+
+/** The accomplices next to the Mantrapper itself. */
+export function accomplicesHome(state: GameState, mantrapper: UnitState): number {
+  const a = readBeast(state, mantrapper.owner).accomplices?.[mantrapper.id];
+  if (!a) return ACCOMPLICE_TOKENS;
+  const placed = Object.values(a.on).reduce((n, k) => n + k, 0);
+  return Math.max(0, ACCOMPLICE_TOKENS - placed - a.lost);
+}
+
+function useTrapped(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, TRAPPED_ID);
+  const die = rollD6(ctx);
+  const tokens = accomplicesOn(ctx.s, unit.owner, target.id);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Trapped! (-${tokens}, below Save ${profileOf(ctx.scenario, target).save}+)`,
+    dice: [die],
+  });
+  if (die - tokens >= profileOf(ctx.scenario, target).save) return;
+  addEffect(ctx.s, {
+    id: TRAPPED_EFFECT_ID,
+    name: 'Trapped!',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(
+    ctx,
+    `Trapped!: ${target.name} rolls 1 fewer charge dice and does not have Fly until your next turn.`,
+  );
+}
+
+GUT_ACTIVATED.push(
+  {
+    id: EARTH_SHATTERING_CHARGE_ID,
+    name: 'Earth-Shattering Charge',
+    phase: 'charge',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, EARTH_SHATTERING_CHARGE_ID) &&
+      onceFree(state, unit, EARTH_SHATTERING_CHARGE_ID)
+        ? shatteringTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useShatteringCharge(ctx, unit, target!),
+  },
+  {
+    id: STONEHORN_AVALANCHE_ID,
+    name: 'Stonehorn Avalanche',
+    phase: 'charge',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, STONEHORN_AVALANCHE_ID) &&
+      onceFree(state, unit, STONEHORN_AVALANCHE_ID)
+        ? avalancheTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useAvalanche(ctx, unit, target!),
+  },
+  {
+    id: SWEEPING_TUSKS_ID,
+    name: 'Sweeping Tusks',
+    phase: 'movement',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, SWEEPING_TUSKS_ID) && onceFree(state, unit, SWEEPING_TUSKS_ID)
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useSweepingTusks(ctx, unit, target!),
+  },
+  {
+    id: BLESSED_OF_THE_OLD_ICE_ID,
+    name: 'Blessed of the Old Ice',
+    phase: 'movement',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, BLESSED_OF_THE_OLD_ICE_ID) &&
+      onceFree(state, unit, BLESSED_OF_THE_OLD_ICE_ID)
+        ? blessedTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useBlessed(ctx, unit, target!),
+  },
+  {
+    id: SNOW_PLOUGH_ID,
+    name: 'Snow Plough',
+    phase: 'charge',
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, SNOW_PLOUGH_ID) &&
+      onceFree(state, unit, SNOW_PLOUGH_ID) &&
+      !unit.chargeDeclared &&
+      inCombat(scenario, state, unit)
+        ? []
+        : null,
+    use: (ctx, unit) => useSnowPlough(ctx, unit),
+  },
+  {
+    id: WINTERS_CRUELTY_ID,
+    name: "Winter's Cruelty",
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, WINTERS_CRUELTY_ID) && onceFree(state, unit, WINTERS_CRUELTY_ID)
+        ? crueltyTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useCruelty(ctx, unit, target!),
+  },
+  {
+    id: TRAPPED_ID,
+    name: 'Trapped!',
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, TRAPPED_ID) && onceFree(state, unit, TRAPPED_ID)
+        ? trappedTargets(state, unit)
+        : null,
+    use: (ctx, unit, target) => useTrapped(ctx, unit, target!),
+  },
+);
+
+// ─── OM6d: the start-of-combat window (I114) ───
+
+registerAbility({ id: PRIMAL_BELLOW_ID, name: 'Primal Bellow', kind: 'activated', bsdata: true });
+registerAbility({
+  id: BELLOW_CRIT_ID,
+  name: 'Primal Bellow',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon): Weapon =>
+    unit.id !== eff.targetUnit ||
+    !isCompanion(weapon) ||
+    weapon.abilities.some((a) => a.t === 'crit2Hits')
+      ? weapon
+      : {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'crit2Hits' }],
+          abilityText: [...weapon.abilityText, 'Crit (2 Hits)'],
+        },
+});
+registerAbility({
+  id: BELLOW_HIT_ID,
+  name: 'Primal Bellow',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit ? [{ stat: 'hit', value: -1, source: 'Primal Bellow' }] : [],
+});
+registerAbility({
+  id: CHILLING_ONSLAUGHT_ID,
+  name: 'Chilling Onslaught',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CHILLING_EFFECT_ID,
+  name: 'Chilling Onslaught',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'hit', value: -1, source: 'Chilling Onslaught' }]
+      : [],
+});
+registerAbility({ id: FREEZING_AURA_ID, name: 'Freezing Aura', kind: 'activated', bsdata: true });
+// -1 Attacks for the target's melee weapons; a fixed Attacks characteristic stays at 1 or more (I226).
+registerAbility({
+  id: FREEZING_EFFECT_ID,
+  name: 'Freezing Aura',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.kind !== 'melee') return weapon;
+    const { n, plus } = weapon.attacks;
+    return {
+      ...weapon,
+      attacks: { ...weapon.attacks, plus: n === 0 ? Math.max(1, plus - 1) : plus - 1 },
+    };
+  },
+});
+registerAbility({ id: BOUNDING_LEAPS_ID, name: 'Bounding Leaps', kind: 'activated', bsdata: true });
+
+/** Primal Bellow: friendly Ogor Mawtribes units within combat range (itself first), enemies in combat. */
+export function bellowTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  const friends = unitsOf(state, unit.owner).filter(
+    (u) =>
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      isArmyUnit(scenario, u) &&
+      (u.id === unit.id || unitsWithin(scenario, unit, u, COMBAT_RANGE)),
+  );
+  friends.sort((a, b) => (a.id === unit.id ? -1 : b.id === unit.id ? 1 : 0));
+  return [...friends, ...enemyUnitsInCombat(scenario, state, unit)];
+}
+
+function addTurnEffect(ctx: Ctx, id: string, name: string, unit: UnitState, target: UnitState) {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+}
+
+function useBellow(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, PRIMAL_BELLOW_ID);
+  markUsed(unit, PRIMAL_BELLOW_ID);
+  const die = rollD6(ctx);
+  const bonus = unit.charged ? BELLOW_CHARGED_BONUS : 0;
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Primal Bellow (4+${bonus ? ', +2 charged' : ''})`,
+    dice: [die],
+  });
+  if (die + bonus < BELLOW_TARGET) return;
+  if (target.owner === unit.owner) {
+    addTurnEffect(ctx, BELLOW_CRIT_ID, 'Primal Bellow', unit, target);
+    note(ctx, `Primal Bellow: ${target.name}'s Companion weapons have Crit (2 Hits) this turn.`);
+  } else {
+    addTurnEffect(ctx, BELLOW_HIT_ID, 'Primal Bellow', unit, target);
+    note(ctx, `Primal Bellow: -1 to hit for ${target.name}'s attacks this turn.`);
+  }
+}
+
+function useRollEffect(
+  ctx: Ctx,
+  unit: UnitState,
+  target: UnitState,
+  id: string,
+  name: string,
+  needs: number,
+  effectId: string,
+  text: string,
+): void {
+  markArmyUsed(ctx.s, unit.owner, id);
+  markUsed(unit, id);
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: `${name} (${needs}+)`, dice: [die] });
+  if (die < needs) return;
+  addTurnEffect(ctx, effectId, name, unit, target);
+  note(ctx, `${name}: ${text.replace('{target}', target.name)}`);
+}
+
+function useBoundingLeaps(ctx: Ctx, unit: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, unit.owner, BOUNDING_LEAPS_ID);
+  // As Smash and Grab: a unit in combat stays in combat with the units it is in combat with (I345).
+  const engaged = enemiesInCombat(scenario, s, unit).map((e) => e.id);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: LEAP_DISTANCE,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    ...(engaged.length > 0 ? { stayInCombatWith: engaged } : {}),
+  });
+}
+
+/** The start-of-combat abilities of OM6d ("Any Combat Phase"; Bounding Leaps: the enemy's). */
+const BEAST_COMBAT: GutActivated[] = [
+  {
+    id: PRIMAL_BELLOW_ID,
+    name: 'Primal Bellow',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, PRIMAL_BELLOW_ID) && onceFree(state, unit, PRIMAL_BELLOW_ID)
+        ? bellowTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useBellow(ctx, unit, target!),
+  },
+  {
+    id: FREEZING_AURA_ID,
+    name: 'Freezing Aura',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, FREEZING_AURA_ID) &&
+      onceFree(state, unit, FREEZING_AURA_ID) &&
+      !unit.charged
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) =>
+      useRollEffect(
+        ctx,
+        unit,
+        target!,
+        FREEZING_AURA_ID,
+        'Freezing Aura',
+        FREEZING_TARGET,
+        FREEZING_EFFECT_ID,
+        "-1 Attacks for {target}'s melee weapons this turn.",
+      ),
+  },
+  {
+    id: CHILLING_ONSLAUGHT_ID,
+    name: 'Chilling Onslaught',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, CHILLING_ONSLAUGHT_ID) &&
+      onceFree(state, unit, CHILLING_ONSLAUGHT_ID) &&
+      unit.charged
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) =>
+      useRollEffect(
+        ctx,
+        unit,
+        target!,
+        CHILLING_ONSLAUGHT_ID,
+        'Chilling Onslaught',
+        CHILLING_TARGET,
+        CHILLING_EFFECT_ID,
+        "-1 to hit for {target}'s attacks this turn.",
+      ),
+  },
+  {
+    id: BOUNDING_LEAPS_ID,
+    name: 'Bounding Leaps',
+    phase: 'combat',
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      state.active !== unit.owner &&
+      carries(scenario, unit, BOUNDING_LEAPS_ID) &&
+      onceFree(state, unit, BOUNDING_LEAPS_ID)
+        ? []
+        : null,
+    use: (ctx, unit) => useBoundingLeaps(ctx, unit),
+  },
+];
+
+function beastCombatWindowOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    for (const def of BEAST_COMBAT) {
+      const targets = gutTargets(scenario, state, u, def);
+      if (!targets) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: def.id,
+        name: def.name,
+        unit: u.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  }
+  return out;
+}
+
+// ─── OM6d: Plough the Icepath ───
+
+registerAbility({
+  id: PLOUGH_THE_ICEPATH_ID,
+  name: 'Plough the Icepath',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: PLOUGHED_EFFECT_ID,
+  name: 'Plough the Icepath',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotCharge: true } : {}),
+});
+
+/** Friendly Ogor Mawtribes Infantry units Plough the Icepath can carry with `tusk`. */
+export function ploughTargets(scenario: Scenario, state: GameState, tusk: UnitState): UnitState[] {
+  return unitsOf(state, tusk.owner).filter(
+    (u) =>
+      u.id !== tusk.id &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      hasKeyword(scenario, u, 'INFANTRY') &&
+      !profileOf(scenario, u).reinforced &&
+      !u.setUpThisTurn &&
+      unitWhollyWithin(scenario, tusk, u, PLOUGH_RANGE),
+  );
+}
+
+/**
+ * When a Thundertusk Beastriders unit declares a move, run or retreat in your movement phase:
+ * the units it could carry, measured where it starts (I346).
+ */
+function notePloughMove(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'movement' || s.active !== player) return;
+  if (armyUsed(s, player, PLOUGH_THE_ICEPATH_ID) || readBeast(s, player).plough) return;
+  const top = s.stack[s.stack.length - 1];
+  if (top?.t !== 'place' || top.extraMove) return;
+  if (top.reason !== 'normal' && top.reason !== 'run' && top.reason !== 'retreat') return;
+  const tusk = s.units[top.unit];
+  if (!tusk || tusk.owner !== player || !carries(scenario, tusk, PLOUGH_THE_ICEPATH_ID)) return;
+  const b = readBeast(s, player);
+  const asked = b.ploughTurn === turnKey(s) ? (b.ploughAsked ?? []) : [];
+  if (asked.includes(tusk.id)) return;
+  const beast = beastState(s, player);
+  beast.ploughTurn = turnKey(s);
+  beast.ploughAsked = [...asked, tusk.id];
+  const candidates = ploughTargets(scenario, s, tusk).map((u) => u.id);
+  if (candidates.length > 0) beast.plough = { by: tusk.id, candidates, reason: top.reason };
+}
+
+/** The units Plough the Icepath may still carry once the Thundertusk has moved. */
+export function ploughCandidates(state: GameState, player: PlayerId): UnitState[] {
+  const p = readBeast(state, player).plough;
+  if (!p?.candidates) return [];
+  return p.candidates
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => u?.status === 'battlefield' && !u.setUpThisTurn);
+}
+
+/**
+ * After every action: once the Thundertusk's move has ended, ask which unit it carries; once the
+ * carried unit's set-up is over, a unit that could not be set up is slain (I346).
+ */
+function settlePlough(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const p = readBeast(s, player).plough;
+  if (!p) return;
+  const beast = beastState(s, player);
+  if (p.unit) {
+    const unit = s.units[p.unit];
+    if (!unit || unit.status !== 'reserve') {
+      delete beast.plough;
+      return;
+    }
+    if (s.stack.some((f) => f.t === 'place' && f.unit === unit.id)) return;
+    note(ctx, `${unit.name} could not be set up by the Thundertusk and is slain.`);
+    unit.inAmbush = true;
+    destroyUnit(ctx, unit, 'Plough the Icepath');
+    delete beast.plough;
+    return;
+  }
+  if (s.stack.some((f) => f.t === 'place' && f.unit === p.by)) return;
+  if (s.stack.some((f) => f.t === 'packChoice' && f.key === PLOUGH_KEY)) return;
+  const tusk = s.units[p.by];
+  const targets = ploughCandidates(s, player);
+  if (!tusk || tusk.status !== 'battlefield' || targets.length === 0 || p.asked) {
+    delete beast.plough;
+    return;
+  }
+  beast.plough = { ...p, asked: true };
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: PLOUGH_KEY,
+    title: 'Plough the Icepath',
+    prompt: `Carry an Infantry unit with ${tusk.name}? It is set up again wholly within 6" of it, not in combat, and cannot charge this turn.`,
+    options: [...targets.map((u) => ({ id: u.id, label: u.name })), { id: 'none', label: 'None' }],
+    min: 1,
+    max: 1,
+    // On a normal move the first unit goes along; not on a run or a retreat (I346).
+    defaults: [p.reason === 'normal' ? targets[0]!.id : 'none'],
+    data: { unit: tusk.id },
+  });
+}
+
+/** Plough the Icepath: the target is removed, then set up wholly within 6" of the Thundertusk. */
+export function usePlough(ctx: Ctx, player: PlayerId, targetId: string | undefined): void {
+  const { s } = ctx;
+  const p = readBeast(s, player).plough;
+  const beast = beastState(s, player);
+  if (!targetId || targetId === 'none') {
+    delete beast.plough;
+    return;
+  }
+  const tusk = p ? s.units[p.by] : undefined;
+  const target = ploughCandidates(s, player).find((u) => u.id === targetId);
+  if (!p || !tusk || !target) illegal('Pick a unit the Thundertusk can carry.');
+  markArmyUsed(s, player, PLOUGH_THE_ICEPATH_ID);
+  target.status = 'reserve';
+  beast.plough = { by: tusk.id, unit: target.id };
+  addEffect(s, {
+    id: PLOUGHED_EFFECT_ID,
+    name: 'Plough the Icepath',
+    sourceUnit: tusk.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'turn',
+  });
+  note(ctx, `Plough the Icepath: ${target.name} is carried along by ${tusk.name}.`);
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: COMBAT_RANGE,
+    relocate: { kind: 'emerge', target: tusk.id, reach: PLOUGH_RANGE },
+  });
+}
+
+// ─── OM6d: Masters of Ambush and The Hunt Is On ───
+
+registerAbility({
+  id: MASTERS_OF_AMBUSH_ID,
+  name: 'Masters of Ambush',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: THE_HUNT_IS_ON_ID, name: 'The Hunt Is On', kind: 'activated', bsdata: true });
+
+/** Undeployed Frost Sabres units of `regiment` waiting to deploy (besides `unit`). */
+function waitingSabres(scenario: Scenario, state: GameState, unit: UnitState, regiment: number) {
+  return undeployed(state, unit).filter(
+    (u) => typeOf(scenario, u) === FROST_SABRES && regimentOf(scenario, u) === regiment,
+  );
+}
+
+/**
+ * The Icebrow Hunter whose Masters of Ambush `unit` (whose deployment comes up now) can use:
+ * the Hunter itself, or the undeployed Hunter of a Frost Sabres unit's regiment (I347).
+ */
+export function mastersHunter(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState | undefined {
+  if (!isOgorArmy(scenario, unit.owner)) return undefined;
+  if (carries(scenario, unit, MASTERS_OF_AMBUSH_ID)) return unit;
+  if (typeOf(scenario, unit) !== FROST_SABRES) return undefined;
+  const reg = regimentOf(scenario, unit);
+  if (reg === undefined) return undefined;
+  return undeployed(state, unit).find(
+    (u) => regimentOf(scenario, u) === reg && carries(scenario, u, MASTERS_OF_AMBUSH_ID),
+  );
+}
+
+/** The units that go into reserve with `unit` through Masters of Ambush. */
+export function mastersPartners(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  const hunter = mastersHunter(scenario, state, unit);
+  const reg = regimentOf(scenario, unit);
+  if (!hunter || reg === undefined) return [];
+  if (hunter.id === unit.id)
+    return waitingSabres(scenario, state, unit, reg).slice(0, MASTERS_SABRES);
+  return [hunter, ...waitingSabres(scenario, state, unit, reg).slice(0, MASTERS_SABRES - 1)];
+}
+
+registerReserveDeploy(MASTERS_OF_AMBUSH_ID, {
+  label: 'Masters of Ambush: set up in reserve outflanking the prey',
+  note: '{unit} are set up in reserve outflanking the prey (Masters of Ambush).',
+  offeredTo: (scenario, state, unit) => mastersHunter(scenario, state, unit) !== undefined,
+  partners: (scenario, state, unit) => mastersPartners(scenario, state, unit),
+  after: (ctx, unit, partners) => {
+    const all = [unit, ...partners];
+    const hunter = all.find((u) => carries(ctx.scenario, u, MASTERS_OF_AMBUSH_ID)) ?? unit;
+    const beast = beastState(ctx.s, unit.owner);
+    beast.outflank = {
+      ...beast.outflank,
+      [hunter.id]: all.filter((u) => u.id !== hunter.id).map((u) => u.id),
+    };
+  },
+});
+
+/** The Icebrow Hunters of `player` outflanking the prey (still in reserve). */
+export function outflankingHunters(state: GameState, player: PlayerId): UnitState[] {
+  return Object.keys(readBeast(state, player).outflank ?? {})
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => u?.status === 'reserve');
+}
+
+function askHunt(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement' || ctx.s.active !== player) return;
+  for (const hunter of outflankingHunters(ctx.s, player)) {
+    pushPackChoice(ctx, {
+      packId: OGOR_PACK_ID,
+      player,
+      key: HUNT_KEY,
+      title: 'The Hunt Is On',
+      prompt: `Set up ${hunter.name} wholly within 9" of a battlefield edge, and the Frost Sabres outflanking with it wholly within 12" of it, more than 9" from all enemy units?`,
+      options: [
+        { id: 'yes', label: 'The hunt is on' },
+        { id: 'no', label: 'Keep outflanking' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: [ctx.s.round >= 2 ? 'yes' : 'no'],
+      data: { unit: hunter.id },
+    });
+  }
+}
+
+/** The Hunt Is On: the Hunter is set up first (the top frame), then its Frost Sabres. */
+export function huntIsOn(ctx: Ctx, player: PlayerId, hunterId: string): void {
+  const hunter = outflankingHunters(ctx.s, player).find((u) => u.id === hunterId);
+  if (!hunter) illegal('That Icebrow Hunter is not outflanking the prey.');
+  const sabres = (readBeast(ctx.s, player).outflank?.[hunter.id] ?? [])
+    .map((id) => ctx.s.units[id])
+    .filter((u): u is UnitState => u?.status === 'reserve');
+  for (const u of [...sabres].reverse()) {
+    ctx.s.stack.push({
+      t: 'place',
+      unit: u.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: EMERGE_GAP,
+      relocate: { kind: 'emerge', target: hunter.id, reach: HUNT_SABRES_RANGE },
+    });
+  }
+  ctx.s.stack.push({
+    t: 'place',
+    unit: hunter.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: EMERGE_GAP,
+    relocate: { kind: 'edge', reach: HUNT_EDGE_RANGE },
+  });
+}
+
+// ─── OM6d: the Mantrapper's accomplices ───
+
+registerAbility({
+  id: ACCOMPLICES_ID,
+  name: "Mantrapper's Accomplices",
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: JUST_A_LITTLE_CLOSER_ID,
+  name: 'Just a Little Closer...',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Just a Little Closer...: visible enemy units, the nearest first. */
+export function closerTargets(scenario: Scenario, state: GameState, mantrapper: UnitState) {
+  return unitsOf(state, opponent(mantrapper.owner))
+    .filter((e) => isArmyUnit(scenario, e) && isUnitVisible(scenario, state, mantrapper, e))
+    .sort((a, b) => unitDistance(scenario, mantrapper, a) - unitDistance(scenario, mantrapper, b));
+}
+
+/** Start of the battle round: the first Mantrapper with an accomplice next to it may send one. */
+function askCloser(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const mantrapper = unitsOf(s, player).find(
+    (u) =>
+      carries(scenario, u, JUST_A_LITTLE_CLOSER_ID) &&
+      carries(scenario, u, ACCOMPLICES_ID) &&
+      accomplicesHome(s, u) > 0,
+  );
+  if (!mantrapper) return;
+  const targets = closerTargets(scenario, s, mantrapper);
+  if (targets.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: CLOSER_KEY,
+    title: 'Just a Little Closer...',
+    prompt: `Place one of ${mantrapper.name}'s accomplices next to which enemy unit?`,
+    options: [...targets.map((u) => ({ id: u.id, label: u.name })), { id: 'none', label: 'None' }],
+    min: 1,
+    max: 1,
+    defaults: [targets[0]!.id],
+    data: { unit: mantrapper.id },
+  });
+}
+
+export function useCloser(
+  ctx: Ctx,
+  player: PlayerId,
+  mantrapperId: string,
+  targetId: string,
+): void {
+  const { scenario, s } = ctx;
+  const mantrapper = s.units[mantrapperId];
+  if (!mantrapper || mantrapper.status !== 'battlefield' || accomplicesHome(s, mantrapper) === 0) {
+    illegal('No accomplice is next to that Mantrapper.');
+  }
+  const target = closerTargets(scenario, s, mantrapper).find((u) => u.id === targetId);
+  if (!target) illegal('Pick a visible enemy unit.');
+  const beast = beastState(s, player);
+  const a = beast.accomplices?.[mantrapper.id] ?? { on: {}, lost: 0 };
+  beast.accomplices = {
+    ...beast.accomplices,
+    [mantrapper.id]: { ...a, on: { ...a.on, [target.id]: (a.on[target.id] ?? 0) + 1 } },
+  };
+  note(ctx, `Just a Little Closer...: a Mantrapper accomplice is placed next to ${target.name}.`);
+}
+
+/** Accomplices next to an enemy unit that left the battlefield are removed. */
+function updateAccomplices(ctx: Ctx, player: PlayerId): void {
+  const all = readBeast(ctx.s, player).accomplices;
+  if (!all) return;
+  for (const [id, a] of Object.entries(all)) {
+    const here = (e: string): boolean => ctx.s.units[e]?.status === 'battlefield';
+    const gone = Object.keys(a.on).filter((e) => !here(e));
+    if (gone.length === 0) continue;
+    const on = Object.fromEntries(Object.entries(a.on).filter(([e]) => here(e)));
+    const lost = gone.reduce((n, e) => n + (a.on[e] ?? 0), a.lost);
+    const beast = beastState(ctx.s, player);
+    beast.accomplices = { ...beast.accomplices, [id]: { on, lost } };
+  }
+}
+
+/** Winter's Cruelty and Trapped!: the damage this unit's Ice Blast and shooting attacks did. */
+function trackBeastTurn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.damage <= 0 || ev.mode !== 'shoot') continue;
+    const attacker = s.units[ev.attacker];
+    if (!attacker || attacker.owner !== player) continue;
+    if (ev.weapon === ICE_BLAST && carries(scenario, attacker, WINTERS_CRUELTY_ID)) {
+      const beast = beastState(s, player);
+      const key = `${s.round}:${s.active}:${s.phase}`;
+      if (beast.icePhase !== key) {
+        beast.icePhase = key;
+        beast.ice = {};
+      }
+      const dealt = beast.ice?.[attacker.id] ?? {};
+      beast.ice = {
+        ...beast.ice,
+        [attacker.id]: { ...dealt, [ev.target]: (dealt[ev.target] ?? 0) + ev.damage },
+      };
+    }
+    if (carries(scenario, attacker, TRAPPED_ID)) {
+      const beast = beastState(s, player);
+      if (beast.trapTurn !== turnKey(s)) {
+        beast.trapTurn = turnKey(s);
+        beast.trapped = {};
+      }
+      const hit = beast.trapped?.[attacker.id] ?? [];
+      if (!hit.includes(ev.target)) {
+        beast.trapped = { ...beast.trapped, [attacker.id]: [...hit, ev.target] };
+      }
+    }
+  }
+}
+
+/** OM6d bookkeeping after every action and at the start of each phase. */
+function updateBeastclaw(ctx: Ctx, player: PlayerId): void {
+  ensureBeastclawEffects(ctx, player);
+  updateAccomplices(ctx, player);
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
@@ -3971,6 +5255,8 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     return {};
   },
   startOfRound(ctx, player) {
+    // Just a Little Closer... (Start of Battle Round), asked after the round-1 questions.
+    askCloser(ctx, player);
     // Key to the Larder and Trophy Rack (Deployment Phase), once the armies are set up (I309).
     if (ctx.s.round !== 1) return;
     askFrosts(ctx, player);
@@ -3996,13 +5282,19 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     updateBearerRanges(ctx, player);
     askFrenzied(ctx, player);
     askClosingTheJaws(ctx, player);
+    askHunt(ctx, player);
     updateGutbusters(ctx, player);
+    updateBeastclaw(ctx, player);
   },
   afterAction(ctx, player) {
     noteFed(ctx, player);
     trackTurn(ctx, player);
     trackGutTurn(ctx, player);
+    trackBeastTurn(ctx, player);
     updateGutbusters(ctx, player);
+    updateBeastclaw(ctx, player);
+    settleSnowPlough(ctx, player);
+    notePloughMove(ctx, player);
     settleHeadButcher(ctx, player);
     settleAlpha(ctx, player);
     updateMysteryMeat(ctx, player);
@@ -4013,6 +5305,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     demolishWithButcher(ctx, player);
     resolveBrawlerguts(ctx, player);
     askBrawlerguts(ctx, player);
+    settlePlough(ctx, player);
   },
   turnEndChoices(ctx, player) {
     useCoolTempers(ctx, player);
@@ -4040,6 +5333,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       ...combatWindowOptions(scenario, state, player),
       ...om6CombatWindowOptions(scenario, state, player),
       ...gutCombatWindowOptions(scenario, state, player),
+      ...beastCombatWindowOptions(scenario, state, player),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -4138,6 +5432,15 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       case BRAWLER_KEY:
         answerBrawlerguts(ctx, frame.player, unit, ids);
         return;
+      case PLOUGH_KEY:
+        usePlough(ctx, frame.player, ids[0]);
+        return;
+      case HUNT_KEY:
+        if (ids[0] === 'yes') huntIsOn(ctx, frame.player, unit);
+        return;
+      case CLOSER_KEY:
+        if (ids[0] && ids[0] !== 'none') useCloser(ctx, frame.player, unit, ids[0]);
+        return;
       case CAULDRON_KEY:
         if (ids[0]) {
           useCauldronEffect(ctx, frame.player, unit, String(frame.data?.target ?? ''), ids[0]);
@@ -4180,7 +5483,17 @@ const NPC_REACTIONS: readonly string[] = [
   TROGG_GUTS_ID,
   NASTY_TRAPS_ID,
   TASTE_FOR_THE_ARCANE_ID,
+  EARTH_SHATTERING_CHARGE_ID,
+  STONEHORN_AVALANCHE_ID,
+  SWEEPING_TUSKS_ID,
+  PRIMAL_BELLOW_ID,
+  FREEZING_AURA_ID,
+  CHILLING_ONSLAUGHT_ID,
+  BOUNDING_LEAPS_ID,
 ];
+
+/** The charge-phase abilities the NPC uses before Bull Charge. */
+const NPC_CHARGE_FIRST: readonly string[] = [EARTH_SHATTERING_CHARGE_ID, STONEHORN_AVALANCHE_ID];
 
 /** Conduits of Gut Magic: worth it when the Gutseers are at least this much nearer the foe. */
 const NPC_CONDUIT_GAIN = 3;
@@ -4261,6 +5574,33 @@ function npcTarget(
       const dealt = scrapDealt(state, unit);
       return [...units].sort((a, b) => (dealt[b.id] ?? 0) - (dealt[a.id] ?? 0))[0]?.id;
     }
+    case STONEHORN_AVALANCHE_ID:
+      // Faction terrain takes 6 mortal damage.
+      return (units.find((u) => profileOf(scenario, u).isFactionTerrain) ?? units[0])?.id;
+    case SWEEPING_TUSKS_ID: {
+      const alive = (u: UnitState) => u.models.filter((m) => m.alive).length;
+      return [...units].sort((a, b) => alive(b) - alive(a))[0]?.id;
+    }
+    case FREEZING_AURA_ID:
+    case CHILLING_ONSLAUGHT_ID:
+      return [...units].sort(
+        (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+      )[0]?.id;
+    case WINTERS_CRUELTY_ID: {
+      const dealt = crueltyDealt(state, unit);
+      return [...units].sort((a, b) => (dealt[b.id] ?? 0) - (dealt[a.id] ?? 0))[0]?.id;
+    }
+    case TRAPPED_ID: {
+      const tokens = (u: UnitState) => accomplicesOn(state, unit.owner, u.id);
+      return [...units].sort((a, b) => tokens(b) - tokens(a))[0]?.id;
+    }
+    case BLESSED_OF_THE_OLD_ICE_ID:
+      // The unit nearest the foe that is not yet in combat (it can run, then still charge).
+      return npcFrontline(
+        scenario,
+        state,
+        units.filter((u) => !inCombat(scenario, state, u)),
+      )?.id;
     case FROM_THE_DEPTHS_ID:
       // Only for the D3 mortal damage: a unit in combat that has not eaten this turn.
       return units.find(
@@ -4344,6 +5684,33 @@ function npcLurk(
   return { t: 'ability', unit: d.unit, abilityId: TROGLODYTIC_LURKERS_ID };
 }
 
+/** Masters of Ambush: the Icebrow Hunter's party outflanks while 3 other units are set up. */
+function npcOutflank(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  d: Extract<Decision, { kind: 'place' }>,
+): Action | null {
+  if (d.player !== player || !d.canAmbush || d.ambushAbilityId !== MASTERS_OF_AMBUSH_ID) {
+    return null;
+  }
+  if (readBeast(state, player).outflank) return null;
+  const partners = mastersPartners(engine.scenario, state, state.units[d.unit]!);
+  const party = new Set([d.unit, ...partners.map((u) => u.id)]);
+  const others = armyOf(state, player).filter(
+    (u) => !party.has(u.id) && isArmyUnit(engine.scenario, u) && !u.inAmbush,
+  );
+  if (others.length < NPC_LURK_MIN_UNITS) return null;
+  return { t: 'ability', unit: d.unit, abilityId: MASTERS_OF_AMBUSH_ID };
+}
+
+/** Bounding Leaps: the Yhetees are out of combat and an enemy unit is within 4". */
+function npcLeaps(engine: Engine, state: GameState, unit: UnitState): boolean {
+  if (inCombat(engine.scenario, state, unit)) return false;
+  const near = npcNearestEnemy(engine.scenario, state, unit);
+  return !!near && near.gap <= LEAP_DISTANCE + COMBAT_RANGE;
+}
+
 /** True when the action is legal and the same option is not offered again after it. */
 function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
   if (action.t !== 'ability') return false;
@@ -4370,6 +5737,18 @@ function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
  * worth the most points, and Grumpy Alpha on a Monster with an enemy unit within 6"; the moves of
  * Feast of Bloodshed, Smash and Grab and Grumpy Alpha go toward the nearest enemy unit, or are
  * passed. Feast of Bloodshed, Grub's Up, Key to the Larder and Trophy Rack keep their defaults.
+ *
+ * OM6d: it uses every Beastclaw ability as soon as it can: Earth-Shattering Charge (its move goes
+ * toward the nearest enemy unit), Stonehorn Avalanche on faction terrain first, Sweeping Tusks on
+ * the unit with the most models, Primal Bellow on the Huskard itself, Freezing Aura and Chilling
+ * Onslaught on the enemy unit worth the most points, Winter's Cruelty on the unit its Ice Blast
+ * hurt most, Trapped! on the unit with the most accomplices, Blessed of the Old Ice on its unit
+ * nearest the foe that is not in combat, Snow Plough whenever it is in combat, and Bounding Leaps
+ * when an enemy unit is within 4"; Earth-Shattering Charge and Stonehorn Avalanche come before
+ * Bull Charge. Masters of Ambush outflanks once 3 other units are set up. Plough the Icepath
+ * carries the first unit on a normal move;
+ * The Hunt Is On (from round 2) and Just a Little Closer... (the nearest enemy unit) keep their
+ * defaults.
  */
 export const OGOR_MAWTRIBES_NPC: NpcHook = {
   packId: OGOR_PACK_ID,
@@ -4378,10 +5757,15 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
     const d = engine.decision(state);
     if (!d) return null;
     if (d.kind === 'reaction' && d.player === player) {
-      for (const option of d.options) {
+      // Earth-Shattering Charge and Stonehorn Avalanche before Bull Charge, which would end them.
+      const first = (o: (typeof d.options)[number]) =>
+        NPC_CHARGE_FIRST.includes(o.abilityId ?? '') ? 0 : 1;
+      for (const option of [...d.options].sort((a, b) => first(a) - first(b))) {
         if (option.ability !== 'pack' || !NPC_REACTIONS.includes(option.abilityId ?? '')) continue;
         const unit = state.units[option.unit];
         if (!unit) continue;
+        // Bounding Leaps: only out of combat with an enemy unit a 3" leap can reach.
+        if (option.abilityId === BOUNDING_LEAPS_ID && !npcLeaps(engine, state, unit)) continue;
         const targets = option.targets ?? [];
         const target = npcTarget(engine, state, unit, option.abilityId!, targets);
         if (targets.length > 0 && !target) continue;
@@ -4395,7 +5779,9 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
       }
       return null;
     }
-    if (d.kind === 'place' && d.reason === 'deploy') return npcLurk(engine, state, player, d);
+    if (d.kind === 'place' && d.reason === 'deploy') {
+      return npcLurk(engine, state, player, d) ?? npcOutflank(engine, state, player, d);
+    }
     // Feast of Bloodshed, Smash and Grab, Grumpy Alpha and The Maw Opens: toward the nearest
     // enemy unit.
     const top = state.stack[state.stack.length - 1];
@@ -4417,6 +5803,10 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
       if (prep) return prep;
       const maw = npcMawOpens(engine, state, player);
       if (maw) return maw;
+    }
+    if (d.phase === 'charge') {
+      const first = npcUnitAbility(engine, state, player, d, NPC_CHARGE_FIRST);
+      if (first) return first;
     }
     return npcUnitAbility(engine, state, player, d);
   },

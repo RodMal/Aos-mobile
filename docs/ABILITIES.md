@@ -440,7 +440,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **57 implemented, 0 partly, 65 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **89 implemented, 0 partly, 33 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -501,38 +501,38 @@ Counts: **57 implemented, 0 partly, 65 missing** (122 rows). These rows are not 
 | Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Implemented (OM6c, I339)      | OM6c |
 | Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Implemented (OM6c, I337)      | OM6c |
 | Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Implemented (OM6c, I338)      | OM6c |
-| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Missing                       | OM6d |
-| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Missing                       | OM6d |
-| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Missing                       | OM6d |
-| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Missing                       | OM6d |
-| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Missing                       | OM6d |
-| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Missing                       | OM6d |
-| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Missing                       | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Missing                       | OM6d |
-| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Missing                       | OM6d |
-| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Missing                       | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Missing                       | OM6d |
-| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Missing                       | OM6d |
-| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Missing                       | OM6d |
-| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Missing                       | OM6d |
-| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Missing                       | OM6d |
-| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Missing                       | OM6d |
-| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Missing                       | OM6d |
-| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Missing                       | OM6d |
-| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Missing                       | OM6d |
-| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Missing                       | OM6d |
-| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Missing                       | OM6d |
-| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Missing                       | OM6d |
-| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Missing                       | OM6d |
-| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Missing                       | OM6d |
-| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Missing                       | OM6d |
-| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Missing                       | OM6d |
-| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Missing                       | OM6d |
-| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Missing                       | OM6d |
-| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Missing                       | OM6d |
-| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Missing                       | OM6d |
-| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Missing                       | OM6d |
-| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Missing                       | OM6d |
+| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Implemented (OM6d)            | OM6d |
+| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Implemented (OM6d)            | OM6d |
+| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Implemented (OM6d, I343)      | OM6d |
+| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Implemented (OM6d, I340)      | OM6d |
+| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Implemented (OM6d)            | OM6d |
+| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Implemented (OM6d)            | OM6d |
+| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Implemented (OM6d, I348)      | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Implemented (OM6d)            | OM6d |
+| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Implemented (OM6d, I348)      | OM6d |
+| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Implemented (OM6d, I350)      | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Implemented (OM6d)            | OM6d |
+| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Implemented (OM6d, I344)      | OM6d |
+| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Implemented (OM6d, I341)      | OM6d |
+| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Implemented (OM6d)            | OM6d |
+| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Implemented (OM6d, I349)      | OM6d |
+| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Implemented (OM6d, I348)      | OM6d |
+| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Implemented (OM6d)            | OM6d |
+| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Implemented (OM6d)            | OM6d |
+| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Implemented (OM6d, I350)      | OM6d |
+| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Implemented (OM6d)            | OM6d |
+| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Implemented (OM6d, I346)      | OM6d |
+| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Implemented (OM6d, I348)      | OM6d |
+| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Implemented (OM6d)            | OM6d |
+| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Implemented (OM6d, I342)      | OM6d |
+| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Implemented (OM6d)            | OM6d |
+| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Implemented (OM6d, I342)      | OM6d |
+| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Implemented (OM6d, I347)      | OM6d |
+| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Implemented (OM6d, I347)      | OM6d |
+| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Implemented (OM6d, I345)      | OM6d |
+| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Implemented (OM6d, I349)      | OM6d |
+| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Implemented (OM6d, I349)      | OM6d |
+| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Implemented (OM6d, I349)      | OM6d |
 | Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Missing                       | OM6e |
 | Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Missing                       | OM6e |
 | Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Missing                       | OM6e |
