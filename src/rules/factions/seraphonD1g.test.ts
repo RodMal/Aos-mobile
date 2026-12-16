@@ -3,9 +3,14 @@
  * from I297. The Kroak list has a Kroxigor unit and a Saurus Scar-Veteran on Carnosaur.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_KROAK, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import {
+  SERAPHON_PLACEHOLDER,
+  SERAPHON_SUNCLAW_KROAK,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
+import { seraphonUnitsMain } from '../../ai/seraphonUnits.js';
 import { chooseAction } from '../../ai/baseline.js';
-import { abilitiesOf, abilityWeapon } from '../../engine/abilities/effects.js';
+import { abilitiesOf, abilityWeapon, hasEffectiveKeyword } from '../../engine/abilities/effects.js';
 import { profileOf } from '../../engine/query.js';
 import { startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
@@ -26,6 +31,8 @@ import {
   ENFORCER_IDS,
   ENFORCER_USED,
   THICK_SCALES_IDS,
+  WINGS_OF_TEPOK_FLY_ID,
+  WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
 
 const scenario = createScenario([
@@ -204,5 +211,62 @@ describe('Devour (5c88-899a-7a7b-c3c1; I299)', () => {
     const alone = field({ dryads: false });
     alone.players[0].usedOncePerTurn = [ENFORCER_USED];
     expect(chooseAction(engine, alone)).not.toMatchObject({ abilityId: DEVOUR_ID });
+  });
+});
+
+describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I300)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const KROX = '0:2';
+  const PWARRIORS = '0:5';
+  const STARPRIEST = '0:6';
+  const field = (at: Record<string, [number, number]>) => {
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const wingsOf = (s: GameState) =>
+    pEngine
+      .unitOptions(s, STARPRIEST)
+      .find((o) => o.t === 'ability' && o.abilityId === WINGS_OF_TEPOK_ID);
+  const wings = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: STARPRIEST,
+    abilityId: WINGS_OF_TEPOK_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Wings of Tepok' ? e.dice : []));
+
+  it('is the Starpriest’s, in its own hero phase, on Seraphon units wholly within 12"', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38], [PWARRIORS]: [30, 60] });
+    const o = wingsOf(s);
+    expect(o && o.t === 'ability' ? [...o.targets].sort() : []).toEqual([KROX, STARPRIEST].sort());
+    const enemyTurn = { ...s, active: 1 as const };
+    expect(wingsOf(enemyTurn)).toBeUndefined();
+  });
+
+  it('gives Fly until the start of the next turn on a 2+, and nothing on a 1', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38] });
+    const hit = applyUntil(pEngine, s, wings(KROX), (r) => rolled(r)[0] === 2);
+    expect(hasEffectiveKeyword(pScenario, hit.state, hit.state.units[KROX]!, 'FLY')).toBe(true);
+    expect(hit.state.effects?.find((e) => e.id === WINGS_OF_TEPOK_FLY_ID)?.expires).toBe(
+      'startOfNextTurn',
+    );
+    expect(wingsOf(hit.state)).toBeUndefined();
+    const miss = applyUntil(pEngine, s, wings(KROX), (r) => rolled(r)[0] === 1);
+    expect(hasEffectiveKeyword(pScenario, miss.state, miss.state.units[KROX]!, 'FLY')).toBe(false);
+    expect(miss.state.players[0].usedOncePerTurn).toContain(WINGS_OF_TEPOK_ID);
+  });
+
+  it('the computer gives Fly to the unit worth the most that does not fly', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38] });
+    expect(seraphonUnitsMain(pEngine, s, 0)).toEqual(wings(KROX));
   });
 });

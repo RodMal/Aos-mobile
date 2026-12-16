@@ -77,6 +77,9 @@ import {
   enforcerOptions,
   useDevour,
   useEnforcer,
+  useWings,
+  WINGS_OF_TEPOK_ID,
+  wingsOptions,
 } from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
@@ -770,6 +773,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...stegadonChargeOptions(scenario, state, unit, decision),
       ...darkOmensOptions(scenario, state, unit, decision),
       ...traitsUnitOptions(scenario, state, unit, decision),
+      ...wingsOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -833,6 +837,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case DEVOUR_ID:
         useDevour(ctx, unit, action.target);
+        return true;
+      case WINGS_OF_TEPOK_ID:
+        useWings(ctx, unit, action.target);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);

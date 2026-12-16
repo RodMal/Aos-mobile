@@ -50,7 +50,13 @@ import {
   stampedeChargers,
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
-import { DEVOUR_ID, devourDice, ENFORCER_IDS } from '../rules/factions/seraphonWarscrolls.js';
+import {
+  DEVOUR_ID,
+  devourDice,
+  ENFORCER_IDS,
+  flies,
+  WINGS_OF_TEPOK_ID,
+} from '../rules/factions/seraphonWarscrolls.js';
 import { npcScryWorthUsing } from './seraphon.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
@@ -273,6 +279,17 @@ export function seraphonUnitsMain(
           );
         const t = best(targets, (e) => -near(e) * 1000 + profileOf(scenario, e).points);
         if (t) return abilityAction(u.id, ASTRAL_REVELATION_ID, t.id);
+      }
+      const wings = opts.find((o) => o.abilityId === WINGS_OF_TEPOK_ID);
+      if (wings) {
+        // Fly for the unit worth the most that does not fly and is free to move this turn.
+        const targets = wings.targets
+          .map((id) => state.units[id]!)
+          .filter(
+            (f) => !flies(scenario, state, f) && enemiesInCombat(scenario, state, f).length === 0,
+          );
+        const t = best(targets, (f) => profileOf(scenario, f).points);
+        if (t) return abilityAction(u.id, WINGS_OF_TEPOK_ID, t.id);
       }
     }
     return null;
