@@ -126,15 +126,18 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 
 ### Spell and manifestation lores
 
-| Ability                      | Lore                   | BSData id           | Status      | Evidence                                | Task |
-| ---------------------------- | ---------------------- | ------------------- | ----------- | --------------------------------------- | ---- |
-| Comet's Call                 | Celestial Manipulation | 78d-5a7e-a6c9-7674  | Implemented | `magic.test.ts`; I28                    |      |
-| Mystical Unforging           | Celestial Manipulation | e0c2-6f59-3b19-9e51 | Implemented | `magic.test.ts`; I28                    |      |
-| Speed of Huanchi             | Celestial Manipulation | 6086-ce9b-38be-28b2 | Implemented | `magic.test.ts`; I28                    |      |
-| Summon Purple Sun of Shyish  | Morbid Conjuration     | 1b29-60f4-48d2-a6bb | Implemented | `magic.test.ts` (summons the warscroll) |      |
-| Summon Malevolent Maelstrom  | Morbid Conjuration     | 1f2c-ca29-2c5b-24ba | Implemented | `magic.test.ts`                         |      |
-| Summon Soulsnare Shackles    | Morbid Conjuration     | ee70-f212-c079-a752 | Implemented | `magic.test.ts` (18" range, no 9" gap)  |      |
-| Summon Suffocating Gravetide | Morbid Conjuration     | 36e0-4b94-aeb-67ac  | Implemented | `magic.test.ts`                         |      |
+| Ability                      | Lore                    | BSData id           | Status      | Evidence                                | Task |
+| ---------------------------- | ----------------------- | ------------------- | ----------- | --------------------------------------- | ---- |
+| Comet's Call                 | Celestial Manipulation  | 78d-5a7e-a6c9-7674  | Implemented | `magic.test.ts`; I28                    |      |
+| Empower Celestite            | Celestial Manipulation  | e0c2-6f59-3b19-9e51 | Not yet     | 2026 text (D1f)                         | D1f  |
+| Celestial Reinforcements     | Celestial Manipulation  | 6086-ce9b-38be-28b2 | Not yet     | 2026 text (D1f)                         | D1f  |
+| Bite of Chotec               | Prayers to the Old Ones | 8fd4-abe8-9d27-7a89 | Implemented | `seraphonD1f.test.ts`; I291             | D1f  |
+| Speed of Huanchi             | Prayers to the Old Ones | 4d0b-0923-3fed-981d | Not yet     | 2026 text (D1f)                         | D1f  |
+| Teachings of Tepok           | Prayers to the Old Ones | f90e-d966-2a14-1a2a | Not yet     | 2026 text (D1f)                         | D1f  |
+| Summon Purple Sun of Shyish  | Morbid Conjuration      | 1b29-60f4-48d2-a6bb | Implemented | `magic.test.ts` (summons the warscroll) |      |
+| Summon Malevolent Maelstrom  | Morbid Conjuration      | 1f2c-ca29-2c5b-24ba | Implemented | `magic.test.ts`                         |      |
+| Summon Soulsnare Shackles    | Morbid Conjuration      | ee70-f212-c079-a752 | Implemented | `magic.test.ts` (18" range, no 9" gap)  |      |
+| Summon Suffocating Gravetide | Morbid Conjuration      | 36e0-4b94-aeb-67ac  | Implemented | `magic.test.ts`                         |      |
 
 ## Daughters of Khaine: Coven of Blood (built-in list)
 

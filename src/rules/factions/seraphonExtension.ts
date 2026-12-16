@@ -69,6 +69,8 @@ import type {
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
+// The 2026 spells and prayers (D1f) register themselves.
+import './seraphonLores.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
