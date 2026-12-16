@@ -110,6 +110,7 @@ import {
 import { COMETS_CALL_ID, huanchiHelps } from './seraphonMagic.js';
 import {
   BITE_OF_CHOTEC_ID,
+  CELESTIAL_REINFORCEMENTS_ID,
   contestsControlledObjective,
   EMPOWER_CELESTITE_ID,
   SPEED_OF_HUANCHI_ID,
@@ -794,6 +795,10 @@ function staticTargetScore(
 ): number {
   const { scenario } = engine;
   const u = state.units[targetId];
+  if (abilityId === CELESTIAL_REINFORCEMENTS_ID && u?.status === 'destroyed') {
+    // Half the destroyed unit comes back (I296): worth about half its points.
+    return profileOf(scenario, u).points * 0.5;
+  }
   if (!u || u.status !== 'battlefield') return -Infinity;
   const p = profileOf(scenario, u);
   const n = aliveCount(u);

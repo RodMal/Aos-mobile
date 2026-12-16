@@ -429,21 +429,23 @@ export function magicOptionsForUnit(
         const fromPortal =
           portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
         // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
-        const targets = def.target
-          ? [
-              ...new Map(
-                [...legalTargetsForSpec(scenario, state, unit, def.target), ...fromPortal].map(
-                  (u) => [u.id, u],
-                ),
-              ).values(),
-            ]
-              .filter(
-                (u) =>
-                  u.owner === unit.owner ||
-                  !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
-              )
-              .map((u) => u.id)
-          : [];
+        const targets = def.destroyedTargets
+          ? def.destroyedTargets(scenario, state, unit).map((u) => u.id)
+          : def.target
+            ? [
+                ...new Map(
+                  [...legalTargetsForSpec(scenario, state, unit, def.target), ...fromPortal].map(
+                    (u) => [u.id, u],
+                  ),
+                ).values(),
+              ]
+                .filter(
+                  (u) =>
+                    u.owner === unit.owner ||
+                    !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
+                )
+                .map((u) => u.id)
+            : [];
         if (def.target && targets.length === 0) continue;
         out.push({
           t: 'ability',
@@ -876,6 +878,10 @@ export function declareAbility(
       return;
     }
     let dice = castingDice(ctx, unit);
+    // Celestial Reinforcements: -1 to the casting roll in the enemy turn (I296).
+    if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
+      penalty += def.enemyTurnCastingModifier;
+    }
     const bonus =
       takenBonus(taken) +
       penalty +
@@ -1274,7 +1280,7 @@ export function resolveSpellOrSummon(
     def.resolve?.({ ctx, unit: caster, target: left[0], targets: left, roll });
     return;
   }
-  if (target && target.status !== 'battlefield') return;
+  if (target && target.status !== 'battlefield' && !def.destroyedTargets) return;
   def.resolve?.({ ctx, unit: caster, target, roll });
 }
 

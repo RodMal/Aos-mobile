@@ -314,9 +314,9 @@ export type Frame =
         damage?: number;
         /**
          * Two Bodies, One Soul: every model is set up within `range` of one of `units`, in place of
-         * the Sylvaneth creeping overgrowth.
+         * the Sylvaneth creeping overgrowth. `wholly`: wholly within (Celestial Reinforcements).
          */
-        near?: { units: UnitId[]; range: number };
+        near?: { units: UnitId[]; range: number; wholly?: boolean };
         /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
         edge?: number;
       };
