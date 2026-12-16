@@ -26,8 +26,10 @@ import {
 } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
+import { pointFootprint } from '../../geom/measure.js';
 import {
   DIST_EPS,
+  footprintsDistance,
   footprintWhollyWithin,
   opponent,
   profileOf,
@@ -561,6 +563,34 @@ function markAbilityAttempted(
 }
 
 type CastReactionsTaken = Extract<Frame, { t: 'castReact' }>['used'];
+
+/**
+ * Whether one point within `reach` of `caster` is within `spread` of every unit in `targets`
+ * (Black Horror of Ulgu, Comet's Call). The points tried are on a half-inch grid around the
+ * targets.
+ */
+export function targetsAroundPoint(
+  scenario: Scenario,
+  caster: UnitState,
+  targets: readonly UnitState[],
+  reach: number,
+  spread: number,
+): boolean {
+  const fps = targets.map((t) => unitFootprints(scenario, t));
+  const own = unitFootprints(scenario, caster);
+  const xs = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.x));
+  const ys = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.y));
+  if (xs.length === 0) return false;
+  const pad = spread + 2;
+  for (let x = Math.min(...xs) - pad; x <= Math.max(...xs) + pad; x += 0.5) {
+    for (let y = Math.min(...ys) - pad; y <= Math.max(...ys) + pad; y += 0.5) {
+      const p = [pointFootprint(x, y)];
+      if (footprintsDistance(p, own) > reach) continue;
+      if (fps.every((fp) => footprintsDistance(p, fp) <= spread)) return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Up to `max` of `ranked` (best first) that can be picked together for `abilityId`: each is

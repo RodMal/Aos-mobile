@@ -25,7 +25,7 @@ import {
   type StepResult,
   type UnitId,
 } from '../index.js';
-import { registerAbility } from './effects.js';
+import { getAbility, registerAbility } from './effects.js';
 import { LIFEBLOOM_ID, WYLDWOOD_REVENANTS_ID } from './sylvaneth.js';
 import { chooseAction } from '../../ai/baseline.js';
 import {
@@ -701,33 +701,25 @@ describe('M3a Lore Abilities (16 abilities)', () => {
   });
 
   describe('Lore of Celestial Manipulation (Seraphon Spells)', () => {
-    it('Comet\'s Call (78d-5a7e-a6c9-7674): rolls 1D6 per model in target within 18" and inflicts 1 mortal damage per 5+', () => {
+    it('Comet\'s Call (78d-5a7e-a6c9-7674): casting value 6, D3 mortal damage on each enemy unit within 3" of a point within 18"', () => {
       const s = baseArena([DRYADS, KROAK]);
       s.active = 1;
       placeUnit(scenario, s, KROAK, 30, 22);
-      placeUnit(scenario, s, DRYADS, 20, 22); // 10 models within 18"
+      placeUnit(scenario, s, DRYADS, 14, 22);
+      expect(getAbility(COMETS_CALL)!.castingValue).toBe(6);
 
       const r = applyUntil(
         engine,
         s,
         { t: 'ability', unit: KROAK, abilityId: COMETS_CALL, target: DRYADS },
-        (res) =>
-          res.events.some((e) => e.t === 'cast' && e.success) &&
-          res.events.some(
-            (e) =>
-              e.t === 'roll' &&
-              e.label === "Comet's Call" &&
-              e.dice.filter((d) => d >= 5).length >= 2,
-          ),
+        (res) => res.events.some((e) => e.t === 'cast' && e.success),
       );
       const rollEv = r.events.find((e) => e.t === 'roll' && e.label === "Comet's Call");
-      expect(rollEv?.t === 'roll' && rollEv.dice).toHaveLength(10);
-      const fives = rollEv?.t === 'roll' ? rollEv.dice.filter((d) => d >= 5).length : 0;
-      const dmgEv = r.events.find((e) => e.t === 'damage' && e.source === "Comet's Call");
-      expect(dmgEv).toBeDefined();
-      expect(r.state.units[DRYADS]!.models.filter((m) => !m.alive).length).toBeGreaterThanOrEqual(
-        Math.min(fives, 1),
-      );
+      expect(rollEv?.t === 'roll' && rollEv.dice).toHaveLength(1);
+      const d3 = rollEv?.t === 'roll' ? rollEv.dice[0]! : 0;
+      expect(d3).toBeGreaterThanOrEqual(1);
+      expect(d3).toBeLessThanOrEqual(3);
+      expect(r.events.some((e) => e.t === 'damage' && e.source === "Comet's Call")).toBe(true);
     });
   });
 
@@ -1249,7 +1241,7 @@ describe('Six Remaining Commands', () => {
       phase: 'hero',
     });
 
-    // Cast Comet's Call (CV 7) via Magical Intervention: dice - 1, +2 for Kroak (Supreme Master of Order)
+    // Cast Comet's Call (CV 6) via Magical Intervention: dice - 1, +2 for Kroak (Supreme Master of Order)
     const castRes = applyUntil(
       engine,
       intervened.state,
@@ -1261,7 +1253,7 @@ describe('Six Remaining Commands', () => {
       t: 'cast',
       unit: KROAK,
       total: 7,
-      targetValue: 7,
+      targetValue: 6,
       success: true,
     });
     expect(castRes.state.phase).toBe('movement');

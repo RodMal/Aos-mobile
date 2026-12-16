@@ -1,13 +1,6 @@
 import { applyMortalDamage, healUnit } from '../damage.js';
 import { d6s, rollD3 } from '../ctx.js';
-import {
-  aliveCount,
-  hasKeyword,
-  unitCentre,
-  unitFootprints,
-  unitsOf,
-  unitsWithin,
-} from '../query.js';
+import { hasKeyword, unitCentre, unitFootprints, unitsOf, unitsWithin } from '../query.js';
 import { inCreepingOvergrowth } from '../overgrowth.js';
 import { addEffect, legalTargetsForSpec, registerAbility } from './effects.js';
 import type { AbilityDefinition, AbilityTargetSpec } from './types.js';
@@ -266,35 +259,8 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
   },
 
   // ─── Lore of Celestial Manipulation (Seraphon Spells) ───────────────────────
-  {
-    id: '78d-5a7e-a6c9-7674',
-    name: "Comet's Call",
-    kind: 'spell',
-    bsdata: true,
-    castingValue: 7,
-    target: {
-      side: 'enemy',
-      range: 18,
-    },
-    resolve: ({ ctx, unit, target }) => {
-      if (!target) return;
-      const n = aliveCount(target);
-      if (n <= 0) return;
-      const dice = d6s(ctx, n);
-      ctx.events.push({
-        t: 'roll',
-        player: unit.owner,
-        label: "Comet's Call",
-        dice,
-      });
-      const mortal = dice.filter((d) => d >= 5).length;
-      if (mortal > 0) {
-        applyMortalDamage(ctx, target, mortal, "Comet's Call");
-      }
-    },
-  },
-  // Mystical Unforging and Speed of Huanchi left the lore with the 2026 battletome (D1a); their
-  // ids now name Empower Celestite and Celestial Reinforcements, which are not implemented yet.
+  // The 2026 Lore of Celestial Manipulation (Comet's Call, Empower Celestite, Celestial
+  // Reinforcements) is in rules/factions/seraphonLores.ts (D1f).
 
   // ─── Aetherwrought Machineries (Manifestation Summons) ──────────────────────
   {

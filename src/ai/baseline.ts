@@ -779,9 +779,9 @@ function placeAction(
 
 /** Ids of the spells and summons the wizard play singles out. */
 const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
-/** Damage spells with one target and no `maxTargets`: Comet's Call, Metamorphosis. */
+/** Damage spells with one target and no `maxTargets`: Metamorphosis. */
 /** In order of preference. */
-const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['78d-5a7e-a6c9-7674', 'b4bf-ef71-9dfe-e837'];
+const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['b4bf-ef71-9dfe-e837'];
 
 /**
  * Owner decision, 2026-11-29 / 2026-11-30 (I130): Malevolent Maelstrom summoning stays off.

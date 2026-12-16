@@ -128,7 +128,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 
 | Ability                      | Lore                    | BSData id           | Status      | Evidence                                | Task |
 | ---------------------------- | ----------------------- | ------------------- | ----------- | --------------------------------------- | ---- |
-| Comet's Call                 | Celestial Manipulation  | 78d-5a7e-a6c9-7674  | Implemented | `magic.test.ts`; I28                    |      |
+| Comet's Call                 | Celestial Manipulation  | 78d-5a7e-a6c9-7674  | Implemented | `seraphonD1f.test.ts`; I295 (2026 text) | D1f  |
 | Empower Celestite            | Celestial Manipulation  | e0c2-6f59-3b19-9e51 | Implemented | `seraphonD1f.test.ts`; I294             | D1f  |
 | Celestial Reinforcements     | Celestial Manipulation  | 6086-ce9b-38be-28b2 | Not yet     | 2026 text (D1f)                         | D1f  |
 | Bite of Chotec               | Prayers to the Old Ones | 8fd4-abe8-9d27-7a89 | Implemented | `seraphonD1f.test.ts`; I291             | D1f  |

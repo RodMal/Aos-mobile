@@ -61,11 +61,11 @@ function heroState(spots: Record<UnitId, [number, number]>, active: 0 | 1 = 0, c
 }
 
 describe('hero phase, commands and reactions planning (M5j)', () => {
-  it('spell target: aims Comet’s Call at a 10-model unit rather than a 1-model hero worth more points', () => {
-    // Lord Kroak (1:0) within 18" of both Spirit of Durthu (0:2, 330 pts, 1 model) and Dryads
-    // (0:6, 100 pts, 10 models). Comet's Call rolls 1 D6 per living model (5+ = 1 mortal):
-    // baseline picks Durthu by points, search picks Dryads for ~10x more mortal damage. The
-    // manifestation summons are spent so Comet's Call is the only spell left.
+  it('spell targets: Comet’s Call takes every enemy unit that fits within 3" of one point', () => {
+    // Lord Kroak (1:0) within 18" of Spirit of Durthu (0:2) and the Dryads (0:6), which stand
+    // close enough together for one point within 3" of both. Comet's Call (2026 text, I295) deals
+    // D3 mortal damage to each, so it takes both. The manifestation summons are spent so Comet's
+    // Call is the only spell left.
     const s = heroState({ '1:0': [18, 20], '0:2': [33, 18], '0:6': [33, 24] }, 1);
     s.players[1].spellsAttempted = [
       '1b29-60f4-48d2-a6bb',
@@ -74,9 +74,8 @@ describe('hero phase, commands and reactions planning (M5j)', () => {
       '36e0-4b94-aeb-67ac',
     ];
     const base = chooseAction(engine, s);
-    const act = championAction(engine, s, heroOnly({ priors: { heroSamples: 6 } }));
-    expect(base).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674', target: '0:2' });
-    expect(act).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674', target: '0:6' });
+    expect(base).toMatchObject({ t: 'ability', abilityId: '78d-5a7e-a6c9-7674' });
+    expect(base.t === 'ability' && [...(base.targets ?? [])].sort()).toEqual(['0:2', '0:6']);
   });
 
   it('prayer target: chants Song Of War on the unit in combat rather than an unengaged higher-points unit', () => {

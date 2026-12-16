@@ -67,7 +67,7 @@ describe('Kroak: mortal-wound spells on enemies that hold back (M5t)', () => {
     expect(seraphonMagicAction(engine, s, 0)).toMatchObject({
       unit: KROAK,
       abilityId: COMETS_CALL_ID,
-      target: BELTHANOS,
+      targets: [BELTHANOS],
     });
   });
 });
