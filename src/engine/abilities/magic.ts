@@ -68,6 +68,7 @@ import {
   unitGrants,
   useRollReaction,
   abilityShruggedOff,
+  artefactShruggedOff,
   spellRelay,
   spendSpellRelay,
 } from './effects.js';
@@ -930,6 +931,11 @@ export function declareAbility(
     return;
   }
 
+  // Tiny Braggarts (Peggz): an enemy artefact of power's ability may have no effect on its target.
+  if (target && artefactShruggedOff(ctx, unit, target, def.id)) {
+    ctx.events.push({ t: 'note', text: `${def.name} has no effect on ${target.name}.` });
+    return;
+  }
   def.resolve?.({ ctx, unit, target, choice: action.choice });
 }
 

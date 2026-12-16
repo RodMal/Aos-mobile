@@ -440,7 +440,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **89 implemented, 0 partly, 33 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **116 implemented, 0 partly, 6 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -533,33 +533,33 @@ Counts: **89 implemented, 0 partly, 33 missing** (122 rows). These rows are not 
 | Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Implemented (OM6d, I349)      | OM6d |
 | Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Implemented (OM6d, I349)      | OM6d |
 | Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Implemented (OM6d, I349)      | OM6d |
-| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Missing                       | OM6e |
-| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Missing                       | OM6e |
-| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Missing                       | OM6e |
-| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Missing                       | OM6e |
-| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Missing                       | OM6e |
-| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Missing                       | OM6e |
-| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Missing                       | OM6e |
-| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Missing                       | OM6e |
-| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Missing                       | OM6e |
-| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Missing                       | OM6e |
-| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Missing                       | OM6e |
-| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Missing                       | OM6e |
-| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Missing                       | OM6e |
-| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Missing                       | OM6e |
-| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Missing                       | OM6e |
-| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Missing                       | OM6e |
-| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Missing                       | OM6e |
-| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Missing                       | OM6e |
-| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Missing                       | OM6e |
-| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Missing                       | OM6e |
-| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Missing                       | OM6e |
-| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Missing                       | OM6e |
-| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Missing                       | OM6e |
-| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Missing                       | OM6e |
-| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Missing                       | OM6e |
-| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Missing                       | OM6e |
-| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Missing                       | OM6e |
+| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Implemented (OM6e, I351)      | OM6e |
+| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Implemented (OM6e, I362)      | OM6e |
+| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Implemented (OM6e, I362)      | OM6e |
+| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Implemented (OM6e)            | OM6e |
+| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Implemented (OM6e, I352)      | OM6e |
+| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Implemented (OM6e, I362)      | OM6e |
+| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Implemented (OM6e, I361)      | OM6e |
+| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Implemented (OM6e)            | OM6e |
+| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Implemented (OM6e, I362)      | OM6e |
+| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Implemented (OM6e, I353)      | OM6e |
+| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Implemented (OM6e, I361)      | OM6e |
+| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Implemented (OM6e, I354)      | OM6e |
+| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Implemented (OM6e, I362)      | OM6e |
+| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Implemented (OM6e)            | OM6e |
+| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Implemented (OM6e, I355)      | OM6e |
+| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Implemented (OM6e, I356)      | OM6e |
+| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Implemented (OM6e, I357)      | OM6e |
+| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Implemented (OM6e, I357)      | OM6e |
+| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Implemented (OM6e, I358)      | OM6e |
+| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Implemented (OM6e, I359)      | OM6e |
+| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Implemented (OM6e, I359)      | OM6e |
+| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Implemented (OM6e, I360)      | OM6e |
+| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Implemented (OM6e, I360)      | OM6e |
+| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Implemented (OM6e, I360)      | OM6e |
+| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Implemented (OM6e, I360)      | OM6e |
+| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Implemented (OM6e)            | OM6e |
+| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Implemented (OM6e, I357)      | OM6e |
 | Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Missing                       | OM7  |
 | Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Missing                       | OM7  |
 | Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Missing                       | OM7  |
