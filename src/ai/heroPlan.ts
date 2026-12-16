@@ -107,10 +107,12 @@ import {
   RESOLVE_MAX_ACTIONS,
   type SearchBudget,
 } from './search.js';
-import { COMETS_CALL_ID } from './seraphonMagic.js';
+import { COMETS_CALL_ID, huanchiHelps } from './seraphonMagic.js';
 import {
   BITE_OF_CHOTEC_ID,
   contestsControlledObjective,
+  EMPOWER_CELESTITE_ID,
+  SPEED_OF_HUANCHI_ID,
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
 import { twoDiceChance } from './sylvaneth.js';
@@ -400,7 +402,12 @@ function sideEffectsValue(
       if (!t || !isLivingUnit(scenario, t)) continue;
       const tp = profileOf(scenario, t);
 
-      if (eff.id === JADE_THORNS_ID || eff.id === SONG_OF_WAR_ID || eff.id === BITE_OF_CHOTEC_ID) {
+      if (
+        eff.id === JADE_THORNS_ID ||
+        eff.id === SONG_OF_WAR_ID ||
+        eff.id === BITE_OF_CHOTEC_ID ||
+        eff.id === EMPOWER_CELESTITE_ID
+      ) {
         if (t.owner !== side) continue;
         const dmg = baselineMeleeOutput(scenario, t);
         if (dmg <= 0) continue;
@@ -798,7 +805,8 @@ function staticTargetScore(
   const teleBonus = focusTeleporters && isTeleportThreat(scenario, u) ? 450 : 0;
 
   if (abilityId === COMETS_CALL_ID) {
-    return dupPenalty + teleBonus + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
+    // D3 mortal damage on each target (I295): best on a unit it could finish.
+    return dupPenalty + teleBonus + 120 + (left <= 2 ? 500 : 0) + p.points * 0.2;
   }
   if (abilityId === METAMORPHOSIS_ID || abilityId === ENRAGE_THE_SPITES_ID) {
     return dupPenalty + teleBonus + (n === 1 && left <= 3 ? 1000 : 0) + p.points;
@@ -806,12 +814,18 @@ function staticTargetScore(
   if (
     abilityId === JADE_THORNS_ID ||
     abilityId === SONG_OF_WAR_ID ||
-    abilityId === BITE_OF_CHOTEC_ID
+    abilityId === BITE_OF_CHOTEC_ID ||
+    abilityId === EMPOWER_CELESTITE_ID
   ) {
     const engaged = inCombat(scenario, state, u);
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
     return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
+  }
+  if (abilityId === SPEED_OF_HUANCHI_ID) {
+    // Only on a unit too far off to shoot or charge anyway: it then counts as having run (I293).
+    if (!huanchiHelps(scenario, state, u)) return dupPenalty - 1000;
+    return dupPenalty + p.points;
   }
   if (abilityId === TEACHINGS_OF_TEPOK_ID) {
     // Only on an objective its army holds, best where the enemy is close (I292).
@@ -920,7 +934,17 @@ function magicCandidates(
         continue;
       }
 
-      const sortedTargets = [...o.targets].sort(
+      // Speed of Huanchi costs a unit its shooting and charge, Teachings of Tepok needs a held
+      // objective: leave out the targets where they would not help (I292, I293).
+      const usable = o.targets.filter(
+        (tid) =>
+          (o.abilityId !== SPEED_OF_HUANCHI_ID ||
+            huanchiHelps(scenario, state, state.units[tid]!)) &&
+          (o.abilityId !== TEACHINGS_OF_TEPOK_ID ||
+            contestsControlledObjective(scenario, state, state.units[tid]!, unit.owner)),
+      );
+      if (usable.length === 0) continue;
+      const sortedTargets = [...usable].sort(
         (a, b) =>
           staticTargetScore(engine, state, o.abilityId, b, focusTele) -
             staticTargetScore(engine, state, o.abilityId, a, focusTele) || (a < b ? -1 : 1),

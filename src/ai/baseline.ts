@@ -57,10 +57,11 @@ import {
 } from './seraphonTraits.js';
 import {
   contestsControlledObjective,
+  SPEED_OF_HUANCHI_ID,
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
-import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
+import { huanchiHelps, seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
   DEFAULT_MIN_BANISH_CHANCE,
   interventionHasGoodOption,
@@ -778,9 +779,9 @@ function placeAction(
 
 /** Ids of the spells and summons the wizard play singles out. */
 const MALEVOLENT_MAELSTROM_SUMMON_ID = '1f2c-ca29-2c5b-24ba';
-/** Damage spells with one target and no `maxTargets`: Comet's Call, Metamorphosis. */
+/** Damage spells with one target and no `maxTargets`: Metamorphosis. */
 /** In order of preference. */
-const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['78d-5a7e-a6c9-7674', 'b4bf-ef71-9dfe-e837'];
+const UNCAPPED_DAMAGE_SPELL_IDS: readonly string[] = ['b4bf-ef71-9dfe-e837'];
 
 /**
  * Owner decision, 2026-11-29 / 2026-11-30 (I130): Malevolent Maelstrom summoning stays off.
@@ -1051,13 +1052,15 @@ function chooseHeroAbilityAction(
     for (const opt of abilOpts) {
       if (opt.kind !== 'spell' && opt.kind !== 'prayer') continue;
       if (opt.kind === 'spell' && avoidSpells) continue;
-      // Teachings of Tepok only helps a unit on an objective its army holds (I292).
-      const useful =
-        opt.abilityId === TEACHINGS_OF_TEPOK_ID
-          ? opt.targets.filter((tid) =>
-              contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner),
-            )
-          : opt.targets;
+      // Teachings of Tepok only helps a unit on an objective its army holds (I292); Speed of
+      // Huanchi only a unit too far off to shoot or charge this turn anyway (I293).
+      const useful = opt.targets.filter(
+        (tid) =>
+          (opt.abilityId !== TEACHINGS_OF_TEPOK_ID ||
+            contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner)) &&
+          (opt.abilityId !== SPEED_OF_HUANCHI_ID ||
+            huanchiHelps(engine.scenario, state, state.units[tid]!)),
+      );
       if (useful.length === 0) continue;
       const unbuffedTargets = useful.filter(
         (tid) => !(state.effects ?? []).some((e) => e.id === opt.abilityId && e.targetUnit === tid),

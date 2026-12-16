@@ -26,11 +26,35 @@ import {
   type UnitState,
 } from '../engine/index.js';
 import { remainingPowerLevel } from '../engine/abilities/magic.js';
+import { opponent } from '../engine/query.js';
 import { hasSupremeMaster } from '../rules/factions/kroak.js';
 import { isTeleportThreat, type BehaviourOpts } from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 
-export const COMETS_CALL_ID = '78d-5a7e-a6c9-7674';
+import { COMETS_CALL_ID } from '../rules/factions/seraphonLores.js';
+import { fitTargets } from '../engine/abilities/magic.js';
+
+export { COMETS_CALL_ID };
+
+/** Charge reach after a move: a charge roll of 2D6 goes up to 12". */
+const CHARGE_REACH = 12;
+/** Speed of Huanchi's longest move (on a chanting roll of 7+). */
+const HUANCHI_FAR_MOVE = 8;
+
+/**
+ * Speed of Huanchi helps the NPC only on a unit too far from every enemy to shoot or charge this
+ * turn even after the prayer's move and its own: the unit then counts as having run, so on any
+ * other unit it would cost a shot or a charge (I293).
+ */
+export function huanchiHelps(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  const p = profileOf(scenario, unit);
+  const ranged = p.weapons.filter((w) => w.kind !== 'melee').map((w) => w.range);
+  const reach = Math.max(CHARGE_REACH, ...ranged);
+  const enemies = unitsOf(state, opponent(unit.owner)).filter((e) => onTable(scenario, e));
+  if (enemies.length === 0) return false;
+  const gap = Math.min(...enemies.map((e) => unitDistance(scenario, unit, e)));
+  return gap > p.move + HUANCHI_FAR_MOVE + reach;
+}
 /** The Seraphon mortal-wound spells, in the order they are cast. */
 export const MORTAL_SPELL_IDS: readonly string[] = [COMETS_CALL_ID];
 
@@ -88,17 +112,17 @@ function woundsLeft(scenario: Scenario, u: UnitState): number {
 }
 
 /**
- * The target of a mortal-wound spell: an enemy that holds back first, then the one with the
- * fewest wounds left on its last model, then (when `focusTeleporters` is on) a teleport-away
+ * The targets of a mortal-wound spell, best first: an enemy that holds back first, then one on its
+ * last model with 2 wounds or fewer left, then (when `focusTeleporters` is on) a teleport-away
  * threat, then the most points (ties: unit id).
  */
-export function mortalSpellTarget(
+export function rankMortalTargets(
   scenario: Scenario,
   state: GameState,
   player: PlayerId,
   targets: readonly UnitId[],
   focusTeleporters = false,
-): UnitId | null {
+): UnitId[] {
   const rank = (id: UnitId): number[] => {
     const u = state.units[id]!;
     const last = aliveIndices(u).length === 1 && woundsLeft(scenario, u) <= 2 ? 1 : 0;
@@ -110,16 +134,27 @@ export function mortalSpellTarget(
       profileOf(scenario, u).points,
     ];
   };
-  let best: UnitId | null = null;
-  let bestRank: number[] = [];
-  for (const id of [...targets].sort()) {
-    const r = rank(id);
-    if (best === null || lexGreater(r, bestRank)) {
-      best = id;
-      bestRank = r;
-    }
-  }
-  return best;
+  const ranks = new Map(targets.map((id) => [id, rank(id)]));
+  return [...targets]
+    .sort()
+    .sort((a, b) =>
+      lexGreater(ranks.get(a)!, ranks.get(b)!)
+        ? -1
+        : lexGreater(ranks.get(b)!, ranks.get(a)!)
+          ? 1
+          : 0,
+    );
+}
+
+/** The best target of a mortal-wound spell (`rankMortalTargets`), or null when there is none. */
+export function mortalSpellTarget(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  targets: readonly UnitId[],
+  focusTeleporters = false,
+): UnitId | null {
+  return rankMortalTargets(scenario, state, player, targets, focusTeleporters)[0] ?? null;
 }
 
 function abilityOptions(engine: Engine, state: GameState, unit: UnitState): AbilityOption[] {
@@ -172,15 +207,21 @@ export function seraphonMagicAction(
   if (wizards.length === 0) return null;
   const cast = mortalCast(engine, state, player);
   if (!cast) return null;
-  const target = mortalSpellTarget(
+  const ranked = rankMortalTargets(
     scenario,
     state,
     player,
     cast.option.targets,
     Boolean(opts?.focusTeleporters),
   );
-  if (!target) return null;
-  return { t: 'ability', unit: cast.unit.id, abilityId: cast.option.abilityId, target };
+  if (ranked.length === 0) return null;
+  const { unit, option } = cast;
+  if ((option.maxTargets ?? 1) > 1) {
+    // Comet's Call (I295): the best target, then every other one that fits around the same point.
+    const targets = fitTargets(scenario, state, unit, option.abilityId, ranked, option.maxTargets!);
+    return { t: 'ability', unit: unit.id, abilityId: option.abilityId, targets };
+  }
+  return { t: 'ability', unit: unit.id, abilityId: option.abilityId, target: ranked[0]! };
 }
 
 /** The spell an unbind would stop: the `spell` frame under the reaction. */

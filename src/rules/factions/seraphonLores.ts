@@ -10,16 +10,34 @@
  * - Teachings of Tepok, chanting value 3: a visible friendly Seraphon unit wholly within 12";
  *   for the rest of the turn, while it contests an objective its player controls, attacks that
  *   target it lose Charge (+1 Damage), and on 7+ every weapon ability but Companion (I292).
+ * - Speed of Huanchi, chanting value 4: a visible friendly Skink unit wholly within 12", not set
+ *   up this turn and not in combat, moves 5" (8" on 7+), never into combat; it can still move in
+ *   its movement phase, but from then on it counts as having run this turn (I293).
+ *
+ * Lore of Celestial Manipulation:
+ * - Empower Celestite, casting value 7, Unlimited: a visible friendly Saurus or Kroxigor unit
+ *   wholly within 12" of the caster gets +1 Rend on its melee weapons for the rest of the turn;
+ *   a modifier, so not on Companion weapons unless Expert Beasthandlers applies (I294).
+ * - Comet's Call, casting value 6: the enemy units within 3" of a point within 18" of the caster
+ *   each take D3 mortal damage; the caster picks the units, which must fit around one point
+ *   (I295).
  */
 import { addEffect, registerAbility } from '../../engine/abilities/effects.js';
+import { targetsAroundPoint } from '../../engine/abilities/magic.js';
+import { rollD3 } from '../../engine/ctx.js';
+import { applyMortalDamage } from '../../engine/damage.js';
 import type { AbilityTargetSpec } from '../../engine/abilities/types.js';
 import type { Weapon } from '../../data/profile.js';
-import { aliveIndices } from '../../engine/query.js';
+import type { Ctx } from '../../engine/ctx.js';
+import { aliveIndices, hasKeyword, inCombat } from '../../engine/query.js';
 import { contestedObjective } from '../core/objectives.js';
-import type { GameState, Scenario, UnitState } from '../../engine/types.js';
+import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 
 export const BITE_OF_CHOTEC_ID = '8fd4-abe8-9d27-7a89';
 export const TEACHINGS_OF_TEPOK_ID = 'f90e-d966-2a14-1a2a';
+export const SPEED_OF_HUANCHI_ID = '4d0b-0923-3fed-981d';
+export const EMPOWER_CELESTITE_ID = 'e0c2-6f59-3b19-9e51';
+export const COMETS_CALL_ID = '78d-5a7e-a6c9-7674';
 
 /** The range of the Seraphon spells and prayers that pick a friendly unit. */
 const LORE_RANGE = 12;
@@ -137,5 +155,134 @@ registerAbility({
         eff.data?.all ? /companion/i.test(t) : !/^charge \(/i.test(t),
       ),
     };
+  },
+});
+
+/** Speed of Huanchi's move, and the farther move on a chanting roll of 7+. */
+const HUANCHI_MOVE = 5;
+const HUANCHI_FAR_MOVE = 8;
+const HUANCHI_FAR_ROLL = 7;
+
+/**
+ * Speed of Huanchi: the target moves 5" now (8" on 7+), never into combat. The move does not
+ * use up the unit's move in its movement phase; at the start of the shooting phase the unit
+ * counts as having run (it shoots and charges only where a run allows), unless it retreated
+ * (I293).
+ */
+registerAbility({
+  id: SPEED_OF_HUANCHI_ID,
+  name: 'Speed of Huanchi',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  target: {
+    side: 'friendly',
+    range: LORE_RANGE,
+    whollyWithin: true,
+    keywords: ['SKINK'],
+    filter: (scenario, state, _source, t) =>
+      !t.isManifestation && !t.setUpThisTurn && !inCombat(scenario, state, t),
+  },
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target || target.status !== 'battlefield') return;
+    addEffect(ctx.s, {
+      id: SPEED_OF_HUANCHI_ID,
+      name: 'Speed of Huanchi',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+    ctx.s.stack.push({
+      t: 'place',
+      unit: target.id,
+      reason: 'normal',
+      allowance: (roll ?? 0) >= HUANCHI_FAR_ROLL ? HUANCHI_FAR_MOVE : HUANCHI_MOVE,
+      dice: [],
+      neverInCombat: true,
+      extraMove: true,
+    });
+  },
+});
+
+/**
+ * At the start of `player`'s shooting phase, the units Speed of Huanchi moved this turn count as
+ * having run (a unit that retreated stays as it is).
+ */
+export function huanchiStartOfPhase(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (s.phase !== 'shooting' || s.active !== player) return;
+  for (const eff of s.effects ?? []) {
+    if (eff.id !== SPEED_OF_HUANCHI_ID || eff.owner !== player) continue;
+    const u = s.units[eff.targetUnit];
+    if (u && u.moved !== 'retreat') u.moved = 'run';
+  }
+}
+
+/**
+ * Empower Celestite: +1 Rend on the target's melee weapons for the rest of the turn. An attack
+ * modifier, so the Companion rule holds it back from Companion weapons (the Cold Ones' jaws),
+ * unless Expert Beasthandlers lets the Seraphon's spells reach them (I285, I294).
+ */
+registerAbility({
+  id: EMPOWER_CELESTITE_ID,
+  name: 'Empower Celestite',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  unlimited: true,
+  target: {
+    side: 'friendly',
+    range: LORE_RANGE,
+    whollyWithin: true,
+    filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+      !t.isManifestation &&
+      (hasKeyword(scenario, t, 'SAURUS') || hasKeyword(scenario, t, 'KROXIGOR')),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    addEffect(ctx.s, {
+      id: EMPOWER_CELESTITE_ID,
+      name: 'Empower Celestite',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  },
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.weapon.kind === 'melee'
+      ? [{ stat: 'rend', value: 1, source: 'Empower Celestite' }]
+      : [],
+});
+
+/** Comet's Call: the point is within 18" of the caster, the targets within 3" of it. */
+const COMET_REACH = 18;
+const COMET_SPREAD = 3;
+/** More enemy units than this never fit within 3" of one point. */
+const COMET_MAX_TARGETS = 10;
+
+/**
+ * Comet's Call: D3 mortal damage on each enemy unit within 3" of a point within 18" of the
+ * caster. The caster picks the units (as Black Horror of Ulgu, I167), and they must all fit
+ * around one such point; leaving one out only spares the enemy, so the reading costs the
+ * caster nothing (I295).
+ */
+registerAbility({
+  id: COMETS_CALL_ID,
+  name: "Comet's Call",
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  maxTargets: COMET_MAX_TARGETS,
+  target: { side: 'enemy', range: COMET_REACH + COMET_SPREAD },
+  targetsTogether: (scenario, _state, caster, targets) =>
+    targetsAroundPoint(scenario, caster, targets, COMET_REACH, COMET_SPREAD),
+  resolve: ({ ctx, unit, target, targets }) => {
+    for (const t of targets ?? (target ? [target] : [])) {
+      if (t.status !== 'battlefield') continue;
+      const dmg = rollD3(ctx, unit.owner, "Comet's Call");
+      applyMortalDamage(ctx, t, dmg, "Comet's Call");
+    }
   },
 });

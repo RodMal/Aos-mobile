@@ -56,6 +56,7 @@ import { moveOf } from './seraphon.js';
 import {
   isManifestationInPlayOrBanished,
   setUpManifestation,
+  targetsAroundPoint,
 } from '../../engine/abilities/magic.js';
 import { hasMovedThisPhase, IRON_HEART_GAP, SHADOW_LEAP_GAP } from '../../engine/relocate.js';
 import { HIDDEN_AGENT_ID } from '../../engine/reserve.js';
@@ -69,7 +70,6 @@ import {
   type PackState,
 } from '../../engine/extensions.js';
 import { footprintGap } from '../../geom/geometry.js';
-import { pointFootprint } from '../../geom/measure.js';
 import type { Weapon } from '../../data/profile.js';
 import {
   COMBAT_RANGE,
@@ -83,11 +83,9 @@ import {
   unitsOf,
   currentPlacement,
   formPlacement,
-  footprintsDistance,
   shiftPlacement,
   unitDistance,
   unitCentre,
-  unitFootprints,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
@@ -2955,20 +2953,7 @@ export function blackHorrorFits(
   caster: UnitState,
   targets: readonly UnitState[],
 ): boolean {
-  const fps = targets.map((t) => unitFootprints(scenario, t));
-  const own = unitFootprints(scenario, caster);
-  const xs = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.x));
-  const ys = targets.flatMap((t) => t.models.filter((m) => m.alive).map((m) => m.y));
-  if (xs.length === 0) return false;
-  const pad = BLACK_HORROR_SPREAD + 2;
-  for (let x = Math.min(...xs) - pad; x <= Math.max(...xs) + pad; x += 0.5) {
-    for (let y = Math.min(...ys) - pad; y <= Math.max(...ys) + pad; y += 0.5) {
-      const p = [pointFootprint(x, y)];
-      if (footprintsDistance(p, own) > BLACK_HORROR_REACH) continue;
-      if (fps.every((fp) => footprintsDistance(p, fp) <= BLACK_HORROR_SPREAD)) return true;
-    }
-  }
-  return false;
+  return targetsAroundPoint(scenario, caster, targets, BLACK_HORROR_REACH, BLACK_HORROR_SPREAD);
 }
 
 /** Steed of Shadows, casting value 6, Unlimited: the target can charge after running (I167). */
