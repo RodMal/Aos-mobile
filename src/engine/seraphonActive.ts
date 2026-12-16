@@ -17,14 +17,12 @@ import { illegal, rollD6, type Ctx } from './ctx.js';
 import { isUnitVisible } from './terrain.js';
 import { battleKey, usedThisBattle } from './relocate.js';
 import {
-  COMBAT_RANGE,
   enemiesInCombat,
   hasKeyword,
   opponent,
   profileOf,
   unitWhollyWithin,
   unitsOf,
-  unitsWithin,
 } from './query.js';
 import type {
   Action,
@@ -255,10 +253,16 @@ export function armourCruncher(ctx: Ctx, unit: UnitState, target: UnitState, spe
 
 // ─── Reactions to a declared spell ──────────────────────────────────────────────
 
+/** How far Coatl Familiar reaches: its target must be wholly within this of the bearer. */
+export const COATL_RANGE = 12;
+/** The value Coatl Familiar sets a casting or chanting roll to (2026 text). */
+export const COATL_VALUE = 7;
+
 /**
- * The reactions a declared Spell ability of `caster` may be answered with: Coatl Familiar (a unit
- * carrying it, once per battle, with the caster within its combat range; the carrier itself
- * counts).
+ * The reactions a declared Spell or Prayer ability of `caster` may be answered with: Coatl
+ * Familiar (2026 text, I290), from a unit carrying it, once per battle, in a hero phase, when the
+ * caster is a friendly Seraphon Wizard or Priest that the bearer can see and that is wholly within
+ * 12" of it (the bearer itself counts).
  */
 export function castReactionOptions(
   scenario: Scenario,
@@ -266,15 +270,18 @@ export function castReactionOptions(
   caster: UnitState,
   taken: readonly { ability: string; unit: UnitId }[] = [],
 ): ReactionOption[] {
-  if (!hasKeyword(scenario, caster, 'SERAPHON') || !isWizard(scenario, caster)) return [];
+  if (state.phase !== 'hero' || !hasKeyword(scenario, caster, 'SERAPHON')) return [];
+  if (!isWizard(scenario, caster) && (profileOf(scenario, caster).priest ?? 0) <= 0) return [];
+  if (taken.some((t) => t.ability === COATL_REACTION)) return [];
   const out: ReactionOption[] = [];
   for (const u of unitsOf(state, caster.owner)) {
     if (!usable(scenario, u)) continue;
     if (
       has(scenario, u, COATL_FAMILIAR_ID) &&
       !usedThisBattle(state, u, COATL_FAMILIAR_ID) &&
-      !taken.some((t) => t.ability === COATL_REACTION && t.unit === u.id) &&
-      (u.id === caster.id || unitsWithin(scenario, u, caster, COMBAT_RANGE))
+      (u.id === caster.id ||
+        (isUnitVisible(scenario, state, u, caster) &&
+          unitWhollyWithin(scenario, u, caster, COATL_RANGE)))
     ) {
       out.push({ ability: COATL_REACTION, unit: u.id, cost: 0 });
     }

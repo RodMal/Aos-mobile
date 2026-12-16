@@ -64,13 +64,25 @@ describe('Scry the Stars (NPC)', () => {
   });
 });
 
-describe('NPC: Coatl Familiar (R18)', () => {
-  it('is used only when the extra D6 turns a likely failure into a likely success', () => {
-    expect(npcCoatlHelps(6)).toBe(false); // 72% already
-    expect(npcCoatlHelps(7)).toBe(false); // 58% already
-    expect(npcCoatlHelps(8)).toBe(true); // 42% -> 84%
-    expect(npcCoatlHelps(10)).toBe(true); // 17% -> 62%
-    expect(npcCoatlHelps(11)).toBe(true); // 8% -> 50%
-    expect(npcCoatlHelps(12)).toBe(false); // 3D6 >= 12 is 38%
+describe('NPC: Coatl Familiar (R18, I290)', () => {
+  const spell = (value: number) => ({ kind: 'spell' as const, value, ritualPoints: 0 });
+  const prayer = (value: number, ritualPoints = 0) => ({
+    kind: 'prayer' as const,
+    value,
+    ritualPoints,
+  });
+
+  it('sets a spell to 7 only when 7 is enough and 2D6 is uncertain', () => {
+    expect(npcCoatlHelps(spell(5))).toBe(false); // 83% already
+    expect(npcCoatlHelps(spell(6))).toBe(true); // 72% -> sure
+    expect(npcCoatlHelps(spell(7))).toBe(true); // 58% -> sure
+    expect(npcCoatlHelps(spell(8))).toBe(false); // 7 is not enough
+  });
+
+  it('sets a prayer to 7 only when the dice and ritual points would likely fall short', () => {
+    expect(npcCoatlHelps(prayer(4))).toBe(false); // 4+: 50%
+    expect(npcCoatlHelps(prayer(6))).toBe(true); // 6+: 17% -> sure
+    expect(npcCoatlHelps(prayer(6, 2))).toBe(false); // 4+ with 2 points: 50%
+    expect(npcCoatlHelps(prayer(8))).toBe(false); // 7 is not enough
   });
 });

@@ -329,7 +329,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                   dispatch({ t: 'ability', unit: o.unit, abilityId: COATL_FAMILIAR_ID })
                 }
               >
-                Coatl Familiar (add D6) · {unitName} · Free
+                Coatl Familiar (use a 7) · {unitName} · Free
               </button>
             );
           }

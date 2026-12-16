@@ -50,7 +50,12 @@ import {
   type UnitOption,
   type UnitState,
 } from '../types.js';
-import { COATL_REACTION, castReactionOptions, spendCastReaction } from '../seraphonActive.js';
+import {
+  COATL_REACTION,
+  COATL_VALUE,
+  castReactionOptions,
+  spendCastReaction,
+} from '../seraphonActive.js';
 import { COATL_FAMILIAR_ID } from './seraphon.js';
 import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../sylvanethActive.js';
 import {
@@ -648,7 +653,17 @@ function declareReactionOptions(
   kind: string,
   used: CastReactionsTaken = [],
 ): ReactionOption[] {
-  if (kind === 'prayer') return rollReactionOptions(scenario, state, unit, 'chant', used);
+  if (kind === 'prayer') {
+    return [
+      ...castReactionOptions(
+        scenario,
+        state,
+        unit,
+        used.filter((u) => u.ability !== 'pack'),
+      ),
+      ...rollReactionOptions(scenario, state, unit, 'chant', used),
+    ];
+  }
   return [
     ...castReactionOptions(
       scenario,
@@ -663,6 +678,49 @@ function declareReactionOptions(
 /** The bonus to the roll from the roll reactions taken (Talismans of Shadow). */
 function takenBonus(taken: CastReactionsTaken | undefined): number {
   return (taken ?? []).reduce((n, t) => n + (t.ability === 'pack' ? (t.bonus ?? 0) : 0), 0);
+}
+
+/** A spell cast successfully: offered to the opponent's unbinders, else resolved. */
+function castSucceeded(
+  ctx: StepCtx,
+  unit: UnitState,
+  def: AbilityDefinition,
+  target: UnitState | undefined,
+  total: number,
+  targets: UnitState[] | undefined,
+  portal: UnitState | null,
+): void {
+  // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
+  const unbinders = [
+    ...new Map(
+      [
+        ...eligibleUnbinders(ctx.scenario, ctx.s, unit),
+        ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
+      ].map((u) => [u.id, u]),
+    ).values(),
+  ];
+  if (unbinders.length > 0) {
+    ctx.s.stack.push({
+      t: 'spell',
+      unit: unit.id,
+      abilityId: def.id,
+      target: target?.id,
+      ...(targets ? { targets: targets.map((u) => u.id) } : {}),
+      roll: total,
+    });
+    ctx.s.stack.push({
+      t: 'reaction',
+      player: opponent(unit.owner),
+      options: unbinders.flatMap((u) => [
+        { ability: 'unbind' as const, unit: u.id, cost: 0 },
+        ...unbindReactionOptions(ctx.scenario, ctx.s, u),
+      ]),
+      trigger: `spell:${unit.id}:${def.name}`,
+    });
+    return;
+  }
+
+  resolveSpellOrSummon(ctx, unit, def, target, total, targets);
 }
 
 /**
@@ -764,21 +822,32 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
-    let dice = castingDice(ctx, unit);
-    // Coatl Familiar: add D6 to the casting roll.
-    let coatl = 0;
-    for (const r of (taken ?? []).filter((x) => x.ability === COATL_REACTION)) {
-      const die = rollD6(ctx);
-      coatl += die;
-      ctx.events.push({ t: 'roll', player: unit.owner, label: 'Coatl Familiar', dice: [die] });
+    // Coatl Familiar (2026, I290): a value of 7 instead of the casting roll, not modified.
+    const coatl = (taken ?? []).find((x) => x.ability === COATL_REACTION);
+    if (coatl) {
       ctx.events.push({
         t: 'note',
-        text: `${unitById(ctx.s, r.unit).name}: Coatl Familiar adds ${die} to the casting roll.`,
+        text: `${unitById(ctx.s, coatl.unit).name}: Coatl Familiar sets ${unit.name}'s casting roll to ${COATL_VALUE}.`,
       });
+      const ok = COATL_VALUE >= cv;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: COATL_VALUE,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+      });
+      if (!ok) return;
+      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal);
+      return;
     }
+    let dice = castingDice(ctx, unit);
     const bonus =
       takenBonus(taken) +
-      coatl +
       penalty +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
@@ -825,44 +894,18 @@ export function declareAbility(
       return;
     }
     if (!success) return;
-
-    // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
-    const unbinders = [
-      ...new Map(
-        [
-          ...eligibleUnbinders(ctx.scenario, ctx.s, unit),
-          ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
-        ].map((u) => [u.id, u]),
-      ).values(),
-    ];
-    if (unbinders.length > 0) {
-      ctx.s.stack.push({
-        t: 'spell',
-        unit: unit.id,
-        abilityId: def.id,
-        target: target?.id,
-        ...(targets ? { targets: targets.map((u) => u.id) } : {}),
-        roll: total,
-      });
-      ctx.s.stack.push({
-        t: 'reaction',
-        player: opponent(unit.owner),
-        options: unbinders.flatMap((u) => [
-          { ability: 'unbind' as const, unit: u.id, cost: 0 },
-          ...unbindReactionOptions(ctx.scenario, ctx.s, u),
-        ]),
-        trigger: `spell:${unit.id}:${def.name}`,
-      });
-      return;
-    }
-
-    resolveSpellOrSummon(ctx, unit, def, target, total, targets);
+    castSucceeded(ctx, unit, def, target, total, targets, portal);
     return;
   }
 
   if (def.kind === 'prayer') {
     penalty += takenBonus(taken);
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
+    const coatl = (taken ?? []).find((x) => x.ability === COATL_REACTION);
+    if (coatl) {
+      fixedChant(ctx, unit, def, opt.targets, target, action, unitById(ctx.s, coatl.unit));
+      return;
+    }
     let die = chantingDie(ctx, unit);
     // In Dark Communion (I156): a chanting roll of 1 is re-rolled, once a turn. A re-rolled
     // roll cannot be re-rolled again, so Wyldwood Revenants is not offered after it.
@@ -953,6 +996,63 @@ export function answerChantReroll(ctx: StepCtx, action: Action): void {
     frame.penalty,
     die,
   );
+}
+
+/**
+ * Coatl Familiar (2026, I290): a value of 7 instead of the chanting roll, not modified, and no
+ * ritual points added to it, so the prayer is answered at once if its chanting value is 7 or less
+ * (there is nothing to bank). The caster's ritual points are lost after the prayer is resolved.
+ */
+function fixedChant(
+  ctx: StepCtx,
+  unit: UnitState,
+  def: AbilityDefinition,
+  legalTargets: UnitId[],
+  target: UnitState | undefined,
+  action: Extract<Action, { t: 'ability' }>,
+  bearer: UnitState,
+): void {
+  const cv = def.chantingValue ?? 4;
+  const answered = COATL_VALUE >= cv;
+  ctx.events.push({
+    t: 'note',
+    text: `${bearer.name}: Coatl Familiar sets ${unit.name}'s chanting roll to ${COATL_VALUE}; its ritual points are lost after the prayer.`,
+  });
+  let secondTarget: UnitState | undefined;
+  if (answered) {
+    if (action.secondTarget && legalTargets.includes(action.secondTarget)) {
+      secondTarget = unitById(ctx.s, action.secondTarget);
+    } else if (
+      def.highChantThreshold &&
+      COATL_VALUE >= def.highChantThreshold &&
+      legalTargets.length > 1
+    ) {
+      const otherId = legalTargets.find((id) => id !== target?.id);
+      if (otherId) secondTarget = unitById(ctx.s, otherId);
+    }
+  }
+  ctx.events.push({
+    t: 'chant',
+    unit: unit.id,
+    ability: def.name,
+    die: 0,
+    total: COATL_VALUE,
+    targetValue: cv,
+    answered,
+    ritualPoints: 0,
+    fixed: true,
+  });
+  if (answered) {
+    def.resolve?.({
+      ctx,
+      unit,
+      target,
+      secondTarget,
+      roll: COATL_VALUE,
+      choice: action.choice,
+    });
+  }
+  unit.ritualPoints = 0;
 }
 
 /** What a chanting roll does once it is final: lose points on a 1, else bank or answer. */

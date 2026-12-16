@@ -9,7 +9,7 @@ import { attackModifiers } from '../rules/core/modifiers.js';
 import { clearExpiredEffects, effectiveWard } from './abilities/effects.js';
 import { ARMOUR_CRUNCHER_ID, COATL_FAMILIAR_ID, SCRY_THE_STARS_ID } from './abilities/seraphon.js';
 import { supremeCastBonus } from '../rules/factions/kroak.js';
-import { ARMOUR_CRUNCHER_ROLL_ID } from './seraphonActive.js';
+import { ARMOUR_CRUNCHER_ROLL_ID, castReactionOptions } from './seraphonActive.js';
 import { createEngine, createScenario, type GameState } from './index.js';
 import { profileOf } from './query.js';
 import type { Action, GameEvent, UnitId } from './types.js';
@@ -344,8 +344,8 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
 });
 
 /**
- * Lord Kroak casting Comet's Call at an enemy, with the Starseer carrying Coatl Familiar in
- * combat range of him.
+ * Lord Kroak casting Comet's Call (casting value 7) at an enemy, with the Starseer carrying Coatl
+ * Familiar near him (2026 text, I290).
  */
 describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
   const field = () =>
@@ -366,7 +366,11 @@ describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
     const skipped = engine.apply(declared.state, { t: 'pass' });
     expect(castOf(skipped.events)).toBeDefined();
     expect(engine.decision(skipped.state)).toMatchObject({ kind: 'main', phase: 'hero' });
-    // Out of the carrier's combat range: not offered.
+    // Wholly within 12" of the bearer (the old text wanted combat range): offered.
+    const near = field();
+    placeUnit(scenario, near, STARSEER, 30, 12);
+    expect(engine.decision(engine.apply(near, cast()).state)?.kind).toBe('reaction');
+    // Further away: not offered.
     const apart = field();
     placeUnit(scenario, apart, STARSEER, 30, 4);
     const alone = engine.apply(apart, cast());
@@ -374,19 +378,23 @@ describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
     expect(castOf(alone.events)).toMatchObject({ t: 'cast', unit: KROAK });
   });
 
-  it('Coatl Familiar adds a D6 to the casting roll, once per battle', () => {
+  it('sets the casting roll to 7, not modified and never a miscast, once per battle', () => {
     const s = field();
     const declared = engine.apply(s, cast());
     const done = engine.apply(declared.state, use(STARSEER, COATL_FAMILIAR_ID));
     const ev = castOf(done.events);
-    const d6 = rolls(done.events, 'Coatl Familiar');
-    expect(d6).toHaveLength(1);
-    expect(ev).toMatchObject({ t: 'cast', unit: KROAK });
-    if (ev?.t !== 'cast') throw new Error('no cast');
-    // Supreme Master of Order adds its own bonus to Lord Kroak's casting rolls.
-    const bonus = supremeCastBonus(scenario, done.state.units[KROAK]!);
-    expect(bonus).toBeGreaterThan(0);
-    expect(ev.total).toBe(Math.max(2, ev.dice[0] + ev.dice[1] + d6[0]! + bonus));
+    // Supreme Master of Order would add its bonus to a casting roll; the 7 is not modified.
+    expect(supremeCastBonus(scenario, done.state.units[KROAK]!)).toBeGreaterThan(0);
+    expect(ev).toMatchObject({
+      t: 'cast',
+      unit: KROAK,
+      total: 7,
+      targetValue: 7,
+      success: true,
+      miscast: false,
+      fixed: true,
+    });
+    expect(done.events.some((e) => e.t === 'roll' && e.label === 'Coatl Familiar')).toBe(false);
     expect(done.state.players[0].usedOncePerBattle).toContain(`${STARSEER}:${COATL_FAMILIAR_ID}`);
     // A later spell is not offered Coatl Familiar again.
     const later = editable(done.state);
@@ -397,6 +405,15 @@ describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
     const again = engine.apply(later, cast());
     expect(engine.decision(again.state)?.kind).not.toBe('reaction');
     expect(castOf(again.events)).toMatchObject({ t: 'cast', unit: KROAK });
+  });
+
+  it('is offered only in a hero phase', () => {
+    const s = field();
+    const caster = s.units[KROAK]!;
+    s.phase = 'combat';
+    expect(castReactionOptions(scenario, s, caster)).toEqual([]);
+    s.phase = 'hero';
+    expect(castReactionOptions(scenario, s, caster)).toHaveLength(1);
   });
 
   it('reactions are offered only for a Seraphon Wizard', () => {
