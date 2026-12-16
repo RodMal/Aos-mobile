@@ -108,7 +108,11 @@ import {
   type SearchBudget,
 } from './search.js';
 import { COMETS_CALL_ID } from './seraphonMagic.js';
-import { BITE_OF_CHOTEC_ID } from '../rules/factions/seraphonLores.js';
+import {
+  BITE_OF_CHOTEC_ID,
+  contestsControlledObjective,
+  TEACHINGS_OF_TEPOK_ID,
+} from '../rules/factions/seraphonLores.js';
 import { twoDiceChance } from './sylvaneth.js';
 
 /** Bitmask bits in `priors.heroOff` for measuring or turning off individual sub-behaviours. */
@@ -808,6 +812,13 @@ function staticTargetScore(
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
     return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
+  }
+  if (abilityId === TEACHINGS_OF_TEPOK_ID) {
+    // Only on an objective its army holds, best where the enemy is close (I292).
+    if (!contestsControlledObjective(scenario, state, u, u.owner)) return dupPenalty - 1000;
+    const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
+    const threat = inCombat(scenario, state, u) ? 800 : near <= 12 ? 500 : 0;
+    return dupPenalty + threat + p.points * 0.5;
   }
   if (abilityId === ZEPHYRSPITE_RUSH_ID) {
     if (inCombat(scenario, state, u)) return dupPenalty - 1000;

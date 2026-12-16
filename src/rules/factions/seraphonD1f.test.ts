@@ -6,15 +6,15 @@
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import { chooseAction } from '../../ai/baseline.js';
-import { abilityWeapon, getAbility } from '../../engine/abilities/effects.js';
+import { abilityWeapon, getAbility, weaponAgainst } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import { profileOf } from '../../engine/query.js';
 import { RngCursor } from '../../engine/rng.js';
-import { editable, keepOnly, placeUnit, startGame } from '../../engine/test-helpers.js';
+import { editable, keepOnly, placeUnit, startGame, weapon } from '../../engine/test-helpers.js';
 import type { UnitId, UnitState } from '../../engine/types.js';
 import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
-import { BITE_OF_CHOTEC_ID } from './seraphonLores.js';
+import { BITE_OF_CHOTEC_ID, TEACHINGS_OF_TEPOK_ID } from './seraphonLores.js';
 
 const scenario = createScenario([SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -130,5 +130,86 @@ describe('Bite of Chotec (8fd4-abe8-9d27-7a89; I291)', () => {
     s.units[TETAXI]!.castsUsed = 1;
     const act = chooseAction(engine, s);
     expect(act).toMatchObject({ t: 'ability', unit: TETAXI, abilityId: BITE_OF_CHOTEC_ID });
+  });
+});
+
+describe('Teachings of Tepok (f90e-d966-2a14-1a2a; I292)', () => {
+  // A Stegadon on the centre objective (30,22), Tetaxi beside it, the Dryads in combat with it.
+  const CENTRE = 'scions-of-the-comet';
+  const field = (held: 0 | 1 | null = 0) => {
+    const s = arena({ [TETAXI]: [22, 22], [STEG_A]: [30, 22], [DRYADS]: [30, 28] }, 'hero');
+    for (const o of s.objectives) o.controller = o.id === CENTRE ? held : null;
+    return s;
+  };
+  const prayer = getAbility(TEACHINGS_OF_TEPOK_ID)!;
+  const chant = (s: GameState, roll: number) =>
+    prayer.resolve!({
+      ctx: ctxOf(s, 1),
+      unit: s.units[TETAXI]!,
+      target: s.units[STEG_A]!,
+      roll,
+    });
+  const charging = weapon({
+    abilities: [{ t: 'chargeDamage', value: 1 }, { t: 'crit2Hits' }, { t: 'companion' }],
+  });
+  const against = (s: GameState, w = charging) =>
+    weaponAgainst(scenario, s, {
+      attacker: s.units[DRYADS]!,
+      target: s.units[STEG_A]!,
+      weapon: w,
+      mode: 'fight',
+    }).abilities.map((a) => a.t);
+
+  it('is a prayer, chanting value 3, at a friendly Seraphon unit wholly within 12"', () => {
+    const o = abilityOption(field(), TETAXI, TEACHINGS_OF_TEPOK_ID);
+    expect(o).toMatchObject({ kind: 'prayer' });
+    expect(o?.targets).toContain(STEG_A);
+    expect(prayer).toMatchObject({ chantingValue: 3 });
+    expect(prayer.unlimited).toBeFalsy();
+  });
+
+  it('on the objective its player holds, attacks at the target lose Charge (+1 Damage) this turn', () => {
+    const s = field();
+    chant(s, 4);
+    expect((s.effects ?? []).find((e) => e.id === TEACHINGS_OF_TEPOK_ID)).toMatchObject({
+      targetUnit: STEG_A,
+      expires: 'turn',
+    });
+    expect(against(s)).toEqual(['crit2Hits', 'companion']);
+  });
+
+  it('on 7+ they lose every weapon ability but Companion', () => {
+    const s = field();
+    chant(s, 7);
+    expect(against(s)).toEqual(['companion']);
+  });
+
+  it('does nothing off the objective, or on one the enemy holds', () => {
+    const lost = field(1);
+    chant(lost, 7);
+    expect(against(lost)).toEqual(['chargeDamage', 'crit2Hits', 'companion']);
+    const off = field();
+    placeUnit(scenario, off, STEG_A, 30, 14);
+    chant(off, 7);
+    expect(against(off)).toEqual(['chargeDamage', 'crit2Hits', 'companion']);
+  });
+
+  it('the computer chants it only on a unit holding an objective', () => {
+    // The Dryads far off, so the Stegadon has nothing of its own to do first.
+    const s = field();
+    placeUnit(scenario, s, DRYADS, 8, 50);
+    s.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
+    s.units[TETAXI]!.castsUsed = 1;
+    expect(chooseAction(engine, s)).toMatchObject({
+      t: 'ability',
+      unit: TETAXI,
+      abilityId: TEACHINGS_OF_TEPOK_ID,
+      target: STEG_A,
+    });
+    const lost = field(1);
+    placeUnit(scenario, lost, DRYADS, 8, 50);
+    lost.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
+    lost.units[TETAXI]!.castsUsed = 1;
+    expect(chooseAction(engine, lost)).not.toMatchObject({ abilityId: TEACHINGS_OF_TEPOK_ID });
   });
 });

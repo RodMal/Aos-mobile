@@ -55,6 +55,10 @@ import {
   seraphonTraitsMain,
   seraphonTraitsReaction,
 } from './seraphonTraits.js';
+import {
+  contestsControlledObjective,
+  TEACHINGS_OF_TEPOK_ID,
+} from '../rules/factions/seraphonLores.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
@@ -1036,10 +1040,18 @@ function chooseHeroAbilityAction(
     for (const opt of abilOpts) {
       if (opt.kind !== 'spell' && opt.kind !== 'prayer') continue;
       if (opt.kind === 'spell' && avoidSpells) continue;
-      const unbuffedTargets = opt.targets.filter(
+      // Teachings of Tepok only helps a unit on an objective its army holds (I292).
+      const useful =
+        opt.abilityId === TEACHINGS_OF_TEPOK_ID
+          ? opt.targets.filter((tid) =>
+              contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner),
+            )
+          : opt.targets;
+      if (useful.length === 0) continue;
+      const unbuffedTargets = useful.filter(
         (tid) => !(state.effects ?? []).some((e) => e.id === opt.abilityId && e.targetUnit === tid),
       );
-      const candidates = unbuffedTargets.length > 0 ? unbuffedTargets : opt.targets;
+      const candidates = unbuffedTargets.length > 0 ? unbuffedTargets : useful;
       if (candidates.length === 0) continue;
       const bestTarget = maxBy(candidates, (tid) => points(engine, state, tid))!;
       return {
