@@ -174,7 +174,8 @@ function rerollSpent(state: GameState, unit: UnitState, kind: RerollKind): boole
 
 /**
  * The Glamourweave re-rolls still free for an attack: hit and wound for the attacker's own
- * rolls, save for the target's save rolls (each once per phase).
+ * rolls, save for the target's save rolls (each once per turn since the December 2026
+ * battlescroll, I96).
  */
 export function glamourRerolls(
   scenario: Scenario,
@@ -191,7 +192,7 @@ export function glamourRerolls(
   return out;
 }
 
-/** Records the re-rolls an attack used, so each is spent for the rest of the phase. */
+/** Records the re-rolls an attack used, so each is spent for the rest of the turn. */
 export function spendGlamourweave(
   state: GameState,
   attacker: UnitState,
@@ -205,7 +206,7 @@ export function spendGlamourweave(
       sourceUnit: unit.id,
       targetUnit: unit.id,
       owner: unit.owner,
-      expires: 'phase',
+      expires: 'turn',
     });
   if (rerolled.hit) spend(attacker, 'hit');
   if (rerolled.wound) spend(attacker, 'wound');

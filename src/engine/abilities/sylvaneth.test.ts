@@ -277,7 +277,7 @@ describe('Glamourweave (cafd-9cf1-871c-f47e)', () => {
     expect(r.rerolled.hit).toBe(true);
   });
 
-  it('is spent once per phase for the unit and returns at the end of the phase', () => {
+  it('is spent once per turn for the unit (December 2026) and returns at the end of the turn', () => {
     const s = arena({ [DURTHU]: [30, 22], [ENEMY]: [36, 22] });
     expect(glamourRerolls(scenario, s, unit(s, DURTHU), unit(s, ENEMY))).toEqual({
       hit: true,
@@ -288,7 +288,10 @@ describe('Glamourweave (cafd-9cf1-871c-f47e)', () => {
     expect(glamourRerolls(scenario, s, unit(s, DURTHU), unit(s, ENEMY))).toEqual({ wound: true });
     spendGlamourweave(s, unit(s, ENEMY), unit(s, DURTHU), { hit: false, wound: false, save: true });
     expect(glamourRerolls(scenario, s, unit(s, ENEMY), unit(s, DURTHU))).toEqual({});
+    // Still spent in the next phase of the same turn.
     clearExpiredEffects(s, 'phase');
+    expect(glamourRerolls(scenario, s, unit(s, DURTHU), unit(s, ENEMY))).toEqual({ wound: true });
+    clearExpiredEffects(s, 'turn');
     expect(glamourRerolls(scenario, s, unit(s, DURTHU), unit(s, ENEMY))).toEqual({
       hit: true,
       wound: true,
@@ -327,7 +330,7 @@ describe('Glamourweave (cafd-9cf1-871c-f47e)', () => {
     return x;
   };
 
-  it('asks the player at a failed hit roll; re-rolling spends it for the phase', () => {
+  it('asks the player at a failed hit roll; re-rolling spends it for the turn', () => {
     const s = durthuFights();
     const r = applyUntil(engine, s, engine.defaultAction(s), (x) => rerollOf(x.state) !== null);
     const d = engine.decision(r.state)!;

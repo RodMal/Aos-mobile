@@ -680,8 +680,8 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
         };
       }
     }
-    // DK6: Paragon of Slaughter and Witchbrew on the unit worth the most points, one in combat
-    // first (Shadow Leap waits for DK9).
+    // DK6: Witchbrew on the unit worth the most points, one in combat first (Shadow Leap waits
+    // for DK9). Paragon of Slaughter is used at the fight picks (December 2026).
     const npcScore = (u: UnitState): number =>
       (inCombat(scenario, state, u) ? 100000 : 0) + profileOf(scenario, u).points;
     // DK11: Frenzied Slaughter whenever the fury level is 2 or more, on the same pick.
@@ -697,7 +697,6 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
     }
     for (const unit of unitsOf(state, player)) {
       for (const option of [
-        ...paragonOption(scenario, state, unit, d),
         ...witchbrewOption(scenario, state, unit, d),
         ...bladeBrewOption(scenario, state, unit, d),
         ...ritualsOption(scenario, state, unit, d),
@@ -1550,7 +1549,10 @@ function paragonOption(
   unit: UnitState,
   decision: Decision,
 ): UnitOption[] {
-  if (!ownHeroPhase(state, unit, decision)) return [];
+  // "Once Per Turn (Army), Your Combat Phase" since the December 2026 battlescroll (I165):
+  // offered at each of the owner's fight picks in their own combat phase.
+  if (decision.kind !== 'fightPick' || decision.player !== unit.owner) return [];
+  if (state.phase !== 'combat' || state.active !== unit.owner) return [];
   if (!hasExalted(scenario, state, unit, PARAGON_OF_SLAUGHTER_ID)) return [];
   if (armyUsedThisTurn(state, unit.owner, PARAGON_OF_SLAUGHTER_ID)) return [];
   const targets = paragonTargets(scenario, state, unit).map((u) => u.id);
@@ -1570,7 +1572,8 @@ function paragonOption(
 function useParagon(ctx: Ctx, unitId: string, targetId: string | undefined): void {
   const unit = ctx.s.units[unitId];
   if (!unit) illegal('No such unit.');
-  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const decision = decisionOf(ctx.scenario, ctx.s);
+  if (!decision) illegal('Paragon of Slaughter cannot be used now.');
   const option = paragonOption(ctx.scenario, ctx.s, unit, decision)[0];
   if (option?.t !== 'ability') illegal('Paragon of Slaughter cannot be used now.');
   if (!targetId || !(option.targets ?? []).includes(targetId)) {
@@ -3462,6 +3465,18 @@ function npcDk8(engine: Engine, state: GameState, player: PlayerId, d: Decision)
     return null;
   }
   if (d.kind === 'fightPick' && d.player === player) {
+    // Paragon of Slaughter at the first fight pick of its own combat phase, on the unit worth
+    // the most points, one in combat first.
+    for (const unit of unitsOf(state, player)) {
+      const option = paragonOption(scenario, state, unit, d)[0];
+      if (option?.t !== 'ability') continue;
+      const score = (u: UnitState): number =>
+        (inCombat(scenario, state, u) ? 100000 : 0) + profileOf(scenario, u).points;
+      const best = option.targets
+        .map((id) => state.units[id]!)
+        .sort((a, b) => score(b) - score(a))[0]!;
+      return { t: 'ability', unit: unit.id, abilityId: PARAGON_OF_SLAUGHTER_ID, target: best.id };
+    }
     for (const unit of unitsOf(state, player)) {
       if (!battered(unit) || fightAndFlightOption(scenario, state, unit, d).length === 0) continue;
       const action: Action = { t: 'ability', unit: unit.id, abilityId: FIGHT_AND_FLIGHT_ID };
