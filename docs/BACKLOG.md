@@ -45,6 +45,14 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: `DEFAULT_LISTS` (URL-started games and records saved before lists could be picked) is `SIM_LISTS`, and every e2e spec that relies on a Sunclaw Starhost unit or seed (for example `app.spec.ts`, `seraphon-active.spec.ts`, `seraphon-r12.spec.ts`, `reserve.spec.ts`, `start-screen.spec.ts`, `screenshots.spec.ts`, `full-game.spec.ts`) is updated and passes.
 - **Notes**: Left by D1h (I282), which moved the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and `pnpm game-hashes` to `SIM_LISTS` and gave the NPC the 2026 Seraphon plan, but left `DEFAULT_LISTS` on Sunclaw Starhost because the e2e specs could not be run there. When D1e to D1g add abilities the Raptadon list carries (Coatl Familiar, Being of the Stars, Titanic Slam, the new lores), give the NPC a use for each in the same task.
 
+### M5m2 The NPC that learns the owner wins more than the champion again
+
+- **Tier**: opus
+- **Read**: `src/ai/memory.ts`, `src/ai/opponent.ts`, `tests/sim/npcMemory.ts`, `docs/HANDOVER.md` (M5m), I283, I284
+- **Touches**: `ai`, `tests/sim`
+- **Done when**: on seeds picked before they are played, outside the ones D1h was measured on (1-240), the adapted NPC wins more games than the champion against the scripted owner over at least 200 games, and `tests/sim/npc-memory-owner.test.ts` goes back to requiring that (more wins than the champion) on those seeds.
+- **Notes**: Owner (2026-12-16) eased the owner test to "not more than 5 points below the champion" so the 2026 Seraphon switch could merge (I284). With the Raptadon Hunters list the owner model predicts the scripted owner almost exactly, yet knowing it gives no edge (134 against 137 of 200 on seeds 3001-3100). Look at what the champion does with the model (the reply veto, the charge plan) rather than at the model itself.
+
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
