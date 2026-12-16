@@ -342,9 +342,10 @@ export interface AbilityDefinition {
   unbindsAsWizard?: boolean;
   /**
    * The unit can use the 'Unbind' ability as if it had Wizard (N), even with no Wizard or Priest
-   * level of its own (Brass Collar of Khorne): N unbinding attempts a turn.
+   * level of its own (Brass Collar of Khorne): N unbinding attempts a turn. A function gives the
+   * level now (Grisly Trophies of the Gorechosen of Dromm: only while Dromm is on the battlefield).
    */
-  unbindLevel?: number;
+  unbindLevel?: number | ((unit: UnitState, scenario: Scenario) => number);
   noCritsAgainst?: (
     self: UnitState,
     sit: AttackSituation,

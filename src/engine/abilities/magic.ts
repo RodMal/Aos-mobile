@@ -123,7 +123,9 @@ function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
   const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
   if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
   // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
-  const level = Math.max(0, ...defs.map((d) => d?.unbindLevel ?? 0));
+  const levelOf = (d: (typeof defs)[number]): number =>
+    typeof d?.unbindLevel === 'function' ? d.unbindLevel(unit, scenario) : (d?.unbindLevel ?? 0);
+  const level = Math.max(0, ...defs.map(levelOf));
   return level > 0 && (unit.castsUsed ?? 0) < level;
 }
 

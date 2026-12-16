@@ -38,6 +38,9 @@
  * BK6e adds the named heroes: Karanak, Skulltaker, Valkia the Bloody, Skarr Bloodwrath, Khorgos
  * Khul, Khul Ascended and Scyla Anfingrimm (I447 to I457).
  *
+ * BK6f adds the named warbands: Garrek's Reavers, Magore's Fiends, Kamandora's Blades, the
+ * Gorechosen of Dromm and the Claws of Karanak (I458 to I462).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -260,6 +263,11 @@ export interface KhorneState {
   soaring?: string[];
   /** The Red Angel of Slaughter: the unit swooping down, until it has been set up. */
   redAngel?: string;
+  /** Grisly Trophies (Garrek's Reavers): the units whose attacks slew enemy models this turn. */
+  slew?: { turn: string; ids: string[] };
+  /** Khornate Hound: the units whose Kannat token has been removed, and those asked this turn. */
+  kannatGone?: string[];
+  kannatAsked?: { turn: string; ids: string[] };
 }
 
 const stateOf = (s: GameState, player: PlayerId): KhorneState => {
@@ -5379,6 +5387,323 @@ function bk6eUnitOptions(
   ];
 }
 
+// ─── BK6f: named warbands ─────────────────────────────────────────────────────────
+
+export const GARREK_BLOOD_ID = '98ee-ea2c-89bf-997e';
+export const GARREK_TROPHIES_ID = '7dd3-5e7f-47bd-9b86';
+export const MAGORE_NO_RESPITE_ID = 'c8d1-4ea0-87f7-3e14';
+export const KHORNATE_HOUND_ID = 'dc77-8585-a55d-1374';
+export const GATHER_THE_SKULLS_ID = '2047-b9b2-3dfc-ca0f';
+export const DROMM_TROPHIES_ID = '77b1-3c62-b7ff-83f5';
+export const SCENT_OF_BLOOD_ID = 'c5fc-a58e-9094-31d9';
+export const PACK_HUNTERS_ID = 'af0-a85e-2565-c69f';
+const NO_RESPITE_EFFECT_ID = `${MAGORE_NO_RESPITE_ID}:slain`;
+const HOUND_EFFECT_ID = `${KHORNATE_HOUND_ID}:rend`;
+
+const NO_RESPITE_DICE = 2;
+const PACK_HUNTERS_RANGE = 12;
+const PACK_HUNTERS_CRIT = 5;
+const BLOODIED_WEAPONS = 'Bloodied Weapons';
+const DROMM_LEVEL = 1;
+
+const KANNAT_KEY = 'khorneKannat';
+const SCENT_KEY = 'khorneScent';
+
+// Blood for the Blood God! (Garrek's Reavers), Passive: +1 Rend to its melee weapons if it charged.
+
+registerAbility({
+  id: GARREK_BLOOD_ID,
+  name: 'Blood for the Blood God!',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon) =>
+    unit.charged && weapon.kind === 'melee' ? { ...weapon, rend: weapon.rend + 1 } : weapon,
+});
+
+// Grisly Trophies (Garrek's Reavers), End of Any Turn: 1 blood tithe point when its attacks slew
+// an enemy model this turn. Used for you (I458).
+
+registerAbility({
+  id: GARREK_TROPHIES_ID,
+  name: 'Grisly Trophies',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Records the units with Grisly Trophies whose attacks slew enemy models this turn. */
+function recordSlew(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const units = s.unitOrder
+    .map((id) => s.units[id]!)
+    .filter((u) => u.owner === player && hasAbilityId(scenario, u, GARREK_TROPHIES_ID));
+  if (units.length === 0) return;
+  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
+    if (ev.t !== 'damage' || ev.slain <= 0) continue;
+    if (s.units[ev.unit]?.owner === player) continue;
+    const by = units.find(
+      (u) => ev.source === `${u.name} (fight)` || ev.source === `${u.name} (shoot)`,
+    );
+    if (!by) continue;
+    const st = stateOf(s, player);
+    const key = turnKey(s);
+    const ids = st.slew?.turn === key ? st.slew.ids : [];
+    if (!ids.includes(by.id)) st.slew = { turn: key, ids: [...ids, by.id] };
+  }
+}
+
+function useGrislyTrophies(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  recordSlew(ctx, player);
+  const slew = readState(s, player).slew;
+  if (slew?.turn !== turnKey(s)) return;
+  for (const id of slew.ids) {
+    const unit = s.units[id];
+    if (!unit || !hasAbilityId(scenario, unit, GARREK_TROPHIES_ID)) continue;
+    gainTithe(ctx, player, 1, `Grisly Trophies (${unit.name})`);
+  }
+  delete stateOf(s, player).slew;
+}
+
+// No Respite (Magore's Fiends), Passive: 2 dice for each of its models slain by a combat attack,
+// 1 mortal damage on the attacker for each 5+ (I459).
+
+registerAbility({
+  id: MAGORE_NO_RESPITE_ID,
+  name: 'No Respite',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: NO_RESPITE_EFFECT_ID,
+  name: 'No Respite',
+  kind: 'passive',
+  effectSlainDice: (eff, target) => (eff.targetUnit === target.id ? NO_RESPITE_DICE : 0),
+});
+
+/** Lays No Respite's effect on each of the army's units with it. */
+function layNoRespite(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const id of s.unitOrder) {
+    const u = s.units[id]!;
+    if (u.owner !== player || !hasAbilityId(scenario, u, MAGORE_NO_RESPITE_ID)) continue;
+    if (effectsOnUnit(s, u.id).some((e) => e.id === NO_RESPITE_EFFECT_ID)) continue;
+    addEffect(s, {
+      id: NO_RESPITE_EFFECT_ID,
+      name: 'No Respite',
+      sourceUnit: u.id,
+      targetUnit: u.id,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+// Khornate Hound (Kamandora's Blades), Passive: when it fights while its Kannat token is on the
+// battlefield, remove the Kannat for +1 Rend to its Bloodied Weapons for the rest of the phase.
+
+registerAbility({
+  id: KHORNATE_HOUND_ID,
+  name: 'Khornate Hound',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: HOUND_EFFECT_ID,
+  name: 'Khornate Hound',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.name === BLOODIED_WEAPONS
+      ? { ...weapon, rend: weapon.rend + 1 }
+      : weapon,
+});
+
+/** The unit's Kannat token is still on the battlefield. */
+export function hasKannat(state: GameState, unit: UnitState): boolean {
+  return (
+    unit.status === 'battlefield' &&
+    !(readState(state, unit.owner).kannatGone ?? []).includes(unit.id)
+  );
+}
+
+/** Asked as the Kamandora's Blades declare a fight while their Kannat is on the battlefield. */
+function askKannat(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'combat') return;
+  for (const unit of withAbility(scenario, s, player, KHORNATE_HOUND_ID)) {
+    const asked = readState(s, player).kannatAsked;
+    const ids = asked?.turn === turnKey(s) ? asked.ids : [];
+    if (!unit.fought || ids.includes(unit.id) || !hasKannat(s, unit)) continue;
+    if (!s.stack.some((f) => (f.t === 'place' || f.t === 'targets') && frameMentions(f, unit.id))) {
+      continue;
+    }
+    stateOf(s, player).kannatAsked = { turn: turnKey(s), ids: [...ids, unit.id] };
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: KANNAT_KEY,
+      title: 'Khornate Hound',
+      prompt: `Remove ${unit.name}'s Kannat from the battlefield: +1 Rend to their Bloodied Weapons for the rest of the phase?`,
+      options: [
+        { id: 'yes', label: 'Remove the Kannat' },
+        { id: 'no', label: 'Keep it' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['yes'],
+      data: { unit: unit.id },
+    });
+  }
+}
+
+export function useKannat(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || !hasKannat(ctx.s, unit)) return;
+  const st = stateOf(ctx.s, unit.owner);
+  st.kannatGone = [...(st.kannatGone ?? []), unit.id];
+  addEffect(ctx.s, {
+    id: HOUND_EFFECT_ID,
+    name: 'Khornate Hound',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  note(
+    ctx,
+    `Khornate Hound: ${unit.name}'s Kannat is removed; +1 Rend to their Bloodied Weapons this phase.`,
+  );
+}
+
+// Gather the Skulls (Kamandora's Blades), Once Per Turn (Army), End of Any Turn: used for you on
+// the enemy unit in combat with it with the lowest Health, when a D3 can exceed it (I460).
+
+registerAbility({
+  id: GATHER_THE_SKULLS_ID,
+  name: 'Gather the Skulls',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Gather the Skulls' target: the enemy unit in combat with the lowest Health, below 3. */
+export function gatherTarget(
+  sc: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState | undefined {
+  const health = (u: UnitState) => profileOf(sc, u).health;
+  return enemiesInCombat(sc, state, unit)
+    .filter((e) => isArmyUnit(sc, e) && health(e) < 3)
+    .sort((a, b) => health(a) - health(b))[0];
+}
+
+function useGatherSkulls(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, player, GATHER_THE_SKULLS_ID)) return;
+  for (const unit of withAbility(scenario, s, player, GATHER_THE_SKULLS_ID)) {
+    const target = gatherTarget(scenario, s, unit);
+    if (!target) continue;
+    markArmyUsed(s, player, GATHER_THE_SKULLS_ID);
+    const roll = rollD3(ctx, player, `Gather the Skulls on ${target.name}`);
+    if (roll > profileOf(scenario, target).health) {
+      slayOneModel(ctx, target, 'Gather the Skulls');
+      gainTithe(ctx, player, 1, 'Gather the Skulls');
+    } else note(ctx, 'Gather the Skulls: no model slain.');
+    return;
+  }
+}
+
+// Grisly Trophies (Gorechosen of Dromm), Passive: while Dromm is on the battlefield, the unit has
+// Priest (1) and unbinds as if it had Wizard (1).
+
+/** Dromm, Wounder of Worlds (the champion) is alive. */
+function drommAlive(sc: Scenario, unit: UnitState): boolean {
+  const models = profileOf(sc, unit).models;
+  return (
+    unit.status === 'battlefield' && unit.models.some((m, i) => m.alive && models[i]?.champion)
+  );
+}
+
+registerAbility({
+  id: DROMM_TROPHIES_ID,
+  name: 'Grisly Trophies',
+  kind: 'passive',
+  bsdata: true,
+  priestLevel: (unit, sc) => (drommAlive(sc, unit) ? DROMM_LEVEL : 0),
+  unbindLevel: (unit, sc) => (drommAlive(sc, unit) ? DROMM_LEVEL : 0),
+});
+
+// The Scent of Blood (Claws of Karanak), Deployment Phase: a Normal Move as if it were your
+// movement phase, asked once the armies are set up at the start of the first round (I461).
+
+registerAbility({
+  id: SCENT_OF_BLOOD_ID,
+  name: 'The Scent of Blood',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function askScent(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.round !== 1) return;
+  for (const unit of withAbility(scenario, s, player, SCENT_OF_BLOOD_ID)) {
+    const key = `${unit.id}:${SCENT_OF_BLOOD_ID}`;
+    if (usedThisBattle(s, player, key)) continue;
+    markUsedThisBattle(s, player, key);
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: SCENT_KEY,
+      title: 'The Scent of Blood',
+      prompt: `Make a Normal Move with ${unit.name} before the first turn?`,
+      options: [
+        { id: 'yes', label: 'Move' },
+        { id: 'no', label: 'Stay' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['yes'],
+      data: { unit: unit.id },
+    });
+  }
+}
+
+export function useScent(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit || unit.status !== 'battlefield' || inCombat(ctx.scenario, ctx.s, unit)) return;
+  note(ctx, `The Scent of Blood: ${unit.name} makes a Normal Move.`);
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: profileOf(ctx.scenario, unit).move,
+    dice: [],
+    extraMove: true,
+  });
+}
+
+// Pack Hunters (Claws of Karanak), Passive: combat attacks crit on 5+ while wholly within 12" of a
+// friendly Flesh Hounds unit or Karanak.
+
+registerAbility({
+  id: PACK_HUNTERS_ID,
+  name: 'Pack Hunters',
+  kind: 'passive',
+  bsdata: true,
+  critOn: (self, sit, sc, state) =>
+    sit.attacker.id === self.id && sit.mode === 'fight' && packHunting(sc, state, self)
+      ? PACK_HUNTERS_CRIT
+      : undefined,
+});
+
+/** Pack Hunters: wholly within 12" of a friendly Flesh Hounds unit or Karanak. */
+export function packHunting(sc: Scenario, state: GameState, unit: UnitState): boolean {
+  return unitsOf(state, unit.owner).some(
+    (u) =>
+      (isNamed(sc, u, 'Flesh Hounds') || hasAbilityId(sc, u, FIRST_OF_THE_PACK_ID)) &&
+      unitWhollyWithin(sc, u, unit, PACK_HUNTERS_RANGE),
+  );
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -5390,6 +5715,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     // Tempered by Fury (Deployment Phase), once the armies are set up (I420).
     askTempered(ctx, player);
+    askScent(ctx, player);
   },
   startOfTurn(ctx, player) {
     endOffering(ctx, player);
@@ -5397,6 +5723,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     watchTrophies(ctx, player);
     layCrimsonHaze(ctx, player);
     layParagon(ctx, player);
+    layNoRespite(ctx, player);
     endScorn(ctx, player);
     // The last question pushed is asked first: Skulls for the Skull Throne, then Divine Scorn.
     askScorn(ctx, player);
@@ -5412,6 +5739,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     settleLeaving(ctx, player);
     settleFrenzied(ctx, player);
     recordDealt(ctx, player);
+    recordSlew(ctx, player);
     collarDamage(ctx, player);
     butchersOfNations(ctx, player);
     settleCeaseless(ctx, player);
@@ -5431,6 +5759,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     askFlow(ctx, player);
     askRedAngelTarget(ctx, player);
     askLoathe(ctx, player);
+    askKannat(ctx, player);
   },
   turnEndChoices(ctx, player) {
     endOffering(ctx, player);
@@ -5444,6 +5773,8 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     useEagerKillers(ctx, player);
     useEternalDuel(ctx, player);
     useRealityAxe(ctx, player);
+    useGrislyTrophies(ctx, player);
+    useGatherSkulls(ctx, player);
     askDrawn(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -5638,6 +5969,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return;
       case SLAUGHTERBORN_KEY:
         if (ids[0] === 'yes') useSlaughterborn(ctx, frame.player, unit);
+        return;
+      case KANNAT_KEY:
+        if (ids[0] === 'yes') useKannat(ctx, unit);
+        return;
+      case SCENT_KEY:
+        if (ids[0] === 'yes') useScent(ctx, unit);
         return;
       case LOATHE_KEY:
         if (ids[0] === 'yes') useLoathe(ctx, unit, String(frame.data?.caster ?? ''));
