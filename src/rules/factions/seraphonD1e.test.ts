@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import { chooseAction } from '../../ai/baseline.js';
 import { abilitiesOf, hasEffectiveKeyword, unitGrants } from '../../engine/abilities/effects.js';
+import { COATL_FAMILIAR_ID } from '../../engine/abilities/seraphon.js';
 import { weaponMods } from '../../engine/combat.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
@@ -24,6 +25,7 @@ import {
   TITANIC_SLAM_ID,
   TITANIC_SLAM_STRIKE_LAST_ID,
 } from './seraphonEnhancements.js';
+import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
 
 const scenario = createScenario([SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -125,5 +127,55 @@ describe('Titanic Slam (9f65-27f9-70d6-a530; I289)', () => {
     const s = field({ dryads: true });
     expect([...(slamOption(s)?.targets ?? [])].sort()).toEqual([BELTHANOS, DRYADS].sort());
     expect(chooseAction(engine, s)).toEqual(slam(BELTHANOS));
+  });
+});
+
+describe('Coatl Familiar on a prayer (2302-6d4-c346-7bc6; I290)', () => {
+  const TETAXI = '0:0';
+  // Tetaxi chants the Stone of Tehemundi (chanting value 4) at the Dryads, the Chief near him.
+  const field = () => {
+    const s = arena({ [TETAXI]: [30, 20], [CHIEF]: [36, 20], [DRYADS]: [30, 34] }, 'hero');
+    s.round = 2;
+    s.active = 0;
+    s.players[0].usedOncePerBattle = [];
+    s.units[TETAXI]!.ritualPoints = 2;
+    return s;
+  };
+  const chant: Action = {
+    t: 'ability',
+    unit: TETAXI,
+    abilityId: STONE_OF_TEHEMUNDI_ID,
+    target: DRYADS,
+  };
+
+  it('is offered by the Chief when a friendly Priest declares a prayer', () => {
+    const d = engine.decision(engine.apply(field(), chant).state);
+    expect(d).toMatchObject({ kind: 'reaction', player: 0 });
+    if (d?.kind !== 'reaction') throw new Error('no reaction');
+    expect(d.options).toContainEqual({ ability: 'coatlFamiliar', unit: CHIEF, cost: 0 });
+  });
+
+  it('answers the prayer with a 7 that adds no ritual points, and the points are lost', () => {
+    const declared = engine.apply(field(), chant).state;
+    const done = engine.apply(declared, {
+      t: 'ability',
+      unit: CHIEF,
+      abilityId: COATL_FAMILIAR_ID,
+    });
+    expect(done.events.find((e) => e.t === 'chant')).toMatchObject({
+      total: 7,
+      answered: true,
+      ritualPoints: 0,
+      fixed: true,
+    });
+    expect(done.state.units[TETAXI]!.ritualPoints).toBe(0);
+    expect(done.state.players[0].usedOncePerBattle).toContain(`${CHIEF}:${COATL_FAMILIAR_ID}`);
+    // The Stone rolled its single dice (a roll of 7 is under its 8+).
+    expect(done.events.some((e) => e.t === 'roll' && e.label.startsWith('The Stone'))).toBe(true);
+  });
+
+  it('the computer keeps it when the prayer is already likely (a 4+ is a coin flip at worst)', () => {
+    const declared = engine.apply(field(), chant).state;
+    expect(chooseAction(engine, declared)).not.toMatchObject({ abilityId: COATL_FAMILIAR_ID });
   });
 });

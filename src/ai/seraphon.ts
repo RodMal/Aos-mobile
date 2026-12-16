@@ -67,20 +67,39 @@ function diceChance(n: number, x: number): number {
   return hit / 6 ** n;
 }
 
-/**
- * Coatl Familiar (once per battle) adds a D6 to the casting roll: used only when it helps (R18),
- * that is when the spell would likely fail on 2D6 (under 50%) and likely succeed with the extra
- * die (50% or more). `castingValue` is the spell's printed value.
- */
-export function npcCoatlHelps(castingValue: number): boolean {
-  return diceChance(2, castingValue) < 0.5 && diceChance(3, castingValue) >= 0.5;
+/** The roll Coatl Familiar would replace: the declared spell's or prayer's value to reach. */
+export interface DeclaredRoll {
+  kind: 'spell' | 'prayer';
+  /** The printed casting or chanting value. */
+  value: number;
+  /** The caster's ritual points (a prayer adds them to its chanting roll). */
+  ritualPoints: number;
 }
 
-/** The casting value of the spell declared under the reaction being decided, if there is one. */
-export function declaredCastingValue(state: GameState): number | null {
+/**
+ * Coatl Familiar (once per battle, 2026 text, I290) sets the casting or chanting roll to 7, not
+ * modified: used only when it helps (R18), that is when 7 is enough and the roll would otherwise
+ * be uncertain. A spell: 2D6 reaches its value less than 75% of the time (values 6 and 7, and
+ * never a miscast). A prayer: the dice plus its ritual points reach its value less than half the
+ * time (it needs a 5+), since the ritual points are lost.
+ */
+export function npcCoatlHelps(roll: DeclaredRoll): boolean {
+  if (roll.value > 7) return false;
+  if (roll.kind === 'spell') return diceChance(2, roll.value) < 0.75;
+  return diceChance(1, roll.value - roll.ritualPoints) < 0.5;
+}
+
+/** The spell or prayer declared under the reaction being decided, if there is one. */
+export function declaredRoll(state: GameState): DeclaredRoll | null {
   for (let i = state.stack.length - 1; i >= 0; i--) {
     const f = state.stack[i]!;
-    if (f.t === 'castReact') return getAbility(f.action.abilityId)?.castingValue ?? 6;
+    if (f.t !== 'castReact') continue;
+    const def = getAbility(f.action.abilityId);
+    const ritualPoints = state.units[f.action.unit]?.ritualPoints ?? 0;
+    if (def?.kind === 'prayer') {
+      return { kind: 'prayer', value: def.chantingValue ?? 4, ritualPoints };
+    }
+    return { kind: 'spell', value: def?.castingValue ?? 6, ritualPoints };
   }
   return null;
 }

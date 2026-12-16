@@ -46,12 +46,7 @@ import { npcDeployPlacement } from '../engine/deployment.js';
 import { terrainController } from '../engine/terrain.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
-import {
-  npcCoatlHelps,
-  declaredCastingValue,
-  npcScryPicks,
-  npcScryWorthUsing,
-} from './seraphon.js';
+import { npcCoatlHelps, declaredRoll, npcScryPicks, npcScryWorthUsing } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal, seraphonMeleeCharger } from './seraphonPlan.js';
 import { seraphonStampede, seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
 import {
@@ -152,10 +147,10 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       }
       const pain = d.options.find((o) => o.ability === 'fightThroughThePain');
       if (pain) return painAction(engine, state, pain);
-      // Coatl Familiar (once per battle) only when the extra D6 turns a likely failed cast into a
-      // likely success (R18).
+      // Coatl Familiar (once per battle) only when its set 7 makes an uncertain roll sure (R18).
+      const declared = declaredRoll(state);
       const boost = d.options.find(
-        (o) => o.ability === 'coatlFamiliar' && npcCoatlHelps(declaredCastingValue(state) ?? 6),
+        (o) => o.ability === 'coatlFamiliar' && declared !== null && npcCoatlHelps(declared),
       );
       if (boost) return { t: 'ability', unit: boost.unit, abilityId: COATL_FAMILIAR_ID };
       // Wyldwood Revenants re-rolls a chanting roll of 1: always used.

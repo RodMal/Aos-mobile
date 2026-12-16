@@ -1252,6 +1252,8 @@ export type GameEvent =
       targetValue: number;
       success: boolean;
       miscast: boolean;
+      /** A set value was used instead of a casting roll (Coatl Familiar's 7); `dice` is [0, 0]. */
+      fixed?: boolean;
     }
   | {
       t: 'unbind';
@@ -1272,6 +1274,8 @@ export type GameEvent =
       targetValue: number;
       answered: boolean;
       ritualPoints: number;
+      /** A set value was used instead of a chanting roll (Coatl Familiar's 7); `die` is 0. */
+      fixed?: boolean;
     }
   | {
       t: 'banish';
