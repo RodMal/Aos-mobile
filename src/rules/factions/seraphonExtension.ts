@@ -68,6 +68,7 @@ import type {
   UnitState,
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
+import './seraphonEnhancements.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
