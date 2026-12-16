@@ -57,6 +57,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
+        // The app is one bundle with every faction's data in it; with Ogor Mawtribes and Blades
+        // of Khorne it passed Workbox's 2 MiB default, and a file over the limit is not
+        // precached, so the app would not work offline.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
   ],
