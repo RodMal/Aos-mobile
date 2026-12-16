@@ -76,6 +76,10 @@ import {
   ENFORCER_IDS,
   enforcerOptions,
   ENVENOMED_ID,
+  SHREDDING_CHARGE_ID,
+  invigoratedAfterAction,
+  shreddingChargeOptions,
+  useShreddingCharge,
   SACRED_EDIFICE_ID,
   sacredEdificeOptions,
   useSacredEdifice,
@@ -776,6 +780,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     traitsAfterAction(ctx, player);
     envenomedAfterAction(ctx, player);
     venomitesAfterAction(ctx, player);
+    invigoratedAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -789,6 +794,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...wingsOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
+      ...shreddingChargeOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -856,6 +862,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case SHREDDING_CHARGE_ID:
+        useShreddingCharge(ctx, unit, action.target);
         return true;
       case ENVENOMED_ID:
         useEnvenomed(ctx, unit, action.target);

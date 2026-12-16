@@ -55,6 +55,7 @@ import {
   devourDice,
   ENFORCER_IDS,
   ENVENOMED_ID,
+  SHREDDING_CHARGE_ID,
   SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_ID,
   flies,
@@ -322,6 +323,17 @@ export function seraphonUnitsMain(
   }
   if (state.phase !== 'charge') return null;
   const enemies = enemiesOf(scenario, state, player);
+  // Shredding Charge as soon as the Lancers have charged: on Infantry if they can (+1 to each
+  // roll), else on the target worth the most points.
+  for (const u of mine) {
+    const shred = optionsOf(u).find((o) => o.abilityId === SHREDDING_CHARGE_ID);
+    if (!shred) continue;
+    const t = best(
+      shred.targets.map((id) => state.units[id]!),
+      (e) => (hasKeyword(scenario, e, 'INFANTRY') ? 1000 : 0) + profileOf(scenario, e).points,
+    );
+    if (t) return abilityAction(u.id, SHREDDING_CHARGE_ID, t.id);
+  }
   for (const u of mine) {
     const opts = optionsOf(u);
     // A Stegadon that took Stegadon Charge charges at once.
