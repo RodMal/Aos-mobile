@@ -328,6 +328,8 @@ export type Frame =
         near?: { units: UnitId[]; range: number };
         /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
         edge?: number;
+        /** The Slaughterborn: anywhere on the battlefield, in place of the creeping overgrowth. */
+        anywhere?: true;
       };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
@@ -663,7 +665,9 @@ export interface Relocation {
      * Through the Frosts: wholly within `reach` (3" if unset) of a terrain feature, more than 9"
      * from all enemy units.
      */
-    | 'frosts';
+    | 'frosts'
+    /** Drawn by Blood: in combat with `target` and not in combat with any other enemy unit. */
+    | 'duel';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

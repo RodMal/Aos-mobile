@@ -571,7 +571,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **76 implemented, 0 partly, 40 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **95 implemented, 0 partly, 21 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                   | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ------------------------ | ---- |
@@ -651,25 +651,25 @@ Counts: **76 implemented, 0 partly, 40 missing** (116 rows). These rows are not 
 | Skarbrand's Rage                      | Skarbrand                         | 1da1-b47-89a6-db58  | Implemented (BK6d, I444) | BK6d |
 | Roar of Total Rage                    | Skarbrand                         | 341e-7778-5a15-2647 | Implemented (BK6d, I445) | BK6d |
 | Inescapable Wrath                     | Skarbrand                         | f1c8-2850-58c0-ebc8 | Implemented (BK6d, I441) | BK6d |
-| Prey of the Blood God                 | Karanak                           | 3f27-b7c4-6efd-c774 | Missing                  | BK6e |
-| Stalk the Prey                        | Karanak                           | cc0b-7545-3f68-8cbd | Missing                  | BK6e |
-| First of the Pack                     | Karanak                           | bdda-4c1a-3bc5-7824 | Missing                  | BK6e |
-| Heroes' Bane                          | Skulltaker                        | 2acf-4cab-11c6-caa3 | Missing                  | BK6e |
-| The Eternal Duel                      | Skulltaker                        | 7e2-dae2-3133-1640  | Missing                  | BK6e |
-| Drawn by Blood                        | Skulltaker                        | d6d5-c9c6-f562-8114 | Missing                  | BK6e |
-| Borne on Wings of Blood               | Valkia the Bloody                 | f15c-3565-7b54-5c3b | Missing                  | BK6e |
-| The Red Angel of Slaughter            | Valkia the Bloody                 | 0015-1e5f-9e5b-d311 | Missing                  | BK6e |
-| The Gaze of Khorne                    | Valkia the Bloody                 | 902d-90cb-7d38-6c06 | Missing                  | BK6e |
-| The Slaughterborn                     | Skarr Bloodwrath                  | e0eb-6e2d-e02f-b34  | Missing                  | BK6e |
-| Murderous Paragon                     | Skarr Bloodwrath                  | e872-86a9-d886-36d3 | Missing                  | BK6e |
-| Retinue of Blood                      | Khorgos Khul                      | e1e6-89d5-6e05-66da | Missing                  | BK6e |
-| Master of the Goretide                | Khorgos Khul                      | 239e-10f4-182c-d82a | Missing                  | BK6e |
-| Reality-Splitting Axe                 | Khorgos Khul                      | 95fd-aa4e-2236-ee2a | Missing                  | BK6e |
-| Loathe the Arcane                     | Khul Ascended                     | d32c-d632-51a1-2a37 | Missing                  | BK6e |
-| Ascended Warlord                      | Khul Ascended                     | c81d-d41d-2575-247e | Missing                  | BK6e |
-| Reality-Splitting Axe                 | Khul Ascended                     | 4784-12e9-1097-166e | Missing                  | BK6e |
-| Bestial Leap                          | Scyla Anfingrimm                  | 5b6e-69a8-75f1-692b | Missing                  | BK6e |
-| Brass Collar of Khorne                | Scyla Anfingrimm                  | e874-77bc-e831-8ab0 | Missing                  | BK6e |
+| Prey of the Blood God                 | Karanak                           | 3f27-b7c4-6efd-c774 | Implemented (BK6e, I447) | BK6e |
+| Stalk the Prey                        | Karanak                           | cc0b-7545-3f68-8cbd | Implemented (BK6e, I447) | BK6e |
+| First of the Pack                     | Karanak                           | bdda-4c1a-3bc5-7824 | Implemented (BK6e, I456) | BK6e |
+| Heroes' Bane                          | Skulltaker                        | 2acf-4cab-11c6-caa3 | Implemented (BK6e)       | BK6e |
+| The Eternal Duel                      | Skulltaker                        | 7e2-dae2-3133-1640  | Implemented (BK6e, I448) | BK6e |
+| Drawn by Blood                        | Skulltaker                        | d6d5-c9c6-f562-8114 | Implemented (BK6e, I449) | BK6e |
+| Borne on Wings of Blood               | Valkia the Bloody                 | f15c-3565-7b54-5c3b | Implemented (BK6e, I450) | BK6e |
+| The Red Angel of Slaughter            | Valkia the Bloody                 | 0015-1e5f-9e5b-d311 | Implemented (BK6e, I450) | BK6e |
+| The Gaze of Khorne                    | Valkia the Bloody                 | 902d-90cb-7d38-6c06 | Implemented (BK6e, I455) | BK6e |
+| The Slaughterborn                     | Skarr Bloodwrath                  | e0eb-6e2d-e02f-b34  | Implemented (BK6e, I457) | BK6e |
+| Murderous Paragon                     | Skarr Bloodwrath                  | e872-86a9-d886-36d3 | Implemented (BK6e)       | BK6e |
+| Retinue of Blood                      | Khorgos Khul                      | e1e6-89d5-6e05-66da | Implemented (BK6e, I451) | BK6e |
+| Master of the Goretide                | Khorgos Khul                      | 239e-10f4-182c-d82a | Implemented (BK6e, I457) | BK6e |
+| Reality-Splitting Axe                 | Khorgos Khul                      | 95fd-aa4e-2236-ee2a | Implemented (BK6e, I452) | BK6e |
+| Loathe the Arcane                     | Khul Ascended                     | d32c-d632-51a1-2a37 | Implemented (BK6e, I453) | BK6e |
+| Ascended Warlord                      | Khul Ascended                     | c81d-d41d-2575-247e | Implemented (BK6e, I454) | BK6e |
+| Reality-Splitting Axe                 | Khul Ascended                     | 4784-12e9-1097-166e | Implemented (BK6e, I452) | BK6e |
+| Bestial Leap                          | Scyla Anfingrimm                  | 5b6e-69a8-75f1-692b | Implemented (BK6e, I457) | BK6e |
+| Brass Collar of Khorne                | Scyla Anfingrimm                  | e874-77bc-e831-8ab0 | Implemented (BK6e)       | BK6e |
 | Blood for the Blood God!              | Garrek's Reavers                  | 98ee-ea2c-89bf-997e | Missing                  | BK6f |
 | Grisly Trophies                       | Garrek's Reavers                  | 7dd3-5e7f-47bd-9b86 | Missing                  | BK6f |
 | No Respite                            | Magore's Fiends                   | c8d1-4ea0-87f7-3e14 | Missing                  | BK6f |
