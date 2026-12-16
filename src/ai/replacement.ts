@@ -108,6 +108,20 @@ export function nearPointPlacement(
   return null;
 }
 
+/**
+ * Step Away from the Maw and a demolished Mawpit: a spot near where the Mawpit stands or stood
+ * (its models keep their place once it is destroyed), wholly within 3" of it.
+ */
+export function mawPlacement(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  maw: UnitState,
+): Placement | null {
+  const m = maw.models[0];
+  return m ? nearPointPlacement(engine, state, unit, { x: m.x, y: m.y }, 8) : null;
+}
+
 /** A spot wholly within `reach` of a battlefield corner, the corner nearest the objectives first. */
 export function cornerPlacement(
   engine: Engine,

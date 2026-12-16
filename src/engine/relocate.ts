@@ -522,6 +522,38 @@ export function relocateViolations(
       }
       break;
     }
+    case 'jaws': {
+      // Closing the Jaws: wholly within 9" of a battlefield edge and of the Beastclaw Hero (I302).
+      const range = relocate.reach ?? EMERGE_GAP;
+      const strips = edgeStrips(scenario, range);
+      const hero = relocate.target ? state.units[relocate.target] : undefined;
+      const heroFps = hero && hero.status === 'battlefield' ? unitFootprints(scenario, hero) : [];
+      const nearEdge = strips.some((strip) => fps.every((fp) => footprintInsidePolygon(fp, strip)));
+      const nearHero = fps.every((fp) => footprintWhollyWithin(fp, heroFps, range));
+      if (!nearEdge || !nearHero) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a battlefield edge and of ${hero?.name ?? 'the Hero'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'maw': {
+      // Step Away from the Maw: wholly within 3" of the Mawpit, from where it stands or stood
+      // (a demolished Mawpit's models keep their place) (I305).
+      const maw = relocate.target ? state.units[relocate.target] : undefined;
+      const range = relocate.reach ?? COMBAT_RANGE;
+      const mawFps = maw ? maw.models.map((_, i) => modelFootprint(scenario, maw, i)) : [];
+      if (!fps.every((fp) => footprintWhollyWithin(fp, mawFps, range))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of ${maw?.name ?? 'the Mawpit'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'corner': {
       // The Four Corners of the Realms: wholly within 9" of a battlefield corner (I248).
       const range = relocate.reach ?? 9;
@@ -665,7 +697,10 @@ export function relocateGap(kind: Relocation['kind']): number {
       return SHADOW_LEAP_GAP;
     case 'emerge':
     case 'edge':
+    case 'jaws':
       return EMERGE_GAP;
+    case 'maw':
+      return COMBAT_RANGE;
     case 'corner':
       return 3;
     case 'deathlyPassage':

@@ -154,6 +154,11 @@ export interface UnitState {
   castsUsed?: number;
   /** Subtracted from the power level until it is cleared (Prophecy of Exile). */
   powerLevelPenalty?: number;
+  /**
+   * Subtracted from the power level while an aura holds, kept up to date by the faction that
+   * owns the aura (Mystery Meat, Eat 'Em Alive: enemy units in combat with the unit).
+   */
+  powerLevelAuraPenalty?: number;
   /** The unit miscast this phase: no more spell or summon abilities this phase. */
   miscast?: boolean;
   /** Ritual points accumulated by a Priest across turns until a prayer is answered. */
@@ -624,7 +629,17 @@ export interface Relocation {
      * Hauled to War: the faction terrain within 2" of `target` (the unit that moved), and within
      * 7" of where it stood (`point`).
      */
-    | 'haul';
+    | 'haul'
+    /**
+     * Closing the Jaws: wholly within `reach` of a battlefield edge and wholly within `reach` of
+     * `target` (the Beastclaw Hero set up first), more than 9" from all enemy units.
+     */
+    | 'jaws'
+    /**
+     * Step Away from the Maw and a demolished Mawpit: wholly within `reach` of `target` (the
+     * Mawpit, measured from where it stands or stood) and not in combat.
+     */
+    | 'maw';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
