@@ -9,6 +9,7 @@
  *
  * Each is answered with one `ability` action; readings in docs/RULES-DECISIONS.md I104 and I106.
  */
+import { isRampageAbility, rampagePrevented } from './abilities/effects.js';
 import { ARMOUR_CRUNCHER_ID } from './abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
@@ -33,7 +34,12 @@ import {
   useLifebloom,
 } from './sylvanethActive.js';
 import { unitsOf } from './query.js';
-import { packEndOfPhaseOptions, packStartOfCombatOptions, usePackAbility } from './extensions.js';
+import {
+  packEndOfMovementOptions,
+  packEndOfPhaseOptions,
+  packStartOfCombatOptions,
+  usePackAbility,
+} from './extensions.js';
 import { BOUND_FOR_THE_GREAT_OUBLIETTE_ID } from './abilities/manifestations.js';
 import { oublietteReaction, useOubliette } from './manifestations.js';
 import { canScythingBlade, moveOptions } from './eligibility.js';
@@ -62,6 +68,15 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [BOUND_FOR_THE_GREAT_OUBLIETTE_ID]: 'oubliette',
 };
 
+/** The abilities behind the core kinds that may be RAMPAGE abilities (Big Name: Giant-wrestler). */
+const RAMPAGE_NAME: Partial<Record<Kind, string>> = {
+  livingBatteringRam: 'Living Battering Ram',
+  groundshaker: 'Groundshaker',
+  rhythmOfTheChase: 'Rhythm of the Chase',
+  armourCruncher: 'Armour Cruncher',
+  armourCruncherRoll: 'Armour Cruncher',
+};
+
 /** The reaction kind of an `ability` action's id (Rhythm of the Chase included), if it has one. */
 export const kindOfAbilityId = (id: string): Kind | undefined =>
   KIND_OF[id] ?? (id === RHYTHM_OF_THE_CHASE_ID ? 'rhythmOfTheChase' : undefined);
@@ -74,6 +89,14 @@ function current(
   unit: UnitState,
 ): ReactionOption | null {
   const base = { ability: kind, unit: unit.id, cost: 0 };
+  const rampageName = RAMPAGE_NAME[kind];
+  if (
+    rampageName &&
+    rampagePrevented(scenario, state, unit) &&
+    isRampageAbility(scenario, unit, rampageName)
+  ) {
+    return null;
+  }
   switch (kind) {
     case 'lifebloom':
       return lifebloomUsable(scenario, state, unit) ? base : null;
@@ -181,10 +204,12 @@ export function endOfMovementAbilities(
   state: GameState,
   player: PlayerId,
 ): ReactionOption[] {
-  return unitsOf(state, player).flatMap((u) => {
+  const core = unitsOf(state, player).flatMap((u) => {
     const o = current(scenario, state, 'scythingBlade', u);
     return o ? [o] : [];
   });
+  const pack = packEndOfMovementOptions(scenario, state, player);
+  return pack.length === 0 ? core : [...core, ...pack];
 }
 
 /** An offered option, checked again against the state (an earlier ability may have changed it). */

@@ -44,6 +44,9 @@ let auraDefenceCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
 /** How many registered abilities have a `critOn` (so `critOnOf` skips the warscroll scan when none). */
 let critOnCount = 0;
+/** How many registered abilities have `shrugsOffAbility`, and the shooting hooks (Powder Gnoblars). */
+let shrugCount = 0;
+let shootHookCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
@@ -54,6 +57,12 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.effectWeaponFor) effectWeaponCount++;
   if (had?.critOn) critOnCount--;
   if (def.critOn) critOnCount++;
+  if (had?.shrugsOffAbility) shrugCount--;
+  if (def.shrugsOffAbility) shrugCount++;
+  const shootHooks = (d?: AbilityDefinition): boolean =>
+    !!(d?.hitOneRerolls || d?.afterHitOneRerolls || d?.afterShoot);
+  if (shootHooks(had)) shootHookCount--;
+  if (shootHooks(def)) shootHookCount++;
   REGISTRY.set(def.id, def);
   traitCache = null;
   hideCache = null;
@@ -327,6 +336,111 @@ export function healingPrevented(state: GameState, unit: UnitState): boolean {
 /** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
 export function pileInPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsPileIn);
+}
+
+/** Whether an effect in play stops `unit` using RAMPAGE abilities now (Giant-wrestler). */
+export function rampagePrevented(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (!state.effects || state.effects.length === 0) return false;
+  return state.effects.some(
+    (e) => REGISTRY.get(e.id)?.effectAuraPreventsRampage?.(e, unit, scenario, state) === true,
+  );
+}
+
+/** Whether `unit`'s ability with this id (or name) is a RAMPAGE ability (warscroll or enhancement). */
+export function isRampageAbility(scenario: Scenario, unit: UnitState, key: string): boolean {
+  const profile = profileOf(scenario, unit);
+  const army = scenario.armies[unit.owner].units[unit.armyIndex];
+  const all = [...profile.abilities, ...(army?.enhancements ?? []).map((e) => e.ability)];
+  return all.some(
+    (a) => (a.id === key || a.name === key) && (a.keywords ?? []).includes('RAMPAGE'),
+  );
+}
+
+/**
+ * The options left once those of RAMPAGE abilities of units that cannot use them now are dropped
+ * (Giant-wrestler). `key` gives an option's unit and ability id or name, or null to keep it.
+ */
+export function dropPreventedRampage<T>(
+  scenario: Scenario,
+  state: GameState,
+  options: T[],
+  key: (o: T) => { unit: UnitId; ability: string } | null,
+): T[] {
+  if (!state.effects?.some((e) => REGISTRY.get(e.id)?.effectAuraPreventsRampage)) return options;
+  return options.filter((o) => {
+    const k = key(o);
+    const unit = k ? state.units[k.unit] : undefined;
+    return (
+      !k ||
+      !unit ||
+      !rampagePrevented(scenario, state, unit) ||
+      !isRampageAbility(scenario, unit, k.ability)
+    );
+  });
+}
+
+/** The unit `wizard`'s next non-Summon spell is measured from (Conduits of Gut Magic), if any. */
+export function spellRelay(state: GameState, wizard: UnitState): UnitState | null {
+  const eff = (state.effects ?? []).find(
+    (e) => e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectSpellFrom,
+  );
+  const from = eff ? state.units[eff.sourceUnit] : undefined;
+  return from && from.status === 'battlefield' ? from : null;
+}
+
+/** Uses up `wizard`'s spell relay (its next non-Summon spell). */
+export function spendSpellRelay(state: GameState, wizard: UnitState): void {
+  state.effects = (state.effects ?? []).filter(
+    (e) => !(e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectSpellFrom),
+  );
+}
+
+/**
+ * `target` was picked as a target of the spell or prayer `abilityId` used by `source`: true when
+ * one of its abilities makes that ability have no effect on it (Been There, Done That).
+ */
+export function abilityShruggedOff(
+  ctx: StepCtx,
+  source: UnitState,
+  target: UnitState,
+  abilityId: string,
+): boolean {
+  if (shrugCount === 0) return false;
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    if (REGISTRY.get(a.id)?.shrugsOffAbility?.(ctx, target, source, abilityId)) return true;
+  }
+  return false;
+}
+
+/** The unmodified hit rolls of 1 `attacker` may re-roll in its current Shoot ability. */
+export function hitOneRerollsOf(scenario: Scenario, state: GameState, attacker: UnitState): number {
+  if (shootHookCount === 0) return 0;
+  let n = 0;
+  for (const a of abilitiesOf(scenario, attacker)) {
+    n += REGISTRY.get(a.id)?.hitOneRerolls?.(attacker, scenario, state) ?? 0;
+  }
+  return n;
+}
+
+/** Tells `attacker`'s abilities how its hit rolls of 1 were re-rolled (Powder Gnoblars). */
+export function afterHitOneRerolls(
+  ctx: StepCtx,
+  attacker: UnitState,
+  rerolled: number,
+  missed: number,
+): void {
+  if (shootHookCount === 0 || rerolled === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, attacker)) {
+    REGISTRY.get(a.id)?.afterHitOneRerolls?.(ctx, attacker, rerolled, missed);
+  }
+}
+
+/** Runs `attacker`'s abilities that act once its Shoot ability has been resolved. */
+export function afterShoot(ctx: StepCtx, attacker: UnitState): void {
+  if (shootHookCount === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, attacker)) {
+    REGISTRY.get(a.id)?.afterShoot?.(ctx, attacker);
+  }
 }
 
 /**

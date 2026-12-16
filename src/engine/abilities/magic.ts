@@ -67,6 +67,9 @@ import {
   setUpExclusionTest,
   unitGrants,
   useRollReaction,
+  abilityShruggedOff,
+  spellRelay,
+  spendSpellRelay,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -86,7 +89,8 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
 
 export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
-  const power = Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit));
+  const power =
+    Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit)) + (unit.powerLevelBonus ?? 0);
   return Math.max(
     0,
     power -
@@ -427,11 +431,13 @@ export function magicOptionsForUnit(
         const portal = passagePortal(state, unit);
         const fromPortal =
           portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
+        // Conduits of Gut Magic: range and visibility from the relaying unit instead.
+        const from = spellRelay(state, unit) ?? unit;
         // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
         const targets = def.target
           ? [
               ...new Map(
-                [...legalTargetsForSpec(scenario, state, unit, def.target), ...fromPortal].map(
+                [...legalTargetsForSpec(scenario, state, from, def.target), ...fromPortal].map(
                   (u) => [u.id, u],
                 ),
               ).values(),
@@ -770,6 +776,15 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
+    // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
+    const relay = def.kind === 'spell' ? spellRelay(ctx.s, unit) : null;
+    if (relay) {
+      spendSpellRelay(ctx.s, unit);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name}'s spell is measured from ${relay.name} (Conduits of Gut Magic).`,
+      });
+    }
     let dice = castingDice(ctx, unit);
     // Coatl Familiar: add D6 to the casting roll.
     let coatl = 0;
@@ -836,7 +851,7 @@ export function declareAbility(
     const unbinders = [
       ...new Map(
         [
-          ...eligibleUnbinders(ctx.scenario, ctx.s, unit),
+          ...eligibleUnbinders(ctx.scenario, ctx.s, relay ?? unit),
           ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
         ].map((u) => [u.id, u]),
       ).values(),
@@ -1076,11 +1091,19 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
     answered: true,
     ritualPoints: 0,
   });
+  // Been There, Done That: the prayer may have no effect on a target.
+  const kept = (id: UnitId | undefined): UnitState | undefined => {
+    const u = id ? unitById(ctx.s, id) : undefined;
+    return u && abilityShruggedOff(ctx, unit, u, def.id) ? undefined : u;
+  };
+  const prayerTarget = kept(frame.target);
+  const prayerSecond = kept(frame.secondTarget);
+  if (frame.target && !prayerTarget) return;
   def.resolve?.({
     ctx,
     unit,
-    target: frame.target ? unitById(ctx.s, frame.target) : undefined,
-    secondTarget: frame.secondTarget ? unitById(ctx.s, frame.secondTarget) : undefined,
+    target: prayerTarget,
+    secondTarget: prayerSecond,
     roll: frame.points,
     choice: frame.choice,
   });
@@ -1144,13 +1167,17 @@ export function resolveSpellOrSummon(
   }
 
   if (targets) {
-    // Several targets: those still on the battlefield are affected.
-    const left = targets.filter((u) => u.status === 'battlefield');
+    // Several targets: those still on the battlefield are affected (Been There, Done That: a
+    // target may shrug the spell off).
+    const left = targets.filter(
+      (u) => u.status === 'battlefield' && !abilityShruggedOff(ctx, caster, u, def.id),
+    );
     if (left.length === 0) return;
     def.resolve?.({ ctx, unit: caster, target: left[0], targets: left, roll });
     return;
   }
   if (target && target.status !== 'battlefield') return;
+  if (target && abilityShruggedOff(ctx, caster, target, def.id)) return;
   def.resolve?.({ ctx, unit: caster, target, roll });
 }
 

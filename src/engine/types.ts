@@ -159,6 +159,8 @@ export interface UnitState {
    * owns the aura (Mystery Meat, Eat 'Em Alive: enemy units in combat with the unit).
    */
   powerLevelAuraPenalty?: number;
+  /** Added to the power level for the rest of the battle (More Meat for the Pot...). */
+  powerLevelBonus?: number;
   /** The unit miscast this phase: no more spell or summon abilities this phase. */
   miscast?: boolean;
   /** Ritual points accumulated by a Priest across turns until a prayer is answered. */
