@@ -14,12 +14,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Ready
 
-### D1d Seraphon battle formations (2026)
-
-- **Tier**: sonnet
-- **Done when**: Expert Beasthandlers (Brightfang), Stealthy Stalkers (Shadowstrike) and Agile Skirmishers (Swiftfeather) work and are tested.
-- **Notes**: Living Bastions (Thunderquake) was done with D1c (I279, `livingBastionWard` in `src/rules/factions/seraphonTraits.ts`).
-
 ### D1e Seraphon enhancements (2026)
 
 - **Tier**: sonnet
@@ -30,6 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the Lore of Celestial Manipulation (Empower Celestite, Celestial Reinforcements, Bite of Chotec, Speed of Huanchi; re-check Comet's Call, which still runs its old text) and Prayers to the Old Ones (Teachings of Tepok and the rest) work and are tested.
+- **Notes**: Left by D1d (I285): Expert Beasthandlers lets the modifiers of an effect whose ability is of kind spell or prayer reach Companion weapons, so register each new spell's and prayer's effects under the spell's or prayer's own id (or with that kind).
 
 ### D1g Other Seraphon warscrolls (2026)
 

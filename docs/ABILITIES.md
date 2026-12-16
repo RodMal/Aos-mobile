@@ -89,6 +89,9 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Jaws of Itzl                          | 0960-2e31-49c3-fe19 | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
 | Eye of Tepok                          | a880-a12a-f46f-2823 | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
 | Living Bastions (Thunderquake)        | cd60-e9a9-e00c-9116 | Implemented | `seraphonD1c.test.ts`; I279                                                                     |      |
+| Expert Beasthandlers (Brightfang)     | cff3-3702-ebb0-2096 | Implemented | `seraphonD1d.test.ts`; I285                                                                     |      |
+| Stealthy Stalkers (Shadowstrike)      | ad6-40ed-51a7-3d20  | Implemented | `seraphonD1d.test.ts`; I286                                                                     |      |
+| Agile Skirmishers (Swiftfeather)      | 7c7e-3757-9881-5bd7 | Implemented | `seraphonD1d.test.ts`; I287 (the NPC passes)                                                    |      |
 | Fierce Guardians (Realmshaper Engine) | bf4d-2061-b8d1-193  | Implemented | `factionTerrainActive.test.ts` (+1 to hit, Saurus/Kroxigor, within 9"); I113                    |      |
 | Power Unleashed (Realmshaper Engine)  | aa75-204a-4256-8c68 | Implemented | `factionTerrainActive.test.ts` (Wizard within 3", up to 3 targets round one feature, NPC); I113 |      |
 

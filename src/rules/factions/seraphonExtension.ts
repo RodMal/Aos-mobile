@@ -69,6 +69,11 @@ import type {
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import {
+  askAgileSkirmishers,
+  askStealthyStalkers,
+  formationsOnChoice,
+} from './seraphonFormations.js';
+import {
   asterismOptions,
   initTraits,
   traitsAfterAction,
@@ -736,6 +741,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     traitsStartOfRound(ctx, player);
   },
+  startOfPhase(ctx, player) {
+    askStealthyStalkers(ctx, player);
+  },
   startOfTurn(ctx, player) {
     traitsStartOfTurn(ctx, player);
   },
@@ -743,6 +751,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     traitsAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
+    askAgileSkirmishers(ctx, player);
     askTepoksWill(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
@@ -822,7 +831,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   onChoice(ctx, frame, ids) {
     if (frame.key === GAUNTLET_KEY) answerGauntlet(ctx, frame, ids);
     else if (frame.key === TEPOKS_WILL_KEY) answerTepoksWill(ctx, frame, ids);
-    else traitsOnChoice(ctx, frame, ids);
+    else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
 
