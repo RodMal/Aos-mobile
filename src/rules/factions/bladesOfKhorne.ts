@@ -5,8 +5,8 @@
  * - Blood for the Blood God (394d-bccb-ffa4-118c), Passive: 1 blood tithe point each time a unit
  *   (friendly or enemy) is destroyed. The pool is pack state (`KhorneState.tithe`).
  * - Skulls for the Skull Throne (3c67-66e4-25ed-6b12), Once Per Turn (Army), Start of Any Turn:
- *   spend points to unlock a Blood Tithe ability for the rest of the battle. The costs are not in
- *   the data: `BLOOD_TITHE_COSTS` (I401).
+ *   spend points to unlock a Blood Tithe ability for the rest of the battle. The costs come from
+ *   the BSData catalogue: `BLOOD_TITHE_COSTS` (I401).
  * - Blood-drenched (eb7f-4967-8702-afca), Reaction to Skulls for the Skull Throne: a friendly unit
  *   gets Wild-eyed Brutality, Blood Haze, Weapons of Murder and Bloodlords Supreme (I403).
  * - The Blood Tithe abilities: Murderlust (6d28-b92b-4fb1-bb0e), Divine Scorn
@@ -88,15 +88,16 @@ export const HATRED_OF_SORCERY_ID = 'ee81-bb7a-1748-2d4d';
 export const DESCEND_THE_ALTAR_ID = 'e80d-c78e-1c20-8f9d';
 
 /**
- * The blood tithe points each Blood Tithe ability costs to unlock. The data has no costs: these
- * rise in the order the data lists the abilities (I401).
+ * The blood tithe points each Blood Tithe ability costs to unlock, from the "Blood Tithe Points"
+ * characteristic of each ability's profile in the BSData catalogue at the data pin. The curated data
+ * drops that characteristic, so the costs are kept here, keyed by id (I401).
  */
 export const BLOOD_TITHE_COSTS: Readonly<Record<string, number>> = {
-  [MURDERLUST_ID]: 1,
+  [MURDERLUST_ID]: 0,
   [DIVINE_SCORN_ID]: 1,
-  [PUNISH_THE_PACIFIST_ID]: 2,
+  [PUNISH_THE_PACIFIST_ID]: 1,
   [MURDER_THE_MYSTIC_ID]: 2,
-  [GLORIOUS_COMBAT_ID]: 3,
+  [GLORIOUS_COMBAT_ID]: 2,
   [REVEL_IN_BATTLE_ID]: 3,
   [SLAUGHTER_TRIUMPHANT_ID]: 4,
   [CLEAVE_WIDE_ID]: 4,
