@@ -55,7 +55,9 @@ describe('wizard play (M5s)', () => {
     const hero = s.units['1:1']!;
     hero.damage = profileOf(scenario, hero).health - 1;
     const a = chooseAction(engine, s);
-    expect(a).toMatchObject({ abilityId: COMETS_CALL, target: '1:1' });
+    // Comet's Call takes several targets (I295): the one it could finish comes first.
+    expect(a).toMatchObject({ abilityId: COMETS_CALL });
+    expect(a.t === 'ability' && a.targets?.[0]).toBe('1:1');
   });
 
   it('summons the Maelstrom only where enemy points outweigh friendly ones within 9"', () => {

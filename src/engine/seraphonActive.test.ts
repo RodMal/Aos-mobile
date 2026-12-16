@@ -344,7 +344,7 @@ describe('Scry the Stars (b8a5-8e24-ad08-d213), 2026 text (I266)', () => {
 });
 
 /**
- * Lord Kroak casting Comet's Call (casting value 7) at an enemy, with the Starseer carrying Coatl
+ * Lord Kroak casting Comet's Call (casting value 6, 2026 text) at an enemy, with the Starseer carrying Coatl
  * Familiar near him (2026 text, I290).
  */
 describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
@@ -389,7 +389,7 @@ describe('Coatl Familiar (2302-6d4-c346-7bc6)', () => {
       t: 'cast',
       unit: KROAK,
       total: 7,
-      targetValue: 7,
+      targetValue: 6,
       success: true,
       miscast: false,
       fixed: true,

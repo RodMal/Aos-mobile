@@ -16,11 +16,19 @@ import { createEngine, createScenario, type GameState } from '../../engine/index
 import { profileOf } from '../../engine/query.js';
 import { RngCursor } from '../../engine/rng.js';
 import { attackModifiers, sumModifiers } from '../core/modifiers.js';
-import { editable, keepOnly, placeUnit, startGame, weapon } from '../../engine/test-helpers.js';
+import {
+  applyUntil,
+  editable,
+  keepOnly,
+  placeUnit,
+  startGame,
+  weapon,
+} from '../../engine/test-helpers.js';
 import type { UnitId, UnitState } from '../../engine/types.js';
 import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
 import {
   BITE_OF_CHOTEC_ID,
+  COMETS_CALL_ID,
   EMPOWER_CELESTITE_ID,
   huanchiStartOfPhase,
   SPEED_OF_HUANCHI_ID,
@@ -302,38 +310,43 @@ describe('Speed of Huanchi (4d0b-0923-3fed-981d; I293)', () => {
   });
 });
 
+// Lord Kroak casts the Lore of Celestial Manipulation; the Kroxigor, the Scar-Veteran on
+// Carnosaur and the Saurus Warriors are Saurus or Kroxigor, the Hunters of Huanchi are Skinks.
+// No manifestation lore, so Kroak's choice is among the Celestial Manipulation spells.
+const kScenario = createScenario([
+  { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
+  SYLVANETH_LORDS_OF_THE_CLAN,
+]);
+const kEngine = createEngine(kScenario);
+const KROAK = '0:0';
+const HUNTERS = '0:1';
+const KROXIGOR = '0:3';
+const CARNOSAUR = '0:4';
+const WARRIORS = '0:5';
+const BELTHANOS = '1:1';
+
+/** A hero phase of Kroak's army, round 2, with only the units in `at`, placed there. */
+function kField(at: Record<string, [number, number]>): GameState {
+  const s = editable(startGame(kEngine, 1));
+  keepOnly(s, Object.keys(at));
+  for (const [id, [x, y]] of Object.entries(at)) placeUnit(kScenario, s, id, x, y);
+  s.active = 0;
+  s.phase = 'hero';
+  s.stack = [];
+  s.round = 2;
+  return s;
+}
+
 describe('Empower Celestite (e0c2-6f59-3b19-9e51; I294)', () => {
-  // Lord Kroak casts; the Kroxigor, the Scar-Veteran on Carnosaur and the Saurus Warriors are
-  // Saurus or Kroxigor, the Hunters of Huanchi are Skinks.
-  // No manifestation lore, so Kroak's choice is among the Celestial Manipulation spells.
-  const kScenario = createScenario([
-    { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
-    SYLVANETH_LORDS_OF_THE_CLAN,
-  ]);
-  const kEngine = createEngine(kScenario);
-  const KROAK = '0:0';
-  const HUNTERS = '0:1';
-  const KROXIGOR = '0:3';
-  const CARNOSAUR = '0:4';
-  const WARRIORS = '0:5';
-  const field = (): GameState => {
-    const s = editable(startGame(kEngine, 1));
-    const at: Record<string, [number, number]> = {
+  const field = (): GameState =>
+    kField({
       [KROAK]: [30, 20],
       [HUNTERS]: [22, 20],
       [KROXIGOR]: [30, 27],
       [CARNOSAUR]: [38, 20],
       [WARRIORS]: [30, 50],
       [DRYADS]: [30, 31],
-    };
-    keepOnly(s, Object.keys(at));
-    for (const [id, [x, y]] of Object.entries(at)) placeUnit(kScenario, s, id, x, y);
-    s.active = 0;
-    s.phase = 'hero';
-    s.stack = [];
-    s.round = 2;
-    return s;
-  };
+    });
   const spell = getAbility(EMPOWER_CELESTITE_ID)!;
   const cast = (s: GameState, target: UnitId) =>
     spell.resolve!({
@@ -398,5 +411,64 @@ describe('Empower Celestite (e0c2-6f59-3b19-9e51; I294)', () => {
       abilityId: EMPOWER_CELESTITE_ID,
       target: KROXIGOR,
     });
+  });
+});
+
+describe("Comet's Call (78d-5a7e-a6c9-7674, 2026 text; I295)", () => {
+  const spell = getAbility(COMETS_CALL_ID)!;
+  // The Dryads and Belthanos close together, 16" or so from Kroak; the Hunters stand by him.
+  const field = (): GameState =>
+    kField({ [KROAK]: [30, 10], [HUNTERS]: [22, 10], [DRYADS]: [28, 30], [BELTHANOS]: [34, 30] });
+  const together = (s: GameState, ids: UnitId[]) =>
+    spell.targetsTogether!(
+      kScenario,
+      s,
+      s.units[KROAK]!,
+      ids.map((id) => s.units[id]!),
+    );
+
+  it('is a spell, casting value 6, taking the enemy units around one point', () => {
+    expect(spell.kind).toBe('spell');
+    expect(spell.castingValue).toBe(6);
+    expect((spell.maxTargets ?? 1) > 1).toBe(true);
+    const s = field();
+    expect(together(s, [DRYADS, BELTHANOS])).toBe(true);
+    // Too far apart for one point within 3" of both.
+    placeUnit(kScenario, s, BELTHANOS, 50, 30);
+    expect(together(s, [DRYADS, BELTHANOS])).toBe(false);
+    // A point 18" from Kroak, but more than 3" short of the unit.
+    placeUnit(kScenario, s, BELTHANOS, 30, 48);
+    expect(together(s, [BELTHANOS])).toBe(false);
+  });
+
+  it('inflicts D3 mortal damage on each target', () => {
+    const r = applyUntil(
+      kEngine,
+      field(),
+      { t: 'ability', unit: KROAK, abilityId: COMETS_CALL_ID, targets: [DRYADS, BELTHANOS] },
+      (res) => res.events.some((e) => e.t === 'cast' && e.success),
+    );
+    const rolls = r.events.filter((e) => e.t === 'roll' && e.label === "Comet's Call");
+    expect(rolls).toHaveLength(2);
+    for (const e of rolls) {
+      const d = e.t === 'roll' ? e.dice[0]! : 0;
+      expect(d >= 1 && d <= 3).toBe(true);
+    }
+    // The damage is allocated in later steps: play them out (the computer allocates).
+    const events = [...r.events];
+    let state = r.state;
+    for (let i = 0; i < 20 && state.stack.some((f) => f.t === 'allocate'); i++) {
+      const next = kEngine.apply(state, chooseAction(kEngine, state));
+      events.push(...next.events);
+      state = next.state;
+    }
+    const hit = events.filter((e) => e.t === 'damage' && e.source === "Comet's Call");
+    expect(hit.map((e) => (e.t === 'damage' ? e.unit : '')).sort()).toEqual([BELTHANOS, DRYADS]);
+  });
+
+  it('the computer casts it at every enemy unit that fits around one point', () => {
+    const act = chooseAction(kEngine, field());
+    expect(act).toMatchObject({ t: 'ability', unit: KROAK, abilityId: COMETS_CALL_ID });
+    expect(act.t === 'ability' && [...(act.targets ?? [])].sort()).toEqual([BELTHANOS, DRYADS]);
   });
 });
