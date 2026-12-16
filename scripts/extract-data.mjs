@@ -15,7 +15,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FACTIONS = ['sylvaneth', 'seraphon', 'daughters-of-khaine', 'cities-of-sigmar', 'universal'];
+const FACTIONS = [
+  'sylvaneth',
+  'seraphon',
+  'daughters-of-khaine',
+  'cities-of-sigmar',
+  'ogor-mawtribes',
+  'universal',
+];
 const RULESET = 'ghb-2026-27';
 
 const args = process.argv.slice(2);
