@@ -106,6 +106,13 @@ export interface UnitGrants {
   castingRollBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
   banishBonus?: number;
+  /** Added to the unit's unbinding rolls (Vision of Arcane Sacrifice). */
+  unbindBonus?: number;
+  /**
+   * The unit's spells are miscast on an unmodified casting roll of this value or less (Vision of
+   * Arcane Sacrifice: 4), as well as on a double 1.
+   */
+  miscastUpTo?: number;
   /** Extra dice for the unit's rally rolls (Icon of Slaughter). */
   extraRallyRolls?: number;
   /** The unit's rallies also give D3 rally points (Icon of Slaughter with a Hag Queen). */
@@ -527,12 +534,42 @@ export interface AbilityDefinition {
   ) => number;
   rollReaction?: {
     kinds: readonly ('cast' | 'chant' | 'unbind')[];
-    offer: (scenario: Scenario, state: GameState, holder: UnitState, actor: UnitState) => boolean;
+    /** `abilityId` is the Spell or Prayer ability declared, when the roll is a casting or chanting roll. */
+    offer: (
+      scenario: Scenario,
+      state: GameState,
+      holder: UnitState,
+      actor: UnitState,
+      abilityId?: string,
+    ) => boolean;
     /**
      * The bonus to the roll. With `amounts`, `amount` is the one picked (each is offered as its
-     * own option, `abilityId#amount`).
+     * own option, `abilityId#amount`). `abilityId` is the declared ability, as for `offer`.
      */
-    use: (ctx: StepCtx, holder: UnitState, actor: UnitState, amount?: number) => number;
+    use: (
+      ctx: StepCtx,
+      holder: UnitState,
+      actor: UnitState,
+      amount?: number,
+      abilityId?: string,
+    ) => number;
+    /**
+     * A casting roll reaction that changes the casting roll to this value, which cannot be
+     * modified (Tome of Scorched Insight: 12); no dice are rolled.
+     */
+    fixedRoll?: number;
+    /** A casting roll reaction after which the spell cannot be unbound (Tome of Scorched Insight). */
+    cannotBeUnbound?: boolean;
+    /**
+     * A casting roll reaction that acts once the casting dice are rolled (The Searing Eye): it
+     * may make the spell a miscast, or add `bonus` to the casting roll.
+     */
+    afterCastDice?: (
+      ctx: StepCtx,
+      holder: UnitState,
+      actor: UnitState,
+      dice: readonly [number, number],
+    ) => { bonus: number; miscast: boolean };
     /**
      * Several ways to use it, one option each (Destined Arcana: how many fate points to spend);
      * `amountLabel` names each option.

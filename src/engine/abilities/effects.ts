@@ -699,6 +699,7 @@ function rollReactors(
   state: GameState,
   actor: UnitState,
   kind: RollKind,
+  declared?: string,
 ): { def: AbilityDefinition; holder: UnitState }[] {
   const out: { def: AbilityDefinition; holder: UnitState }[] = [];
   // Battle traits used by the unit making the roll (Destined Arcana).
@@ -706,7 +707,7 @@ function rollReactors(
     const def = REGISTRY.get(t.id);
     const r = def?.rollReaction;
     if (!def?.traitRollReaction || !r || !r.kinds.includes(kind)) continue;
-    if (r.offer(scenario, state, actor, actor)) out.push({ def, holder: actor });
+    if (r.offer(scenario, state, actor, actor, declared)) out.push({ def, holder: actor });
   }
   for (const holder of Object.values(state.units)) {
     if (holder.owner !== actor.owner || holder.status !== 'battlefield') continue;
@@ -714,7 +715,7 @@ function rollReactors(
       const def = REGISTRY.get(a.id);
       const r = def?.rollReaction;
       if (!def || !r || !r.kinds.includes(kind)) continue;
-      if (r.offer(scenario, state, holder, actor)) out.push({ def, holder });
+      if (r.offer(scenario, state, holder, actor, declared)) out.push({ def, holder });
     }
   }
   return out;
@@ -730,10 +731,12 @@ export function rollReactionOptions(
   actor: UnitState,
   kind: 'cast' | 'chant',
   taken: readonly { abilityId?: string }[] = [],
+  /** The Spell or Prayer ability declared. */
+  declared?: string,
 ): ReactionOption[] {
   const seen = new Set(taken.map((t) => baseRollReactionId(t.abilityId ?? '')));
   const out: ReactionOption[] = [];
-  for (const { def, holder } of rollReactors(scenario, state, actor, kind)) {
+  for (const { def, holder } of rollReactors(scenario, state, actor, kind, declared)) {
     if (seen.has(def.id)) continue;
     seen.add(def.id);
     const r = def.rollReaction!;
@@ -759,7 +762,7 @@ export function rollReactionOptions(
 const AMOUNT_SEP = '#';
 
 /** The roll reaction's own id, without the amount picked. */
-function baseRollReactionId(id: string): string {
+export function baseRollReactionId(id: string): string {
   const i = id.indexOf(AMOUNT_SEP);
   return i < 0 ? id : id.slice(0, i);
 }
@@ -793,17 +796,21 @@ export function useRollReaction(
   actor: UnitState,
   kind: RollKind,
   holderId?: UnitId,
+  /** The Spell or Prayer ability declared. */
+  declared?: string,
 ): number | null {
   const base = baseRollReactionId(abilityId);
-  const found = rollReactors(ctx.scenario, ctx.s, actor, kind).find(
+  const found = rollReactors(ctx.scenario, ctx.s, actor, kind, declared).find(
     (r) => r.def.id === base && (!holderId || r.holder.id === holderId),
   );
   if (!found) return null;
   const r = found.def.rollReaction!;
-  if (!r.amounts) return base === abilityId ? r.use(ctx, found.holder, actor) : null;
+  if (!r.amounts) {
+    return base === abilityId ? r.use(ctx, found.holder, actor, undefined, declared) : null;
+  }
   const amount = Number(abilityId.slice(base.length + AMOUNT_SEP.length));
   if (!r.amounts(ctx.scenario, ctx.s, found.holder, actor).includes(amount)) return null;
-  return r.use(ctx, found.holder, actor, amount);
+  return r.use(ctx, found.holder, actor, amount, declared);
 }
 
 export function effectsOnUnit(state: GameState, unitId: UnitId): ActiveEffect[] {
@@ -1110,6 +1117,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }
   if (add.banishBonus) into.banishBonus = (into.banishBonus ?? 0) + add.banishBonus;
+  if (add.unbindBonus) into.unbindBonus = (into.unbindBonus ?? 0) + add.unbindBonus;
+  if (add.miscastUpTo) into.miscastUpTo = Math.max(into.miscastUpTo ?? 0, add.miscastUpTo);
   if (add.extraRallyRolls) {
     into.extraRallyRolls = Math.max(into.extraRallyRolls ?? 0, add.extraRallyRolls);
   }
