@@ -313,6 +313,9 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const eff of effectsOnUnit(state, unit.id)) {
     bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
   }
+  for (const eff of state.effects ?? []) {
+    bonus += REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state) ?? 0;
+  }
   return bonus;
 }
 

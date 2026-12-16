@@ -25,6 +25,9 @@
  * the Slaughterpriest, Bloodsecrator, Bloodstoker, Skullgrinder, Deathbringer and Realmgore
  * Ritualist (I418 to I422).
  *
+ * BK6b adds the Bloodbound units' warscroll abilities: Bloodreavers, Blood Warriors, Skullreapers,
+ * Wrathmongers, the Khorgorath and Mighty Skullcrushers (I423 to I426).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -33,13 +36,19 @@ import {
   abilitiesOf,
   addEffect,
   controlOf,
+  critOnOf,
+  effectiveWard,
   effectsOnUnit,
   registerAbility,
+  saveCannotFail,
   unitGrants,
+  wardRollModifier,
 } from '../../engine/abilities/effects.js';
 import type { UnitGrants } from '../../engine/abilities/types.js';
 import { priestLevelOf, remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/manifestations.js';
+import { rollAttackCount, rollAttackSequence, rollWard } from '../../engine/attack.js';
+import { expectedWeaponDamage, usedWeapon, weaponMods } from '../../engine/combat.js';
 import { chargeReaches } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
@@ -59,6 +68,7 @@ import {
 import {
   COMBAT_RANGE,
   currentPlacement,
+  DIST_EPS,
   enemiesInCombat,
   footprintWhollyWithin,
   hasKeyword,
@@ -78,7 +88,7 @@ import {
 import { terrainFeatures } from '../../engine/overgrowth.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { OBJECTIVE_MARKER_RADIUS } from '../../engine/wyldwood.js';
-import { footprintDistanceToPolygon, type Footprint } from '../../geom/index.js';
+import { footprintDistanceToPolygon, footprintGap, type Footprint } from '../../geom/index.js';
 import type { Modifier } from '../core/modifiers.js';
 import { activeObjectives, contestedObjective, footprintToPoint } from '../core/objectives.js';
 import type {
@@ -1742,7 +1752,11 @@ function combatWindowOptions(
       targets: targets.map((t) => t.id),
     });
   }
-  return [...out, ...bk6CombatOptions(scenario, state, player)];
+  return [
+    ...out,
+    ...bk6CombatOptions(scenario, state, player),
+    ...bk6bCombatOptions(scenario, state, player),
+  ];
 }
 
 // ─── BK6: Bloodbound heroes ───────────────────────────────────────────────────────
@@ -2560,6 +2574,420 @@ function bk6EndOfPhaseOptions(
   return out;
 }
 
+// ─── BK6b: Bloodbound units ───────────────────────────────────────────────────────
+
+export const BLOOD_FOR_THE_BLOOD_GOD_REAVERS_ID = 'c6f2-92f-f1cb-2771';
+export const NO_RESPITE_ID = '17ba-6833-2266-6f7c';
+export const ONLY_THE_WORTHY_ID = 'c5b1-5cf9-4359-0b23';
+export const TRIAL_OF_SKULLS_ID = 'a9bf-ea6e-83aa-b00a';
+export const BLOODFURY_ID = 'b2c9-c7f6-dea1-637f';
+export const CRIMSON_HAZE_ID = '96b0-b748-91d7-118d';
+export const HORRIFIC_PREDATORS_ID = '53b4-20b2-dde4-d0c9';
+export const FEAST_UPON_THEIR_BONES_ID = '26-4c15-b65b-fdc';
+export const SLAUGHTEROUS_CHARGE_SKULLCRUSHERS_ID = '4b5a-9b7e-b4db-9407';
+const CRIMSON_HAZE_AURA_ID = `${CRIMSON_HAZE_ID}:aura`;
+const HORRIFIC_EFFECT_ID = `${HORRIFIC_PREDATORS_ID}:commands`;
+const FEAST_EFFECT_ID = `${FEAST_UPON_THEIR_BONES_ID}:control`;
+
+const NO_RESPITE_WARD = 5;
+const TRIAL_OF_SKULLS_BONUS = 8;
+const CRIMSON_HAZE_RANGE = 12;
+const HORRIFIC_ROLL = 3;
+const FEAST_CONTROL = 3;
+const BLOODFURY_RANGE = 3;
+const BLOODFURY_KEY = 'khorneBloodfury';
+
+SLAUGHTEROUS_IDS.push(SLAUGHTEROUS_CHARGE_SKULLCRUSHERS_ID);
+registerAbility({
+  id: SLAUGHTEROUS_CHARGE_SKULLCRUSHERS_ID,
+  name: 'Slaughterous Charge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerAbility({
+  id: BLOOD_FOR_THE_BLOOD_GOD_REAVERS_ID,
+  name: 'Blood for the Blood God!',
+  kind: 'passive',
+  bsdata: true,
+  // +1 Rend to its melee weapons if it charged this turn.
+  weaponFor: (unit, weapon) =>
+    unit.charged && weapon.kind === 'melee' ? { ...weapon, rend: weapon.rend + 1 } : weapon,
+});
+
+registerAbility({
+  id: NO_RESPITE_ID,
+  name: 'No Respite',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, scenario, state) =>
+    contestsUncontrolled(scenario, state, unit, unit.owner) ? { ward: NO_RESPITE_WARD } : {},
+});
+
+/** Only the Worthy: the number of models in the unit that are slain now (I423). */
+export const slainModels = (unit: UnitState): number => unit.models.filter((m) => !m.alive).length;
+
+registerAbility({
+  id: ONLY_THE_WORTHY_ID,
+  name: 'Only the Worthy',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit) => (slainModels(unit) >= 1 ? { chargeRollModifier: 1 } : {}),
+  offenceModifiers: (self, sit) => {
+    if (sit.mode !== 'fight') return [];
+    const slain = slainModels(self);
+    const out: Modifier[] = [];
+    if (slain >= 4) out.push({ stat: 'hit', value: 1, source: 'Only the Worthy' });
+    if (slain >= 8) out.push({ stat: 'wound', value: 1, source: 'Only the Worthy' });
+    return out;
+  },
+  weaponFor: (unit, weapon) =>
+    slainModels(unit) >= 16 && weapon.kind === 'melee'
+      ? {
+          ...weapon,
+          attacks: {
+            ...weapon.attacks,
+            n: weapon.attacks.n * 2,
+            plus: weapon.attacks.plus * 2,
+          },
+        }
+      : weapon,
+  critOn: (self, sit) => (sit.mode === 'fight' && slainModels(self) >= 16 ? 5 : undefined),
+});
+
+registerAbility({
+  id: TRIAL_OF_SKULLS_ID,
+  name: 'Trial of Skulls',
+  kind: 'passive',
+  bsdata: true,
+  controlScoreBonus: (unit, scenario, state) =>
+    inCombat(scenario, state, unit) ? TRIAL_OF_SKULLS_BONUS : 0,
+});
+
+registerAbility({ id: CRIMSON_HAZE_ID, name: 'Crimson Haze', kind: 'passive', bsdata: true });
+registerAbility({
+  id: CRIMSON_HAZE_AURA_ID,
+  name: 'Crimson Haze',
+  kind: 'passive',
+  // +1 Attacks once, however many Wrathmongers units qualify (I424); not Companion weapons (I9).
+  effectWeaponFor: (eff, unit, weapon, scenario, state) =>
+    unit.owner === eff.owner &&
+    weapon.kind === 'melee' &&
+    !isCompanion(weapon) &&
+    crimsonHaze(scenario, state, unit)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** Crimson Haze: a friendly Wrathmongers unit in combat has `unit` wholly within 12". */
+export function crimsonHaze(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield' || !isBloodbound(scenario, unit)) return false;
+  if (hasAbilityId(scenario, unit, CRIMSON_HAZE_ID)) return false;
+  return withAbility(scenario, state, unit.owner, CRIMSON_HAZE_ID).some(
+    (w) => inCombat(scenario, state, w) && unitWhollyWithin(scenario, w, unit, CRIMSON_HAZE_RANGE),
+  );
+}
+
+const hasAbilityId = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  profileOf(scenario, unit).abilities.some((a) => a.id === id);
+
+/** Lays Crimson Haze's army effect once the army has Wrathmongers (any unit can arrive later). */
+function layCrimsonHaze(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (withAbility(scenario, s, player, CRIMSON_HAZE_ID).length === 0) return;
+  if ((s.effects ?? []).some((e) => e.id === CRIMSON_HAZE_AURA_ID && e.owner === player)) return;
+  addEffect(s, {
+    id: CRIMSON_HAZE_AURA_ID,
+    name: 'Crimson Haze',
+    sourceUnit: titheTarget(player),
+    targetUnit: titheTarget(player),
+    owner: player,
+    expires: 'battle',
+  });
+}
+
+registerAbility({
+  id: HORRIFIC_PREDATORS_ID,
+  name: 'Horrific Predators',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: HORRIFIC_EFFECT_ID,
+  name: 'Horrific Predators',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
+});
+
+/** The BK6b "Any Combat Phase" abilities for the start-of-combat window. */
+function bk6bCombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || armyUsed(state, player, HORRIFIC_PREDATORS_ID)) return [];
+  const out: ReactionOption[] = [];
+  for (const k of withAbility(scenario, state, player, HORRIFIC_PREDATORS_ID)) {
+    const targets = enemiesInCombat(scenario, state, k).filter(
+      (e) => !isFactionTerrainUnit(scenario, e),
+    );
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: HORRIFIC_PREDATORS_ID,
+      name: 'Horrific Predators',
+      unit: k.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+export function useHorrificPredators(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit
+    ? bk6bCombatOptions(ctx.scenario, ctx.s, unit.owner).find((o) => o.unit === unit.id)
+    : undefined;
+  if (!unit || !option || !targetId || !option.targets?.includes(targetId)) {
+    illegal('Horrific Predators: pick an enemy unit in combat with this unit.');
+  }
+  const target = ctx.s.units[targetId]!;
+  markArmyUsed(ctx.s, unit.owner, HORRIFIC_PREDATORS_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Horrific Predators on ${target.name}`,
+    dice: [roll],
+  });
+  if (roll < HORRIFIC_ROLL) return;
+  addEffect(ctx.s, {
+    id: HORRIFIC_EFFECT_ID,
+    name: 'Horrific Predators',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Horrific Predators: ${target.name} cannot use commands for the rest of the turn.`);
+}
+
+registerAbility({
+  id: FEAST_UPON_THEIR_BONES_ID,
+  name: 'Feast Upon Their Bones',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FEAST_EFFECT_ID,
+  name: 'Feast Upon Their Bones',
+  kind: 'passive',
+  // -3 to the control scores of enemy non-Monster units in combat with the Khorgorath.
+  effectAuraControlScoreBonus: (eff, unit, scenario, state) => {
+    const k = state.units[eff.sourceUnit];
+    return k &&
+      k.status === 'battlefield' &&
+      unit.owner !== eff.owner &&
+      !hasKeyword(scenario, unit, 'MONSTER') &&
+      enemiesInCombat(scenario, state, k).some((e) => e.id === unit.id)
+      ? -FEAST_CONTROL
+      : 0;
+  },
+});
+
+/** Feast Upon Their Bones, End of Any Turn: used for you by each Khorgorath in combat (I425). */
+function useFeast(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const k of withAbility(scenario, s, player, FEAST_UPON_THEIR_BONES_ID)) {
+    if (!inCombat(scenario, s, k)) continue;
+    addEffect(s, {
+      id: FEAST_EFFECT_ID,
+      name: 'Feast Upon Their Bones',
+      sourceUnit: k.id,
+      targetUnit: k.id,
+      owner: player,
+      expires: 'turn',
+    });
+    note(
+      ctx,
+      `Feast Upon Their Bones: enemy units in combat with ${k.name} have -3 control score.`,
+    );
+  }
+}
+
+registerAbility({ id: BLOODFURY_ID, name: 'Bloodfury', kind: 'activated', bsdata: true });
+
+interface BloodfuryPick {
+  wrath: UnitState;
+  enemy: UnitState;
+  model: number;
+}
+
+/** Bloodfury's targets: visible enemy models within 3" of a Wrathmongers unit. */
+export function bloodfuryTargets(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): BloodfuryPick[] {
+  const out: BloodfuryPick[] = [];
+  for (const wrath of withAbility(scenario, state, player, BLOODFURY_ID)) {
+    const fps = unitFootprints(scenario, wrath);
+    for (const enemy of unitsOf(state, opponent(player))) {
+      if (isFactionTerrainUnit(scenario, enemy) || !isUnitVisible(scenario, state, wrath, enemy)) {
+        continue;
+      }
+      if (!profileOf(scenario, enemy).weapons.some((w) => w.kind === 'melee')) continue;
+      enemy.models.forEach((m, i) => {
+        if (!m.alive) return;
+        const fp = modelFootprint(scenario, enemy, i);
+        if (fps.some((f) => footprintGap(f, fp) <= BLOODFURY_RANGE + DIST_EPS)) {
+          out.push({ wrath, enemy, model: i });
+        }
+      });
+    }
+  }
+  return out;
+}
+
+/** The units the opponent can pick: visible units of their army within 3" of the target model. */
+export function bloodfuryVictims(
+  scenario: Scenario,
+  state: GameState,
+  enemy: UnitState,
+  model: number,
+): UnitState[] {
+  const fp = modelFootprint(scenario, enemy, model);
+  return unitsOf(state, enemy.owner).filter(
+    (u) =>
+      u.id === enemy.id ||
+      (!isFactionTerrainUnit(scenario, u) &&
+        isUnitVisible(scenario, state, enemy, u) &&
+        unitFootprints(scenario, u).some((f) => footprintGap(f, fp) <= BLOODFURY_RANGE + DIST_EPS)),
+  );
+}
+
+/** Expected damage of one model of `attacker` with `weapon` on `target`. */
+const oneModelDamage = (
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  model: number,
+  target: UnitState,
+  weapon: Weapon,
+): number =>
+  expectedWeaponDamage(
+    scenario,
+    state,
+    attacker,
+    target,
+    usedWeapon(scenario, state, attacker, weapon),
+    'fight',
+    [model],
+  );
+
+/**
+ * Bloodfury, End of Any Turn: used for you (I426). The target model is the one whose best melee
+ * weapon would do the most damage to its own unit; that weapon is picked if you win the roll-off.
+ */
+function useBloodfury(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, player, BLOODFURY_ID)) return;
+  const picks = bloodfuryTargets(scenario, s, player);
+  if (picks.length === 0) return;
+  const scored = picks.map((p) => {
+    const weapons = profileOf(scenario, p.enemy).weapons.filter((w) => w.kind === 'melee');
+    const rated = weapons.map((w) => ({
+      w,
+      dmg: oneModelDamage(scenario, s, p.enemy, p.model, p.enemy, w),
+    }));
+    const best = [...rated].sort((a, b) => b.dmg - a.dmg)[0]!;
+    return { ...p, weapon: best.w, dmg: best.dmg };
+  });
+  const pick = [...scored].sort((a, b) => b.dmg - a.dmg)[0]!;
+  markArmyUsed(s, player, BLOODFURY_ID);
+  // Both players roll off; a tie is rolled again (I426).
+  let mine = 0;
+  let theirs = 0;
+  while (mine === theirs) {
+    mine = rollD6(ctx);
+    theirs = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player, label: 'Bloodfury roll-off', dice: [mine, theirs] });
+  }
+  if (mine < theirs) {
+    note(ctx, `Bloodfury: ${pick.wrath.name} lost the roll-off.`);
+    return;
+  }
+  const victims = bloodfuryVictims(scenario, s, pick.enemy, pick.model);
+  const least = [...victims].sort(
+    (a, b) =>
+      oneModelDamage(scenario, s, pick.enemy, pick.model, a, pick.weapon) -
+      oneModelDamage(scenario, s, pick.enemy, pick.model, b, pick.weapon),
+  )[0]!;
+  const data = { unit: pick.enemy.id, model: pick.model, weapon: pick.weapon.id };
+  if (victims.length === 1) {
+    resolveBloodfury(ctx, data.unit, data.model, data.weapon, least.id);
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: KHORNE_PACK_ID,
+    player: opponent(player),
+    key: BLOODFURY_KEY,
+    title: 'Bloodfury',
+    prompt: `A model from ${pick.enemy.name} must attack with its ${pick.weapon.name}: pick a visible unit of your army within 3" of it to be attacked (it can be its own unit).`,
+    options: victims.map((u) => ({ id: u.id, label: u.name })),
+    min: 1,
+    max: 1,
+    defaults: [least.id],
+    data,
+  });
+}
+
+/** Resolves Bloodfury's combat attacks: one model of `unitId` with `weaponId` on `victimId`. */
+export function resolveBloodfury(
+  ctx: Ctx,
+  unitId: string,
+  model: number,
+  weaponId: string,
+  victimId: string,
+): void {
+  const { scenario, s } = ctx;
+  const attacker = s.units[unitId];
+  const victim = s.units[victimId];
+  const base = attacker
+    ? profileOf(scenario, attacker).weapons.find((w) => w.id === weaponId)
+    : undefined;
+  if (!attacker || !victim || !base || attacker.status !== 'battlefield') return;
+  if (!attacker.models[model]?.alive || victim.status !== 'battlefield') return;
+  if (!bloodfuryVictims(scenario, s, attacker, model).some((u) => u.id === victim.id)) {
+    illegal('Bloodfury: pick a visible unit of your army within 3" of the target.');
+  }
+  const weapon = usedWeapon(scenario, s, attacker, base);
+  const champion = profileOf(scenario, attacker).models[model]?.champion ? 1 : 0;
+  const attacks = rollAttackCount(ctx.rng, weapon, 1, champion);
+  const mods = weaponMods(scenario, s, attacker, victim, weapon, 'fight');
+  const tp = profileOf(scenario, victim);
+  const ward = effectiveWard(scenario, s, victim) ?? null;
+  const roll = rollAttackSequence(ctx.rng, {
+    weapon,
+    attacks,
+    mods,
+    target: saveCannotFail({ save: tp.save, ward }, scenario, s, victim),
+    critOn: critOnOf(scenario, s, { attacker, target: victim, weapon, mode: 'fight' }),
+  });
+  const warded = rollWard(
+    ctx.rng,
+    roll.damage + roll.mortal,
+    ward,
+    wardRollModifier(scenario, s, victim),
+  );
+  note(
+    ctx,
+    `Bloodfury: ${attacker.name} attacks ${victim.name} with its ${weapon.name} (${attacks} attacks, ${warded.taken} damage).`,
+  );
+  if (warded.taken > 0) allocateDamage(ctx, victim, warded.taken, 'Bloodfury');
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -2574,6 +3002,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   },
   startOfTurn(ctx, player) {
     watchTrophies(ctx, player);
+    layCrimsonHaze(ctx, player);
     endScorn(ctx, player);
     // The last question pushed is asked first: Skulls for the Skull Throne, then Divine Scorn.
     askScorn(ctx, player);
@@ -2598,6 +3027,8 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     recordDealt(ctx, player);
     useButchersBlade(ctx, player);
     useKillerOfKings(ctx, player);
+    useFeast(ctx, player);
+    useBloodfury(ctx, player);
     useSkullCollector(ctx, player);
     useEagerKillers(ctx, player);
   },
@@ -2667,6 +3098,9 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       case DESECRATING_BLOOD_RUNES_ID:
         useRunes(ctx, action.unit);
         return true;
+      case HORRIFIC_PREDATORS_ID:
+        useHorrificPredators(ctx, action.unit, action.target);
+        return true;
       default:
         if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
           useSlaughterous(ctx, action.unit, action.target);
@@ -2717,6 +3151,17 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return;
       case RUNES_KEY:
         if (ids[0]) placeRunes(ctx, unit, ids[0]);
+        return;
+      case BLOODFURY_KEY:
+        if (ids[0]) {
+          resolveBloodfury(
+            ctx,
+            unit,
+            Number(frame.data?.model ?? 0),
+            String(frame.data?.weapon ?? ''),
+            ids[0],
+          );
+        }
         return;
     }
   },
@@ -2919,6 +3364,12 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
       const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
       const best = [...engaged].sort((a, b) => points(b) - points(a))[0];
       return best ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id } : null;
+    }
+    case HORRIFIC_PREDATORS_ID: {
+      // The enemy unit worth the most points.
+      const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
+      const best = [...targets].sort((a, b) => points(b) - points(a))[0]!;
+      return { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id };
     }
     case BONE_CRUSHING_STRIKES_ID: {
       // The enemy unit with the highest Control: the best chance of Strike-last.
