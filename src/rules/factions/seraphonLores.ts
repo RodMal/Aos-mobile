@@ -10,16 +10,21 @@
  * - Teachings of Tepok, chanting value 3: a visible friendly Seraphon unit wholly within 12";
  *   for the rest of the turn, while it contests an objective its player controls, attacks that
  *   target it lose Charge (+1 Damage), and on 7+ every weapon ability but Companion (I292).
+ * - Speed of Huanchi, chanting value 4: a visible friendly Skink unit wholly within 12", not set
+ *   up this turn and not in combat, moves 5" (8" on 7+), never into combat; it can still move in
+ *   its movement phase, but from then on it counts as having run this turn (I293).
  */
 import { addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import type { AbilityTargetSpec } from '../../engine/abilities/types.js';
 import type { Weapon } from '../../data/profile.js';
-import { aliveIndices } from '../../engine/query.js';
+import type { Ctx } from '../../engine/ctx.js';
+import { aliveIndices, inCombat } from '../../engine/query.js';
 import { contestedObjective } from '../core/objectives.js';
-import type { GameState, Scenario, UnitState } from '../../engine/types.js';
+import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 
 export const BITE_OF_CHOTEC_ID = '8fd4-abe8-9d27-7a89';
 export const TEACHINGS_OF_TEPOK_ID = 'f90e-d966-2a14-1a2a';
+export const SPEED_OF_HUANCHI_ID = '4d0b-0923-3fed-981d';
 
 /** The range of the Seraphon spells and prayers that pick a friendly unit. */
 const LORE_RANGE = 12;
@@ -139,3 +144,64 @@ registerAbility({
     };
   },
 });
+
+/** Speed of Huanchi's move, and the farther move on a chanting roll of 7+. */
+const HUANCHI_MOVE = 5;
+const HUANCHI_FAR_MOVE = 8;
+const HUANCHI_FAR_ROLL = 7;
+
+/**
+ * Speed of Huanchi: the target moves 5" now (8" on 7+), never into combat. The move does not
+ * use up the unit's move in its movement phase; at the start of the shooting phase the unit
+ * counts as having run (it shoots and charges only where a run allows), unless it retreated
+ * (I293).
+ */
+registerAbility({
+  id: SPEED_OF_HUANCHI_ID,
+  name: 'Speed of Huanchi',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  target: {
+    side: 'friendly',
+    range: LORE_RANGE,
+    whollyWithin: true,
+    keywords: ['SKINK'],
+    filter: (scenario, state, _source, t) =>
+      !t.isManifestation && !t.setUpThisTurn && !inCombat(scenario, state, t),
+  },
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target || target.status !== 'battlefield') return;
+    addEffect(ctx.s, {
+      id: SPEED_OF_HUANCHI_ID,
+      name: 'Speed of Huanchi',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+    ctx.s.stack.push({
+      t: 'place',
+      unit: target.id,
+      reason: 'normal',
+      allowance: (roll ?? 0) >= HUANCHI_FAR_ROLL ? HUANCHI_FAR_MOVE : HUANCHI_MOVE,
+      dice: [],
+      neverInCombat: true,
+      extraMove: true,
+    });
+  },
+});
+
+/**
+ * At the start of `player`'s shooting phase, the units Speed of Huanchi moved this turn count as
+ * having run (a unit that retreated stays as it is).
+ */
+export function huanchiStartOfPhase(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (s.phase !== 'shooting' || s.active !== player) return;
+  for (const eff of s.effects ?? []) {
+    if (eff.id !== SPEED_OF_HUANCHI_ID || eff.owner !== player) continue;
+    const u = s.units[eff.targetUnit];
+    if (u && u.moved !== 'retreat') u.moved = 'run';
+  }
+}
