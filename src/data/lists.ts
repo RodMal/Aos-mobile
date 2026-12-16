@@ -475,6 +475,45 @@ export const BLADES_OF_KHORNE_KHORNATE_LEGION: ArmyList = {
 };
 
 /**
+ * The owner's Disciples of Tzeentch list (2026-12-16, DT3), a tournament list as the owner sent
+ * it from the GW app, named for its army (I123), less the Regiment 1 Chaos Spawn of Tzeentch: the
+ * export is 2050 points at the pinned points, and the owner ruled to drop a Chaos Spawn (I500).
+ * 1990 points: 1950 for the units and 40 for Fate Slicer, Silver Summoner and Vision of Arcane
+ * Sacrifice.
+ */
+export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
+  id: 'disciples-of-tzeentch-malevolent-schemers',
+  title: 'Disciples of Tzeentch: Malevolent Schemers',
+  faction: 'disciples-of-tzeentch',
+  formation: 'Malevolent Schemers',
+  spellLore: 'Lore of Fate',
+  manifestationLore: 'Manifestations of Tzeentch',
+  tacticCards: ['Burning for Vengeance', 'Flanking Firestorm'],
+  units: [
+    { name: 'Lord of Change', regiment: 0, general: true, enhancements: ['Fate Slicer'] },
+    { name: 'Blue Horrors and Brimstone Horrors', regiment: 0, reinforced: true },
+    { name: 'Chaos Spawn of Tzeentch', regiment: 0 },
+    { name: 'Fatemaster', regiment: 0 },
+    { name: 'Tzaangors', regiment: 0, reinforced: true },
+    { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
+    { name: 'Kairic Acolytes', regiment: 1 },
+    {
+      name: 'Fateskimmer, Herald of Tzeentch on Burning Chariot',
+      regiment: 2,
+      enhancements: ['Silver Summoner'],
+    },
+    {
+      name: 'Burning Chariot of Tzeentch',
+      regiment: 2,
+      enhancements: ['Vision of Arcane Sacrifice'],
+    },
+    { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+    { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+  ],
+  factionTerrain: 'Argent Shard',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -494,6 +533,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
   BLADES_OF_KHORNE_KHORNATE_LEGION,
+  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

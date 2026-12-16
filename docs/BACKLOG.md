@@ -59,12 +59,26 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT0 Plan Disciples of Tzeentch
+### DT4 to DT7 Disciples of Tzeentch abilities
 
-- **After BK9**
-- **Tier**: sonnet
-- **Touches**: docs
-- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
+- **After DT3** (DT0 to DT3 are done: `docs/factions/disciples-of-tzeentch.md`); batches as lettered in the DT2 audit
+- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
+- **Touches**: rules, engine
+- **Done when** (each batch): playbook step 4. Fate points, masked by illusion and the spell reactions need engine hooks first (plan, What the faction needs from the engine).
+
+### DT8 The NPC plays Disciples of Tzeentch
+
+- **After DT7**
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Done when**: playbook step 5 (plan, The NPC).
+
+### DT9 Seven factions everywhere
+
+- **After DT8**
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Disciples of Tzeentch.
 
 ## Waiting on the owner
 
