@@ -127,6 +127,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Hidden Hunters                | Hunters of Huanchi               | c78e-71e9-a948-fb09 | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
 | Star-venom                    | Hunters of Huanchi               | c71d-2217-fcf1-6110 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Chameleon Ambush              | Hunters of Huanchi               | 4a89-1c50-df0e-4b2b | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
+| Envenomed and Entangled       | Hunters of Huanchi               | dc86-41e3-0076-73f1 | Implemented | `seraphonD1g.test.ts`; I301                                  | D1g  |
 
 ### Spell and manifestation lores
 

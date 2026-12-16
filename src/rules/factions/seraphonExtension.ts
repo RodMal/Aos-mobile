@@ -75,8 +75,12 @@ import {
   devourOptions,
   ENFORCER_IDS,
   enforcerOptions,
+  ENVENOMED_ID,
+  envenomedAfterAction,
+  envenomedOptions,
   useDevour,
   useEnforcer,
+  useEnvenomed,
   useWings,
   WINGS_OF_TEPOK_ID,
   wingsOptions,
@@ -763,6 +767,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   afterAction(ctx, player) {
     traitsAfterAction(ctx, player);
+    envenomedAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -774,6 +779,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...darkOmensOptions(scenario, state, unit, decision),
       ...traitsUnitOptions(scenario, state, unit, decision),
       ...wingsOptions(scenario, state, unit, decision),
+      ...envenomedOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -840,6 +846,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case ENVENOMED_ID:
+        useEnvenomed(ctx, unit, action.target);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);

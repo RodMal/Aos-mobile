@@ -14,6 +14,10 @@
  * - Wings of Tepok (Skink Starpriest), Once Per Turn (Army), Your Hero Phase: a visible friendly
  *   Seraphon unit wholly within 12"; on a 2+ it has Fly until the start of the player's next turn
  *   (I300).
+ * - Envenomed and Entangled (Hunters of Huanchi), Once Per Turn (Army), Any Shooting Phase: an
+ *   enemy unit its Bolas or Dartpipe shot at this turn; on a 3+ the target rolls 1 dice fewer for
+ *   charge rolls (to a minimum of 1) until the start of the player's next turn. Offered after the
+ *   unit has shot, in the shooting phase (I301).
  */
 import {
   abilitiesOf,
@@ -22,6 +26,7 @@ import {
   registerAbility,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
+import type { PlayerId } from '../../engine/types.js';
 import { d6s, illegal } from '../../engine/ctx.js';
 import { healUnit, slayOneModel } from '../../engine/damage.js';
 import {
@@ -316,4 +321,97 @@ registerAbility({
   name: 'Wings of Tepok (Fly)',
   kind: 'activated',
   effectGrants: (eff, u) => (u.id === eff.targetUnit ? { keywords: ['FLY'] } : {}),
+});
+
+// ─── Envenomed and Entangled ──────────────────────────────────────────────────
+
+export const ENVENOMED_ID = 'dc86-41e3-0076-73f1';
+const BOLAS = 'Bolas or Dartpipe';
+/** The mark on a unit whose Bolas or Dartpipe shot at `target` this turn (cleared each turn). */
+const shotMark = (target: UnitId): string => `${ENVENOMED_ID}:shot:${target}`;
+
+/** After each action: record the enemy units a Bolas or Dartpipe of `player`'s shot at. */
+export function envenomedAfterAction(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot' || e.weapon !== BOLAS) continue;
+    const unit = ctx.s.units[e.attacker];
+    if (!unit || unit.owner !== player) continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === ENVENOMED_ID)) continue;
+    const mark = shotMark(e.target);
+    if (!(unit.abilitiesUsed ?? []).includes(mark)) {
+      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), mark];
+    }
+  }
+}
+
+/** Envenomed and Entangled in a shooting phase, on the units this unit's Bolas shot at. */
+export function envenomedOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'shooting' ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(ENVENOMED_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === ENVENOMED_ID)
+  ) {
+    return [];
+  }
+  const targets = (unit.abilitiesUsed ?? [])
+    .filter((m) => m.startsWith(`${ENVENOMED_ID}:shot:`))
+    .map((m) => state.units[m.slice(`${ENVENOMED_ID}:shot:`.length)])
+    .filter((t): t is UnitState => !!t && t.status === 'battlefield');
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: ENVENOMED_ID,
+          name: 'Envenomed and Entangled',
+          kind: 'activated',
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useEnvenomed(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = envenomedOptions(ctx.scenario, ctx.s, unit, decision)[0];
+  if (!option || option.t !== 'ability') illegal('Envenomed and Entangled cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Envenomed and Entangled: pick an enemy unit this unit shot at this turn.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), ENVENOMED_ID];
+  const [die = 1] = d6s(ctx, 1);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Envenomed and Entangled', dice: [die] });
+  if (die < 3) {
+    ctx.events.push({ t: 'note', text: `Envenomed and Entangled: ${die}, no effect.` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: ENVENOMED_ID,
+    name: 'Envenomed and Entangled (1 charge die fewer)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Envenomed and Entangled: ${die}. ${target.name} rolls 1 dice fewer for charge rolls until the start of your next turn.`,
+  });
+}
+
+registerAbility({
+  id: ENVENOMED_ID,
+  name: 'Envenomed and Entangled',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, u) => (u.id === eff.targetUnit ? { chargeDiceFewer: 1 } : {}),
 });

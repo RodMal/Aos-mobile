@@ -54,6 +54,7 @@ import {
   DEVOUR_ID,
   devourDice,
   ENFORCER_IDS,
+  ENVENOMED_ID,
   flies,
   WINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonWarscrolls.js';
@@ -291,6 +292,19 @@ export function seraphonUnitsMain(
         const t = best(targets, (f) => profileOf(scenario, f).points);
         if (t) return abilityAction(u.id, WINGS_OF_TEPOK_ID, t.id);
       }
+    }
+    return null;
+  }
+  if (state.phase === 'shooting') {
+    // Envenomed and Entangled once the Hunters have shot: on the target worth the most points.
+    for (const u of mine) {
+      const env = optionsOf(u).find((o) => o.abilityId === ENVENOMED_ID);
+      if (!env) continue;
+      const t = best(
+        env.targets.map((id) => state.units[id]!),
+        (e) => profileOf(scenario, e).points,
+      );
+      if (t) return abilityAction(u.id, ENVENOMED_ID, t.id);
     }
     return null;
   }

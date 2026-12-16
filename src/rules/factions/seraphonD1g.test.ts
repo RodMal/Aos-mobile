@@ -10,7 +10,12 @@ import {
 } from '../../data/lists.js';
 import { seraphonUnitsMain } from '../../ai/seraphonUnits.js';
 import { chooseAction } from '../../ai/baseline.js';
-import { abilitiesOf, abilityWeapon, hasEffectiveKeyword } from '../../engine/abilities/effects.js';
+import {
+  abilitiesOf,
+  abilityWeapon,
+  chargeDiceCount,
+  hasEffectiveKeyword,
+} from '../../engine/abilities/effects.js';
 import { profileOf } from '../../engine/query.js';
 import { startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
@@ -30,6 +35,7 @@ import {
   ENFORCER_EFFECT_ID,
   ENFORCER_IDS,
   ENFORCER_USED,
+  ENVENOMED_ID,
   THICK_SCALES_IDS,
   WINGS_OF_TEPOK_FLY_ID,
   WINGS_OF_TEPOK_ID,
@@ -268,5 +274,64 @@ describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I300)', () => {
   it('the computer gives Fly to the unit worth the most that does not fly', () => {
     const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38] });
     expect(seraphonUnitsMain(pEngine, s, 0)).toEqual(wings(KROX));
+  });
+});
+
+describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I301)', () => {
+  const HUNTERS = '0:1';
+  // The Hunters 8" from the Dryads, Belthanos out of their sight range, in the shooting phase.
+  const field = () => {
+    const s = arena({ [HUNTERS]: [30, 22], [DRYADS]: [30, 30], [BELTHANOS]: [60, 60] }, 'shooting');
+    s.active = 0;
+    return s;
+  };
+  const shot = () => {
+    const s = field();
+    const weaponId = engine
+      .targetOptions(s, HUNTERS, 'shoot')
+      .filter((o) => o.weaponName === 'Bolas or Dartpipe')
+      .find((o) => o.targets.some((t) => t.unit === DRYADS))!.weaponId;
+    let after = engine.apply(s, {
+      t: 'shoot',
+      unit: HUNTERS,
+      allocations: [{ weaponId, target: DRYADS }],
+    }).state;
+    // The Dryads' own reactions to the damage are passed, back to the shooting player's turn.
+    while (engine.decision(after)?.kind === 'reaction') {
+      after = engine.apply(after, { t: 'pass' }).state;
+    }
+    return after;
+  };
+  const optionOf = (s: GameState) =>
+    engine.unitOptions(s, HUNTERS).find((o) => o.t === 'ability' && o.abilityId === ENVENOMED_ID);
+  const env = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: HUNTERS,
+    abilityId: ENVENOMED_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) =>
+      e.t === 'roll' && e.label === 'Envenomed and Entangled' ? e.dice : [],
+    );
+
+  it('is offered once the Hunters’ Bolas or Dartpipe has shot, on the units it shot at', () => {
+    expect(optionOf(field())).toBeUndefined();
+    const o = optionOf(shot());
+    expect(o && o.t === 'ability' ? o.targets : []).toEqual([DRYADS]);
+  });
+
+  it('on a 3+ the target rolls 1 charge dice fewer until the next turn; nothing on a 2', () => {
+    const s = shot();
+    const hit = applyUntil(engine, s, env(DRYADS), (r) => rolled(r)[0] === 3);
+    expect(chargeDiceCount(scenario, hit.state, hit.state.units[DRYADS]!)).toBe(1);
+    expect(hit.state.effects?.find((e) => e.id === ENVENOMED_ID)?.expires).toBe('startOfNextTurn');
+    expect(optionOf(hit.state)).toBeUndefined();
+    const miss = applyUntil(engine, s, env(DRYADS), (r) => rolled(r)[0] === 2);
+    expect(chargeDiceCount(scenario, miss.state, miss.state.units[DRYADS]!)).toBe(2);
+  });
+
+  it('the computer uses it on a unit the Hunters shot', () => {
+    expect(chooseAction(engine, shot())).toEqual(env(DRYADS));
   });
 });
