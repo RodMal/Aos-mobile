@@ -64,6 +64,8 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const control = controlOf(scenario, state, unit);
     if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
     const contestingObjectives = new Set<string>();
+    // What the unit's models add to each objective, for a negative bonus (Feast Upon Their Bones).
+    const ownScore = new Map<string, number>();
     // Agonising Spasms: what the unit adds to each objective, capped once it is all counted.
     const cap = controlScoreCap(state, unit, scenario);
     const before = cap < Infinity ? active.map((o) => scores.get(o.id)![unit.owner]) : [];
@@ -73,6 +75,7 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
       if (o) {
         contestingObjectives.add(o.id);
         scores.get(o.id)![unit.owner] += control;
+        ownScore.set(o.id, (ownScore.get(o.id) ?? 0) + control);
       }
     });
     // Ability bonuses (Twin-tailed Comet): added to the unit's control score, once for each
@@ -80,6 +83,11 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const extra = contestingObjectives.size > 0 ? controlScoreBonusOf(scenario, state, unit) : 0;
     if (extra > 0) {
       for (const objId of contestingObjectives) scores.get(objId)![unit.owner] += extra;
+    } else if (extra < 0) {
+      // A unit's control score on an objective is never below 0.
+      for (const objId of contestingObjectives) {
+        scores.get(objId)![unit.owner] -= Math.min(ownScore.get(objId) ?? 0, -extra);
+      }
     }
     if (bp.controlBonus && contestingObjectives.size > 0) {
       for (const objId of contestingObjectives) {

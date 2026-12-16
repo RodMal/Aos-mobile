@@ -125,7 +125,7 @@ const WARHORDE: ArmyList = {
     { name: 'Bloodstoker', regiment: 2 },
     { name: 'Mighty Skullcrushers', regiment: 2 },
     { name: 'Deathbringer', regiment: 3 },
-    { name: 'Blood Warriors', regiment: 3 },
+    { name: 'Blood Warriors (Scourge of Aqshy)', regiment: 3 },
   ],
 };
 

@@ -508,6 +508,17 @@ export interface AbilityDefinition {
     state: GameState,
   ) => number | undefined;
   /**
+   * Added to the control score of any `unit` (not only the effect's target) while the effect is
+   * in play, once for each objective it contests; a negative value cannot take the unit's score on
+   * an objective below 0 (Feast Upon Their Bones).
+   */
+  effectAuraControlScoreBonus?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
+  /**
    * The next time the effect's target makes attacks, each unmodified hit roll of 1 is counted;
    * once those attacks are resolved, that much mortal damage is inflicted on it and the effect
    * ends (Curse of Scorched Metal).
