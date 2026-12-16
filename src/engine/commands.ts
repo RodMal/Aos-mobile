@@ -30,8 +30,10 @@ import { FURY_OF_THE_FOREST_ID } from './abilities/commands.js';
 import {
   type CommandId,
   type Frame,
+  type GameState,
   type MoveKind,
   type PlayerState,
+  type Scenario,
   type UnitId,
   type UnitState,
 } from './types.js';
@@ -263,6 +265,25 @@ const chargeEvent = (unit: UnitState, dice: [number, number], oneDie: boolean, s
   }) as const;
 
 /**
+ * True when a charge roll of `roll` lets `unit` end its charge move within combat range of an
+ * enemy unit it may charge (not faction terrain; Guardian Of The Glades: only those it names).
+ */
+export function chargeReaches(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  roll: number,
+): boolean {
+  const only = chargeRestriction(scenario, state, unit);
+  return (
+    roll > 0 &&
+    unitsOf(state, opponent(unit.owner))
+      .filter((e) => !isFactionTerrainUnit(scenario, e) && (!only || only.includes(e.id)))
+      .some((e) => unitsWithin(scenario, unit, e, roll + CHARGE_END_RANGE))
+  );
+}
+
+/**
  * Rolls `unit`'s charge roll and, when it reaches an enemy unit, asks for the charge move.
  * Returns the final roll unmodified: the sum of its dice (Gauntlet of Serpents).
  */
@@ -271,13 +292,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
   let { dice, oneDie } = rollChargeDice(ctx, unit);
   const grants = unitGrants(ctx.scenario, s, unit);
   const mod = grants.chargeRollModifier;
-  // Guardian Of The Glades: the charge may only reach the enemy units it names.
-  const only = chargeRestriction(ctx.scenario, s, unit);
-  const reaches = (roll: number): boolean =>
-    roll > 0 &&
-    unitsOf(s, opponent(unit.owner))
-      .filter((e) => !isFactionTerrainUnit(ctx.scenario, e) && (!only || only.includes(e.id)))
-      .some((e) => unitsWithin(ctx.scenario, unit, e, roll + CHARGE_END_RANGE));
+  const reaches = (roll: number): boolean => chargeReaches(ctx.scenario, s, unit, roll);
   // Arcane Predator (I214): a third die while an enemy manifestation is within 18".
   const predator = arcanePredatorPrey(ctx.scenario, s, unit) !== null;
   const extraDie = (): number => {
@@ -286,17 +301,33 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     ctx.events.push({ t: 'roll', player: unit.owner, label: 'Arcane Predator', dice: [die] });
     return die;
   };
-  // Stegadon Charge (D1b): 1 more dice, to a maximum of 3 dice in all.
-  const more = Boolean(grants.chargeExtraDie) && (oneDie ? 1 : 2) + (predator ? 1 : 0) < 3;
+  // Stegadon Charge (D1b): 1 more dice, to a maximum of 3 dice in all. Beckon the Hunt: the same,
+  // and then 1 dice is discarded, the lowest.
+  const moreLabel = grants.chargeExtraDie ?? grants.chargeDiscardDie;
+  const more = Boolean(moreLabel) && (oneDie ? 1 : 2) + (predator ? 1 : 0) < 3;
+  const discard = more && !grants.chargeExtraDie && Boolean(grants.chargeDiscardDie);
   const moreDie = (): number => {
     if (!more) return 0;
     const die = d6(ctx);
-    ctx.events.push({ t: 'roll', player: unit.owner, label: grants.chargeExtraDie!, dice: [die] });
+    ctx.events.push({ t: 'roll', player: unit.owner, label: moreLabel!, dice: [die] });
     return die;
   };
+  // The dice the charge roll keeps (all of them, unless one is discarded).
+  const kept = (): number[] => {
+    const all = [
+      ...(oneDie ? [dice[0]] : dice),
+      ...(predator ? [extra] : []),
+      ...(more ? [third] : []),
+    ];
+    if (!discard) return all;
+    const low = all.indexOf(Math.min(...all));
+    return all.filter((_, i) => i !== low);
+  };
+  const keptSum = (): number =>
+    discard ? kept().reduce((a, b) => a + b, 0) : dice[0] + dice[1] + extra + third;
   let extra = extraDie();
   let third = moreDie();
-  let roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+  let roll = Math.max(0, keptSum() + mod);
   let success = reaches(roll);
   // Strident War Cry (I157): a failed charge roll is re-rolled, once.
   if (!success && grants.chargeReroll && !unit.chargeRerolled) {
@@ -309,7 +340,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     ({ dice, oneDie } = rollChargeDice(ctx, unit));
     extra = extraDie();
     third = moreDie();
-    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    roll = Math.max(0, keptSum() + mod);
     success = reaches(roll);
   }
   // Pitiless Warlord: 1 dice of a failed charge roll is re-rolled, the lowest, once per charge.
@@ -325,7 +356,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     });
     if (low === 2) third = die;
     else dice = (low === 0 ? [die, dice[1]] : [dice[0], die]) as [number, number];
-    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    roll = Math.max(0, keptSum() + mod);
     success = reaches(roll);
   }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
@@ -335,14 +366,16 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
       unit: unit.id,
       reason: 'charge',
       allowance: roll,
-      dice: [
-        ...(oneDie ? [dice[0]] : dice),
-        ...(predator ? [extra] : []),
-        ...(more ? [third] : []),
-      ],
+      dice: kept(),
     });
   }
-  return dice[0] + dice[1] + extra + third;
+  if (discard) {
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name} keeps ${kept().join(' and ')} for its charge roll (${grants.chargeDiscardDie}).`,
+    });
+  }
+  return keptSum();
 }
 
 /** Hero phase: sets up a further Awakened Wyldwood (the piece in `choice`, else the next) at a suggested legal spot, then places it. */

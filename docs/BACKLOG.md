@@ -45,12 +45,26 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6.
 
-### BK0 and DT0 Plan Blades of Khorne, then Disciples of Tzeentch
+### BK9 Six factions everywhere
 
-- **After OM9** (BK0), then after the last BK task (DT0)
+- **After BK8** (BK0 to BK8 are done: `docs/factions/blades-of-khorne.md`)
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Blades of Khorne.
+
+### FW1 December 2026 battlescroll for the new factions
+
+- **After** BSData (and the fork the data is pinned to) carries the December 2026 battlescroll; points and rules come only from the data (`data/SOURCE.md`), never from GW's PDFs
+- **Tier**: sonnet+review (agent `aos-faction`)
+- **Touches**: data, rules, lists
+- **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
+
+### DT0 Plan Disciples of Tzeentch
+
+- **After BK9**
 - **Tier**: sonnet
 - **Touches**: docs
-- **Done when**: playbook step 0 for each, from the data at the pin (both are in the fork at `7dc28bc`: Blades of Khorne 45 warscrolls, Disciples of Tzeentch 39).
+- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
 
 ## Waiting on the owner
 

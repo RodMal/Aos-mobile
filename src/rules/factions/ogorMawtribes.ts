@@ -38,6 +38,7 @@ import {
   getAbility,
   pileInPrevented,
   registerAbility,
+  unitGrants,
 } from '../../engine/abilities/effects.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import { segmentCrossesFootprint } from '../../engine/abilities/manifestations.js';
@@ -341,6 +342,12 @@ function eatTargets(ctx: Ctx, player: PlayerId, unit: UnitState): UnitState[] {
 function answerEatUnit(ctx: Ctx, player: PlayerId, ids: readonly string[]): void {
   const unit = ctx.s.units[ids[0] ?? ''];
   if (!unit) return;
+  // A unit destroyed since the question was asked (by another end-of-turn ability resolved
+  // meanwhile, such as Bloodfury) cannot eat: its pick lapses and the others are asked (I473).
+  if (unit.status !== 'battlefield' && (stateOf(ctx.s, player).fed ?? []).includes(unit.id)) {
+    askEatUnit(ctx, player);
+    return;
+  }
   if (!eatEmAliveUnits(ctx.s, player).some((u) => u.id === unit.id)) {
     illegal("That unit cannot use Eat 'Em Alive now.");
   }
@@ -376,7 +383,9 @@ function answerEatTarget(
 ): void {
   const unit = ctx.s.units[unitId];
   if (!unit) return;
-  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  // A target destroyed since the question was asked takes no damage; the meal follows (I473).
+  const picked = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  const target = picked?.status === 'battlefield' ? picked : undefined;
   if (target) {
     if (!eatTargets(ctx, player, unit).some((u) => u.id === target.id)) {
       illegal(`${target.name} cannot be eaten now.`);
@@ -974,7 +983,9 @@ export function feedTheMawTargets(
       u.status === 'battlefield' &&
       typeOf(scenario, u) === 'Butcher' &&
       unitsWithin(scenario, u, maw, MAW_RANGE) &&
-      !inCombat(scenario, state, u),
+      !inCombat(scenario, state, u) &&
+      // Fetters of Blood: it cannot be removed to be set up elsewhere.
+      !unitGrants(scenario, state, u).cannotBeSetUpElsewhere,
   );
 }
 
@@ -4925,7 +4936,9 @@ export function ploughTargets(scenario: Scenario, state: GameState, tusk: UnitSt
       hasKeyword(scenario, u, 'INFANTRY') &&
       !profileOf(scenario, u).reinforced &&
       !u.setUpThisTurn &&
-      unitWhollyWithin(scenario, tusk, u, PLOUGH_RANGE),
+      unitWhollyWithin(scenario, tusk, u, PLOUGH_RANGE) &&
+      // Fetters of Blood: it cannot be removed to be set up elsewhere.
+      !unitGrants(scenario, state, u).cannotBeSetUpElsewhere,
   );
 }
 

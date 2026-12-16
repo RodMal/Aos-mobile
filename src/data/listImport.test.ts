@@ -6,6 +6,7 @@ import { checkList } from '../rules/army/legality.js';
 import { importList } from './listImport.js';
 import { parseArmyList } from './listSchema.js';
 import {
+  BLADES_OF_KHORNE_KHORNATE_LEGION,
   listPoints,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
@@ -106,6 +107,40 @@ describe('listImport', () => {
       title: 'LVO 2026 - Age of Sigmar Championships - Las Vegas Open',
     });
     expect(checkList(result.list!)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+  });
+
+  it("imports the owner's Blades of Khorne export, reading a lore's '(Scourge of Aqshy)' as the plain lore (BK3, I471)", () => {
+    const result = importList(
+      readFixture('blades-of-khorne-khornate-legion.txt'),
+      BLADES_OF_KHORNE_KHORNATE_LEGION.id,
+    );
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).toEqual({
+      ...BLADES_OF_KHORNE_KHORNATE_LEGION,
+      title: 'Blades of Khorne – Khornate Legion',
+    });
+    expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+  });
+
+  it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {
+    const text = [
+      'Blades of Khorne',
+      'Prayer Lore - Blood Blessings of Khorne (Scourge of Aqshy)',
+      'Manifestation Lore - Judgements of Khorne (Scourge of Nowhere)',
+      "General's Regiment",
+      'Bloodsecrator (110)',
+    ].join('\n');
+    const result = importList(text, 'bk3-lore');
+    expect(result.unmatched).toEqual([]);
+    expect(result.list?.prayerLore).toBe('Blood Blessings of Khorne');
+    expect(result.list?.manifestationLore).toBe('Judgements of Khorne');
+    // A season suffix does not make a lore of the wrong kind fit the line.
+    const wrong = importList(
+      "Blades of Khorne\nSpell Lore - Proclamations of Murder (Scourge of Aqshy)\nGeneral's Regiment\nBloodsecrator (110)",
+      'bk3-wrong',
+    );
+    expect(wrong.unmatched).toEqual(['Spell Lore - Proclamations of Murder (Scourge of Aqshy)']);
   });
 
   it('resolves curly apostrophes, en/em dashes and bullet/indent/points variants', () => {
