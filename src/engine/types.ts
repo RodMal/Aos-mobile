@@ -343,6 +343,13 @@ export type Frame =
        * much mortal damage is inflicted on it; the value names the ability (Fight and Flight).
        */
       crossDamage?: string;
+      /**
+       * A move that can pass through the combat ranges of enemy units and can end in combat
+       * (Feast of Bloodshed, Smash and Grab, Grumpy Alpha).
+       */
+      throughCombat?: true;
+      /** Smash and Grab: the move must end in combat with each of these enemy units. */
+      stayInCombatWith?: UnitId[];
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {

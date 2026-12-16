@@ -297,8 +297,11 @@ export function setUpLimits(
       gap = 0;
       break;
     case 'lariat':
+      // Horn Toss sets `reach`: within 1" of the Ogor Monster.
       limits.push(
-        `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`,
+        rel.reach === undefined
+          ? `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`
+          : `Within ${rel.reach}" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
       );
       gap = 0;
       break;

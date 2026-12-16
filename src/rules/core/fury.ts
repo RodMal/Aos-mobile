@@ -23,7 +23,12 @@ import { rollAttackSequence, rollWard } from '../../engine/attack.js';
 import { enemiesInCombat, inCombat, opponent, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { attackModifiers, sumModifiers } from './modifiers.js';
-import { effectiveWard, unitGrants, wardRollModifier } from '../../engine/abilities/effects.js';
+import {
+  afterEruptionOfFury,
+  effectiveWard,
+  unitGrants,
+  wardRollModifier,
+} from '../../engine/abilities/effects.js';
 
 export const MIN_FURY_LEVEL = 0;
 export const MAX_FURY_LEVEL = 7;
@@ -213,6 +218,8 @@ export function resolveEruptionOfFury(
         : '') +
       (ones > 0 ? `, ${ones} one(s) dealt ${selfMortalDamage} mortal damage to self` : ''),
   });
+  // Rusty Grater: after the ability has been resolved.
+  afterEruptionOfFury(ctx, unit);
 
   return {
     rageDiceSpent: spent,

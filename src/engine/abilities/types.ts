@@ -118,6 +118,20 @@ export interface UnitGrants {
   weaponAbilitiesOff?: boolean;
   /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
   weaponWardPenalty?: Record<string, number>;
+  /**
+   * Negative modifiers to hit and wound rolls for the unit's non-Companion attacks are ignored
+   * (Dreaded Far and Wide).
+   */
+  ignoreNegativeHitWound?: boolean;
+  /** Negative modifiers to hit and wound rolls for the unit's combat attacks are ignored (Key to the Larder). */
+  ignoreNegativeCombatHitWound?: boolean;
+  /**
+   * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
+   * are ignored (Dreaded Far and Wide).
+   */
+  ignoreNegativeCharge?: boolean;
+  /** The negative part of `chargeRollModifier` (kept so that `ignoreNegativeCharge` can drop it). */
+  chargeRollPenalty?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -490,4 +504,22 @@ export interface AbilityDefinition {
     target: UnitState,
     targetIdx: number,
   ) => boolean;
+  /**
+   * Called once a unit whose abilities (warscroll or enhancement) include this one has resolved
+   * 'Eruption of Fury' (Rusty Grater).
+   */
+  afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
+  /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
+  effectPreventsPileIn?: boolean;
+  /**
+   * While an ActiveEffect of this id is on a unit, each time that unit uses a command: true when
+   * the command has no effect (it is still paid for and counts as used; Mantle of Entrails).
+   */
+  effectNegatesCommand?: (ctx: StepCtx, effect: ActiveEffect, unit: UnitState) => boolean;
+  /**
+   * The first damage point that would be allocated to `unit` each phase is ignored when this
+   * returns true (A Choice Cut). Asked for every unit damage is allocated to, so it must be cheap
+   * for units it does not cover.
+   */
+  ignoresFirstDamage?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
 }

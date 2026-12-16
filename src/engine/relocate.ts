@@ -465,10 +465,15 @@ export function relocateViolations(
       const holder = relocate.target ? state.units[relocate.target] : undefined;
       const holderFps =
         holder && holder.status === 'battlefield' ? unitFootprints(scenario, holder) : [];
-      if (!footprintsWithin(fps, holderFps, COMBAT_RANGE)) {
+      // Horn Toss sets `reach`: within 1" of the Ogor Monster rather than in combat.
+      const reach = relocate.reach ?? COMBAT_RANGE;
+      if (!footprintsWithin(fps, holderFps, reach)) {
         out.push({
           code: 'TOO_FAR',
-          message: `Must be set up in combat with ${holder?.name ?? 'the Shadowstalkers'}.`,
+          message:
+            relocate.reach === undefined
+              ? `Must be set up in combat with ${holder?.name ?? 'the Shadowstalkers'}.`
+              : `Must be set up within ${reach}" of ${holder?.name ?? 'the unit'}.`,
           models: all(),
         });
       }
