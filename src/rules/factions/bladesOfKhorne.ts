@@ -18,16 +18,21 @@
  *   Hatred of Sorcery (ee81-bb7a-1748-2d4d) and Descend the Altar (e80d-c78e-1c20-8f9d). The
  *   Invoker stays where it stands, within 3" of the altar (I409, I410).
  *
+ * BK5 adds the battle formations (Obliterating Charge, Butchers of Nations, Eager Killers,
+ * Tireless Conquerors), the heroic traits, artefacts of power and Brazen Mutations (I412 to I417).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
  */
 import {
+  abilitiesOf,
   addEffect,
   effectsOnUnit,
   registerAbility,
   unitGrants,
 } from '../../engine/abilities/effects.js';
+import type { UnitGrants } from '../../engine/abilities/types.js';
 import { priestLevelOf, remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/manifestations.js';
 import { chargeReaches } from '../../engine/commands.js';
@@ -43,6 +48,8 @@ import {
 } from '../../engine/extensions.js';
 import {
   COMBAT_RANGE,
+  currentPlacement,
+  enemiesInCombat,
   footprintWhollyWithin,
   hasKeyword,
   inCombat,
@@ -50,19 +57,26 @@ import {
   modelFootprint,
   opponent,
   profileOf,
+  shiftPlacement,
+  unitCentre,
   unitDistance,
   unitFootprints,
   unitsOf,
   unitsWithin,
+  unitWhollyWithin,
 } from '../../engine/query.js';
 import type { Modifier } from '../core/modifiers.js';
+import { contestedObjective } from '../core/objectives.js';
 import type {
   Action,
   Decision,
+  Engine,
   Frame,
+  GameEvent,
   GameState,
   PlayerId,
   ReactionOption,
+  Placement,
   Scenario,
   UnitOption,
   UnitState,
@@ -162,6 +176,10 @@ export interface KhorneState {
   invokerTurn?: string;
   /** The Invoker being set up again after the Skull Altar was destroyed. */
   leaving?: string;
+  /** The enemy units each unit's combat attacks allocated damage to, this turn (`round:player`). */
+  dealt?: { turn: string; by: Record<string, string[]> };
+  /** Frenzied Taskmaster: the unit moving, the bearer and the roll. */
+  frenzied?: { unit: string; bearer: string; roll: number };
 }
 
 const stateOf = (s: GameState, player: PlayerId): KhorneState => {
@@ -263,6 +281,7 @@ registerAbility({
   bsdata: true,
   // The hit modifiers of the passive Blood Tithe abilities, once unlocked.
   battleTraitModifiers: (sit, _scenario, state) => titheModifiers(sit, _scenario, state),
+  battleTraitGrants: (unit, scenario, state) => khorneTraitGrants(unit, scenario, state),
 });
 registerAbility({
   id: SKULLS_FOR_THE_SKULL_THRONE_ID,
@@ -835,6 +854,17 @@ function titheModifiers(
   ) {
     out.push({ stat: 'hit', value: 1, source: 'Cleave Wide the Grin of Khorne' });
   }
+  // Tireless Conquerors: Bloodbound combat attacks against a unit contesting an objective you do
+  // not control.
+  if (
+    sit.mode === 'fight' &&
+    hasFormation(scenario, sit.attacker.owner, TIRELESS_CONQUERORS_ID) &&
+    hasKeyword(scenario, sit.attacker, 'BLOODBOUND') &&
+    sit.target.owner !== sit.attacker.owner &&
+    contestsUncontrolled(scenario, state, sit.target, sit.attacker.owner)
+  ) {
+    out.push({ stat: 'hit', value: 1, source: 'Tireless Conquerors' });
+  }
   if (
     sit.mode === 'shoot' &&
     sit.target.owner !== sit.attacker.owner &&
@@ -1134,6 +1164,557 @@ function settleLeaving(ctx: Ctx, player: PlayerId): void {
   destroyUnit(ctx, unit, 'Words of Hate');
 }
 
+// ─── BK5: battle formations ───────────────────────────────────────────────────────
+
+export const OBLITERATING_CHARGE_ID = 'd6d0-b1cf-2231-15b9';
+export const BUTCHERS_OF_NATIONS_ID = 'bc8a-d722-6a86-4161';
+export const EAGER_KILLERS_ID = '989c-d958-d667-7b15';
+export const TIRELESS_CONQUERORS_ID = '8dab-6df3-1e4-5b29';
+export const MAGICAL_SCORN_ID = '5b7-2469-41a5-fdd6';
+export const SKULL_COLLECTOR_ID = 'e2dc-52bb-fc82-1e9d';
+export const FRENZIED_TASKMASTER_ID = '5f0a-7fd8-8235-9604';
+export const COLLAR_OF_CONTEMPT_ID = 'defa-ab8a-3572-9d77';
+export const BUTCHERS_BLADE_ID = '3a4f-9b6b-b406-e3da';
+export const ARGATH_ID = '6511-6823-aee9-e30c';
+export const BRASS_FLESH_ID = '09ea-8035-8a85-f939';
+export const BLADE_LIMBS_ID = '0af5-0e0a-bee6-6995';
+export const SCORPION_TAILS_ID = 'dc9d-3a49-8734-5f56';
+/** Laid on a Bloodbound unit that fights straight after a Daemon: Strike-first until it fights (I251). */
+const BUTCHERS_NEXT_ID = `${BUTCHERS_OF_NATIONS_ID}:next`;
+const SCORPION_WOUND_ID = `${SCORPION_TAILS_ID}:wound`;
+
+const STAMPEDE_RANGE = 12;
+const BUTCHERS_RANGE = 12;
+const MAGICAL_SCORN_RANGE = 12;
+const SCORN_PENALTY = 1;
+const BRASS_FLESH_SAVE = 5;
+
+const hasFormation = (scenario: Scenario, player: PlayerId, id: string): boolean =>
+  scenario.armies[player].formation?.abilities.some((a) => a.id === id) ?? false;
+
+/** Whether `unit` has the ability `id` (its warscroll's or an enhancement it carries). */
+const carries = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  abilitiesOf(scenario, unit).some((a) => a.id === id);
+
+/** Whether a unit of `player`'s army list carries the enhancement `id` (a cheap first check). */
+const armyCarries = (scenario: Scenario, player: PlayerId, id: string): boolean =>
+  scenario.armies[player].units.some((u) => u.enhancements.some((e) => e.ability.id === id));
+
+/** The units of `player` on the battlefield that carry the enhancement `id`. */
+function carriersOf(scenario: Scenario, state: GameState, player: PlayerId, id: string) {
+  if (!armyCarries(scenario, player, id)) return [];
+  return unitsOf(state, player).filter((u) => carries(scenario, u, id));
+}
+
+const usedByUnit = (unit: UnitState, id: string): boolean =>
+  (unit.abilitiesUsed ?? []).includes(id);
+
+function markUsed(unit: UnitState, id: string): void {
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), id];
+}
+
+/** Whether `unit` contests an objective that `player` does not control. */
+export function contestsUncontrolled(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  player: PlayerId,
+): boolean {
+  if (unit.status !== 'battlefield') return false;
+  return unit.models.some((m, i) => {
+    if (!m.alive) return false;
+    const o = contestedObjective(scenario, unit, i, state);
+    return !!o && state.objectives.find((x) => x.id === o.id)?.controller !== player;
+  });
+}
+
+registerAbility({
+  id: OBLITERATING_CHARGE_ID,
+  name: 'Obliterating Charge',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Obliterating Charge: +X to charge rolls for a friendly Blades of Khorne unit, X being the
+ * friendly Blades of Khorne Cavalry or Monster units that have charged this phase and are wholly
+ * within 12" of it.
+ */
+export function obliteratingBonus(scenario: Scenario, state: GameState, unit: UnitState): number {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield') return 0;
+  if (!hasFormation(scenario, unit.owner, OBLITERATING_CHARGE_ID) || !isKhorne(scenario, unit)) {
+    return 0;
+  }
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      u.charged &&
+      isKhorne(scenario, u) &&
+      (hasKeyword(scenario, u, 'CAVALRY') || hasKeyword(scenario, u, 'MONSTER')) &&
+      unitWhollyWithin(scenario, u, unit, STAMPEDE_RANGE),
+  ).length;
+}
+
+/** The army-wide grants of Blood for the Blood God's army (the formations' passives). */
+function khorneTraitGrants(
+  unit: UnitState,
+  scenario: Scenario,
+  state: GameState,
+): Partial<UnitGrants> {
+  const bonus = obliteratingBonus(scenario, state, unit);
+  return bonus > 0 ? { chargeRollModifier: bonus } : {};
+}
+
+registerAbility({
+  id: BUTCHERS_OF_NATIONS_ID,
+  name: 'Butchers of Nations',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: BUTCHERS_NEXT_ID,
+  name: 'Butchers of Nations',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-FIRST'] } : {}),
+});
+
+/** The Bloodbound units Butchers of Nations can pick for `daemon`. */
+export function butchersTargets(
+  scenario: Scenario,
+  state: GameState,
+  daemon: UnitState,
+): UnitState[] {
+  return unitsOf(state, daemon.owner).filter(
+    (u) =>
+      u.id !== daemon.id &&
+      !u.fought &&
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, 'BLOODBOUND') &&
+      inCombat(scenario, state, u) &&
+      unitWhollyWithin(scenario, daemon, u, BUTCHERS_RANGE),
+  );
+}
+
+/**
+ * Butchers of Nations, used for you once a friendly Blades of Khorne Daemon has fought: the
+ * Bloodbound unit wholly within 12" of it that is in combat and has not fought (the most models
+ * first) fights next, with Strike-first until it has fought (I251, I412).
+ */
+function butchersOfNations(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const fought = new Set<string>();
+  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
+    if (ev.t === 'attacks' && ev.mode === 'fight') fought.add(ev.attacker);
+  }
+  if (fought.size === 0) return;
+  // The unit that was to fight next has fought: it no longer strikes first.
+  if ((s.effects ?? []).some((e) => e.id === BUTCHERS_NEXT_ID && fought.has(e.targetUnit))) {
+    s.effects = (s.effects ?? []).filter(
+      (e) => !(e.id === BUTCHERS_NEXT_ID && fought.has(e.targetUnit)),
+    );
+  }
+  if (!hasFormation(scenario, player, BUTCHERS_OF_NATIONS_ID)) return;
+  if (armyUsed(s, player, BUTCHERS_OF_NATIONS_ID)) return;
+  for (const id of fought) {
+    const daemon = s.units[id];
+    if (!daemon || daemon.owner !== player) continue;
+    if (!isKhorne(scenario, daemon) || !hasKeyword(scenario, daemon, 'DAEMON')) continue;
+    const alive = (u: UnitState) => u.models.filter((m) => m.alive).length;
+    const t = butchersTargets(scenario, s, daemon).sort(
+      (a, b) => alive(b) - alive(a) || (a.id < b.id ? -1 : 1),
+    )[0];
+    if (!t) continue;
+    markArmyUsed(s, player, BUTCHERS_OF_NATIONS_ID);
+    addEffect(s, {
+      id: BUTCHERS_NEXT_ID,
+      name: 'Butchers of Nations',
+      sourceUnit: daemon.id,
+      targetUnit: t.id,
+      owner: player,
+      expires: 'turn',
+    });
+    note(ctx, `Butchers of Nations: ${t.name} fights next.`);
+    return;
+  }
+}
+
+registerAbility({ id: EAGER_KILLERS_ID, name: 'Eager Killers', kind: 'activated', bsdata: true });
+
+/** Eager Killers' units: friendly Blades of Khorne Daemons that fought and are not in combat. */
+export function eagerKillers(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  if (!hasFormation(scenario, player, EAGER_KILLERS_ID)) return [];
+  return unitsOf(state, player).filter(
+    (u) =>
+      u.fought &&
+      isArmyUnit(scenario, u) &&
+      isKhorne(scenario, u) &&
+      hasKeyword(scenario, u, 'DAEMON') &&
+      !inCombat(scenario, state, u),
+  );
+}
+
+/**
+ * Eager Killers, End of Your Turn: each unit rolls its D6 and may make that move (a Normal Move
+ * that does not count as one, so it cannot end in combat; I413).
+ */
+function useEagerKillers(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.active !== player) return;
+  const units = eagerKillers(ctx.scenario, ctx.s, player);
+  for (const u of [...units].reverse()) {
+    const roll = rollD6(ctx);
+    ctx.events.push({ t: 'roll', player, label: `Eager Killers: ${u.name}`, dice: [roll] });
+    ctx.s.stack.push({
+      t: 'place',
+      unit: u.id,
+      reason: 'normal',
+      allowance: roll,
+      dice: [roll],
+      extraMove: true,
+    });
+  }
+  if (units.length > 0) note(ctx, `Eager Killers: ${units.length} Daemon unit(s) can move.`);
+}
+
+registerAbility({
+  id: TIRELESS_CONQUERORS_ID,
+  name: 'Tireless Conquerors',
+  kind: 'passive',
+  bsdata: true,
+});
+
+// ─── BK5: heroic traits ───────────────────────────────────────────────────────────
+
+registerAbility({
+  id: MAGICAL_SCORN_ID,
+  name: 'Magical Scorn',
+  kind: 'passive',
+  bsdata: true,
+  // -1 to casting rolls for Wizards and to chanting rolls for enemy Priests within 12" (I414).
+  auraGrants: (source, unit, scenario) => {
+    if (unit.status !== 'battlefield' || unit.id === source.id) return {};
+    const p = profileOf(scenario, unit);
+    const wizard = (p.wizard ?? 0) > 0;
+    const enemyPriest = unit.owner !== source.owner && priestLevelOf(scenario, unit) > 0;
+    if (!wizard && !enemyPriest) return {};
+    return unitsWithin(scenario, source, unit, MAGICAL_SCORN_RANGE)
+      ? { castingBonus: -SCORN_PENALTY }
+      : {};
+  },
+});
+
+registerAbility({
+  id: SKULL_COLLECTOR_ID,
+  name: 'Skull Collector',
+  kind: 'activated',
+  bsdata: true,
+  // +1 Attacks to the melee weapons for each time it was used; not Companion weapons (I9).
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.kind !== 'melee' || isCompanion(weapon)) {
+      return weapon;
+    }
+    const n = Number(eff.data?.n ?? 1);
+    return { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + n } };
+  },
+});
+
+/** The index of the first event of the current turn in `ctx.events` (0 if it began earlier). */
+function turnEventsFrom(ctx: Ctx): number {
+  for (let i = ctx.events.length - 1; i >= 0; i--) {
+    if (ctx.events[i]!.t === 'turnStart') return i + 1;
+  }
+  return 0;
+}
+
+/**
+ * Records the enemy units each of `player`'s units allocated damage to with combat attacks this
+ * turn. Run after each action and at the end of the turn (the last fight of a turn and its end
+ * can be one action), with only the events of the current turn.
+ */
+function recordDealt(ctx: Ctx, player: PlayerId): void {
+  let st: KhorneState | undefined;
+  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight' || ev.damage <= 0) continue;
+    const attacker = ctx.s.units[ev.attacker];
+    const target = ctx.s.units[ev.target];
+    if (!attacker || !target || attacker.owner !== player || target.owner === player) continue;
+    st ??= stateOf(ctx.s, player);
+    const key = turnKey(ctx.s);
+    if (st.dealt?.turn !== key) st.dealt = { turn: key, by: {} };
+    const list = st.dealt.by[attacker.id] ?? [];
+    if (!list.includes(target.id)) st.dealt.by[attacker.id] = [...list, target.id];
+  }
+}
+
+/** The enemy units `unit`'s combat attacks allocated damage to this turn. */
+export function dealtThisTurn(state: GameState, unit: UnitState): string[] {
+  const dealt = readState(state, unit.owner).dealt;
+  return dealt?.turn === turnKey(state) ? (dealt.by[unit.id] ?? []) : [];
+}
+
+/** Skull Collector, End of Any Turn: used for you whenever it applies (I415). */
+function useSkullCollector(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const unit of carriersOf(scenario, s, player, SKULL_COLLECTOR_ID)) {
+    const slainHero = dealtThisTurn(s, unit).some((id) => {
+      const e = s.units[id];
+      return !!e && e.status === 'destroyed' && hasKeyword(scenario, e, 'HERO');
+    });
+    if (!slainHero) continue;
+    const eff = effectsOnUnit(s, unit.id).find((e) => e.id === SKULL_COLLECTOR_ID);
+    const n = Number(eff?.data?.n ?? 0) + 1;
+    if (eff) eff.data = { ...eff.data, n };
+    else {
+      addEffect(s, {
+        id: SKULL_COLLECTOR_ID,
+        name: 'Skull Collector',
+        sourceUnit: unit.id,
+        targetUnit: unit.id,
+        owner: player,
+        expires: 'battle',
+        data: { n },
+      });
+    }
+    note(ctx, `Skull Collector: ${unit.name}'s melee weapons have ${n} more attack(s).`);
+  }
+}
+
+registerAbility({
+  id: FRENZIED_TASKMASTER_ID,
+  name: 'Frenzied Taskmaster',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Frenzied Taskmaster's targets: Blades of Khorne Infantry or Cavalry in its combat range. */
+export function frenziedTargets(
+  scenario: Scenario,
+  state: GameState,
+  bearer: UnitState,
+): UnitState[] {
+  return unitsOf(state, bearer.owner).filter(
+    (u) =>
+      u.id !== bearer.id &&
+      isArmyUnit(scenario, u) &&
+      isKhorne(scenario, u) &&
+      (hasKeyword(scenario, u, 'INFANTRY') || hasKeyword(scenario, u, 'CAVALRY')) &&
+      !inCombat(scenario, state, u) &&
+      unitsWithin(scenario, bearer, u, COMBAT_RANGE),
+  );
+}
+
+function frenziedOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'movement')) return [];
+  if (!carries(scenario, unit, FRENZIED_TASKMASTER_ID) || usedByUnit(unit, FRENZIED_TASKMASTER_ID))
+    return [];
+  const targets = frenziedTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: FRENZIED_TASKMASTER_ID,
+      name: 'Frenzied Taskmaster',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useFrenzied(ctx: Ctx, bearerId: string, targetId: string | undefined): void {
+  const bearer = ctx.s.units[bearerId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = bearer ? frenziedOption(ctx.scenario, ctx.s, bearer, decision)[0] : undefined;
+  if (!bearer || option?.t !== 'ability') illegal('Frenzied Taskmaster cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Frenzied Taskmaster: pick a friendly Infantry or Cavalry unit in its combat range.');
+  }
+  const target = ctx.s.units[targetId]!;
+  markUsed(bearer, FRENZIED_TASKMASTER_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: bearer.owner, label: 'Frenzied Taskmaster', dice: [roll] });
+  note(ctx, `Frenzied Taskmaster: ${target.name} can move up to ${roll}".`);
+  stateOf(ctx.s, bearer.owner).frenzied = { unit: target.id, bearer: bearer.id, roll };
+  ctx.s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'normal',
+    allowance: roll,
+    dice: [roll],
+    extraMove: true,
+  });
+}
+
+/**
+ * Once Frenzied Taskmaster's move is over: a target that moved and ends within the bearer's
+ * combat range suffers mortal damage equal to the roll (no move, no damage; I416).
+ */
+function settleFrenzied(ctx: Ctx, player: PlayerId): void {
+  const pending = readState(ctx.s, player).frenzied;
+  if (!pending) return;
+  if (ctx.s.stack.some((f) => f.t === 'place' && f.unit === pending.unit)) return;
+  delete stateOf(ctx.s, player).frenzied;
+  const unit = ctx.s.units[pending.unit];
+  const bearer = ctx.s.units[pending.bearer];
+  const moved = ctx.events.some((e) => e.t === 'moved' && e.unit === pending.unit);
+  if (!moved || !unit || unit.status !== 'battlefield' || bearer?.status !== 'battlefield') return;
+  if (!unitsWithin(ctx.scenario, bearer, unit, COMBAT_RANGE)) return;
+  inflictMortalDamage(ctx, unit, pending.roll, 'Frenzied Taskmaster');
+}
+
+// ─── BK5: artefacts of power ──────────────────────────────────────────────────────
+
+registerAbility({
+  id: COLLAR_OF_CONTEMPT_ID,
+  name: 'Collar of Contempt',
+  kind: 'passive',
+  bsdata: true,
+  unbindsAsWizard: true,
+});
+
+/** Collar of Contempt: D3 mortal damage on the caster of each spell its bearer unbinds. */
+function collarDamage(ctx: Ctx, player: PlayerId): void {
+  if (!armyCarries(ctx.scenario, player, COLLAR_OF_CONTEMPT_ID)) return;
+  const unbinds = ctx.events.filter(
+    (e): e is Extract<GameEvent, { t: 'unbind' }> => e.t === 'unbind' && e.unbound,
+  );
+  for (const ev of unbinds) {
+    const bearer = ctx.s.units[ev.unit];
+    const caster = ctx.s.units[ev.caster];
+    if (!bearer || bearer.owner !== player || !carries(ctx.scenario, bearer, COLLAR_OF_CONTEMPT_ID))
+      continue;
+    if (!caster || caster.status !== 'battlefield') continue;
+    const roll = rollD3(ctx, player, `Collar of Contempt on ${caster.name}`);
+    inflictMortalDamage(ctx, caster, roll, 'Collar of Contempt');
+  }
+}
+
+registerAbility({
+  id: BUTCHERS_BLADE_ID,
+  name: "Butcher's Blade",
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Butcher's Blade, End of Your Turn: used for you on each target (I415). */
+function useButchersBlade(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.active !== player) return;
+  for (const unit of carriersOf(scenario, s, player, BUTCHERS_BLADE_ID)) {
+    for (const id of dealtThisTurn(s, unit)) {
+      const target = s.units[id];
+      if (!target || target.status !== 'battlefield') continue;
+      const roll = rollD3(ctx, player, `Butcher's Blade on ${target.name}`);
+      if (roll >= 2) inflictMortalDamage(ctx, target, roll, "Butcher's Blade");
+    }
+  }
+}
+
+registerAbility({
+  id: ARGATH_ID,
+  name: "Ar'gath, the King of Blades",
+  kind: 'passive',
+  bsdata: true,
+  // No ward rolls for enemy Heroes while they are in combat with the bearer.
+  auraGrants: (source, unit, scenario) =>
+    unit.owner !== source.owner &&
+    unit.status === 'battlefield' &&
+    hasKeyword(scenario, unit, 'HERO') &&
+    unitsWithin(scenario, source, unit, COMBAT_RANGE)
+      ? { disableWard: true }
+      : {},
+});
+
+// ─── BK5: Brazen Mutations ────────────────────────────────────────────────────────
+
+registerAbility({
+  id: BRASS_FLESH_ID,
+  name: 'Brass Flesh',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ saveCannotFailOn: BRASS_FLESH_SAVE }),
+});
+registerAbility({
+  id: BLADE_LIMBS_ID,
+  name: 'Blade-Limbs',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ eruptionSixesThree: true }),
+});
+registerAbility({
+  id: SCORPION_TAILS_ID,
+  name: 'Scorpion Tails',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: SCORPION_WOUND_ID,
+  name: 'Scorpion Tails',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'fight'
+      ? [{ stat: 'wound', value: -1, source: 'Scorpion Tails' }]
+      : [],
+});
+
+/** Scorpion Tails' targets for `unit`: enemy units in combat with it, once per phase. */
+export function scorpionTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, SCORPION_TAILS_ID) || usedByUnit(unit, SCORPION_TAILS_ID)) return [];
+  return enemiesInCombat(scenario, state, unit).filter((e) => !isFactionTerrainUnit(scenario, e));
+}
+
+export function useScorpionTails(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? scorpionTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target) illegal('Scorpion Tails: pick an enemy unit in combat with this unit.');
+  markUsed(unit, SCORPION_TAILS_ID);
+  const roll = rollD3(ctx, unit.owner, `Scorpion Tails on ${target.name}`);
+  // A starting size of 1: its combat attacks have -1 to wound for the rest of the turn.
+  if (target.models.length === 1) {
+    addEffect(ctx.s, {
+      id: SCORPION_WOUND_ID,
+      name: 'Scorpion Tails',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  }
+  inflictMortalDamage(ctx, target, roll, 'Scorpion Tails');
+}
+
+/** The army's "Any Combat Phase" abilities for the start-of-combat window (both players). */
+function combatWindowOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  const out: ReactionOption[] = [];
+  for (const u of carriersOf(scenario, state, player, SCORPION_TAILS_ID)) {
+    const targets = scorpionTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: SCORPION_TAILS_ID,
+      name: 'Scorpion Tails',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -1151,6 +1732,10 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   afterAction(ctx, player) {
     settleMurderlust(ctx, player);
     settleLeaving(ctx, player);
+    settleFrenzied(ctx, player);
+    recordDealt(ctx, player);
+    collarDamage(ctx, player);
+    butchersOfNations(ctx, player);
     earnTithe(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -1159,14 +1744,24 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     earnTithe(ctx, player, from);
     askMurderlust(ctx, player);
   },
+  turnEndChoices(ctx, player) {
+    recordDealt(ctx, player);
+    useButchersBlade(ctx, player);
+    useSkullCollector(ctx, player);
+    useEagerKillers(ctx, player);
+  },
   unitOptions(scenario, state, unit, decision) {
     return [
       ...mysticOption(scenario, state, unit, decision),
       ...altarOptions(scenario, state, unit, decision),
+      ...frenziedOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
-    return punishOptions(scenario, state, player);
+    return [
+      ...punishOptions(scenario, state, player),
+      ...combatWindowOptions(scenario, state, player),
+    ];
   },
   useAbility(ctx, action) {
     const owner = ctx.s.units[action.unit]?.owner ?? ctx.s.active;
@@ -1189,6 +1784,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return true;
       case DESCEND_THE_ALTAR_ID:
         useDescend(ctx, action.unit);
+        return true;
+      case FRENZIED_TASKMASTER_ID:
+        useFrenzied(ctx, action.unit, action.target);
+        return true;
+      case SCORPION_TAILS_ID:
+        useScorpionTails(ctx, action.unit, action.target);
         return true;
       default:
         return false;
@@ -1309,12 +1910,18 @@ export const BLADES_OF_KHORNE_NPC: NpcHook = {
     const d = engine.decision(state);
     if (!d) return null;
     const { scenario } = engine;
+    if (d.kind === 'place' && d.player === player) return npcPlace(engine, state, player, d.unit);
     if (d.kind === 'reaction' && d.player === player) {
       const punish = d.options.find(
         (o) => o.ability === 'pack' && o.abilityId === PUNISH_THE_PACIFIST_ID,
       );
       if (punish && npcPunishWorth(scenario, state, player)) {
         return { t: 'ability', unit: punish.unit, abilityId: PUNISH_THE_PACIFIST_ID };
+      }
+      for (const o of d.options) {
+        if (o.ability !== 'pack' || !o.abilityId) continue;
+        const action = npcReaction(scenario, state, o);
+        if (action) return action;
       }
       return null;
     }
@@ -1354,9 +1961,96 @@ function npcAbility(
       return state.round >= NPC_DESCEND_ROUND
         ? { t: 'ability', unit: unit.id, abilityId: option.abilityId }
         : null;
+    case FRENZIED_TASKMASTER_ID: {
+      // The target nearest an enemy unit: it moves on toward it.
+      const gap = (id: string) => npcEnemyGap(scenario, state, state.units[id]!);
+      const target = [...option.targets].sort((a, b) => gap(a) - gap(b))[0];
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
     default:
       return null;
   }
+}
+
+/** The NPC's pack reactions: each is used when it has a target. */
+function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): Action | null {
+  const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
+  if (targets.length === 0) return null;
+  const health = (u: UnitState) => profileOf(scenario, u).health;
+  switch (o.abilityId) {
+    case SCORPION_TAILS_ID: {
+      // A single-model unit first (its wound rolls suffer), then the toughest.
+      const best = [...targets].sort(
+        (a, b) => a.models.length - b.models.length || health(b) - health(a),
+      )[0]!;
+      return { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The gap from `unit` to the nearest enemy army unit on the battlefield. */
+function npcEnemyGap(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let best = Infinity;
+  for (const e of unitsOf(state, opponent(unit.owner))) {
+    if (!isArmyUnit(scenario, e)) continue;
+    best = Math.min(best, unitDistance(scenario, unit, e));
+  }
+  return best;
+}
+
+/** `unit` as it would stand after `placement`. */
+function movedTo(unit: UnitState, placement: Placement): UnitState {
+  return {
+    ...unit,
+    models: unit.models.map((m, i) => {
+      const p = placement.models.find((x) => x.i === i);
+      return p ? { ...m, x: p.x, y: p.y, rot: p.rot } : m;
+    }),
+  };
+}
+
+/**
+ * Frenzied Taskmaster's move: the longest legal move toward the nearest enemy unit (turning up to
+ * 90 degrees) that ends out of the bearer's combat range; the NPC passes when there is none.
+ */
+function npcPlace(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  unitId: string,
+): Action | null {
+  const pending = readState(state, player).frenzied;
+  if (!pending || pending.unit !== unitId) return null;
+  const top = state.stack[state.stack.length - 1];
+  if (top?.t !== 'place' || top.unit !== unitId) return null;
+  const { scenario } = engine;
+  const unit = state.units[unitId]!;
+  const bearer = state.units[pending.bearer];
+  if (!bearer) return null;
+  const c = unitCentre(unit);
+  let toward = Math.atan2(c.y - unitCentre(bearer).y, c.x - unitCentre(bearer).x);
+  let nearest: UnitState | undefined;
+  for (const e of unitsOf(state, opponent(player))) {
+    if (!isArmyUnit(scenario, e)) continue;
+    if (!nearest || unitDistance(scenario, unit, e) < unitDistance(scenario, unit, nearest)) {
+      nearest = e;
+    }
+  }
+  if (nearest) {
+    const e = unitCentre(nearest);
+    toward = Math.atan2(e.y - c.y, e.x - c.x);
+  }
+  for (let dist = top.allowance; dist >= 0.5; dist -= 0.5) {
+    for (const turn of [0, 20, -20, 45, -45, 70, -70, 90, -90]) {
+      const a = toward + (turn * Math.PI) / 180;
+      const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
+      if (unitsWithin(scenario, bearer, movedTo(unit, p), COMBAT_RANGE)) continue;
+      if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
+    }
+  }
+  return { t: 'pass' };
 }
 
 registerNpcHook(BLADES_OF_KHORNE_NPC);

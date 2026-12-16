@@ -192,9 +192,13 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
       unsaved++;
       continue;
     }
-    const die = roll('save', (d) => !saveSucceeds(d, target.save, rend, mods.save));
+    const cannotFail = target.saveCannotFailOn;
+    const saved = (d: number): boolean =>
+      (cannotFail !== undefined && d >= cannotFail) ||
+      saveSucceeds(d, target.save, rend, mods.save);
+    const die = roll('save', (d) => !saved(d));
     saveDice.push(die);
-    if (!saveSucceeds(die, target.save, rend, mods.save)) unsaved++;
+    if (!saved(die)) unsaved++;
   }
 
   // 4. Damage: rolled per unsaved wound for a variable Damage characteristic.
