@@ -121,7 +121,11 @@ export interface PlaceRules {
   /** One enemy unit that only needs to be more than `gap` away, not `minEnemyGap` (I245). */
   nearerGap?: { unit: UnitId; gap: number };
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
-  replacement?: { near?: { units: readonly UnitId[]; range: number }; edge?: number };
+  replacement?: {
+    near?: { units: readonly UnitId[]; range: number };
+    edge?: number;
+    anywhere?: boolean;
+  };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
    * stay in combat with them (or leave), but not enter combat with any other unit.
@@ -216,7 +220,7 @@ export function checkMovePlacement(
         models: placement.models.map((m) => m.i),
       });
     }
-  } else if (rules.reason === 'replacement') {
+  } else if (rules.reason === 'replacement' && !rules.replacement?.anywhere) {
     const outside = modelsOutsideOvergrowth(
       scenario,
       state,

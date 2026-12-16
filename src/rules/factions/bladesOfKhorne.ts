@@ -35,6 +35,9 @@
  * BK6d adds the Bloodthirsters: the Wrath of Khorne Bloodthirster, the Bloodthirsters of
  * Unfettered Fury and Insensate Rage, and Skarbrand (I437 to I446).
  *
+ * BK6e adds the named heroes: Karanak, Skulltaker, Valkia the Bloody, Skarr Bloodwrath, Khorgos
+ * Khul, Khul Ascended and Scyla Anfingrimm (I447 to I457).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -56,6 +59,7 @@ import {
   wardRollModifier,
 } from '../../engine/abilities/effects.js';
 import type { UnitGrants } from '../../engine/abilities/types.js';
+import { registerReserveDeploy } from '../../engine/reserve.js';
 import { priestLevelOf, remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/manifestations.js';
 import { rollAttackCount, rollAttackSequence, rollWard } from '../../engine/attack.js';
@@ -71,6 +75,7 @@ import { d6s, illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
 import {
   allocateDamage,
   destroyUnit,
+  healUnit,
   inflictMortalDamage,
   modelRoom,
   returnPosition,
@@ -92,7 +97,9 @@ import {
   currentPlacement,
   DIST_EPS,
   enemiesInCombat,
+  facingTowards,
   footprintWhollyWithin,
+  formPlacement,
   hasKeyword,
   inCombat,
   isFactionTerrainUnit,
@@ -121,6 +128,7 @@ import type {
   GameEvent,
   GameState,
   PlayerId,
+  PlayerState,
   ReactionOption,
   Placement,
   Scenario,
@@ -199,6 +207,8 @@ const HATRED_RANGE = 18;
 const NPC_DESCEND_ROUND = 4;
 /** Beckon the Hunt: how far beyond its Move an enemy can be for the NPC to use it (a charge is 12"). */
 const NPC_BECKON_REACH = 12;
+/** Stalk the Prey: the NPC sets Karanak up again when it is further than this from its quarry. */
+const NPC_STALK_GAP = 12;
 
 const SKULLS_KEY = 'khorneSkulls';
 const DRENCHED_KEY = 'khorneDrenched';
@@ -244,6 +254,12 @@ export interface KhorneState {
   carnage?: { unit: string; crits: number }[];
   /** Skarbrand's Rage: the Skarbrands that used a Fight ability last turn. */
   rageFought?: string[];
+  /** Prey of the Blood God: each Karanak's quarry. */
+  quarry?: Record<string, string>;
+  /** Borne on Wings of Blood: the units soaring above the battlefield. */
+  soaring?: string[];
+  /** The Red Angel of Slaughter: the unit swooping down, until it has been set up. */
+  redAngel?: string;
 }
 
 const stateOf = (s: GameState, player: PlayerId): KhorneState => {
@@ -3561,7 +3577,17 @@ registerAbility({
 /** Beast (Flesh Hounds): the shared definition reads an effect laid on each Flesh Hounds unit. */
 function layBeasts(ctx: Ctx, player: PlayerId): void {
   for (const u of withAbility(ctx.scenario, ctx.s, player, FLESH_HOUNDS_BEAST_ID)) {
-    if (effectsOnUnit(ctx.s, u.id).some((e) => e.id === FLESH_HOUNDS_BEAST_ID)) continue;
+    const has = effectsOnUnit(ctx.s, u.id).some((e) => e.id === FLESH_HOUNDS_BEAST_ID);
+    // First of the Pack: Flesh Hounds wholly within 12" of Karanak ignore Beast.
+    if (packLeads(ctx.scenario, ctx.s, u)) {
+      if (has) {
+        ctx.s.effects = (ctx.s.effects ?? []).filter(
+          (e) => !(e.id === FLESH_HOUNDS_BEAST_ID && e.targetUnit === u.id),
+        );
+      }
+      continue;
+    }
+    if (has) continue;
     addEffect(ctx.s, {
       id: FLESH_HOUNDS_BEAST_ID,
       name: 'Beast',
@@ -4229,6 +4255,1130 @@ function bk6dCombatOptions(sc: Scenario, state: GameState, player: PlayerId): Re
   return out;
 }
 
+// ─── BK6e: named heroes ───────────────────────────────────────────────────────────
+
+export const PREY_OF_THE_BLOOD_GOD_ID = '3f27-b7c4-6efd-c774';
+export const STALK_THE_PREY_ID = 'cc0b-7545-3f68-8cbd';
+export const FIRST_OF_THE_PACK_ID = 'bdda-4c1a-3bc5-7824';
+export const HEROES_BANE_ID = '2acf-4cab-11c6-caa3';
+export const THE_ETERNAL_DUEL_ID = '7e2-dae2-3133-1640';
+export const DRAWN_BY_BLOOD_ID = 'd6d5-c9c6-f562-8114';
+export const BORNE_ON_WINGS_OF_BLOOD_ID = 'f15c-3565-7b54-5c3b';
+export const RED_ANGEL_OF_SLAUGHTER_ID = '0015-1e5f-9e5b-d311';
+export const GAZE_OF_KHORNE_ID = '902d-90cb-7d38-6c06';
+export const THE_SLAUGHTERBORN_ID = 'e0eb-6e2d-e02f-b34';
+export const MURDEROUS_PARAGON_ID = 'e872-86a9-d886-36d3';
+export const RETINUE_OF_BLOOD_ID = 'e1e6-89d5-6e05-66da';
+export const MASTER_OF_THE_GORETIDE_ID = '239e-10f4-182c-d82a';
+export const REALITY_SPLITTING_AXE_ID = '95fd-aa4e-2236-ee2a';
+export const LOATHE_THE_ARCANE_ID = 'd32c-d632-51a1-2a37';
+export const ASCENDED_WARLORD_ID = 'c81d-d41d-2575-247e';
+export const REALITY_SPLITTING_AXE_ASCENDED_ID = '4784-12e9-1097-166e';
+export const BESTIAL_LEAP_ID = '5b6e-69a8-75f1-692b';
+export const BRASS_COLLAR_OF_KHORNE_ID = 'e874-77bc-e831-8ab0';
+const HEROES_BANE_EFFECT_ID = `${HEROES_BANE_ID}:duel`;
+const PARAGON_AURA_ID = `${MURDEROUS_PARAGON_ID}:aura`;
+const RETINUE_EFFECT_ID = `${RETINUE_OF_BLOOD_ID}:charge`;
+const ASCENDED_EFFECT_ID = `${ASCENDED_WARLORD_ID}:attacks`;
+const LEAP_FLY_ID = `${BESTIAL_LEAP_ID}:fly`;
+const AXE_IDS = [REALITY_SPLITTING_AXE_ID, REALITY_SPLITTING_AXE_ASCENDED_ID];
+
+const STALK_QUARRY_GAP = 6;
+const SET_UP_GAP = 9;
+const STALK_HOUNDS_RANGE = 12;
+const PACK_RANGE = 12;
+const PACK_CHARGE = 2;
+const RED_ANGEL_RANGE = 10;
+const RED_ANGEL_ROLL = 2;
+const GAZE_RANGE = 12;
+const GAZE_RALLY_ROLLS = 3;
+const SLAUGHTERBORN_ROLL = 8;
+const PARAGON_RANGE = 12;
+const GORETIDE_COST = 3;
+const GORETIDE_MODELS = 3;
+const GORETIDE_EDGE = 6;
+const AXE_ROLL = 5;
+const LOATHE_MOVE = 3;
+/** Loathe the Arcane: the move must end this much closer to the caster than it began. */
+const LOATHE_CLOSER = 0.05;
+const ASCENDED_ROLL = 3;
+const LEAP_ROLL = 3;
+const BRASS_COLLAR_LEVEL = 1;
+const AXE_NAME = 'Axe of Khorne';
+
+const DRAWN_KEY = 'khorneDrawnByBlood';
+const RED_ANGEL_KEY = 'khorneRedAngel';
+const RED_ANGEL_TARGET_KEY = 'khorneRedAngelTarget';
+const SLAUGHTERBORN_KEY = 'khorneSlaughterborn';
+const LOATHE_KEY = 'khorneLoathe';
+
+/** A D6 rolled for `player`, logged under `label`. */
+function khorneD6(ctx: Ctx, player: PlayerId, label: string): number {
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player, label, dice: [die] });
+  return die;
+}
+
+const snapshotPlayer = (s: GameState, player: PlayerId): PlayerState =>
+  JSON.parse(JSON.stringify(s.players[player])) as PlayerState;
+
+// Prey of the Blood God (Karanak), Once Per Turn, Your Movement Phase: an enemy Hero, in reserve
+// or not, becomes its quarry until another is picked.
+
+registerAbility({
+  id: PREY_OF_THE_BLOOD_GOD_ID,
+  name: 'Prey of the Blood God',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Prey of the Blood God's targets: enemy Heroes on the battlefield or in reserve. */
+export function preyTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner !== unit.owner &&
+        u.status !== 'destroyed' &&
+        isArmyUnit(sc, u) &&
+        hasKeyword(sc, u, 'HERO'),
+    );
+}
+
+/** Karanak's quarry, if it has one. */
+export function quarryOf(state: GameState, unit: UnitState): UnitState | undefined {
+  const id = readState(state, unit.owner).quarry?.[unit.id];
+  return id ? state.units[id] : undefined;
+}
+
+function preyOption(sc: Scenario, state: GameState, unit: UnitState, d: Decision): UnitOption[] {
+  if (!ownMain(state, unit, d, 'movement') || !hasAbilityId(sc, unit, PREY_OF_THE_BLOOD_GOD_ID)) {
+    return [];
+  }
+  if (usedByUnit(unit, PREY_OF_THE_BLOOD_GOD_ID)) return [];
+  const targets = preyTargets(sc, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: PREY_OF_THE_BLOOD_GOD_ID,
+      name: 'Prey of the Blood God',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function usePrey(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const d: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = unit ? preyOption(ctx.scenario, ctx.s, unit, d)[0] : undefined;
+  if (!unit || option?.t !== 'ability' || !targetId || !option.targets.includes(targetId)) {
+    illegal('Prey of the Blood God: pick an enemy Hero.');
+  }
+  markUsed(unit, PREY_OF_THE_BLOOD_GOD_ID);
+  const target = ctx.s.units[targetId]!;
+  const st = stateOf(ctx.s, unit.owner);
+  st.quarry = { ...(st.quarry ?? {}), [unit.id]: target.id };
+  note(ctx, `Prey of the Blood God: ${target.name} is ${unit.name}'s quarry.`);
+}
+
+// Stalk the Prey (Karanak), Your Movement Phase: Karanak, and up to 1 friendly Flesh Hounds unit,
+// set up again more than 6" from the quarry and more than 9" from every other enemy unit; the
+// Flesh Hounds wholly within 12" of Karanak (I447).
+
+registerAbility({ id: STALK_THE_PREY_ID, name: 'Stalk the Prey', kind: 'activated', bsdata: true });
+
+/** The Flesh Hounds units that can go with Karanak. */
+export function stalkHounds(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter((u) => isNamed(sc, u, 'Flesh Hounds'));
+}
+
+function stalkOption(sc: Scenario, state: GameState, unit: UnitState, d: Decision): UnitOption[] {
+  if (!ownMain(state, unit, d, 'movement') || !hasAbilityId(sc, unit, STALK_THE_PREY_ID)) return [];
+  if (usedByUnit(unit, STALK_THE_PREY_ID)) return [];
+  if (quarryOf(state, unit)?.status !== 'battlefield') return [];
+  const hounds = stalkHounds(sc, state, unit);
+  const out: UnitOption[] = [];
+  if (hounds.length > 0) {
+    out.push({
+      t: 'ability',
+      abilityId: STALK_THE_PREY_ID,
+      name: 'Stalk the Prey with Flesh Hounds',
+      kind: 'activated',
+      targets: hounds.map((u) => u.id),
+    });
+  }
+  out.push({
+    t: 'ability',
+    abilityId: STALK_THE_PREY_ID,
+    name: 'Stalk the Prey',
+    kind: 'activated',
+    targets: [],
+  });
+  return out;
+}
+
+export function useStalk(ctx: Ctx, unitId: string, houndsId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  const d: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  if (!unit || stalkOption(scenario, s, unit, d).length === 0) {
+    illegal("Stalk the Prey: Karanak's quarry must be on the battlefield.");
+  }
+  const hounds = houndsId
+    ? stalkHounds(scenario, s, unit).find((u) => u.id === houndsId)
+    : undefined;
+  if (houndsId && !hounds) illegal('Stalk the Prey: pick a friendly Flesh Hounds unit.');
+  const quarry = quarryOf(s, unit)!;
+  markUsed(unit, STALK_THE_PREY_ID);
+  const undo = snapshotPlayer(s, unit.owner);
+  note(
+    ctx,
+    `Stalk the Prey: ${unit.name}${hounds ? ` and ${hounds.name}` : ''} are set up again, more than 6" from ${quarry.name}.`,
+  );
+  // Karanak is set up first (the top frame), then the Flesh Hounds within 12" of it.
+  if (hounds) {
+    s.stack.push({
+      t: 'place',
+      unit: hounds.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: SET_UP_GAP,
+      nearerGap: { unit: quarry.id, gap: STALK_QUARRY_GAP },
+      relocate: { kind: 'emerge', target: unit.id, reach: STALK_HOUNDS_RANGE },
+    });
+  }
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_GAP,
+    nearerGap: { unit: quarry.id, gap: STALK_QUARRY_GAP },
+    relocate: { kind: 'shadowLeap', undo },
+  });
+}
+
+// First of the Pack (Karanak), Passive: +2 to its charge rolls while wholly within 12" of
+// friendly Flesh Hounds; Flesh Hounds wholly within 12" of it ignore Beast.
+
+registerAbility({
+  id: FIRST_OF_THE_PACK_ID,
+  name: 'First of the Pack',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, sc, state) =>
+    unit.status === 'battlefield' &&
+    unitsOf(state, unit.owner).some(
+      (h) => isNamed(sc, h, 'Flesh Hounds') && unitWhollyWithin(sc, h, unit, PACK_RANGE),
+    )
+      ? { chargeRollModifier: PACK_CHARGE }
+      : {},
+});
+
+/** First of the Pack: a friendly Karanak has these Flesh Hounds wholly within 12". */
+export function packLeads(sc: Scenario, state: GameState, hounds: UnitState): boolean {
+  return (
+    hounds.status === 'battlefield' &&
+    withAbility(sc, state, hounds.owner, FIRST_OF_THE_PACK_ID).some((k) =>
+      unitWhollyWithin(sc, k, hounds, PACK_RANGE),
+    )
+  );
+}
+
+// Heroes' Bane (Skulltaker), Any Combat Phase: Strike-first against an enemy Hero in combat with it,
+// and all its combat attacks must target that Hero, for the rest of the turn.
+
+registerAbility({ id: HEROES_BANE_ID, name: "Heroes' Bane", kind: 'activated', bsdata: true });
+registerAbility({
+  id: HEROES_BANE_EFFECT_ID,
+  name: "Heroes' Bane",
+  kind: 'passive',
+  effectGrants: (eff, unit, sc, state) =>
+    unit.id === eff.targetUnit && baneEngaged(sc, state, eff, unit)
+      ? { keywords: ['STRIKE-FIRST'] }
+      : {},
+  effectForcedFightTarget: (eff, attacker, sc, state) =>
+    attacker.id === eff.targetUnit && baneEngaged(sc, state, eff, attacker)
+      ? String(eff.data?.enemy)
+      : undefined,
+});
+
+function baneEngaged(
+  sc: Scenario,
+  state: GameState,
+  eff: { data?: Record<string, number | string | boolean> },
+  unit: UnitState,
+): boolean {
+  const enemy = state.units[String(eff.data?.enemy ?? '')];
+  return (
+    !!enemy &&
+    enemy.status === 'battlefield' &&
+    unit.status === 'battlefield' &&
+    unitsWithin(sc, unit, enemy, COMBAT_RANGE)
+  );
+}
+
+/** Heroes' Bane's targets: enemy Heroes in combat with Skulltaker. */
+export function baneTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (usedByUnit(unit, HEROES_BANE_ID)) return [];
+  return enemiesInCombat(sc, state, unit).filter(
+    (e) => isArmyUnit(sc, e) && hasKeyword(sc, e, 'HERO'),
+  );
+}
+
+export function useBane(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? baneTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target) illegal("Heroes' Bane: pick an enemy Hero in combat with Skulltaker.");
+  markUsed(unit, HEROES_BANE_ID);
+  addEffect(ctx.s, {
+    id: HEROES_BANE_EFFECT_ID,
+    name: "Heroes' Bane",
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+    data: { enemy: target.id },
+  });
+  note(ctx, `Heroes' Bane: ${unit.name} strikes first, and only at ${target.name}, this turn.`);
+}
+
+// The Eternal Duel (Skulltaker), End of Any Turn: used for you (I448).
+
+registerAbility({
+  id: THE_ETERNAL_DUEL_ID,
+  name: 'The Eternal Duel',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function useEternalDuel(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const unit of withAbility(scenario, s, player, THE_ETERNAL_DUEL_ID)) {
+    if (unit.damage <= 0) continue;
+    const slew = dealtThisTurn(s, unit).some((id) => {
+      const e = s.units[id];
+      return !!e && e.status === 'destroyed' && hasKeyword(scenario, e, 'HERO');
+    });
+    if (!slew) continue;
+    healUnit(ctx, unit, unit.damage, 'The Eternal Duel');
+  }
+}
+
+// Drawn by Blood (Skulltaker), Once Per Battle (Army), End of Enemy Turn: set up again in combat
+// with an enemy Hero that used a Fight ability this turn, and with no other enemy unit (I449).
+
+registerAbility({ id: DRAWN_BY_BLOOD_ID, name: 'Drawn by Blood', kind: 'activated', bsdata: true });
+
+/** Drawn by Blood's targets: enemy Heroes that fought this turn. */
+export function drawnTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) => isArmyUnit(sc, e) && hasKeyword(sc, e, 'HERO') && e.fought,
+  );
+}
+
+function askDrawn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.active === player || usedThisBattle(s, player, DRAWN_BY_BLOOD_ID)) return;
+  for (const unit of withAbility(scenario, s, player, DRAWN_BY_BLOOD_ID)) {
+    const targets = drawnTargets(scenario, s, unit);
+    if (targets.length === 0) continue;
+    const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
+    // The NPC goes when Skulltaker is not fighting already (I449).
+    const pick = inCombat(scenario, s, unit)
+      ? undefined
+      : [...targets].sort((a, b) => points(b) - points(a))[0];
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: DRAWN_KEY,
+      title: 'Drawn by Blood',
+      prompt: `Set ${unit.name} up again in combat with an enemy Hero that fought this turn (once per battle)?`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: pick ? [pick.id] : [],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+export function useDrawn(ctx: Ctx, player: PlayerId, unitId: string, targetId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target = unit ? drawnTargets(scenario, s, unit).find((u) => u.id === targetId) : undefined;
+  if (!unit || !target || usedThisBattle(s, player, DRAWN_BY_BLOOD_ID)) {
+    illegal('Drawn by Blood: pick an enemy Hero that used a Fight ability this turn.');
+  }
+  const undo = snapshotPlayer(s, player);
+  markUsedThisBattle(s, player, DRAWN_BY_BLOOD_ID);
+  note(ctx, `Drawn by Blood: ${unit.name} is set up again in combat with ${target.name}.`);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    relocate: { kind: 'duel', target: target.id, undo },
+  });
+}
+
+// Borne on Wings of Blood and The Red Angel of Slaughter (Valkia the Bloody): set up in reserve
+// at deployment; asked at the start of your movement phase whether she comes down (I450).
+
+registerAbility({
+  id: BORNE_ON_WINGS_OF_BLOOD_ID,
+  name: 'Borne on Wings of Blood',
+  kind: 'activated',
+  bsdata: true,
+});
+registerReserveDeploy(BORNE_ON_WINGS_OF_BLOOD_ID, {
+  label: 'Borne on Wings of Blood: set up in reserve soaring above the battlefield',
+  note: '{unit} soars above the battlefield in reserve (Borne on Wings of Blood).',
+  after: (ctx, unit) => {
+    const st = stateOf(ctx.s, unit.owner);
+    st.soaring = [...(st.soaring ?? []), unit.id];
+  },
+});
+registerAbility({
+  id: RED_ANGEL_OF_SLAUGHTER_ID,
+  name: 'The Red Angel of Slaughter',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The units of `player` soaring above the battlefield. */
+export function soaringUnits(state: GameState, player: PlayerId): UnitState[] {
+  return (readState(state, player).soaring ?? [])
+    .map((id) => state.units[id]!)
+    .filter((u) => u?.status === 'reserve');
+}
+
+function askRedAngel(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement' || ctx.s.active !== player) return;
+  for (const unit of soaringUnits(ctx.s, player)) {
+    if (!hasAbilityId(ctx.scenario, unit, RED_ANGEL_OF_SLAUGHTER_ID)) continue;
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: RED_ANGEL_KEY,
+      title: 'The Red Angel of Slaughter',
+      prompt: `Set ${unit.name} up anywhere more than 9" from all enemy units, then roll for mortal damage on a visible enemy unit within 10"?`,
+      options: [
+        { id: 'yes', label: 'Swoop down' },
+        { id: 'no', label: 'Keep soaring' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['yes'],
+      data: { unit: unit.id },
+    });
+  }
+}
+
+export function useRedAngel(ctx: Ctx, player: PlayerId, unitId: string): void {
+  const { s } = ctx;
+  const unit = soaringUnits(s, player).find((u) => u.id === unitId);
+  if (!unit || s.phase !== 'movement' || s.active !== player) {
+    illegal('The Red Angel of Slaughter: Valkia must be soaring, in your movement phase.');
+  }
+  stateOf(s, player).redAngel = unit.id;
+  const undo = snapshotPlayer(s, player);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_GAP,
+    relocate: { kind: 'shadowLeap', undo },
+  });
+}
+
+/** The Red Angel of Slaughter's targets: visible enemy units within 10". */
+export function redAngelTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      !isFactionTerrainUnit(sc, e) &&
+      unitsWithin(sc, unit, e, RED_ANGEL_RANGE) &&
+      isUnitVisible(sc, state, unit, e),
+  );
+}
+
+/** Once Valkia is set up, the mortal damage; a pass leaves her soaring. */
+function askRedAngelTarget(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const id = readState(s, player).redAngel;
+  if (!id || s.stack.some((f) => f.t === 'place' && f.unit === id)) return;
+  delete stateOf(s, player).redAngel;
+  const unit = s.units[id];
+  if (!unit || unit.status !== 'battlefield') return;
+  stateOf(s, player).soaring = (readState(s, player).soaring ?? []).filter((u) => u !== id);
+  const targets = redAngelTargets(scenario, s, unit);
+  if (targets.length === 0) return;
+  const army = targets.filter((u) => isArmyUnit(scenario, u)).map((u) => u.id);
+  const pick = npcWeakest(scenario, s, army.length > 0 ? army : targets.map((u) => u.id));
+  pushPackChoice(ctx, {
+    packId: KHORNE_PACK_ID,
+    player,
+    key: RED_ANGEL_TARGET_KEY,
+    title: 'The Red Angel of Slaughter',
+    prompt:
+      'Pick a visible enemy unit within 10" and roll a dice: on a 2+, that much mortal damage.',
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 1,
+    max: 1,
+    units: true,
+    defaults: [pick ?? targets[0]!.id],
+    data: { unit: unit.id },
+  });
+}
+
+export function redAngelStrike(ctx: Ctx, unitId: string, targetId: string): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? redAngelTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target)
+    illegal('The Red Angel of Slaughter: pick a visible enemy unit within 10".');
+  const roll = khorneD6(ctx, unit.owner, `The Red Angel of Slaughter on ${target.name}`);
+  if (roll >= RED_ANGEL_ROLL) inflictMortalDamage(ctx, target, roll, 'The Red Angel of Slaughter');
+  else note(ctx, 'The Red Angel of Slaughter: no mortal damage.');
+}
+
+// The Gaze of Khorne (Valkia the Bloody), Passive: 3 more rally rolls for friendly Bloodbound
+// units wholly within 12"; friendly Bloodbound units within 12" cannot Retreat (Valkia included).
+
+registerAbility({
+  id: GAZE_OF_KHORNE_ID,
+  name: 'The Gaze of Khorne',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, sc) => {
+    if (unit.owner !== source.owner || unit.status !== 'battlefield' || !isBloodbound(sc, unit)) {
+      return {};
+    }
+    const out: Partial<UnitGrants> = {};
+    if (unitWhollyWithin(sc, source, unit, GAZE_RANGE)) out.extraRallyRolls = GAZE_RALLY_ROLLS;
+    if (unitsWithin(sc, source, unit, GAZE_RANGE)) out.cannotRetreat = true;
+    return out;
+  },
+});
+
+// The Slaughterborn (Skarr Bloodwrath), Any Movement Phase, once destroyed: 2D6, on an 8+ a
+// replacement unit more than 9" from all enemy units. Asked at the start of each movement phase.
+
+registerAbility({
+  id: THE_SLAUGHTERBORN_ID,
+  name: 'The Slaughterborn',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The destroyed units of `player` that can use The Slaughterborn. */
+export function slaughterbornUnits(sc: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'destroyed' &&
+        !u.replaced &&
+        hasAbilityId(sc, u, THE_SLAUGHTERBORN_ID),
+    );
+}
+
+function askSlaughterborn(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement') return;
+  for (const unit of slaughterbornUnits(ctx.scenario, ctx.s, player)) {
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: SLAUGHTERBORN_KEY,
+      title: 'The Slaughterborn',
+      prompt: `Roll 2D6 for ${unit.name}: on an 8+, a replacement unit is set up more than 9" from all enemy units.`,
+      options: [
+        { id: 'yes', label: 'Roll' },
+        { id: 'no', label: 'Not now' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['yes'],
+      data: { unit: unit.id },
+    });
+  }
+}
+
+export function useSlaughterborn(ctx: Ctx, player: PlayerId, unitId: string): void {
+  const unit = slaughterbornUnits(ctx.scenario, ctx.s, player).find((u) => u.id === unitId);
+  if (!unit || ctx.s.phase !== 'movement') {
+    illegal('The Slaughterborn: only in a movement phase, once the unit is destroyed.');
+  }
+  const dice = roll2D6(ctx);
+  ctx.events.push({ t: 'roll', player, label: 'The Slaughterborn', dice: [...dice] });
+  if (dice[0] + dice[1] < SLAUGHTERBORN_ROLL) {
+    note(ctx, `The Slaughterborn: ${unit.name} does not return.`);
+    return;
+  }
+  const undo = {
+    unit: JSON.parse(JSON.stringify(unit)) as UnitState,
+    player: snapshotPlayer(ctx.s, player),
+  };
+  pushReplacement(ctx, unit, unit.models.length, undo, { anywhere: true });
+}
+
+/**
+ * Sets up a replacement unit with `keep` models more than 9" from all enemy units, wholly within
+ * `edge` of a battlefield edge or anywhere. Passing the set-up undoes it.
+ */
+function pushReplacement(
+  ctx: Ctx,
+  unit: UnitState,
+  keep: number,
+  undo: { unit: UnitState; player: PlayerState },
+  where: { edge: number } | { anywhere: true },
+): void {
+  unit.models.forEach((m, i) => {
+    m.alive = i < keep;
+  });
+  unit.damage = 0;
+  unit.maxModels = keep;
+  // Core 24.2: a replacement unit cannot be replaced again.
+  unit.replaced = true;
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'replacement',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_GAP,
+    replacement: { undo, ...where },
+  });
+}
+
+// Murderous Paragon (Skarr Bloodwrath), Passive: while it is in combat, +1 Attacks for the melee
+// weapons of friendly Wrathmongers wholly within 12" of it.
+
+registerAbility({
+  id: MURDEROUS_PARAGON_ID,
+  name: 'Murderous Paragon',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: PARAGON_AURA_ID,
+  name: 'Murderous Paragon',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon, sc, state) =>
+    unit.owner === eff.owner && weapon.kind === 'melee' && paragonLeads(sc, state, unit)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** Murderous Paragon: a friendly Skarr in combat has these Wrathmongers wholly within 12". */
+export function paragonLeads(sc: Scenario, state: GameState, unit: UnitState): boolean {
+  if (unit.status !== 'battlefield' || !isNamed(sc, unit, 'Wrathmongers')) return false;
+  return withAbility(sc, state, unit.owner, MURDEROUS_PARAGON_ID).some(
+    (skarr) => inCombat(sc, state, skarr) && unitWhollyWithin(sc, skarr, unit, PARAGON_RANGE),
+  );
+}
+
+/** Lays Murderous Paragon's army effect once the army has Skarr Bloodwrath on the battlefield. */
+function layParagon(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const has = s.unitOrder.some(
+    (id) =>
+      s.units[id]!.owner === player && hasAbilityId(scenario, s.units[id]!, MURDEROUS_PARAGON_ID),
+  );
+  if (!has) return;
+  if ((s.effects ?? []).some((e) => e.id === PARAGON_AURA_ID && e.owner === player)) return;
+  addEffect(s, {
+    id: PARAGON_AURA_ID,
+    name: 'Murderous Paragon',
+    sourceUnit: titheTarget(player),
+    targetUnit: titheTarget(player),
+    owner: player,
+    expires: 'battle',
+  });
+}
+
+// Retinue of Blood (Khorgos Khul), Once Per Battle, Any Charge Phase: each friendly Bloodbound Hero
+// within its combat range (Khorgos included) has Charge (+1 Damage) melee weapons this turn (I451).
+
+registerAbility({
+  id: RETINUE_OF_BLOOD_ID,
+  name: 'Retinue of Blood',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: RETINUE_EFFECT_ID,
+  name: 'Retinue of Blood',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit &&
+    weapon.kind === 'melee' &&
+    !weapon.abilities.some((a) => a.t === 'chargeDamage')
+      ? {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'chargeDamage', value: 1 }],
+          abilityText: [...weapon.abilityText, 'Charge (+1 Damage)'],
+        }
+      : weapon,
+});
+
+const retinueKey = (unit: UnitState): string => `${unit.id}:${RETINUE_OF_BLOOD_ID}`;
+
+/** Retinue of Blood's targets: friendly Bloodbound Heroes within Khorgos's combat range. */
+export function retinueTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'charge' || !hasAbilityId(sc, unit, RETINUE_OF_BLOOD_ID)) return [];
+  if (unit.status !== 'battlefield' || usedThisBattle(state, unit.owner, retinueKey(unit))) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      isBloodbound(sc, u) &&
+      hasKeyword(sc, u, 'HERO') &&
+      (u.id === unit.id || unitsWithin(sc, unit, u, COMBAT_RANGE)),
+  );
+}
+
+function retinueOption(sc: Scenario, state: GameState, unit: UnitState, d: Decision): UnitOption[] {
+  if (!ownMain(state, unit, d, 'charge')) return [];
+  const targets = retinueTargets(sc, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: RETINUE_OF_BLOOD_ID,
+      name: 'Retinue of Blood',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+export function useRetinue(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const targets = unit ? retinueTargets(ctx.scenario, ctx.s, unit) : [];
+  if (!unit || targets.length === 0) illegal('Retinue of Blood cannot be used now.');
+  markUsedThisBattle(ctx.s, unit.owner, retinueKey(unit));
+  for (const t of targets) {
+    addEffect(ctx.s, {
+      id: RETINUE_EFFECT_ID,
+      name: 'Retinue of Blood',
+      sourceUnit: unit.id,
+      targetUnit: t.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  }
+  note(
+    ctx,
+    `Retinue of Blood: ${targets.map((t) => t.name).join(', ')} have Charge (+1 Damage) melee weapons this turn.`,
+  );
+}
+
+// Master of the Goretide (Khorgos Khul), Once Per Turn (Army), Your Movement Phase: spend 3 blood
+// tithe points; a destroyed Bloodbound unit that started with 3+ models returns with half its
+// models, wholly within 6" of a battlefield edge and more than 9" from all enemy units.
+
+registerAbility({
+  id: MASTER_OF_THE_GORETIDE_ID,
+  name: 'Master of the Goretide',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Master of the Goretide's targets. */
+export function goretideTargets(sc: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'destroyed' &&
+        !u.replaced &&
+        isArmyUnit(sc, u) &&
+        isBloodbound(sc, u) &&
+        u.models.length >= GORETIDE_MODELS,
+    );
+}
+
+function goretideOption(
+  sc: Scenario,
+  state: GameState,
+  unit: UnitState,
+  d: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, d, 'movement') || !hasAbilityId(sc, unit, MASTER_OF_THE_GORETIDE_ID)) {
+    return [];
+  }
+  if (armyUsed(state, unit.owner, MASTER_OF_THE_GORETIDE_ID)) return [];
+  if (bloodTithe(state, unit.owner) < GORETIDE_COST) return [];
+  const targets = goretideTargets(sc, state, unit.owner);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: MASTER_OF_THE_GORETIDE_ID,
+      name: 'Master of the Goretide',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useGoretide(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  const d: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = unit ? goretideOption(scenario, s, unit, d)[0] : undefined;
+  if (!unit || option?.t !== 'ability' || !targetId || !option.targets.includes(targetId)) {
+    illegal('Master of the Goretide: pick a destroyed Bloodbound unit (3 blood tithe points).');
+  }
+  const target = s.units[targetId]!;
+  const undo = {
+    unit: JSON.parse(JSON.stringify(target)) as UnitState,
+    player: snapshotPlayer(s, unit.owner),
+  };
+  markArmyUsed(s, unit.owner, MASTER_OF_THE_GORETIDE_ID);
+  const st = stateOf(s, unit.owner);
+  st.tithe = (st.tithe ?? 0) - GORETIDE_COST;
+  const keep = Math.ceil(target.models.length / 2);
+  note(
+    ctx,
+    `Master of the Goretide: ${target.name} returns with ${keep} models (${st.tithe} blood tithe left).`,
+  );
+  pushReplacement(ctx, target, keep, undo, { edge: GORETIDE_EDGE });
+}
+
+// Reality-Splitting Axe (Khorgos Khul, Khul Ascended), End of Any Turn: used for you on the enemy
+// unit its combat attacks damaged this turn whose models are worth the most points (I452).
+
+registerAbility({
+  id: REALITY_SPLITTING_AXE_ID,
+  name: 'Reality-Splitting Axe',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: REALITY_SPLITTING_AXE_ASCENDED_ID,
+  name: 'Reality-Splitting Axe',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function useRealityAxe(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const id of AXE_IDS) {
+    for (const unit of withAbility(scenario, s, player, id)) {
+      const perModel = (u: UnitState) => (profileOf(scenario, u).points ?? 0) / u.models.length;
+      const target = dealtThisTurn(s, unit)
+        .map((t) => s.units[t]!)
+        .filter((t) => t?.status === 'battlefield')
+        .sort((a, b) => perModel(b) - perModel(a))[0];
+      if (!target) continue;
+      const roll = khorneD6(ctx, player, `Reality-Splitting Axe on ${target.name}`);
+      if (roll >= AXE_ROLL) slayOneModel(ctx, target, 'Reality-Splitting Axe');
+    }
+  }
+}
+
+// Loathe the Arcane (Khul Ascended), Reaction: opponent declared a Spell ability. Asked once the
+// spell's casting roll is made; a 3" move ending closer to the caster, never into combat (I453).
+
+registerAbility({
+  id: LOATHE_THE_ARCANE_ID,
+  name: 'Loathe the Arcane',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function askLoathe(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const casts = ctx.events.filter(
+    (e): e is Extract<GameEvent, { t: 'cast' }> =>
+      e.t === 'cast' && s.units[e.unit]?.owner === opponent(player),
+  );
+  if (casts.length === 0) return;
+  const caster = s.units[casts[casts.length - 1]!.unit]!;
+  if (caster.status !== 'battlefield') return;
+  for (const unit of withAbility(scenario, s, player, LOATHE_THE_ARCANE_ID)) {
+    if (inCombat(scenario, s, unit) || usedByUnit(unit, LOATHE_THE_ARCANE_ID)) continue;
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: LOATHE_KEY,
+      title: 'Loathe the Arcane',
+      prompt: `${caster.name} declared a spell: move ${unit.name} 3", ending closer to it and not in combat?`,
+      options: [
+        { id: 'yes', label: 'Move' },
+        { id: 'no', label: 'Stay' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['yes'],
+      data: { unit: unit.id, caster: caster.id },
+    });
+  }
+}
+
+export function useLoathe(ctx: Ctx, unitId: string, casterId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const caster = s.units[casterId];
+  if (!unit || !caster || unit.status !== 'battlefield' || caster.status !== 'battlefield') return;
+  if (inCombat(scenario, s, unit) || usedByUnit(unit, LOATHE_THE_ARCANE_ID)) return;
+  markUsed(unit, LOATHE_THE_ARCANE_ID);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: LOATHE_MOVE,
+    dice: [],
+    extraMove: true,
+    neverInCombat: true,
+    noFurtherFrom: {
+      unit: caster.id,
+      gap: unitDistance(scenario, unit, caster) - LOATHE_CLOSER,
+    },
+  });
+}
+
+// Ascended Warlord (Khul Ascended), RAMPAGE, Once Per Turn (Army), Any Combat Phase: on a 3+, +1
+// Attacks for its Axe of Khorne for each other friendly Blades of Khorne unit within its combat
+// range and in combat, for the rest of the phase (I454).
+
+registerAbility({
+  id: ASCENDED_WARLORD_ID,
+  name: 'Ascended Warlord',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: ASCENDED_EFFECT_ID,
+  name: 'Ascended Warlord',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.name === AXE_NAME
+      ? {
+          ...weapon,
+          attacks: { ...weapon.attacks, plus: weapon.attacks.plus + Number(eff.data?.n ?? 0) },
+        }
+      : weapon,
+});
+
+/** The other friendly Blades of Khorne units within Khul's combat range and in combat. */
+export function warlordCount(sc: Scenario, state: GameState, unit: UnitState): number {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      isArmyUnit(sc, u) &&
+      isKhorne(sc, u) &&
+      unitsWithin(sc, unit, u, COMBAT_RANGE) &&
+      inCombat(sc, state, u),
+  ).length;
+}
+
+export function useWarlord(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (
+    !unit ||
+    ctx.s.phase !== 'combat' ||
+    !hasAbilityId(ctx.scenario, unit, ASCENDED_WARLORD_ID) ||
+    usedRampage(ctx.scenario, unit) ||
+    armyUsed(ctx.s, unit.owner, ASCENDED_WARLORD_ID)
+  ) {
+    illegal('Ascended Warlord cannot be used now.');
+  }
+  markArmyUsed(ctx.s, unit.owner, ASCENDED_WARLORD_ID);
+  markUsed(unit, ASCENDED_WARLORD_ID);
+  const roll = khorneD6(ctx, unit.owner, 'Ascended Warlord');
+  if (roll < ASCENDED_ROLL) {
+    note(ctx, 'Ascended Warlord: no effect.');
+    return;
+  }
+  const n = warlordCount(ctx.scenario, ctx.s, unit);
+  if (n === 0) {
+    note(ctx, 'Ascended Warlord: no other unit within its combat range is in combat.');
+    return;
+  }
+  addEffect(ctx.s, {
+    id: ASCENDED_EFFECT_ID,
+    name: 'Ascended Warlord',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+    data: { n },
+  });
+  note(ctx, `Ascended Warlord: +${n} Attacks for ${unit.name}'s ${AXE_NAME} this phase.`);
+}
+
+// Bestial Leap (Scyla Anfingrimm), Any Charge Phase: once it has charged, on a 3+ a 2D6" move as
+// if it had Fly, ending in combat.
+
+registerAbility({ id: BESTIAL_LEAP_ID, name: 'Bestial Leap', kind: 'activated', bsdata: true });
+registerAbility({
+  id: LEAP_FLY_ID,
+  name: 'Bestial Leap',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['FLY'] } : {}),
+});
+
+/** Bestial Leap can be used now: the unit charged this phase and has not leapt. */
+export function canLeap(sc: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    state.phase === 'charge' &&
+    unit.status === 'battlefield' &&
+    !!unit.charged &&
+    hasAbilityId(sc, unit, BESTIAL_LEAP_ID) &&
+    !usedByUnit(unit, BESTIAL_LEAP_ID)
+  );
+}
+
+function leapOption(sc: Scenario, state: GameState, unit: UnitState, d: Decision): UnitOption[] {
+  if (!ownMain(state, unit, d, 'charge') || !canLeap(sc, state, unit)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: BESTIAL_LEAP_ID,
+      name: 'Bestial Leap',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+export function useLeap(ctx: Ctx, unitId: string): void {
+  const { s, scenario } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || !canLeap(scenario, s, unit)) {
+    illegal('Bestial Leap: the unit must have charged this phase.');
+  }
+  markUsed(unit, BESTIAL_LEAP_ID);
+  const roll = khorneD6(ctx, unit.owner, 'Bestial Leap');
+  if (roll < LEAP_ROLL) {
+    note(ctx, 'Bestial Leap: no leap.');
+    return;
+  }
+  const dice = roll2D6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Bestial Leap move', dice: [...dice] });
+  addEffect(s, {
+    id: LEAP_FLY_ID,
+    name: 'Bestial Leap',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: dice[0] + dice[1],
+    dice: [...dice],
+    extraMove: true,
+    throughCombat: true,
+    endInCombat: true,
+  });
+}
+
+// Brass Collar of Khorne (Scyla Anfingrimm), Passive: unbinds as if it had Wizard (1).
+
+registerAbility({
+  id: BRASS_COLLAR_OF_KHORNE_ID,
+  name: 'Brass Collar of Khorne',
+  kind: 'passive',
+  bsdata: true,
+  unbindLevel: BRASS_COLLAR_LEVEL,
+});
+
+/** The army's BK6e abilities for the start-of-combat window. */
+function bk6eCombatOptions(sc: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.phase !== 'combat') return [];
+  const out: ReactionOption[] = [];
+  for (const u of withAbility(sc, state, player, HEROES_BANE_ID)) {
+    const targets = baneTargets(sc, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: HEROES_BANE_ID,
+      name: "Heroes' Bane",
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  if (!armyUsed(state, player, ASCENDED_WARLORD_ID)) {
+    for (const u of withAbility(sc, state, player, ASCENDED_WARLORD_ID)) {
+      // Offered only when it can add Attacks (I454).
+      if (usedRampage(sc, u) || warlordCount(sc, state, u) === 0) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: ASCENDED_WARLORD_ID,
+        name: 'Ascended Warlord',
+        unit: u.id,
+        cost: 0,
+      });
+    }
+  }
+  return out;
+}
+
+/** The army's BK6e abilities at the end of the opponent's charge phase (Retinue of Blood). */
+function bk6eEndOfPhaseOptions(sc: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.active === player || state.phase !== 'charge') return [];
+  const out: ReactionOption[] = [];
+  // Bestial Leap after a Counter-charge.
+  for (const u of withAbility(sc, state, player, BESTIAL_LEAP_ID)) {
+    if (!canLeap(sc, state, u)) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: BESTIAL_LEAP_ID,
+      name: 'Bestial Leap',
+      unit: u.id,
+      cost: 0,
+    });
+  }
+  for (const u of withAbility(sc, state, player, RETINUE_OF_BLOOD_ID)) {
+    if (retinueTargets(sc, state, u).length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: RETINUE_OF_BLOOD_ID,
+      name: 'Retinue of Blood',
+      unit: u.id,
+      cost: 0,
+    });
+  }
+  return out;
+}
+
+function bk6eUnitOptions(
+  sc: Scenario,
+  state: GameState,
+  unit: UnitState,
+  d: Decision,
+): UnitOption[] {
+  return [
+    ...preyOption(sc, state, unit, d),
+    ...stalkOption(sc, state, unit, d),
+    ...retinueOption(sc, state, unit, d),
+    ...goretideOption(sc, state, unit, d),
+    ...leapOption(sc, state, unit, d),
+  ];
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -4246,12 +5396,18 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     layBeasts(ctx, player);
     watchTrophies(ctx, player);
     layCrimsonHaze(ctx, player);
+    layParagon(ctx, player);
     endScorn(ctx, player);
     // The last question pushed is asked first: Skulls for the Skull Throne, then Divine Scorn.
     askScorn(ctx, player);
     askSkulls(ctx, player);
   },
+  startOfPhase(ctx, player) {
+    askSlaughterborn(ctx, player);
+    askRedAngel(ctx, player);
+  },
   afterAction(ctx, player) {
+    layBeasts(ctx, player);
     settleMurderlust(ctx, player);
     settleLeaving(ctx, player);
     settleFrenzied(ctx, player);
@@ -4273,6 +5429,8 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     resolveGrind(ctx, player);
     resolveFlow(ctx, player);
     askFlow(ctx, player);
+    askRedAngelTarget(ctx, player);
+    askLoathe(ctx, player);
   },
   turnEndChoices(ctx, player) {
     endOffering(ctx, player);
@@ -4284,6 +5442,9 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     useBloodfury(ctx, player);
     useSkullCollector(ctx, player);
     useEagerKillers(ctx, player);
+    useEternalDuel(ctx, player);
+    useRealityAxe(ctx, player);
+    askDrawn(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return [
@@ -4298,18 +5459,21 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...offeringOption(scenario, state, unit, decision),
       ...beckonOption(scenario, state, unit, decision),
       ...shatteringOption(scenario, state, unit, decision),
+      ...bk6eUnitOptions(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
     return [
       ...bk6EndOfPhaseOptions(scenario, state, player),
       ...bk6cEndOfPhaseOptions(scenario, state, player),
+      ...bk6eEndOfPhaseOptions(scenario, state, player),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
     return [
       ...punishOptions(scenario, state, player),
       ...combatWindowOptions(scenario, state, player),
+      ...bk6eCombatOptions(scenario, state, player),
     ];
   },
   useAbility(ctx, action) {
@@ -4388,6 +5552,27 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       case ROAR_OF_TOTAL_RAGE_ID:
         useRoar(ctx, action.unit, action.target);
         return true;
+      case PREY_OF_THE_BLOOD_GOD_ID:
+        usePrey(ctx, action.unit, action.target);
+        return true;
+      case STALK_THE_PREY_ID:
+        useStalk(ctx, action.unit, action.target);
+        return true;
+      case HEROES_BANE_ID:
+        useBane(ctx, action.unit, action.target);
+        return true;
+      case RETINUE_OF_BLOOD_ID:
+        useRetinue(ctx, action.unit);
+        return true;
+      case MASTER_OF_THE_GORETIDE_ID:
+        useGoretide(ctx, action.unit, action.target);
+        return true;
+      case ASCENDED_WARLORD_ID:
+        useWarlord(ctx, action.unit);
+        return true;
+      case BESTIAL_LEAP_ID:
+        useLeap(ctx, action.unit);
+        return true;
       default:
         if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
           useSlaughterous(ctx, action.unit, action.target);
@@ -4441,6 +5626,21 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return;
       case FLOW_KEY:
         answerFlow(ctx, frame.player, unit, ids);
+        return;
+      case DRAWN_KEY:
+        if (ids[0]) useDrawn(ctx, frame.player, unit, ids[0]);
+        return;
+      case RED_ANGEL_KEY:
+        if (ids[0] === 'yes') useRedAngel(ctx, frame.player, unit);
+        return;
+      case RED_ANGEL_TARGET_KEY:
+        if (ids[0]) redAngelStrike(ctx, unit, ids[0]);
+        return;
+      case SLAUGHTERBORN_KEY:
+        if (ids[0] === 'yes') useSlaughterborn(ctx, frame.player, unit);
+        return;
+      case LOATHE_KEY:
+        if (ids[0] === 'yes') useLoathe(ctx, unit, String(frame.data?.caster ?? ''));
         return;
       case BLOODFURY_KEY:
         if (ids[0]) {
@@ -4624,6 +5824,34 @@ function npcAbility(
       const target = npcWeakest(scenario, state, infantry.length > 0 ? infantry : option.targets);
       return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
     }
+    case PREY_OF_THE_BLOOD_GOD_ID: {
+      // The enemy Hero on the battlefield worth the most points; a new one once the quarry is gone.
+      const quarry = quarryOf(state, unit);
+      if (quarry && quarry.status !== 'destroyed') return null;
+      const target = npcMostPoints(scenario, state, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case STALK_THE_PREY_ID: {
+      // Out of combat and more than 12" from the quarry: set up just out of its reach (I447).
+      const quarry = quarryOf(state, unit);
+      if (!quarry || inCombat(scenario, state, unit)) return null;
+      if (unitDistance(scenario, unit, quarry) <= NPC_STALK_GAP) return null;
+      const hounds = option.targets.find((id) => !inCombat(scenario, state, state.units[id]!));
+      if (option.targets.length > 0 && !hounds) return null;
+      return hounds
+        ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target: hounds }
+        : { t: 'ability', unit: unit.id, abilityId: option.abilityId };
+    }
+    case RETINUE_OF_BLOOD_ID:
+      return npcRetinue(scenario, state, unit)
+        ? { t: 'ability', unit: unit.id, abilityId: option.abilityId }
+        : null;
+    case MASTER_OF_THE_GORETIDE_ID: {
+      const target = npcMostPoints(scenario, state, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case BESTIAL_LEAP_ID:
+      return { t: 'ability', unit: unit.id, abilityId: option.abilityId };
     default:
       if (SLAUGHTEROUS_IDS.includes(option.abilityId)) {
         const target = npcWeakest(scenario, state, option.targets);
@@ -4711,6 +5939,21 @@ function npcCeaseless(scenario: Scenario, state: GameState, unitId: string): boo
   );
 }
 
+/** The unit among `ids` worth the most points. */
+function npcMostPoints(
+  scenario: Scenario,
+  state: GameState,
+  ids: readonly string[],
+): string | undefined {
+  const points = (id: string) => profileOf(scenario, state.units[id]!).points ?? 0;
+  return [...ids].sort((a, b) => points(b) - points(a))[0];
+}
+
+/** Retinue of Blood: once one of its targets is in combat. */
+function npcRetinue(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return retinueTargets(scenario, state, unit).some((u) => inCombat(scenario, state, u));
+}
+
 /** The unit among `ids` with the fewest wounds left. */
 function npcWeakest(
   scenario: Scenario,
@@ -4737,6 +5980,14 @@ function npcSacrificeTarget(
 function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): Action | null {
   if (o.abilityId === CEASELESS_VIOLENCE_ID) {
     return npcCeaseless(scenario, state, o.unit)
+      ? { t: 'ability', unit: o.unit, abilityId: o.abilityId }
+      : null;
+  }
+  if (o.abilityId === ASCENDED_WARLORD_ID || o.abilityId === BESTIAL_LEAP_ID) {
+    return { t: 'ability', unit: o.unit, abilityId: o.abilityId };
+  }
+  if (o.abilityId === RETINUE_OF_BLOOD_ID) {
+    return npcRetinue(scenario, state, state.units[o.unit]!)
       ? { t: 'ability', unit: o.unit, abilityId: o.abilityId }
       : null;
   }
@@ -4784,6 +6035,10 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
       // An army unit (not a manifestation) first, the one with the fewest wounds left.
       const army = targets.filter((u) => isArmyUnit(scenario, u)).map((u) => u.id);
       const target = npcWeakest(scenario, state, army.length > 0 ? army : (o.targets ?? []));
+      return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
+    }
+    case HEROES_BANE_ID: {
+      const target = npcMostPoints(scenario, state, o.targets ?? []);
       return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
     }
     case ENSNARING_LASH_ID: {
@@ -4846,6 +6101,8 @@ function npcPlace(
   const top = state.stack[state.stack.length - 1];
   if (top?.t !== 'place' || top.unit !== unitId) return null;
   const { scenario } = engine;
+  const khorne = npcKhornePlace(engine, state, state.units[unitId]!, top);
+  if (khorne) return khorne;
   if (readState(state, player).ceaseless === unitId) {
     return npcToward(engine, state, state.units[unitId]!, top.allowance);
   }
@@ -4894,6 +6151,77 @@ function npcToward(engine: Engine, state: GameState, unit: UnitState, allowance:
   const toward = Math.atan2(e.y - c.y, e.x - c.x);
   for (let dist = allowance; dist >= 0.5; dist -= 0.5) {
     for (const turn of [0, 20, -20, 45, -45, 70, -70, 90, -90]) {
+      const a = toward + (turn * Math.PI) / 180;
+      const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
+      if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
+    }
+  }
+  return { t: 'pass' };
+}
+
+/** The NPC's set-ups for the named characters' abilities, or null for the usual ones. */
+function npcKhornePlace(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  top: Extract<Frame, { t: 'place' }>,
+): Action | null {
+  const { scenario } = engine;
+  const target = top.relocate?.target ? state.units[top.relocate.target] : undefined;
+  if (top.relocate?.kind === 'duel' && target) {
+    // Drawn by Blood: the nearest spot in combat with the target.
+    return npcRing(engine, state, unit, target, 0.5, COMBAT_RANGE + 1.5) ?? { t: 'pass' };
+  }
+  const quarry = top.nearerGap ? state.units[top.nearerGap.unit] : undefined;
+  if (top.relocate?.kind === 'shadowLeap' && quarry) {
+    // Stalk the Prey: just out of the quarry's reach, ready to charge it.
+    return npcRing(engine, state, unit, quarry, top.nearerGap!.gap + 0.5, top.nearerGap!.gap + 8);
+  }
+  if (top.reason === 'normal' && top.endInCombat && hasAbilityId(scenario, unit, BESTIAL_LEAP_ID)) {
+    return npcToward(engine, state, unit, top.allowance);
+  }
+  const caster = top.noFurtherFrom ? state.units[top.noFurtherFrom.unit] : undefined;
+  if (top.reason === 'normal' && caster && hasAbilityId(scenario, unit, LOATHE_THE_ARCANE_ID)) {
+    return npcTowardPoint(engine, state, unit, unitCentre(caster), top.allowance);
+  }
+  return null;
+}
+
+/** The first legal spot ringed round `around`, from `from` to `to` inches from its centre. */
+function npcRing(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  around: UnitState,
+  from: number,
+  to: number,
+): Action | null {
+  const c = unitCentre(around);
+  const here = unitCentre(unit);
+  const start = Math.atan2(here.y - c.y, here.x - c.x);
+  for (let r = from; r <= to + DIST_EPS; r += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const a = start + (k * Math.PI) / 8;
+      const centre = { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r };
+      const p = formPlacement(engine.scenario, unit, centre, facingTowards(centre, c));
+      if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
+    }
+  }
+  return null;
+}
+
+/** The longest legal move toward `point` (turning up to 45 degrees), else a pass. */
+function npcTowardPoint(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  point: { x: number; y: number },
+  allowance: number,
+): Action {
+  const c = unitCentre(unit);
+  const toward = Math.atan2(point.y - c.y, point.x - c.x);
+  for (let dist = allowance; dist >= 0.5; dist -= 0.5) {
+    for (const turn of [0, 20, -20, 45, -45]) {
       const a = toward + (turn * Math.PI) / 180;
       const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
       if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };

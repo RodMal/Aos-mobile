@@ -247,87 +247,100 @@ export function setUpLimits(
   const rel = top.relocate;
   const limits: string[] = [];
   let gap = top.minEnemyGap ?? 9;
-  switch (rel?.kind) {
-    case 'shadowcreep':
-      limits.push('Wholly within 3" of a terrain feature');
-      break;
-    case 'ambush':
-      limits.push('Within ½" of an enemy unit');
-      limits.push(
-        `Wholly within ${fmt(rel.reach ?? 0)} of a terrain feature with your overgrown token`,
-      );
-      gap = 0;
-      break;
-    case 'rhythm':
-      limits.push(`Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`);
-      gap = 0;
-      break;
-    case 'sphere':
-      limits.push(
-        rel.point
-          ? 'Within 1" of the target point'
-          : `Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`,
-      );
-      limits.push('Not in combat');
-      gap = 0;
-      break;
-    case 'haul':
-      limits.push(`Within 2" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`);
-      limits.push('Close to where it stood');
-      gap = top.minEnemyGap ?? 3;
-      break;
-    case 'jaws':
-      limits.push(`Wholly within ${fmt(rel.reach ?? 9)} of a battlefield edge`);
-      limits.push(
-        `Wholly within ${fmt(rel.reach ?? 9)} of ${(rel.target && state.units[rel.target]?.name) || 'the Hero'}`,
-      );
-      break;
-    case 'maw':
-      limits.push(
-        `Wholly within ${fmt(rel.reach ?? 3)} of ${(rel.target && state.units[rel.target]?.name) || 'the Mawpit'}`,
-      );
-      limits.push('Not in combat');
-      gap = top.minEnemyGap ?? 3;
-      break;
-    case 'sally':
-      limits.push(
-        `Wholly within 6" of ${(rel.target && state.units[rel.target]?.name) || 'the Cogfort'}`,
-      );
-      limits.push('Not in combat, or within ½" of an enemy unit');
-      gap = 0;
-      break;
-    case 'lariat':
-      // Horn Toss sets `reach`: within 1" of the Ogor Monster.
-      limits.push(
-        rel.reach === undefined
-          ? `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`
-          : `Within ${rel.reach}" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
-      );
-      gap = 0;
-      break;
-    case 'traverse':
-      limits.push(`Within 3" of ${(rel.target && state.units[rel.target]?.name) || 'Lauchon'}`);
-      limits.push('Not in combat');
-      gap = 0;
-      break;
-    case 'translocation':
-      limits.push('Set up one part again wholly within 9" of the other part');
-      limits.push('More than 3" from all enemy units');
-      gap = 0;
-      break;
-    case 'deathlyPassage':
-      limits.push('Wholly within 6" of the other part of the Soulscream Bridge');
-      break;
-    case 'chameleon':
-    case 'ironHeart':
-    case 'shadowLeap':
-      limits.push('Anywhere on the battlefield');
-      break;
-    case 'tunnel':
-      limits.push('Wholly within 6" of another terrain feature with a hidden passage token');
-      break;
-    default:
-      limits.push('Wholly within your creeping overgrowth');
+  if (top.replacement?.anywhere) limits.push('Anywhere on the battlefield');
+  else if (top.replacement?.edge !== undefined) {
+    limits.push(`Wholly within ${fmt(top.replacement.edge)} of a battlefield edge`);
+  } else {
+    switch (rel?.kind) {
+      case 'shadowcreep':
+        limits.push('Wholly within 3" of a terrain feature');
+        break;
+      case 'ambush':
+        limits.push('Within ½" of an enemy unit');
+        limits.push(
+          `Wholly within ${fmt(rel.reach ?? 0)} of a terrain feature with your overgrown token`,
+        );
+        gap = 0;
+        break;
+      case 'rhythm':
+        limits.push(
+          `Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`,
+        );
+        gap = 0;
+        break;
+      case 'sphere':
+        limits.push(
+          rel.point
+            ? 'Within 1" of the target point'
+            : `Within 1" of ${(rel.target && state.units[rel.target]?.name) || 'the target'}`,
+        );
+        limits.push('Not in combat');
+        gap = 0;
+        break;
+      case 'haul':
+        limits.push(`Within 2" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`);
+        limits.push('Close to where it stood');
+        gap = top.minEnemyGap ?? 3;
+        break;
+      case 'jaws':
+        limits.push(`Wholly within ${fmt(rel.reach ?? 9)} of a battlefield edge`);
+        limits.push(
+          `Wholly within ${fmt(rel.reach ?? 9)} of ${(rel.target && state.units[rel.target]?.name) || 'the Hero'}`,
+        );
+        break;
+      case 'maw':
+        limits.push(
+          `Wholly within ${fmt(rel.reach ?? 3)} of ${(rel.target && state.units[rel.target]?.name) || 'the Mawpit'}`,
+        );
+        limits.push('Not in combat');
+        gap = top.minEnemyGap ?? 3;
+        break;
+      case 'sally':
+        limits.push(
+          `Wholly within 6" of ${(rel.target && state.units[rel.target]?.name) || 'the Cogfort'}`,
+        );
+        limits.push('Not in combat, or within ½" of an enemy unit');
+        gap = 0;
+        break;
+      case 'lariat':
+        // Horn Toss sets `reach`: within 1" of the Ogor Monster.
+        limits.push(
+          rel.reach === undefined
+            ? `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`
+            : `Within ${rel.reach}" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
+        );
+        gap = 0;
+        break;
+      case 'duel':
+        limits.push(
+          `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the enemy Hero'} only`,
+        );
+        gap = 0;
+        break;
+      case 'traverse':
+        limits.push(`Within 3" of ${(rel.target && state.units[rel.target]?.name) || 'Lauchon'}`);
+        limits.push('Not in combat');
+        gap = 0;
+        break;
+      case 'translocation':
+        limits.push('Set up one part again wholly within 9" of the other part');
+        limits.push('More than 3" from all enemy units');
+        gap = 0;
+        break;
+      case 'deathlyPassage':
+        limits.push('Wholly within 6" of the other part of the Soulscream Bridge');
+        break;
+      case 'chameleon':
+      case 'ironHeart':
+      case 'shadowLeap':
+        limits.push('Anywhere on the battlefield');
+        break;
+      case 'tunnel':
+        limits.push('Wholly within 6" of another terrain feature with a hidden passage token');
+        break;
+      default:
+        limits.push('Wholly within your creeping overgrowth');
+    }
   }
   if (gap > 0) limits.push(`More than ${fmt(gap)} from all enemy units`);
   let nearest: SetUpLimits['nearest'] = null;

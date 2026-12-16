@@ -124,11 +124,12 @@ function channelledWrathBonus(state: GameState, unit: UnitState): number {
 
 /** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
 function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
-  return (
-    unit.status === 'battlefield' &&
-    remainingPowerLevel(scenario, unit) > 0 &&
-    abilitiesOf(scenario, unit).some((ab) => getAbility(ab.id)?.unbindsAsWizard)
-  );
+  if (unit.status !== 'battlefield') return false;
+  const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
+  if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
+  // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
+  const level = Math.max(0, ...defs.map((d) => d?.unbindLevel ?? 0));
+  return level > 0 && (unit.castsUsed ?? 0) < level;
 }
 
 /** Dizzying Rage: the hero can unbind or banish once this turn, even if it is no wizard. */

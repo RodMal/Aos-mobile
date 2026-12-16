@@ -340,6 +340,11 @@ export interface AbilityDefinition {
    */
   /** The unit can use the 'Unbind' ability as if it had Wizard (1) (Runes of Spellbreaking). */
   unbindsAsWizard?: boolean;
+  /**
+   * The unit can use the 'Unbind' ability as if it had Wizard (N), even with no Wizard or Priest
+   * level of its own (Brass Collar of Khorne): N unbinding attempts a turn.
+   */
+  unbindLevel?: number;
   noCritsAgainst?: (
     self: UnitState,
     sit: AttackSituation,
