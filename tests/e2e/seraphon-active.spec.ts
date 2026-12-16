@@ -7,22 +7,29 @@
 import { expect, test, type Page } from '@playwright/test';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
 import { selectFromRoster } from './helpers.js';
+import { KROAK_MATCHUP } from './positions.js';
 
 interface Found {
   seed: number;
+  lists: unknown;
   actions: unknown[];
   unit: string;
   ability: string;
   target: string;
 }
 
-/** The computer plays both sides until the Seraphon player (side 1) may cast with Lord Kroak. */
+/**
+ * The computer plays both sides of the Lord Kroak list's games (the default Raptadon Hunters have
+ * no wizard) until the Seraphon player (side 1) may cast with Lord Kroak.
+ */
 async function findCast(page: Page): Promise<Found> {
   await page.goto('./?e2e=1&seed=5&side=1&fast=1&new=1');
   await page.waitForFunction(() => !!(window as unknown as { __aosTest?: unknown }).__aosTest);
-  const found = await page.evaluate(() => {
+  const found = await page.evaluate((ids) => {
     /* eslint-disable @typescript-eslint/no-explicit-any */
-    const { engine, chooseAction } = (window as unknown as { __aosTest: any }).__aosTest;
+    const hooks = (window as unknown as { __aosTest: any }).__aosTest;
+    const lists = hooks.playBuiltIn(ids);
+    const { engine, chooseAction } = hooks;
     for (let seed = 5; seed < 25; seed++) {
       let state = engine.newGame(seed);
       const actions: unknown[] = [];
@@ -52,6 +59,7 @@ async function findCast(page: Page): Promise<Found> {
             ) {
               return {
                 seed,
+                lists,
                 actions,
                 unit: starseer.id,
                 ability: spell.abilityId,
@@ -66,7 +74,7 @@ async function findCast(page: Page): Promise<Found> {
       }
     }
     return null;
-  });
+  }, KROAK_MATCHUP);
   expect(found).not.toBeNull();
   return found as Found;
 }
@@ -81,6 +89,7 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
     rules: RULES_VERSION,
     seed: found.seed,
     humanPlayer: 1,
+    lists: found.lists,
     actions: found.actions,
   });
   await page.addInitScript((r) => localStorage.setItem('aos-mobile:game', r), record);

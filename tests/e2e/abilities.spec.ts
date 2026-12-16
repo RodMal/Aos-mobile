@@ -1,6 +1,6 @@
 /** The ability panel: spells, summons, prayers and reactions through the touch UI. */
 import { expect, test, type Page } from '@playwright/test';
-import { openPosition } from './positions.js';
+import { KROAK_MATCHUP, openPosition } from './positions.js';
 import { isDesktop, modelCentre, selectFromRoster, startGame, tapAt } from './helpers.js';
 
 const JADE_THORNS = '97df-e136-9fb4-5aca';
@@ -124,11 +124,16 @@ test('an answered prayer offers to use it now or bank the ritual points', async 
 
 test('the opponent casting offers an Unbind reaction that can be answered', async ({ page }) => {
   test.setTimeout(90_000);
-  // The NPC plays both sides until the opponent casts within 30" of the player's wizards.
-  await openPosition(page, 3, (_engine, _s, d) =>
-    d.kind === 'reaction' && d.player === 0 && d.options.some((o) => o.ability === 'unbind')
-      ? 'unbind'
-      : null,
+  // The NPC plays both sides until the opponent casts within 30" of the player's wizards. The
+  // Raptadon Hunters have no wizard, so the opponent is the Lord Kroak list.
+  await openPosition(
+    page,
+    3,
+    (_engine, _s, d) =>
+      d.kind === 'reaction' && d.player === 0 && d.options.some((o) => o.ability === 'unbind')
+        ? 'unbind'
+        : null,
+    { lists: KROAK_MATCHUP },
   );
   const reaction = page.getByTestId('reaction');
   await expect(reaction).toBeVisible();
