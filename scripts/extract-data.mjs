@@ -22,6 +22,7 @@ const FACTIONS = [
   'cities-of-sigmar',
   'ogor-mawtribes',
   'blades-of-khorne',
+  'disciples-of-tzeentch',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';

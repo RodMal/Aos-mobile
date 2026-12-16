@@ -27,6 +27,7 @@ describe('pack discovery', () => {
         'cities-of-sigmar',
         'ogor-mawtribes',
         'blades-of-khorne',
+        'disciples-of-tzeentch',
       ]);
   });
 

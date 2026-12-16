@@ -21,6 +21,7 @@ describe('game data', () => {
     expect(FACTIONS['cities-of-sigmar'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['ogor-mawtribes'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['blades-of-khorne'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['disciples-of-tzeentch'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -31,6 +32,7 @@ describe('game data', () => {
       FACTIONS['cities-of-sigmar'],
       FACTIONS['ogor-mawtribes'],
       FACTIONS['blades-of-khorne'],
+      FACTIONS['disciples-of-tzeentch'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -48,6 +50,7 @@ describe('game data', () => {
       FACTIONS['cities-of-sigmar'],
       FACTIONS['ogor-mawtribes'],
       FACTIONS['blades-of-khorne'],
+      FACTIONS['disciples-of-tzeentch'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -101,6 +104,26 @@ describe('parsing', () => {
       keyword: 'WIZARD',
       rend: 1,
     });
+  });
+
+  it('reads the Disciples of Tzeentch weapon abilities and move (DT1)', () => {
+    // Ephilim's Pandaemonium and the Jade Obelisk print a non-breaking space before the bracket.
+    expect(parseWeaponAbility('Anti-Unique\u00a0(+1 Rend)')).toEqual({
+      t: 'anti',
+      keyword: 'UNIQUE',
+      rend: 1,
+    });
+    expect(parseWeaponAbility('Anti-Faction Terrain\u00a0(+1 Rend)')).toEqual({
+      t: 'anti',
+      keyword: 'FACTION TERRAIN',
+      rend: 1,
+    });
+    expect(parseWeaponAbility('Crit (Auto-wound)')).toEqual({ t: 'critAutoWound' });
+    // The Chaos Spawn of Tzeentch moves 2D6".
+    const spawn = FACTIONS['disciples-of-tzeentch'].warscrolls.find(
+      (w) => w.name === 'Chaos Spawn of Tzeentch',
+    )!;
+    expect(buildProfile(spawn).moveDice).toEqual({ n: 2, sides: 6, plus: 0 });
   });
 });
 
