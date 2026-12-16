@@ -13,6 +13,7 @@
  */
 import type { Ctx } from './ctx.js';
 import { illegal } from './ctx.js';
+import { dropPreventedRampage } from './abilities/effects.js';
 import type {
   Action,
   AttackMode,
@@ -97,6 +98,12 @@ export interface EngineExtension {
    * answer goes to `useAbility`.
    */
   endOfPhaseOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
+   * The army's "Any Movement Phase" abilities in the opponent's turn, offered with Redeploy once
+   * the active player has finished the phase, as `pack` reaction options (recomputed each time).
+   * The answer goes to `useAbility`.
+   */
+  endOfMovementOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
   /**
    * The army's reactions to an enemy unit's declared Charge ability, before its charge roll, as
    * `pack` reaction options. The answer goes to `useAbility`.
@@ -204,8 +211,21 @@ export function packUnitOptions(
   decision: Decision,
 ): UnitOption[] {
   if (EXTENSIONS.length === 0 || unit.status !== 'battlefield') return [];
-  return extensionFor(scenario, unit.owner)?.unitOptions?.(scenario, state, unit, decision) ?? [];
+  const options =
+    extensionFor(scenario, unit.owner)?.unitOptions?.(scenario, state, unit, decision) ?? [];
+  return dropPreventedRampage(scenario, state, options, (o) =>
+    o.t === 'ability' ? { unit: unit.id, ability: o.abilityId } : null,
+  );
 }
+
+/** Pack reaction options without those of RAMPAGE abilities a unit cannot use now (Big Name). */
+const rampageGate = (scenario: Scenario, state: GameState, options: ReactionOption[]) =>
+  options.length === 0
+    ? options
+    : dropPreventedRampage(scenario, state, options, (o) => ({
+        unit: o.unit,
+        ability: o.abilityId ?? o.name ?? '',
+      }));
 
 /** The start-of-combat options of `player`'s pack army (none for core armies). */
 export function packStartOfCombatOptions(
@@ -214,7 +234,11 @@ export function packStartOfCombatOptions(
   player: PlayerId,
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
-  return extensionFor(scenario, player)?.startOfCombatOptions?.(scenario, state, player) ?? [];
+  return rampageGate(
+    scenario,
+    state,
+    extensionFor(scenario, player)?.startOfCombatOptions?.(scenario, state, player) ?? [],
+  );
 }
 
 /** The end-of-phase options of `player`'s pack army in the opponent's turn (none for core armies). */
@@ -224,7 +248,25 @@ export function packEndOfPhaseOptions(
   player: PlayerId,
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
-  return extensionFor(scenario, player)?.endOfPhaseOptions?.(scenario, state, player) ?? [];
+  return rampageGate(
+    scenario,
+    state,
+    extensionFor(scenario, player)?.endOfPhaseOptions?.(scenario, state, player) ?? [],
+  );
+}
+
+/** The end-of-movement-phase options of `player`'s pack army in the opponent's turn. */
+export function packEndOfMovementOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  return rampageGate(
+    scenario,
+    state,
+    extensionFor(scenario, player)?.endOfMovementOptions?.(scenario, state, player) ?? [],
+  );
 }
 
 /** The reactions of `charger`'s opponent's pack army to its declared charge. */
@@ -235,7 +277,7 @@ export function packEnemyChargeOptions(
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
   const ext = extensionFor(scenario, opponentOf(charger.owner));
-  return ext?.enemyChargeOptions?.(scenario, state, charger) ?? [];
+  return rampageGate(scenario, state, ext?.enemyChargeOptions?.(scenario, state, charger) ?? []);
 }
 
 /** The reactions of `attacker`'s opponent's pack army to its declared attacks. */
@@ -247,7 +289,11 @@ export function packEnemyAttackOptions(
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
   const ext = extensionFor(scenario, opponentOf(attacker.owner));
-  return ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [];
+  return rampageGate(
+    scenario,
+    state,
+    ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [],
+  );
 }
 
 const opponentOf = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);

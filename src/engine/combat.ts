@@ -7,6 +7,9 @@ import { blindingLightBlocks } from './abilities/manifestations.js';
 import { attackModifiers, sumModifiers } from '../rules/core/modifiers.js';
 import {
   abilityWeapon,
+  afterHitOneRerolls,
+  afterShoot,
+  hitOneRerollsOf,
   clearExpiredEffects,
   critOnOf,
   weaponAgainst,
@@ -403,6 +406,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
           }
         : glamour;
     const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
+    // Powder Gnoblars: hit rolls of 1 re-rolled in a Shoot ability.
+    const hitOneRerolls = frame.mode === 'shoot' ? hitOneRerollsOf(scenario, s, attacker) : 0;
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
       roll = rollAttackSequence(ctx.rng, {
@@ -413,6 +418,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
+        ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
           throw new RerollNeeded(kind, die);
@@ -494,6 +500,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       dice: { ...roll.dice, ward: ward.dice },
     });
     if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
+    if (roll.hitOnes) {
+      afterHitOneRerolls(ctx, attacker, roll.hitOnes.rerolled, roll.hitOnes.missed);
+    }
     countHitOnes(s, attacker, roll.dice.hit);
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
@@ -517,7 +526,10 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
   }
   hitOnesMortal(ctx, attacker);
   // Burning Up: after the Burning Head's Shoot ability (I207).
-  if (frame.mode === 'shoot') burningUp(ctx, attacker);
+  if (frame.mode === 'shoot') {
+    burningUp(ctx, attacker);
+    afterShoot(ctx, attacker);
+  }
 }
 
 /** Counts unmodified hit rolls of 1 on effects that punish them (Curse of Scorched Metal). */

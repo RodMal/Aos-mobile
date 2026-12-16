@@ -30,8 +30,11 @@ import {
   addEffect,
   controlOf,
   effectsOnUnit,
+  pileInPrevented,
   registerAbility,
 } from '../../engine/abilities/effects.js';
+import { priestLevelOf } from '../../engine/abilities/magic.js';
+import { segmentCrossesFootprint } from '../../engine/abilities/manifestations.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -44,7 +47,7 @@ import {
   type EngineExtension,
   type NpcHook,
 } from '../../engine/extensions.js';
-import { commandBlocker } from '../../engine/eligibility.js';
+import { commandBlocker, rawEligibleFighters } from '../../engine/eligibility.js';
 import { registerModelWeapons } from '../../engine/modelWeapons.js';
 import { edgeStrips, PILE_IN_DISTANCE } from '../../engine/movement.js';
 import { terrainFeatures, type OvergrowthFeature } from '../../engine/overgrowth.js';
@@ -68,12 +71,17 @@ import {
 import { EMERGE_GAP } from '../../engine/relocate.js';
 import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
 import { isUnitVisible } from '../../engine/terrain.js';
-import { footprintDistanceToPolygon, footprintInsidePolygon } from '../../geom/index.js';
+import {
+  footprintClosestPoints,
+  footprintDistanceToPolygon,
+  footprintInsidePolygon,
+} from '../../geom/index.js';
 import { clampFury } from '../core/fury.js';
 import { unitWhollyOutsideFriendlyTerritory } from '../core/tactics/shared.js';
 import type { Modifier } from '../core/modifiers.js';
 import type {
   Action,
+  ActiveEffect,
   Decision,
   Engine,
   GameState,
@@ -533,7 +541,8 @@ export function bullChargeTargets(
     unit.status !== 'battlefield' ||
     !unit.charged ||
     !hasKeyword(scenario, unit, MAWTRIBES) ||
-    armyUsed(state, unit.owner, BULL_CHARGE_ID) ||
+    // Gutless; Displays of Might (once Bull Charge has been used this turn).
+    !bullChargeOpen(scenario, state, unit) ||
     usedRampage(scenario, unit)
   ) {
     return [];
@@ -591,7 +600,12 @@ function useBullCharge(ctx: Ctx, unitId: string, targetId: string | undefined): 
   if (!unit) illegal('Bull Charge cannot be used now.');
   const target = bullChargeTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId);
   if (!target) illegal('Pick an enemy unit in combat with the unit that charged.');
-  markArmyUsed(ctx.s, unit.owner, BULL_CHARGE_ID);
+  if (armyUsed(ctx.s, unit.owner, BULL_CHARGE_ID)) {
+    markArmyUsed(ctx.s, unit.owner, DISPLAYS_OF_MIGHT_ID);
+    note(ctx, `Displays of Might: ${unit.name} can Bull Charge too.`);
+  } else {
+    markArmyUsed(ctx.s, unit.owner, BULL_CHARGE_ID);
+  }
   // The opponent's move of up to 3" is not offered: the target stays where it is (I301).
   note(ctx, `Bull Charge: ${unit.name} slams into ${target.name}, which holds its ground.`);
   const models = modelsWithinRangeOf(ctx.scenario, unit, target, BULL_RANGE).length;
@@ -2533,6 +2547,1421 @@ function om6CombatWindowOptions(
   return out;
 }
 
+// ─── OM6b and OM6c: the Gutbuster heroes, units and war machines ──────────────────
+
+export const BIG_NAME_ID = '67ef-f6b2-a976-c2ce';
+export const BRAWLERGUTS_ID = '26f2-641a-ecbf-c706';
+export const TROGG_GUTS_ID = '5492-983a-0f0b-2bf2';
+export const MORE_MEAT_ID = '24c7-8ca3-0d43-930a';
+export const FILL_THE_POT_ID = '33e5-a60f-bd45-8223';
+export const GREAT_CAULDRON_ID = '3b0e-b90f-3322-1c36';
+export const TORRENT_OF_FLAME_ID = '8b2e-fc78-685-78b4';
+export const BATTLEBROTH_ID = '5d44-3637-a984-d185';
+export const VESSEL_ID = '21dc-31c8-ec8a-48aa';
+export const THROW_EM_IN_ID = 'b0aa-620-8f45-ade0';
+export const ARCANE_CONTORTIONS_ID = 'e3e6-35db-faaf-bc6c';
+export const CONDUITS_ID = '1d0c-e5a8-4cf6-ff46';
+
+export const PERSONAL_ENFORCERS_ID = '5cd8-db3f-7f9a-d865';
+export const DISPLAYS_OF_MIGHT_ID = 'c910-44a2-7095-5a2b';
+export const BEEN_THERE_ID = '250a-62aa-c07d-da93';
+export const FIRING_FROM_THE_BELLY_ID = 'a8ab-ce71-ba62-3fc6';
+export const POWDER_GNOBLARS_ID = '334f-de4c-6a85-bbd0';
+export const TASTE_FOR_THE_ARCANE_ID = 'ed72-694d-b288-8152';
+export const NASTY_TRAPS_ID = '7e21-a3f-d35e-eb57';
+export const GUTLESS_ID = '8387-2820-2b5e-1c53';
+export const OBLITERATING_BLAST_ID = 'ebd9-7cae-8ad0-9c6f';
+export const RAIN_OF_SCRAP_ID = '4c55-c20f-acaa-0b12';
+
+/** Big Name's three effects, in the order they are offered. */
+export const BIG_NAMES = [
+  {
+    id: 'neck',
+    name: 'Neck-wringer',
+    text: 'Enemy Infantry units with Health 1 or 2 cannot contest objectives while in combat with this unit.',
+  },
+  {
+    id: 'steed',
+    name: 'Steed-eater',
+    text: 'Enemy Cavalry units cannot use Retreat abilities while in combat with this unit.',
+  },
+  {
+    id: 'giant',
+    name: 'Giant-wrestler',
+    text: 'Enemy Monsters cannot use Rampage abilities while in combat with this unit.',
+  },
+] as const;
+export type BigNameId = (typeof BIG_NAMES)[number]['id'];
+export const bigNameEffectId = (pick: BigNameId): string => `${BIG_NAME_ID}:${pick}`;
+
+const BIG_NAME_KEY = 'ogorBigName';
+const BRAWLER_KEY = 'ogorBrawlerguts';
+const CAULDRON_KEY = 'ogorGreatCauldron';
+const TROGG_RANGE = 12;
+const TROGG_TARGET = 3;
+const CAULDRON_RANGE = 12;
+const VESSEL_RANGE = 3;
+const BATTLEBROTH_RANGE = 18;
+const THROW_RANGE = 12;
+const CONTORTIONS_RANGE = 12;
+const CONDUITS_RANGE = 12;
+const BEEN_THERE_TARGET = 4;
+const TASTE_RANGE = 6;
+const TASTE_TARGET = 3;
+const NASTY_TARGET = 2;
+const BLAST_RANGE = 18;
+const BLAST_TARGET = 3;
+const RAIN_TARGET = 3;
+/** Powder Gnoblars: 2 tokens for every 4 models. */
+const POWDER_PER = 4;
+const POWDER_TOKENS = 2;
+const BRAWLER_HIT_ID = `${BRAWLERGUTS_ID}:hit`;
+const TROGG_WARD_ID = `${TROGG_GUTS_ID}:ward`;
+const BLOODGRUEL_ID = `${GREAT_CAULDRON_ID}:bloodgruel`;
+const SPINEMARROW_ID = `${GREAT_CAULDRON_ID}:spinemarrow`;
+const VESSEL_EFFECT_ID = `${VESSEL_ID}:cast`;
+const CONTORT_ENEMY_ID = `${ARCANE_CONTORTIONS_ID}:enemy`;
+const CONTORT_FRIEND_ID = `${ARCANE_CONTORTIONS_ID}:friend`;
+const CONDUIT_EFFECT_ID = `${CONDUITS_ID}:relay`;
+const FIRING_EFFECT_ID = `${FIRING_FROM_THE_BELLY_ID}:hit`;
+const TASTE_EFFECT_ID = `${TASTE_FOR_THE_ARCANE_ID}:crit`;
+const RAIN_SLOW_ID = `${RAIN_OF_SCRAP_ID}:slow`;
+const RAIN_PIN_ID = `${RAIN_OF_SCRAP_ID}:pin`;
+
+/** The pack state OM6b and OM6c add (under the army's `OgorState`, as plain JSON). */
+interface GutState {
+  /** Brawlerguts: Tyrants asked this turn, and the unit that fights after a Tyrant. */
+  brawlerAsked?: string[];
+  brawler?: { tyrant: string; target: string };
+  /** More Meat for the Pot: enemy units each Butcher's combat attacks damaged this turn. */
+  meat?: { [butcher: string]: string[] };
+  /** Fill the Pot: Slaughtermasters whose cauldron is filled, and their foes this turn. */
+  cauldrons?: string[];
+  potFoes?: { [master: string]: string[] };
+  /** Throw 'Em In: the Great Mawpot is empty; enemy units within 12" of it after the last action. */
+  mawpotEmpty?: boolean;
+  mawpotNear?: string[];
+  /** Powder Gnoblars: tokens removed, and this Shoot ability's re-rolls so far. */
+  powderLost?: { [unit: string]: number };
+  powderShot?: { [unit: string]: { used: number; missed: number } };
+  /** Rain of Scrap: damage this phase (`round:player:phase`) by each Scraplauncher's shooting. */
+  scrapPhase?: string;
+  scrap?: { [unit: string]: { [target: string]: number } };
+}
+
+const gutState = (s: GameState, player: PlayerId): GutState =>
+  stateOf(s, player) as unknown as GutState;
+const readGut = (s: GameState, player: PlayerId): GutState =>
+  readState(s, player) as unknown as GutState;
+
+const isWizardOrPriest = (scenario: Scenario, u: UnitState): boolean =>
+  (profileOf(scenario, u).wizard ?? 0) > 0 || priestLevelOf(scenario, u) > 0;
+
+const armyUnitsCarrying = (scenario: Scenario, state: GameState, player: PlayerId, id: string) =>
+  unitsOf(state, player).filter((u) => carries(scenario, u, id));
+
+const inCombatWith = (scenario: Scenario, a: UnitState, b: UnitState): boolean =>
+  a.status === 'battlefield' &&
+  b.status === 'battlefield' &&
+  a.owner !== b.owner &&
+  unitsWithin(scenario, a, b, COMBAT_RANGE);
+
+/** The player's Great Mawpot on the battlefield, if the army has one. */
+export function greatMawpotOf(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState | undefined {
+  return unitsOf(state, player).find(
+    (u) => profileOf(scenario, u).isFactionTerrain && carries(scenario, u, THROW_EM_IN_ID),
+  );
+}
+
+/** Whether the Great Mawpot is full (it starts the battle full). */
+export const mawpotFull = (state: GameState, player: PlayerId): boolean =>
+  !readGut(state, player).mawpotEmpty;
+
+/** Whether `master`'s cauldron is filled with grisly remains (it starts the battle empty). */
+export const cauldronFilled = (state: GameState, master: UnitState): boolean =>
+  (readGut(state, master.owner).cauldrons ?? []).includes(master.id);
+
+// Big Name, Deployment Phase: asked at the start of the first battle round, one Tyrant at a time
+// so that no two pick the same effect (I327). The effect is on the Tyrant; its id names the pick.
+registerAbility({ id: BIG_NAME_ID, name: 'Big Name', kind: 'activated', bsdata: true });
+
+const bigNameTyrant = (state: GameState, eff: ActiveEffect): UnitState | undefined => {
+  const t = state.units[eff.targetUnit];
+  return t && t.status === 'battlefield' ? t : undefined;
+};
+
+registerAbility({
+  id: bigNameEffectId('neck'),
+  name: 'Big Name: Neck-wringer',
+  kind: 'passive',
+  // "Cannot contest objectives" is a control score of 0 (I327).
+  effectAuraMaxControlScore: (eff, unit, scenario, state) => {
+    const tyrant = bigNameTyrant(state, eff);
+    return tyrant &&
+      unit.owner !== eff.owner &&
+      hasKeyword(scenario, unit, 'INFANTRY') &&
+      profileOf(scenario, unit).health <= 2 &&
+      inCombatWith(scenario, tyrant, unit)
+      ? 0
+      : undefined;
+  },
+});
+registerAbility({
+  id: bigNameEffectId('steed'),
+  name: 'Big Name: Steed-eater',
+  kind: 'passive',
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const tyrant = bigNameTyrant(state, eff);
+    return tyrant &&
+      unit.owner !== eff.owner &&
+      hasKeyword(scenario, unit, 'CAVALRY') &&
+      inCombatWith(scenario, tyrant, unit)
+      ? { cannotRetreat: true }
+      : {};
+  },
+});
+registerAbility({
+  id: bigNameEffectId('giant'),
+  name: 'Big Name: Giant-wrestler',
+  kind: 'passive',
+  effectAuraPreventsRampage: (eff, unit, scenario, state) => {
+    const tyrant = bigNameTyrant(state, eff);
+    return (
+      !!tyrant &&
+      unit.owner !== eff.owner &&
+      hasKeyword(scenario, unit, 'MONSTER') &&
+      inCombatWith(scenario, tyrant, unit)
+    );
+  },
+});
+
+/** The Big Name effects already picked for the player's Tyrants. */
+export function bigNamesTaken(state: GameState, player: PlayerId): BigNameId[] {
+  return BIG_NAMES.filter((b) =>
+    (state.effects ?? []).some((e) => e.id === bigNameEffectId(b.id) && e.owner === player),
+  ).map((b) => b.id);
+}
+
+/** The NPC's pick: the effect that covers the most enemy points (Neck-wringer on a tie). */
+function bestBigName(scenario: Scenario, state: GameState, player: PlayerId, left: BigNameId[]) {
+  const points = (pick: BigNameId): number =>
+    armyOf(state, opponent(player))
+      .filter((u) => isArmyUnit(scenario, u))
+      .filter((u) =>
+        pick === 'neck'
+          ? hasKeyword(scenario, u, 'INFANTRY') && profileOf(scenario, u).health <= 2
+          : hasKeyword(scenario, u, pick === 'steed' ? 'CAVALRY' : 'MONSTER'),
+      )
+      .reduce((n, u) => n + profileOf(scenario, u).points, 0);
+  return [...left].sort((a, b) => points(b) - points(a))[0]!;
+}
+
+function askBigName(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const tyrant = armyOf(s, player).find(
+    (u) =>
+      u.status !== 'destroyed' &&
+      carries(scenario, u, BIG_NAME_ID) &&
+      !deploymentAsked(s, player, BIG_NAME_ID, u),
+  );
+  if (!tyrant) return;
+  const taken = bigNamesTaken(s, player);
+  const left = BIG_NAMES.filter((b) => !taken.includes(b.id));
+  if (left.length === 0) {
+    markDeploymentAsked(ctx, player, BIG_NAME_ID, tyrant);
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: BIG_NAME_KEY,
+    title: 'Big Name',
+    prompt: `Pick ${tyrant.name}'s Big Name for the rest of the battle.`,
+    options: left.map((b) => ({ id: b.id, label: b.name, detail: b.text })),
+    min: 1,
+    max: 1,
+    defaults: [
+      bestBigName(
+        scenario,
+        s,
+        player,
+        left.map((b) => b.id),
+      ),
+    ],
+    data: { unit: tyrant.id },
+  });
+}
+
+export function useBigName(ctx: Ctx, player: PlayerId, tyrantId: string, pick: string): void {
+  const { scenario, s } = ctx;
+  const tyrant = s.units[tyrantId];
+  if (!tyrant || !carries(scenario, tyrant, BIG_NAME_ID)) return;
+  if (deploymentAsked(s, player, BIG_NAME_ID, tyrant)) return;
+  const name = BIG_NAMES.find((b) => b.id === pick);
+  if (!name) illegal('That is not an effect of Big Name.');
+  if (bigNamesTaken(s, player).includes(name.id)) {
+    illegal(`${name.name} has already been picked for another Tyrant.`);
+  }
+  markDeploymentAsked(ctx, player, BIG_NAME_ID, tyrant);
+  addEffect(s, {
+    id: bigNameEffectId(name.id),
+    name: `Big Name: ${name.name}`,
+    sourceUnit: tyrant.id,
+    targetUnit: tyrant.id,
+    owner: player,
+    expires: 'battle',
+  });
+  note(ctx, `Big Name: ${tyrant.name} is the ${name.name} (${name.text})`);
+}
+
+// Brawlerguts, Reaction: you declared a Fight ability for the Tyrant. Asked as soon as the
+// Tyrant is picked to fight; the target fights once nothing of the Tyrant's fight is left on the
+// stack (I328).
+registerAbility({ id: BRAWLERGUTS_ID, name: 'Brawlerguts', kind: 'activated', bsdata: true });
+registerAbility({
+  id: BRAWLER_HIT_ID,
+  name: 'Brawlerguts',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'fight'
+      ? [{ stat: 'hit', value: 1, source: 'Brawlerguts' }]
+      : [],
+});
+
+/** Brawlerguts' targets for `tyrant`. */
+export function brawlerTargets(
+  scenario: Scenario,
+  state: GameState,
+  tyrant: UnitState,
+): UnitState[] {
+  if (tyrant.status !== 'battlefield') return [];
+  const fighters = rawEligibleFighters(scenario, state, tyrant.owner);
+  return fighters.filter(
+    (u) =>
+      u.id !== tyrant.id &&
+      !u.fought &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      hasKeyword(scenario, u, 'INFANTRY') &&
+      unitsWithin(scenario, tyrant, u, COMBAT_RANGE) &&
+      isUnitVisible(scenario, state, tyrant, u),
+  );
+}
+
+const frameMentions = (frame: unknown, id: string): boolean => {
+  const f = frame as { unit?: unknown; attacker?: unknown };
+  return f.unit === id || f.attacker === id;
+};
+
+function askBrawlerguts(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'combat') return;
+  for (const tyrant of armyUnitsCarrying(scenario, s, player, BRAWLERGUTS_ID)) {
+    const st = readGut(s, player);
+    if (!tyrant.fought || (st.brawlerAsked ?? []).includes(tyrant.id)) continue;
+    // Just declared: its pile-in or its targets are still waiting.
+    if (
+      !s.stack.some((f) => (f.t === 'place' || f.t === 'targets') && frameMentions(f, tyrant.id))
+    ) {
+      continue;
+    }
+    const gut = gutState(s, player);
+    gut.brawlerAsked = [...(gut.brawlerAsked ?? []), tyrant.id];
+    const targets = brawlerTargets(scenario, s, tyrant);
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: OGOR_PACK_ID,
+      player,
+      key: BRAWLER_KEY,
+      title: 'Brawlerguts',
+      prompt: `Pick a friendly non-Hero Ogor Mawtribes Infantry unit within ${tyrant.name}'s combat range: it fights straight after ${tyrant.name}, adding 1 to its hit rolls for its combat attacks for the rest of the turn.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [targets[0]!.id],
+      data: { unit: tyrant.id },
+    });
+  }
+}
+
+export function answerBrawlerguts(
+  ctx: Ctx,
+  player: PlayerId,
+  tyrantId: string,
+  ids: readonly string[],
+): void {
+  const tyrant = ctx.s.units[tyrantId];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!tyrant || !target) return;
+  if (!brawlerTargets(ctx.scenario, ctx.s, tyrant).some((u) => u.id === target.id)) {
+    illegal('Pick a friendly non-Hero Ogor Mawtribes Infantry unit within combat range.');
+  }
+  gutState(ctx.s, player).brawler = { tyrant: tyrant.id, target: target.id };
+  note(ctx, `Brawlerguts: ${target.name} will fight straight after ${tyrant.name}.`);
+}
+
+/** Once the Tyrant's Fight ability is resolved, the Brawlerguts target fights. */
+function resolveBrawlerguts(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pick = readGut(s, player).brawler;
+  if (!pick) return;
+  if (s.phase === 'combat' && s.stack.some((f) => frameMentions(f, pick.tyrant))) return;
+  delete gutState(s, player).brawler;
+  const target = s.units[pick.target];
+  if (
+    s.phase !== 'combat' ||
+    !target ||
+    target.fought ||
+    !rawEligibleFighters(scenario, s, player).some((u) => u.id === target.id)
+  ) {
+    return;
+  }
+  target.fought = true;
+  addEffect(s, {
+    id: BRAWLER_HIT_ID,
+    name: 'Brawlerguts',
+    sourceUnit: pick.tyrant,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'turn',
+  });
+  note(ctx, `Brawlerguts: ${target.name} fights next (+1 to hit for its combat attacks).`);
+  s.stack.push({ t: 'targets', unit: target.id, mode: 'fight' });
+  if (pileInPrevented(s, target)) return;
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'pileIn',
+    allowance: PILE_IN_DISTANCE,
+    dice: [],
+  });
+}
+
+// Trogg-Guts, Once Per Turn (Army), Any Movement Phase.
+registerAbility({ id: TROGG_GUTS_ID, name: 'Trogg-Guts', kind: 'activated', bsdata: true });
+registerAbility({
+  id: TROGG_WARD_ID,
+  name: 'Trogg-Guts',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit && typeof eff.data?.ward === 'number' ? { ward: eff.data.ward } : {},
+});
+
+export function troggTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      whollyWithinAndVisible(scenario, state, unit, u, TROGG_RANGE),
+  );
+}
+
+function useTroggGuts(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, TROGG_GUTS_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Trogg-Guts (3+)', dice: [die] });
+  if (die < TROGG_TARGET) {
+    note(ctx, `Trogg-Guts: ${unit.name}'s offering does not take.`);
+    return;
+  }
+  const ward = hasKeyword(ctx.scenario, target, MAWSEEKERS) ? 5 : 6;
+  addEffect(ctx.s, {
+    id: TROGG_WARD_ID,
+    name: `Trogg-Guts: Ward (${ward}+)`,
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+    data: { ward },
+  });
+  note(ctx, `Trogg-Guts: ${target.name} has Ward (${ward}+) until the start of your next turn.`);
+}
+
+// More Meat for the Pot..., Once Per Battle (Army), End of Any Turn: used as soon as it applies
+// (I329).
+registerAbility({
+  id: MORE_MEAT_ID,
+  name: 'More Meat for the Pot...',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The Butcher whose combat attacks (or its manifestation's) made `attacker`'s attacks. */
+function meatButcher(scenario: Scenario, state: GameState, attacker: UnitState) {
+  const source =
+    attacker.isManifestation && attacker.summonedBy ? state.units[attacker.summonedBy] : attacker;
+  return source && carries(scenario, source, MORE_MEAT_ID) ? source : undefined;
+}
+
+function trackGutTurn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.damage <= 0) continue;
+    const attacker = s.units[ev.attacker];
+    if (!attacker || attacker.owner !== player) continue;
+    if (ev.mode === 'fight') {
+      const butcher = meatButcher(scenario, s, attacker);
+      if (butcher) {
+        const gut = gutState(s, player);
+        const hit = gut.meat?.[butcher.id] ?? [];
+        if (!hit.includes(ev.target)) gut.meat = { ...gut.meat, [butcher.id]: [...hit, ev.target] };
+      }
+    } else if (carries(scenario, attacker, RAIN_OF_SCRAP_ID)) {
+      const gut = gutState(s, player);
+      const key = `${s.round}:${s.active}:${s.phase}`;
+      if (gut.scrapPhase !== key) {
+        gut.scrapPhase = key;
+        gut.scrap = {};
+      }
+      const dealt = gut.scrap?.[attacker.id] ?? {};
+      gut.scrap = {
+        ...gut.scrap,
+        [attacker.id]: { ...dealt, [ev.target]: (dealt[ev.target] ?? 0) + ev.damage },
+      };
+    }
+  }
+}
+
+function useMoreMeat(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const st = readState(s, player);
+  if ((st.once ?? []).includes(MORE_MEAT_ID)) return;
+  const meat = readGut(s, player).meat ?? {};
+  for (const butcher of armyOf(s, player)) {
+    if (butcher.status === 'destroyed' || !carries(scenario, butcher, MORE_MEAT_ID)) continue;
+    const destroyed = (meat[butcher.id] ?? []).some((id) => s.units[id]?.status === 'destroyed');
+    if (!destroyed) continue;
+    const state = stateOf(s, player);
+    state.once = [...(state.once ?? []), MORE_MEAT_ID];
+    butcher.powerLevelBonus = (butcher.powerLevelBonus ?? 0) + 1;
+    note(ctx, `More Meat for the Pot...: ${butcher.name}'s power level goes up by 1.`);
+    return;
+  }
+}
+
+// Fill the Pot: the cauldron fills when an enemy unit that was in combat with the
+// Slaughtermaster this turn is destroyed.
+registerAbility({ id: FILL_THE_POT_ID, name: 'Fill the Pot', kind: 'passive', bsdata: true });
+
+function updateCauldrons(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const masters = armyUnitsCarrying(scenario, s, player, FILL_THE_POT_ID);
+  if (masters.length === 0 && !readGut(s, player).potFoes) return;
+  for (const master of masters) {
+    const gut = gutState(s, player);
+    const foes = gut.potFoes?.[master.id] ?? [];
+    if (!cauldronFilled(s, master) && foes.some((id) => s.units[id]?.status === 'destroyed')) {
+      gut.cauldrons = [...(gut.cauldrons ?? []), master.id];
+      note(ctx, `Fill the Pot: ${master.name}'s cauldron is filled with grisly remains.`);
+    }
+    const now = enemyUnitsInCombat(scenario, s, master).map((u) => u.id);
+    const all = [...new Set([...foes, ...now])];
+    if (all.length !== foes.length) gut.potFoes = { ...gut.potFoes, [master.id]: all };
+  }
+}
+
+// Great Cauldron, Once Per Turn (Army), Any Hero Phase.
+registerAbility({ id: GREAT_CAULDRON_ID, name: 'Great Cauldron', kind: 'activated', bsdata: true });
+registerAbility({
+  id: BLOODGRUEL_ID,
+  name: 'Bloodgruel',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { ward: 5 } : {}),
+});
+registerAbility({
+  id: SPINEMARROW_ID,
+  name: 'Spinemarrow',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon): Weapon =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+export function cauldronTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (!cauldronFilled(state, unit)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, MAWSEEKERS) &&
+      whollyWithinAndVisible(scenario, state, unit, u, CAULDRON_RANGE),
+  );
+}
+
+function useGreatCauldron(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, unit.owner, GREAT_CAULDRON_ID);
+  const gut = gutState(s, unit.owner);
+  gut.cauldrons = (gut.cauldrons ?? []).filter((id) => id !== unit.id);
+  // The NPC's pick: Spinemarrow for a unit that will fight, else Bloodgruel.
+  const fights =
+    inCombat(scenario, s, target) ||
+    (s.active === unit.owner &&
+      (npcNearestEnemy(scenario, s, target)?.gap ?? Infinity) <= CAULDRON_RANGE);
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player: unit.owner,
+    key: CAULDRON_KEY,
+    title: 'Great Cauldron',
+    prompt: `${unit.name}'s cauldron is now empty. Pick its effect on ${target.name} for the rest of the turn.`,
+    options: [
+      { id: 'bloodgruel', label: 'Bloodgruel', detail: 'Ward (5+).' },
+      { id: 'spinemarrow', label: 'Spinemarrow', detail: '+1 Attacks for its melee weapons.' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: [fights ? 'spinemarrow' : 'bloodgruel'],
+    data: { unit: unit.id, target: target.id },
+  });
+}
+
+export function useCauldronEffect(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  targetId: string,
+  pick: string,
+): void {
+  const target = ctx.s.units[targetId];
+  if (!target || target.status !== 'battlefield') return;
+  if (pick !== 'bloodgruel' && pick !== 'spinemarrow') illegal('Pick Bloodgruel or Spinemarrow.');
+  const name = pick === 'bloodgruel' ? 'Bloodgruel' : 'Spinemarrow';
+  addEffect(ctx.s, {
+    id: pick === 'bloodgruel' ? BLOODGRUEL_ID : SPINEMARROW_ID,
+    name,
+    sourceUnit: unitId,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'turn',
+  });
+  note(
+    ctx,
+    pick === 'bloodgruel'
+      ? `Great Cauldron (Bloodgruel): ${target.name} has Ward (5+) for the rest of the turn.`
+      : `Great Cauldron (Spinemarrow): ${target.name}'s melee weapons get +1 Attacks this turn.`,
+  );
+}
+
+// Torrent of Flame: +1 Damage for Fire Breath against Infantry.
+registerAbility({
+  id: TORRENT_OF_FLAME_ID,
+  name: 'Torrent of Flame',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (_self, sit, scenario) =>
+    sit.weapon.name.trim() === 'Fire Breath' && hasKeyword(scenario, sit.target, 'INFANTRY')
+      ? [{ stat: 'damage', value: 1, source: 'Torrent of Flame' }]
+      : [],
+});
+
+// Great Mawpot: Battlebroth, Vessel of the Gulping God (Your Hero Phase) and Throw 'Em In.
+registerAbility({ id: BATTLEBROTH_ID, name: 'Battlebroth', kind: 'activated', bsdata: true });
+registerAbility({
+  id: VESSEL_ID,
+  name: 'Vessel of the Gulping God',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: THROW_EM_IN_ID, name: "Throw 'Em In", kind: 'passive', bsdata: true });
+registerAbility({
+  id: VESSEL_EFFECT_ID,
+  name: 'Vessel of the Gulping God',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { castingBonus: 1 } : {}),
+});
+
+export function vesselTargets(scenario: Scenario, state: GameState, pot: UnitState) {
+  if (!mawpotFull(state, pot.owner)) return [];
+  return unitsOf(state, pot.owner).filter(
+    (u) =>
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      (profileOf(scenario, u).wizard ?? 0) > 0 &&
+      whollyWithinAndVisible(scenario, state, pot, u, VESSEL_RANGE),
+  );
+}
+
+export function battlebrothTargets(scenario: Scenario, state: GameState, pot: UnitState) {
+  if (!mawpotFull(state, pot.owner)) return [];
+  return unitsOf(state, pot.owner).filter(
+    (u) =>
+      isArmyUnit(scenario, u) && whollyWithinAndVisible(scenario, state, pot, u, BATTLEBROTH_RANGE),
+  );
+}
+
+function useVessel(ctx: Ctx, pot: UnitState, target: UnitState): void {
+  markUsed(pot, VESSEL_ID);
+  addEffect(ctx.s, {
+    id: VESSEL_EFFECT_ID,
+    name: 'Vessel of the Gulping God',
+    sourceUnit: pot.id,
+    targetUnit: target.id,
+    owner: pot.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Vessel of the Gulping God: +1 to ${target.name}'s casting rolls this turn.`);
+}
+
+function useBattlebroth(ctx: Ctx, pot: UnitState): void {
+  const { scenario, s } = ctx;
+  markUsed(pot, BATTLEBROTH_ID);
+  for (const u of battlebrothTargets(scenario, s, pot)) {
+    const heal = rollD3(ctx, pot.owner, `Battlebroth (${u.name})`);
+    healUnit(ctx, u, heal, 'Battlebroth');
+  }
+  gutState(s, pot.owner).mawpotEmpty = true;
+  note(ctx, 'Battlebroth: the Great Mawpot is now empty.');
+}
+
+/** Throw 'Em In: an enemy model slain within 12" of the empty Great Mawpot fills it (I331). */
+function updateMawpot(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pot = greatMawpotOf(scenario, s, player);
+  if (!pot) return;
+  const gut = gutState(s, player);
+  if (gut.mawpotEmpty) {
+    const near = new Set(gut.mawpotNear ?? []);
+    const filled = ctx.events.some((ev) => {
+      if (ev.t !== 'damage' || ev.slain <= 0) return false;
+      const u = s.units[ev.unit];
+      return (
+        !!u &&
+        u.owner !== player &&
+        (near.has(u.id) ||
+          (u.status === 'battlefield' && unitsWithin(scenario, pot, u, THROW_RANGE)))
+      );
+    });
+    if (filled) {
+      delete gut.mawpotEmpty;
+      note(ctx, "Throw 'Em In: the Great Mawpot is full again.");
+    }
+  }
+  const now = unitsOf(s, opponent(player))
+    .filter((u) => unitsWithin(scenario, pot, u, THROW_RANGE))
+    .map((u) => u.id);
+  if ((gut.mawpotNear ?? []).join() !== now.join()) gut.mawpotNear = now;
+}
+
+// Arcane Contortions: kept up to date as effects on the units it covers, since visibility reads
+// unit grants (I332).
+registerAbility({
+  id: ARCANE_CONTORTIONS_ID,
+  name: 'Arcane Contortions',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: CONTORT_ENEMY_ID,
+  name: 'Arcane Contortions',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { castingBonus: -1 } : {}),
+});
+registerAbility({
+  id: CONTORT_FRIEND_ID,
+  name: 'Arcane Contortions',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { castingBonus: 1 } : {}),
+});
+
+function updateContortions(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const seers = armyUnitsCarrying(scenario, s, player, ARCANE_CONTORTIONS_ID);
+  const held = (s.effects ?? []).filter(
+    (e) => (e.id === CONTORT_ENEMY_ID || e.id === CONTORT_FRIEND_ID) && e.owner === player,
+  );
+  if (seers.length === 0 && held.length === 0) return;
+  const want = new Map<string, { id: string; source: string }>();
+  for (const seer of seers) {
+    for (const e of unitsOf(s, opponent(player))) {
+      if (want.has(e.id) || !isWizardOrPriest(scenario, e)) continue;
+      if (
+        unitsWithin(scenario, seer, e, CONTORTIONS_RANGE) &&
+        isUnitVisible(scenario, s, seer, e)
+      ) {
+        want.set(e.id, { id: CONTORT_ENEMY_ID, source: seer.id });
+      }
+    }
+    for (const f of unitsOf(s, player)) {
+      if (want.has(f.id) || (profileOf(scenario, f).wizard ?? 0) === 0) continue;
+      if (!hasKeyword(scenario, f, MAWSEEKERS)) continue;
+      if (whollyWithinAndVisible(scenario, s, seer, f, CONTORTIONS_RANGE)) {
+        want.set(f.id, { id: CONTORT_FRIEND_ID, source: seer.id });
+      }
+    }
+  }
+  const stale = held.filter((e) => want.get(e.targetUnit)?.id !== e.id);
+  if (stale.length > 0) s.effects = (s.effects ?? []).filter((e) => !stale.includes(e));
+  for (const [target, w] of want) {
+    if (held.some((e) => e.targetUnit === target && e.id === w.id)) continue;
+    addEffect(s, {
+      id: w.id,
+      name: 'Arcane Contortions',
+      sourceUnit: w.source,
+      targetUnit: target,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+// Conduits of Gut Magic, Once Per Turn (Army), Any Hero Phase: the Wizard is picked when the
+// ability is used, and its next non-Summon spell is measured from the Gutseers (I333).
+registerAbility({
+  id: CONDUITS_ID,
+  name: 'Conduits of Gut Magic',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CONDUIT_EFFECT_ID,
+  name: 'Conduits of Gut Magic',
+  kind: 'passive',
+  effectSpellFrom: true,
+});
+
+export function conduitTargets(scenario: Scenario, state: GameState, seer: UnitState) {
+  return unitsOf(state, seer.owner).filter(
+    (u) =>
+      u.id !== seer.id &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      (profileOf(scenario, u).wizard ?? 0) > 0 &&
+      !(state.effects ?? []).some((e) => e.id === CONDUIT_EFFECT_ID && e.targetUnit === u.id) &&
+      whollyWithinAndVisible(scenario, state, seer, u, CONDUITS_RANGE),
+  );
+}
+
+function useConduits(ctx: Ctx, seer: UnitState, wizard: UnitState): void {
+  markArmyUsed(ctx.s, seer.owner, CONDUITS_ID);
+  addEffect(ctx.s, {
+    id: CONDUIT_EFFECT_ID,
+    name: 'Conduits of Gut Magic',
+    sourceUnit: seer.id,
+    targetUnit: wizard.id,
+    owner: seer.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Conduits of Gut Magic: ${wizard.name}'s next spell is measured from ${seer.name}.`);
+}
+
+// Personal Enforcers: Ward (5+) for the Ironguts and the Ogor Mawtribes Infantry Heroes within
+// their combat range.
+const enforcedHero = (scenario: Scenario, u: UnitState, owner: PlayerId): boolean =>
+  u.owner === owner &&
+  u.status === 'battlefield' &&
+  hasKeyword(scenario, u, 'HERO') &&
+  hasKeyword(scenario, u, 'INFANTRY') &&
+  hasKeyword(scenario, u, MAWTRIBES);
+
+registerAbility({
+  id: PERSONAL_ENFORCERS_ID,
+  name: 'Personal Enforcers',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) => {
+    if (unit.owner !== source.owner) return {};
+    if (unit.id === source.id) {
+      return unitsOf(state, source.owner).some(
+        (h) =>
+          h.id !== source.id &&
+          enforcedHero(scenario, h, source.owner) &&
+          unitsWithin(scenario, source, h, COMBAT_RANGE),
+      )
+        ? { ward: 5 }
+        : {};
+    }
+    return enforcedHero(scenario, unit, source.owner) &&
+      unitsWithin(scenario, source, unit, COMBAT_RANGE)
+      ? { ward: 5 }
+      : {};
+  },
+});
+
+// Displays of Might and Gutless change who may use Bull Charge (`bullChargeTargets`).
+registerAbility({
+  id: DISPLAYS_OF_MIGHT_ID,
+  name: 'Displays of Might',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({ id: GUTLESS_ID, name: 'Gutless', kind: 'passive', bsdata: true });
+
+/** Whether `unit` may use Bull Charge now, given the army's uses this turn. */
+function bullChargeOpen(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (carries(scenario, unit, GUTLESS_ID)) return false;
+  if (!armyUsed(state, unit.owner, BULL_CHARGE_ID)) return true;
+  return (
+    carries(scenario, unit, DISPLAYS_OF_MIGHT_ID) &&
+    !armyUsed(state, unit.owner, DISPLAYS_OF_MIGHT_ID)
+  );
+}
+
+// Been There, Done That, Once Per Turn (Army): used against the first enemy spell or prayer that
+// picks the Maneaters as a target each turn (I334).
+registerAbility({
+  id: BEEN_THERE_ID,
+  name: 'Been There, Done That',
+  kind: 'activated',
+  bsdata: true,
+  shrugsOffAbility: (ctx, self, source) => {
+    if (source.owner === self.owner || armyUsed(ctx.s, self.owner, BEEN_THERE_ID)) return false;
+    markArmyUsed(ctx.s, self.owner, BEEN_THERE_ID);
+    const die = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: self.owner,
+      label: 'Been There, Done That (4+)',
+      dice: [die],
+    });
+    if (die < BEEN_THERE_TARGET) return false;
+    note(ctx, `Been There, Done That: the ability has no effect on ${self.name}.`);
+    return true;
+  },
+});
+
+// Firing from the Belly, Once Per Turn (Army), Your Shooting Phase.
+registerAbility({
+  id: FIRING_FROM_THE_BELLY_ID,
+  name: 'Firing from the Belly',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FIRING_EFFECT_ID,
+  name: 'Firing from the Belly',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'shoot'
+      ? [{ stat: 'hit', value: 1, source: 'Firing from the Belly' }]
+      : [],
+});
+
+// Powder Gnoblars: tokens from the unit's starting models; each re-rolls 1 hit roll of 1 in a
+// Shoot ability, and is removed after it if that attack misses (I335).
+/** The unit's Powder Gnoblars left on the battlefield. */
+export function powderGnoblars(scenario: Scenario, state: GameState, unit: UnitState): number {
+  const start = POWDER_TOKENS * Math.floor(profileOf(scenario, unit).models.length / POWDER_PER);
+  return Math.max(0, start - (readGut(state, unit.owner).powderLost?.[unit.id] ?? 0));
+}
+
+registerAbility({
+  id: POWDER_GNOBLARS_ID,
+  name: 'Powder Gnoblars',
+  kind: 'passive',
+  bsdata: true,
+  hitOneRerolls: (self, scenario, state) =>
+    Math.max(
+      0,
+      powderGnoblars(scenario, state, self) -
+        (readGut(state, self.owner).powderShot?.[self.id]?.used ?? 0),
+    ),
+  afterHitOneRerolls: (ctx, self, rerolled, missed) => {
+    const gut = gutState(ctx.s, self.owner);
+    const so = gut.powderShot?.[self.id] ?? { used: 0, missed: 0 };
+    gut.powderShot = {
+      ...gut.powderShot,
+      [self.id]: { used: so.used + rerolled, missed: so.missed + missed },
+    };
+  },
+  afterShoot: (ctx, self) => {
+    const shot = readGut(ctx.s, self.owner).powderShot?.[self.id];
+    if (!shot) return;
+    const gut = gutState(ctx.s, self.owner);
+    gut.powderShot = Object.fromEntries(
+      Object.entries(gut.powderShot ?? {}).filter(([id]) => id !== self.id),
+    );
+    if (shot.used > 0) {
+      note(ctx, `Powder Gnoblars: ${self.name} re-rolled ${shot.used} hit roll(s) of 1.`);
+    }
+    if (shot.missed > 0) {
+      gut.powderLost = {
+        ...gut.powderLost,
+        [self.id]: (gut.powderLost?.[self.id] ?? 0) + shot.missed,
+      };
+      note(ctx, `Powder Gnoblars: ${shot.missed} of ${self.name}'s Powder Gnoblars are removed.`);
+    }
+  },
+});
+
+// A Taste for the Arcane, Any Combat Phase: in the start-of-combat window (I336).
+registerAbility({
+  id: TASTE_FOR_THE_ARCANE_ID,
+  name: 'A Taste for the Arcane',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: TASTE_EFFECT_ID,
+  name: 'A Taste for the Arcane',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon): Weapon => {
+    if (unit.id !== eff.targetUnit || weapon.kind !== 'melee') return weapon;
+    if (weapon.abilities.some((a) => a.t === 'crit2Hits')) {
+      return {
+        ...weapon,
+        abilities: [
+          ...weapon.abilities.filter((a) => a.t !== 'crit2Hits' && a.t !== 'critMortal'),
+          { t: 'critMortal' },
+        ],
+        abilityText: [
+          ...weapon.abilityText.filter((t) => t !== 'Crit (2 Hits)' && t !== 'Crit (Mortal)'),
+          'Crit (Mortal)',
+        ],
+      };
+    }
+    return {
+      ...weapon,
+      abilities: [...weapon.abilities, { t: 'crit2Hits' }],
+      abilityText: [...weapon.abilityText, 'Crit (2 Hits)'],
+    };
+  },
+});
+
+export function tasteAvailable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    state.phase === 'combat' &&
+    unit.status === 'battlefield' &&
+    carries(scenario, unit, TASTE_FOR_THE_ARCANE_ID) &&
+    !usedThisPhase(unit, TASTE_FOR_THE_ARCANE_ID) &&
+    [...unitsOf(state, 0), ...unitsOf(state, 1)].some(
+      (u) =>
+        u.id !== unit.id &&
+        isArmyUnit(scenario, u) &&
+        isWizardOrPriest(scenario, u) &&
+        unitsWithin(scenario, unit, u, TASTE_RANGE),
+    )
+  );
+}
+
+function useTaste(ctx: Ctx, unit: UnitState): void {
+  markUsed(unit, TASTE_FOR_THE_ARCANE_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'A Taste for the Arcane (3+)',
+    dice: [die],
+  });
+  if (die < TASTE_TARGET) return;
+  addEffect(ctx.s, {
+    id: TASTE_EFFECT_ID,
+    name: 'A Taste for the Arcane',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `A Taste for the Arcane: ${unit.name}'s melee weapons have Crit (2 Hits) this turn.`);
+}
+
+// Nasty Traps and Tricks, Once Per Turn (Army), Any Charge Phase.
+registerAbility({
+  id: NASTY_TRAPS_ID,
+  name: 'Nasty Traps and Tricks',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function useNastyTraps(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, NASTY_TRAPS_ID);
+  const roll = rollD3(ctx, unit.owner, 'Nasty Traps and Tricks (2+)');
+  if (roll >= NASTY_TARGET) inflictMortalDamage(ctx, target, roll, 'Nasty Traps and Tricks');
+}
+
+// Obliterating Blast, Once Per Turn (Army), Your Shooting Phase: a Shoot ability, so the
+// Ironblaster does not also shoot (I337).
+registerAbility({
+  id: OBLITERATING_BLAST_ID,
+  name: 'Obliterating Blast',
+  kind: 'activated',
+  bsdata: true,
+});
+
+export function blastTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (unit.moved === 'run' || unit.moved === 'retreat' || unit.shot) return [];
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (u) =>
+      !profileOf(scenario, u).isFactionTerrain &&
+      unitsWithin(scenario, unit, u, BLAST_RANGE) &&
+      isUnitVisible(scenario, state, unit, u),
+  );
+}
+
+/** The units the line between the closest points of `unit` and `target` passes across. */
+export function collateralTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  target: UnitState,
+): UnitState[] {
+  let best: { gap: number; a: readonly [number, number]; b: readonly [number, number] } | null =
+    null;
+  for (const fa of unitFootprints(scenario, unit)) {
+    for (const fb of unitFootprints(scenario, target)) {
+      const c = footprintClosestPoints(fa, fb);
+      if (!best || c.gap < best.gap) best = c;
+    }
+  }
+  if (!best) return [];
+  const { a, b } = best;
+  return [...unitsOf(state, 0), ...unitsOf(state, 1)].filter(
+    (u) =>
+      u.id !== unit.id &&
+      u.id !== target.id &&
+      !profileOf(scenario, u).isFactionTerrain &&
+      unitFootprints(scenario, u).some((fp) => segmentCrossesFootprint(fp, a, b)),
+  );
+}
+
+function useBlast(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, unit.owner, OBLITERATING_BLAST_ID);
+  unit.shot = true;
+  const collateral = collateralTargets(scenario, s, unit, target);
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: 'Obliterating Blast (3+)',
+    dice: [die],
+  });
+  if (die < BLAST_TARGET) {
+    note(ctx, `Obliterating Blast: ${unit.name}'s shot goes wide.`);
+    return;
+  }
+  inflictMortalDamage(ctx, target, die, 'Obliterating Blast');
+  for (const u of collateral) {
+    const d3 = rollD3(ctx, unit.owner, `Obliterating Blast (${u.name})`);
+    inflictMortalDamage(ctx, u, d3, 'Obliterating Blast');
+  }
+}
+
+// Rain of Scrap, Once Per Turn (Army), Any Shooting Phase: offered in your shooting phase once
+// the Scraplauncher has shot (I338).
+registerAbility({ id: RAIN_OF_SCRAP_ID, name: 'Rain of Scrap', kind: 'activated', bsdata: true });
+registerAbility({
+  id: RAIN_SLOW_ID,
+  name: 'Rain of Scrap',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit && typeof eff.data?.slow === 'number'
+      ? { moveBonus: -eff.data.slow }
+      : {},
+});
+registerAbility({
+  id: RAIN_PIN_ID,
+  name: 'Rain of Scrap',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { cannotRun: true, cannotRetreat: true } : {},
+});
+
+/** Damage points the Scraplauncher's shooting attacks allocated to each target this phase. */
+export function scrapDealt(state: GameState, unit: UnitState): { [target: string]: number } {
+  const gut = readGut(state, unit.owner);
+  if (gut.scrapPhase !== `${state.round}:${state.active}:${state.phase}`) return {};
+  return gut.scrap?.[unit.id] ?? {};
+}
+
+export function rainTargets(state: GameState, unit: UnitState): UnitState[] {
+  const dealt = scrapDealt(state, unit);
+  return Object.keys(dealt)
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => !!u && u.status === 'battlefield' && (dealt[u.id] ?? 0) > 0);
+}
+
+function useRain(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, unit.owner, RAIN_OF_SCRAP_ID);
+  const x = scrapDealt(s, unit)[target.id] ?? 0;
+  const slow = Math.min(x, Math.max(0, profileOf(scenario, target).move - 1));
+  if (slow > 0) {
+    addEffect(s, {
+      id: RAIN_SLOW_ID,
+      name: `Rain of Scrap: -${slow}" Move`,
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+      data: { slow },
+    });
+    note(ctx, `Rain of Scrap: ${target.name} has -${slow}" Move until your next turn.`);
+  }
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rain of Scrap (3+)', dice: [die] });
+  if (die < RAIN_TARGET) return;
+  addEffect(s, {
+    id: RAIN_PIN_ID,
+    name: 'Rain of Scrap: pinned',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(ctx, `Rain of Scrap: ${target.name} cannot Run or Retreat until your next turn.`);
+}
+
+/**
+ * The activated OM6b and OM6c abilities: the phase they are used in, whether they are also
+ * offered in the opponent's turn (after the active player finishes the phase), their targets
+ * (null: not now; an empty list for an ability with no target) and what they do.
+ */
+interface GutActivated {
+  id: string;
+  name: string;
+  phase: 'hero' | 'movement' | 'shooting' | 'charge';
+  opponentsTurn?: boolean;
+  needsTarget: boolean;
+  targets: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[] | null;
+  use: (ctx: Ctx, unit: UnitState, target: UnitState | undefined) => void;
+}
+
+const onceFree = (state: GameState, unit: UnitState, id: string): boolean =>
+  !armyUsed(state, unit.owner, id);
+
+const GUT_ACTIVATED: readonly GutActivated[] = [
+  {
+    id: VESSEL_ID,
+    name: 'Vessel of the Gulping God',
+    phase: 'hero',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, VESSEL_ID) && !usedThisPhase(unit, VESSEL_ID)
+        ? vesselTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useVessel(ctx, unit, target!),
+  },
+  {
+    id: BATTLEBROTH_ID,
+    name: 'Battlebroth',
+    phase: 'hero',
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, BATTLEBROTH_ID) &&
+      !usedThisPhase(unit, BATTLEBROTH_ID) &&
+      mawpotFull(state, unit.owner)
+        ? []
+        : null,
+    use: (ctx, unit) => useBattlebroth(ctx, unit),
+  },
+  {
+    id: CONDUITS_ID,
+    name: 'Conduits of Gut Magic',
+    phase: 'hero',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, CONDUITS_ID) && onceFree(state, unit, CONDUITS_ID)
+        ? conduitTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useConduits(ctx, unit, target!),
+  },
+  {
+    id: GREAT_CAULDRON_ID,
+    name: 'Great Cauldron',
+    phase: 'hero',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, GREAT_CAULDRON_ID) && onceFree(state, unit, GREAT_CAULDRON_ID)
+        ? cauldronTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useGreatCauldron(ctx, unit, target!),
+  },
+  {
+    id: TROGG_GUTS_ID,
+    name: 'Trogg-Guts',
+    phase: 'movement',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, TROGG_GUTS_ID) && onceFree(state, unit, TROGG_GUTS_ID)
+        ? troggTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useTroggGuts(ctx, unit, target!),
+  },
+  {
+    id: FIRING_FROM_THE_BELLY_ID,
+    name: 'Firing from the Belly',
+    phase: 'shooting',
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, FIRING_FROM_THE_BELLY_ID) &&
+      onceFree(state, unit, FIRING_FROM_THE_BELLY_ID) &&
+      unit.moved === null &&
+      !unit.setUpThisTurn &&
+      !unit.shot
+        ? []
+        : null,
+    use: (ctx, unit) => {
+      markArmyUsed(ctx.s, unit.owner, FIRING_FROM_THE_BELLY_ID);
+      addEffect(ctx.s, {
+        id: FIRING_EFFECT_ID,
+        name: 'Firing from the Belly',
+        sourceUnit: unit.id,
+        targetUnit: unit.id,
+        owner: unit.owner,
+        expires: 'turn',
+      });
+      note(ctx, `Firing from the Belly: +1 to hit for ${unit.name}'s shooting attacks this turn.`);
+    },
+  },
+  {
+    id: OBLITERATING_BLAST_ID,
+    name: 'Obliterating Blast',
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, OBLITERATING_BLAST_ID) && onceFree(state, unit, OBLITERATING_BLAST_ID)
+        ? blastTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useBlast(ctx, unit, target!),
+  },
+  {
+    id: RAIN_OF_SCRAP_ID,
+    name: 'Rain of Scrap',
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, RAIN_OF_SCRAP_ID) && onceFree(state, unit, RAIN_OF_SCRAP_ID)
+        ? rainTargets(state, unit)
+        : null,
+    use: (ctx, unit, target) => useRain(ctx, unit, target!),
+  },
+  {
+    id: NASTY_TRAPS_ID,
+    name: 'Nasty Traps and Tricks',
+    phase: 'charge',
+    opponentsTurn: true,
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, NASTY_TRAPS_ID) && onceFree(state, unit, NASTY_TRAPS_ID)
+        ? enemyUnitsInCombat(scenario, state, unit).filter((e) => e.charged)
+        : null,
+    use: (ctx, unit, target) => useNastyTraps(ctx, unit, target!),
+  },
+];
+
+/** The targets of the activated ability `def` for `unit` now, or null when it cannot be used. */
+function gutTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  def: GutActivated,
+): UnitState[] | null {
+  if (unit.status !== 'battlefield' || state.phase !== def.phase) return null;
+  const targets = def.targets(scenario, state, unit);
+  if (!targets || (def.needsTarget && targets.length === 0)) return null;
+  return targets;
+}
+
+function gutUnitOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (decision.kind !== 'main' || !ownMain(state, unit, decision, decision.phase)) return [];
+  const out: UnitOption[] = [];
+  for (const def of GUT_ACTIVATED) {
+    const targets = gutTargets(scenario, state, unit, def);
+    if (!targets) continue;
+    out.push({
+      t: 'ability',
+      abilityId: def.id,
+      name: def.name,
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    });
+  }
+  return out;
+}
+
+/** The activated abilities offered in the opponent's turn once it has finished `phase`. */
+function gutReactions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.active === player) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    for (const def of GUT_ACTIVATED) {
+      if (!def.opponentsTurn) continue;
+      const targets = gutTargets(scenario, state, u, def);
+      if (!targets) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: def.id,
+        name: def.name,
+        unit: u.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  }
+  return out;
+}
+
+/** The start-of-combat window: A Taste for the Arcane. */
+function gutCombatWindowOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  return unitsOf(state, player)
+    .filter((u) => tasteAvailable(scenario, state, u))
+    .map((u) => ({
+      ability: 'pack' as const,
+      abilityId: TASTE_FOR_THE_ARCANE_ID,
+      name: 'A Taste for the Arcane',
+      unit: u.id,
+      cost: 0,
+    }));
+}
+
+/** Uses an OM6b or OM6c activated ability; false when `abilityId` is not one of them. */
+function useGutAbility(ctx: Ctx, unitId: string, abilityId: string, targetId?: string): boolean {
+  const { scenario, s } = ctx;
+  if (abilityId === TASTE_FOR_THE_ARCANE_ID) {
+    const unit = s.units[unitId];
+    if (!unit || !tasteAvailable(scenario, s, unit)) {
+      illegal('A Taste for the Arcane cannot be used now.');
+    }
+    useTaste(ctx, unit);
+    return true;
+  }
+  const def = GUT_ACTIVATED.find((d) => d.id === abilityId);
+  if (!def) return false;
+  const unit = s.units[unitId];
+  const targets = unit ? gutTargets(scenario, s, unit, def) : null;
+  if (!unit || !targets) illegal(`${def.name} cannot be used now.`);
+  let target: UnitState | undefined;
+  if (def.needsTarget) {
+    target = targets.find((u) => u.id === targetId);
+    if (!target) illegal(`Pick a legal target for ${def.name}.`);
+  }
+  def.use(ctx, unit, target);
+  return true;
+}
+
+/** OM6b and OM6c bookkeeping after every action and at the start of each phase. */
+function updateGutbusters(ctx: Ctx, player: PlayerId): void {
+  updateCauldrons(ctx, player);
+  updateMawpot(ctx, player);
+  updateContortions(ctx, player);
+}
+
+/** Clears OM6b's per-turn state. */
+function resetGutTurn(ctx: Ctx, player: PlayerId): void {
+  const g = readGut(ctx.s, player);
+  if (!g.brawlerAsked && !g.brawler && !g.meat && !g.potFoes) return;
+  const gut = gutState(ctx.s, player);
+  delete gut.brawlerAsked;
+  delete gut.brawler;
+  delete gut.meat;
+  delete gut.potFoes;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
@@ -2547,9 +3976,11 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     askFrosts(ctx, player);
     askTrophy(ctx, player);
     askLarder(ctx, player);
+    askBigName(ctx, player);
   },
   startOfTurn(ctx, player) {
     useIre(ctx, player);
+    resetGutTurn(ctx, player);
     const st = readState(ctx.s, player);
     if (!st.fed && !st.eaten && !st.eatenTargets && !st.poweredThrough && !st.chargeRolls) return;
     const state = stateOf(ctx.s, player);
@@ -2565,10 +3996,13 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     updateBearerRanges(ctx, player);
     askFrenzied(ctx, player);
     askClosingTheJaws(ctx, player);
+    updateGutbusters(ctx, player);
   },
   afterAction(ctx, player) {
     noteFed(ctx, player);
     trackTurn(ctx, player);
+    trackGutTurn(ctx, player);
+    updateGutbusters(ctx, player);
     settleHeadButcher(ctx, player);
     settleAlpha(ctx, player);
     updateMysteryMeat(ctx, player);
@@ -2577,9 +4011,12 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
   },
   afterActionChoices(ctx, player) {
     demolishWithButcher(ctx, player);
+    resolveBrawlerguts(ctx, player);
+    askBrawlerguts(ctx, player);
   },
   turnEndChoices(ctx, player) {
     useCoolTempers(ctx, player);
+    useMoreMeat(ctx, player);
     // The last question pushed is asked first: Eat 'Em Alive, then Hungry Sinkhole, then Grub's
     // Up, Mateys! and Feast of Bloodshed, which may use what the others did (I307).
     askFeast(ctx, player);
@@ -2595,21 +4032,28 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       ...smashOption(scenario, state, unit, decision),
       ...mantleOption(scenario, state, unit, decision),
       ...depthsOption(scenario, state, unit, decision),
+      ...gutUnitOptions(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
     return [
       ...combatWindowOptions(scenario, state, player),
       ...om6CombatWindowOptions(scenario, state, player),
+      ...gutCombatWindowOptions(scenario, state, player),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
     return [
       ...bullChargeReactions(scenario, state, player),
       ...om5EndOfPhaseOptions(scenario, state, player),
+      ...gutReactions(scenario, state, player),
     ];
   },
+  endOfMovementOptions(scenario, state, player) {
+    return gutReactions(scenario, state, player);
+  },
   useAbility(ctx, action) {
+    if (useGutAbility(ctx, action.unit, action.abilityId, action.target)) return true;
     switch (action.abilityId) {
       case BULL_CHARGE_ID:
         useBullCharge(ctx, action.unit, action.target);
@@ -2687,6 +4131,18 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       case FROSTS_KEY:
         if (ids[0] === 'yes') useFrosts(ctx, frame.player, unit);
         return;
+      case BIG_NAME_KEY:
+        if (ids[0]) useBigName(ctx, frame.player, unit, ids[0]);
+        askBigName(ctx, frame.player);
+        return;
+      case BRAWLER_KEY:
+        answerBrawlerguts(ctx, frame.player, unit, ids);
+        return;
+      case CAULDRON_KEY:
+        if (ids[0]) {
+          useCauldronEffect(ctx, frame.player, unit, String(frame.data?.target ?? ''), ids[0]);
+        }
+        return;
     }
   },
 };
@@ -2720,7 +4176,22 @@ const NPC_REACTIONS: readonly string[] = [
   MANTLE_OF_ENTRAILS_ID,
   GRUMPY_ALPHA_ID,
   FEROCIOUS_SABREFANGS_ID,
+  GREAT_CAULDRON_ID,
+  TROGG_GUTS_ID,
+  NASTY_TRAPS_ID,
+  TASTE_FOR_THE_ARCANE_ID,
 ];
+
+/** Conduits of Gut Magic: worth it when the Gutseers are at least this much nearer the foe. */
+const NPC_CONDUIT_GAIN = 3;
+/** Battlebroth: only once the units it would heal have taken this much damage. */
+const NPC_BROTH_DAMAGE = 2;
+
+/** The unit nearest to an enemy unit (the first on a tie). */
+function npcFrontline(scenario: Scenario, state: GameState, units: UnitState[]) {
+  const gap = (u: UnitState) => npcNearestEnemy(scenario, state, u)?.gap ?? Infinity;
+  return [...units].sort((a, b) => gap(a) - gap(b))[0];
+}
 
 /** Units the NPC keeps on the battlefield before it sends a unit lurking on the fringes. */
 const NPC_LURK_MIN_UNITS = 3;
@@ -2768,6 +4239,28 @@ function npcTarget(
       return units.find(
         (u) => (npcNearestEnemy(scenario, state, u)?.gap ?? Infinity) <= NPC_ALPHA_REACH,
       )?.id;
+    case TROGG_GUTS_ID:
+    case GREAT_CAULDRON_ID:
+      return npcFrontline(scenario, state, units)?.id;
+    case CONDUITS_ID: {
+      // The Wizard whose spells reach further from the Gutseers.
+      const seerGap = npcNearestEnemy(scenario, state, unit)?.gap ?? Infinity;
+      return units.find(
+        (w) => seerGap + NPC_CONDUIT_GAIN < (npcNearestEnemy(scenario, state, w)?.gap ?? Infinity),
+      )?.id;
+    }
+    case OBLITERATING_BLAST_ID: {
+      // No friendly unit in the line of fire; the most points.
+      const safe = units.filter(
+        (t) => !collateralTargets(scenario, state, unit, t).some((c) => c.owner === unit.owner),
+      );
+      return safe.sort((a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points)[0]
+        ?.id;
+    }
+    case RAIN_OF_SCRAP_ID: {
+      const dealt = scrapDealt(state, unit);
+      return [...units].sort((a, b) => (dealt[b.id] ?? 0) - (dealt[a.id] ?? 0))[0]?.id;
+    }
     case FROM_THE_DEPTHS_ID:
       // Only for the D3 mortal damage: a unit in combat that has not eaten this turn.
       return units.find(
@@ -2884,7 +4377,6 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
   chooseAction(engine, state, player) {
     const d = engine.decision(state);
     if (!d) return null;
-    const { scenario } = engine;
     if (d.kind === 'reaction' && d.player === player) {
       for (const option of d.options) {
         if (option.ability !== 'pack' || !NPC_REACTIONS.includes(option.abilityId ?? '')) continue;
@@ -2920,32 +4412,55 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
     }
     if (d.kind !== 'main' || state.active !== player || state.stack.length !== 0) return null;
     if (d.phase === 'hero') {
+      // Conduits of Gut Magic and Vessel of the Gulping God before any spell is cast.
+      const prep = npcUnitAbility(engine, state, player, d, [CONDUITS_ID, VESSEL_ID]);
+      if (prep) return prep;
       const maw = npcMawOpens(engine, state, player);
       if (maw) return maw;
     }
-    for (const unit of unitsOf(state, player)) {
-      if (unit.status !== 'battlefield') continue;
-      for (const option of OGOR_MAWTRIBES_EXTENSION.unitOptions!(scenario, state, unit, d)) {
-        if (option.t !== 'ability') continue;
-        if (option.abilityId === STEP_AWAY_ID && unit.damage < NPC_STEP_AWAY_DAMAGE) continue;
-        // Smash and Grab once every unit that can still charge has done so.
-        if (option.abilityId === SMASH_AND_GRAB_ID && npcChargesLeft(engine, state, player))
-          continue;
-        const target =
-          option.targets.length === 0
-            ? undefined
-            : npcTarget(engine, state, unit, option.abilityId, option.targets);
-        if (option.targets.length > 0 && !target) continue;
-        const action: Action = {
-          t: 'ability',
-          unit: unit.id,
-          abilityId: option.abilityId,
-          ...(target ? { target } : {}),
-        };
-        if (npcTakes(engine, state, action)) return action;
-      }
-    }
-    return null;
+    return npcUnitAbility(engine, state, player, d);
   },
 };
+
+/** The first of the army's own abilities (of `only`, if given) the NPC uses now. */
+function npcUnitAbility(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  d: Decision,
+  only?: readonly string[],
+): Action | null {
+  const { scenario } = engine;
+  for (const unit of unitsOf(state, player)) {
+    if (unit.status !== 'battlefield') continue;
+    for (const option of OGOR_MAWTRIBES_EXTENSION.unitOptions!(scenario, state, unit, d)) {
+      if (option.t !== 'ability') continue;
+      if (only && !only.includes(option.abilityId)) continue;
+      if (option.abilityId === STEP_AWAY_ID && unit.damage < NPC_STEP_AWAY_DAMAGE) continue;
+      // Smash and Grab once every unit that can still charge has done so.
+      if (option.abilityId === SMASH_AND_GRAB_ID && npcChargesLeft(engine, state, player)) continue;
+      // Battlebroth once its units have taken some damage.
+      if (
+        option.abilityId === BATTLEBROTH_ID &&
+        battlebrothTargets(scenario, state, unit).reduce((n, u) => n + u.damage, 0) <
+          NPC_BROTH_DAMAGE
+      ) {
+        continue;
+      }
+      const target =
+        option.targets.length === 0
+          ? undefined
+          : npcTarget(engine, state, unit, option.abilityId, option.targets);
+      if (option.targets.length > 0 && !target) continue;
+      const action: Action = {
+        t: 'ability',
+        unit: unit.id,
+        abilityId: option.abilityId,
+        ...(target ? { target } : {}),
+      };
+      if (npcTakes(engine, state, action)) return action;
+    }
+  }
+  return null;
+}
 registerNpcHook(OGOR_MAWTRIBES_NPC);

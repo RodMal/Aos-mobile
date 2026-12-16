@@ -512,6 +512,45 @@ export interface AbilityDefinition {
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
   /**
+   * While an ActiveEffect of this id is in play: true when `unit` (any unit, not only the
+   * effect's target) cannot use RAMPAGE abilities now (Big Name: Giant-wrestler).
+   */
+  effectAuraPreventsRampage?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), the range and visibility of
+   * its next non-Summon spell are measured from the effect's `sourceUnit` instead, which is also
+   * treated as the caster for unbinding; the effect is then used up (Conduits of Gut Magic).
+   */
+  effectSpellFrom?: boolean;
+  /**
+   * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
+   * used by `source`: true when that ability has no effect on it (Been There, Done That). The
+   * definition rolls and records its own use.
+   */
+  shrugsOffAbility?: (
+    ctx: StepCtx,
+    self: UnitState,
+    source: UnitState,
+    abilityId: string,
+  ) => boolean;
+  /**
+   * Shooting attacks by a unit with this ability: how many unmodified hit rolls of 1 it may
+   * re-roll in its current Shoot ability (Powder Gnoblars), 0 for none.
+   */
+  hitOneRerolls?: (self: UnitState, scenario: Scenario, state: GameState) => number;
+  /**
+   * After one allocation of such shooting attacks: how many hit rolls of 1 were re-rolled and
+   * how many of those re-rolled attacks missed.
+   */
+  afterHitOneRerolls?: (ctx: StepCtx, self: UnitState, rerolled: number, missed: number) => void;
+  /** Once a unit with this ability has resolved a Shoot ability's attacks (Powder Gnoblars). */
+  afterShoot?: (ctx: StepCtx, self: UnitState) => void;
+  /**
    * While an ActiveEffect of this id is on a unit, each time that unit uses a command: true when
    * the command has no effect (it is still paid for and counts as used; Mantle of Entrails).
    */

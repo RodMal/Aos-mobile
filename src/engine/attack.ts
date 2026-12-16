@@ -79,6 +79,8 @@ export interface AttackInput {
   /** An unmodified hit roll up to this value fails and the sequence ends (The Croneseer: 4). */
   hitFailsUpTo?: number;
   chooseReroll?: (kind: 'hit' | 'wound' | 'save', die: number) => boolean;
+  /** Up to this many unmodified hit rolls of 1 are re-rolled (Powder Gnoblars). */
+  hitOneRerolls?: number;
 }
 
 /** Thrown by a `chooseReroll` that needs the player's answer before the sequence can go on. */
@@ -106,6 +108,8 @@ export interface AttackRoll {
   dice: { hit: number[]; wound: number[]; save: number[] };
   /** Which of the offered re-rolls were spent. */
   rerolled: { hit: boolean; wound: boolean; save: boolean };
+  /** With `hitOneRerolls`: how many hit rolls of 1 were re-rolled, and how many of those missed. */
+  hitOnes?: { rerolled: number; missed: number };
 }
 
 export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRoll {
@@ -142,13 +146,18 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
   let crits = 0;
   const critOn = input.critOn ?? 6;
   const failsUpTo = input.hitFailsUpTo ?? 0;
+  const hitFails = (d: number): boolean =>
+    d <= failsUpTo || (!(d >= critOn && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit));
+  let onesLeft = input.hitOneRerolls ?? 0;
+  const hitOnes = { rerolled: 0, missed: 0 };
   for (let i = 0; i < input.attacks; i++) {
-    const die = roll(
-      'hit',
-      (d) =>
-        d <= failsUpTo ||
-        (!(d >= critOn && crit !== null) && !hitSucceeds(d, weapon.hit, mods.hit)),
-    );
+    let die = roll('hit', hitFails);
+    if (die === 1 && onesLeft > 0) {
+      onesLeft--;
+      hitOnes.rerolled++;
+      die = rng.int(1, 6);
+      if (hitFails(die)) hitOnes.missed++;
+    }
     hitDice.push(die);
     if (die <= failsUpTo) continue;
     if (die >= critOn && crit !== null) crits++;
@@ -203,6 +212,7 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
     crit,
     dice: { hit: hitDice, wound: woundDice, save: saveDice },
     rerolled,
+    ...(input.hitOneRerolls ? { hitOnes } : {}),
   };
 }
 

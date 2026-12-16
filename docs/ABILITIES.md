@@ -443,7 +443,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **35 implemented, 0 partly, 87 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **47 implemented, 0 partly, 75 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -482,18 +482,18 @@ Counts: **35 implemented, 0 partly, 87 missing** (122 rows). These rows are not 
 | Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Implemented (OM6, I323)       | OM6  |
 | Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Implemented (OM6, I322)       | OM6  |
 | Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Implemented (OM6, I324, I325) | OM6  |
-| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Missing                       | OM6b |
-| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Missing                       | OM6b |
-| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Missing                       | OM6b |
-| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Missing                       | OM6b |
-| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Missing                       | OM6b |
-| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Missing                       | OM6b |
-| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Missing                       | OM6b |
-| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Missing                       | OM6b |
-| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Missing                       | OM6b |
-| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Missing                       | OM6b |
-| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Missing                       | OM6b |
-| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Missing                       | OM6b |
+| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Implemented (OM6b, I327)      | OM6b |
+| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Implemented (OM6b, I328)      | OM6b |
+| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Implemented (OM6b)            | OM6b |
+| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Implemented (OM6b, I329)      | OM6b |
+| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Implemented (OM6b, I330)      | OM6b |
+| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Implemented (OM6b, I330)      | OM6b |
+| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Implemented (OM6b)            | OM6b |
+| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Implemented (OM6b, I331)      | OM6b |
+| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Implemented (OM6b, I331)      | OM6b |
+| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Implemented (OM6b, I331)      | OM6b |
+| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Implemented (OM6b, I332)      | OM6b |
+| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Implemented (OM6b, I333)      | OM6b |
 | Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Missing                       | OM6c |
 | Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Missing                       | OM6c |
 | Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Missing                       | OM6c |
