@@ -68,7 +68,7 @@ import type {
   UnitState,
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
-import './seraphonEnhancements.js';
+import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
@@ -773,6 +773,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       .flatMap((u) => [
         ...thunderousOptions(scenario, state, u),
         ...callOfItzlOptions(scenario, state, u),
+        ...titanicSlamOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
   },
@@ -810,6 +811,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case CALL_OF_ITZL_ID:
         useCallOfItzl(ctx, unit, action.target);
+        return true;
+      case TITANIC_SLAM_ID:
+        useTitanicSlam(ctx, unit, action.target);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);
