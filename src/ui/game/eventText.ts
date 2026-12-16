@@ -160,6 +160,12 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
         player: ev.player,
       };
     case 'cast':
+      if (ev.fixed) {
+        return {
+          text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (Coatl Familiar: ${ev.total} vs ${ev.targetValue}+).`,
+          kind: 'major',
+        };
+      }
       if (ev.miscast) {
         return {
           text: `${ctx.unitName(ev.unit)} miscasts ${ev.ability} (${rollExpr(ev.dice, ev.total)}).`,
@@ -176,6 +182,12 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
         kind: 'major',
       };
     case 'chant':
+      if (ev.fixed) {
+        return {
+          text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (Coatl Familiar: ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ' — answered!' : '.'}`,
+          kind: 'major',
+        };
+      }
       return {
         text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (rolled ${ev.die}, total ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ' — answered!' : ` (${ev.ritualPoints} ritual pts)`}.`,
         kind: 'major',

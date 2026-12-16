@@ -4,12 +4,17 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 73;
+export const RULES_VERSION = 78;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
 // 72 — D1h: the NPC plays the 2026 Seraphon; sims use the owner's Raptadon Hunters list.
 // 73 — D1d: the Brightfang, Shadowstrike and Swiftfeather formations (2026 Seraphon).
+// 74 — D1e: Being of the Stars (2026 Seraphon) ignores the bearer's save modifiers.
+// 75 — D1e: Titanic Slam (2026 Seraphon) gives an enemy in combat Strike-last.
+// 76 — D1e: Coatl Familiar (2026 Seraphon) sets a casting or chanting roll to 7.
+// 77 — D1f: Bite of Chotec (2026 Seraphon prayer) gives melee weapons Crit (2 Hits).
+// 78 — D1f: Teachings of Tepok (2026 Seraphon prayer) on a held objective.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

@@ -97,42 +97,47 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 
 ### Warscrolls
 
-| Ability                       | Unit                         | BSData id           | Status      | Evidence and gaps                                            | Task |
-| ----------------------------- | ---------------------------- | ------------------- | ----------- | ------------------------------------------------------------ | ---- |
-| Arcane Vassal                 | Lord Kroak                   | 6bfc-5f30-ec02-307  | Implemented | `kroak.test.ts`; I83                                         |      |
-| Supreme Master of Order       | Lord Kroak                   | 244b-f6f2-322d-5345 | Implemented | `kroak.test.ts`; I82                                         |      |
-| Dead for Innumerable Ages     | Lord Kroak                   | c5a7-920c-9ff8-652  | Implemented | `kroak.test.ts`; I84                                         |      |
-| Astral Meditations            | Lord Kroak                   | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
-| Celestial Deliverance (spell) | Lord Kroak                   | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
-| Brutal Blows                  | Kroxigor                     | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
-| Starspawned                   | Sunblood Pack                | f571-744e-c103-8568 | Implemented | `seraphon.test.ts`; I101                                     |      |
-| Venomite Swarm                | Sunblood Pack                | cf2e-d237-9320-1105 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
-| Scaled Protectors             | Sunblood Pack                | 3ffa-e9b3-901b-8d06 | Implemented | `seraphon.test.ts`; I100                                     |      |
-| Beastmaster (trait)           | Sunblood Pack                | 5e50-d938-39d2-19a6 | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Selfless Protectors           | Saurus Guard                 | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Celestial Conduit             | Saurus Astrolith Bearer      | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
-| Revivifying Energies          | Saurus Astrolith Bearer      | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Ordered Cohorts               | Saurus Warriors              | 4181-bbd5-a4d8-1f59 | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Scry the Stars                | Skink Starseer               | b8a5-8e24-ad08-d213 | Implemented | `seraphonActive.test.ts`; I104, I266, I280                   |      |
-| Celestial Doom (spell)        | Skink Starseer               | 2209-9b15-d3f-15ed  | Implemented | `magic.test.ts`; I29                                         |      |
-| Coatl Familiar (artefact)     | Skink Starseer               | 2302-6d4-c346-7bc6  | Implemented | `seraphonActive.test.ts`; I104                               |      |
-| Ark of Sotek                  | Bastiladon with Ark of Sotek | 714c-4cb6-fce8-6ef9 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
-| Armour Cruncher (trait)       | Bastiladon with Ark of Sotek | f6fe-3e8d-dd90-00b8 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I105 |      |
-| Hidden Hunters                | Hunters of Huanchi           | c78e-71e9-a948-fb09 | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
-| Star-venom                    | Hunters of Huanchi           | c71d-2217-fcf1-6110 | Implemented | `seraphonActive.test.ts`; I104                               |      |
-| Chameleon Ambush              | Hunters of Huanchi           | 4a89-1c50-df0e-4b2b | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
+| Ability                       | Unit                           | BSData id           | Status      | Evidence and gaps                                            | Task |
+| ----------------------------- | ------------------------------ | ------------------- | ----------- | ------------------------------------------------------------ | ---- |
+| Arcane Vassal                 | Lord Kroak                     | 6bfc-5f30-ec02-307  | Implemented | `kroak.test.ts`; I83                                         |      |
+| Supreme Master of Order       | Lord Kroak                     | 244b-f6f2-322d-5345 | Implemented | `kroak.test.ts`; I82                                         |      |
+| Dead for Innumerable Ages     | Lord Kroak                     | c5a7-920c-9ff8-652  | Implemented | `kroak.test.ts`; I84                                         |      |
+| Astral Meditations            | Lord Kroak                     | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
+| Celestial Deliverance (spell) | Lord Kroak                     | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
+| Brutal Blows                  | Kroxigor                       | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
+| Starspawned                   | Sunblood Pack                  | f571-744e-c103-8568 | Implemented | `seraphon.test.ts`; I101                                     |      |
+| Venomite Swarm                | Sunblood Pack                  | cf2e-d237-9320-1105 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
+| Scaled Protectors             | Sunblood Pack                  | 3ffa-e9b3-901b-8d06 | Implemented | `seraphon.test.ts`; I100                                     |      |
+| Beastmaster (trait)           | Sunblood Pack                  | 5e50-d938-39d2-19a6 | Implemented | `seraphon.test.ts`; I102                                     |      |
+| Selfless Protectors           | Saurus Guard                   | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
+| Celestial Conduit             | Saurus Astrolith Bearer        | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
+| Revivifying Energies          | Saurus Astrolith Bearer        | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |
+| Ordered Cohorts               | Saurus Warriors                | 4181-bbd5-a4d8-1f59 | Implemented | `seraphon.test.ts`; I102                                     |      |
+| Scry the Stars                | Skink Starseer                 | b8a5-8e24-ad08-d213 | Implemented | `seraphonActive.test.ts`; I104, I266, I280                   |      |
+| Celestial Doom (spell)        | Skink Starseer                 | 2209-9b15-d3f-15ed  | Implemented | `magic.test.ts`; I29                                         |      |
+| Coatl Familiar (artefact)     | Skink Starseer, Stegadon Chief | 2302-6d4-c346-7bc6  | Implemented | `seraphonActive.test.ts`, `seraphonD1e.test.ts`; I290        |      |
+| Being of the Stars (trait)    | Stegadon Chief                 | 85e-a68a-6de9-2cc1  | Implemented | `seraphonD1e.test.ts`; I288                                  |      |
+| Titanic Slam (trait)          | Stegadon Chief                 | 9f65-27f9-70d6-a530 | Implemented | `seraphonD1e.test.ts`; I289                                  |      |
+| Ark of Sotek                  | Bastiladon with Ark of Sotek   | 714c-4cb6-fce8-6ef9 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
+| Armour Cruncher (trait)       | Bastiladon with Ark of Sotek   | f6fe-3e8d-dd90-00b8 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I105 |      |
+| Hidden Hunters                | Hunters of Huanchi             | c78e-71e9-a948-fb09 | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
+| Star-venom                    | Hunters of Huanchi             | c71d-2217-fcf1-6110 | Implemented | `seraphonActive.test.ts`; I104                               |      |
+| Chameleon Ambush              | Hunters of Huanchi             | 4a89-1c50-df0e-4b2b | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
 
 ### Spell and manifestation lores
 
-| Ability                      | Lore                   | BSData id           | Status      | Evidence                                | Task |
-| ---------------------------- | ---------------------- | ------------------- | ----------- | --------------------------------------- | ---- |
-| Comet's Call                 | Celestial Manipulation | 78d-5a7e-a6c9-7674  | Implemented | `magic.test.ts`; I28                    |      |
-| Mystical Unforging           | Celestial Manipulation | e0c2-6f59-3b19-9e51 | Implemented | `magic.test.ts`; I28                    |      |
-| Speed of Huanchi             | Celestial Manipulation | 6086-ce9b-38be-28b2 | Implemented | `magic.test.ts`; I28                    |      |
-| Summon Purple Sun of Shyish  | Morbid Conjuration     | 1b29-60f4-48d2-a6bb | Implemented | `magic.test.ts` (summons the warscroll) |      |
-| Summon Malevolent Maelstrom  | Morbid Conjuration     | 1f2c-ca29-2c5b-24ba | Implemented | `magic.test.ts`                         |      |
-| Summon Soulsnare Shackles    | Morbid Conjuration     | ee70-f212-c079-a752 | Implemented | `magic.test.ts` (18" range, no 9" gap)  |      |
-| Summon Suffocating Gravetide | Morbid Conjuration     | 36e0-4b94-aeb-67ac  | Implemented | `magic.test.ts`                         |      |
+| Ability                      | Lore                    | BSData id           | Status      | Evidence                                | Task |
+| ---------------------------- | ----------------------- | ------------------- | ----------- | --------------------------------------- | ---- |
+| Comet's Call                 | Celestial Manipulation  | 78d-5a7e-a6c9-7674  | Implemented | `magic.test.ts`; I28                    |      |
+| Empower Celestite            | Celestial Manipulation  | e0c2-6f59-3b19-9e51 | Not yet     | 2026 text (D1f)                         | D1f  |
+| Celestial Reinforcements     | Celestial Manipulation  | 6086-ce9b-38be-28b2 | Not yet     | 2026 text (D1f)                         | D1f  |
+| Bite of Chotec               | Prayers to the Old Ones | 8fd4-abe8-9d27-7a89 | Implemented | `seraphonD1f.test.ts`; I291             | D1f  |
+| Speed of Huanchi             | Prayers to the Old Ones | 4d0b-0923-3fed-981d | Not yet     | 2026 text (D1f)                         | D1f  |
+| Teachings of Tepok           | Prayers to the Old Ones | f90e-d966-2a14-1a2a | Implemented | `seraphonD1f.test.ts`; I292             | D1f  |
+| Summon Purple Sun of Shyish  | Morbid Conjuration      | 1b29-60f4-48d2-a6bb | Implemented | `magic.test.ts` (summons the warscroll) |      |
+| Summon Malevolent Maelstrom  | Morbid Conjuration      | 1f2c-ca29-2c5b-24ba | Implemented | `magic.test.ts`                         |      |
+| Summon Soulsnare Shackles    | Morbid Conjuration      | ee70-f212-c079-a752 | Implemented | `magic.test.ts` (18" range, no 9" gap)  |      |
+| Summon Suffocating Gravetide | Morbid Conjuration      | 36e0-4b94-aeb-67ac  | Implemented | `magic.test.ts`                         |      |
 
 ## Daughters of Khaine: Coven of Blood (built-in list)
 

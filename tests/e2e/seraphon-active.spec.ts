@@ -120,5 +120,5 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
   await page.getByRole('button', { name: 'Log' }).click();
   const log = (await page.getByTestId('log-list').textContent()) ?? '';
   expect(log).toMatch(/Lord Kroak (casts|fails to cast|miscasts)/);
-  expect(log).toContain('Coatl Familiar adds');
+  expect(log).toContain('Coatl Familiar sets Lord Kroak');
 });

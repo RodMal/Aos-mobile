@@ -46,12 +46,7 @@ import { npcDeployPlacement } from '../engine/deployment.js';
 import { terrainController } from '../engine/terrain.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
-import {
-  npcCoatlHelps,
-  declaredCastingValue,
-  npcScryPicks,
-  npcScryWorthUsing,
-} from './seraphon.js';
+import { npcCoatlHelps, declaredRoll, npcScryPicks, npcScryWorthUsing } from './seraphon.js';
 import { seraphonChargeOk, seraphonGoal, seraphonMeleeCharger } from './seraphonPlan.js';
 import { seraphonStampede, seraphonUnitsMain, seraphonUnitsReaction } from './seraphonUnits.js';
 import {
@@ -60,6 +55,10 @@ import {
   seraphonTraitsMain,
   seraphonTraitsReaction,
 } from './seraphonTraits.js';
+import {
+  contestsControlledObjective,
+  TEACHINGS_OF_TEPOK_ID,
+} from '../rules/factions/seraphonLores.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
 import { seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
@@ -153,10 +152,10 @@ export function chooseAction(engine: Engine, state: GameState, opts?: BehaviourO
       }
       const pain = d.options.find((o) => o.ability === 'fightThroughThePain');
       if (pain) return painAction(engine, state, pain);
-      // Coatl Familiar (once per battle) only when the extra D6 turns a likely failed cast into a
-      // likely success (R18).
+      // Coatl Familiar (once per battle) only when its set 7 makes an uncertain roll sure (R18).
+      const declared = declaredRoll(state);
       const boost = d.options.find(
-        (o) => o.ability === 'coatlFamiliar' && npcCoatlHelps(declaredCastingValue(state) ?? 6),
+        (o) => o.ability === 'coatlFamiliar' && declared !== null && npcCoatlHelps(declared),
       );
       if (boost) return { t: 'ability', unit: boost.unit, abilityId: COATL_FAMILIAR_ID };
       // Wyldwood Revenants re-rolls a chanting roll of 1: always used.
@@ -1052,10 +1051,18 @@ function chooseHeroAbilityAction(
     for (const opt of abilOpts) {
       if (opt.kind !== 'spell' && opt.kind !== 'prayer') continue;
       if (opt.kind === 'spell' && avoidSpells) continue;
-      const unbuffedTargets = opt.targets.filter(
+      // Teachings of Tepok only helps a unit on an objective its army holds (I292).
+      const useful =
+        opt.abilityId === TEACHINGS_OF_TEPOK_ID
+          ? opt.targets.filter((tid) =>
+              contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner),
+            )
+          : opt.targets;
+      if (useful.length === 0) continue;
+      const unbuffedTargets = useful.filter(
         (tid) => !(state.effects ?? []).some((e) => e.id === opt.abilityId && e.targetUnit === tid),
       );
-      const candidates = unbuffedTargets.length > 0 ? unbuffedTargets : opt.targets;
+      const candidates = unbuffedTargets.length > 0 ? unbuffedTargets : useful;
       if (candidates.length === 0) continue;
       const bestTarget = maxBy(candidates, (tid) => points(engine, state, tid))!;
       return {
