@@ -108,6 +108,7 @@ import {
   type SearchBudget,
 } from './search.js';
 import { COMETS_CALL_ID } from './seraphonMagic.js';
+import { BITE_OF_CHOTEC_ID } from '../rules/factions/seraphonLores.js';
 import { twoDiceChance } from './sylvaneth.js';
 
 /** Bitmask bits in `priors.heroOff` for measuring or turning off individual sub-behaviours. */
@@ -395,7 +396,7 @@ function sideEffectsValue(
       if (!t || !isLivingUnit(scenario, t)) continue;
       const tp = profileOf(scenario, t);
 
-      if (eff.id === JADE_THORNS_ID || eff.id === SONG_OF_WAR_ID) {
+      if (eff.id === JADE_THORNS_ID || eff.id === SONG_OF_WAR_ID || eff.id === BITE_OF_CHOTEC_ID) {
         if (t.owner !== side) continue;
         const dmg = baselineMeleeOutput(scenario, t);
         if (dmg <= 0) continue;
@@ -409,7 +410,9 @@ function sideEffectsValue(
         if (engaged) prob = 1;
         else if (ownTurn && gap <= reach) prob = 0.7;
         else if (ownTurn && gap <= reach + 3) prob = 0.35;
-        else if (eff.id === SONG_OF_WAR_ID && gap <= 14) prob = 0.35;
+        else if ((eff.id === SONG_OF_WAR_ID || eff.id === BITE_OF_CHOTEC_ID) && gap <= 14) {
+          prob = 0.35;
+        }
         score += dmg * 0.24 * prob * avgEnemyWoundVp;
       } else if (eff.id === ZEPHYRSPITE_RUSH_ID) {
         if (t.owner !== side || inCombat(scenario, state, t)) continue;
@@ -796,7 +799,11 @@ function staticTargetScore(
   if (abilityId === METAMORPHOSIS_ID || abilityId === ENRAGE_THE_SPITES_ID) {
     return dupPenalty + teleBonus + (n === 1 && left <= 3 ? 1000 : 0) + p.points;
   }
-  if (abilityId === JADE_THORNS_ID || abilityId === SONG_OF_WAR_ID) {
+  if (
+    abilityId === JADE_THORNS_ID ||
+    abilityId === SONG_OF_WAR_ID ||
+    abilityId === BITE_OF_CHOTEC_ID
+  ) {
     const engaged = inCombat(scenario, state, u);
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
