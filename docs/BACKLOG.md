@@ -42,7 +42,7 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 ### OM2 Ogor Mawtribes audit and the owner's list
 
-- **After OM1**; the list waits for the owner's export (asked 2026-12-16)
+- **After OM1**; the owner's list is in the plan (The list)
 - **Tier**: sonnet (agent `aos-faction`)
 - **Touches**: docs
 - **Read**: `docs/factions/ogor-mawtribes.md`, `docs/ABILITIES.md` (Cities of Sigmar sections as the model), `data/factions/ogor-mawtribes.json`, `src/rules/army/legality.ts`
@@ -53,8 +53,8 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **After OM2**
 - **Tier**: sonnet (agent `aos-faction`)
 - **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `tests/sim/daughters-of-khaine.test.ts`, the CS3 e2e spec
-- **Done when**: playbook step 3.
+- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `tests/sim/daughters-of-khaine.test.ts`, the CS3 e2e spec
+- **Done when**: playbook step 3; `importList` reads the GW app's "Scourge of Aqshy: " prefix (the export in the plan imports with no unmatched unit line).
 
 ### OM4 to OM7 Ogor Mawtribes abilities
 

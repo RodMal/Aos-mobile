@@ -15,7 +15,13 @@ The fifth faction (owner, 2026-12-16: "add a new agent that adds new factions, i
 
 ## The list
 
-The owner chose to supply their own list (2026-12-16) over three AoS Coach lists (Warhammer Community, 2026-08-12) fitted to the data's points. OM2 checks it with `checkList` and records it here.
+The owner's own list (2026-12-16): Christopher Parten's "The Long Road to Adam's Approval" from the Las Vegas Open 2026 Age of Sigmar Championships, as a GW app export (General's Handbook 2026-27). The owner picked it over three AoS Coach lists. At the data's points it is exactly 2000 (the formation costs 10).
+
+- Maw-Cult Fanatics; Lore of Gut Magic, Lore of the Everwinter, Aetherwrought Machineries; tactic cards Blazing Onslaught and Siege of Ashes; faction terrain Mawpit.
+- General's regiment: Redd the Maw, High Slaughtermaster (general, 420), Gluttons (reinforced, 420), three Gorger Mawpacks (240 each).
+- Regiment 1: Huskard on Thundertusk (Scourge of Aqshy, 260) with The Crusherguts, A Choice Cut and 1 Chaintrap; Hunters with Sabrefangs (170).
+
+The list importer does not yet read the app's "Scourge of Aqshy: " name prefix; OM3 fixes it.
 
 ## Phases
 
@@ -31,5 +37,5 @@ The owner chose to supply their own list (2026-12-16) over three AoS Coach lists
 
 ## What only the owner can provide
 
-1. **The list**: their own export (asked 2026-12-16).
+1. **The list**: given 2026-12-16 (above).
 2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
