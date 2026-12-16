@@ -591,6 +591,13 @@ export function importList(text: string, id = 'imported'): ListImportResult {
     if (!stripped || /^none$/i.test(stripped) || stripped === '-') return;
     const ref = matchLoreRef(factionSlug, stripped);
     if (ref && assignLore(ref, expectedKind)) return;
+    // The GW app names a lore's season after it, "Proclamations of Murder (Scourge of Aqshy)";
+    // when the data has no such variant the lore is the plain one (BK3, I471).
+    const season = stripped.match(/^(.+?)\s*\(\s*Scourge of [^)]+\)$/i);
+    if (season && !ref) {
+      const plain = matchLoreRef(factionSlug, season[1]!);
+      if (plain && assignLore(plain, expectedKind)) return;
+    }
     unmatched.push(rawLine);
   };
 

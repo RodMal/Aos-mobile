@@ -25,7 +25,11 @@ The sixth faction (owner, 2026-12-16: "add a new agent that adds new factions, i
 
 ## The list
 
-The owner is choosing the list to build around. Placeholder: BK3 waits for it; it is written here and checked with `checkList` when given.
+The owner's tournament list (2026-12-16), from the GW app (`tests/fixtures/lists/blades-of-khorne-khornate-legion.txt`), built in as `BLADES_OF_KHORNE_KHORNATE_LEGION` titled "Blades of Khorne: Khornate Legion" (BK3). `checkList`: legal, 1990/2000 points (1980 for the units, 10 for Scorpion Tails), 77 models.
+
+- Khornate Legion; Proclamations of Murder (the app's "(Scourge of Aqshy)", the only version in the data: I471); Judgements of Khorne; Burning for Vengeance and Siege of Ashes; Skull Altar.
+- General's Regiment: Bloodsecrator (General; Ar'gath, the King of Blades; Frenzied Taskmaster); 3 reinforced Blood Warriors (Scourge of Aqshy), the first with Scorpion Tails.
+- Regiment 1: Realmgore Ritualist, 2 Wrathmongers. Regiment 2: Skulltaker, Bloodcrushers. Regiment 3: Karanak.
 
 ## Phases
 
@@ -41,5 +45,5 @@ The owner is choosing the list to build around. Placeholder: BK3 waits for it; i
 
 ## What only the owner can provide
 
-1. **The list**: being chosen by the owner (above).
+1. **The list**: given (above).
 2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
