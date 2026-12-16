@@ -154,6 +154,13 @@ export interface UnitState {
   castsUsed?: number;
   /** Subtracted from the power level until it is cleared (Prophecy of Exile). */
   powerLevelPenalty?: number;
+  /**
+   * Subtracted from the power level while an aura holds, kept up to date by the faction that
+   * owns the aura (Mystery Meat, Eat 'Em Alive: enemy units in combat with the unit).
+   */
+  powerLevelAuraPenalty?: number;
+  /** Added to the power level for the rest of the battle (More Meat for the Pot...). */
+  powerLevelBonus?: number;
   /** The unit miscast this phase: no more spell or summon abilities this phase. */
   miscast?: boolean;
   /** Ritual points accumulated by a Priest across turns until a prayer is answered. */
@@ -205,6 +212,8 @@ export interface UnitState {
    * once only. Cleared at the start of each turn.
    */
   chargeRerolled?: boolean;
+  /** One dice of the unit's charge roll was re-rolled this turn (Pitiless Warlord). */
+  chargeDieRerolled?: boolean;
   /**
    * Soulsnare Shackles: the enemy units picked by Bound for the Great Oubliette this turn (the
    * same unit cannot be picked twice in a turn). Cleared at the start of each turn.
@@ -338,6 +347,18 @@ export type Frame =
        * much mortal damage is inflicted on it; the value names the ability (Fight and Flight).
        */
       crossDamage?: string;
+      /**
+       * A move that can pass through the combat ranges of enemy units and can end in combat
+       * (Feast of Bloodshed, Smash and Grab, Grumpy Alpha).
+       */
+      throughCombat?: true;
+      /** Smash and Grab: the move must end in combat with each of these enemy units. */
+      stayInCombatWith?: UnitId[];
+      /**
+       * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
+       * one when the move began) than `gap`, its distance then.
+       */
+      noFurtherFrom?: { unit: UnitId; gap: number };
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -624,7 +645,22 @@ export interface Relocation {
      * Hauled to War: the faction terrain within 2" of `target` (the unit that moved), and within
      * 7" of where it stood (`point`).
      */
-    | 'haul';
+    | 'haul'
+    /**
+     * Closing the Jaws: wholly within `reach` of a battlefield edge and wholly within `reach` of
+     * `target` (the Beastclaw Hero set up first), more than 9" from all enemy units.
+     */
+    | 'jaws'
+    /**
+     * Step Away from the Maw and a demolished Mawpit: wholly within `reach` of `target` (the
+     * Mawpit, measured from where it stands or stood) and not in combat.
+     */
+    | 'maw'
+    /**
+     * Through the Frosts: wholly within `reach` (3" if unset) of a terrain feature, more than 9"
+     * from all enemy units.
+     */
+    | 'frosts';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -995,7 +1031,11 @@ export type CommandId =
   | 'furyOfTheForest'
   | 'landAwakens'
   | 'goddessOfLife'
-  | 'mercilessAmbush';
+  | 'mercilessAmbush'
+  /** From the Depths of the Cauldron (Redd the Maw), used as a pack ability. */
+  | 'fromTheDepths'
+  /** The Right Motivation (Morga the Mighty), used as a pack ability. */
+  | 'rightMotivation';
 
 export interface ReactionOption {
   command?: CommandId;

@@ -1,6 +1,11 @@
 import { rallyPoints, rallySpend, RALLY_ROLLS } from '../rules/core/rally.js';
 import { moveOf } from '../rules/factions/seraphon.js';
-import { chargeDiceCount, healingPrevented, unitGrants } from './abilities/effects.js';
+import {
+  chargeDiceCount,
+  commandNegated,
+  healingPrevented,
+  unitGrants,
+} from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { arcanePredatorPrey } from './abilities/manifestations.js';
 import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
@@ -50,11 +55,16 @@ import { startAttacks } from './placing.js';
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
-export function useCommandOn(ctx: Ctx, command: CommandId, unit: UnitState): void {
+/**
+ * Pays for `command` and records it. False when the command has no effect (Mantle of Entrails):
+ * it still counts as used and the command points are still spent, so the caller stops there.
+ */
+export function useCommandOn(ctx: Ctx, command: CommandId, unit: UnitState): boolean {
   const blocker = commandBlocker(ctx.scenario, ctx.s, unit.owner, command, unit);
   if (blocker) illegal(blocker);
   payCommand(ctx.scenario, ctx.s, unit.owner, command, unit);
   ctx.events.push({ t: 'command', player: unit.owner, command, unit: unit.id });
+  return !commandNegated(ctx, unit);
 }
 
 export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDouble = false): void {
@@ -68,7 +78,9 @@ export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDoubl
   let allowance = option.allowance;
   if (atTheDouble) {
     if (kind !== 'run') illegal('At the Double is used with a run.');
-    useCommandOn(ctx, 'atTheDouble', unit);
+  }
+  // Mantle of Entrails: At the Double with no effect leaves an ordinary run.
+  if (atTheDouble && useCommandOn(ctx, 'atTheDouble', unit)) {
     dice.push(6);
     allowance += 6;
     unit.moved = 'run';
@@ -94,7 +106,7 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
   const { s } = ctx;
   const unit = s.units[unitId];
   if (!unit || !canRally(ctx.scenario, s, unit)) illegal('That unit cannot rally now.');
-  useCommandOn(ctx, 'rally', unit);
+  if (!useCommandOn(ctx, 'rally', unit)) return;
   const grants = unitGrants(ctx.scenario, s, unit);
   const dice = d6s(ctx, RALLY_ROLLS + (grants.extraRallyRolls ?? 0));
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rally', dice });
@@ -125,7 +137,7 @@ export function redeploy(ctx: Ctx, unitId: UnitId): void {
   const { s } = ctx;
   const unit = s.units[unitId];
   if (!unit || !canRedeploy(ctx.scenario, s, unit)) illegal('That unit cannot redeploy now.');
-  useCommandOn(ctx, 'redeploy', unit);
+  if (!useCommandOn(ctx, 'redeploy', unit)) return;
   const roll = d6(ctx);
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Redeploy', dice: [roll] });
   // Shadow-Blooded: a roll of 1-3 can be used as 4.
@@ -145,7 +157,7 @@ export function coveringFire(ctx: Ctx, unitId: UnitId): void {
   if (!unit) illegal('Unknown unit.');
   const allocations = coveringFireAllocations(ctx.scenario, s, unit);
   if (allocations.length === 0) illegal('That unit cannot use Covering Fire now.');
-  useCommandOn(ctx, 'coveringFire', unit);
+  if (!useCommandOn(ctx, 'coveringFire', unit)) return;
   unit.shot = true;
   startAttacks(ctx, unit, 'shoot', allocations, false, true);
 }
@@ -156,7 +168,7 @@ export function counterCharge(ctx: Ctx, unitId: UnitId): void {
   if (!unit || !canCounterCharge(ctx.scenario, s, unit)) {
     illegal('That unit cannot use Counter-charge now.');
   }
-  useCommandOn(ctx, 'counterCharge', unit);
+  if (!useCommandOn(ctx, 'counterCharge', unit)) return;
   unit.chargeDeclared = true;
   rollAndPushCharge(ctx, unit);
 }
@@ -167,7 +179,7 @@ export function magicalIntervention(ctx: Ctx, unitId: UnitId): void {
   if (!unit || !canMagicalIntervention(ctx.scenario, s, unit)) {
     illegal('That unit cannot use Magical Intervention now.');
   }
-  useCommandOn(ctx, 'magicalIntervention', unit);
+  if (!useCommandOn(ctx, 'magicalIntervention', unit)) return;
   unit.magicalIntervention = true;
   s.stack.push({ t: 'magicalIntervention', unit: unit.id });
 }
@@ -183,7 +195,7 @@ export function powerThrough(ctx: Ctx, unitId: UnitId, targetId?: UnitId): void 
     illegal('Power Through must target an engaged enemy unit with a lower Health characteristic.');
   }
   const target = unitById(s, chosenId);
-  useCommandOn(ctx, 'powerThrough', unit);
+  if (!useCommandOn(ctx, 'powerThrough', unit)) return;
   const dmg = rollD3(ctx, unit.owner, 'Power Through (D3 mortal damage)');
   inflictMortalDamage(ctx, target, dmg, 'Power Through');
   const allowance = moveOf(ctx.scenario, s, unit);
@@ -208,7 +220,7 @@ export function forwardToVictory(ctx: Ctx, unitId: UnitId): void {
   }
   // A roll is re-rolled once only (Increase Time Flow is the other re-roll).
   if (unit.chargeRerolled) illegal('That charge roll has already been re-rolled.');
-  useCommandOn(ctx, 'forwardToVictory', unit);
+  if (!useCommandOn(ctx, 'forwardToVictory', unit)) return;
   unit.chargeRerolled = true;
   const top = s.stack[s.stack.length - 1];
   if (top?.t === 'place' && top.unit === unitId && top.reason === 'charge') {
@@ -300,6 +312,22 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
     success = reaches(roll);
   }
+  // Pitiless Warlord: 1 dice of a failed charge roll is re-rolled, the lowest, once per charge.
+  if (!success && grants.chargeDieReroll && !unit.chargeDieRerolled) {
+    unit.chargeDieRerolled = true;
+    const slots = [0, ...(oneDie ? [] : [1]), ...(more ? [2] : [])];
+    const value = (i: number): number => (i === 2 ? third : dice[i as 0 | 1]);
+    const low = slots.reduce((a, b) => (value(b) < value(a) ? b : a));
+    const die = d6(ctx);
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name} re-rolls a charge dice of ${value(low)} (${grants.chargeDieReroll}): ${die}.`,
+    });
+    if (low === 2) third = die;
+    else dice = (low === 0 ? [die, dice[1]] : [dice[0], die]) as [number, number];
+    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    success = reaches(roll);
+  }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
   if (success) {
     s.stack.push({
@@ -361,7 +389,7 @@ export function furyOfTheForest(ctx: Ctx, unitId: UnitId): void {
   if (!unit || !canFuryOfTheForest(ctx.scenario, ctx.s, unit)) {
     illegal('That unit cannot use Fury of The Forest now.');
   }
-  useCommandOn(ctx, 'furyOfTheForest', unit);
+  if (!useCommandOn(ctx, 'furyOfTheForest', unit)) return;
   addEffect(ctx.s, {
     id: FURY_OF_THE_FOREST_ID,
     name: 'Fury of The Forest',

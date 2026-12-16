@@ -3,7 +3,7 @@
  * allocation calls it. Reading: docs/RULES-DECISIONS.md I101.
  */
 import type { Ctx } from './ctx.js';
-import { addEffect, effectsOnUnit } from './abilities/effects.js';
+import { addEffect, effectsOnUnit, ignoreFirstDamageDefinitions } from './abilities/effects.js';
 import { hasKeyword, profileOf, unitWhollyWithin, unitsOf } from './query.js';
 import type { UnitState } from './types.js';
 
@@ -19,6 +19,8 @@ const STARSPAWNED_USED = `${STARSPAWNED_ID}:used`;
 export function applyStarspawned(ctx: Ctx, unit: UnitState, amount: number): number {
   if (amount <= 0) return amount;
   amount = applyIgnoreFirst(ctx, unit, amount);
+  if (amount <= 0) return amount;
+  amount = applyFirstDamageAbilities(ctx, unit, amount);
   if (amount <= 0) return amount;
   const { scenario, s } = ctx;
   if (!hasKeyword(scenario, unit, 'SAURUS') && !hasKeyword(scenario, unit, 'KROXIGOR')) {
@@ -63,4 +65,29 @@ function applyIgnoreFirst(ctx: Ctx, unit: UnitState, amount: number): number {
   });
   ctx.events.push({ t: 'note', text: `${eff.name}: 1 damage point ignored` });
   return amount - 1;
+}
+
+/**
+ * Registered abilities that ignore the first damage point allocated to a unit each phase
+ * (`ignoresFirstDamage`, A Choice Cut): each ignores 1 point once per phase. Returns the damage
+ * left.
+ */
+function applyFirstDamageAbilities(ctx: Ctx, unit: UnitState, amount: number): number {
+  for (const def of ignoreFirstDamageDefinitions()) {
+    if (amount <= 0) break;
+    if (!def.ignoresFirstDamage!(ctx.scenario, ctx.s, unit)) continue;
+    const used = `${def.id}:ignored`;
+    if (effectsOnUnit(ctx.s, unit.id).some((e) => e.id === used)) continue;
+    addEffect(ctx.s, {
+      id: used,
+      name: def.name,
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'phase',
+    });
+    ctx.events.push({ t: 'note', text: `${def.name}: 1 damage point ignored` });
+    amount -= 1;
+  }
+  return amount;
 }

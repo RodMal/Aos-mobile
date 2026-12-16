@@ -1,3 +1,4 @@
+import { pileInPrevented } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { checkAllocations, weaponTargets } from './combat.js';
 import { illegal, type Ctx } from './ctx.js';
@@ -34,6 +35,8 @@ export function declareFight(ctx: Ctx, player: PlayerId, unitId: UnitId): void {
   s.fightTier = tier;
   s.fightPicker = opponent(player);
   s.stack.push({ t: 'targets', unit: unitId, mode: 'fight' });
+  // The Crusherguts: a unit that cannot make pile-in moves goes straight to its attacks.
+  if (pileInPrevented(s, s.units[unitId]!)) return;
   s.stack.push({
     t: 'place',
     unit: unitId,

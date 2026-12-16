@@ -1,6 +1,7 @@
 import loresJson from '../../data/lores.json';
 import rulesetJson from '../../data/ruleset.json';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
+import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
@@ -12,7 +13,12 @@ import type { Ability, Faction, Warscroll } from './schema/index.js';
  * The BSData-derived game data (see data/SOURCE.md). The JSON was validated against the zod
  * schemas when BSData-parser generated it; `catalog.test.ts` re-validates the copies here.
  */
-export type CoreFactionSlug = 'sylvaneth' | 'seraphon' | 'daughters-of-khaine' | 'cities-of-sigmar';
+export type CoreFactionSlug =
+  | 'sylvaneth'
+  | 'seraphon'
+  | 'daughters-of-khaine'
+  | 'cities-of-sigmar'
+  | 'ogor-mawtribes';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -26,6 +32,7 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'seraphon',
   'daughters-of-khaine',
   'cities-of-sigmar',
+  'ogor-mawtribes',
 ];
 
 export interface Lore {
@@ -55,6 +62,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
     daughtersOfKhaineJson as unknown as Faction,
   ),
   'cities-of-sigmar': withPointsUpdate('cities-of-sigmar', citiesOfSigmarJson as unknown as Faction),
+  'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

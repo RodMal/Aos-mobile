@@ -141,7 +141,7 @@ export function mercilessAmbush(ctx: Ctx, unitId: UnitId): void {
   if (!unit || !canMercilessAmbush(ctx.scenario, s, unit)) {
     illegal('That unit cannot use Merciless Ambush now.');
   }
-  useCommandOn(ctx, 'mercilessAmbush', unit);
+  if (!useCommandOn(ctx, 'mercilessAmbush', unit)) return;
   const { dice, oneDie } = rollChargeDice(ctx, unit);
   const mod = unitGrants(ctx.scenario, s, unit).chargeRollModifier;
   const roll = Math.max(0, dice[0] + dice[1] + mod);

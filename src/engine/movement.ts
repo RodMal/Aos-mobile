@@ -9,7 +9,7 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { hasEffectiveKeyword, setUpExclusionTest } from './abilities/effects.js';
+import { hasEffectiveKeyword, pileInPrevented, setUpExclusionTest } from './abilities/effects.js';
 import {
   aliveIndices,
   CHARGE_END_RANGE,
@@ -130,6 +130,15 @@ export interface PlaceRules {
   allowLeaveCombat?: boolean;
   /** Fire and Flight: the move never comes within combat range, even for a flying unit. */
   neverInCombat?: boolean;
+  /**
+   * Feast of Bloodshed, Smash and Grab, Grumpy Alpha: the move can pass through the combat
+   * ranges of enemy units and can end in combat.
+   */
+  throughCombat?: boolean;
+  /** Smash and Grab: the move must end in combat with each of these enemy units. */
+  stayInCombatWith?: readonly UnitId[];
+  /** The Maw Opens: the move must end no further than `gap` from this enemy unit. */
+  noFurtherFrom?: { unit: UnitId; gap: number };
 }
 
 /**
@@ -379,6 +388,60 @@ export function checkMovePlacement(
     }
   }
 
+  // The Crusherguts: a unit that cannot make pile-in moves keeps its models where they are.
+  if (rules.reason === 'pileIn' && pileInPrevented(state, unit)) {
+    const moved = placement.models
+      .filter((m) => {
+        const from = unit.models[m.i]!;
+        return Math.hypot(m.x - from.x, m.y - from.y) > DIST_EPS;
+      })
+      .map((m) => m.i);
+    if (moved.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `${unit.name} cannot make pile-in moves this turn.`,
+        models: moved,
+      });
+    }
+  }
+
+  // Smash and Grab: the move must end in combat with the units it was in combat with.
+  if (rules.stayInCombatWith && rules.stayInCombatWith.length > 0) {
+    const endFps = [...ends.values()];
+    const left = rules.stayInCombatWith.filter((id) => {
+      const e = state.units[id];
+      if (!e || e.status !== 'battlefield') return false;
+      const efps = unitFootprints(scenario, e);
+      return !endFps.some((fp) =>
+        efps.some((ef) => !footprintGapAtLeast(fp, ef, COMBAT_RANGE + DIST_EPS)),
+      );
+    });
+    if (left.length > 0) {
+      violations.push({
+        code: 'STILL_IN_COMBAT',
+        message: `This move must end in combat with ${left.map((id) => state.units[id]!.name).join(', ')}.`,
+      });
+    }
+  }
+
+  // The Maw Opens: the move cannot end further from the nearest visible enemy unit.
+  if (rules.noFurtherFrom) {
+    const e = state.units[rules.noFurtherFrom.unit];
+    if (e && e.status === 'battlefield') {
+      const efps = unitFootprints(scenario, e);
+      let gap = Infinity;
+      for (const fp of ends.values()) {
+        for (const ef of efps) gap = Math.min(gap, footprintGap(fp, ef));
+      }
+      if (gap > rules.noFurtherFrom.gap + DIST_EPS) {
+        violations.push({
+          code: 'TOO_FAR',
+          message: `This move cannot end further from ${e.name} than it started.`,
+        });
+      }
+    }
+  }
+
   if (rules.reason === 'pileIn' && inCombat(scenario, state, unit)) {
     // A unit still in combat: no model may end further from the nearest enemy unit than it started.
     const enemies = nearbyEnemyFootprints(
@@ -413,7 +476,8 @@ export function checkMovePlacement(
       rules.reason === 'retreat' ||
       rules.reason === 'powerThrough') &&
     // Scything Blade: the move can end in combat.
-    !(rules.reason === 'normal' && mayEndMoveInCombat(scenario, unit))
+    !(rules.reason === 'normal' && mayEndMoveInCombat(scenario, unit)) &&
+    !rules.throughCombat
   ) {
     const enemies = nearbyEnemyFootprints(
       scenario,

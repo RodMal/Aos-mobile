@@ -289,3 +289,21 @@ Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-
 - Worst decision 4.7 s and worst NPC turn 5.9 s (Node, this sandbox, 4 jobs at once, against Sylvaneth), over the 750 ms per decision budget like v4's own worst decisions.
 
 Cities of Sigmar sits between Seraphon and Daughters of Khaine: a little behind Seraphon and Sylvaneth, well ahead of Daughters of Khaine. All 480 games played to the end. One fix came out of them: a Field Surgery question made stale by another answer asked at the same time now lapses instead of failing (I265). The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).
+
+### OM8 result (2026-12-16): the NPC plays Ogor Mawtribes
+
+The Ogor Mawtribes pack hook (`OGOR_MAWTRIBES_NPC` in `src/rules/factions/ogorMawtribes.ts`, built up over OM4 to OM7; readings in I306, I317, I326 and the OM6b to OM7 entries up to I363) is registered when the module loads (imported from `src/rules/core/modifiers.ts`), so `chooseNpcAction`, the worker's `chooseNpcWithBudget` and the UI-thread `packOrFallback` all answer with it for an Ogor army, the owner's `OGOR_MAWTRIBES_LVO_2026` included; tests in `ogorMawtribesOm8.test.ts`. `pnpm selfplay` takes `LISTS=ogor` for the Maw-Cult Fanatics list.
+
+Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-40, each seed twice with sides swapped, 80 games a line, 4 jobs at once):
+
+- `LISTS=ogor,seraphon`: Ogor Mawtribes 44, Seraphon 32, 4 draws (55.0%).
+- `LISTS=seraphon,ogor`: Seraphon 36, Ogor Mawtribes 42, 2 draws (52.5%).
+- `LISTS=ogor,sylvaneth`: Ogor Mawtribes 48, Sylvaneth 30, 2 draws (60.0%).
+- `LISTS=sylvaneth,ogor`: Sylvaneth 38, Ogor Mawtribes 38, 4 draws (47.5%).
+- `LISTS=ogor,dok`: Ogor Mawtribes 80, Daughters of Khaine 0 (100.0%).
+- `LISTS=dok,ogor`: Daughters of Khaine 40, Ogor Mawtribes 36, 4 draws (45.0%).
+- `LISTS=ogor,cos`: Ogor Mawtribes 66, Cities of Sigmar 12, 2 draws (82.5%).
+- `LISTS=cos,ogor`: Cities of Sigmar 46, Ogor Mawtribes 32, 2 draws (40.0%).
+- Worst decision 2.1 s and worst NPC turn 3.8 s (Node, this sandbox, 4 jobs at once), over the 750 ms per decision budget like v4's own worst decisions.
+
+Ogor Mawtribes is the strongest of the five built-in lists in self-play: at least even with Seraphon and Sylvaneth from either seat, and far ahead of Daughters of Khaine and Cities of Sigmar as player 0, though only about even with them as player 1. All 640 games played to the end (at most 716 actions; every draw is a tie on VP). The games showed every ability the list can use being used (Bull Charge in both charge phases, The Crusherguts, Ferocious Sabrefangs, The Maw Opens, From the Depths of the Cauldron, the two lores, and Troglodytic Lurkers and Frenzied Hunters in deploy games), no unit thrown away by an Ogor choice and no stalled game, so OM8 changes no NPC policy. The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).

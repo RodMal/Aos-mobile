@@ -19,6 +19,7 @@ describe('game data', () => {
     expect(FACTIONS.seraphon.dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['daughters-of-khaine'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['cities-of-sigmar'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['ogor-mawtribes'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -27,6 +28,7 @@ describe('game data', () => {
       FACTIONS.seraphon,
       FACTIONS['daughters-of-khaine'],
       FACTIONS['cities-of-sigmar'],
+      FACTIONS['ogor-mawtribes'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -42,6 +44,7 @@ describe('game data', () => {
       FACTIONS.seraphon,
       FACTIONS['daughters-of-khaine'],
       FACTIONS['cities-of-sigmar'],
+      FACTIONS['ogor-mawtribes'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
