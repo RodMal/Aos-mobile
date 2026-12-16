@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_PLACEHOLDER, SYLVANETH_FIXTURE } from '../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -19,7 +19,7 @@ import {
   type SearchBudget,
 } from './search.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_PLACEHOLDER]);
 const engine = createEngine(scenario);
 const weights = Object.fromEntries(FEATURE_NAMES.map((n) => [n, 1]));
 const value = (s: GameState, p: PlayerId): number => evaluate(weights, features(engine, s, p));

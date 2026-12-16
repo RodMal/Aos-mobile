@@ -20,9 +20,9 @@ export const RULES_VERSION = 85;
 // 81 — D1f: Comet's Call (2026 text) hits the enemy units around a point for D3 each.
 // 82 — D1f: Celestial Reinforcements brings back half of a destroyed Seraphon unit.
 // 83 — D1g: Thick Scales and Enforcer of the Great Plan (2026 Seraphon warscrolls).
-// 84 — D1g: Devour (Scar-Veteran on Carnosaur), Wings of Tepok (Skink Starpriest) and
-//      Envenomed and Entangled (Hunters of Huanchi), 2026.
-// 85 — D1g: Scaled Protectors (Sunblood Pack), 2026.
+// 84 — December 2026 battlescroll points; the Sylvaneth and Daughters of Khaine lists drop a unit.
+// 85 — D1g: Devour (Scar-Veteran on Carnosaur), Wings of Tepok (Skink Starpriest), Envenomed
+//      and Entangled (Hunters of Huanchi) and Scaled Protectors (Sunblood Pack), 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

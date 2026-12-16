@@ -163,7 +163,7 @@ describe('Enforcer of the Great Plan (4a4c-b268-8ec0-3a38, 61ac-f0b3-3667-7b0f; 
   });
 });
 
-describe('Devour (5c88-899a-7a7b-c3c1; I299)', () => {
+describe('Devour (5c88-899a-7a7b-c3c1; I600)', () => {
   const REVENANTS = '1:4';
   // The Scar-Veteran on Carnosaur in combat with Belthanos and the Dryads (and the Revenants).
   const field = (opts: { revenants?: boolean; dryads?: boolean } = {}) => {
@@ -223,7 +223,7 @@ describe('Devour (5c88-899a-7a7b-c3c1; I299)', () => {
   });
 });
 
-describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I300)', () => {
+describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I601)', () => {
   const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
   const pEngine = createEngine(pScenario);
   const KROX = '0:2';
@@ -280,7 +280,7 @@ describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I300)', () => {
   });
 });
 
-describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I301)', () => {
+describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I602)', () => {
   const HUNTERS = '0:1';
   // The Hunters 8" from the Dryads, Belthanos out of their sight range, in the shooting phase.
   const field = () => {
@@ -339,7 +339,7 @@ describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I301)', () => {
   });
 });
 
-describe('Scaled Protectors, Sunblood Pack (0c76-2101-7a61-c56c; I302)', () => {
+describe('Scaled Protectors, Sunblood Pack (0c76-2101-7a61-c56c; I603)', () => {
   const PACK = '0:7';
   const field = (at: Record<string, [number, number]>) => {
     const s = arena(at, 'hero');

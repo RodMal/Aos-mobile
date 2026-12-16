@@ -34,6 +34,8 @@ const LIST: ArmyList = {
     { name: 'Slaughter Queen on Cauldron of Blood', regiment: 3 },
     { name: 'Hag Queen on Cauldron of Blood', regiment: 4 },
     { name: 'Bloodwrack Shrine', regiment: 5 },
+    // Dropped from the list for the December 2026 points; a stand-in manifestation here.
+    { name: 'Khinerai Lifetakers', regiment: 0 },
   ],
 };
 

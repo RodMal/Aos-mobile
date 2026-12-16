@@ -1,10 +1,6 @@
 /** M5m: the learned model of the owner and the policy that plays it in look-aheads. */
 import { describe, expect, it } from 'vitest';
-import {
-  SERAPHON_SUNCLAW_STARHOST,
-  SIM_LISTS,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-} from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SIM_LISTS, SYLVANETH_FIXTURE } from '../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -29,9 +25,7 @@ import {
   type OpponentModel,
 } from './opponent.js';
 
-const engine = createEngine(
-  createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-);
+const engine = createEngine(createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]));
 
 /** Every state of a baseline game from the start, with the action taken there. */
 function baselineStates(seed: number, e: Engine = engine): { state: GameState; action: Action }[] {
@@ -119,7 +113,8 @@ describe('the opponent model', () => {
 
   describe('with the 2026 Seraphon (D1h)', () => {
     const sim = createEngine(createScenario(SIM_LISTS));
-    const charges = [1, 2, 3, 4].flatMap((seed) =>
+    // Seeds 11 and 12 since the December 2026 points: 1 to 4 alone no longer hold back a charge.
+    const charges = [1, 2, 3, 4, 11, 12].flatMap((seed) =>
       baselineStates(seed, sim).filter(({ state }) => {
         const d = sim.decision(state)!;
         return d.kind === 'main' && d.phase === 'charge';

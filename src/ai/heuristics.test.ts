@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../data/lists.js';
 import { CHAMELEON_AMBUSH_ID } from '../engine/abilities/seraphon.js';
 import {
   createEngine,
@@ -36,7 +36,7 @@ import { seraphonGoal } from './seraphonPlan.js';
 // Seraphon:  1:0 Lord Kroak, 1:1 Kroxigor (6), 1:2 Sunblood Pack, 1:3 Saurus Guard,
 //            1:4 Astrolith Bearer, 1:5 Saurus Warriors, 1:6 Skink Starseer,
 //            1:7 Bastiladon, 1:8 Hunters, 1:9 Hunters, 1:terrain Realmshaper Engine.
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 
 const cfg = (features: Record<string, boolean>): NpcConfig => ({

@@ -10,14 +10,14 @@
  *   start-of-combat window of each combat phase, to a unit in combat (I298).
  * - Devour (Saurus Scar-Veteran on Carnosaur), Once Per Turn (Army), Any Combat Phase: pick an
  *   enemy unit in combat and roll a dice (3 dice if it has 10 or more models); each roll above
- *   its Health slays a model, then Heal (X), X the models slain. Offered in the same window (I299).
+ *   its Health slays a model, then Heal (X), X the models slain. Offered in the same window (I600).
  * - Wings of Tepok (Skink Starpriest), Once Per Turn (Army), Your Hero Phase: a visible friendly
  *   Seraphon unit wholly within 12"; on a 2+ it has Fly until the start of the player's next turn
- *   (I300).
+ *   (I601).
  * - Envenomed and Entangled (Hunters of Huanchi), Once Per Turn (Army), Any Shooting Phase: an
  *   enemy unit its Bolas or Dartpipe shot at this turn; on a 3+ the target rolls 1 dice fewer for
  *   charge rolls (to a minimum of 1) until the start of the player's next turn. Offered after the
- *   unit has shot, in the shooting phase (I301).
+ *   unit has shot, in the shooting phase (I602).
  */
 import {
   abilitiesOf,

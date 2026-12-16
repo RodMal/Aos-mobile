@@ -107,13 +107,13 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
 | Thick Scales                  | Kroxigor, Kroxigor Warspawned    | c452-58ba-e612-df07 | Implemented | `seraphonD1g.test.ts`; I297 (also 0570-cf1b-37ea-1473)       | D1g  |
 | Enforcer of the Great Plan    | Saurus Scar-Veteran (both)       | 61ac-f0b3-3667-7b0f | Implemented | `seraphonD1g.test.ts`; I298 (also 4a4c-b268-8ec0-3a38)       | D1g  |
-| Devour                        | Saurus Scar-Veteran on Carnosaur | 5c88-899a-7a7b-c3c1 | Implemented | `seraphonD1g.test.ts`; I299                                  | D1g  |
-| Wings of Tepok                | Skink Starpriest                 | 6ae0-72fc-04af-4b7b | Implemented | `seraphonD1g.test.ts`; I300                                  | D1g  |
+| Devour                        | Saurus Scar-Veteran on Carnosaur | 5c88-899a-7a7b-c3c1 | Implemented | `seraphonD1g.test.ts`; I600                                  | D1g  |
+| Wings of Tepok                | Skink Starpriest                 | 6ae0-72fc-04af-4b7b | Implemented | `seraphonD1g.test.ts`; I601                                  | D1g  |
 | Starspawned                   | Sunblood Pack                    | f571-744e-c103-8568 | Implemented | `seraphon.test.ts`; I101                                     |      |
 | Venomite Swarm                | Sunblood Pack                    | cf2e-d237-9320-1105 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
 | Scaled Protectors             | Sunblood Pack                    | 3ffa-e9b3-901b-8d06 | Implemented | `seraphon.test.ts`; I100                                     |      |
 | Beastmaster (trait)           | Sunblood Pack                    | 5e50-d938-39d2-19a6 | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Scaled Protectors (2026)      | Sunblood Pack                    | 0c76-2101-7a61-c56c | Implemented | `seraphonD1g.test.ts`; I302                                  | D1g  |
+| Scaled Protectors (2026)      | Sunblood Pack                    | 0c76-2101-7a61-c56c | Implemented | `seraphonD1g.test.ts`; I603                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |
@@ -128,7 +128,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Hidden Hunters                | Hunters of Huanchi               | c78e-71e9-a948-fb09 | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
 | Star-venom                    | Hunters of Huanchi               | c71d-2217-fcf1-6110 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Chameleon Ambush              | Hunters of Huanchi               | 4a89-1c50-df0e-4b2b | Implemented | `reserve.test.ts`, `ai/reserve.test.ts`; I109                |      |
-| Envenomed and Entangled       | Hunters of Huanchi               | dc86-41e3-0076-73f1 | Implemented | `seraphonD1g.test.ts`; I301                                  | D1g  |
+| Envenomed and Entangled       | Hunters of Huanchi               | dc86-41e3-0076-73f1 | Implemented | `seraphonD1g.test.ts`; I602                                  | D1g  |
 
 ### Spell and manifestation lores
 

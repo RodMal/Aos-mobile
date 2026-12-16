@@ -1,7 +1,7 @@
 /** M4k: the movement abilities of the Pendulum, the Purple Sun and the Gravetide (S13). */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -47,7 +47,7 @@ interface World {
 
 /** The game as it is, or with the manifestations' Move set to `move` (room to cross units). */
 function world(move?: number): World {
-  const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+  const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
   if (move !== undefined) {
     for (const ws of [WS_PENDULUM, WS_PURPLE_SUN, WS_GRAVETIDE]) {
       scenario.profiles[ws] = { ...scenario.profiles[ws]!, move };

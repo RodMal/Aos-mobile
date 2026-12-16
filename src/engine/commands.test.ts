@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_PLACEHOLDER, SYLVANETH_FIXTURE } from '../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -17,7 +17,7 @@ import {
   takeRerolls,
 } from './test-helpers.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_PLACEHOLDER]);
 const engine = createEngine(scenario);
 const DURTHU = '0:2';
 const DRYADS = '0:6';
