@@ -29,6 +29,7 @@ import {
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
 import { rollWard } from './attack.js';
 import { rollD3, type Ctx } from './ctx.js';
+import { damagePoolHookFor } from './damagePool.js';
 import { closestFeatureWithoutToken, giveOvergrownToken } from './overgrowth.js';
 import { applyStarspawned } from './starspawned.js';
 import { boardPolygon } from './movement.js';
@@ -142,12 +143,14 @@ export function inflictMortalDamage(
   // Fight Through the Pain also covers mortal damage: when the owner holds rage dice, the damage
   // waits in the queue until the action ends (`flushMortalDamage`), so the callers' own steps
   // finish first. `immediate` is for a caller that needs the outcome at once.
+  // Destined to Serve asks before damage is allocated (`damagePool.ts`): the damage waits too.
   if (
     !opts.immediate &&
     unit.status === 'battlefield' &&
-    (ctx.s.players[unit.owner].rageDice ?? 0) > 0 &&
-    !profileOf(ctx.scenario, unit).isFactionTerrain &&
-    !unitGrants(ctx.scenario, ctx.s, unit).noFightThroughThePain
+    (((ctx.s.players[unit.owner].rageDice ?? 0) > 0 &&
+      !profileOf(ctx.scenario, unit).isFactionTerrain &&
+      !unitGrants(ctx.scenario, ctx.s, unit).noFightThroughThePain) ||
+      damagePoolHookFor(ctx.scenario, ctx.s, unit) !== undefined)
   ) {
     ctx.s.pendingMortal = [
       ...(ctx.s.pendingMortal ?? []),

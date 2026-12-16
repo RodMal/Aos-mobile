@@ -528,8 +528,29 @@ export interface AbilityDefinition {
   rollReaction?: {
     kinds: readonly ('cast' | 'chant' | 'unbind')[];
     offer: (scenario: Scenario, state: GameState, holder: UnitState, actor: UnitState) => boolean;
-    use: (ctx: StepCtx, holder: UnitState, actor: UnitState) => number;
+    /**
+     * The bonus to the roll. With `amounts`, `amount` is the one picked (each is offered as its
+     * own option, `abilityId#amount`).
+     */
+    use: (ctx: StepCtx, holder: UnitState, actor: UnitState, amount?: number) => number;
+    /**
+     * Several ways to use it, one option each (Destined Arcana: how many fate points to spend);
+     * `amountLabel` names each option.
+     */
+    amounts?: (
+      scenario: Scenario,
+      state: GameState,
+      holder: UnitState,
+      actor: UnitState,
+    ) => readonly number[];
+    amountLabel?: (amount: number) => string;
   };
+  /**
+   * A battle trait with a `rollReaction` is used by the unit making the roll (Destined Arcana:
+   * "Used By: the unit using that Spell ability"): the actor is its holder, for an army that has
+   * the trait.
+   */
+  traitRollReaction?: boolean;
   /**
    * Added to the control score of a unit with this ability (warscroll or enhancement), once for
    * each objective it contests (Twin-tailed Comet of Honour).
@@ -639,6 +660,14 @@ export interface AbilityDefinition {
    * treated as the caster for unbinding; the effect is then used up (Conduits of Gut Magic).
    */
   effectSpellFrom?: boolean;
+  /**
+   * An ActiveEffect of this id, owned by a player, is a spell focus (Magical Focus): the next
+   * Spell ability (a summon too) this phase of one of that player's units for which this returns
+   * true may measure the range and visibility of its targets from the effect's `sourceUnit` as
+   * well as from the caster, and the opponent may measure to it for unbinding. The effect is then
+   * used up.
+   */
+  effectSpellFocus?: (scenario: Scenario, state: GameState, caster: UnitState) => boolean;
   /**
    * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
    * used by `source`: true when that ability has no effect on it (Been There, Done That). The

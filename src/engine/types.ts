@@ -411,8 +411,18 @@ export type Frame =
       t: 'allocate';
       attacker: UnitId;
       mode: AttackMode;
-      /** `source` names where mortal damage came from (attack damage leaves it unset). */
-      pending: { target: UnitId; amount: number; source?: string; followUp?: MortalFollowUp }[];
+      /**
+       * `source` names where mortal damage came from (attack damage leaves it unset).
+       * `poolAsked`: the damage pool question (`damagePool.ts`, Destined to Serve) has been asked
+       * for this entry.
+       */
+      pending: {
+        target: UnitId;
+        amount: number;
+        source?: string;
+        followUp?: MortalFollowUp;
+        poolAsked?: boolean;
+      }[];
     }
   /**
    * A spell that met its casting value and is waiting under an Unbind `reaction` frame.
@@ -667,7 +677,14 @@ export interface Relocation {
      */
     | 'frosts'
     /** Drawn by Blood: in combat with `target` and not in combat with any other enemy unit. */
-    | 'duel';
+    | 'duel'
+    /**
+     * A faction terrain feature set up (again) (Silver Simulacrum, Sorcerous Duplication): more
+     * than `terrainGap` from all other terrain features and more than `objectiveGap` from all
+     * objectives; wholly within `reach` of `target` when both are set; wholly within its own
+     * territory with `ownTerritory`.
+     */
+    | 'terrainSetUp';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -679,6 +696,12 @@ export interface Relocation {
   part?: number;
   /** The Sphere Celestial: the point to set up within 1" of. */
   point?: { x: number; y: number };
+  /** `terrainSetUp`: more than this from all other terrain features. */
+  terrainGap?: number;
+  /** `terrainSetUp`: more than this from all objectives. */
+  objectiveGap?: number;
+  /** `terrainSetUp`: wholly within the owner's territory. */
+  ownTerritory?: boolean;
 }
 
 export type PlaceReason =

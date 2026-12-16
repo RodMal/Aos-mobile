@@ -1,6 +1,6 @@
 import { pileInPrevented } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
-import { checkAllocations, weaponTargets } from './combat.js';
+import { allocatePending, checkAllocations, weaponTargets } from './combat.js';
 import { illegal, type Ctx } from './ctx.js';
 import { PILE_IN_DISTANCE } from './movement.js';
 import { opponent } from './query.js';
@@ -66,6 +66,13 @@ export function settle(ctx: Ctx): void {
   for (;;) {
     const top = s.stack[s.stack.length - 1];
     if (!top) break;
+    if (top.t === 'allocate') {
+      // A question asked before damage was allocated (Destined to Serve) has been answered: the
+      // allocation goes on.
+      s.stack.pop();
+      allocatePending(ctx, top);
+      continue;
+    }
     if (
       top.t === 'targets' &&
       weaponTargets(ctx.scenario, s, s.units[top.unit]!, top.mode).length === 0

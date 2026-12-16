@@ -7,11 +7,14 @@
 import {
   circlePolygon,
   footprintDistanceToPolygon,
+  footprintGap,
   footprintGapAtLeast,
   footprintInsidePolygon,
   footprintOuterRadius,
   footprintPolygon,
+  type Footprint,
 } from '../geom/index.js';
+import { activeObjectives } from '../rules/core/objectives.js';
 import { cornerRegions, edgeStrips } from './movement.js';
 import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
 import {
@@ -602,6 +605,11 @@ export function relocateViolations(
       }
       break;
     }
+    case 'terrainSetUp': {
+      // Silver Simulacrum and Sorcerous Duplication (I505): a faction terrain feature set up.
+      out.push(...terrainSetUpViolations(scenario, state, unit, fps, relocate, all()));
+      break;
+    }
     case 'corner': {
       // The Four Corners of the Realms: wholly within 9" of a battlefield corner (I248).
       const range = relocate.reach ?? 9;
@@ -726,6 +734,70 @@ export const SALLY_CHARGE_GAP = 0.5;
 /** Hauled to War: within 2" of the unit, and its point within 6" of the old spot. */
 export const HAUL_UNIT_RANGE = 2;
 export const HAUL_TERRAIN_RANGE = 7;
+
+/** The limits of a `terrainSetUp` relocation (see `Relocation`). */
+function terrainSetUpViolations(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  fps: Footprint[],
+  relocate: Relocation,
+  models: number[],
+): Violation[] {
+  const out: Violation[] = [];
+  if (relocate.ownTerritory) {
+    const own = scenario.battlefield.territories[scenario.sides[unit.owner]];
+    if (!fps.every((fp) => own.some((poly) => footprintInsidePolygon(fp, poly)))) {
+      out.push({
+        code: 'OUTSIDE_TERRITORY',
+        message: 'Must be set up wholly within your territory.',
+        models,
+      });
+    }
+  }
+  const anchor = relocate.target ? state.units[relocate.target] : undefined;
+  if (anchor && relocate.reach !== undefined) {
+    const anchorFps = anchor.models.map((_, i) => modelFootprint(scenario, anchor, i));
+    if (!fps.every((fp) => footprintWhollyWithin(fp, anchorFps, relocate.reach!))) {
+      out.push({
+        code: 'TOO_FAR',
+        message: `Must be set up wholly within ${relocate.reach}" of ${anchor.name}.`,
+        models,
+      });
+    }
+  }
+  const terrainGap = relocate.terrainGap ?? 0;
+  const nearTerrain = terrainFeatures(scenario, state).some((f) => {
+    if (f.unit) {
+      if (f.unit.id === unit.id) return false;
+      const others = unitFootprints(scenario, f.unit);
+      return fps.some((fp) => others.some((o) => footprintGap(fp, o) <= terrainGap + DIST_EPS));
+    }
+    return fps.some((fp) => footprintDistanceToPolygon(fp, f.polygon!) <= terrainGap + DIST_EPS);
+  });
+  if (nearTerrain) {
+    out.push({
+      code: 'OVERLAP',
+      message: `Must be set up more than ${terrainGap}" from all other terrain features.`,
+      models,
+    });
+  }
+  const objectiveGap = relocate.objectiveGap ?? 0;
+  const nearObjective = activeObjectives(scenario, state).some((o) =>
+    fps.some(
+      (fp) =>
+        footprintGap(fp, { kind: 'circle', cx: o.x, cy: o.y, r: 0 }) <= objectiveGap + DIST_EPS,
+    ),
+  );
+  if (nearObjective) {
+    out.push({
+      code: 'OVERLAP',
+      message: `Must be set up more than ${objectiveGap}" from all objectives.`,
+      models,
+    });
+  }
+  return out;
+}
 
 /** The gap from enemy units a set-up of this kind needs ("more than X\""). */
 export function relocateGap(kind: Relocation['kind']): number {
