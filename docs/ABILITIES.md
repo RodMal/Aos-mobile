@@ -105,6 +105,8 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Astral Meditations            | Lord Kroak                     | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                     | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                       | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
+| Thick Scales                  | Kroxigor, Kroxigor Warspawned  | c452-58ba-e612-df07 | Implemented | `seraphonD1g.test.ts`; I297 (also 0570-cf1b-37ea-1473)       | D1g  |
+| Enforcer of the Great Plan    | Saurus Scar-Veteran (both)     | 61ac-f0b3-3667-7b0f | Implemented | `seraphonD1g.test.ts`; I298 (also 4a4c-b268-8ec0-3a38)       | D1g  |
 | Starspawned                   | Sunblood Pack                  | f571-744e-c103-8568 | Implemented | `seraphon.test.ts`; I101                                     |      |
 | Venomite Swarm                | Sunblood Pack                  | cf2e-d237-9320-1105 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |
 | Scaled Protectors             | Sunblood Pack                  | 3ffa-e9b3-901b-8d06 | Implemented | `seraphon.test.ts`; I100                                     |      |
