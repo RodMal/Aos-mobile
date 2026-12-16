@@ -1015,11 +1015,45 @@ export function abilityAttackModifiers(
     }
     const def = REGISTRY.get(eff.id);
     if (def?.effectModifiers) {
-      out.push(...def.effectModifiers(eff, sit, scenario, state));
+      const mods = def.effectModifiers(eff, sit, scenario, state);
+      if (mods.length > 0 && reachesCompanion(scenario, state, def, eff, sit)) {
+        for (const m of mods) out.push({ ...m, appliesToCompanion: true });
+      } else {
+        out.push(...mods);
+      }
     }
   }
 
   return out;
+}
+
+/**
+ * A rule that lets an effect's modifiers reach Companion weapons too (Expert Beasthandlers: the
+ * Seraphon's own spells and prayers). Factions register theirs; the core names none.
+ */
+export type CompanionMagicRule = (
+  scenario: Scenario,
+  state: GameState,
+  def: AbilityDefinition,
+  eff: ActiveEffect,
+  sit: AttackSituation,
+) => boolean;
+
+const COMPANION_MAGIC: CompanionMagicRule[] = [];
+
+/** Registers a rule under which an effect's modifiers also apply to Companion weapons. */
+export function registerCompanionMagic(rule: CompanionMagicRule): void {
+  COMPANION_MAGIC.push(rule);
+}
+
+function reachesCompanion(
+  scenario: Scenario,
+  state: GameState,
+  def: AbilityDefinition,
+  eff: ActiveEffect,
+  sit: AttackSituation,
+): boolean {
+  return COMPANION_MAGIC.some((rule) => rule(scenario, state, def, eff, sit));
 }
 
 export function fireTriggers(ctx: StepCtx, window: TriggerWindow, payload: TriggerPayload): void {
