@@ -55,6 +55,7 @@ import {
   devourDice,
   ENFORCER_IDS,
   ENVENOMED_ID,
+  SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_ID,
   flies,
   WINGS_OF_TEPOK_ID,
@@ -128,7 +129,9 @@ export function seraphonUnitsReaction(
         return abilityAction(o.unit, o.abilityId);
       case ENFORCER_IDS[0]:
       case ENFORCER_IDS[1]:
-        // Offered only to a unit in combat, once a turn for the army: always worth it.
+      case SACRED_EDIFICE_ID:
+        // Enforcer: offered only to a unit in combat, once a turn for the army. Sacred Edifice:
+        // offered only with an enemy unit within 9" of the Realmshaper. Both are always worth it.
         return abilityAction(o.unit, o.abilityId);
       case DEVOUR_ID: {
         // The target where the expected points slain are highest; none with Health 6 or more.

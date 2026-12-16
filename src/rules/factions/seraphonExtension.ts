@@ -76,7 +76,11 @@ import {
   ENFORCER_IDS,
   enforcerOptions,
   ENVENOMED_ID,
+  SACRED_EDIFICE_ID,
+  sacredEdificeOptions,
+  useSacredEdifice,
   SCALED_PROTECTORS_ID,
+  venomitesAfterAction,
   scaledProtectorsOptions,
   useScaledProtectors,
   envenomedAfterAction,
@@ -771,6 +775,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   afterAction(ctx, player) {
     traitsAfterAction(ctx, player);
     envenomedAfterAction(ctx, player);
+    venomitesAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -800,6 +805,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
+        ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
   },
@@ -856,6 +862,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case SCALED_PROTECTORS_ID:
         useScaledProtectors(ctx, unit);
+        return true;
+      case SACRED_EDIFICE_ID:
+        useSacredEdifice(ctx, unit);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);
