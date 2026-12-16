@@ -11,8 +11,19 @@ interface Hooks {
   __aosTest?: {
     engine: Engine;
     chooseAction: (engine: Engine, state: GameState) => Action;
+    playBuiltIn: (ids: [string, string]) => unknown;
   };
 }
+
+/**
+ * Sylvaneth against the owner's earlier Seraphon list (Lord Kroak, the Skink Starseer with Coatl
+ * Familiar and two Hunters of Huanchi units), by built-in list id: the default matchup plays
+ * Raptadon Hunters (D1h), which has none of those, so a test of them plays this one.
+ */
+export const KROAK_MATCHUP: [string, string] = [
+  'sylvaneth-lords-of-the-clan',
+  'seraphon-sunclaw-starhost',
+];
 
 export interface Position {
   seed: number;
@@ -29,6 +40,8 @@ export interface PositionOptions {
   deploy?: boolean;
   /** How many seeds to try from `seed` (default 20), for a position the NPC reaches rarely. */
   seeds?: number;
+  /** Built-in list ids to play, player 0 first, instead of the default matchup. */
+  lists?: [string, string];
 }
 
 /**
@@ -45,13 +58,16 @@ export async function openPosition(
   const side = options.side ?? 0;
   const deploy = options.deploy === true;
   const seeds = options.seeds ?? 20;
+  const lists = options.lists ?? null;
   // The searching page always opens as player 0, who decides first, so the computer never
   // plays (and saves over the record written below) before the page is reloaded.
   await page.goto(`./?e2e=1&seed=${seed}&side=0&fast=1&new=1`);
   await page.waitForFunction(() => !!(window as unknown as Hooks).__aosTest);
   const position = await page.evaluate(
-    ({ seed, stopSource, rules, side, deploy, seeds }) => {
-      const { engine, chooseAction } = (window as unknown as Hooks).__aosTest!;
+    ({ seed, stopSource, rules, side, deploy, seeds, lists }) => {
+      const hooks = (window as unknown as Hooks).__aosTest!;
+      const played = lists ? hooks.playBuiltIn(lists) : null;
+      const { engine, chooseAction } = hooks;
       const stopFn = new Function(`return (${stopSource})`)() as (
         e: Engine,
         s: GameState,
@@ -73,6 +89,7 @@ export async function openPosition(
                 seed: k,
                 humanPlayer: side,
                 ...(deploy ? { deploy: true } : {}),
+                ...(played ? { lists: played } : {}),
                 actions,
               }),
             );
@@ -85,7 +102,7 @@ export async function openPosition(
       }
       throw new Error(`seeds ${seed} to ${seed + seeds - 1}: the position was never reached`);
     },
-    { seed, stopSource: stop.toString(), rules: RULES_VERSION, side, deploy, seeds },
+    { seed, stopSource: stop.toString(), rules: RULES_VERSION, side, deploy, seeds, lists },
   );
   await page.goto(`./?seed=${position.seed}&side=${side}&fast=1`);
   return position;

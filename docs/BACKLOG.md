@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: heroic traits (Chosen Hunter, Arcane Receptivity, Being of the Stars, Arcane Determination, Lord of Space and Time), artefacts (Coatl Familiar, Crest of Chotec, Golden Almanac) and monstrous traits (Armour Cruncher, Titanic Slam, Chameleonic Camouflage) match the 2026 text. Coatl Familiar and Armour Cruncher still run their old text. Armour Cruncher and Calm and Collected use rage dice and fury levels, which the app does not have yet: ask the owner how to treat them before building them.
-- **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first.
+- **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first. The app's default matchup plays the Raptadon Hunters since D1h, so give the NPC a use for each in the same task (and for the new lores in D1f).
 
 ### D1f Seraphon lores (2026)
 
@@ -36,14 +36,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Tier**: sonnet
 - **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
 - **Notes**: Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. Ask the owner what the casting roll of 2D6 does (it names no casting value) before building it.
-
-### D1h (rest) The app's default matchup plays Raptadon Hunters
-
-- **Tier**: sonnet
-- **Read**: `src/game.ts` (`DEFAULT_LISTS`), `src/data/lists.ts` (`SIM_LISTS`), `tests/e2e/`
-- **Touches**: `ui/game`, `e2e`
-- **Done when**: `DEFAULT_LISTS` (URL-started games and records saved before lists could be picked) is `SIM_LISTS`, and every e2e spec that relies on a Sunclaw Starhost unit or seed (for example `app.spec.ts`, `seraphon-active.spec.ts`, `seraphon-r12.spec.ts`, `reserve.spec.ts`, `start-screen.spec.ts`, `screenshots.spec.ts`, `full-game.spec.ts`) is updated and passes.
-- **Notes**: Left by D1h (I282), which moved the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and `pnpm game-hashes` to `SIM_LISTS` and gave the NPC the 2026 Seraphon plan, but left `DEFAULT_LISTS` on Sunclaw Starhost because the e2e specs could not be run there. When D1e to D1g add abilities the Raptadon list carries (Coatl Familiar, Being of the Stars, Titanic Slam, the new lores), give the NPC a use for each in the same task.
 
 ### M5m2 The NPC that learns the owner wins more than the champion again
 

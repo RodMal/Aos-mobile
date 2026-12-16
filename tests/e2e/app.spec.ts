@@ -19,7 +19,7 @@ import {
 test('loads with both armies on the table', async ({ page }) => {
   await startGame(page);
   await expect(page.locator('[data-unit-id^="0:"] [data-model]')).toHaveCount(31);
-  await expect(page.locator('[data-unit-id^="1:"] [data-model]')).toHaveCount(44);
+  await expect(page.locator('[data-unit-id^="1:"] [data-model]')).toHaveCount(12);
   await expect(page.getByTestId('round')).toContainText('Round 1');
   await expect(page.getByTestId('decision')).toContainText('Your hero phase');
 });
@@ -45,7 +45,7 @@ test('tapping or clicking a unit on the board opens its card with full ability t
 test('the roster selects enemy units too, without actions', async ({ page }) => {
   await startGame(page);
   await selectFromRoster(page, '1:5');
-  await expect(page.getByTestId('unit-name')).toHaveText('Saurus Warriors');
+  await expect(page.getByTestId('unit-name')).toHaveText('Skink Starseer');
   await expect(page.getByTestId('unit-actions')).toHaveCount(0);
   await expect(page.locator('[data-unit-id="1:5"]')).toHaveClass(/selected/);
 });

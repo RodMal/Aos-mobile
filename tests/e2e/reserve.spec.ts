@@ -1,6 +1,7 @@
 /**
  * M4j through the touch UI: Hidden Hunters sets a Hunters of Huanchi unit up in reserve in
- * ambush while deploying, and Chameleon Ambush sets it up in the owner's movement phase.
+ * ambush while deploying, and Chameleon Ambush sets it up in the owner's movement phase. Both
+ * play the Lord Kroak list, which has the Hunters (the default Raptadon Hunters do not).
  *
  * The second part starts from a known position (tests/e2e/positions.ts: the NPC plays both
  * sides of a deployment game in the page and the app opens it as a saved game) instead of
@@ -8,8 +9,8 @@
  */
 import { expect, test } from '@playwright/test';
 import type { Engine, GameState, UnitState } from '../../src/engine/index.js';
-import { endPhaseUntil, selectFromRoster, startDeploy, usable } from './helpers.js';
-import { openPosition } from './positions.js';
+import { endPhaseUntil, selectFromRoster, usable } from './helpers.js';
+import { KROAK_MATCHUP, openPosition } from './positions.js';
 
 /** `src/ui/testHooks.ts`, loaded when the URL has `e2e`. */
 interface Hooks {
@@ -22,7 +23,15 @@ interface Hooks {
 
 test('Hidden Hunters while deploying', async ({ page }, info) => {
   test.setTimeout(120_000);
-  await startDeploy(page, 'seed=5&side=1&new=1&deploy=1&fast=1');
+  // A new alternating-deployment game, seed 5, as the Seraphon player.
+  await openPosition(page, 5, () => 'start', {
+    side: 1,
+    deploy: true,
+    seeds: 1,
+    lists: KROAK_MATCHUP,
+  });
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.getByTestId('place-panel')).toBeVisible({ timeout: 20_000 });
   const confirm = page.getByTestId('place-confirm');
   const hidden = page.getByTestId('hidden-hunters');
   // Deploy until the first Hunters unit is the one to place.
@@ -59,7 +68,7 @@ test('Chameleon Ambush in round 2: legal set-up, no move, may charge', async ({ 
       );
       return hidden ? hidden.id : null;
     },
-    { side: 1, deploy: true },
+    { side: 1, deploy: true, lists: KROAK_MATCHUP },
   );
   const hunters = position.note;
   const phase = page.getByTestId('phase').locator('[aria-current="step"]');
