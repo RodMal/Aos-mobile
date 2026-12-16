@@ -14,7 +14,12 @@ import { RngCursor } from '../../engine/rng.js';
 import { editable, keepOnly, placeUnit, startGame, weapon } from '../../engine/test-helpers.js';
 import type { UnitId, UnitState } from '../../engine/types.js';
 import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
-import { BITE_OF_CHOTEC_ID, TEACHINGS_OF_TEPOK_ID } from './seraphonLores.js';
+import {
+  BITE_OF_CHOTEC_ID,
+  huanchiStartOfPhase,
+  SPEED_OF_HUANCHI_ID,
+  TEACHINGS_OF_TEPOK_ID,
+} from './seraphonLores.js';
 
 const scenario = createScenario([SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
@@ -211,5 +216,82 @@ describe('Teachings of Tepok (f90e-d966-2a14-1a2a; I292)', () => {
     lost.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
     lost.units[TETAXI]!.castsUsed = 1;
     expect(chooseAction(engine, lost)).not.toMatchObject({ abilityId: TEACHINGS_OF_TEPOK_ID });
+  });
+});
+
+describe('Speed of Huanchi (4d0b-0923-3fed-981d; I293)', () => {
+  // Tetaxi with two Stegadons in his own deployment, the Dryads far off; Belthanos in combat
+  // with the second Stegadon when asked for.
+  const BELTHANOS = '1:1';
+  const field = (engaged = false) => {
+    const at: Record<string, [number, number]> = {
+      [TETAXI]: [30, 4],
+      [STEG_A]: [24, 6],
+      [STEG_B]: [36, 6],
+      [DRYADS]: [30, 58],
+    };
+    if (engaged) at[BELTHANOS] = [36, 12];
+    return arena(at, 'hero');
+  };
+  const prayer = getAbility(SPEED_OF_HUANCHI_ID)!;
+  const chant = (s: GameState, roll: number) =>
+    prayer.resolve!({ ctx: ctxOf(s, 1), unit: s.units[TETAXI]!, target: s.units[STEG_A]!, roll });
+
+  it('is a prayer, chanting value 4, at a friendly Skink unit wholly within 12" that is not in combat', () => {
+    const o = abilityOption(field(true), TETAXI, SPEED_OF_HUANCHI_ID);
+    expect(o).toMatchObject({ kind: 'prayer' });
+    expect(o?.targets).toContain(STEG_A);
+    expect(o?.targets).not.toContain(STEG_B);
+    expect(prayer).toMatchObject({ chantingValue: 4 });
+    const fresh = field();
+    fresh.units[STEG_A]!.setUpThisTurn = true;
+    expect(abilityOption(fresh, TETAXI, SPEED_OF_HUANCHI_ID)?.targets).not.toContain(STEG_A);
+  });
+
+  it('moves the target 5", or 8" on 7+, never into combat, without using its own move', () => {
+    const s = field();
+    chant(s, 6);
+    expect(s.stack.at(-1)).toMatchObject({
+      t: 'place',
+      unit: STEG_A,
+      reason: 'normal',
+      allowance: 5,
+      neverInCombat: true,
+      extraMove: true,
+    });
+    const far = field();
+    chant(far, 7);
+    expect(far.stack.at(-1)).toMatchObject({ t: 'place', allowance: 8 });
+    expect(far.units[STEG_A]!.moved).toBeNull();
+  });
+
+  it('counts as having run from the start of the shooting phase, unless it retreated', () => {
+    const s = field();
+    chant(s, 6);
+    s.stack = [];
+    s.units[STEG_B]!.moved = 'retreat';
+    s.effects!.push({ ...s.effects!.at(-1)!, targetUnit: STEG_B });
+    huanchiStartOfPhase(ctxOf(s, 1), 0);
+    expect(s.units[STEG_A]!.moved).toBeNull();
+    s.phase = 'shooting';
+    huanchiStartOfPhase(ctxOf(s, 1), 0);
+    expect(s.units[STEG_A]!.moved).toBe('run');
+    expect(s.units[STEG_B]!.moved).toBe('retreat');
+  });
+
+  it('the computer chants it only on a unit too far off to shoot or charge anyway', () => {
+    const s = field();
+    s.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
+    s.units[TETAXI]!.castsUsed = 1;
+    expect(chooseAction(engine, s)).toMatchObject({
+      t: 'ability',
+      unit: TETAXI,
+      abilityId: SPEED_OF_HUANCHI_ID,
+    });
+    const near = field();
+    placeUnit(scenario, near, DRYADS, 30, 30);
+    near.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
+    near.units[TETAXI]!.castsUsed = 1;
+    expect(chooseAction(engine, near)).not.toMatchObject({ abilityId: SPEED_OF_HUANCHI_ID });
   });
 });

@@ -107,10 +107,11 @@ import {
   RESOLVE_MAX_ACTIONS,
   type SearchBudget,
 } from './search.js';
-import { COMETS_CALL_ID } from './seraphonMagic.js';
+import { COMETS_CALL_ID, huanchiHelps } from './seraphonMagic.js';
 import {
   BITE_OF_CHOTEC_ID,
   contestsControlledObjective,
+  SPEED_OF_HUANCHI_ID,
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
 import { twoDiceChance } from './sylvaneth.js';
@@ -813,6 +814,11 @@ function staticTargetScore(
     const reachBonus = engaged ? 1000 : near <= p.move + 8.5 ? 600 : 0;
     return dupPenalty + reachBonus + baselineMeleeOutput(scenario, u) * 30;
   }
+  if (abilityId === SPEED_OF_HUANCHI_ID) {
+    // Only on a unit too far off to shoot or charge anyway: it then counts as having run (I293).
+    if (!huanchiHelps(scenario, state, u)) return dupPenalty - 1000;
+    return dupPenalty + p.points;
+  }
   if (abilityId === TEACHINGS_OF_TEPOK_ID) {
     // Only on an objective its army holds, best where the enemy is close (I292).
     if (!contestsControlledObjective(scenario, state, u, u.owner)) return dupPenalty - 1000;
@@ -920,7 +926,17 @@ function magicCandidates(
         continue;
       }
 
-      const sortedTargets = [...o.targets].sort(
+      // Speed of Huanchi costs a unit its shooting and charge, Teachings of Tepok needs a held
+      // objective: leave out the targets where they would not help (I292, I293).
+      const usable = o.targets.filter(
+        (tid) =>
+          (o.abilityId !== SPEED_OF_HUANCHI_ID ||
+            huanchiHelps(scenario, state, state.units[tid]!)) &&
+          (o.abilityId !== TEACHINGS_OF_TEPOK_ID ||
+            contestsControlledObjective(scenario, state, state.units[tid]!, unit.owner)),
+      );
+      if (usable.length === 0) continue;
+      const sortedTargets = [...usable].sort(
         (a, b) =>
           staticTargetScore(engine, state, o.abilityId, b, focusTele) -
             staticTargetScore(engine, state, o.abilityId, a, focusTele) || (a < b ? -1 : 1),

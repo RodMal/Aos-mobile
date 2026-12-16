@@ -26,11 +26,32 @@ import {
   type UnitState,
 } from '../engine/index.js';
 import { remainingPowerLevel } from '../engine/abilities/magic.js';
+import { opponent } from '../engine/query.js';
 import { hasSupremeMaster } from '../rules/factions/kroak.js';
 import { isTeleportThreat, type BehaviourOpts } from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 
 export const COMETS_CALL_ID = '78d-5a7e-a6c9-7674';
+
+/** Charge reach after a move: a charge roll of 2D6 goes up to 12". */
+const CHARGE_REACH = 12;
+/** Speed of Huanchi's longest move (on a chanting roll of 7+). */
+const HUANCHI_FAR_MOVE = 8;
+
+/**
+ * Speed of Huanchi helps the NPC only on a unit too far from every enemy to shoot or charge this
+ * turn even after the prayer's move and its own: the unit then counts as having run, so on any
+ * other unit it would cost a shot or a charge (I293).
+ */
+export function huanchiHelps(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  const p = profileOf(scenario, unit);
+  const ranged = p.weapons.filter((w) => w.kind !== 'melee').map((w) => w.range);
+  const reach = Math.max(CHARGE_REACH, ...ranged);
+  const enemies = unitsOf(state, opponent(unit.owner)).filter((e) => onTable(scenario, e));
+  if (enemies.length === 0) return false;
+  const gap = Math.min(...enemies.map((e) => unitDistance(scenario, unit, e)));
+  return gap > p.move + HUANCHI_FAR_MOVE + reach;
+}
 /** The Seraphon mortal-wound spells, in the order they are cast. */
 export const MORTAL_SPELL_IDS: readonly string[] = [COMETS_CALL_ID];
 

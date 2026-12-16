@@ -69,8 +69,7 @@ import type {
 } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
-// The 2026 spells and prayers (D1f) register themselves.
-import './seraphonLores.js';
+import { huanchiStartOfPhase } from './seraphonLores.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
@@ -746,6 +745,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   startOfPhase(ctx, player) {
     askStealthyStalkers(ctx, player);
+    huanchiStartOfPhase(ctx, player);
   },
   startOfTurn(ctx, player) {
     traitsStartOfTurn(ctx, player);
