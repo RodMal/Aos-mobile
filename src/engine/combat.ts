@@ -23,6 +23,7 @@ import {
   oneRerolls,
   rerollsFailedHits,
   spendOneRerolls,
+  saveCannotFail,
   saveRetaliation,
   slainRetaliationDice,
   unitGrants,
@@ -160,6 +161,7 @@ export function weaponMods(
     {
       ignoreSaveModifiers: targetGrants.ignoreSaveModifiers,
       ignoreNegativeSaveModifiers: targetGrants.ignoreNegativeSaveModifiers,
+      ignorePositiveSaveModifiers: targetGrants.ignorePositiveSaveModifiers,
     },
   );
 }
@@ -384,9 +386,13 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     if (indices.length === 0) continue;
     const tp = profileOf(scenario, target);
     // Dancing Blades: no ward rolls against the damage of a Quicksilver Swords attack.
-    const targetWard = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
-      ? null
-      : (effectiveWard(scenario, s, target) ?? null);
+    const noWards = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID);
+    let targetWard = noWards ? null : (effectiveWard(scenario, s, target) ?? null);
+    // Blood Marked: a better ward against the damage of a manifestation's attacks.
+    if (!noWards && attacker.isManifestation) {
+      const spellWard = unitGrants(scenario, s, target).spellWard;
+      if (spellWard) targetWard = Math.min(targetWard ?? 7, spellWard);
+    }
     const start = ctx.rng.state;
     const attacks = rollAttackCount(
       ctx.rng,
@@ -427,7 +433,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         weapon,
         attacks,
         mods,
-        target: { save: tp.save, ward: targetWard },
+        target: saveCannotFail({ save: tp.save, ward: targetWard }, scenario, s, target),
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
@@ -600,7 +606,14 @@ export function allocatePending(ctx: Ctx, frame: Extract<Frame, { t: 'allocate' 
     const rage = s.players[target.owner].rageDice ?? 0;
     // Faction terrain never acts or is acted for (owner's ruling): no Fight Through the Pain.
     const terrain = profileOf(ctx.scenario, target).isFactionTerrain;
-    if (amount > 0 && rage > 0 && target.status === 'battlefield' && !terrain) {
+    // Stoke the Flames: no rage dice can be spent for the target.
+    if (
+      amount > 0 &&
+      rage > 0 &&
+      target.status === 'battlefield' &&
+      !terrain &&
+      !unitGrants(ctx.scenario, s, target).noFightThroughThePain
+    ) {
       s.stack.push(frame);
       s.stack.push({
         t: 'reaction',

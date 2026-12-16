@@ -10,6 +10,7 @@ import {
   checkCoherencyFootprints,
   footprintGapAtLeast,
   footprintInsidePolygon,
+  footprintOverlapsPolygon,
   footprintsOverlap,
   withinCoherencyRange,
   COHERENCY_RANGE_IN,
@@ -20,6 +21,7 @@ import {
   effectiveWard,
   healingPrevented,
   isMagicDamageSource,
+  isSpellDamageSource,
   savedFromDestruction,
   unitGrants,
   wardRollModifier,
@@ -30,6 +32,7 @@ import { rollD3, type Ctx } from './ctx.js';
 import { closestFeatureWithoutToken, giveOvergrownToken } from './overgrowth.js';
 import { applyStarspawned } from './starspawned.js';
 import { boardPolygon } from './movement.js';
+import { canStandOn } from '../data/battlefield.js';
 import {
   aliveIndices,
   COMBAT_RANGE,
@@ -117,9 +120,14 @@ export function inflictMortalDamage(
   if (!opts.noWard) {
     let wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;
     // Aura of Agony: a better ward against mortal damage from spells, prayers and manifestations.
-    const magicWard = unitGrants(ctx.scenario, ctx.s, unit).magicWard;
+    const grants = unitGrants(ctx.scenario, ctx.s, unit);
+    const magicWard = grants.magicWard;
     if (magicWard && isMagicDamageSource(ctx.scenario, source)) {
       wardVal = Math.min(wardVal ?? 7, magicWard);
+    }
+    // Blood Marked: a better ward against damage from spells and manifestations' abilities.
+    if (grants.spellWard && isSpellDamageSource(ctx.scenario, source)) {
+      wardVal = Math.min(wardVal ?? 7, grants.spellWard);
     }
     const ward = rollWard(ctx.rng, amount, wardVal, wardRollModifier(ctx.scenario, ctx.s, unit));
     if (ward.dice.length > 0) {
@@ -138,7 +146,8 @@ export function inflictMortalDamage(
     !opts.immediate &&
     unit.status === 'battlefield' &&
     (ctx.s.players[unit.owner].rageDice ?? 0) > 0 &&
-    !profileOf(ctx.scenario, unit).isFactionTerrain
+    !profileOf(ctx.scenario, unit).isFactionTerrain &&
+    !unitGrants(ctx.scenario, ctx.s, unit).noFightThroughThePain
   ) {
     ctx.s.pendingMortal = [
       ...(ctx.s.pendingMortal ?? []),
@@ -420,6 +429,13 @@ export function returnPosition(
       const y = anchor.y + Math.sin(a) * dist;
       const fp = baseFootprint(base, x, y, anchor.rot);
       if (!footprintInsidePolygon(fp, board)) continue;
+      // Never on a feature models cannot stand on (the spires).
+      if (
+        scenario.battlefield.terrain.some(
+          (f) => !canStandOn(scenario.battlefield, f) && footprintOverlapsPolygon(fp, f.polygon),
+        )
+      )
+        continue;
       if (own.some((o) => footprintsOverlap(fp, o))) continue;
       if (others.some((o) => footprintsOverlap(fp, o))) continue;
       if (enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS))) continue;

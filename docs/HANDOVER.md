@@ -307,3 +307,23 @@ Champion v4 against itself (`pnpm selfplay A=champion B=champion N=40`, seeds 1-
 - Worst decision 2.1 s and worst NPC turn 3.8 s (Node, this sandbox, 4 jobs at once), over the 750 ms per decision budget like v4's own worst decisions.
 
 Ogor Mawtribes is the strongest of the five built-in lists in self-play: at least even with Seraphon and Sylvaneth from either seat, and far ahead of Daughters of Khaine and Cities of Sigmar as player 0, though only about even with them as player 1. All 640 games played to the end (at most 716 actions; every draw is a tie on VP). The games showed every ability the list can use being used (Bull Charge in both charge phases, The Crusherguts, Ferocious Sabrefangs, The Maw Opens, From the Depths of the Cauldron, the two lores, and Troglodytic Lurkers and Frenzied Hunters in deploy games), no unit thrown away by an Ogor choice and no stalled game, so OM8 changes no NPC policy. The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).
+
+### BK8 result (2026-12-16): the NPC plays Blades of Khorne
+
+The Blades of Khorne pack hook (`BLADES_OF_KHORNE_NPC` in `src/rules/factions/bladesOfKhorne.ts`, built up over BK4 to BK7b; readings I401 to I471) is registered when the module loads, so `chooseNpcAction`, the worker's `chooseNpcWithBudget` and the UI-thread `packOrFallback` all answer with it for a Khorne army, the owner's `BLADES_OF_KHORNE_KHORNATE_LEGION` included; tests in `bladesOfKhorneBk8.test.ts`. `pnpm selfplay` takes `LISTS=khorne` for the Khornate Legion list. BK8 adds two choices (I472): before round 4 the NPC walks a Priest (the general last; in the owner's list, the Realmgore Ritualist) to within 3" of the Skull Altar when it can get there this movement phase, and keeps it there, so that it ascends in the next hero phase; and it chants Stoke the Flames on its unit in combat worth the most points when nothing better is left. In quick-start games the Ritualist usually starts too far from the altar to walk there; in deploy games it ascended in 6 of 8 sample games.
+
+Champion v4 against itself, seeds 1-40, each matchup from both seats. Each seed was played once: with both NPCs the champion, the side-swapped game `pnpm selfplay` also plays is the same game, so its printed counts are these doubled (4 jobs at once):
+
+- `LISTS=khorne,seraphon`: Blades of Khorne 2, Seraphon 36, 2 draws (5.0%).
+- `LISTS=seraphon,khorne`: Seraphon 34, Blades of Khorne 6 (15.0%).
+- `LISTS=khorne,sylvaneth`: Blades of Khorne 9, Sylvaneth 31 (22.5%).
+- `LISTS=sylvaneth,khorne`: Sylvaneth 37, Blades of Khorne 3 (7.5%).
+- `LISTS=khorne,dok`: Blades of Khorne 28, Daughters of Khaine 9, 3 draws (70.0%).
+- `LISTS=dok,khorne`: Daughters of Khaine 32, Blades of Khorne 8 (20.0%).
+- `LISTS=khorne,cos`: Blades of Khorne 8, Cities of Sigmar 30, 2 draws (20.0%).
+- `LISTS=cos,khorne`: Cities of Sigmar 36, Blades of Khorne 3, 1 draw (7.5%).
+- `LISTS=khorne,ogor`: Blades of Khorne 11, Ogor Mawtribes 28, 1 draw (27.5%).
+- `LISTS=ogor,khorne`: Ogor Mawtribes 39, Blades of Khorne 1 (2.5%).
+- Worst decision 3.4 s and worst NPC turn 7.5 s (Node, this sandbox, 4 jobs at once, with the run counting the hook's answers), over the 750 ms per decision budget like v4's own worst decisions.
+
+Blades of Khorne is the weakest of the six built-in lists in self-play: 79 wins in 400 games (19.8%), ahead only of Daughters of Khaine and only as player 0. The hook is not the cause: with it switched off (seeds 1-10 against Seraphon and Sylvaneth, both seats) Khorne won 1 game in 40, against 7 with it. No game got stuck (at most 772 actions; every draw is a tie on VP). One game crashed, Ogor Mawtribes against Khorne, seed 39: the Wrathmongers' Bloodfury made a Gorger Mawpack kill itself after its Eat 'Em Alive question had been asked; a pick or target destroyed since the question now lapses (I473), and that game now ends (Khorne 46, Ogor 42). The hook's most used choices over the 400 games: Scorpion Tails 1513, Punish the Pacifist 1382, Summon Wrath-axe 1025, Frenzied Taskmaster 946, Stalk the Prey 576, Heroes' Bane 509, Prey of the Blood God 420, Rage of Khorne 331, Murder the Mystic 328, Summon Bleeding Icon 298, Desecrating Blood Runes 114, Sigil of Doom 101, Hatred's Edge 80, Ascend the Altar 54, Descend the Altar 29. The Ritualist, the list's only Priest, chants a Judgement of Khorne in nearly every hero phase, so Proclamations of Murder is rarely chanted. The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).

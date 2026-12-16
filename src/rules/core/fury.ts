@@ -25,7 +25,9 @@ import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/type
 import { attackModifiers, sumModifiers } from './modifiers.js';
 import {
   afterEruptionOfFury,
+  reactToEruptionOfFury,
   effectiveWard,
+  saveCannotFail,
   unitGrants,
   wardRollModifier,
 } from '../../engine/abilities/effects.js';
@@ -128,6 +130,8 @@ export function resolveEruptionOfFury(
   const spent = Math.max(1, Math.min(diceToSpend, MAX_ERUPTION_RAGE_DICE, available));
   pState.rageDice = Math.max(0, available - spent);
   pState.furyUsedThisTurn = [...(pState.furyUsedThisTurn ?? []), ERUPTION_OF_FURY_ID];
+  // Reactions to the declaration, before it is resolved (Drawn to Slaughter).
+  reactToEruptionOfFury(ctx, unit);
 
   // Attack sequence: critical hits disabled
   // Eruption of Fury has no crits, so Itzl the Tamer's Crit (2 Hits) never applies here.
@@ -155,7 +159,7 @@ export function resolveEruptionOfFury(
     weapon: weaponWithoutCrits,
     attacks: spent,
     mods,
-    target: { save: tp.save, ward: targetWard },
+    target: saveCannotFail({ save: tp.save, ward: targetWard }, scenario, s, target),
   });
 
   const hitRolls = attackSeq.dice.hit;
@@ -163,6 +167,8 @@ export function resolveEruptionOfFury(
   const ones = hitRolls.filter((d) => d === 1).length;
   // Cold Fury: 3 mortal damage per 6 on each engaged enemy unit, 1 per 1 on the unit itself.
   const cold = sixes + ones > 0 && unitGrants(scenario, s, unit).coldFury === true;
+  // Blade-Limbs: 3 mortal damage per 6 on each engaged enemy unit; the 1s are unchanged.
+  const bladeLimbs = sixes > 0 && unitGrants(scenario, s, unit).eruptionSixesThree === true;
 
   // Allocate damage to target from successful attacks
   const targetWardRoll = rollWard(
@@ -195,7 +201,8 @@ export function resolveEruptionOfFury(
       }
       let dmgForEnemy = 0;
       for (let k = 0; k < sixes; k++) {
-        dmgForEnemy += cold ? COLD_FURY_SIX : rollD3(ctx, player, 'Eruption of Fury (6s)');
+        dmgForEnemy +=
+          cold || bladeLimbs ? COLD_FURY_SIX : rollD3(ctx, player, 'Eruption of Fury (6s)');
       }
       inflictMortalDamage(ctx, enemy, dmgForEnemy, `${unit.name} (Eruption of Fury 6s)`);
       mortalDamageBySixes += dmgForEnemy;

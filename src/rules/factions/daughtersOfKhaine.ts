@@ -35,6 +35,7 @@ import {
   hasEffectiveKeyword,
   healingPrevented,
   legalTargetsForSpec,
+  ritualPointsBarred,
   unitGrants,
   registerAbility,
 } from '../../engine/abilities/effects.js';
@@ -2443,6 +2444,14 @@ export const DAUGHTERS_OF_KHAINE_EXTENSION: EngineExtension = {
       case 'catechism': {
         const priest = id ? ctx.s.units[id] : undefined;
         if (!priest || priest.status !== 'battlefield') return;
+        // Hunters of Mystics (Flesh Hounds): no ritual points this phase.
+        if (ritualPointsBarred(ctx.s, priest)) {
+          ctx.events.push({
+            t: 'note',
+            text: `Catechisms of Violence: ${priest.name} cannot gain ritual points this phase (Hunters of Mystics).`,
+          });
+          return;
+        }
         priest.ritualPoints = (priest.ritualPoints ?? 0) + 1;
         ctx.events.push({
           t: 'note',

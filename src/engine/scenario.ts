@@ -58,7 +58,13 @@ export function createScenario(
     if (summoned.size === 0) continue;
     for (const ws of factionOf(army.faction).warscrolls) {
       if (ws.isManifestation && summoned.has(ws.id) && !profiles[ws.id]) {
-        profiles[ws.id] = buildProfile(ws);
+        const profile = buildProfile(ws);
+        // Multiple Parts (Hexgorger Skulls): one model for each of the parts.
+        const parts = ws.abilities.map((a) => MULTIPLE_PARTS[a.id]).find((p) => p !== undefined);
+        if (parts && profile.models[0]) {
+          profile.models = Array.from({ length: parts.parts }, () => profile.models[0]!);
+        }
+        profiles[ws.id] = profile;
       }
     }
   }

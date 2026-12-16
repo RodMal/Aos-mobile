@@ -50,6 +50,7 @@ let shootHookCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
+let eruptionCache: AbilityDefinition[] | null = null;
 /** How many registered abilities have `effectRemovesKeywords` (Trapped!). */
 let removeKeywordCount = 0;
 
@@ -76,6 +77,7 @@ export function registerAbility(def: AbilityDefinition): void {
   areaCache = null;
   auraDefenceCache = null;
   saveCache = undefined;
+  eruptionCache = null;
 }
 
 /** Abilities whose holders change attacks that target their army's units (`auraDefenceModifiers`). */
@@ -313,6 +315,9 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const eff of effectsOnUnit(state, unit.id)) {
     bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
   }
+  for (const eff of state.effects ?? []) {
+    bonus += REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state) ?? 0;
+  }
   return bonus;
 }
 
@@ -340,6 +345,49 @@ export function healingPrevented(state: GameState, unit: UnitState): boolean {
 /** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
 export function pileInPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsPileIn);
+}
+
+/** Whether no ritual points can be given to `unit` now (Hunters of Mystics). */
+export function ritualPointsBarred(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectBarsRitualPoints);
+}
+
+/** Whether `unit` can pass through models in enemy units now (Crushing Onslaught). */
+export function passesThroughEnemyModels(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some(
+    (e) => REGISTRY.get(e.id)?.effectPassesThroughEnemyModels,
+  );
+}
+
+/** The enemy unit `unit`'s pile-in moves must be made toward now, if any (Ensnaring Lash). */
+export function pileInTarget(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId | undefined {
+  if (!state.effects || state.effects.length === 0) return undefined;
+  for (const e of state.effects) {
+    const id = REGISTRY.get(e.id)?.effectPileInTarget?.(e, unit, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/**
+ * 'Eruption of Fury' has been declared for `erupting`: the abilities that react to that, on
+ * units of either army on the battlefield, are run before it is resolved (Drawn to Slaughter).
+ */
+export function reactToEruptionOfFury(ctx: StepCtx, erupting: UnitState): void {
+  eruptionCache ??= [...REGISTRY.values()].filter((d) => d.onEruptionDeclared);
+  if (eruptionCache.length === 0) return;
+  for (const id of [...ctx.s.unitOrder]) {
+    const unit = ctx.s.units[id];
+    if (!unit || unit.status !== 'battlefield') continue;
+    for (const a of profileOf(ctx.scenario, unit).abilities) {
+      const def = eruptionCache.find((d) => d.id === a.id);
+      if (def) def.onEruptionDeclared!(ctx, erupting, unit);
+    }
+  }
 }
 
 /** Whether an effect in play stops `unit` using RAMPAGE abilities now (Giant-wrestler). */
@@ -914,6 +962,20 @@ export function castOrChantRerollOf(
   return unitGrants(scenario, state, unit).castOrChantReroll ?? null;
 }
 
+/**
+ * `defence` with the unit's "unmodified save rolls of X+ cannot fail" (Brass Flesh) added; the
+ * same object when it has none.
+ */
+export function saveCannotFail<T extends { save: number }>(
+  defence: T,
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): T & { saveCannotFailOn?: number } {
+  const on = unitGrants(scenario, state, unit).saveCannotFailOn;
+  return on === undefined ? defence : { ...defence, saveCannotFailOn: on };
+}
+
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
@@ -934,6 +996,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.cannotRun) into.cannotRun = true;
   if (add.ignoreSaveModifiers) into.ignoreSaveModifiers = true;
   if (add.ignoreNegativeSaveModifiers) into.ignoreNegativeSaveModifiers = true;
+  if (add.ignorePositiveSaveModifiers) into.ignorePositiveSaveModifiers = true;
+  if (add.cannotMove) into.cannotMove = true;
+  if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
@@ -953,12 +1018,18 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeInCombat) into.chargeInCombat = true;
   if (add.cannotCharge) into.cannotCharge = true;
   if (add.coldFury) into.coldFury = true;
+  if (add.eruptionSixesThree) into.eruptionSixesThree = true;
+  if (add.saveCannotFailOn) {
+    into.saveCannotFailOn = Math.min(into.saveCannotFailOn ?? 7, add.saveCannotFailOn);
+  }
   if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
     into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];
   }
   if (add.retreatAndCharge) into.retreatAndCharge = true;
+  if (add.noFightThroughThePain) into.noFightThroughThePain = true;
+  if (add.cannotBeSetUpElsewhere) into.cannotBeSetUpElsewhere = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
@@ -970,6 +1041,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   }
   if (add.chargeExtraDie) into.chargeExtraDie = add.chargeExtraDie;
   if (add.chargeDieReroll) into.chargeDieReroll = add.chargeDieReroll;
+  if (add.castingRollBonus) {
+    into.castingRollBonus = (into.castingRollBonus ?? 0) + add.castingRollBonus;
+  }
   if (add.summonCastingBonus) {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }
@@ -1005,6 +1079,10 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
+  if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
+  if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;
+  if (add.chantFailsOnTwo) into.chantFailsOnTwo = add.chantFailsOnTwo;
+  if (add.chargeDiscardDie) into.chargeDiscardDie = add.chargeDiscardDie;
 }
 
 /**
@@ -1068,6 +1146,29 @@ export function isMagicDamageSource(scenario: Scenario, source: string): boolean
       }
     }
     magicNames.set(scenario, names);
+  }
+  return names.has(source);
+}
+
+const spellNames = new WeakMap<Scenario, Set<string>>();
+
+/**
+ * Whether damage with this `source` comes from a Spell ability or from an ability of a
+ * manifestation (not a prayer), matched by the ability's name (Blood Marked).
+ */
+export function isSpellDamageSource(scenario: Scenario, source: string): boolean {
+  let names = spellNames.get(scenario);
+  if (!names) {
+    names = new Set<string>();
+    for (const army of scenario.armies) {
+      for (const a of army.spellLore?.abilities ?? []) names.add(a.name);
+    }
+    for (const profile of Object.values(scenario.profiles)) {
+      for (const a of profile.abilities) {
+        if (profile.isManifestation || a.kind === 'spell') names.add(a.name);
+      }
+    }
+    spellNames.set(scenario, names);
   }
   return names.has(source);
 }

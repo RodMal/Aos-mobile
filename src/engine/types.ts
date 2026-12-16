@@ -328,6 +328,8 @@ export type Frame =
         near?: { units: UnitId[]; range: number; wholly?: boolean };
         /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
         edge?: number;
+        /** The Slaughterborn: anywhere on the battlefield, in place of the creeping overgrowth. */
+        anywhere?: true;
       };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
@@ -354,6 +356,8 @@ export type Frame =
       throughCombat?: true;
       /** Smash and Grab: the move must end in combat with each of these enemy units. */
       stayInCombatWith?: UnitId[];
+      /** Ceaseless Violence: the move must end in combat (with any enemy unit). */
+      endInCombat?: true;
       /**
        * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
        * one when the move began) than `gap`, its distance then.
@@ -653,14 +657,17 @@ export interface Relocation {
     | 'jaws'
     /**
      * Step Away from the Maw and a demolished Mawpit: wholly within `reach` of `target` (the
-     * Mawpit, measured from where it stands or stood) and not in combat.
+     * Mawpit, measured from where it stands or stood) and not in combat. Descend the Altar and a
+     * destroyed Skull Altar use it too (the Skull Altar as `target`).
      */
     | 'maw'
     /**
      * Through the Frosts: wholly within `reach` (3" if unset) of a terrain feature, more than 9"
      * from all enemy units.
      */
-    | 'frosts';
+    | 'frosts'
+    /** Drawn by Blood: in combat with `target` and not in combat with any other enemy unit. */
+    | 'duel';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;

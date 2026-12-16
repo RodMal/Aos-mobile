@@ -82,6 +82,8 @@ export interface TargetDefence {
   ward: number | null;
   /** Modifier to every ward roll (negative worsens the ward); default 0. */
   wardModifier?: number;
+  /** Unmodified save rolls of this value or more cannot fail (Brass Flesh); unset: none. */
+  saveCannotFailOn?: number;
 }
 
 export interface ExpectedDamage {

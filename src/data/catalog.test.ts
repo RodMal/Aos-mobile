@@ -20,6 +20,7 @@ describe('game data', () => {
     expect(FACTIONS['daughters-of-khaine'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['cities-of-sigmar'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['ogor-mawtribes'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['blades-of-khorne'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -29,6 +30,7 @@ describe('game data', () => {
       FACTIONS['daughters-of-khaine'],
       FACTIONS['cities-of-sigmar'],
       FACTIONS['ogor-mawtribes'],
+      FACTIONS['blades-of-khorne'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -45,6 +47,7 @@ describe('game data', () => {
       FACTIONS['daughters-of-khaine'],
       FACTIONS['cities-of-sigmar'],
       FACTIONS['ogor-mawtribes'],
+      FACTIONS['blades-of-khorne'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -83,6 +86,21 @@ describe('parsing', () => {
     });
     expect(parseWeaponAbility('Charge (+1 Damage)')).toEqual({ t: 'chargeDamage', value: 1 });
     expect(parseWeaponAbility('Shoot In Combat')).toEqual({ t: 'shootInCombat' });
+  });
+
+  it('reads the Blades of Khorne weapon abilities (BK1, I400)', () => {
+    expect(parseWeaponAbility('Blood-hungry')).toEqual({ t: 'bloodHungry' });
+    // Skullmaster's Juggernaut's Brazen Hooves print the opening bracket out.
+    expect(parseWeaponAbility('Anti-Cavalry +1 Rend)')).toEqual({
+      t: 'anti',
+      keyword: 'CAVALRY',
+      rend: 1,
+    });
+    expect(parseWeaponAbility('Anti-Wizard (+1 Rend)')).toEqual({
+      t: 'anti',
+      keyword: 'WIZARD',
+      rend: 1,
+    });
   });
 });
 
