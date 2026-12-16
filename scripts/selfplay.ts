@@ -5,6 +5,8 @@
  *   pnpm selfplay A=champion B=baseline N=40 FROM=41   # seeds 41..80
  *   pnpm selfplay A=baseline B=baseline LISTS=dok,seraphon   # other armies (default sylvaneth,seraphon)
  *
+ * Armies: `sylvaneth`, `seraphon`, `sunclaw`, `dok`, `cos`, `ogor` (Maw-Cult Fanatics, OM8).
+ *
  * `seraphon` is the owner's Raptadon Hunters list (`SIM_LISTS`, D1h); `sunclaw` is the earlier
  * Sunclaw Starhost list (`SERAPHON_SUNCLAW_STARHOST`).
  *
@@ -18,6 +20,7 @@ import { playMatch, type NpcSpec } from '../src/ai/selfplay.js';
 import {
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_RAPTADON_HUNTERS,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -52,6 +55,7 @@ const LIST_KEYS: Record<string, [string, ArmyList]> = {
   sunclaw: ['Seraphon (Sunclaw Starhost)', SERAPHON_SUNCLAW_STARHOST],
   dok: ['Daughters of Khaine', DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD],
   cos: ['Cities of Sigmar', CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS],
+  ogor: ['Ogor Mawtribes', OGOR_MAWTRIBES_LVO_2026],
 };
 const lists = (args.LISTS ?? 'sylvaneth,seraphon').split(',').map((k) => {
   const l = LIST_KEYS[k];
