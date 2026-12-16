@@ -50,6 +50,8 @@ let shootHookCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
+/** How many registered abilities have `effectRemovesKeywords` (Trapped!). */
+let removeKeywordCount = 0;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
@@ -57,6 +59,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.effectWeaponFor) effectWeaponCount++;
   if (had?.critOn) critOnCount--;
   if (def.critOn) critOnCount++;
+  if (had?.effectRemovesKeywords) removeKeywordCount--;
+  if (def.effectRemovesKeywords) removeKeywordCount++;
   if (had?.shrugsOffAbility) shrugCount--;
   if (def.shrugsOffAbility) shrugCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
@@ -870,6 +874,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeMatchHighest) into.chargeMatchHighest = true;
   if (add.ignoreEnemyHitWoundPenalties) into.ignoreEnemyHitWoundPenalties = true;
   if (add.eruptionSixesImmune) into.eruptionSixesImmune = true;
+  if (add.chargeInCombat) into.chargeInCombat = true;
+  if (add.cannotCharge) into.cannotCharge = true;
+  if (add.coldFury) into.coldFury = true;
   if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
@@ -997,12 +1004,23 @@ export function effectiveWard(
   return g.disableWard ? undefined : g.ward;
 }
 
+/** Whether an effect on `unit` takes `keyword` away from it (Trapped!: no FLY). */
+function keywordRemoved(state: GameState, unit: UnitState, keyword: string): boolean {
+  if (removeKeywordCount === 0 || !state.effects || state.effects.length === 0) return false;
+  for (const eff of state.effects) {
+    if (eff.targetUnit !== unit.id) continue;
+    if (REGISTRY.get(eff.id)?.effectRemovesKeywords?.includes(keyword)) return true;
+  }
+  return false;
+}
+
 export function hasEffectiveKeyword(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
   keyword: string,
 ): boolean {
+  if (keywordRemoved(state, unit, keyword)) return false;
   if (hasKeyword(scenario, unit, keyword)) return true;
   return unitGrants(scenario, state, unit).keywords.includes(keyword);
 }
@@ -1014,9 +1032,11 @@ export function hasAnyEffectiveKeyword(
   unit: UnitState,
   keywords: readonly string[],
 ): boolean {
-  if (keywords.some((kw) => hasKeyword(scenario, unit, kw))) return true;
+  const kept =
+    removeKeywordCount === 0 ? keywords : keywords.filter((kw) => !keywordRemoved(state, unit, kw));
+  if (kept.some((kw) => hasKeyword(scenario, unit, kw))) return true;
   const granted = unitGrants(scenario, state, unit).keywords;
-  return keywords.some((kw) => granted.includes(kw));
+  return kept.some((kw) => granted.includes(kw));
 }
 
 /**
