@@ -50,6 +50,7 @@ import {
   stampedeChargers,
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
+import { ENFORCER_IDS } from '../rules/factions/seraphonWarscrolls.js';
 import { npcScryWorthUsing } from './seraphon.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
@@ -116,6 +117,10 @@ export function seraphonUnitsReaction(
     const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
     switch (o.abilityId) {
       case GAUNTLET_OF_SERPENTS_ID:
+        return abilityAction(o.unit, o.abilityId);
+      case ENFORCER_IDS[0]:
+      case ENFORCER_IDS[1]:
+        // Offered only to a unit in combat, once a turn for the army: always worth it.
         return abilityAction(o.unit, o.abilityId);
       case THUNDEROUS_CHARGE_ID: {
         // A Monster first (Strike-last), else the unit closest to being destroyed.
