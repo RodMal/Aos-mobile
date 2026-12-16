@@ -559,6 +559,20 @@ export function relocateViolations(
       }
       break;
     }
+    case 'frosts': {
+      // Through the Frosts: wholly within 3" of a terrain feature (I322).
+      const range = relocate.reach ?? SHADOWCREEP_RANGE;
+      if (
+        !terrainFeatures(scenario, state).some((f) => whollyWithinFeature(scenario, f, fps, range))
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a terrain feature.`,
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'corner': {
       // The Four Corners of the Realms: wholly within 9" of a battlefield corner (I248).
       const range = relocate.reach ?? 9;
@@ -703,6 +717,7 @@ export function relocateGap(kind: Relocation['kind']): number {
     case 'emerge':
     case 'edge':
     case 'jaws':
+    case 'frosts':
       return EMERGE_GAP;
     case 'maw':
       return COMBAT_RANGE;

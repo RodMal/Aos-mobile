@@ -32,6 +32,8 @@ import {
   effectsOnUnit,
   registerAbility,
 } from '../../engine/abilities/effects.js';
+import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
+import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
 import { destroyUnit, healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
@@ -42,6 +44,8 @@ import {
   type EngineExtension,
   type NpcHook,
 } from '../../engine/extensions.js';
+import { commandBlocker } from '../../engine/eligibility.js';
+import { registerModelWeapons } from '../../engine/modelWeapons.js';
 import { edgeStrips, PILE_IN_DISTANCE } from '../../engine/movement.js';
 import { terrainFeatures, type OvergrowthFeature } from '../../engine/overgrowth.js';
 import {
@@ -66,6 +70,7 @@ import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { footprintDistanceToPolygon, footprintInsidePolygon } from '../../geom/index.js';
 import { clampFury } from '../core/fury.js';
+import { unitWhollyOutsideFriendlyTerritory } from '../core/tactics/shared.js';
 import type { Modifier } from '../core/modifiers.js';
 import type {
   Action,
@@ -110,6 +115,19 @@ export const MANTLE_OF_ENTRAILS_ID = '935a-8605-77e6-9a0f';
 export const EXTREMELY_OBSTINATE_ID = '5722-6058-41d1-56e4';
 export const HORN_TOSS_ID = 'a94b-92dc-954f-df41';
 export const GRUMPY_ALPHA_ID = '0fd4-da4f-3493-2dc8';
+// OM6: the warscrolls of the built-in list.
+export const REDD_BATTLE_DAMAGED_ID = '2dc6-a7fb-47ce-0ae7';
+export const SON_OF_THE_HUNGERING_ONE_ID = '8cd5-b947-674b-cb98';
+export const FROM_THE_DEPTHS_ID = '16c4-b037-5dfa-bfd1';
+export const THE_MAW_OPENS_ID = 'fe8a-8a18-cf2a-b806';
+export const WALL_OF_MEAT_ID = '307f-20ab-84cb-abb5';
+export const TROGLODYTIC_LURKERS_ID = '71b8-0bc3-1a5b-3b2f';
+export const FRENZIED_HUNTERS_ID = '0502-a40a-ffe2-a55c';
+export const HUSKARD_BATTLE_DAMAGED_ID = '94ff-35a9-27d3-a266';
+export const EVERWINTERS_IRE_ID = '6fd0-a3a9-ef60-38d8';
+export const COOL_TEMPERS_ID = '4e74-8448-fee5-141f';
+export const THROUGH_THE_FROSTS_ID = 'd498-c36b-110c-d63b';
+export const FEROCIOUS_SABREFANGS_ID = '96a7-2a08-f153-ec25';
 
 /** The meals of Eat 'Em Alive, each an effect `${EAT_EM_ALIVE_ID}:<meal>` on the unit. */
 export const MEALS = [
@@ -323,7 +341,13 @@ function answerEatUnit(ctx: Ctx, player: PlayerId, ids: readonly string[]): void
   });
 }
 
-function answerEatTarget(ctx: Ctx, player: PlayerId, unitId: string, ids: readonly string[]): void {
+function answerEatTarget(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  ids: readonly string[],
+  depths = false,
+): void {
   const unit = ctx.s.units[unitId];
   if (!unit) return;
   const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
@@ -336,10 +360,14 @@ function answerEatTarget(ctx: Ctx, player: PlayerId, unitId: string, ids: readon
     const roll = rollD3(ctx, player, `Eat 'Em Alive on ${target.name}`);
     inflictMortalDamage(ctx, target, roll, "Eat 'Em Alive");
   }
-  if (unit.status === 'battlefield') askMeal(ctx, player, unit);
+  if (unit.status === 'battlefield') askMeal(ctx, player, unit, depths);
 }
 
-function askMeal(ctx: Ctx, player: PlayerId, unit: UnitState): void {
+/**
+ * `depths`: the unit eats in the hero phase through From the Depths of the Cauldron, so no
+ * end-of-turn Eat 'Em Alive is asked after its meal.
+ */
+function askMeal(ctx: Ctx, player: PlayerId, unit: UnitState, depths = false): void {
   const current = mealOf(ctx.s, unit);
   pushPackChoice(ctx, {
     packId: OGOR_PACK_ID,
@@ -353,7 +381,7 @@ function askMeal(ctx: Ctx, player: PlayerId, unit: UnitState): void {
     min: 1,
     max: 1,
     defaults: [current ?? 'bones'],
-    data: { unit: unit.id },
+    data: depths ? { unit: unit.id, depths: true } : { unit: unit.id },
   });
 }
 
@@ -378,10 +406,16 @@ export function eatMeal(ctx: Ctx, unit: UnitState, meal: MealId): void {
   note(ctx, `Eat 'Em Alive: ${unit.name} eats ${def.name} (${def.text}).`);
 }
 
-function answerMeal(ctx: Ctx, player: PlayerId, unitId: string, ids: readonly string[]): void {
+function answerMeal(
+  ctx: Ctx,
+  player: PlayerId,
+  unitId: string,
+  ids: readonly string[],
+  depths = false,
+): void {
   const unit = ctx.s.units[unitId];
   if (unit && ids[0]) eatMeal(ctx, unit, ids[0] as MealId);
-  askEatUnit(ctx, player);
+  if (!depths) askEatUnit(ctx, player);
 }
 
 registerAbility({
@@ -2032,6 +2066,473 @@ function om5EndOfPhaseOptions(
   return out;
 }
 
+// ─── OM6: the warscrolls of the built-in list ─────────────────────────────────────
+
+const REDD_RANGE = 12;
+const MAW_OPENS_MOVE = 3;
+const MAWSEEKERS_DAMAGE = 3;
+const FRENZIED_RANGE = 9;
+const FROSTS_RANGE = 3;
+const SABREFANG_TARGET = 3;
+const FRENZIED_KEY = 'ogorFrenziedHunters';
+const FROSTS_KEY = 'ogorThroughTheFrosts';
+const MAWSEEKERS = 'MAWSEEKERS';
+const HUNTERS_WARSCROLL_ID = 'cdfc-5bdb-a479-48fa';
+const SABREFANG_WEAPON = "Sabrefang's Tusks and Claws";
+
+// Battle Damaged (Redd the Maw; Huskard on Thundertusk, Scourge of Aqshy).
+registerAbility(
+  battleDamaged(REDD_BATTLE_DAMAGED_ID, "Mawseeker Acolytes' Blades and Gorger's Claws", 5),
+);
+registerAbility(battleDamaged(HUSKARD_BATTLE_DAMAGED_ID, "Thundertusk's Colossal Tusks", 2));
+
+// Son of the Hungering One: Ward (6+) for friendly non-Mawseekers Ogor Mawtribes Infantry and
+// Ward (5+) for friendly Mawseekers units, wholly within 12" of Redd (I320).
+registerAbility({
+  id: SON_OF_THE_HUNGERING_ONE_ID,
+  name: 'Son of the Hungering One',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) => {
+    if (unit.owner !== source.owner || unit.status !== 'battlefield') return {};
+    if (!isArmyUnit(scenario, unit)) return {};
+    const maw = hasKeyword(scenario, unit, MAWSEEKERS);
+    if (
+      !maw &&
+      !(hasKeyword(scenario, unit, MAWTRIBES) && hasKeyword(scenario, unit, 'INFANTRY'))
+    ) {
+      return {};
+    }
+    return unitWhollyWithin(scenario, source, unit, REDD_RANGE) ? { ward: maw ? 5 : 6 } : {};
+  },
+});
+
+// From the Depths of the Cauldron, a command (1 CP), Your Hero Phase (I318).
+registerAbility({
+  id: FROM_THE_DEPTHS_ID,
+  name: 'From the Depths of the Cauldron',
+  kind: 'command',
+  bsdata: true,
+});
+
+/** From the Depths' targets for `unit`: visible friendly non-Hero Ogor Mawtribes units wholly within 12". */
+export function depthsTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'hero' || state.active !== unit.owner || unit.status !== 'battlefield') {
+    return [];
+  }
+  if (!carries(scenario, unit, FROM_THE_DEPTHS_ID)) return [];
+  if (commandBlocker(scenario, state, unit.owner, 'fromTheDepths', unit)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      whollyWithinAndVisible(scenario, state, unit, u, REDD_RANGE),
+  );
+}
+
+function depthsOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'hero')) return [];
+  const targets = depthsTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: FROM_THE_DEPTHS_ID,
+          name: 'From the Depths of the Cauldron (1 CP)',
+          kind: 'activated',
+          targets: targets.map((u) => u.id),
+        },
+      ];
+}
+
+/**
+ * Pays the command, then the target uses Eat 'Em Alive at once: an optional enemy unit in combat
+ * with it suffers D3 mortal damage, then it eats a meal. It can still eat at the end of the turn.
+ */
+export function useFromTheDepths(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('From the Depths of the Cauldron cannot be used now.');
+  const target = depthsTargets(scenario, s, unit).find((u) => u.id === targetId);
+  if (!target) {
+    illegal('Pick a visible friendly non-Hero Ogor Mawtribes unit wholly within 12".');
+  }
+  if (!useCommandOn(ctx, 'fromTheDepths', unit)) return;
+  const player = unit.owner;
+  note(ctx, `From the Depths of the Cauldron: ${target.name} can use Eat 'Em Alive now.`);
+  const st = stateOf(s, player);
+  if (!(st.ateEver ?? []).includes(target.id)) st.ateEver = [...(st.ateEver ?? []), target.id];
+  const enemies = eatTargets(ctx, player, target);
+  if (enemies.length === 0) {
+    askMeal(ctx, player, target, true);
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: EAT_TARGET_KEY,
+    title: "Eat 'Em Alive",
+    prompt: `Pick an enemy unit in combat with ${target.name} to suffer D3 mortal damage, or none.`,
+    options: enemies.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [enemies[0]!.id],
+    data: { unit: target.id, depths: true },
+  });
+}
+
+// The Maw Opens, casting value 7, Your Hero Phase (I319).
+registerAbility({
+  id: THE_MAW_OPENS_ID,
+  name: 'The Maw Opens',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'friendly',
+    range: REDD_RANGE,
+    whollyWithin: true,
+    keywords: [MAWTRIBES],
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (target) mawOpens(ctx, unit, target);
+  },
+});
+
+/** The nearest enemy unit `unit` can see, and the gap to it, if any. */
+function nearestVisibleEnemy(scenario: Scenario, state: GameState, unit: UnitState) {
+  let best: { enemy: UnitState; gap: number } | undefined;
+  for (const e of unitsOf(state, opponent(unit.owner))) {
+    if (profileOf(scenario, e).isFactionTerrain || !isUnitVisible(scenario, state, unit, e)) {
+      continue;
+    }
+    const gap = unitDistance(scenario, unit, e);
+    if (!best || gap < best.gap) best = { enemy: e, gap };
+  }
+  return best;
+}
+
+export function mawOpens(ctx: Ctx, caster: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  if (target.status !== 'battlefield') return;
+  const player = caster.owner;
+  const enemies = enemyUnitsInCombat(scenario, s, target);
+  if (enemies.length === 0) {
+    const roll = rollD3(ctx, player, 'The Maw Opens');
+    const near = nearestVisibleEnemy(scenario, s, target);
+    note(ctx, `The Maw Opens: ${target.name} can move up to ${roll + MAW_OPENS_MOVE}".`);
+    s.stack.push({
+      t: 'place',
+      unit: target.id,
+      reason: 'normal',
+      allowance: roll + MAW_OPENS_MOVE,
+      dice: [roll],
+      extraMove: true,
+      neverInCombat: true,
+      ...(near ? { noFurtherFrom: { unit: near.enemy.id, gap: near.gap } } : {}),
+    });
+    return;
+  }
+  const mawseekers = hasKeyword(scenario, target, MAWSEEKERS);
+  for (const e of enemies) {
+    if (e.status !== 'battlefield') continue;
+    const amount = mawseekers
+      ? MAWSEEKERS_DAMAGE
+      : rollD3(ctx, player, `The Maw Opens on ${e.name}`);
+    inflictMortalDamage(ctx, e, amount, 'The Maw Opens');
+  }
+  if (target.status !== 'battlefield') return;
+  const heal = mawseekers ? MAWSEEKERS_DAMAGE : rollD3(ctx, player, 'The Maw Opens: Heal');
+  healUnit(ctx, target, heal, 'The Maw Opens');
+}
+
+// Wall of Meat: +1 to save rolls for the unit if it has not charged this turn.
+registerAbility({
+  id: WALL_OF_MEAT_ID,
+  name: 'Wall of Meat',
+  kind: 'passive',
+  bsdata: true,
+  defenceModifiers: (self) =>
+    self.charged ? [] : [{ stat: 'save', value: 1, source: 'Wall of Meat' }],
+});
+
+// Troglodytic Lurkers, Deployment Phase: set up in reserve lurking on the fringes; Frenzied
+// Hunters, Your Movement Phase: set up wholly within 9" of an edge, more than 9" from enemies
+// (I321).
+registerAbility({
+  id: TROGLODYTIC_LURKERS_ID,
+  name: 'Troglodytic Lurkers',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FRENZIED_HUNTERS_ID,
+  name: 'Frenzied Hunters',
+  kind: 'activated',
+  bsdata: true,
+});
+
+registerReserveDeploy(TROGLODYTIC_LURKERS_ID, {
+  label: 'Troglodytic Lurkers: set up in reserve lurking on the fringes',
+  note: '{unit} are set up in reserve lurking on the fringes (Troglodytic Lurkers).',
+});
+
+/** The player's units lurking on the fringes (in reserve through Troglodytic Lurkers). */
+export function lurkingUnits(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
+  const tracking = readState(state, player).tracking ?? [];
+  return armyOf(state, player).filter(
+    (u) =>
+      u.status === 'reserve' &&
+      u.inAmbush === true &&
+      !tracking.includes(u.id) &&
+      carries(scenario, u, TROGLODYTIC_LURKERS_ID),
+  );
+}
+
+function askFrenzied(ctx: Ctx, player: PlayerId): void {
+  if (ctx.s.phase !== 'movement' || ctx.s.active !== player) return;
+  const units = lurkingUnits(ctx.scenario, ctx.s, player);
+  if (units.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: FRENZIED_KEY,
+    title: 'Frenzied Hunters',
+    prompt:
+      'Pick the units lurking on the fringes to set up now, each wholly within 9" of a battlefield edge and more than 9" from all enemy units.',
+    options: units.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: units.length,
+    units: true,
+    defaults: ctx.s.round >= 2 ? units.map((u) => u.id) : [],
+  });
+}
+
+/** Frenzied Hunters: each picked unit is set up (the first picked first). */
+export function useFrenzied(ctx: Ctx, player: PlayerId, ids: readonly string[]): void {
+  const lurking = lurkingUnits(ctx.scenario, ctx.s, player);
+  if (new Set(ids).size !== ids.length || !ids.every((id) => lurking.some((u) => u.id === id))) {
+    illegal('Pick units that are lurking on the fringes.');
+  }
+  for (const id of [...ids].reverse()) {
+    ctx.s.stack.push({
+      t: 'place',
+      unit: id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: EMERGE_GAP,
+      relocate: { kind: 'edge', reach: FRENZIED_RANGE },
+    });
+  }
+}
+
+// Everwinter's Ire, Once Per Turn (Army), Start of Any Turn: used for the player (I323).
+registerAbility({
+  id: EVERWINTERS_IRE_ID,
+  name: "Everwinter's Ire",
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, unit, _scenario, state) => {
+    if (unit.id !== eff.targetUnit) return {};
+    const bonus = ireBonus(state, eff.owner);
+    return bonus > 0 ? { castingBonus: bonus } : {};
+  },
+});
+
+/** What Everwinter's Ire adds to chanting rolls now, from the two fury levels. */
+export function ireBonus(state: GameState, player: PlayerId): number {
+  const mine = state.players[player].furyLevel ?? 0;
+  const theirs = state.players[opponent(player)].furyLevel ?? 0;
+  if (theirs > mine) return 0;
+  return mine - theirs >= 3 ? 2 : 1;
+}
+
+function useIre(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, player, EVERWINTERS_IRE_ID)) return;
+  const unit = unitsOf(s, player).find((u) => carries(scenario, u, EVERWINTERS_IRE_ID));
+  if (!unit) return;
+  markArmyUsed(s, player, EVERWINTERS_IRE_ID);
+  addEffect(s, {
+    id: EVERWINTERS_IRE_ID,
+    name: "Everwinter's Ire",
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: player,
+    expires: 'turn',
+  });
+}
+
+// Cool Tempers, RAMPAGE, Once Per Turn (Army), End of Your Turn: used for the player (I323).
+registerAbility({ id: COOL_TEMPERS_ID, name: 'Cool Tempers', kind: 'activated', bsdata: true });
+
+/** The unit that can use Cool Tempers now, if any. */
+export function coolTempersUnit(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState | undefined {
+  if (state.active !== player || armyUsed(state, player, COOL_TEMPERS_ID)) return undefined;
+  if ((state.players[opponent(player)].furyLevel ?? 0) <= 0) return undefined;
+  return unitsOf(state, player).find(
+    (u) =>
+      carries(scenario, u, COOL_TEMPERS_ID) &&
+      !inCombat(scenario, state, u) &&
+      unitWhollyOutsideFriendlyTerritory(scenario, player, u),
+  );
+}
+
+function useCoolTempers(ctx: Ctx, player: PlayerId): void {
+  const unit = coolTempersUnit(ctx.scenario, ctx.s, player);
+  if (!unit) return;
+  markArmyUsed(ctx.s, player, COOL_TEMPERS_ID);
+  markUsed(unit, COOL_TEMPERS_ID);
+  const them = ctx.s.players[opponent(player)];
+  them.furyLevel = clampFury(Math.max(0, (them.furyLevel ?? 0) - 1));
+  note(ctx, `Cool Tempers: the opponent's fury level falls to ${them.furyLevel}.`);
+}
+
+// Through the Frosts, Once Per Battle (Army), Deployment Phase: asked at the start of the first
+// battle round, once the armies are set up (I322).
+registerAbility({
+  id: THROUGH_THE_FROSTS_ID,
+  name: 'Through the Frosts',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function askFrosts(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if ((readState(s, player).once ?? []).includes(THROUGH_THE_FROSTS_ID)) return;
+  const unit = unitsOf(s, player).find((u) => carries(scenario, u, THROUGH_THE_FROSTS_ID));
+  if (!unit) return;
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: FROSTS_KEY,
+    title: 'Through the Frosts',
+    prompt: `Set up ${unit.name} again wholly within 3" of a terrain feature and more than 9" from all enemy units? It cannot use Move abilities in the first turn.`,
+    options: [
+      { id: 'yes', label: 'Set up again' },
+      { id: 'no', label: 'Stay' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: ['yes'],
+    data: { unit: unit.id },
+  });
+}
+
+/** Through the Frosts: the unit is set up again; set up this turn, it cannot use Move abilities. */
+export function useFrosts(ctx: Ctx, player: PlayerId, unitId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const st = stateOf(s, player);
+  if (!unit || unit.status !== 'battlefield' || !carries(scenario, unit, THROUGH_THE_FROSTS_ID)) {
+    return;
+  }
+  if ((st.once ?? []).includes(THROUGH_THE_FROSTS_ID)) return;
+  // Left where it is (a pass), the use is given back.
+  const undo = JSON.parse(JSON.stringify(s.players[player])) as GameState['players'][number];
+  st.once = [...(st.once ?? []), THROUGH_THE_FROSTS_ID];
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: EMERGE_GAP,
+    relocate: { kind: 'frosts', reach: FROSTS_RANGE, undo },
+  });
+}
+
+// Ferocious Sabrefangs, Once Per Turn (Army), Any Combat Phase: the start-of-combat window (I324).
+registerAbility({
+  id: FEROCIOUS_SABREFANGS_ID,
+  name: 'Ferocious Sabrefangs',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** A Sabrefang of Hunters with Sabrefangs: a model on an oval base (the Hunters' are round). */
+const isSabrefang = (scenario: Scenario, unit: UnitState, i: number): boolean =>
+  profileOf(scenario, unit).models[i]?.base.kind === 'oval';
+
+/** The living Sabrefangs of `unit`. */
+export const sabrefangCount = (scenario: Scenario, unit: UnitState): number =>
+  unit.models.filter((m, i) => m.alive && isSabrefang(scenario, unit, i)).length;
+
+// The Hunters carry the crossbows and blades, the Sabrefangs their tusks and claws (I325).
+registerModelWeapons(HUNTERS_WARSCROLL_ID, (scenario, unit, weapon) => {
+  const sabre = weapon.name.trim() === SABREFANG_WEAPON;
+  const out = new Set<number>();
+  profileOf(scenario, unit).models.forEach((_, i) => {
+    if (isSabrefang(scenario, unit, i) === sabre) out.add(i);
+  });
+  return out;
+});
+
+/** Ferocious Sabrefangs' targets for `unit`: enemy units in combat with it that charged this turn. */
+export function sabrefangTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, FEROCIOUS_SABREFANGS_ID)) return [];
+  if (armyUsed(state, unit.owner, FEROCIOUS_SABREFANGS_ID)) return [];
+  if (sabrefangCount(scenario, unit) === 0) return [];
+  return enemyUnitsInCombat(scenario, state, unit).filter((e) => e.charged);
+}
+
+/** 2 dice for each Sabrefang: 1 mortal damage on the target for each 3+. */
+export function useSabrefangs(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit) illegal('Ferocious Sabrefangs cannot be used now.');
+  const target = sabrefangTargets(scenario, s, unit).find((u) => u.id === targetId);
+  if (!target) illegal('Pick an enemy unit in combat with the unit that charged this turn.');
+  markArmyUsed(s, unit.owner, FEROCIOUS_SABREFANGS_ID);
+  const dice = d6s(ctx, 2 * sabrefangCount(scenario, unit));
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ferocious Sabrefangs', dice });
+  const mortal = dice.filter((d) => d >= SABREFANG_TARGET).length;
+  if (mortal > 0) inflictMortalDamage(ctx, target, mortal, 'Ferocious Sabrefangs');
+}
+
+/** The army's OM6 options in the start-of-combat window. */
+function om6CombatWindowOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = sabrefangTargets(scenario, state, u);
+    if (targets.length > 0) {
+      out.push({
+        ability: 'pack',
+        abilityId: FEROCIOUS_SABREFANGS_ID,
+        name: 'Ferocious Sabrefangs',
+        unit: u.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  }
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
@@ -2043,10 +2544,12 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     // Key to the Larder and Trophy Rack (Deployment Phase), once the armies are set up (I309).
     if (ctx.s.round !== 1) return;
+    askFrosts(ctx, player);
     askTrophy(ctx, player);
     askLarder(ctx, player);
   },
   startOfTurn(ctx, player) {
+    useIre(ctx, player);
     const st = readState(ctx.s, player);
     if (!st.fed && !st.eaten && !st.eatenTargets && !st.poweredThrough && !st.chargeRolls) return;
     const state = stateOf(ctx.s, player);
@@ -2060,6 +2563,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     updateMysteryMeat(ctx, player);
     updateMorsel(ctx, player);
     updateBearerRanges(ctx, player);
+    askFrenzied(ctx, player);
     askClosingTheJaws(ctx, player);
   },
   afterAction(ctx, player) {
@@ -2075,6 +2579,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     demolishWithButcher(ctx, player);
   },
   turnEndChoices(ctx, player) {
+    useCoolTempers(ctx, player);
     // The last question pushed is asked first: Eat 'Em Alive, then Hungry Sinkhole, then Grub's
     // Up, Mateys! and Feast of Bloodshed, which may use what the others did (I307).
     askFeast(ctx, player);
@@ -2089,10 +2594,14 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       ...stepAwayOption(scenario, state, unit, decision),
       ...smashOption(scenario, state, unit, decision),
       ...mantleOption(scenario, state, unit, decision),
+      ...depthsOption(scenario, state, unit, decision),
     ];
   },
   startOfCombatOptions(scenario, state, player) {
-    return combatWindowOptions(scenario, state, player);
+    return [
+      ...combatWindowOptions(scenario, state, player),
+      ...om6CombatWindowOptions(scenario, state, player),
+    ];
   },
   endOfPhaseOptions(scenario, state, player) {
     return [
@@ -2126,6 +2635,12 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       case GRUMPY_ALPHA_ID:
         useGrumpyAlpha(ctx, action.unit, action.target);
         return true;
+      case FROM_THE_DEPTHS_ID:
+        useFromTheDepths(ctx, action.unit, action.target);
+        return true;
+      case FEROCIOUS_SABREFANGS_ID:
+        useSabrefangs(ctx, action.unit, action.target);
+        return true;
       default:
         return false;
     }
@@ -2137,10 +2652,10 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
         answerEatUnit(ctx, frame.player, ids);
         return;
       case EAT_TARGET_KEY:
-        answerEatTarget(ctx, frame.player, unit, ids);
+        answerEatTarget(ctx, frame.player, unit, ids, frame.data?.depths === true);
         return;
       case EAT_MEAL_KEY:
-        answerMeal(ctx, frame.player, unit, ids);
+        answerMeal(ctx, frame.player, unit, ids, frame.data?.depths === true);
         return;
       case CLOSE_KEY:
         if (ids[0] === 'yes' && trackingHero(ctx.s, frame.player)) closeTheJaws(ctx, frame.player);
@@ -2165,6 +2680,12 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
         return;
       case TROPHY_KEY:
         if (ids[0]) useTrophy(ctx, frame.player, unit, ids[0]);
+        return;
+      case FRENZIED_KEY:
+        useFrenzied(ctx, frame.player, ids);
+        return;
+      case FROSTS_KEY:
+        if (ids[0] === 'yes') useFrosts(ctx, frame.player, unit);
         return;
     }
   },
@@ -2198,7 +2719,11 @@ const NPC_REACTIONS: readonly string[] = [
   HORN_TOSS_ID,
   MANTLE_OF_ENTRAILS_ID,
   GRUMPY_ALPHA_ID,
+  FEROCIOUS_SABREFANGS_ID,
 ];
+
+/** Units the NPC keeps on the battlefield before it sends a unit lurking on the fringes. */
+const NPC_LURK_MIN_UNITS = 3;
 
 const NPC_ALPHA_REACH = 6;
 
@@ -2243,6 +2768,13 @@ function npcTarget(
       return units.find(
         (u) => (npcNearestEnemy(scenario, state, u)?.gap ?? Infinity) <= NPC_ALPHA_REACH,
       )?.id;
+    case FROM_THE_DEPTHS_ID:
+      // Only for the D3 mortal damage: a unit in combat that has not eaten this turn.
+      return units.find(
+        (u) =>
+          enemyUnitsInCombat(scenario, state, u).length > 0 &&
+          !(readState(state, u.owner).eaten ?? []).includes(u.id),
+      )?.id;
     default:
       return ids[0];
   }
@@ -2275,6 +2807,48 @@ function npcTowardPlacement(
     }
   }
   return null;
+}
+
+/**
+ * The Maw Opens on a unit in combat: Mawseekers first, then the unit in combat with the most
+ * enemy units; undefined (the baseline NPC casts it) when no unit it can target is in combat.
+ */
+function npcMawOpens(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const { scenario } = engine;
+  for (const unit of unitsOf(state, player)) {
+    const option = engine
+      .unitOptions(state, unit.id)
+      .find((o) => o.t === 'ability' && o.abilityId === THE_MAW_OPENS_ID);
+    if (option?.t !== 'ability') continue;
+    const score = (id: string): number => {
+      const t = state.units[id]!;
+      const n = enemyUnitsInCombat(scenario, state, t).length;
+      return n === 0 ? 0 : n + (hasKeyword(scenario, t, MAWSEEKERS) ? 10 : 0);
+    };
+    const best = [...option.targets].sort((a, b) => score(b) - score(a))[0];
+    if (best && score(best) > 0) {
+      return { t: 'ability', unit: unit.id, abilityId: THE_MAW_OPENS_ID, target: best };
+    }
+  }
+  return null;
+}
+
+/** Troglodytic Lurkers: one unit lurks on the fringes while 3 other units are set up. */
+function npcLurk(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  d: Extract<Decision, { kind: 'place' }>,
+): Action | null {
+  if (d.player !== player || !d.canAmbush || d.ambushAbilityId !== TROGLODYTIC_LURKERS_ID) {
+    return null;
+  }
+  if (lurkingUnits(engine.scenario, state, player).length > 0) return null;
+  const others = armyOf(state, player).filter(
+    (u) => u.id !== d.unit && isArmyUnit(engine.scenario, u) && !u.inAmbush,
+  );
+  if (others.length < NPC_LURK_MIN_UNITS) return null;
+  return { t: 'ability', unit: d.unit, abilityId: TROGLODYTIC_LURKERS_ID };
 }
 
 /** True when the action is legal and the same option is not offered again after it. */
@@ -2329,15 +2903,26 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
       }
       return null;
     }
-    // Feast of Bloodshed, Smash and Grab and Grumpy Alpha: toward the nearest enemy unit.
+    if (d.kind === 'place' && d.reason === 'deploy') return npcLurk(engine, state, player, d);
+    // Feast of Bloodshed, Smash and Grab, Grumpy Alpha and The Maw Opens: toward the nearest
+    // enemy unit.
     const top = state.stack[state.stack.length - 1];
-    if (d.kind === 'place' && top?.t === 'place' && top.unit === d.unit && top.throughCombat) {
+    if (
+      d.kind === 'place' &&
+      top?.t === 'place' &&
+      top.unit === d.unit &&
+      (top.throughCombat || top.noFurtherFrom)
+    ) {
       const unit = state.units[d.unit]!;
       if (unit.owner !== player) return null;
       const p = npcTowardPlacement(engine, state, unit, top.allowance);
       return p ? { t: 'place', placement: p } : { t: 'pass' };
     }
     if (d.kind !== 'main' || state.active !== player || state.stack.length !== 0) return null;
+    if (d.phase === 'hero') {
+      const maw = npcMawOpens(engine, state, player);
+      if (maw) return maw;
+    }
     for (const unit of unitsOf(state, player)) {
       if (unit.status !== 'battlefield') continue;
       for (const option of OGOR_MAWTRIBES_EXTENSION.unitOptions!(scenario, state, unit, d)) {

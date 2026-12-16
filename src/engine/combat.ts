@@ -24,6 +24,7 @@ import {
 } from './abilities/effects.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
 import { RerollNeeded } from './attack.js';
+import { modelWeaponsOf } from './modelWeapons.js';
 import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
@@ -94,8 +95,13 @@ export function weaponCarriers(
   weapon: Weapon,
 ): Set<number> | null {
   if (unit.isManifestation) return null;
+  const split = modelWeaponsOf(profileOf(scenario, unit).warscrollId);
+  if (split) return split(scenario, unit, weapon);
   const loadout = scenario.armies[unit.owner].list.units[unit.armyIndex]?.weapons;
   if (!loadout) return null;
+  // A Companion weapon belongs to the mount, whatever the rider carries (the Thundertusk's Ice
+  // Blast beside a Huskard's Chaintrap).
+  if (weapon.abilities.some((a) => a.t === 'companion')) return null;
   const profile = profileOf(scenario, unit);
   const named = profile.weapons.filter((w) => loadout[w.name] !== undefined);
   if (!named.some((w) => w.kind === weapon.kind)) return null;

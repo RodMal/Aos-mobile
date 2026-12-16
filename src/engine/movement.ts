@@ -134,6 +134,8 @@ export interface PlaceRules {
   throughCombat?: boolean;
   /** Smash and Grab: the move must end in combat with each of these enemy units. */
   stayInCombatWith?: readonly UnitId[];
+  /** The Maw Opens: the move must end no further than `gap` from this enemy unit. */
+  noFurtherFrom?: { unit: UnitId; gap: number };
 }
 
 /**
@@ -412,6 +414,24 @@ export function checkMovePlacement(
         code: 'STILL_IN_COMBAT',
         message: `This move must end in combat with ${left.map((id) => state.units[id]!.name).join(', ')}.`,
       });
+    }
+  }
+
+  // The Maw Opens: the move cannot end further from the nearest visible enemy unit.
+  if (rules.noFurtherFrom) {
+    const e = state.units[rules.noFurtherFrom.unit];
+    if (e && e.status === 'battlefield') {
+      const efps = unitFootprints(scenario, e);
+      let gap = Infinity;
+      for (const fp of ends.values()) {
+        for (const ef of efps) gap = Math.min(gap, footprintGap(fp, ef));
+      }
+      if (gap > rules.noFurtherFrom.gap + DIST_EPS) {
+        violations.push({
+          code: 'TOO_FAR',
+          message: `This move cannot end further from ${e.name} than it started.`,
+        });
+      }
     }
   }
 
