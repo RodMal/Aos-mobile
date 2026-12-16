@@ -15,6 +15,7 @@ import {
   abilityWeapon,
   chargeDiceCount,
   hasEffectiveKeyword,
+  unitGrants,
 } from '../../engine/abilities/effects.js';
 import { profileOf } from '../../engine/query.js';
 import { startOfCombatAbilities } from '../../engine/anyPhase.js';
@@ -36,6 +37,8 @@ import {
   ENFORCER_IDS,
   ENFORCER_USED,
   ENVENOMED_ID,
+  SCALED_PROTECTORS_EFFECT_ID,
+  SCALED_PROTECTORS_ID,
   THICK_SCALES_IDS,
   WINGS_OF_TEPOK_FLY_ID,
   WINGS_OF_TEPOK_ID,
@@ -333,5 +336,48 @@ describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I301)', () => {
 
   it('the computer uses it on a unit the Hunters shot', () => {
     expect(chooseAction(engine, shot())).toEqual(env(DRYADS));
+  });
+});
+
+describe('Scaled Protectors, Sunblood Pack (0c76-2101-7a61-c56c; I302)', () => {
+  const PACK = '0:7';
+  const field = (at: Record<string, [number, number]>) => {
+    const s = arena(at, 'hero');
+    s.active = 0;
+    return s;
+  };
+  const optionOf = (s: GameState) =>
+    engine
+      .unitOptions(s, PACK)
+      .find((o) => o.t === 'ability' && o.abilityId === SCALED_PROTECTORS_ID);
+  const use: Action = { t: 'ability', unit: PACK, abilityId: SCALED_PROTECTORS_ID };
+
+  it('is offered in the pack’s own hero phase only, once a turn for the army', () => {
+    const s = field({ [PACK]: [30, 30], [DRYADS]: [30, 50] });
+    expect(optionOf(s)).toBeDefined();
+    expect(optionOf({ ...s, active: 1 })).toBeUndefined();
+    expect(optionOf({ ...s, phase: 'shooting' })).toBeUndefined();
+    const after = engine.apply(s, use).state;
+    expect(optionOf(after)).toBeUndefined();
+  });
+
+  it('makes the pack’s save rolls ignore modifiers until the start of the next turn', () => {
+    const s = field({ [PACK]: [30, 30], [DRYADS]: [30, 50] });
+    expect(unitGrants(scenario, s, s.units[PACK]!).ignoreSaveModifiers).toBeFalsy();
+    const after = engine.apply(s, use).state;
+    expect(unitGrants(scenario, after, after.units[PACK]!).ignoreSaveModifiers).toBe(true);
+    expect(unitGrants(scenario, after, after.units[DRYADS]!).ignoreSaveModifiers).toBeFalsy();
+    expect(after.effects?.find((e) => e.id === SCALED_PROTECTORS_EFFECT_ID)?.expires).toBe(
+      'startOfNextTurn',
+    );
+  });
+
+  it('the computer uses it with an enemy within 12", and not with none near', () => {
+    expect(seraphonUnitsMain(engine, field({ [PACK]: [30, 30], [DRYADS]: [30, 38] }), 0)).toEqual(
+      use,
+    );
+    expect(
+      seraphonUnitsMain(engine, field({ [PACK]: [10, 10], [DRYADS]: [50, 55] }), 0),
+    ).toBeNull();
   });
 });

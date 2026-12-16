@@ -415,3 +415,73 @@ registerAbility({
   bsdata: true,
   effectGrants: (eff, u) => (u.id === eff.targetUnit ? { chargeDiceFewer: 1 } : {}),
 });
+
+// ─── Scaled Protectors (Sunblood Pack) ────────────────────────────────────────
+
+/** The Sunblood Pack's Scaled Protectors (The Jaws of Itzl's ability of that name is 28b6). */
+export const SCALED_PROTECTORS_ID = '0c76-2101-7a61-c56c';
+/** Its effect: save rolls for the unit ignore modifiers until the start of the player's next turn. */
+export const SCALED_PROTECTORS_EFFECT_ID = '0c76-2101-7a61-c56c:effect';
+
+/** Scaled Protectors in the unit's own hero phase, once a turn for the army, on itself. */
+export function scaledProtectorsOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'hero' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(SCALED_PROTECTORS_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === SCALED_PROTECTORS_ID)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: SCALED_PROTECTORS_ID,
+      name: 'Scaled Protectors',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+export function useScaledProtectors(ctx: Ctx, unit: UnitState): void {
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (scaledProtectorsOptions(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Scaled Protectors cannot be used now.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SCALED_PROTECTORS_ID];
+  addEffect(ctx.s, {
+    id: SCALED_PROTECTORS_EFFECT_ID,
+    name: 'Scaled Protectors (ignore save modifiers)',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Scaled Protectors: ${unit.name} ignores modifiers to save rolls until the start of your next turn.`,
+  });
+}
+
+registerAbility({
+  id: SCALED_PROTECTORS_ID,
+  name: 'Scaled Protectors',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: SCALED_PROTECTORS_EFFECT_ID,
+  name: 'Scaled Protectors (ignore save modifiers)',
+  kind: 'activated',
+  effectGrants: (eff, u) => (u.id === eff.targetUnit ? { ignoreSaveModifiers: true } : {}),
+});

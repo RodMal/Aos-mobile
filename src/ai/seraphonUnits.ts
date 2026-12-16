@@ -55,6 +55,7 @@ import {
   devourDice,
   ENFORCER_IDS,
   ENVENOMED_ID,
+  SCALED_PROTECTORS_ID,
   flies,
   WINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonWarscrolls.js';
@@ -291,6 +292,14 @@ export function seraphonUnitsMain(
           );
         const t = best(targets, (f) => profileOf(scenario, f).points);
         if (t) return abilityAction(u.id, WINGS_OF_TEPOK_ID, t.id);
+      }
+      // Scaled Protectors when an enemy unit is within 12" of the pack: the likeliest turn for it
+      // to be attacked, where Rend counts for more than the cover or buffs it gives up.
+      if (opts.some((o) => o.abilityId === SCALED_PROTECTORS_ID)) {
+        const near = enemiesOf(scenario, state, player).some(
+          (e) => unitDistance(scenario, u, e) <= 12,
+        );
+        if (near) return abilityAction(u.id, SCALED_PROTECTORS_ID);
       }
     }
     return null;

@@ -76,6 +76,9 @@ import {
   ENFORCER_IDS,
   enforcerOptions,
   ENVENOMED_ID,
+  SCALED_PROTECTORS_ID,
+  scaledProtectorsOptions,
+  useScaledProtectors,
   envenomedAfterAction,
   envenomedOptions,
   useDevour,
@@ -780,6 +783,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...traitsUnitOptions(scenario, state, unit, decision),
       ...wingsOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
+      ...scaledProtectorsOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -849,6 +853,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case ENVENOMED_ID:
         useEnvenomed(ctx, unit, action.target);
+        return true;
+      case SCALED_PROTECTORS_ID:
+        useScaledProtectors(ctx, unit);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);
