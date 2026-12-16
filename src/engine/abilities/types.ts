@@ -86,6 +86,11 @@ export interface UnitGrants {
    * to a maximum of 3 (Stegadon Charge).
    */
   chargeExtraDie?: string;
+  /**
+   * The ability (by name) that re-rolls 1 dice of the unit's failed charge roll, the lowest
+   * (Pitiless Warlord). Once per charge.
+   */
+  chargeDieReroll?: string;
   /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
   summonCastingBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
@@ -575,4 +580,51 @@ export interface AbilityDefinition {
    * for units it does not cover.
    */
   ignoresFirstDamage?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+  /**
+   * An effect on `target`: the mortal damage to inflict on `attacker` once its attacks are
+   * resolved, for these unmodified hit rolls of an attack that targets `target` (Tiny Braggarts:
+   * Mange, 1 for each 1), or 0.
+   */
+  effectHitRetaliation?: (
+    effect: ActiveEffect,
+    target: UnitState,
+    attacker: UnitState,
+    mode: 'shoot' | 'fight',
+    hitDice: readonly number[],
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
+  /**
+   * While an ActiveEffect of this id is on `attacker`, the unit all its shooting attacks must
+   * target (Ogor-Made Ammunition), else undefined.
+   */
+  effectForcedShootTarget?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * `unit` (a unit with this ability) would be automatically destroyed now: return true when the
+   * ability stops it (Avatar of Destruction); the definition applies the rest itself.
+   */
+  avoidsAutoDestroy?: (ctx: StepCtx, unit: UnitState, source: string) => boolean;
+  /** Every failed hit roll for the attack `sit` by a unit with this ability is re-rolled (Gnoblar Minions). */
+  rerollsHits?: (
+    self: UnitState,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * `self` (a unit with this ability) was picked as the target of `source`'s activated ability
+   * `abilityId`, from an artefact of power of `source`'s army: true when it has no effect on
+   * `self` (Tiny Braggarts: Peggz).
+   */
+  shrugsOffArtefact?: (
+    ctx: StepCtx,
+    self: UnitState,
+    source: UnitState,
+    abilityId: string,
+  ) => boolean;
 }

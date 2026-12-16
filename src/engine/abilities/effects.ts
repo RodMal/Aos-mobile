@@ -485,6 +485,82 @@ export function forcedFightTarget(
   return undefined;
 }
 
+/** The unit all of `attacker`'s shooting attacks must target, when an effect says so (Ogor-Made Ammunition). */
+export function forcedShootTarget(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+): UnitId | undefined {
+  for (const eff of effectsOnUnit(state, attacker.id)) {
+    const id = REGISTRY.get(eff.id)?.effectForcedShootTarget?.(eff, attacker, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/**
+ * The mortal damage the effects on `target` inflict on `attacker` for these unmodified hit rolls
+ * of an attack that targets `target` (Tiny Braggarts: Mange), each with its source.
+ */
+export function hitRetaliation(
+  scenario: Scenario,
+  state: GameState,
+  target: UnitState,
+  attacker: UnitState,
+  mode: 'shoot' | 'fight',
+  hitDice: readonly number[],
+): { amount: number; source: string }[] {
+  const out: { amount: number; source: string }[] = [];
+  for (const eff of effectsOnUnit(state, target.id)) {
+    const def = REGISTRY.get(eff.id);
+    const n =
+      def?.effectHitRetaliation?.(eff, target, attacker, mode, hitDice, scenario, state) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  return out;
+}
+
+/** True when an ability of `unit` stops it being automatically destroyed (Avatar of Destruction). */
+export function avoidedAutoDestroy(ctx: StepCtx, unit: UnitState, source: string): boolean {
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    if (REGISTRY.get(a.id)?.avoidsAutoDestroy?.(ctx, unit, source)) return true;
+  }
+  return false;
+}
+
+/** Whether every failed hit roll of the attack `sit` is re-rolled by a warscroll ability (Gnoblar Minions). */
+export function rerollsFailedHits(
+  scenario: Scenario,
+  state: GameState,
+  sit: AttackSituation,
+): boolean {
+  return profileOf(scenario, sit.attacker).abilities.some((a) =>
+    REGISTRY.get(a.id)?.rerollsHits?.(sit.attacker, sit, scenario, state),
+  );
+}
+
+/**
+ * `target` was picked as the target of `source`'s activated ability `abilityId`: true when that
+ * ability comes from an artefact of power of `source`'s army and an ability of `target` makes it
+ * have no effect on it (Tiny Braggarts: Peggz).
+ */
+export function artefactShruggedOff(
+  ctx: StepCtx,
+  source: UnitState,
+  target: UnitState,
+  abilityId: string,
+): boolean {
+  if (target.owner === source.owner) return false;
+  const artefact = ctx.scenario.armies[source.owner].units.some((u) =>
+    u.enhancements.some((e) => e.ability.id === abilityId && /artefact/i.test(e.group)),
+  );
+  if (!artefact) return false;
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    if (REGISTRY.get(a.id)?.shrugsOffArtefact?.(ctx, target, source, abilityId)) return true;
+  }
+  return false;
+}
+
 /** Runs the crit hooks of the effects on `attacker` after an attack roll that scored critical hits. */
 export function onCritHits(
   ctx: StepCtx,
@@ -893,6 +969,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
   }
   if (add.chargeExtraDie) into.chargeExtraDie = add.chargeExtraDie;
+  if (add.chargeDieReroll) into.chargeDieReroll = add.chargeDieReroll;
   if (add.summonCastingBonus) {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }

@@ -22,6 +22,11 @@
  * Grub's Up, Mateys!) and the twelve enhancements: heroic traits, artefacts of power and
  * monstrous traits.
  *
+ * Task OM6 adds the warscrolls of the owner's list, OM6b to OM6d the Gutbusters and the Beastclaw
+ * Raiders, OM6e the 2026 range and the named characters (Kragnos, Morga, Grell Firefist, Gorlok
+ * Blackpowder, the Hrothgorn Mantrapper, the Bloodpelt Hunter, the Tyrant on Glutthorn and the
+ * Maulbeasts).
+ *
  * The faction is a core `EngineExtension` (pack id `ogor-mawtribes`). Readings are I300 to I306
  * (OM4) and I307 onward (OM5) in docs/RULES-DECISIONS.md.
  */
@@ -30,6 +35,7 @@ import {
   addEffect,
   controlOf,
   effectsOnUnit,
+  getAbility,
   pileInPrevented,
   registerAbility,
 } from '../../engine/abilities/effects.js';
@@ -39,7 +45,13 @@ import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { destroyUnit, healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
+import {
+  allocateDamage,
+  destroyUnit,
+  healUnit,
+  inflictMortalDamage,
+  slayOneModel,
+} from '../../engine/damage.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -78,7 +90,11 @@ import {
   footprintDistanceToPolygon,
   footprintInsidePolygon,
 } from '../../geom/index.js';
+import { COMMANDS } from '../core/commands.js';
 import { clampFury } from '../core/fury.js';
+import { activeObjectives, footprintToPoint } from '../core/objectives.js';
+import { OBJECTIVE_MARKER_RADIUS } from '../../engine/wyldwood.js';
+import { moveOf } from './seraphon.js';
 import { unitWhollyOutsideFriendlyTerritory } from '../core/tactics/shared.js';
 import { chargeDamage, type Modifier } from '../core/modifiers.js';
 import type {
@@ -378,7 +394,17 @@ function answerEatTarget(
  * end-of-turn Eat 'Em Alive is asked after its meal.
  */
 function askMeal(ctx: Ctx, player: PlayerId, unit: UnitState, depths = false): void {
-  const current = mealOf(ctx.s, unit);
+  // An Ogor's Ogor: Morga keeps every meal, each once, so only the meals it has not eaten.
+  const keeps = carries(ctx.scenario, unit, AN_OGORS_OGOR_ID);
+  const eaten = mealsOf(ctx.s, unit);
+  const options = keeps ? MEALS.filter((m) => !eaten.includes(m.id)) : [...MEALS];
+  if (options.length === 0) {
+    note(ctx, `An Ogor's Ogor: ${unit.name} has eaten every meal already.`);
+    if (!depths) askEatUnit(ctx, player);
+    return;
+  }
+  const current = keeps ? undefined : mealOf(ctx.s, unit);
+  const fallback = options.some((m) => m.id === 'bones') ? 'bones' : options[0]!.id;
   pushPackChoice(ctx, {
     packId: OGOR_PACK_ID,
     player,
@@ -387,20 +413,38 @@ function askMeal(ctx: Ctx, player: PlayerId, unit: UnitState, depths = false): v
     prompt: current
       ? `Pick a meal for ${unit.name} for the rest of the battle (it replaces ${MEALS.find((m) => m.id === current)!.name}).`
       : `Pick a meal for ${unit.name} for the rest of the battle.`,
-    options: MEALS.map((m) => ({ id: m.id, label: m.name, detail: m.text })),
+    options: options.map((m) => ({ id: m.id, label: m.name, detail: m.text })),
     min: 1,
     max: 1,
-    defaults: [current ?? 'bones'],
+    defaults: [current ?? fallback],
     data: depths ? { unit: unit.id, depths: true } : { unit: unit.id },
   });
 }
 
-/** Gives `unit` the meal (replacing its old one) for the rest of the battle. */
+/** The meals `unit` has eaten that still apply to it. */
+export const mealsOf = (state: GameState, unit: UnitState): MealId[] =>
+  effectsOnUnit(state, unit.id)
+    .filter((e) => e.id.startsWith(`${EAT_EM_ALIVE_ID}:`))
+    .map((e) => e.id.slice(EAT_EM_ALIVE_ID.length + 1) as MealId);
+
+/**
+ * Gives `unit` the meal (replacing its old one) for the rest of the battle. With An Ogor's Ogor
+ * (Morga) the old meals stay, and a meal it has eaten already cannot be picked again.
+ */
 export function eatMeal(ctx: Ctx, unit: UnitState, meal: MealId): void {
   const def = MEALS.find((m) => m.id === meal);
   if (!def) illegal("That is not a meal of Eat 'Em Alive.");
+  const keeps = carries(ctx.scenario, unit, AN_OGORS_OGOR_ID);
+  if (keeps && mealsOf(ctx.s, unit).includes(meal)) {
+    illegal(`An Ogor's Ogor: ${unit.name} has eaten ${def.name} already.`);
+  }
   ctx.s.effects = (ctx.s.effects ?? []).filter(
-    (e) => !(e.targetUnit === unit.id && e.id.startsWith(`${EAT_EM_ALIVE_ID}:`)),
+    (e) =>
+      !(
+        e.targetUnit === unit.id &&
+        e.id.startsWith(`${EAT_EM_ALIVE_ID}:`) &&
+        (!keeps || e.id === mealEffectId(meal))
+      ),
   );
   // Steaming Brains adds 2 to the Control characteristic the unit has when it eats (I300).
   const control = meal === 'brains' ? controlOf(ctx.scenario, ctx.s, unit) + 2 : undefined;
@@ -5246,6 +5290,1341 @@ function updateBeastclaw(ctx: Ctx, player: PlayerId): void {
   updateAccomplices(ctx, player);
 }
 
+// ─── OM6e: the 2026 range and the named characters ────────────────────────────────
+
+export const RAVENOUS_COUNTER_ATTACK_ID = '9b43-27a2-c7c4-56cb';
+export const SHOCK_AND_GORE_ID = 'cde5-e306-dca0-60f2';
+export const RELENTLESS_PREDATORS_ID = 'b585-77e2-65aa-e2f2';
+export const GLUTTHORN_DAMAGED_ID = '8502-c265-41c9-1aa4';
+export const PITILESS_WARLORD_ID = '0292-9118-39da-278d';
+export const GLUTTHORN_STAMPEDE_ID = '5c15-8eab-cce0-78cb';
+export const AN_OGORS_OGOR_ID = '9336-7ae1-1aee-6b00';
+export const MORGA_DAMAGED_ID = 'd1bc-32e6-3520-cf68';
+export const A_LIGHT_SNACK_ID = 'c777-41c0-4c51-013f';
+export const BEEN_THERE_ATE_THAT_ID = 'b8bf-beab-38f4-5eac';
+export const THE_RIGHT_MOTIVATION_ID = 'c1c1-c7f4-8968-5372';
+export const RAMPAGING_DESTRUCTION_ID = '342e-60c1-326e-b8ff';
+export const THE_END_OF_EMPIRES_ID = '0046-d643-4257-2a49';
+export const KRAGNOS_DAMAGED_ID = '3aa4-b1cd-41ed-e200';
+export const THE_SHIELD_INVIOLATE_ID = '6fda-ed71-b85a-f97a';
+export const AVATAR_OF_DESTRUCTION_ID = '2e13-c749-ccf0-13fa';
+export const OGOR_MADE_AMMUNITION_ID = 'b721-73b9-89b1-a6ff';
+export const THUNDEROUS_DIVERSION_ID = 'c3fc-3d83-0a08-6078';
+export const OI_PAY_ATTENTION_ID = '2dae-8e36-552a-c380';
+export const BLACKPOWDERS_BUCCANEERS_ID = '8c0a-b7d6-70d1-00b5';
+export const TINY_BRAGGARTS_ID = 'a778-73a2-942e-533b';
+export const HUNTING_BEAST_ID = 'ad57-3e8f-4e5d-f4be';
+export const GNOBLAR_MINIONS_ID = 'f33d-5d4f-6a9c-d3d2';
+export const BUSHWAKKAS_TRAP_ID = '5550-14f4-0259-018d';
+export const HROTHGORNS_MANTRAPPERS_ID = 'd826-cefb-3ee6-6866';
+export const BIGGEST_GAME_HUNTER_ID = 'd37a-109c-5d74-6f43';
+export const THE_FIRST_SHOTS_MINE_ID = '4072-b571-9ad7-a26f';
+
+/** Gorlok Blackpowder's tokens, in the order the NPC picks them for Tiny Braggarts. */
+export const BUCCANEERS = ['Kagey', 'Mange', 'Shreek', 'Peggz'] as const;
+export type Buccaneer = (typeof BUCCANEERS)[number];
+/** Hrothgorn's gnoblar tokens that give Gnoblar Minions' re-rolls, in the order they are removed. */
+export const MINIONS = ['Quiv', 'Luggit and Thwack', 'Bushwakka'] as const;
+const THRAFNIR = 'Thrafnir';
+const TRAP_TOKEN = "Bushwakka's Trap";
+
+const GLUTTHORN_WEAPON = "Glutthorn's Horn and Hooves";
+const GRUTTA_WEAPON = "Grutta's Horn and Hooves";
+const DREAD_MACE = 'The Dread Mace';
+const BLASTBELCH = 'Blastbelch';
+const TRAP_LAUNCHER = 'Trap Launcher';
+const BLOODPELT_WEAPON = 'Skullshatter Crossbow and Impaling Spear';
+const SHOCK_TARGET = 3;
+const STAMPEDE_TARGET = 4;
+const PREDATORS_GAP = 9;
+const PITILESS_RANGE = 12;
+const MOTIVATION_RANGE = 12;
+const EMPIRES_RANGE = 12;
+const RAMPAGE_RANGE = 1;
+const RAMPAGE_BLANK = 7;
+const SHIELD_TARGET = 3;
+const AVATAR_DAMAGE = 6;
+const KRAGNOS_DAMAGED_FROM = 10;
+const KRAGNOS_DAMAGED_CONTROL = 10;
+const AMMO_RANGE = 6;
+const OI_RANGE = 6;
+const OI_FRIEND_RANGE = 3;
+const BRAGGART_FAIL = 1;
+const HUNTING_RANGE = 12;
+const HUNTING_FAIL = 1;
+const TRAP_RANGE = 1;
+const TRAP_TARGET = 2;
+const BIGGEST_DAMAGE = 4;
+const SHOCK_EFFECT_ID = `${SHOCK_AND_GORE_ID}:wound`;
+const STAMPEDE_EFFECT_ID = `${GLUTTHORN_STAMPEDE_ID}:last`;
+const MOTIVATION_EFFECT_ID = `${THE_RIGHT_MOTIVATION_ID}:motivated`;
+const EMPIRES_EFFECT_ID = `${THE_END_OF_EMPIRES_ID}:dice`;
+const AMMO_EFFECT_ID = `${OGOR_MADE_AMMUNITION_ID}:ammo`;
+const DIVERSION_EFFECT_ID = `${THUNDEROUS_DIVERSION_ID}:retreat`;
+const OI_EFFECT_ID = `${OI_PAY_ATTENTION_ID}:watched`;
+const STALKED_EFFECT_ID = `${HUNTING_BEAST_ID}:stalked`;
+const FIRST_SHOT_EFFECT_ID = `${THE_FIRST_SHOTS_MINE_ID}:hit`;
+export const braggartEffectId = (token: Buccaneer): string => `${TINY_BRAGGARTS_ID}:${token}`;
+const RAMPAGING_KEY = 'ogorRampagingDestruction';
+const BRAGGART_KEY = 'ogorTinyBraggarts';
+const TRAP_KEY = 'ogorBushwakkasTrap';
+
+/** Where a Bushwakka's Trap is: next to an objective or a terrain feature, by id. */
+export interface TrapPlace {
+  kind: 'objective' | 'terrain';
+  id: string;
+}
+
+/** The pack state OM6e adds (under the army's `OgorState`, as plain JSON). */
+interface RangeState {
+  /** Been There, Ate That: per Morga this turn, enemy non-Monster models slain and Monsters damaged. */
+  feastTurn?: string;
+  feast?: { [morga: string]: { slain?: boolean; monsters?: string[] } };
+  /** Enemy units each unit's shooting attacks damaged this turn (`round:player`). */
+  shotTurn?: string;
+  shot?: { [unit: string]: string[] };
+  /** Blackpowder's Buccaneers: each Gorlok's tokens removed from the battlefield. */
+  buccaneersLost?: { [gorlok: string]: string[] };
+  /** Hrothgorn's Mantrappers: each Hrothgorn's tokens removed, and its Bushwakka's Trap. */
+  mantrappersLost?: { [hrothgorn: string]: string[] };
+  traps?: { [hrothgorn: string]: TrapPlace };
+  trapAsked?: string[];
+}
+
+const rangeState = (s: GameState, player: PlayerId): RangeState =>
+  stateOf(s, player) as unknown as RangeState;
+const readRange = (s: GameState, player: PlayerId): RangeState =>
+  readState(s, player) as unknown as RangeState;
+
+/** Whether `unit` has had damage points allocated to it in the current phase. */
+const damagedThisPhase = (state: GameState, unit: UnitState): boolean =>
+  (state.damagedInPhases?.[unit.id] ?? []).includes(state.phase);
+
+/** A Dice characteristic that is always `n`. */
+const fixed = (n: number) => ({ n: 0, sides: 0, plus: n });
+
+// Battle Damaged: Tyrant on Glutthorn and Morga at Attacks 5; Kragnos at Attacks 4 and Control 10.
+registerAbility(battleDamaged(GLUTTHORN_DAMAGED_ID, GLUTTHORN_WEAPON, 5));
+registerAbility(battleDamaged(MORGA_DAMAGED_ID, GRUTTA_WEAPON, 5));
+registerAbility({
+  ...battleDamaged(KRAGNOS_DAMAGED_ID, DREAD_MACE, 4),
+  controlFor: (unit) => (unit.damage >= KRAGNOS_DAMAGED_FROM ? KRAGNOS_DAMAGED_CONTROL : undefined),
+});
+
+// Ravenous Counter-Attack: an enemy unit in combat with the Maulbeast Cavalry stops counting as
+// having charged, as Snow Plough does (I351).
+registerAbility({
+  id: RAVENOUS_COUNTER_ATTACK_ID,
+  name: 'Ravenous Counter-Attack',
+  kind: 'passive',
+  bsdata: true,
+});
+
+function settleRavenous(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const cavalry = unitsOf(s, player).filter((u) =>
+    onWarscroll(scenario, u, RAVENOUS_COUNTER_ATTACK_ID),
+  );
+  if (cavalry.length === 0) return;
+  // A reaction already offered keeps the charge it was offered for; settled after it (I351).
+  if (s.stack.some((f) => f.t === 'reaction')) return;
+  for (const enemy of unitsOf(s, opponent(player))) {
+    if (!enemy.charged) continue;
+    const maul = cavalry.find((c) => inCombatWith(scenario, c, enemy));
+    if (!maul) continue;
+    enemy.charged = false;
+    // The charge is over: its roll cannot be re-rolled (Forward to Victory) into a second move.
+    enemy.chargeRerolled = true;
+    note(
+      ctx,
+      `Ravenous Counter-Attack: ${enemy.name} does not count as having charged while in combat with ${maul.name}.`,
+    );
+  }
+}
+
+registerAbility({ id: SHOCK_AND_GORE_ID, name: 'Shock and Gore', kind: 'activated', bsdata: true });
+registerAbility({
+  id: SHOCK_EFFECT_ID,
+  name: 'Shock and Gore',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: -1, source: 'Shock and Gore' }]
+      : [],
+});
+
+registerAbility({
+  id: RELENTLESS_PREDATORS_ID,
+  name: 'Relentless Predators',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Relentless Predators: more than 9" from all enemy units (faction terrain aside). */
+export function relentlessOpen(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return !unitsOf(state, opponent(unit.owner)).some(
+    (e) =>
+      !profileOf(scenario, e).isFactionTerrain && unitsWithin(scenario, e, unit, PREDATORS_GAP),
+  );
+}
+
+function useRelentless(ctx: Ctx, unit: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, RELENTLESS_PREDATORS_ID);
+  markUsed(unit, RELENTLESS_PREDATORS_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Relentless Predators', dice: [roll] });
+  note(ctx, `Relentless Predators: ${unit.name} can move up to ${roll}", never into combat.`);
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: roll,
+    dice: [roll],
+    extraMove: true,
+    neverInCombat: true,
+  });
+}
+
+// Pitiless Warlord, Reaction to a declared charge: always used on a failed charge roll of a
+// friendly Ogor Mawtribes unit wholly within 12" (it only helps), re-rolling its lowest dice (I352).
+registerAbility({
+  id: PITILESS_WARLORD_ID,
+  name: 'Pitiless Warlord',
+  kind: 'activated',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) =>
+    unit.owner === source.owner &&
+    unit.status === 'battlefield' &&
+    source.status === 'battlefield' &&
+    !armyUsed(state, source.owner, PITILESS_WARLORD_ID) &&
+    isArmyUnit(scenario, unit) &&
+    hasKeyword(scenario, unit, MAWTRIBES) &&
+    unitWhollyWithin(scenario, source, unit, PITILESS_RANGE)
+      ? { chargeDieReroll: 'Pitiless Warlord' }
+      : {},
+});
+
+/** Pitiless Warlord is used once per turn: a unit that re-rolled a charge dice used it. */
+function settlePitiless(ctx: Ctx, player: PlayerId): void {
+  if (armyUsed(ctx.s, player, PITILESS_WARLORD_ID)) return;
+  if (unitsOf(ctx.s, player).some((u) => u.chargeDieRerolled)) {
+    markArmyUsed(ctx.s, player, PITILESS_WARLORD_ID);
+  }
+}
+
+registerAbility({
+  id: GLUTTHORN_STAMPEDE_ID,
+  name: 'Glutthorn Stampede',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: STAMPEDE_EFFECT_ID,
+  name: 'Glutthorn Stampede',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-LAST'] } : {}),
+});
+
+function useStampede(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, GLUTTHORN_STAMPEDE_ID);
+  markUsed(unit, GLUTTHORN_STAMPEDE_ID);
+  const die = rollD6(ctx);
+  const bonus = hasKeyword(ctx.scenario, target, 'INFANTRY') ? 1 : 0;
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Glutthorn Stampede (4+${bonus ? ', +1 Infantry' : ''})`,
+    dice: [die],
+  });
+  if (die + bonus < STAMPEDE_TARGET) return;
+  addTurnEffect(ctx, STAMPEDE_EFFECT_ID, 'Glutthorn Stampede', unit, target);
+  note(ctx, `Glutthorn Stampede: ${target.name} has Strike-last for the rest of the turn.`);
+}
+
+registerAbility({ id: AN_OGORS_OGOR_ID, name: "An Ogor's Ogor", kind: 'passive', bsdata: true });
+registerAbility({ id: A_LIGHT_SNACK_ID, name: 'A Light Snack', kind: 'activated', bsdata: true });
+
+function useLightSnack(ctx: Ctx, unit: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, unit.owner, A_LIGHT_SNACK_ID);
+  markUsed(unit, A_LIGHT_SNACK_ID);
+  const die = rollD6(ctx);
+  const health = profileOf(ctx.scenario, target).health;
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `A Light Snack (above Health ${health})`,
+    dice: [die],
+  });
+  if (die <= health) return;
+  note(ctx, `A Light Snack: ${unit.name} eats a model of ${target.name}.`);
+  slayOneModel(ctx, target, 'A Light Snack');
+}
+
+// Been There, Ate That, End of Any Turn: used for the player, with the better heal it can (I353).
+registerAbility({
+  id: BEEN_THERE_ATE_THAT_ID,
+  name: 'Been There, Ate That',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Been There, Ate That: what each Morga's combat attacks did this turn. */
+function trackFeast(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const morgas = unitsOf(s, player).filter((u) => onWarscroll(scenario, u, BEEN_THERE_ATE_THAT_ID));
+  if (morgas.length === 0) return;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'damage') continue;
+    const morga = morgas.find((m) => ev.source === `${m.name} (fight)`);
+    const victim = s.units[ev.unit];
+    if (!morga || !victim || victim.owner === player) continue;
+    const monster = hasKeyword(scenario, victim, 'MONSTER');
+    if (monster ? ev.amount <= 0 : ev.slain <= 0) continue;
+    const range = rangeState(s, player);
+    if (range.feastTurn !== turnKey(s)) {
+      range.feastTurn = turnKey(s);
+      range.feast = {};
+    }
+    const mine = range.feast?.[morga.id] ?? {};
+    const monsters = mine.monsters ?? [];
+    range.feast = {
+      ...range.feast,
+      [morga.id]: monster
+        ? { ...mine, monsters: monsters.includes(victim.id) ? monsters : [...monsters, victim.id] }
+        : { ...mine, slain: true },
+    };
+  }
+}
+
+/** The heal Been There, Ate That gives `morga` now: 'monster' (D3+3), 'slain' (D3) or none. */
+export function ateThat(state: GameState, morga: UnitState): 'monster' | 'slain' | undefined {
+  const range = readRange(state, morga.owner);
+  if (range.feastTurn !== turnKey(state)) return undefined;
+  const mine = range.feast?.[morga.id];
+  if (!mine) return undefined;
+  if ((mine.monsters ?? []).some((id) => state.units[id]?.status === 'destroyed')) return 'monster';
+  return mine.slain ? 'slain' : undefined;
+}
+
+function useAteThat(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const morga of unitsOf(s, player)) {
+    if (!onWarscroll(scenario, morga, BEEN_THERE_ATE_THAT_ID) || morga.damage <= 0) continue;
+    const pick = ateThat(s, morga);
+    if (!pick) continue;
+    const roll = rollD3(ctx, player, 'Been There, Ate That');
+    healUnit(ctx, morga, pick === 'monster' ? roll + 3 : roll, 'Been There, Ate That');
+  }
+}
+
+// The Right Motivation, a command (1 CP), Any Combat Phase: offered in the start-of-combat window.
+registerAbility({
+  id: THE_RIGHT_MOTIVATION_ID,
+  name: 'The Right Motivation',
+  kind: 'command',
+  bsdata: true,
+});
+registerAbility({
+  id: MOTIVATION_EFFECT_ID,
+  name: 'The Right Motivation',
+  kind: 'passive',
+  effectHitRetaliation: (eff, target, _attacker, mode, hitDice, _scenario, state) =>
+    mode === 'fight' && target.id === eff.targetUnit && !damagedThisPhase(state, target)
+      ? hitDice.filter((d) => d === 1).length
+      : 0,
+  effectWeaponFor: (eff, unit, weapon, _scenario, state) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && damagedThisPhase(state, unit)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** The Right Motivation's targets: visible friendly Ogor Mawtribes Infantry wholly within 12". */
+export function motivationTargets(scenario: Scenario, state: GameState, morga: UnitState) {
+  if (state.phase !== 'combat' || morga.status !== 'battlefield') return [];
+  if (!carries(scenario, morga, THE_RIGHT_MOTIVATION_ID)) return [];
+  if (commandBlocker(scenario, state, morga.owner, 'rightMotivation', morga)) return [];
+  const fighting = (u: UnitState) => (enemyUnitsInCombat(scenario, state, u).length > 0 ? 0 : 1);
+  return unitsOf(state, morga.owner)
+    .filter(
+      (u) =>
+        u.id !== morga.id &&
+        isArmyUnit(scenario, u) &&
+        hasKeyword(scenario, u, MAWTRIBES) &&
+        hasKeyword(scenario, u, 'INFANTRY') &&
+        whollyWithinAndVisible(scenario, state, morga, u, MOTIVATION_RANGE),
+    )
+    .sort((a, b) => fighting(a) - fighting(b));
+}
+
+function useRightMotivation(ctx: Ctx, morga: UnitState, target: UnitState): void {
+  if (!useCommandOn(ctx, 'rightMotivation', morga)) return;
+  addTurnEffect(ctx, MOTIVATION_EFFECT_ID, 'The Right Motivation', morga, target);
+  note(
+    ctx,
+    `The Right Motivation: until ${target.name} is damaged in a phase, combat hit rolls of 1 against it are mortal damage on the attacker; once damaged, +1 Attacks for its melee weapons.`,
+  );
+}
+
+registerAbility({
+  id: RAMPAGING_DESTRUCTION_ID,
+  name: 'Rampaging Destruction',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Rampaging Destruction: enemy units within 1", and the enemy Monsters in combat with Kragnos. */
+export function rampagingTargets(scenario: Scenario, state: GameState, kragnos: UnitState) {
+  return {
+    near: enemiesWithin(scenario, state, kragnos, RAMPAGE_RANGE),
+    monsters: enemyUnitsInCombat(scenario, state, kragnos).filter((e) =>
+      hasKeyword(scenario, e, 'MONSTER'),
+    ),
+  };
+}
+
+function useRampaging(ctx: Ctx, kragnos: UnitState): void {
+  const { scenario, s } = ctx;
+  markArmyUsed(s, kragnos.owner, RAMPAGING_DESTRUCTION_ID);
+  markUsed(kragnos, RAMPAGING_DESTRUCTION_ID);
+  const { near, monsters } = rampagingTargets(scenario, s, kragnos);
+  if (monsters.length === 0) {
+    rampageNear(ctx, kragnos);
+    return;
+  }
+  // The NPC goes for a Monster: 2D6 multiplied is 12 on average against about 3 a unit (I354).
+  const best = [...monsters].sort(
+    (a, b) => profileOf(scenario, b).points - profileOf(scenario, a).points,
+  )[0]!;
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player: kragnos.owner,
+    key: RAMPAGING_KEY,
+    title: 'Rampaging Destruction',
+    prompt: `Pick how ${kragnos.name} rampages.`,
+    options: [
+      {
+        id: 'near',
+        label: `Each enemy unit within 1" (${near.length})`,
+        detail: 'A dice for each: on a 2+, that much mortal damage.',
+      },
+      ...monsters.map((m) => ({
+        id: m.id,
+        label: m.name,
+        detail: '2D6: on a 7 nothing; else the two dice multiplied as mortal damage.',
+      })),
+    ],
+    min: 1,
+    max: 1,
+    defaults: [best.id],
+    data: { unit: kragnos.id },
+  });
+}
+
+function rampageNear(ctx: Ctx, kragnos: UnitState): void {
+  for (const enemy of enemiesWithin(ctx.scenario, ctx.s, kragnos, RAMPAGE_RANGE)) {
+    const die = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: kragnos.owner,
+      label: `Rampaging Destruction on ${enemy.name}`,
+      dice: [die],
+    });
+    if (die >= 2) inflictMortalDamage(ctx, enemy, die, 'Rampaging Destruction');
+  }
+}
+
+export function answerRampaging(ctx: Ctx, kragnosId: string, pick: string | undefined): void {
+  const kragnos = ctx.s.units[kragnosId];
+  if (!kragnos || kragnos.status !== 'battlefield' || !pick) return;
+  if (pick === 'near') {
+    rampageNear(ctx, kragnos);
+    return;
+  }
+  const monster = rampagingTargets(ctx.scenario, ctx.s, kragnos).monsters.find(
+    (m) => m.id === pick,
+  );
+  if (!monster) illegal('Pick an enemy Monster in combat with Kragnos.');
+  const dice = d6s(ctx, 2);
+  ctx.events.push({
+    t: 'roll',
+    player: kragnos.owner,
+    label: `Rampaging Destruction on ${monster.name} (2D6)`,
+    dice,
+  });
+  if (dice[0]! + dice[1]! === RAMPAGE_BLANK) {
+    note(ctx, 'Rampaging Destruction: a 7, so it has no effect.');
+    return;
+  }
+  inflictMortalDamage(ctx, monster, dice[0]! * dice[1]!, 'Rampaging Destruction');
+}
+
+registerAbility({
+  id: THE_END_OF_EMPIRES_ID,
+  name: 'The End of Empires',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: EMPIRES_EFFECT_ID,
+  name: 'The End of Empires',
+  kind: 'passive',
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const kragnos = state.units[eff.targetUnit];
+    return kragnos?.status === 'battlefield' &&
+      unit.owner === eff.owner &&
+      unit.status === 'battlefield' &&
+      hasKeyword(scenario, unit, 'DESTRUCTION') &&
+      unitWhollyWithin(scenario, kragnos, unit, EMPIRES_RANGE)
+      ? { chargeExtraDie: 'The End of Empires' }
+      : {};
+  },
+});
+
+function useEndOfEmpires(ctx: Ctx, kragnos: UnitState): void {
+  markUsed(kragnos, THE_END_OF_EMPIRES_ID);
+  addTurnEffect(ctx, EMPIRES_EFFECT_ID, 'The End of Empires', kragnos, kragnos);
+  note(
+    ctx,
+    `The End of Empires: friendly Destruction units wholly within 12" of ${kragnos.name} roll 1 more charge dice this turn (3 at most).`,
+  );
+}
+
+// The Shield Inviolate, Reaction to an enemy spell that picks Kragnos: always used (I355).
+registerAbility({
+  id: THE_SHIELD_INVIOLATE_ID,
+  name: 'The Shield Inviolate',
+  kind: 'activated',
+  bsdata: true,
+  shrugsOffAbility: (ctx, self, source, abilityId) => {
+    if (source.owner === self.owner || getAbility(abilityId)?.kind !== 'spell') return false;
+    if (!onWarscroll(ctx.scenario, self, THE_SHIELD_INVIOLATE_ID)) return false;
+    const die = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: self.owner,
+      label: 'The Shield Inviolate (3+)',
+      dice: [die],
+    });
+    if (die < SHIELD_TARGET) return false;
+    note(ctx, `The Shield Inviolate: the spell has no effect on ${self.name}.`);
+    return true;
+  },
+});
+
+// Avatar of Destruction: an automatic destruction (and the last model automatically slain) is
+// 6 damage points instead, with no ward rolls (I356).
+registerAbility({
+  id: AVATAR_OF_DESTRUCTION_ID,
+  name: 'Avatar of Destruction',
+  kind: 'passive',
+  bsdata: true,
+  avoidsAutoDestroy: (ctx, unit, source) => {
+    if (!onWarscroll(ctx.scenario, unit, AVATAR_OF_DESTRUCTION_ID)) return false;
+    note(
+      ctx,
+      `Avatar of Destruction: ${unit.name} is not destroyed by ${source}; it takes ${AVATAR_DAMAGE} damage points instead.`,
+    );
+    allocateDamage(ctx, unit, AVATAR_DAMAGE, 'Avatar of Destruction');
+    return true;
+  },
+});
+
+registerAbility({
+  id: OGOR_MADE_AMMUNITION_ID,
+  name: 'Ogor-Made Ammunition',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: AMMO_EFFECT_ID,
+  name: 'Ogor-Made Ammunition',
+  kind: 'passive',
+  effectForcedShootTarget: (eff, attacker) =>
+    attacker.id === eff.targetUnit && typeof eff.data?.target === 'string'
+      ? eff.data.target
+      : undefined,
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.name.trim() === BLASTBELCH
+      ? { ...weapon, attacks: { n: 1, sides: 6, plus: 2 } }
+      : weapon,
+});
+
+/** Ogor-Made Ammunition: visible enemy units within 6" (in Grell's own shooting phase, I357). */
+export function ammoTargets(scenario: Scenario, state: GameState, grell: UnitState): UnitState[] {
+  if (grell.shot) return [];
+  return unitsOf(state, opponent(grell.owner)).filter(
+    (e) =>
+      !profileOf(scenario, e).isFactionTerrain &&
+      unitsWithin(scenario, grell, e, AMMO_RANGE) &&
+      isUnitVisible(scenario, state, grell, e),
+  );
+}
+
+function useAmmo(ctx: Ctx, grell: UnitState, target: UnitState): void {
+  markUsed(grell, OGOR_MADE_AMMUNITION_ID);
+  addEffect(ctx.s, {
+    id: AMMO_EFFECT_ID,
+    name: 'Ogor-Made Ammunition',
+    sourceUnit: grell.id,
+    targetUnit: grell.id,
+    owner: grell.owner,
+    expires: 'phase',
+    data: { target: target.id },
+  });
+  note(
+    ctx,
+    `Ogor-Made Ammunition: ${grell.name}'s shooting attacks must target ${target.name} this phase; Blastbelch is Attacks D6+2.`,
+  );
+}
+
+registerAbility({
+  id: THUNDEROUS_DIVERSION_ID,
+  name: 'Thunderous Diversion',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: DIVERSION_EFFECT_ID,
+  name: 'Thunderous Diversion',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { retreatAndCharge: true, noRetreatDamage: true } : {},
+});
+
+/** Enemy units on the battlefield that `unit`'s shooting attacks damaged this turn. */
+export function shotBy(state: GameState, unit: UnitState): UnitState[] {
+  const range = readRange(state, unit.owner);
+  if (range.shotTurn !== turnKey(state)) return [];
+  return (range.shot?.[unit.id] ?? [])
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => u?.status === 'battlefield');
+}
+
+/** Thunderous Diversion: friendly Ogor Mawtribes units in combat with an enemy unit Grell shot. */
+export function diversionTargets(scenario: Scenario, state: GameState, grell: UnitState) {
+  const shot = shotBy(state, grell);
+  if (shot.length === 0) return [];
+  return unitsOf(state, grell.owner).filter(
+    (u) =>
+      isArmyUnit(scenario, u) &&
+      hasKeyword(scenario, u, MAWTRIBES) &&
+      shot.some((e) => inCombatWith(scenario, u, e)),
+  );
+}
+
+function useDiversion(ctx: Ctx, grell: UnitState, target: UnitState): void {
+  markUsed(grell, THUNDEROUS_DIVERSION_ID);
+  addTurnEffect(ctx, DIVERSION_EFFECT_ID, 'Thunderous Diversion', grell, target);
+  note(ctx, `Thunderous Diversion: ${target.name} retreats unharmed and can still charge.`);
+  ctx.s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'retreat',
+    allowance: moveOf(ctx.scenario, ctx.s, target),
+    dice: [],
+  });
+}
+
+/** Thunderous Diversion and The First Shot's Mine!: the enemy units each unit's shooting damaged. */
+function trackShots(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'shoot' || ev.damage <= 0) continue;
+    const attacker = s.units[ev.attacker];
+    if (!attacker || attacker.owner !== player) continue;
+    if (
+      !onWarscroll(scenario, attacker, THUNDEROUS_DIVERSION_ID) &&
+      !onWarscroll(scenario, attacker, THE_FIRST_SHOTS_MINE_ID)
+    ) {
+      continue;
+    }
+    const range = rangeState(s, player);
+    if (range.shotTurn !== turnKey(s)) {
+      range.shotTurn = turnKey(s);
+      range.shot = {};
+    }
+    const hit = range.shot?.[attacker.id] ?? [];
+    if (!hit.includes(ev.target))
+      range.shot = { ...range.shot, [attacker.id]: [...hit, ev.target] };
+  }
+}
+
+// Oi! Pay Attention, Slobs!, Reaction to an enemy command: always used while another friendly
+// Ogor Mawtribes unit can take the damage; an effect on each enemy unit within 6" of Grell (I358).
+registerAbility({
+  id: OI_PAY_ATTENTION_ID,
+  name: 'Oi! Pay Attention, Slobs!',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The friendly unit that takes Oi!'s damage: the one with the most wounds left. */
+export function oiVictim(scenario: Scenario, state: GameState, grell: UnitState) {
+  const left = (u: UnitState) =>
+    u.models.filter((m) => m.alive).length * profileOf(scenario, u).health - u.damage;
+  return unitsOf(state, grell.owner)
+    .filter(
+      (u) =>
+        u.id !== grell.id &&
+        isArmyUnit(scenario, u) &&
+        hasKeyword(scenario, u, MAWTRIBES) &&
+        unitsWithin(scenario, grell, u, OI_FRIEND_RANGE) &&
+        isUnitVisible(scenario, state, grell, u),
+    )
+    .sort((a, b) => left(b) - left(a))[0];
+}
+
+const oiWatches = (scenario: Scenario, state: GameState, grell: UnitState, enemy: UnitState) =>
+  grell.status === 'battlefield' &&
+  enemy.status === 'battlefield' &&
+  unitsWithin(scenario, grell, enemy, OI_RANGE) &&
+  isUnitVisible(scenario, state, grell, enemy);
+
+registerAbility({
+  id: OI_EFFECT_ID,
+  name: 'Oi! Pay Attention, Slobs!',
+  kind: 'passive',
+  effectNegatesCommand: (ctx, eff, unit) => {
+    const { scenario, s } = ctx;
+    const grell = s.units[eff.sourceUnit];
+    if (!grell || unit.id !== eff.targetUnit || unit.owner === grell.owner) return false;
+    if (armyUsed(s, grell.owner, OI_PAY_ATTENTION_ID) || !oiWatches(scenario, s, grell, unit)) {
+      return false;
+    }
+    const victim = oiVictim(scenario, s, grell);
+    if (!victim) return false;
+    markArmyUsed(s, grell.owner, OI_PAY_ATTENTION_ID);
+    const used = [...ctx.events]
+      .reverse()
+      .find((e) => e.t === 'command' && e.unit === unit.id && e.player === unit.owner);
+    const command = used?.t === 'command' ? used.command : undefined;
+    const roll = rollD3(ctx, grell.owner, 'Oi! Pay Attention, Slobs!');
+    allocateDamage(ctx, victim, roll, 'Oi! Pay Attention, Slobs!');
+    const refund = command ? COMMANDS[command].cost : 0;
+    s.players[unit.owner].cp += refund;
+    note(
+      ctx,
+      `Oi! Pay Attention, Slobs!: ${unit.name}'s command has no effect${refund ? `; the ${refund} CP spent are regained` : ''}.`,
+    );
+    return true;
+  },
+});
+
+/** Lays Oi!'s effect on the enemy units within 6" of and visible to a Grell, and lifts it from the rest. */
+function updateOi(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const grells = unitsOf(s, player).filter((u) => onWarscroll(scenario, u, OI_PAY_ATTENTION_ID));
+  const had = (s.effects ?? []).filter((e) => e.id === OI_EFFECT_ID && e.owner === player);
+  if (grells.length === 0 && had.length === 0) return;
+  const want: { grell: UnitState; enemy: UnitState }[] = [];
+  for (const enemy of unitsOf(s, opponent(player))) {
+    const grell = grells.find((g) => oiWatches(scenario, s, g, enemy));
+    if (grell) want.push({ grell, enemy });
+  }
+  const keep = (e: ActiveEffect) =>
+    want.some((w) => w.enemy.id === e.targetUnit && w.grell.id === e.sourceUnit);
+  if (had.some((e) => !keep(e))) {
+    s.effects = (s.effects ?? []).filter(
+      (e) => !(e.id === OI_EFFECT_ID && e.owner === player && !keep(e)),
+    );
+  }
+  for (const { grell, enemy } of want) {
+    if (had.some((e) => e.targetUnit === enemy.id && e.sourceUnit === grell.id)) continue;
+    addEffect(s, {
+      id: OI_EFFECT_ID,
+      name: 'Oi! Pay Attention, Slobs!',
+      sourceUnit: grell.id,
+      targetUnit: enemy.id,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+// Blackpowder's Buccaneers and Tiny Braggarts: Gorlok's tokens are pack state.
+registerAbility({
+  id: BLACKPOWDERS_BUCCANEERS_ID,
+  name: "Blackpowder's Buccaneers",
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: TINY_BRAGGARTS_ID,
+  name: 'Tiny Braggarts',
+  kind: 'activated',
+  bsdata: true,
+  // Peggz: an enemy artefact of power's ability that targets Gorlok has no effect (I359).
+  shrugsOffArtefact: (ctx, self) => {
+    if (!effectsOnUnit(ctx.s, self.id).some((e) => e.id === braggartEffectId('Peggz'))) {
+      return false;
+    }
+    note(ctx, `Tiny Braggarts (Peggz): the artefact's ability has no effect on ${self.name}.`);
+    return true;
+  },
+});
+registerAbility({
+  id: braggartEffectId('Kagey'),
+  name: 'Tiny Braggarts: Kagey',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-FIRST'] } : {}),
+});
+registerAbility({
+  id: braggartEffectId('Mange'),
+  name: 'Tiny Braggarts: Mange',
+  kind: 'passive',
+  effectHitRetaliation: (eff, target, _attacker, mode, hitDice) =>
+    mode === 'fight' && target.id === eff.targetUnit ? hitDice.filter((d) => d === 1).length : 0,
+});
+registerAbility({
+  id: braggartEffectId('Shreek'),
+  name: 'Tiny Braggarts: Shreek',
+  kind: 'passive',
+  effectWeaponAgainst: (eff, sit) =>
+    sit.target.id === eff.targetUnit && sit.weapon.abilities.some((a) => a.t !== 'companion')
+      ? {
+          ...sit.weapon,
+          abilities: sit.weapon.abilities.filter((a) => a.t === 'companion'),
+          abilityText: sit.weapon.abilityText.filter((t) => t.trim() === 'Companion'),
+        }
+      : undefined,
+});
+registerAbility({ id: braggartEffectId('Peggz'), name: 'Tiny Braggarts: Peggz', kind: 'passive' });
+
+/** Gorlok's tokens still on the battlefield. */
+export function buccaneersLeft(state: GameState, gorlok: UnitState): Buccaneer[] {
+  if (gorlok.status !== 'battlefield') return [];
+  const lost = readRange(state, gorlok.owner).buccaneersLost?.[gorlok.id] ?? [];
+  return BUCCANEERS.filter((t) => !lost.includes(t));
+}
+
+export const braggartsOpen = (scenario: Scenario, state: GameState, gorlok: UnitState): boolean =>
+  state.phase === 'combat' &&
+  carries(scenario, gorlok, TINY_BRAGGARTS_ID) &&
+  !usedThisPhase(gorlok, TINY_BRAGGARTS_ID) &&
+  buccaneersLeft(state, gorlok).length > 0;
+
+function useBraggarts(ctx: Ctx, gorlok: UnitState): void {
+  markUsed(gorlok, TINY_BRAGGARTS_ID);
+  const left = buccaneersLeft(ctx.s, gorlok);
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player: gorlok.owner,
+    key: BRAGGART_KEY,
+    title: 'Tiny Braggarts',
+    prompt: `Pick one of ${gorlok.name}'s tokens: on a 2+ its effect applies for the rest of the turn; on a 1 it is removed.`,
+    options: left.map((t) => ({ id: t, label: t, detail: BRAGGART_TEXT[t] })),
+    min: 1,
+    max: 1,
+    defaults: [left[0]!],
+    data: { unit: gorlok.id },
+  });
+}
+
+const BRAGGART_TEXT: Record<Buccaneer, string> = {
+  Peggz: 'Abilities of enemy artefacts of power that target this unit have no effect on it.',
+  Kagey: 'This unit has Strike-first.',
+  Mange:
+    'Each unmodified hit roll of 1 for a combat attack that targets it: 1 mortal damage on the attacker.',
+  Shreek: 'Weapon abilities (other than Companion) for attacks that target it have no effect.',
+};
+
+export function answerBraggarts(ctx: Ctx, gorlokId: string, token: string | undefined): void {
+  const gorlok = ctx.s.units[gorlokId];
+  if (!gorlok || !token) return;
+  const pick = BUCCANEERS.find((t) => t === token);
+  if (!pick || !buccaneersLeft(ctx.s, gorlok).includes(pick)) {
+    illegal('Pick one of the tokens on the battlefield.');
+  }
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: gorlok.owner,
+    label: `Tiny Braggarts: ${pick} (2+)`,
+    dice: [die],
+  });
+  if (die <= BRAGGART_FAIL) {
+    const range = rangeState(ctx.s, gorlok.owner);
+    const lost = range.buccaneersLost?.[gorlok.id] ?? [];
+    range.buccaneersLost = { ...range.buccaneersLost, [gorlok.id]: [...lost, pick] };
+    note(ctx, `Tiny Braggarts: ${pick} is removed from the battlefield.`);
+    return;
+  }
+  addTurnEffect(ctx, braggartEffectId(pick), `Tiny Braggarts: ${pick}`, gorlok, gorlok);
+  note(ctx, `Tiny Braggarts: ${pick} for the rest of the turn (${BRAGGART_TEXT[pick]})`);
+}
+
+// Hrothgorn Mantrapper: its tokens (Bushwakka, Quiv, Luggit and Thwack, Thrafnir and the
+// Bushwakka's Trap) are pack state.
+registerAbility({
+  id: HROTHGORNS_MANTRAPPERS_ID,
+  name: "Hrothgorn's Mantrappers",
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({ id: HUNTING_BEAST_ID, name: 'Hunting Beast', kind: 'activated', bsdata: true });
+registerAbility({
+  id: STALKED_EFFECT_ID,
+  name: 'Stalked by Thrafnir',
+  kind: 'passive',
+  effectWeaponAgainst: (eff, sit) =>
+    sit.attacker.id === eff.sourceUnit &&
+    sit.target.id === eff.targetUnit &&
+    sit.weapon.name.trim() === TRAP_LAUNCHER
+      ? { ...sit.weapon, damage: { ...sit.weapon.damage, plus: sit.weapon.damage.plus + 1 } }
+      : undefined,
+});
+registerAbility({
+  id: GNOBLAR_MINIONS_ID,
+  name: 'Gnoblar Minions',
+  kind: 'passive',
+  bsdata: true,
+  rerollsHits: (self, sit, _scenario, state) =>
+    sit.weapon.name.trim() === TRAP_LAUNCHER && minionsLeft(state, self).length > 0,
+});
+registerAbility({
+  id: BUSHWAKKAS_TRAP_ID,
+  name: "Bushwakka's Trap",
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** Hrothgorn's tokens removed from the battlefield. */
+const mantrappersLost = (state: GameState, hrothgorn: UnitState): string[] =>
+  readRange(state, hrothgorn.owner).mantrappersLost?.[hrothgorn.id] ?? [];
+
+/** Bushwakka, Quiv and Luggit and Thwack, while on the battlefield. */
+export function minionsLeft(state: GameState, hrothgorn: UnitState): string[] {
+  if (hrothgorn.status !== 'battlefield') return [];
+  const lost = mantrappersLost(state, hrothgorn);
+  return MINIONS.filter((t) => !lost.includes(t));
+}
+
+export const thrafnirLeft = (state: GameState, hrothgorn: UnitState): boolean =>
+  hrothgorn.status === 'battlefield' && !mantrappersLost(state, hrothgorn).includes(THRAFNIR);
+
+function loseMantrapper(ctx: Ctx, hrothgorn: UnitState, token: string): void {
+  const range = rangeState(ctx.s, hrothgorn.owner);
+  const lost = range.mantrappersLost?.[hrothgorn.id] ?? [];
+  if (lost.includes(token)) return;
+  range.mantrappersLost = { ...range.mantrappersLost, [hrothgorn.id]: [...lost, token] };
+  note(ctx, `${hrothgorn.name}: ${token} is removed from the battlefield.`);
+}
+
+/** Hunting Beast: enemy units within 12" while Thrafnir is on the battlefield. */
+export function huntingTargets(scenario: Scenario, state: GameState, hrothgorn: UnitState) {
+  if (!thrafnirLeft(state, hrothgorn)) return [];
+  return unitsOf(state, opponent(hrothgorn.owner)).filter(
+    (e) => isArmyUnit(scenario, e) && unitsWithin(scenario, hrothgorn, e, HUNTING_RANGE),
+  );
+}
+
+function useHuntingBeast(ctx: Ctx, hrothgorn: UnitState, target: UnitState): void {
+  const { s } = ctx;
+  markUsed(hrothgorn, HUNTING_BEAST_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: hrothgorn.owner, label: 'Hunting Beast (2+)', dice: [die] });
+  // Thrafnir is next to one unit at a time: an earlier stalking ends.
+  s.effects = (s.effects ?? []).filter(
+    (e) => !(e.id === STALKED_EFFECT_ID && e.sourceUnit === hrothgorn.id),
+  );
+  if (die <= HUNTING_FAIL) {
+    loseMantrapper(ctx, hrothgorn, THRAFNIR);
+    return;
+  }
+  addEffect(s, {
+    id: STALKED_EFFECT_ID,
+    name: 'Stalked by Thrafnir',
+    sourceUnit: hrothgorn.id,
+    targetUnit: target.id,
+    owner: hrothgorn.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(
+    ctx,
+    `Hunting Beast: ${target.name} is stalked by Thrafnir (+1 Damage for the Trap Launcher).`,
+  );
+}
+
+/** Gnoblar Minions: each unmodified save roll of 1 for the Hrothgorn removes a gnoblar token. */
+function trackMinions(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks') continue;
+    const target = s.units[ev.target];
+    if (!target || target.owner !== player || !onWarscroll(scenario, target, GNOBLAR_MINIONS_ID)) {
+      continue;
+    }
+    const ones = ev.dice.save.filter((d) => d === 1).length;
+    for (let i = 0; i < ones; i++) {
+      const left = minionsLeft(s, target);
+      if (left.length === 0) break;
+      loseMantrapper(ctx, target, left[0]!);
+    }
+  }
+}
+
+/** The objectives and terrain features a Bushwakka's Trap can be placed next to. */
+export function trapPlaces(scenario: Scenario, state: GameState): (TrapPlace & { name: string })[] {
+  return [
+    ...activeObjectives(scenario, state).map((o, i) => ({
+      kind: 'objective' as const,
+      id: o.id,
+      name: `Objective ${i + 1}`,
+    })),
+    ...terrainFeatures(scenario, state).map((f) => ({
+      kind: 'terrain' as const,
+      id: f.id,
+      name: f.name,
+    })),
+  ];
+}
+
+/** Whether `unit` is within 1" of the objective or terrain feature `place`. */
+export function nearTrap(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  place: TrapPlace,
+): boolean {
+  if (place.kind === 'objective') {
+    const o = activeObjectives(scenario, state).find((x) => x.id === place.id);
+    return (
+      !!o &&
+      unitFootprints(scenario, unit).some(
+        (fp) => footprintToPoint(fp, o.x, o.y) - OBJECTIVE_MARKER_RADIUS <= TRAP_RANGE + 1e-6,
+      )
+    );
+  }
+  const f = terrainFeatures(scenario, state).find((x) => x.id === place.id);
+  return !!f && nearFeature(scenario, unit, f, TRAP_RANGE);
+}
+
+/**
+ * Hrothgorn's Mantrappers: the Bushwakka's Trap is placed at the start of the first battle round
+ * the Hrothgorn is on the battlefield (I360). The NPC picks the objective nearest an enemy unit.
+ */
+function askTrap(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const asked = readRange(s, player).trapAsked ?? [];
+  const hrothgorn = unitsOf(s, player).find(
+    (u) => onWarscroll(scenario, u, HROTHGORNS_MANTRAPPERS_ID) && !asked.includes(u.id),
+  );
+  if (!hrothgorn) return;
+  const range = rangeState(s, player);
+  range.trapAsked = [...asked, hrothgorn.id];
+  const places = trapPlaces(scenario, s);
+  if (places.length === 0) return;
+  const enemies = unitsOf(s, opponent(player)).filter((e) => isArmyUnit(scenario, e));
+  const gap = (p: TrapPlace): number => {
+    const o = activeObjectives(scenario, s).find((x) => x.id === p.id);
+    if (!o) return Infinity;
+    return Math.min(
+      Infinity,
+      ...enemies.map((e) => Math.hypot(unitCentre(e).x - o.x, unitCentre(e).y - o.y)),
+    );
+  };
+  const best = [...places].sort((a, b) => gap(a) - gap(b))[0]!;
+  pushPackChoice(ctx, {
+    packId: OGOR_PACK_ID,
+    player,
+    key: TRAP_KEY,
+    title: "Bushwakka's Trap",
+    prompt: `Pick the objective or terrain feature to place ${hrothgorn.name}'s Bushwakka's Trap next to.`,
+    options: places.map((p) => ({ id: `${p.kind}:${p.id}`, label: p.name })),
+    min: 1,
+    max: 1,
+    defaults: [`${best.kind}:${best.id}`],
+    data: { unit: hrothgorn.id },
+  });
+}
+
+export function placeTrap(ctx: Ctx, player: PlayerId, hrothgornId: string, pick: string): void {
+  const hrothgorn = ctx.s.units[hrothgornId];
+  const place = trapPlaces(ctx.scenario, ctx.s).find((p) => `${p.kind}:${p.id}` === pick);
+  if (!hrothgorn || !place) illegal('Pick an objective or terrain feature.');
+  const range = rangeState(ctx.s, player);
+  range.traps = { ...range.traps, [hrothgorn.id]: { kind: place.kind, id: place.id } };
+  note(ctx, `Bushwakka's Trap is placed next to ${place.name}.`);
+}
+
+/** Bushwakka's Trap: the first enemy unit to finish a move within 1" of it sets it off. */
+function springTraps(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const traps = readRange(s, player).traps;
+  if (!traps || Object.keys(traps).length === 0) return;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'moved' || !TRAP_MOVES.includes(ev.kind)) continue;
+    const enemy = s.units[ev.unit];
+    if (!enemy || enemy.owner === player || enemy.status !== 'battlefield') continue;
+    const now = readRange(s, player).traps ?? {};
+    for (const [owner, place] of Object.entries(now)) {
+      if (!nearTrap(scenario, s, enemy, place)) continue;
+      const range = rangeState(s, player);
+      range.traps = Object.fromEntries(
+        Object.entries(range.traps ?? {}).filter(([id]) => id !== owner),
+      );
+      const lost = range.mantrappersLost?.[owner] ?? [];
+      range.mantrappersLost = { ...range.mantrappersLost, [owner]: [...lost, TRAP_TOKEN] };
+      const roll = rollD3(ctx, player, `Bushwakka's Trap on ${enemy.name}`);
+      if (roll >= TRAP_TARGET) {
+        inflictMortalDamage(ctx, enemy, roll, "Bushwakka's Trap", { immediate: true });
+      }
+      if (enemy.status !== 'battlefield') break;
+    }
+  }
+}
+
+/** The moves that finish next to a trap (not set-ups). */
+const TRAP_MOVES: readonly string[] = [
+  'normal',
+  'run',
+  'retreat',
+  'charge',
+  'pileIn',
+  'powerThrough',
+];
+
+// Biggest-Game Hunter: an effect on each Bloodpelt Hunter (Damage 4 against a Monster).
+registerAbility({
+  id: BIGGEST_GAME_HUNTER_ID,
+  name: 'Biggest-Game Hunter',
+  kind: 'passive',
+  bsdata: true,
+  effectWeaponAgainst: (eff, sit, scenario) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.weapon.name.trim() === BLOODPELT_WEAPON &&
+    hasKeyword(scenario, sit.target, 'MONSTER')
+      ? { ...sit.weapon, damage: fixed(BIGGEST_DAMAGE) }
+      : undefined,
+});
+registerAbility({
+  id: THE_FIRST_SHOTS_MINE_ID,
+  name: "The First Shot's Mine!",
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FIRST_SHOT_EFFECT_ID,
+  name: "The First Shot's Mine!",
+  kind: 'passive',
+  effectModifiers: (eff, sit, scenario) =>
+    sit.mode === 'shoot' &&
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'BEASTCLAW')
+      ? [{ stat: 'hit', value: 1, source: "The First Shot's Mine!" }]
+      : [],
+});
+
+function useFirstShot(ctx: Ctx, hunter: UnitState, target: UnitState): void {
+  markArmyUsed(ctx.s, hunter.owner, THE_FIRST_SHOTS_MINE_ID);
+  markUsed(hunter, THE_FIRST_SHOTS_MINE_ID);
+  addEffect(ctx.s, {
+    id: FIRST_SHOT_EFFECT_ID,
+    name: "The First Shot's Mine!",
+    sourceUnit: hunter.id,
+    targetUnit: target.id,
+    owner: hunter.owner,
+    expires: 'phase',
+  });
+  note(
+    ctx,
+    `The First Shot's Mine!: +1 to hit for friendly Beastclaw shooting attacks that target ${target.name} this phase.`,
+  );
+}
+
+/** Lays the effects that carry OM6e's passives (Biggest-Game Hunter). */
+function ensureRangeEffects(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const u of armyOf(s, player)) {
+    if (u.status === 'destroyed' || !onWarscroll(scenario, u, BIGGEST_GAME_HUNTER_ID)) continue;
+    if (effectsOnUnit(s, u.id).some((e) => e.id === BIGGEST_GAME_HUNTER_ID)) continue;
+    addEffect(s, {
+      id: BIGGEST_GAME_HUNTER_ID,
+      name: 'Biggest-Game Hunter',
+      sourceUnit: u.id,
+      targetUnit: u.id,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+GUT_ACTIVATED.push(
+  {
+    id: RELENTLESS_PREDATORS_ID,
+    name: 'Relentless Predators',
+    phase: 'movement',
+    opponentsTurn: true,
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      state.active !== unit.owner &&
+      carries(scenario, unit, RELENTLESS_PREDATORS_ID) &&
+      onceFree(state, unit, RELENTLESS_PREDATORS_ID) &&
+      relentlessOpen(scenario, state, unit)
+        ? []
+        : null,
+    use: (ctx, unit) => useRelentless(ctx, unit),
+  },
+  {
+    id: RAMPAGING_DESTRUCTION_ID,
+    name: 'Rampaging Destruction',
+    phase: 'charge',
+    opponentsTurn: true,
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, RAMPAGING_DESTRUCTION_ID) &&
+      onceFree(state, unit, RAMPAGING_DESTRUCTION_ID) &&
+      unit.charged &&
+      enemiesWithin(scenario, state, unit, RAMPAGE_RANGE).length > 0
+        ? []
+        : null,
+    use: (ctx, unit) => useRampaging(ctx, unit),
+  },
+  {
+    id: THE_END_OF_EMPIRES_ID,
+    name: 'The End of Empires',
+    phase: 'charge',
+    needsTarget: false,
+    targets: (scenario, state, unit) =>
+      state.active === unit.owner &&
+      carries(scenario, unit, THE_END_OF_EMPIRES_ID) &&
+      !usedThisPhase(unit, THE_END_OF_EMPIRES_ID)
+        ? []
+        : null,
+    use: (ctx, unit) => useEndOfEmpires(ctx, unit),
+  },
+  {
+    id: OGOR_MADE_AMMUNITION_ID,
+    name: 'Ogor-Made Ammunition',
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, OGOR_MADE_AMMUNITION_ID) &&
+      !usedThisPhase(unit, OGOR_MADE_AMMUNITION_ID)
+        ? ammoTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useAmmo(ctx, unit, target!),
+  },
+  {
+    id: THUNDEROUS_DIVERSION_ID,
+    name: 'Thunderous Diversion',
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      state.active === unit.owner &&
+      carries(scenario, unit, THUNDEROUS_DIVERSION_ID) &&
+      !usedThisPhase(unit, THUNDEROUS_DIVERSION_ID)
+        ? diversionTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useDiversion(ctx, unit, target!),
+  },
+  {
+    id: THE_FIRST_SHOTS_MINE_ID,
+    name: "The First Shot's Mine!",
+    phase: 'shooting',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      state.active === unit.owner &&
+      carries(scenario, unit, THE_FIRST_SHOTS_MINE_ID) &&
+      onceFree(state, unit, THE_FIRST_SHOTS_MINE_ID)
+        ? shotBy(state, unit)
+        : null,
+    use: (ctx, unit, target) => useFirstShot(ctx, unit, target!),
+  },
+  {
+    id: HUNTING_BEAST_ID,
+    name: 'Hunting Beast',
+    phase: 'movement',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      state.active === unit.owner &&
+      carries(scenario, unit, HUNTING_BEAST_ID) &&
+      !usedThisPhase(unit, HUNTING_BEAST_ID)
+        ? huntingTargets(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useHuntingBeast(ctx, unit, target!),
+  },
+);
+
+BEAST_COMBAT.push(
+  {
+    id: SHOCK_AND_GORE_ID,
+    name: 'Shock and Gore',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, SHOCK_AND_GORE_ID) &&
+      onceFree(state, unit, SHOCK_AND_GORE_ID) &&
+      unit.charged
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) =>
+      useRollEffect(
+        ctx,
+        unit,
+        target!,
+        SHOCK_AND_GORE_ID,
+        'Shock and Gore',
+        SHOCK_TARGET,
+        SHOCK_EFFECT_ID,
+        "-1 to wound for {target}'s attacks this turn.",
+      ),
+  },
+  {
+    id: GLUTTHORN_STAMPEDE_ID,
+    name: 'Glutthorn Stampede',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, GLUTTHORN_STAMPEDE_ID) &&
+      onceFree(state, unit, GLUTTHORN_STAMPEDE_ID) &&
+      unit.charged
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useStampede(ctx, unit, target!),
+  },
+  {
+    id: A_LIGHT_SNACK_ID,
+    name: 'A Light Snack',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) =>
+      carries(scenario, unit, A_LIGHT_SNACK_ID) && onceFree(state, unit, A_LIGHT_SNACK_ID)
+        ? enemyUnitsInCombat(scenario, state, unit)
+        : null,
+    use: (ctx, unit, target) => useLightSnack(ctx, unit, target!),
+  },
+  {
+    id: THE_RIGHT_MOTIVATION_ID,
+    name: 'The Right Motivation (1 CP)',
+    phase: 'combat',
+    needsTarget: true,
+    targets: (scenario, state, unit) => motivationTargets(scenario, state, unit),
+    use: (ctx, unit, target) => useRightMotivation(ctx, unit, target!),
+  },
+  {
+    id: TINY_BRAGGARTS_ID,
+    name: 'Tiny Braggarts',
+    phase: 'combat',
+    needsTarget: false,
+    targets: (scenario, state, unit) => (braggartsOpen(scenario, state, unit) ? [] : null),
+    use: (ctx, unit) => useBraggarts(ctx, unit),
+  },
+);
+
+/** OM6e bookkeeping after every action. */
+function updateRange(ctx: Ctx, player: PlayerId): void {
+  ensureRangeEffects(ctx, player);
+  trackFeast(ctx, player);
+  trackShots(ctx, player);
+  trackMinions(ctx, player);
+  springTraps(ctx, player);
+  settleRavenous(ctx, player);
+  settlePitiless(ctx, player);
+  updateOi(ctx, player);
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
@@ -5257,6 +6636,8 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     // Just a Little Closer... (Start of Battle Round), asked after the round-1 questions.
     askCloser(ctx, player);
+    // Hrothgorn's Mantrappers: the Bushwakka's Trap, once the Hrothgorn is on the battlefield.
+    askTrap(ctx, player);
     // Key to the Larder and Trophy Rack (Deployment Phase), once the armies are set up (I309).
     if (ctx.s.round !== 1) return;
     askFrosts(ctx, player);
@@ -5285,6 +6666,8 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     askHunt(ctx, player);
     updateGutbusters(ctx, player);
     updateBeastclaw(ctx, player);
+    ensureRangeEffects(ctx, player);
+    updateOi(ctx, player);
   },
   afterAction(ctx, player) {
     noteFed(ctx, player);
@@ -5300,6 +6683,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     updateMysteryMeat(ctx, player);
     updateMorsel(ctx, player);
     updateBearerRanges(ctx, player);
+    updateRange(ctx, player);
   },
   afterActionChoices(ctx, player) {
     demolishWithButcher(ctx, player);
@@ -5310,6 +6694,7 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     useCoolTempers(ctx, player);
     useMoreMeat(ctx, player);
+    useAteThat(ctx, player);
     // The last question pushed is asked first: Eat 'Em Alive, then Hungry Sinkhole, then Grub's
     // Up, Mateys! and Feast of Bloodshed, which may use what the others did (I307).
     askFeast(ctx, player);
@@ -5441,6 +6826,15 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
       case CLOSER_KEY:
         if (ids[0] && ids[0] !== 'none') useCloser(ctx, frame.player, unit, ids[0]);
         return;
+      case RAMPAGING_KEY:
+        answerRampaging(ctx, unit, ids[0]);
+        return;
+      case BRAGGART_KEY:
+        answerBraggarts(ctx, unit, ids[0]);
+        return;
+      case TRAP_KEY:
+        if (ids[0]) placeTrap(ctx, frame.player, unit, ids[0]);
+        return;
       case CAULDRON_KEY:
         if (ids[0]) {
           useCauldronEffect(ctx, frame.player, unit, String(frame.data?.target ?? ''), ids[0]);
@@ -5490,10 +6884,21 @@ const NPC_REACTIONS: readonly string[] = [
   FREEZING_AURA_ID,
   CHILLING_ONSLAUGHT_ID,
   BOUNDING_LEAPS_ID,
+  SHOCK_AND_GORE_ID,
+  GLUTTHORN_STAMPEDE_ID,
+  A_LIGHT_SNACK_ID,
+  THE_RIGHT_MOTIVATION_ID,
+  TINY_BRAGGARTS_ID,
+  RELENTLESS_PREDATORS_ID,
+  RAMPAGING_DESTRUCTION_ID,
 ];
 
 /** The charge-phase abilities the NPC uses before Bull Charge. */
-const NPC_CHARGE_FIRST: readonly string[] = [EARTH_SHATTERING_CHARGE_ID, STONEHORN_AVALANCHE_ID];
+const NPC_CHARGE_FIRST: readonly string[] = [
+  EARTH_SHATTERING_CHARGE_ID,
+  STONEHORN_AVALANCHE_ID,
+  THE_END_OF_EMPIRES_ID,
+];
 
 /** Conduits of Gut Magic: worth it when the Gutseers are at least this much nearer the foe. */
 const NPC_CONDUIT_GAIN = 3;
@@ -5749,6 +7154,13 @@ function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
  * carries the first unit on a normal move;
  * The Hunt Is On (from round 2) and Just a Little Closer... (the nearest enemy unit) keep their
  * defaults.
+ *
+ * OM6e: it uses every 2026-range ability as soon as it can: Shock and Gore, Glutthorn Stampede,
+ * A Light Snack, Tiny Braggarts (the token defaults to Kagey) and The Right Motivation (a unit in
+ * combat first) at the start of combat; Relentless Predators after the enemy's movement phase;
+ * The End of Empires before any charge; Rampaging Destruction after a charge (a Monster in combat
+ * first); Ogor-Made Ammunition, Thunderous Diversion, The First Shot's Mine! and Hunting Beast on
+ * the first target. The rest are used automatically (I351 to I362).
  */
 export const OGOR_MAWTRIBES_NPC: NpcHook = {
   packId: OGOR_PACK_ID,

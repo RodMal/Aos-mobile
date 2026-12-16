@@ -16,6 +16,7 @@ import {
   type Footprint,
 } from '../geom/index.js';
 import {
+  avoidedAutoDestroy,
   effectiveWard,
   healingPrevented,
   isMagicDamageSource,
@@ -223,6 +224,8 @@ export function healUnit(ctx: Ctx, unit: UnitState, amount: number, source: stri
 /** Destroys or banishes a unit/manifestation immediately. */
 export function destroyUnit(ctx: Ctx, unit: UnitState, source: string): void {
   if (unit.status !== 'battlefield' && !(unit.status === 'reserve' && unit.inAmbush)) return;
+  // Avatar of Destruction: not automatically destroyed; the ability allocates damage instead.
+  if (unit.status === 'battlefield' && avoidedAutoDestroy(ctx, unit, source)) return;
   recordUnitDestroyedForTactics(ctx.scenario, ctx.s, unit);
   battleplanRules(ctx.scenario.battlefield.id).onUnitDestroyed?.(ctx, unit);
   let slain = 0;

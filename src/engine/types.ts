@@ -212,6 +212,8 @@ export interface UnitState {
    * once only. Cleared at the start of each turn.
    */
   chargeRerolled?: boolean;
+  /** One dice of the unit's charge roll was re-rolled this turn (Pitiless Warlord). */
+  chargeDieRerolled?: boolean;
   /**
    * Soulsnare Shackles: the enemy units picked by Bound for the Great Oubliette this turn (the
    * same unit cannot be picked twice in a turn). Cleared at the start of each turn.
@@ -1031,7 +1033,9 @@ export type CommandId =
   | 'goddessOfLife'
   | 'mercilessAmbush'
   /** From the Depths of the Cauldron (Redd the Maw), used as a pack ability. */
-  | 'fromTheDepths';
+  | 'fromTheDepths'
+  /** The Right Motivation (Morga the Mighty), used as a pack ability. */
+  | 'rightMotivation';
 
 export interface ReactionOption {
   command?: CommandId;

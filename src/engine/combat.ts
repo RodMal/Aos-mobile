@@ -18,7 +18,10 @@ import {
   onCritHits,
   effectiveWard,
   forcedFightTarget,
+  forcedShootTarget,
+  hitRetaliation,
   oneRerolls,
+  rerollsFailedHits,
   spendOneRerolls,
   saveRetaliation,
   slainRetaliationDice,
@@ -225,6 +228,9 @@ export function weaponTargets(
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
     });
+    // Ogor-Made Ammunition: every shooting attack must target that unit.
+    const forcedShot = forcedShootTarget(scenario, state, unit);
+    if (forcedShot) candidates = candidates.filter((c) => c.id === forcedShot);
   } else {
     weapons = profile.weapons
       .filter((w) => w.kind === 'melee')
@@ -408,6 +414,13 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
     // Powder Gnoblars: hit rolls of 1 re-rolled in a Shoot ability.
     const hitOneRerolls = frame.mode === 'shoot' ? hitOneRerollsOf(scenario, s, attacker) : 0;
+    // Gnoblar Minions: every failed hit roll is re-rolled.
+    const rerollHits = rerollsFailedHits(scenario, s, {
+      attacker,
+      target,
+      weapon,
+      mode: frame.mode,
+    });
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
       roll = rollAttackSequence(ctx.rng, {
@@ -419,6 +432,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
         ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
+        ...(rerollHits ? { rerollFailed: { hit: true } } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
           throw new RerollNeeded(kind, die);
@@ -507,6 +521,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
+    // Tiny Braggarts (Mange) and The Right Motivation: hit rolls of 1 are mortal damage on it.
+    retaliation.push(...hitRetaliation(scenario, s, target, attacker, frame.mode, roll.dice.hit));
   }
   clearExpiredEffects(s, 'attack');
   allocatePending(ctx, {

@@ -312,6 +312,22 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
     success = reaches(roll);
   }
+  // Pitiless Warlord: 1 dice of a failed charge roll is re-rolled, the lowest, once per charge.
+  if (!success && grants.chargeDieReroll && !unit.chargeDieRerolled) {
+    unit.chargeDieRerolled = true;
+    const slots = [0, ...(oneDie ? [] : [1]), ...(more ? [2] : [])];
+    const value = (i: number): number => (i === 2 ? third : dice[i as 0 | 1]);
+    const low = slots.reduce((a, b) => (value(b) < value(a) ? b : a));
+    const die = d6(ctx);
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name} re-rolls a charge dice of ${value(low)} (${grants.chargeDieReroll}): ${die}.`,
+    });
+    if (low === 2) third = die;
+    else dice = (low === 0 ? [die, dice[1]] : [dice[0], die]) as [number, number];
+    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    success = reaches(roll);
+  }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
   if (success) {
     s.stack.push({
