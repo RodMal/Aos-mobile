@@ -59,12 +59,50 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT0 Plan Disciples of Tzeentch
+### DT1 Disciples of Tzeentch data and catalog
 
-- **After BK9**
-- **Tier**: sonnet
+- **After DT0** (`docs/factions/disciples-of-tzeentch.md`)
+- **Tier**: sonnet (agent `aos-faction`)
+- **Touches**: data
+- **Read**: `docs/factions/disciples-of-tzeentch.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
+- **Done when**: playbook step 1: `disciples-of-tzeentch` in `FACTIONS`, `pnpm data:extract` without `--refresh` writes `data/factions/disciples-of-tzeentch.json` at `7dc28bc` (other faction files unchanged, `lores.json` gains only the Tzeentch lores); `data/SOURCE.md` lists it; catalog wiring; `catalog.test.ts` builds a playable profile for every warscroll; `pnpm game-hashes` IDENTICAL.
+
+### DT2 Disciples of Tzeentch audit
+
+- **After DT1**
+- **Tier**: sonnet (agent `aos-faction`)
 - **Touches**: docs
-- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
+- **Read**: `docs/factions/disciples-of-tzeentch.md`, `docs/ABILITIES.md` (the Blades of Khorne section as the model), `data/factions/disciples-of-tzeentch.json`, `data/lores.json`
+- **Done when**: playbook step 2: a `docs/ABILITIES.md` section for the full Tzeentch range, every row Missing with a batch (DT4 battle traits and the Argent Shard; DT5 formations and enhancements; DT6 the list's warscrolls; DT6b-DT6e the rest of the range by group; DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch), each batch about 6 to 20 rows. Docs only.
+
+### DT3 A Disciples of Tzeentch list to play
+
+- **After DT2**, and after the owner rules on the list's points (the export's points disagree with the data: `docs/factions/disciples-of-tzeentch.md`, The list) or FW1 brings the later points in
+- **Tier**: sonnet (agent `aos-faction`)
+- **Touches**: data, rules, e2e
+- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `tests/sim/blades-of-khorne.test.ts`, `tests/e2e/blades-of-khorne.spec.ts`
+- **Done when**: playbook step 3; the owner's export (`tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt`) imports with nothing unmatched and is legal at 2000 points or less; built in as "Disciples of Tzeentch: Malevolent Schemers".
+
+### DT4 to DT7 Disciples of Tzeentch abilities
+
+- **After DT3**; batches as lettered in the DT2 audit
+- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
+- **Touches**: rules, engine
+- **Done when** (each batch): playbook step 4. Fate points, masked by illusion and the spell reactions need engine hooks first (plan, What the faction needs from the engine).
+
+### DT8 The NPC plays Disciples of Tzeentch
+
+- **After DT7**
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Done when**: playbook step 5 (plan, The NPC).
+
+### DT9 Seven factions everywhere
+
+- **After DT8**
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Disciples of Tzeentch.
 
 ## Waiting on the owner
 
