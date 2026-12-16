@@ -1447,7 +1447,8 @@ export function nearReplacementPlacement(engine: Engine, state: GameState): Plac
     const anchor = state.units[id];
     if (anchor?.status !== 'battlefield' || anchor.id === unit.id) continue;
     const c = unitCentre(anchor);
-    for (let r = 1; r <= 10; r += 0.5) {
+    // Wider rings for a wider zone (Celestial Reinforcements, 12"); Two Bodies keeps 10.
+    for (let r = 1; r <= Math.max(10, near.range); r += 0.5) {
       for (let a = 0; a < 360; a += 30) {
         const centre = {
           x: c.x + Math.cos((a * Math.PI) / 180) * r,

@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 81;
+export const RULES_VERSION = 82;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -18,6 +18,7 @@ export const RULES_VERSION = 81;
 // 79 — D1f: Speed of Huanchi (2026 Seraphon prayer) moves a Skink unit.
 // 80 — D1f: Empower Celestite (2026 Seraphon spell) gives +1 Rend.
 // 81 — D1f: Comet's Call (2026 text) hits the enemy units around a point for D3 each.
+// 82 — D1f: Celestial Reinforcements brings back half of a destroyed Seraphon unit.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

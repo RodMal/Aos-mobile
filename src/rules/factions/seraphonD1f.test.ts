@@ -13,7 +13,7 @@ import { chooseAction } from '../../ai/baseline.js';
 import { abilityWeapon, getAbility, weaponAgainst } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
-import { profileOf } from '../../engine/query.js';
+import { gapToEnemies, profileOf, unitFootprints, unitWhollyWithin } from '../../engine/query.js';
 import { RngCursor } from '../../engine/rng.js';
 import { attackModifiers, sumModifiers } from '../core/modifiers.js';
 import {
@@ -24,10 +24,11 @@ import {
   startGame,
   weapon,
 } from '../../engine/test-helpers.js';
-import type { UnitId, UnitState } from '../../engine/types.js';
+import type { GameEvent, UnitId, UnitState } from '../../engine/types.js';
 import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
 import {
   BITE_OF_CHOTEC_ID,
+  CELESTIAL_REINFORCEMENTS_ID,
   COMETS_CALL_ID,
   EMPOWER_CELESTITE_ID,
   huanchiStartOfPhase,
@@ -470,5 +471,106 @@ describe("Comet's Call (78d-5a7e-a6c9-7674, 2026 text; I295)", () => {
     const act = chooseAction(kEngine, field());
     expect(act).toMatchObject({ t: 'ability', unit: KROAK, abilityId: COMETS_CALL_ID });
     expect(act.t === 'ability' && [...(act.targets ?? [])].sort()).toEqual([BELTHANOS, DRYADS]);
+  });
+});
+
+describe('Celestial Reinforcements (6086-ce9b-38be-28b2; I296)', () => {
+  const spell = getAbility(CELESTIAL_REINFORCEMENTS_ID)!;
+  // Kroak and the Hunters; the rest of his army is destroyed (Warriors, Kroxigor, Carnosaur...).
+  // The Dryads stand far off.
+  const field = (): GameState =>
+    kField({ [KROAK]: [30, 10], [HUNTERS]: [22, 10], [DRYADS]: [30, 55] });
+  const targetsOf = (s: GameState) => {
+    const o = kEngine
+      .unitOptions(s, KROAK)
+      .find((x) => x.t === 'ability' && x.abilityId === CELESTIAL_REINFORCEMENTS_ID);
+    return o?.t === 'ability' ? o.targets : [];
+  };
+
+  it('is a spell, casting value 7, at a destroyed friendly non-Hero non-Monster unit', () => {
+    expect(spell.kind).toBe('spell');
+    expect(spell.castingValue).toBe(7);
+    const targets = targetsOf(field());
+    expect(targets).toEqual(expect.arrayContaining([WARRIORS, KROXIGOR]));
+    expect(targets).not.toContain(CARNOSAUR); // a Hero and a Monster
+    expect(targets).not.toContain(HUNTERS); // on the battlefield
+    expect(targets).not.toContain(DRYADS);
+    const replaced = field();
+    replaced.units[WARRIORS]!.replaced = true;
+    expect(targetsOf(replaced)).not.toContain(WARRIORS);
+  });
+
+  it('sets up half the models wholly within 12" of the caster, more than 9" from enemy units', () => {
+    const r = applyUntil(
+      kEngine,
+      field(),
+      { t: 'ability', unit: KROAK, abilityId: CELESTIAL_REINFORCEMENTS_ID, target: WARRIORS },
+      (res) => res.events.some((e) => e.t === 'cast' && e.success),
+    );
+    const top = r.state.stack[r.state.stack.length - 1];
+    expect(top).toMatchObject({
+      t: 'place',
+      unit: WARRIORS,
+      reason: 'replacement',
+      replacement: { near: { units: [KROAK], range: 12, wholly: true } },
+    });
+    const warriors = r.state.units[WARRIORS]!;
+    const half = Math.ceil(warriors.models.length / 2);
+    expect(warriors.models.filter((m) => m.alive)).toHaveLength(half);
+    expect(warriors.replaced).toBe(true);
+    // The computer sets it up.
+    const next = kEngine.apply(r.state, chooseAction(kEngine, r.state));
+    const back = next.state.units[WARRIORS]!;
+    expect(back.status).toBe('battlefield');
+    expect(back.models.filter((m) => m.alive)).toHaveLength(half);
+    expect(unitWhollyWithin(kScenario, next.state.units[KROAK]!, back, 12)).toBe(true);
+    for (const fp of unitFootprints(kScenario, back)) {
+      expect(gapToEnemies(kScenario, next.state, back.owner, fp)).toBeGreaterThan(9);
+    }
+  });
+
+  it('takes -1 to the casting roll in the enemy turn, on top of Magical Intervention', () => {
+    const castOf = (res: { events: readonly GameEvent[] }) => {
+      const e = res.events.find((x) => x.t === 'cast');
+      return e?.t === 'cast' ? e : undefined;
+    };
+    const action = {
+      t: 'ability' as const,
+      unit: KROAK,
+      abilityId: CELESTIAL_REINFORCEMENTS_ID,
+      target: WARRIORS,
+    };
+    const own = castOf(kEngine.apply(field(), action))!;
+    const ownBonus = own.total - own.dice[0]! - own.dice[1]!;
+
+    const s = field();
+    s.active = 1;
+    const passed = kEngine.apply(s, { t: 'pass' });
+    const d = kEngine.decision(passed.state);
+    expect(
+      d?.kind === 'reaction' &&
+        d.options.some((o) => 'command' in o && o.command === 'magicalIntervention'),
+    ).toBe(true);
+    const intervened = kEngine.apply(passed.state, {
+      t: 'command',
+      command: 'magicalIntervention',
+      unit: KROAK,
+    });
+    const theirs = castOf(kEngine.apply(intervened.state, action))!;
+    expect(theirs.total - theirs.dice[0]! - theirs.dice[1]!).toBe(ownBonus - 2);
+  });
+
+  it('the computer brings back its most valuable destroyed unit', () => {
+    const s = field();
+    const act = chooseAction(kEngine, s);
+    expect(act).toMatchObject({
+      t: 'ability',
+      unit: KROAK,
+      abilityId: CELESTIAL_REINFORCEMENTS_ID,
+    });
+    const best = [...targetsOf(s)].sort(
+      (a, b) => profileOf(kScenario, s.units[b]!).points - profileOf(kScenario, s.units[a]!).points,
+    )[0];
+    expect(act.t === 'ability' && act.target).toBe(best);
   });
 });
