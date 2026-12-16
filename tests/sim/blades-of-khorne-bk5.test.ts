@@ -82,7 +82,7 @@ const LEGION: ArmyList = {
   ],
 };
 
-/** Murderhost: Frenzied Taskmaster, Collar of Contempt and Blade-Limbs. */
+/** Murderhost: Frenzied Taskmaster, Collar of Contempt, Blade-Limbs and a Realmgore Ritualist. */
 const MURDERHOST: ArmyList = {
   ...BASE,
   tacticCards: [...BASE.tacticCards],
@@ -101,7 +101,7 @@ const MURDERHOST: ArmyList = {
     { name: 'Bloodsecrator', regiment: 2, enhancements: ['Collar of Contempt'] },
     { name: 'Blood Warriors', regiment: 2 },
     { name: 'Bloodreavers', regiment: 2 },
-    { name: 'Khorgorath', regiment: 2 },
+    { name: 'Realmgore Ritualist', regiment: 3 },
   ],
 };
 

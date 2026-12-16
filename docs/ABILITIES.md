@@ -571,7 +571,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **28 implemented, 0 partly, 88 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **42 implemented, 0 partly, 74 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                  | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ----------------------- | ---- |
@@ -603,20 +603,20 @@ Counts: **28 implemented, 0 partly, 88 missing** (116 rows). These rows are not 
 | Brass Flesh                           | Brazen Mutations                  | 09ea-8035-8a85-f939 | Implemented (BK5, I417) | BK5  |
 | Blade-Limbs                           | Brazen Mutations                  | 0af5-0e0a-bee6-6995 | Implemented (BK5, I417) | BK5  |
 | Scorpion Tails                        | Brazen Mutations                  | dc9d-3a49-8734-5f56 | Implemented (BK5, I417) | BK5  |
-| Lord of the Bloodbound                | Mighty Lord of Khorne             | 7b84-c5e3-59f-7b48  | Missing                 | BK6  |
-| 'Bring Me Their Skull!'               | Mighty Lord of Khorne             | 82c7-f740-e2fd-74c  | Missing                 | BK6  |
-| Lord of the Brass Stampede            | Lord of Khorne on Juggernaut      | 1b61-fb90-f68a-a754 | Missing                 | BK6  |
-| Slaughterous Charge                   | Lord of Khorne on Juggernaut      | d7c0-d49c-ff0c-f39d | Missing                 | BK6  |
-| Scorn of Sorcery                      | Slaughterpriest                   | 42b8-7de1-1fce-438c | Missing                 | BK6  |
-| Blood Sacrifice                       | Slaughterpriest                   | 2f51-3ca9-a7cb-c3c3 | Missing                 | BK6  |
-| Icon of the Blood God                 | Bloodsecrator                     | 3d7e-fb75-4135-ce68 | Missing                 | BK6  |
-| Rage of Khorne                        | Bloodsecrator                     | 515e-b04d-7594-7427 | Missing                 | BK6  |
-| Whipped to Fury                       | Bloodstoker                       | 657e-8fc-1908-9580  | Missing                 | BK6  |
-| Bone-crushing Strikes                 | Skullgrinder                      | e8b2-91c2-d917-3dcb | Missing                 | BK6  |
-| Tempered by Fury                      | Skullgrinder                      | 89b8-b879-ca54-ec9b | Missing                 | BK6  |
-| Trophies of Glorious Deaths           | Deathbringer                      | 46c3-b854-c929-9196 | Missing                 | BK6  |
-| Killer of Kings                       | Deathbringer                      | 195b-e423-0ec6-28e6 | Missing                 | BK6  |
-| Desecrating Blood Runes               | Realmgore Ritualist               | 4e2a-cf22-f69d-892f | Missing                 | BK6  |
+| Lord of the Bloodbound                | Mighty Lord of Khorne             | 7b84-c5e3-59f-7b48  | Implemented (BK6, I418) | BK6  |
+| 'Bring Me Their Skull!'               | Mighty Lord of Khorne             | 82c7-f740-e2fd-74c  | Implemented (BK6, I418) | BK6  |
+| Lord of the Brass Stampede            | Lord of Khorne on Juggernaut      | 1b61-fb90-f68a-a754 | Implemented (BK6, I418) | BK6  |
+| Slaughterous Charge                   | Lord of Khorne on Juggernaut      | d7c0-d49c-ff0c-f39d | Implemented (BK6, I419) | BK6  |
+| Scorn of Sorcery                      | Slaughterpriest                   | 42b8-7de1-1fce-438c | Implemented (BK6)       | BK6  |
+| Blood Sacrifice                       | Slaughterpriest                   | 2f51-3ca9-a7cb-c3c3 | Implemented (BK6, I419) | BK6  |
+| Icon of the Blood God                 | Bloodsecrator                     | 3d7e-fb75-4135-ce68 | Implemented (BK6)       | BK6  |
+| Rage of Khorne                        | Bloodsecrator                     | 515e-b04d-7594-7427 | Implemented (BK6, I422) | BK6  |
+| Whipped to Fury                       | Bloodstoker                       | 657e-8fc-1908-9580  | Implemented (BK6, I422) | BK6  |
+| Bone-crushing Strikes                 | Skullgrinder                      | e8b2-91c2-d917-3dcb | Implemented (BK6, I419) | BK6  |
+| Tempered by Fury                      | Skullgrinder                      | 89b8-b879-ca54-ec9b | Implemented (BK6, I420) | BK6  |
+| Trophies of Glorious Deaths           | Deathbringer                      | 46c3-b854-c929-9196 | Implemented (BK6, I421) | BK6  |
+| Killer of Kings                       | Deathbringer                      | 195b-e423-0ec6-28e6 | Implemented (BK6, I421) | BK6  |
+| Desecrating Blood Runes               | Realmgore Ritualist               | 4e2a-cf22-f69d-892f | Implemented (BK6, I422) | BK6  |
 | Blood for the Blood God!              | Bloodreavers                      | c6f2-92f-f1cb-2771  | Missing                 | BK6b |
 | No Respite                            | Blood Warriors                    | 17ba-6833-2266-6f7c | Missing                 | BK6b |
 | Only the Worthy                       | Blood Warriors (Scourge of Aqshy) | c5b1-5cf9-4359-0b23 | Missing                 | BK6b |

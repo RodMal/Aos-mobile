@@ -21,6 +21,10 @@
  * BK5 adds the battle formations (Obliterating Charge, Butchers of Nations, Eager Killers,
  * Tireless Conquerors), the heroic traits, artefacts of power and Brazen Mutations (I412 to I417).
  *
+ * BK6 adds the Bloodbound heroes' warscroll abilities: the Mighty Lord, the Lord on Juggernaut,
+ * the Slaughterpriest, Bloodsecrator, Bloodstoker, Skullgrinder, Deathbringer and Realmgore
+ * Ritualist (I418 to I422).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -28,6 +32,7 @@
 import {
   abilitiesOf,
   addEffect,
+  controlOf,
   effectsOnUnit,
   registerAbility,
   unitGrants,
@@ -38,7 +43,12 @@ import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/ma
 import { chargeReaches } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
-import { allocateDamage, destroyUnit, inflictMortalDamage } from '../../engine/damage.js';
+import {
+  allocateDamage,
+  destroyUnit,
+  inflictMortalDamage,
+  slayOneModel,
+} from '../../engine/damage.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -65,8 +75,12 @@ import {
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
+import { terrainFeatures } from '../../engine/overgrowth.js';
+import { isUnitVisible } from '../../engine/terrain.js';
+import { OBJECTIVE_MARKER_RADIUS } from '../../engine/wyldwood.js';
+import { footprintDistanceToPolygon, type Footprint } from '../../geom/index.js';
 import type { Modifier } from '../core/modifiers.js';
-import { contestedObjective } from '../core/objectives.js';
+import { activeObjectives, contestedObjective, footprintToPoint } from '../core/objectives.js';
 import type {
   Action,
   Decision,
@@ -865,6 +879,14 @@ function titheModifiers(
   ) {
     out.push({ stat: 'hit', value: 1, source: 'Tireless Conquerors' });
   }
+  // Lord of the Bloodbound: +1 to wound for friendly Bloodbound Infantry wholly within 12".
+  if (lordOfTheBloodbound(scenario, state, sit.attacker)) {
+    out.push({ stat: 'wound', value: 1, source: 'Lord of the Bloodbound' });
+  }
+  // Desecrating Blood Runes: +1 to wound for Bloodbound combat attacks near the runes.
+  if (sit.mode === 'fight' && underRunes(scenario, state, sit.attacker)) {
+    out.push({ stat: 'wound', value: 1, source: 'Desecrating Blood Runes' });
+  }
   if (
     sit.mode === 'shoot' &&
     sit.target.owner !== sit.attacker.owner &&
@@ -1211,6 +1233,14 @@ const usedByUnit = (unit: UnitState, id: string): boolean =>
 
 function markUsed(unit: UnitState, id: string): void {
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), id];
+}
+
+const usedThisBattle = (state: GameState, player: PlayerId, id: string): boolean =>
+  (state.players[player].usedOncePerBattle ?? []).includes(id);
+
+function markUsedThisBattle(state: GameState, player: PlayerId, id: string): void {
+  const p = state.players[player];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), id];
 }
 
 /** Whether `unit` contests an objective that `player` does not control. */
@@ -1712,6 +1742,821 @@ function combatWindowOptions(
       targets: targets.map((t) => t.id),
     });
   }
+  return [...out, ...bk6CombatOptions(scenario, state, player)];
+}
+
+// ─── BK6: Bloodbound heroes ───────────────────────────────────────────────────────
+
+export const LORD_OF_THE_BLOODBOUND_ID = '7b84-c5e3-59f-7b48';
+export const BRING_ME_THEIR_SKULL_ID = '82c7-f740-e2fd-74c';
+export const LORD_OF_THE_BRASS_STAMPEDE_ID = '1b61-fb90-f68a-a754';
+export const SLAUGHTEROUS_CHARGE_JUGGERNAUT_ID = 'd7c0-d49c-ff0c-f39d';
+export const SCORN_OF_SORCERY_ID = '42b8-7de1-1fce-438c';
+export const BLOOD_SACRIFICE_ID = '2f51-3ca9-a7cb-c3c3';
+export const ICON_OF_THE_BLOOD_GOD_ID = '3d7e-fb75-4135-ce68';
+export const RAGE_OF_KHORNE_ID = '515e-b04d-7594-7427';
+export const WHIPPED_TO_FURY_ID = '657e-8fc-1908-9580';
+export const BONE_CRUSHING_STRIKES_ID = 'e8b2-91c2-d917-3dcb';
+export const TEMPERED_BY_FURY_ID = '89b8-b879-ca54-ec9b';
+export const TROPHIES_ID = '46c3-b854-c929-9196';
+export const KILLER_OF_KINGS_ID = '195b-e423-0ec6-28e6';
+export const DESECRATING_BLOOD_RUNES_ID = '4e2a-cf22-f69d-892f';
+const BRING_ME_EFFECT_ID = `${BRING_ME_THEIR_SKULL_ID}:first`;
+const BONE_CRUSHING_EFFECT_ID = `${BONE_CRUSHING_STRIKES_ID}:last`;
+const WHIPPED_EFFECT_ID = `${WHIPPED_TO_FURY_ID}:charge`;
+const TROPHIES_WATCH_ID = `${TROPHIES_ID}:watch`;
+
+const LORD_RANGE = 12;
+const BRING_ME_RANGE = 12;
+const BRASS_STAMPEDE_RANGE = 12;
+const SLAUGHTEROUS_REACH = 1;
+const ICON_RANGE = 12;
+const ICON_ROLLS = 3;
+const TEMPERED_RANGE = 8;
+const TROPHIES_RANGE = 8;
+const TROPHIES_ROLL = 5;
+const RUNES_RANGE = 12;
+
+const TEMPERED_KEY = 'khorneTempered';
+const RUNES_KEY = 'khorneRunes';
+
+/** The units of `player` on the battlefield whose warscroll has the ability `id`. */
+const withAbility = (scenario: Scenario, state: GameState, player: PlayerId, id: string) =>
+  unitsOf(state, player).filter((u) => profileOf(scenario, u).abilities.some((a) => a.id === id));
+
+const isBloodbound = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'BLOODBOUND');
+
+/** A Strike-first or Strike-last effect for the rest of the turn. */
+function strikeEffect(
+  s: GameState,
+  id: string,
+  name: string,
+  source: UnitState,
+  target: UnitState,
+): void {
+  addEffect(s, {
+    id,
+    name,
+    sourceUnit: source.id,
+    targetUnit: target.id,
+    owner: source.owner,
+    expires: 'turn',
+  });
+}
+
+registerAbility({
+  id: LORD_OF_THE_BLOODBOUND_ID,
+  name: 'Lord of the Bloodbound',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** Lord of the Bloodbound: +1 to wound for a friendly Bloodbound Infantry unit wholly within 12". */
+function lordOfTheBloodbound(scenario: Scenario, state: GameState, attacker: UnitState): boolean {
+  if (!isBloodbound(scenario, attacker) || !hasKeyword(scenario, attacker, 'INFANTRY'))
+    return false;
+  return withAbility(scenario, state, attacker.owner, LORD_OF_THE_BLOODBOUND_ID).some((lord) =>
+    unitWhollyWithin(scenario, lord, attacker, LORD_RANGE),
+  );
+}
+
+registerAbility({
+  id: BRING_ME_THEIR_SKULL_ID,
+  name: "'Bring Me Their Skull!'",
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: BRING_ME_EFFECT_ID,
+  name: "'Bring Me Their Skull!'",
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-FIRST'] } : {}),
+});
+
+/** 'Bring Me Their Skull!' targets: another Bloodbound Infantry Hero wholly within 12". */
+export function bringMeTargets(scenario: Scenario, state: GameState, lord: UnitState): UnitState[] {
+  return unitsOf(state, lord.owner).filter(
+    (u) =>
+      u.id !== lord.id &&
+      isBloodbound(scenario, u) &&
+      hasKeyword(scenario, u, 'INFANTRY') &&
+      hasKeyword(scenario, u, 'HERO') &&
+      unitWhollyWithin(scenario, lord, u, BRING_ME_RANGE),
+  );
+}
+
+registerAbility({
+  id: LORD_OF_THE_BRASS_STAMPEDE_ID,
+  name: 'Lord of the Brass Stampede',
+  kind: 'passive',
+  bsdata: true,
+  // Once it has charged: +1 to charge rolls for Blades of Khorne Cavalry wholly within 12".
+  auraGrants: (source, unit, scenario) =>
+    source.charged &&
+    unit.id !== source.id &&
+    unit.owner === source.owner &&
+    unit.status === 'battlefield' &&
+    isKhorne(scenario, unit) &&
+    hasKeyword(scenario, unit, 'CAVALRY') &&
+    unitWhollyWithin(scenario, source, unit, BRASS_STAMPEDE_RANGE)
+      ? { chargeRollModifier: 1 }
+      : {},
+});
+
+registerAbility({
+  id: SLAUGHTEROUS_CHARGE_JUGGERNAUT_ID,
+  name: 'Slaughterous Charge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Every Slaughterous Charge ability id (Lord of Khorne on Juggernaut; Mighty Skullcrushers). */
+const SLAUGHTEROUS_IDS: string[] = [SLAUGHTEROUS_CHARGE_JUGGERNAUT_ID];
+
+const slaughterousIdOf = (scenario: Scenario, unit: UnitState): string | undefined =>
+  profileOf(scenario, unit).abilities.find((a) => SLAUGHTEROUS_IDS.includes(a.id))?.id;
+
+/** Slaughterous Charge's targets: visible enemy units within 1" of a unit that charged. */
+export function slaughterousTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  const id = slaughterousIdOf(scenario, unit);
+  if (!id || state.phase !== 'charge' || !unit.charged || usedByUnit(unit, id)) return [];
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      !isFactionTerrainUnit(scenario, e) &&
+      unitsWithin(scenario, unit, e, SLAUGHTEROUS_REACH) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function slaughterousOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'charge')) return [];
+  const id = slaughterousIdOf(scenario, unit);
+  const targets = slaughterousTargets(scenario, state, unit);
+  if (!id || targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: id,
+      name: 'Slaughterous Charge',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useSlaughterous(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const id = unit ? slaughterousIdOf(ctx.scenario, unit) : undefined;
+  const target = unit
+    ? slaughterousTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !id || !target) {
+    illegal('Slaughterous Charge: pick a visible enemy unit within 1" of a unit that charged.');
+  }
+  markUsed(unit, id);
+  const roll = rollD3(ctx, unit.owner, `Slaughterous Charge on ${target.name}`);
+  if (roll >= 2) inflictMortalDamage(ctx, target, roll, 'Slaughterous Charge');
+}
+
+registerAbility({
+  id: SCORN_OF_SORCERY_ID,
+  name: 'Scorn of Sorcery',
+  kind: 'passive',
+  bsdata: true,
+  unbindsAsWizard: true,
+});
+
+registerAbility({
+  id: BLOOD_SACRIFICE_ID,
+  name: 'Blood Sacrifice',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Blood Sacrifice's targets: units (friendly or enemy) within the priest's combat range. */
+export function sacrificeTargets(
+  scenario: Scenario,
+  state: GameState,
+  priest: UnitState,
+): UnitState[] {
+  if (state.phase !== 'hero' || priest.status !== 'battlefield') return [];
+  if (!profileOf(scenario, priest).abilities.some((a) => a.id === BLOOD_SACRIFICE_ID)) return [];
+  if (usedByUnit(priest, BLOOD_SACRIFICE_ID)) return [];
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.id !== priest.id &&
+        u.status === 'battlefield' &&
+        !isFactionTerrainUnit(scenario, u) &&
+        unitsWithin(scenario, priest, u, COMBAT_RANGE),
+    );
+}
+
+function sacrificeOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'hero')) return [];
+  const targets = sacrificeTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: BLOOD_SACRIFICE_ID,
+      name: 'Blood Sacrifice',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useSacrifice(ctx: Ctx, priestId: string, targetId: string | undefined): void {
+  const priest = ctx.s.units[priestId];
+  const target = priest
+    ? sacrificeTargets(ctx.scenario, ctx.s, priest).find((u) => u.id === targetId)
+    : undefined;
+  if (!priest || !target) illegal('Blood Sacrifice: pick a unit within its combat range.');
+  markUsed(priest, BLOOD_SACRIFICE_ID);
+  const roll = rollD3(ctx, priest.owner, `Blood Sacrifice on ${target.name}`);
+  if (roll < 2) return;
+  priest.ritualPoints = (priest.ritualPoints ?? 0) + 1;
+  note(ctx, `Blood Sacrifice: ${priest.name} gains 1 ritual point (${priest.ritualPoints}).`);
+  inflictMortalDamage(ctx, target, roll, 'Blood Sacrifice');
+}
+
+registerAbility({
+  id: ICON_OF_THE_BLOOD_GOD_ID,
+  name: 'Icon of the Blood God',
+  kind: 'passive',
+  bsdata: true,
+  // 3 more rally rolls for a friendly Bloodbound unit wholly within 12".
+  auraGrants: (source, unit, scenario) =>
+    unit.owner === source.owner &&
+    unit.status === 'battlefield' &&
+    isBloodbound(scenario, unit) &&
+    unitWhollyWithin(scenario, source, unit, ICON_RANGE)
+      ? { extraRallyRolls: ICON_ROLLS }
+      : {},
+});
+
+registerAbility({
+  id: RAGE_OF_KHORNE_ID,
+  name: 'Rage of Khorne',
+  kind: 'activated',
+  bsdata: true,
+  // +1 Attacks to friendly Bloodbound melee weapons for the turn; not Companion weapons (I9).
+  effectWeaponFor: (eff, unit, weapon, scenario) =>
+    unit.owner === eff.owner &&
+    weapon.kind === 'melee' &&
+    !isCompanion(weapon) &&
+    isBloodbound(scenario, unit)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+export function useRage(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (
+    !unit ||
+    !combatWindowOptions(ctx.scenario, ctx.s, unit.owner).some(
+      (o) => o.abilityId === RAGE_OF_KHORNE_ID && o.unit === unit.id,
+    )
+  ) {
+    illegal('Rage of Khorne cannot be used now.');
+  }
+  markUsedThisBattle(ctx.s, unit.owner, RAGE_OF_KHORNE_ID);
+  addEffect(ctx.s, {
+    id: RAGE_OF_KHORNE_ID,
+    name: 'Rage of Khorne',
+    sourceUnit: unit.id,
+    targetUnit: titheTarget(unit.owner),
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, 'Rage of Khorne: friendly Bloodbound melee weapons have 1 more attack this turn.');
+}
+
+registerAbility({
+  id: WHIPPED_TO_FURY_ID,
+  name: 'Whipped to Fury',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: WHIPPED_EFFECT_ID,
+  name: 'Whipped to Fury',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { runAndCharge: true } : {}),
+});
+
+/** Whipped to Fury's targets: friendly non-Hero Bloodbound units in the Bloodstoker's range. */
+export function whippedTargets(
+  scenario: Scenario,
+  state: GameState,
+  stoker: UnitState,
+): UnitState[] {
+  return unitsOf(state, stoker.owner).filter(
+    (u) =>
+      u.id !== stoker.id &&
+      isArmyUnit(scenario, u) &&
+      isBloodbound(scenario, u) &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      unitsWithin(scenario, stoker, u, COMBAT_RANGE),
+  );
+}
+
+function whippedOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'movement')) return [];
+  if (!profileOf(scenario, unit).abilities.some((a) => a.id === WHIPPED_TO_FURY_ID)) return [];
+  if (armyUsed(state, unit.owner, WHIPPED_TO_FURY_ID)) return [];
+  const targets = whippedTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: WHIPPED_TO_FURY_ID,
+      name: 'Whipped to Fury',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useWhipped(ctx: Ctx, stokerId: string, targetId: string | undefined): void {
+  const stoker = ctx.s.units[stokerId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = stoker ? whippedOption(ctx.scenario, ctx.s, stoker, decision)[0] : undefined;
+  if (!stoker || option?.t !== 'ability') illegal('Whipped to Fury cannot be used now.');
+  if (!targetId || !option.targets.includes(targetId)) {
+    illegal('Whipped to Fury: pick a friendly non-Hero Bloodbound unit in its combat range.');
+  }
+  const target = ctx.s.units[targetId]!;
+  markArmyUsed(ctx.s, stoker.owner, WHIPPED_TO_FURY_ID);
+  addEffect(ctx.s, {
+    id: WHIPPED_EFFECT_ID,
+    name: 'Whipped to Fury',
+    sourceUnit: stoker.id,
+    targetUnit: target.id,
+    owner: stoker.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Whipped to Fury: ${target.name} can charge this turn even if it runs.`);
+}
+
+registerAbility({
+  id: BONE_CRUSHING_STRIKES_ID,
+  name: 'Bone-crushing Strikes',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: BONE_CRUSHING_EFFECT_ID,
+  name: 'Bone-crushing Strikes',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: ['STRIKE-LAST'] } : {}),
+});
+
+export function useBoneCrushing(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const option = unit
+    ? combatWindowOptions(ctx.scenario, ctx.s, unit.owner).find(
+        (o) => o.abilityId === BONE_CRUSHING_STRIKES_ID && o.unit === unit.id,
+      )
+    : undefined;
+  if (!unit || !option || !targetId || !option.targets?.includes(targetId)) {
+    illegal('Bone-crushing Strikes: pick an enemy unit in combat with this unit.');
+  }
+  const target = ctx.s.units[targetId]!;
+  markArmyUsed(ctx.s, unit.owner, BONE_CRUSHING_STRIKES_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Bone-crushing Strikes on ${target.name}`,
+    dice: [roll],
+  });
+  const control = controlOf(ctx.scenario, ctx.s, target);
+  if (roll > control) {
+    note(ctx, `Bone-crushing Strikes: ${roll} is more than ${target.name}'s Control (${control}).`);
+    return;
+  }
+  strikeEffect(ctx.s, BONE_CRUSHING_EFFECT_ID, 'Bone-crushing Strikes', unit, target);
+  note(ctx, `Bone-crushing Strikes: ${target.name} has Strike-last this turn.`);
+}
+
+registerAbility({
+  id: TEMPERED_BY_FURY_ID,
+  name: 'Tempered by Fury',
+  kind: 'activated',
+  bsdata: true,
+  // +1 Rend to the weapon picked, for the rest of the battle.
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && weapon.name === eff.data?.weapon
+      ? { ...weapon, rend: weapon.rend + 1 }
+      : weapon,
+});
+
+/** Tempered by Fury's picks for `grinder`: another Bloodbound Hero within 8" and a melee weapon. */
+export function temperedChoices(
+  scenario: Scenario,
+  state: GameState,
+  grinder: UnitState,
+): { unit: UnitState; weapon: Weapon }[] {
+  return unitsOf(state, grinder.owner)
+    .filter(
+      (u) =>
+        u.id !== grinder.id &&
+        isBloodbound(scenario, u) &&
+        hasKeyword(scenario, u, 'HERO') &&
+        unitsWithin(scenario, grinder, u, TEMPERED_RANGE),
+    )
+    .flatMap((u) =>
+      profileOf(scenario, u)
+        .weapons.filter((w) => w.kind === 'melee' && !isCompanion(w))
+        .map((weapon) => ({ unit: u, weapon })),
+    );
+}
+
+/**
+ * Tempered by Fury (Deployment Phase): asked once the armies are set up, at the start of the
+ * first battle round (I309, I420). The default: the hero worth the most points, its first weapon.
+ */
+function askTempered(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.round !== 1 || usedThisBattle(s, player, TEMPERED_BY_FURY_ID)) return;
+  for (const grinder of withAbility(scenario, s, player, TEMPERED_BY_FURY_ID)) {
+    const choices = temperedChoices(scenario, s, grinder);
+    if (choices.length === 0) continue;
+    const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
+    const best = [...choices].sort((a, b) => points(b.unit) - points(a.unit))[0]!;
+    const id = (c: { unit: UnitState; weapon: Weapon }) => `${c.unit.id}|${c.weapon.name}`;
+    markUsedThisBattle(s, player, TEMPERED_BY_FURY_ID);
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: TEMPERED_KEY,
+      title: 'Tempered by Fury',
+      prompt: `Pick another friendly Bloodbound Hero within 8" of ${grinder.name} and one of its melee weapons: +1 Rend for the rest of the battle.`,
+      options: choices.map((c) => ({ id: id(c), label: `${c.unit.name}: ${c.weapon.name}` })),
+      min: 0,
+      max: 1,
+      defaults: [id(best)],
+      data: { unit: grinder.id },
+    });
+    return;
+  }
+}
+
+export function useTempered(ctx: Ctx, player: PlayerId, grinderId: string, pick: string): void {
+  const grinder = ctx.s.units[grinderId];
+  const choice = grinder
+    ? temperedChoices(ctx.scenario, ctx.s, grinder).find(
+        (c) => `${c.unit.id}|${c.weapon.name}` === pick,
+      )
+    : undefined;
+  if (!grinder || !choice) illegal('Tempered by Fury: pick a Bloodbound Hero within 8".');
+  addEffect(ctx.s, {
+    id: TEMPERED_BY_FURY_ID,
+    name: 'Tempered by Fury',
+    sourceUnit: grinder.id,
+    targetUnit: choice.unit.id,
+    owner: player,
+    expires: 'battle',
+    data: { weapon: choice.weapon.name },
+  });
+  note(ctx, `Tempered by Fury: ${choice.unit.name}'s ${choice.weapon.name} has +1 Rend.`);
+}
+
+registerAbility({
+  id: TROPHIES_ID,
+  name: 'Trophies of Glorious Deaths',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: TROPHIES_WATCH_ID,
+  name: 'Trophies of Glorious Deaths',
+  kind: 'passive',
+  // The opponent used a command for a unit within 8" of a Deathbringer: on a 5+ it has no effect.
+  effectNegatesCommand: (ctx, eff, unit) => {
+    const { scenario, s } = ctx;
+    if (unit.id !== eff.targetUnit || unit.owner === eff.owner) return false;
+    const db = withAbility(scenario, s, eff.owner, TROPHIES_ID).find((d) =>
+      unitsWithin(scenario, d, unit, TROPHIES_RANGE),
+    );
+    if (!db) return false;
+    const roll = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: eff.owner,
+      label: `Trophies of Glorious Deaths (${unit.name})`,
+      dice: [roll],
+    });
+    if (roll < TROPHIES_ROLL) return false;
+    note(ctx, `Trophies of Glorious Deaths: the command used for ${unit.name} has no effect.`);
+    return true;
+  },
+});
+
+/** Lays Trophies of Glorious Deaths' watch on each enemy unit while the army has a Deathbringer. */
+function watchTrophies(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (withAbility(scenario, s, player, TROPHIES_ID).length === 0) return;
+  const watched = new Set(
+    (s.effects ?? []).filter((e) => e.id === TROPHIES_WATCH_ID).map((e) => e.targetUnit),
+  );
+  for (const id of s.unitOrder) {
+    const u = s.units[id]!;
+    if (u.owner === player || watched.has(u.id)) continue;
+    addEffect(s, {
+      id: TROPHIES_WATCH_ID,
+      name: 'Trophies of Glorious Deaths',
+      sourceUnit: titheTarget(player),
+      targetUnit: u.id,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+registerAbility({
+  id: KILLER_OF_KINGS_ID,
+  name: 'Killer of Kings',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Killer of Kings, End of Any Turn: used for you by the Deathbringer with the most targets (I421). */
+function useKillerOfKings(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, player, KILLER_OF_KINGS_ID)) return;
+  const targetsOf = (d: UnitState) =>
+    enemiesInCombat(scenario, s, d).filter((e) => !isFactionTerrainUnit(scenario, e));
+  const db = withAbility(scenario, s, player, KILLER_OF_KINGS_ID)
+    .filter((d) => targetsOf(d).length > 0)
+    .sort((a, b) => targetsOf(b).length - targetsOf(a).length)[0];
+  if (!db) return;
+  markArmyUsed(s, player, KILLER_OF_KINGS_ID);
+  for (const target of targetsOf(db)) {
+    if (target.status !== 'battlefield') continue;
+    const dice = roll2D6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player,
+      label: `Killer of Kings on ${target.name}`,
+      dice: [...dice],
+    });
+    const manifestation = target.isManifestation || profileOf(scenario, target).isManifestation;
+    if (!manifestation && dice[0] + dice[1] <= profileOf(scenario, target).health) continue;
+    if (manifestation) destroyUnit(ctx, target, 'Killer of Kings');
+    else slayOneModel(ctx, target, 'Killer of Kings');
+  }
+}
+
+registerAbility({
+  id: DESECRATING_BLOOD_RUNES_ID,
+  name: 'Desecrating Blood Runes',
+  kind: 'activated',
+  bsdata: true,
+});
+
+interface RunePlace {
+  kind: 'objective' | 'terrain';
+  id: string;
+  name: string;
+}
+
+/** The objectives and terrain features within the Ritualist's combat range. */
+export function runePlaces(scenario: Scenario, state: GameState, unit: UnitState): RunePlace[] {
+  const fps = unitFootprints(scenario, unit);
+  const out: RunePlace[] = [];
+  activeObjectives(scenario, state).forEach((o, i) => {
+    if (fps.some((fp) => footprintToPoint(fp, o.x, o.y) - OBJECTIVE_MARKER_RADIUS <= COMBAT_RANGE))
+      out.push({ kind: 'objective', id: o.id, name: `Objective ${i + 1}` });
+  });
+  for (const f of terrainFeatures(scenario, state)) {
+    const near = f.unit
+      ? f.unit.id !== unit.id && unitsWithin(scenario, unit, f.unit, COMBAT_RANGE)
+      : !!f.polygon && fps.some((fp) => footprintDistanceToPolygon(fp, f.polygon!) <= COMBAT_RANGE);
+    if (near) out.push({ kind: 'terrain', id: f.id, name: f.name });
+  }
+  return out;
+}
+
+/** The footprints of a rune place, to measure "wholly within 12"" from. */
+function runeFootprints(scenario: Scenario, state: GameState, place: RunePlace): Footprint[] {
+  if (place.kind === 'objective') {
+    const o = activeObjectives(scenario, state).find((x) => x.id === place.id);
+    return o ? [{ kind: 'circle', cx: o.x, cy: o.y, r: OBJECTIVE_MARKER_RADIUS }] : [];
+  }
+  const f = terrainFeatures(scenario, state).find((x) => x.id === place.id);
+  if (!f) return [];
+  if (f.unit) return unitFootprints(scenario, f.unit);
+  if (!f.polygon || f.polygon.length === 0) return [];
+  const cx = f.polygon.reduce((a, p) => a + p[0], 0) / f.polygon.length;
+  const cy = f.polygon.reduce((a, p) => a + p[1], 0) / f.polygon.length;
+  return [{ kind: 'polygon', cx, cy, rotation: 0, outline: f.polygon }];
+}
+
+/** Desecrating Blood Runes: +1 to wound for Bloodbound combat attacks wholly within 12" of a rune. */
+function underRunes(scenario: Scenario, state: GameState, attacker: UnitState): boolean {
+  if (!isBloodbound(scenario, attacker)) return false;
+  return (state.effects ?? []).some((e) => {
+    if (e.id !== DESECRATING_BLOOD_RUNES_ID || e.owner !== attacker.owner) return false;
+    const place = e.data as unknown as RunePlace | undefined;
+    if (!place) return false;
+    const fps = runeFootprints(scenario, state, place);
+    return (
+      fps.length > 0 &&
+      unitFootprints(scenario, attacker).every((fp) => footprintWhollyWithin(fp, fps, RUNES_RANGE))
+    );
+  });
+}
+
+function runesOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'movement')) return [];
+  if (!profileOf(scenario, unit).abilities.some((a) => a.id === DESECRATING_BLOOD_RUNES_ID)) {
+    return [];
+  }
+  if (usedThisBattle(state, unit.owner, DESECRATING_BLOOD_RUNES_ID)) return [];
+  if (runePlaces(scenario, state, unit).length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: DESECRATING_BLOOD_RUNES_ID,
+      name: 'Desecrating Blood Runes',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+export function useRunes(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  if (!unit || runesOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+    illegal('Desecrating Blood Runes cannot be used now.');
+  }
+  markUsedThisBattle(ctx.s, unit.owner, DESECRATING_BLOOD_RUNES_ID);
+  const places = runePlaces(ctx.scenario, ctx.s, unit);
+  const best = places.find((p) => p.kind === 'objective') ?? places[0]!;
+  pushPackChoice(ctx, {
+    packId: KHORNE_PACK_ID,
+    player: unit.owner,
+    key: RUNES_KEY,
+    title: 'Desecrating Blood Runes',
+    prompt:
+      'Pick an objective or terrain feature in combat range: for the rest of the battle, friendly Bloodbound units wholly within 12" of it have +1 to wound with their combat attacks.',
+    options: places.map((p) => ({ id: `${p.kind}|${p.id}`, label: p.name })),
+    min: 1,
+    max: 1,
+    defaults: [`${best.kind}|${best.id}`],
+    data: { unit: unit.id },
+  });
+}
+
+export function placeRunes(ctx: Ctx, unitId: string, pick: string): void {
+  const unit = ctx.s.units[unitId];
+  if (!unit) return;
+  const place = runePlaces(ctx.scenario, ctx.s, unit).find((p) => `${p.kind}|${p.id}` === pick);
+  if (!place) illegal('Desecrating Blood Runes: pick an objective or terrain feature in range.');
+  addEffect(ctx.s, {
+    id: DESECRATING_BLOOD_RUNES_ID,
+    name: 'Desecrating Blood Runes',
+    sourceUnit: unit.id,
+    targetUnit: titheTarget(unit.owner),
+    owner: unit.owner,
+    expires: 'battle',
+    data: { ...place },
+  });
+  note(ctx, `Desecrating Blood Runes: ${place.name} is desecrated for the rest of the battle.`);
+}
+
+/** The BK6 "Any Combat Phase" abilities for the start-of-combat window. */
+function bk6CombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  const out: ReactionOption[] = [];
+  if (state.phase !== 'combat') return out;
+  if (state.active === player && !armyUsed(state, player, BRING_ME_THEIR_SKULL_ID)) {
+    for (const lord of withAbility(scenario, state, player, BRING_ME_THEIR_SKULL_ID)) {
+      const targets = bringMeTargets(scenario, state, lord);
+      if (targets.length === 0) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: BRING_ME_THEIR_SKULL_ID,
+        name: "'Bring Me Their Skull!'",
+        unit: lord.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  }
+  if (!usedThisBattle(state, player, RAGE_OF_KHORNE_ID)) {
+    const sec = withAbility(scenario, state, player, RAGE_OF_KHORNE_ID)[0];
+    if (sec) {
+      out.push({
+        ability: 'pack',
+        abilityId: RAGE_OF_KHORNE_ID,
+        name: 'Rage of Khorne',
+        unit: sec.id,
+        cost: 0,
+      });
+    }
+  }
+  if (!armyUsed(state, player, BONE_CRUSHING_STRIKES_ID)) {
+    for (const g of withAbility(scenario, state, player, BONE_CRUSHING_STRIKES_ID)) {
+      const targets = enemiesInCombat(scenario, state, g).filter(
+        (e) => !isFactionTerrainUnit(scenario, e),
+      );
+      if (targets.length === 0) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: BONE_CRUSHING_STRIKES_ID,
+        name: 'Bone-crushing Strikes',
+        unit: g.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  }
+  return out;
+}
+
+export function useBringMe(ctx: Ctx, lordId: string, targetId: string | undefined): void {
+  const lord = ctx.s.units[lordId];
+  const option = lord
+    ? bk6CombatOptions(ctx.scenario, ctx.s, lord.owner).find(
+        (o) => o.abilityId === BRING_ME_THEIR_SKULL_ID && o.unit === lord.id,
+      )
+    : undefined;
+  if (!lord || !option || !targetId || !option.targets?.includes(targetId)) {
+    illegal("'Bring Me Their Skull!': pick another Bloodbound Infantry Hero wholly within 12\".");
+  }
+  const target = ctx.s.units[targetId]!;
+  markArmyUsed(ctx.s, lord.owner, BRING_ME_THEIR_SKULL_ID);
+  strikeEffect(ctx.s, BRING_ME_EFFECT_ID, "'Bring Me Their Skull!'", lord, target);
+  note(ctx, `'Bring Me Their Skull!': ${target.name} has Strike-first this turn.`);
+}
+
+/** The army's "Any Hero Phase" and "Any Charge Phase" abilities in the opponent's turn. */
+function bk6EndOfPhaseOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (state.active === player) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const sacrifice = sacrificeTargets(scenario, state, u);
+    if (sacrifice.length > 0) {
+      out.push({
+        ability: 'pack',
+        abilityId: BLOOD_SACRIFICE_ID,
+        name: 'Blood Sacrifice',
+        unit: u.id,
+        cost: 0,
+        targets: sacrifice.map((t) => t.id),
+      });
+    }
+    const id = slaughterousIdOf(scenario, u);
+    const charge = slaughterousTargets(scenario, state, u);
+    if (id && charge.length > 0) {
+      out.push({
+        ability: 'pack',
+        abilityId: id,
+        name: 'Slaughterous Charge',
+        unit: u.id,
+        cost: 0,
+        targets: charge.map((t) => t.id),
+      });
+    }
+  }
   return out;
 }
 
@@ -1723,7 +2568,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   initArmy() {
     return { tithe: 0 };
   },
+  startOfRound(ctx, player) {
+    // Tempered by Fury (Deployment Phase), once the armies are set up (I420).
+    askTempered(ctx, player);
+  },
   startOfTurn(ctx, player) {
+    watchTrophies(ctx, player);
     endScorn(ctx, player);
     // The last question pushed is asked first: Skulls for the Skull Throne, then Divine Scorn.
     askScorn(ctx, player);
@@ -1747,6 +2597,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     recordDealt(ctx, player);
     useButchersBlade(ctx, player);
+    useKillerOfKings(ctx, player);
     useSkullCollector(ctx, player);
     useEagerKillers(ctx, player);
   },
@@ -1755,7 +2606,14 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...mysticOption(scenario, state, unit, decision),
       ...altarOptions(scenario, state, unit, decision),
       ...frenziedOption(scenario, state, unit, decision),
+      ...sacrificeOption(scenario, state, unit, decision),
+      ...whippedOption(scenario, state, unit, decision),
+      ...runesOption(scenario, state, unit, decision),
+      ...slaughterousOption(scenario, state, unit, decision),
     ];
+  },
+  endOfPhaseOptions(scenario, state, player) {
+    return bk6EndOfPhaseOptions(scenario, state, player);
   },
   startOfCombatOptions(scenario, state, player) {
     return [
@@ -1791,7 +2649,29 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       case SCORPION_TAILS_ID:
         useScorpionTails(ctx, action.unit, action.target);
         return true;
+      case BRING_ME_THEIR_SKULL_ID:
+        useBringMe(ctx, action.unit, action.target);
+        return true;
+      case BLOOD_SACRIFICE_ID:
+        useSacrifice(ctx, action.unit, action.target);
+        return true;
+      case RAGE_OF_KHORNE_ID:
+        useRage(ctx, action.unit);
+        return true;
+      case WHIPPED_TO_FURY_ID:
+        useWhipped(ctx, action.unit, action.target);
+        return true;
+      case BONE_CRUSHING_STRIKES_ID:
+        useBoneCrushing(ctx, action.unit, action.target);
+        return true;
+      case DESECRATING_BLOOD_RUNES_ID:
+        useRunes(ctx, action.unit);
+        return true;
       default:
+        if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
+          useSlaughterous(ctx, action.unit, action.target);
+          return true;
+        }
         return false;
     }
   },
@@ -1831,6 +2711,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       }
       case HATRED_KEY:
         resolveHatred(ctx, unit, ids);
+        return;
+      case TEMPERED_KEY:
+        if (ids[0]) useTempered(ctx, frame.player, unit, ids[0]);
+        return;
+      case RUNES_KEY:
+        if (ids[0]) placeRunes(ctx, unit, ids[0]);
         return;
     }
   },
@@ -1961,6 +2847,22 @@ function npcAbility(
       return state.round >= NPC_DESCEND_ROUND
         ? { t: 'ability', unit: unit.id, abilityId: option.abilityId }
         : null;
+    case BLOOD_SACRIFICE_ID: {
+      const target = npcSacrificeTarget(scenario, state, unit, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case WHIPPED_TO_FURY_ID: {
+      // The target nearest an enemy unit, not in combat: it can run and still charge.
+      const free = option.targets.filter((id) => !inCombat(scenario, state, state.units[id]!));
+      const gap = (id: string) => npcEnemyGap(scenario, state, state.units[id]!);
+      const target = [...free].sort((a, b) => gap(a) - gap(b))[0];
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case DESECRATING_BLOOD_RUNES_ID:
+      // Only on an objective (the default answer picks one first).
+      return runePlaces(scenario, state, unit).some((p) => p.kind === 'objective')
+        ? { t: 'ability', unit: unit.id, abilityId: option.abilityId }
+        : null;
     case FRENZIED_TASKMASTER_ID: {
       // The target nearest an enemy unit: it moves on toward it.
       const gap = (id: string) => npcEnemyGap(scenario, state, state.units[id]!);
@@ -1968,16 +2870,67 @@ function npcAbility(
       return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
     }
     default:
+      if (SLAUGHTEROUS_IDS.includes(option.abilityId)) {
+        const target = npcWeakest(scenario, state, option.targets);
+        return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+      }
       return null;
   }
 }
 
+/** The unit among `ids` with the fewest wounds left. */
+function npcWeakest(
+  scenario: Scenario,
+  state: GameState,
+  ids: readonly string[],
+): string | undefined {
+  const left = (u: UnitState) =>
+    u.models.filter((m) => m.alive).length * profileOf(scenario, u).health - u.damage;
+  return ids.map((id) => state.units[id]!).sort((a, b) => left(a) - left(b))[0]?.id;
+}
+
+/** Blood Sacrifice: on the enemy unit with the fewest wounds left; never on a friendly unit. */
+function npcSacrificeTarget(
+  scenario: Scenario,
+  state: GameState,
+  priest: UnitState,
+  ids: readonly string[],
+): string | undefined {
+  const enemies = ids.filter((id) => state.units[id]!.owner !== priest.owner);
+  return npcWeakest(scenario, state, enemies);
+}
+
 /** The NPC's pack reactions: each is used when it has a target. */
 function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): Action | null {
+  if (o.abilityId === RAGE_OF_KHORNE_ID) {
+    // Once per battle: kept for a combat phase with 2 or more Bloodbound units in combat.
+    const engaged = unitsOf(state, state.units[o.unit]!.owner).filter(
+      (u) => isBloodbound(scenario, u) && inCombat(scenario, state, u),
+    );
+    return engaged.length >= 2 ? { t: 'ability', unit: o.unit, abilityId: o.abilityId } : null;
+  }
   const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
   if (targets.length === 0) return null;
   const health = (u: UnitState) => profileOf(scenario, u).health;
   switch (o.abilityId) {
+    case BRING_ME_THEIR_SKULL_ID: {
+      // A hero in combat, the one worth the most points.
+      const engaged = targets.filter((u) => inCombat(scenario, state, u));
+      const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
+      const best = [...engaged].sort((a, b) => points(b) - points(a))[0];
+      return best ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id } : null;
+    }
+    case BONE_CRUSHING_STRIKES_ID: {
+      // The enemy unit with the highest Control: the best chance of Strike-last.
+      const control = (u: UnitState) => controlOf(scenario, state, u);
+      const best = [...targets].sort((a, b) => control(b) - control(a))[0]!;
+      return { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id };
+    }
+    case BLOOD_SACRIFICE_ID: {
+      const priest = state.units[o.unit]!;
+      const target = npcSacrificeTarget(scenario, state, priest, o.targets ?? []);
+      return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
+    }
     case SCORPION_TAILS_ID: {
       // A single-model unit first (its wound rolls suffer), then the toughest.
       const best = [...targets].sort(
@@ -1986,6 +2939,10 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
       return { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id };
     }
     default:
+      if (SLAUGHTEROUS_IDS.includes(o.abilityId ?? '')) {
+        const target = npcWeakest(scenario, state, o.targets ?? []);
+        return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId!, target } : null;
+      }
       return null;
   }
 }
