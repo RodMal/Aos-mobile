@@ -364,7 +364,7 @@ export type Frame =
        * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
        * one when the move began) than `gap`, its distance then.
        */
-      noFurtherFrom?: { unit: UnitId; gap: number };
+      noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -478,6 +478,12 @@ export type Frame =
   | {
       t: 'magicalIntervention';
       unit: UnitId;
+      /**
+       * With Spell and Sword: the ability (by name) that lets the unit cast one non-Summon Spell
+       * now, as if it were its hero phase, with no -1 to the casting roll, as if the spell had
+       * the Unlimited keyword and as if the unit had not cast any spells this turn.
+       */
+      free?: string;
     }
   /**
    * Marker pushed under an end-of-phase reaction so the phase advances once the reaction finishes.
@@ -1069,7 +1075,9 @@ export type CommandId =
   /** The Right Motivation (Morga the Mighty), used as a pack ability. */
   | 'rightMotivation'
   /** Silver Summoner (a Disciples of Tzeentch heroic trait), used as a pack ability. */
-  | 'silverSummoner';
+  | 'silverSummoner'
+  /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
+  | 'summonDaemonsOfTzeentch';
 
 export interface ReactionOption {
   command?: CommandId;

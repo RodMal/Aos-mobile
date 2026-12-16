@@ -712,9 +712,9 @@ Counts: **116 implemented, 0 partly, 0 missing** (116 rows). These rows are not 
 
 ## Disciples of Tzeentch: the full range
 
-Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the three fate abilities), the Argent Shard, every formation and enhancement (Heroic Traits, Artefacts of Power and Visions of Fate), every warscroll ability, the faction's two spell lores and its own manifestation lore, Manifestations of Tzeentch, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no prayer lore. DT6 is the warscrolls of the owner's list (`docs/factions/disciples-of-tzeentch.md`, The list: Lord of Change, Blue Horrors and Brimstone Horrors, Chaos Spawn of Tzeentch, Fatemaster, Tzaangors, Curseling, Kairic Acolytes, Fateskimmer, Burning Chariot of Tzeentch, Screamers of Tzeentch (Scourge of Aqshy)); the rest of the range is batched by kind. Beast (`8e01-c681-8a44-8f44`, on both Screamers warscrolls and the Chaos Spawn) is already written for Ogor Mawtribes and keyed by id, so it may apply to these units as they are; its rows stay Missing until a DT test shows it. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
+Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the three fate abilities), the Argent Shard, every formation and enhancement (Heroic Traits, Artefacts of Power and Visions of Fate), every warscroll ability, the faction's two spell lores and its own manifestation lore, Manifestations of Tzeentch, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no prayer lore. DT6 is the warscrolls of the owner's list (`docs/factions/disciples-of-tzeentch.md`, The list: Lord of Change, Blue Horrors and Brimstone Horrors, Chaos Spawn of Tzeentch, Fatemaster, Tzaangors, Curseling, Kairic Acolytes, Fateskimmer, Burning Chariot of Tzeentch, Screamers of Tzeentch (Scourge of Aqshy)); the rest of the range is batched by kind. Beast (`8e01-c681-8a44-8f44`, on both Screamers warscrolls and the Chaos Spawn) is written for Ogor Mawtribes and keyed by id; DT6 lays it on the Disciples of Tzeentch units whose warscrolls have it. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **25 implemented, 0 partly, 80 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (20), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (19), DT6e Daemon units (9), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **43 implemented, 0 partly, 62 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (19), DT6e Daemon units (9), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                          | Unit or group                                      | BSData id           | Status                  | Task |
 | -------------------------------- | -------------------------------------------------- | ------------------- | ----------------------- | ---- |
@@ -743,26 +743,26 @@ Counts: **25 implemented, 0 partly, 80 missing** (105 rows). These rows are not 
 | Vision of Defiant Supremacy      | Visions of Fate                                    | 21ee-d30b-7e0c-6852 | Implemented (DT5, I518) | DT5  |
 | Vision of Destined Conquest      | Visions of Fate                                    | 02cf-b254-4f31-d244 | Implemented (DT5, I519) | DT5  |
 | Vision of Arcane Sacrifice       | Visions of Fate                                    | 62d7-0f55-833e-52ad | Implemented (DT5, I520) | DT5  |
-| Battle Damaged                   | Lord of Change                                     | b434-af4d-9572-8e93 | Missing                 | DT6  |
-| Summon Daemons of Tzeentch       | Lord of Change                                     | 54ed-e5a1-df72-8177 | Missing                 | DT6  |
-| Temporal Manipulation            | Lord of Change                                     | 2591-cb94-c62f-6a73 | Missing                 | DT6  |
-| Locus of Impossibility           | Lord of Change                                     | 767a-ee51-b8df-8906 | Missing                 | DT6  |
-| Split Again                      | Blue Horrors and Brimstone Horrors                 | 4f6d-2336-aa0a-8434 | Missing                 | DT6  |
-| Immolation                       | Blue Horrors and Brimstone Horrors                 | c224-674c-4a9e-5cf0 | Missing                 | DT6  |
-| A Twisted Fate                   | Chaos Spawn of Tzeentch                            | e95-6d4d-5ba6-1831  | Missing                 | DT6  |
-| Waves of Mutation                | Chaos Spawn of Tzeentch                            | ffd1-2932-cb8-835e  | Missing                 | DT6  |
-| Beast                            | Chaos Spawn of Tzeentch                            | 8e01-c681-8a44-8f44 | Missing                 | DT6  |
-| Bound Retinue                    | Fatemaster                                         | 51fa-9ee8-93ef-b276 | Missing                 | DT6  |
-| Long in the Planning             | Fatemaster                                         | 16ec-7820-d137-e504 | Missing                 | DT6  |
-| Eldritch Raiders                 | Tzaangors                                          | 21ba-e079-b3c5-ca5a | Missing                 | DT6  |
-| Armour-bane Curse                | Curseling, Eye of Tzeentch                         | 6773-1db-97-9e66    | Missing                 | DT6  |
-| With Spell and Sword             | Curseling, Eye of Tzeentch                         | e140-c6f7-53fd-280e | Missing                 | DT6  |
-| Driven by Destiny                | Kairic Acolytes                                    | 4789-4b73-3cfb-5eca | Missing                 | DT6  |
-| Fuel for the Flames              | Fateskimmer, Herald of Tzeentch on Burning Chariot | 3950-53af-2a88-b1a5 | Missing                 | DT6  |
-| Spread the Inferno               | Fateskimmer, Herald of Tzeentch on Burning Chariot | 179f-c740-2a6a-44fb | Missing                 | DT6  |
-| Fiery Death From Above           | Burning Chariot of Tzeentch                        | 905d-414-b123-f570  | Missing                 | DT6  |
-| Imperilling Slashes              | Screamers of Tzeentch (Scourge of Aqshy)           | f1f1-2fc8-fbe1-71c3 | Missing                 | DT6  |
-| Beast                            | Screamers of Tzeentch (Scourge of Aqshy)           | 8e01-c681-8a44-8f44 | Missing                 | DT6  |
+| Battle Damaged                   | Lord of Change                                     | b434-af4d-9572-8e93 | Implemented (DT6)       | DT6  |
+| Summon Daemons of Tzeentch       | Lord of Change                                     | 54ed-e5a1-df72-8177 | Implemented (DT6, I521) | DT6  |
+| Temporal Manipulation            | Lord of Change                                     | 2591-cb94-c62f-6a73 | Implemented (DT6, I522) | DT6  |
+| Locus of Impossibility           | Lord of Change                                     | 767a-ee51-b8df-8906 | Implemented (DT6)       | DT6  |
+| Split Again                      | Blue Horrors and Brimstone Horrors                 | 4f6d-2336-aa0a-8434 | Missing                 | DT6f |
+| Immolation                       | Blue Horrors and Brimstone Horrors                 | c224-674c-4a9e-5cf0 | Missing                 | DT6f |
+| A Twisted Fate                   | Chaos Spawn of Tzeentch                            | e95-6d4d-5ba6-1831  | Implemented (DT6, I523) | DT6  |
+| Waves of Mutation                | Chaos Spawn of Tzeentch                            | ffd1-2932-cb8-835e  | Implemented (DT6, I524) | DT6  |
+| Beast                            | Chaos Spawn of Tzeentch                            | 8e01-c681-8a44-8f44 | Implemented (DT6)       | DT6  |
+| Bound Retinue                    | Fatemaster                                         | 51fa-9ee8-93ef-b276 | Implemented (DT6, I525) | DT6  |
+| Long in the Planning             | Fatemaster                                         | 16ec-7820-d137-e504 | Implemented (DT6, I526) | DT6  |
+| Eldritch Raiders                 | Tzaangors                                          | 21ba-e079-b3c5-ca5a | Implemented (DT6)       | DT6  |
+| Armour-bane Curse                | Curseling, Eye of Tzeentch                         | 6773-1db-97-9e66    | Implemented (DT6)       | DT6  |
+| With Spell and Sword             | Curseling, Eye of Tzeentch                         | e140-c6f7-53fd-280e | Implemented (DT6, I527) | DT6  |
+| Driven by Destiny                | Kairic Acolytes                                    | 4789-4b73-3cfb-5eca | Implemented (DT6, I528) | DT6  |
+| Fuel for the Flames              | Fateskimmer, Herald of Tzeentch on Burning Chariot | 3950-53af-2a88-b1a5 | Implemented (DT6, I529) | DT6  |
+| Spread the Inferno               | Fateskimmer, Herald of Tzeentch on Burning Chariot | 179f-c740-2a6a-44fb | Implemented (DT6, I530) | DT6  |
+| Fiery Death From Above           | Burning Chariot of Tzeentch                        | 905d-414-b123-f570  | Implemented (DT6, I531) | DT6  |
+| Imperilling Slashes              | Screamers of Tzeentch (Scourge of Aqshy)           | f1f1-2fc8-fbe1-71c3 | Implemented (DT6, I532) | DT6  |
+| Beast                            | Screamers of Tzeentch (Scourge of Aqshy)           | 8e01-c681-8a44-8f44 | Implemented (DT6)       | DT6  |
 | Imbued with Arcane Fire          | Magister                                           | 3e6f-da68-d94c-4f51 | Missing                 | DT6b |
 | Spellmaster                      | Magister                                           | 1a76-ffdf-fbdf-53e4 | Missing                 | DT6b |
 | Fates Converge                   | Magister on Disc of Tzeentch                       | 4d85-25d8-a8b-e602  | Missing                 | DT6b |

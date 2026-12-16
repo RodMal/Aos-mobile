@@ -37,6 +37,19 @@
  * (e686-c59b-db73-2b36); Vision of Defiant Supremacy (21ee-d30b-7e0c-6852), Vision of Destined
  * Conquest (02cf-b254-4f31-d244), Vision of Arcane Sacrifice (62d7-0f55-833e-52ad).
  *
+ * Warscrolls of the built-in list (task DT6, I521 to I532): the Lord of Change's Battle Damaged
+ * (b434-af4d-9572-8e93), Summon Daemons of Tzeentch (54ed-e5a1-df72-8177, a command), Temporal
+ * Manipulation (2591-cb94-c62f-6a73, a spell) and Locus of Impossibility (767a-ee51-b8df-8906);
+ * the Chaos Spawn's A Twisted Fate (e95-6d4d-5ba6-1831), Waves of Mutation (ffd1-2932-cb8-835e)
+ * and Beast (8e01-c681-8a44-8f44, shared with Ogor Mawtribes and the Screamers); the Fatemaster's
+ * Bound Retinue (51fa-9ee8-93ef-b276) and Long in the Planning (16ec-7820-d137-e504); the
+ * Tzaangors' Eldritch Raiders (21ba-e079-b3c5-ca5a); the Curseling's Armour-bane Curse
+ * (6773-1db-97-9e66, a spell) and With Spell and Sword (e140-c6f7-53fd-280e); the Kairic
+ * Acolytes' Driven by Destiny (4789-4b73-3cfb-5eca); the Fateskimmer's Fuel for the Flames
+ * (3950-53af-2a88-b1a5) and Spread the Inferno (179f-c740-2a6a-44fb); the Burning Chariot's Fiery
+ * Death From Above (905d-414-b123-f570); the Screamers' Imperilling Slashes (f1f1-2fc8-fbe1-71c3).
+ * The Blue Horrors' Split Again and Immolation wait for models of two kinds (DT6f).
+ *
  * The faction is a core `EngineExtension` (pack id `disciples-of-tzeentch`). Readings are I501
  * onward in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the fate points are shown in the questions and options that spend them and in the log (I502).
@@ -53,7 +66,8 @@ import {
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { destroyUnit } from '../../engine/damage.js';
+import { destroyUnit, inflictMortalDamage } from '../../engine/damage.js';
+import { magicOptionsForUnit } from '../../engine/abilities/magic.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { reduceWaitingDamage, registerDamagePoolHook } from '../../engine/damagePool.js';
 import {
@@ -64,16 +78,19 @@ import {
 import {
   aliveCount,
   COMBAT_RANGE,
+  enemiesInCombat,
+  enemiesWithin,
   hasKeyword,
   inCombat,
   isFactionTerrainUnit,
   opponent,
   profileOf,
+  unitDistance,
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
-import { registerReserveKeeper } from '../../engine/reserve.js';
+import { registerReserveDeploy, registerReserveKeeper } from '../../engine/reserve.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import type {
   Action,
@@ -91,7 +108,13 @@ import type {
 import { clampFury } from '../core/fury.js';
 import { contestedObjective } from '../core/objectives.js';
 import { underdog } from '../core/round.js';
-import { objectiveWhollyOutsideFriendlyTerritory } from '../core/tactics/shared.js';
+import {
+  enemyTerritories,
+  objectiveWhollyOutsideFriendlyTerritory,
+  unitWhollyWithinPolygons,
+} from '../core/tactics/shared.js';
+import { BEAST_ID } from './ogorMawtribes.js';
+import { moveOf } from './seraphon.js';
 
 export const TZEENTCH_PACK_ID = 'disciples-of-tzeentch';
 export const TZEENTCH_FACTION = 'disciples-of-tzeentch';
@@ -171,6 +194,14 @@ export interface TzeentchState {
   sacrificed?: string[];
   /** Tome of Scorched Insight: the spells to bar once their declaration is over. */
   scorched?: { unit: string; spell: string }[];
+  /** Summon Daemons of Tzeentch: the replacement unit waiting to be set up, and the Lord. */
+  daemons?: { unit: string; lord: string };
+  /** Bound Retinue: the masked unit being set up, and the other unit set up after it. */
+  retinue?: { leader: string; target?: string };
+  /** Long in the Planning: the unit picked this turn (`turn` is its `turnSerial`). */
+  planning?: { turn: number; unit: string };
+  /** Fuel for the Flames: the unit picked this turn (`turn` is its `turnSerial`). */
+  fuel?: { turn: number; unit: string };
 }
 
 const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
@@ -510,6 +541,7 @@ function askDeployment(ctx: Ctx, player: PlayerId): void {
   const st = stateOf(s, player);
   if (st.deployAsked) return;
   st.deployAsked = true;
+  twistedFate(ctx, player);
   const candidates = illusionCandidates(scenario, s, player);
   if (hasTrait(scenario, player, ELDRITCH_ILLUSIONS_ID) && candidates.length > 0) {
     pushPackChoice(ctx, {
@@ -1878,6 +1910,982 @@ function heroReactions(scenario: Scenario, state: GameState, player: PlayerId): 
   return out;
 }
 
+// ─── DT6: the warscrolls of the built-in list ─────────────────────────────────────
+
+export const BATTLE_DAMAGED_ID = 'b434-af4d-9572-8e93';
+export const SUMMON_DAEMONS_ID = '54ed-e5a1-df72-8177';
+export const TEMPORAL_MANIPULATION_ID = '2591-cb94-c62f-6a73';
+export const LOCUS_OF_IMPOSSIBILITY_ID = '767a-ee51-b8df-8906';
+export const A_TWISTED_FATE_ID = 'e95-6d4d-5ba6-1831';
+export const WAVES_OF_MUTATION_ID = 'ffd1-2932-cb8-835e';
+export const BOUND_RETINUE_ID = '51fa-9ee8-93ef-b276';
+export const LONG_IN_THE_PLANNING_ID = '16ec-7820-d137-e504';
+export const ELDRITCH_RAIDERS_ID = '21ba-e079-b3c5-ca5a';
+export const ARMOUR_BANE_CURSE_ID = '6773-1db-97-9e66';
+export const WITH_SPELL_AND_SWORD_ID = 'e140-c6f7-53fd-280e';
+export const DRIVEN_BY_DESTINY_ID = '4789-4b73-3cfb-5eca';
+export const FUEL_FOR_THE_FLAMES_ID = '3950-53af-2a88-b1a5';
+export const SPREAD_THE_INFERNO_ID = '179f-c740-2a6a-44fb';
+export const FIERY_DEATH_ID = '905d-414-b123-f570';
+export const IMPERILLING_SLASHES_ID = 'f1f1-2fc8-fbe1-71c3';
+/** Beast (Chaos Spawn, Screamers): written for Ogor Mawtribes, keyed by id. */
+export { BEAST_ID };
+
+/** Battle Damaged: "While this unit has 10 or more damage points". */
+export const BATTLE_DAMAGED_AT = 10;
+/** Summon Daemons of Tzeentch: "wholly within 12\" of this unit". */
+export const SUMMON_DAEMONS_RANGE = 12;
+/** Temporal Manipulation: "wholly within 18\" of this unit". */
+export const TEMPORAL_RANGE = 18;
+/** Locus of Impossibility: "wholly within 12\" of this unit". */
+export const LOCUS_RANGE = 12;
+/** Bound Retinue: "wholly within 6\" of this unit". */
+export const RETINUE_RANGE = 6;
+/** Long in the Planning: 2 fate points, a target wholly within 12", a charge ending within 3". */
+export const PLANNING_COST = 2;
+export const PLANNING_RANGE = 12;
+export const PLANNING_CHARGE_RANGE = 3;
+/** Armour-bane Curse: "within 12\" of this unit". */
+export const ARMOUR_BANE_RANGE = 12;
+/** Driven by Destiny: "more than 6\" from all enemy units". */
+export const DESTINY_ENEMY_GAP = 6;
+/** Fuel for the Flames: "wholly within 12\" of this unit". */
+export const FUEL_RANGE = 12;
+/** Spread the Inferno: "wholly within 12\" of this unit". */
+export const INFERNO_RANGE = 12;
+/** Fiery Death From Above: "within 1\" of it". */
+export const FIERY_RANGE = 1;
+
+const RETINUE_KEY = 'bound-retinue';
+const PLANNING_KEY = 'long-in-the-planning';
+const FIERY_KEY = 'fiery-death-from-above';
+const FIERY_RETREAT_ID = `${FIERY_DEATH_ID}:retreat`;
+const WITH_SPELL_AND_SWORD = 'With Spell and Sword';
+
+/** Whether `unit`'s own warscroll has the ability `id` (a cheap check, no enhancements). */
+const onWarscroll = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  profileOf(scenario, unit).abilities.some((a) => a.id === id);
+
+/** `target` is `unit` itself, or visible to it. */
+const seenBy = (scenario: Scenario, state: GameState, unit: UnitState, target: UnitState) =>
+  target.id === unit.id || isUnitVisible(scenario, state, unit, target);
+
+// Battle Damaged (Lord of Change), Passive: -1 to its power level at 10 or more damage points.
+
+registerAbility({
+  id: BATTLE_DAMAGED_ID,
+  name: 'Battle Damaged',
+  kind: 'passive',
+  bsdata: true,
+  powerLevelPenalty: (unit) => (unit.damage >= BATTLE_DAMAGED_AT ? 1 : 0),
+});
+
+// Summon Daemons of Tzeentch (Lord of Change), a command (1 CP), Once Per Turn (Army), Your
+// Movement Phase: a destroyed friendly non-Hero non-Unique Disciples of Tzeentch Daemon unit comes
+// back with half its models, wholly within 12" of the Lord and more than 9" from all enemy units
+// (I521).
+
+registerAbility({
+  id: SUMMON_DAEMONS_ID,
+  name: 'Summon Daemons of Tzeentch',
+  kind: 'command',
+  bsdata: true,
+});
+
+/** Summon Daemons of Tzeentch's targets (I521). */
+export function summonDaemonsTargets(scenario: Scenario, state: GameState, player: PlayerId) {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'destroyed' &&
+        !u.replaced &&
+        isArmyUnit(scenario, u) &&
+        isTzeentch(scenario, u) &&
+        hasKeyword(scenario, u, 'DAEMON') &&
+        !hasKeyword(scenario, u, 'HERO') &&
+        !hasKeyword(scenario, u, 'UNIQUE'),
+    );
+}
+
+function summonDaemonsOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit.owner, decision, 'movement')) return [];
+  if (!carries(scenario, unit, SUMMON_DAEMONS_ID)) return [];
+  if (armyUsed(state, unit.owner, SUMMON_DAEMONS_ID)) return [];
+  if (commandBlocker(scenario, state, unit.owner, 'summonDaemonsOfTzeentch', unit)) return [];
+  const targets = summonDaemonsTargets(scenario, state, unit.owner);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: SUMMON_DAEMONS_ID,
+      name: 'Summon Daemons of Tzeentch (1 CP)',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+function useSummonDaemons(ctx: Ctx, lordId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const lord = s.units[lordId];
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = lord ? summonDaemonsOption(scenario, s, lord, decision)[0] : undefined;
+  if (!lord || option?.t !== 'ability' || !targetId || !option.targets.includes(targetId)) {
+    illegal('Summon Daemons of Tzeentch: pick a destroyed friendly non-Hero Daemon unit.');
+  }
+  const target = s.units[targetId]!;
+  // Recorded before the snapshot, so that a set-up passed (and undone) still finds it.
+  stateOf(s, lord.owner).daemons = { unit: target.id, lord: lord.id };
+  const undo = {
+    unit: JSON.parse(JSON.stringify(target)) as UnitState,
+    player: JSON.parse(JSON.stringify(s.players[lord.owner])) as PlayerState,
+  };
+  if (!useCommandOn(ctx, 'summonDaemonsOfTzeentch', lord)) {
+    delete stateOf(s, lord.owner).daemons;
+    return;
+  }
+  markArmyUsed(s, lord.owner, SUMMON_DAEMONS_ID);
+  const keep = Math.ceil(target.models.length / 2);
+  target.models.forEach((m, i) => {
+    m.alive = i < keep;
+  });
+  target.damage = 0;
+  target.maxModels = keep;
+  // Core 24.2: a replacement unit cannot be replaced again.
+  target.replaced = true;
+  const at = lord.models.find((m) => m.alive) ?? lord.models[0]!;
+  target.models.forEach((m) => Object.assign(m, { x: at.x, y: at.y }));
+  note(
+    ctx,
+    `Summon Daemons of Tzeentch: ${target.name} returns with ${plural(keep, 'model')} wholly within ${SUMMON_DAEMONS_RANGE}" of ${lord.name}.`,
+  );
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'replacement',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_ENEMY_GAP,
+    replacement: {
+      undo,
+      near: { units: [lord.id], range: SUMMON_DAEMONS_RANGE, wholly: true },
+    },
+  });
+}
+
+/** A replacement that was passed is undone with its cost (and its use): the Lord may command again. */
+function settleDaemons(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const pending = readState(s, player).daemons;
+  if (!pending || placing(s, pending.unit)) return;
+  delete stateOf(s, player).daemons;
+  if (s.units[pending.unit]?.status === 'battlefield') return;
+  const lord = s.units[pending.lord];
+  if (lord) lord.commandUsed = null;
+}
+
+// Temporal Manipulation (Lord of Change), Spell (6), Your Hero Phase: another visible friendly
+// Disciples of Tzeentch unit not set up this turn, wholly within 18", makes a Normal Move that
+// must end closer to the Lord (I522).
+
+registerAbility({
+  id: TEMPORAL_MANIPULATION_ID,
+  name: 'Temporal Manipulation',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  target: {
+    side: 'friendly',
+    range: TEMPORAL_RANGE,
+    whollyWithin: true,
+    keywords: [DOT],
+    filter: (scenario, state, source, t) =>
+      t.id !== source.id &&
+      !t.setUpThisTurn &&
+      isArmyUnit(scenario, t) &&
+      moveOf(scenario, state, t) > 0 &&
+      !inCombat(scenario, state, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (target) temporalManipulation(ctx, unit, target);
+  },
+});
+
+export function temporalManipulation(ctx: Ctx, caster: UnitState, target: UnitState): void {
+  const { scenario, s } = ctx;
+  if (target.status !== 'battlefield' || caster.status !== 'battlefield') return;
+  if (inCombat(scenario, s, target)) {
+    note(ctx, `Temporal Manipulation: ${target.name} is in combat and cannot make a Normal Move.`);
+    return;
+  }
+  const gap = unitDistance(scenario, caster, target);
+  const move = moveOf(scenario, s, target);
+  note(
+    ctx,
+    `Temporal Manipulation: ${target.name} can make a Normal Move of up to ${move}", ending closer to ${caster.name}.`,
+  );
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'normal',
+    allowance: move,
+    dice: [],
+    extraMove: true,
+    noFurtherFrom: { unit: caster.id, gap, closer: true },
+  });
+}
+
+// Locus of Impossibility (Lord of Change), Passive: +1 to its casting rolls; -1 to hit rolls for
+// attacks that target friendly Disciples of Tzeentch Daemon units wholly within 12" of it.
+
+registerAbility({
+  id: LOCUS_OF_IMPOSSIBILITY_ID,
+  name: 'Locus of Impossibility',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ castingRollBonus: 1 }),
+  auraDefenceModifiers: (source, sit, scenario) =>
+    sit.target.owner === source.owner &&
+    isTzeentch(scenario, sit.target) &&
+    hasKeyword(scenario, sit.target, 'DAEMON') &&
+    unitWhollyWithin(scenario, source, sit.target, LOCUS_RANGE)
+      ? [{ stat: 'hit', value: -1, source: 'Locus of Impossibility' }]
+      : [],
+});
+
+// A Twisted Fate (Chaos Spawn), Deployment Phase: deployed in reserve masked by illusion. A Spawn
+// still on the battlefield when the armies are set up is masked then (I523).
+
+registerAbility({ id: A_TWISTED_FATE_ID, name: 'A Twisted Fate', kind: 'activated', bsdata: true });
+
+registerReserveDeploy(A_TWISTED_FATE_ID, {
+  label: 'A Twisted Fate: set up in reserve masked by illusion',
+  note: '{unit} is set up in reserve masked by illusion (A Twisted Fate).',
+  after: (ctx, unit) => mask(ctx, unit),
+});
+
+/** "This unit must be deployed using this ability": a Spawn on the battlefield is masked (I523). */
+function twistedFate(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const u of unitsOf(s, player)) {
+    if (!onWarscroll(scenario, u, A_TWISTED_FATE_ID)) continue;
+    mask(ctx, u);
+    note(ctx, `A Twisted Fate: ${u.name} is set up in reserve masked by illusion.`);
+  }
+}
+
+// Waves of Mutation (Chaos Spawn), Passive: each time it is destroyed, a replacement unit is set up
+// in reserve masked by illusion, any number of times (I524).
+
+registerAbility({
+  id: WAVES_OF_MUTATION_ID,
+  name: 'Waves of Mutation',
+  kind: 'passive',
+  bsdata: true,
+});
+
+function wavesOfMutation(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const e of [...ctx.events]) {
+    if (e.t !== 'damage' || !e.destroyed) continue;
+    const u = s.units[e.unit];
+    if (!u || u.owner !== player || u.status !== 'destroyed') continue;
+    if (!onWarscroll(scenario, u, WAVES_OF_MUTATION_ID)) continue;
+    // Masked units destroyed at the end of the fifth round: the battle is over (I524).
+    if (e.source === 'Eldritch Illusions') continue;
+    for (const m of u.models) m.alive = true;
+    u.damage = 0;
+    u.moved = null;
+    u.charged = false;
+    u.shot = false;
+    u.fought = false;
+    u.chargeDeclared = false;
+    u.commandUsed = null;
+    u.abilitiesUsed = [];
+    u.castsUsed = 0;
+    u.setUpThisTurn = false;
+    // The replacement is a new unit: nothing that was on the destroyed one stays on it.
+    s.effects = (s.effects ?? []).filter((eff) => eff.targetUnit !== u.id);
+    mask(ctx, u);
+    note(
+      ctx,
+      `Waves of Mutation: a replacement ${u.name} is set up in reserve masked by illusion.`,
+    );
+  }
+}
+
+// Beast (Chaos Spawn, Screamers) and Spread the Inferno (Fateskimmer): effects laid on the units
+// whose warscrolls have them, for the battle.
+
+/** Lays the effects that carry the army's Beast and Spread the Inferno passives. */
+function ensureWarscrollEffects(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const id of s.unitOrder) {
+    const u = s.units[id]!;
+    if (u.owner !== player || u.status === 'destroyed') continue;
+    for (const [abilityId, name] of [
+      [BEAST_ID, 'Beast'],
+      [SPREAD_THE_INFERNO_ID, 'Spread the Inferno'],
+    ] as const) {
+      if (!onWarscroll(scenario, u, abilityId)) continue;
+      if (effectsOnUnit(s, u.id).some((e) => e.id === abilityId)) continue;
+      addEffect(s, {
+        id: abilityId,
+        name,
+        sourceUnit: u.id,
+        targetUnit: u.id,
+        owner: player,
+        expires: 'battle',
+      });
+    }
+  }
+}
+
+// Bound Retinue (Fatemaster), Once Per Turn (Army), Your Movement Phase: the masked Fatemaster is
+// set up more than 9" from all enemy units, then up to 1 other masked unit wholly within 6" of it
+// and more than 9" from all enemy units. Asked at the start of your movement phase (I525).
+
+registerAbility({ id: BOUND_RETINUE_ID, name: 'Bound Retinue', kind: 'activated', bsdata: true });
+
+function askRetinue(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'movement' || s.active !== player) return;
+  if (armyUsed(s, player, BOUND_RETINUE_ID)) return;
+  const masked = maskedUnits(s, player);
+  const leaders = masked.filter((u) => carries(scenario, u, BOUND_RETINUE_ID));
+  if (leaders.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player,
+    key: RETINUE_KEY,
+    title: 'Bound Retinue',
+    prompt: `Set up a masked unit more than ${SET_UP_ENEMY_GAP}" from all enemy units, then up to 1 other masked unit wholly within ${RETINUE_RANGE}" of it and more than ${SET_UP_ENEMY_GAP}" from all enemy units, or neither.`,
+    options: leaders.flatMap((f) => [
+      { id: f.id, label: `${f.name} alone` },
+      ...masked
+        .filter((t) => t.id !== f.id)
+        .map((t) => ({ id: `${f.id}>${t.id}`, label: `${f.name} with ${t.name}` })),
+    ]),
+    min: 0,
+    max: 1,
+    defaults: [],
+  });
+}
+
+function useRetinue(ctx: Ctx, player: PlayerId, pick: string | undefined): void {
+  const { scenario, s } = ctx;
+  if (!pick) return;
+  const [leaderId, targetId] = pick.split('>');
+  const masked = maskedUnits(s, player);
+  const leader = masked.find((u) => u.id === leaderId);
+  const target = targetId ? masked.find((u) => u.id === targetId) : undefined;
+  if (
+    !leader ||
+    !carries(scenario, leader, BOUND_RETINUE_ID) ||
+    (targetId && (!target || target.id === leader.id))
+  ) {
+    illegal('Bound Retinue: pick a masked unit with the ability and up to 1 other masked unit.');
+  }
+  markArmyUsed(s, player, BOUND_RETINUE_ID);
+  stateOf(s, player).retinue = target
+    ? { leader: leader.id, target: target.id }
+    : { leader: leader.id };
+  if (target) {
+    s.stack.push({
+      t: 'place',
+      unit: target.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: SET_UP_ENEMY_GAP,
+      relocate: { kind: 'emerge', target: leader.id, reach: RETINUE_RANGE },
+    });
+  }
+  s.stack.push({
+    t: 'place',
+    unit: leader.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_ENEMY_GAP,
+    relocate: { kind: 'chameleon' },
+  });
+}
+
+/** Once the units are set up (or not): no longer masked; nothing happens if the leader stays. */
+function settleRetinue(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const pending = readState(s, player).retinue;
+  if (!pending || placing(s, pending.leader)) return;
+  const st = stateOf(s, player);
+  const leader = s.units[pending.leader]!;
+  if (leader.status !== 'battlefield') {
+    delete st.retinue;
+    s.stack = s.stack.filter((f) => !(f.t === 'place' && f.unit === pending.target));
+    unmarkArmyUsed(s, player, BOUND_RETINUE_ID);
+    note(ctx, `Bound Retinue: ${leader.name} stays masked by illusion.`);
+    return;
+  }
+  if (pending.target && placing(s, pending.target)) return;
+  delete st.retinue;
+  const placed = [leader, ...(pending.target ? [s.units[pending.target]!] : [])].filter(
+    (u) => u.status === 'battlefield',
+  );
+  st.masked = (st.masked ?? []).filter((id) => !placed.some((u) => u.id === id));
+  note(ctx, `Bound Retinue: ${placed.map((u) => u.name).join(' and ')} set up on the battlefield.`);
+}
+
+// Long in the Planning (Fatemaster), fate (2), Once Per Turn (Army), Enemy Hero Phase: a visible
+// friendly Arcanite unit wholly within 12"; the first time this turn an enemy unit ends a charge
+// move within 3" of it, it can be set up in reserve masked by illusion (I526).
+
+registerAbility({
+  id: LONG_IN_THE_PLANNING_ID,
+  name: 'Long in the Planning',
+  kind: 'activated',
+  bsdata: true,
+});
+
+export function planningTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (unit.status !== 'battlefield' || !carries(scenario, unit, LONG_IN_THE_PLANNING_ID)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      isArmyUnit(scenario, t) &&
+      hasKeyword(scenario, t, 'ARCANITE') &&
+      seenBy(scenario, state, unit, t) &&
+      unitWhollyWithin(scenario, unit, t, PLANNING_RANGE),
+  );
+}
+
+function planningReactions(scenario: Scenario, state: GameState, player: PlayerId) {
+  if (state.active === player || state.phase !== 'hero') return [];
+  if (armyUsed(state, player, LONG_IN_THE_PLANNING_ID)) return [];
+  if (fatePoints(state, player) < PLANNING_COST) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = planningTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: LONG_IN_THE_PLANNING_ID,
+      name: `Long in the Planning (${PLANNING_COST} fate points)`,
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+function usePlanning(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target = targetId ? s.units[targetId] : undefined;
+  if (
+    !unit ||
+    !target ||
+    !planningReactions(scenario, s, unit.owner).some(
+      (o) => o.unit === unit.id && o.targets?.includes(target.id),
+    )
+  ) {
+    illegal('Long in the Planning: pick a friendly Arcanite unit wholly within 12".');
+  }
+  markArmyUsed(s, unit.owner, LONG_IN_THE_PLANNING_ID);
+  spendFate(ctx, unit.owner, PLANNING_COST, 'Long in the Planning');
+  owe(ctx, unit.owner, 'Long in the Planning');
+  stateOf(s, unit.owner).planning = { turn: turnSerial(s), unit: target.id };
+  note(
+    ctx,
+    `Long in the Planning: the first time an enemy unit ends a charge move within ${PLANNING_CHARGE_RANGE}" of ${target.name} this turn, it can be masked by illusion.`,
+  );
+}
+
+/** The first enemy charge move ending within 3" of the target this turn: asked whether to mask it. */
+function planningChoice(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pending = readState(s, player).planning;
+  if (!pending) return;
+  const target = s.units[pending.unit];
+  if (pending.turn !== turnSerial(s) || target?.status !== 'battlefield') {
+    delete stateOf(s, player).planning;
+    return;
+  }
+  const charger = ctx.events.find((e) => {
+    if (e.t !== 'moved' || e.kind !== 'charge') return false;
+    const u = s.units[e.unit];
+    return (
+      !!u &&
+      u.owner !== player &&
+      u.status === 'battlefield' &&
+      unitsWithin(scenario, u, target, PLANNING_CHARGE_RANGE)
+    );
+  });
+  if (!charger || charger.t !== 'moved') return;
+  delete stateOf(s, player).planning;
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player,
+    key: PLANNING_KEY,
+    title: 'Long in the Planning',
+    prompt: `${s.units[charger.unit]!.name} ended a charge move within ${PLANNING_CHARGE_RANGE}" of ${target.name}. Remove ${target.name} from the battlefield and set it up in reserve masked by illusion?`,
+    options: [
+      { id: 'mask', label: `Mask ${target.name}` },
+      { id: 'stay', label: 'Stay' },
+    ],
+    min: 1,
+    max: 1,
+    defaults: ['mask'],
+    data: { unit: target.id },
+  });
+}
+
+function answerPlanning(ctx: Ctx, unitId: string, pick: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  if (pick !== 'mask' || unit?.status !== 'battlefield') return;
+  mask(ctx, unit);
+  note(ctx, `Long in the Planning: ${unit.name} is set up in reserve masked by illusion.`);
+}
+
+// Eldritch Raiders (Tzaangors), Passive: +1 to wound rolls while wholly within enemy territory.
+
+registerAbility({
+  id: ELDRITCH_RAIDERS_ID,
+  name: 'Eldritch Raiders',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (self, _sit, scenario) =>
+    unitWhollyWithinPolygons(scenario, self, enemyTerritories(scenario, self.owner))
+      ? [{ stat: 'wound', value: 1, source: 'Eldritch Raiders' }]
+      : [],
+});
+
+// Armour-bane Curse (Curseling), Spell (6), Your Hero Phase: -1 to save rolls for combat attacks
+// that target a visible enemy unit within 12", until the start of your next turn.
+
+registerAbility({
+  id: ARMOUR_BANE_CURSE_ID,
+  name: 'Armour-bane Curse',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  target: {
+    side: 'enemy',
+    range: ARMOUR_BANE_RANGE,
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    addEffect(ctx.s, {
+      id: ARMOUR_BANE_CURSE_ID,
+      name: 'Armour-bane Curse',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    note(
+      ctx,
+      `Armour-bane Curse: -1 to save rolls for combat attacks that target ${target.name} until ${unit.name}'s next turn.`,
+    );
+  },
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.target.id === eff.targetUnit
+      ? [{ stat: 'save', value: -1, source: 'Armour-bane Curse' }]
+      : [],
+});
+
+// With Spell and Sword (Curseling), Once Per Turn (Army), Any Combat Phase: in combat, a
+// non-Summon Spell as if it were your hero phase, as if Unlimited and as if the unit had cast no
+// spells this turn. Offered in the start-of-combat window (I527).
+
+registerAbility({
+  id: WITH_SPELL_AND_SWORD_ID,
+  name: WITH_SPELL_AND_SWORD,
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Whether `unit` has a spell it could cast now with With Spell and Sword. */
+function spellSwordSpells(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  const view: GameState = {
+    ...state,
+    stack: [
+      ...state.stack,
+      { t: 'magicalIntervention', unit: unit.id, free: WITH_SPELL_AND_SWORD },
+    ],
+  };
+  return magicOptionsForUnit(scenario, view, unit).some((o) => o.t === 'ability');
+}
+
+function spellSwordOptions(scenario: Scenario, state: GameState, player: PlayerId) {
+  if (armyUsed(state, player, WITH_SPELL_AND_SWORD_ID)) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    if (!carries(scenario, u, WITH_SPELL_AND_SWORD_ID)) continue;
+    if (!inCombat(scenario, state, u) || !spellSwordSpells(scenario, state, u)) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: WITH_SPELL_AND_SWORD_ID,
+      name: WITH_SPELL_AND_SWORD,
+      unit: u.id,
+      cost: 0,
+    });
+  }
+  return out;
+}
+
+function useSpellSword(ctx: Ctx, unitId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || !spellSwordOptions(scenario, s, unit.owner).some((o) => o.unit === unit.id)) {
+    illegal('With Spell and Sword: pick a friendly unit with the ability in combat.');
+  }
+  markArmyUsed(s, unit.owner, WITH_SPELL_AND_SWORD_ID);
+  note(ctx, `With Spell and Sword: ${unit.name} can cast a spell as if it were its hero phase.`);
+  s.stack.push({ t: 'magicalIntervention', unit: unit.id, free: WITH_SPELL_AND_SWORD });
+}
+
+// Driven by Destiny (Kairic Acolytes), Once Per Turn (Army), Enemy Movement Phase: more than 6"
+// from all enemy units, it moves up to X" (X: the fate points), never into combat (I528).
+
+registerAbility({
+  id: DRIVEN_BY_DESTINY_ID,
+  name: 'Driven by Destiny',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function destinyReactions(scenario: Scenario, state: GameState, player: PlayerId) {
+  if (state.active === player || state.phase !== 'movement') return [];
+  if (armyUsed(state, player, DRIVEN_BY_DESTINY_ID)) return [];
+  const fate = fatePoints(state, player);
+  if (fate < 1) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    if (!carries(scenario, u, DRIVEN_BY_DESTINY_ID)) continue;
+    if (enemiesWithin(scenario, state, u, DESTINY_ENEMY_GAP).length > 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: DRIVEN_BY_DESTINY_ID,
+      name: `Driven by Destiny (${fate}")`,
+      unit: u.id,
+      cost: 0,
+    });
+  }
+  return out;
+}
+
+function useDestiny(ctx: Ctx, unitId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || !destinyReactions(scenario, s, unit.owner).some((o) => o.unit === unit.id)) {
+    illegal('Driven by Destiny: pick a friendly unit more than 6" from all enemy units.');
+  }
+  const fate = fatePoints(s, unit.owner);
+  markArmyUsed(s, unit.owner, DRIVEN_BY_DESTINY_ID);
+  note(ctx, `Driven by Destiny: ${unit.name} can move up to ${fate}", not into combat.`);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: fate,
+    dice: [],
+    extraMove: true,
+    neverInCombat: true,
+  });
+}
+
+// Fuel for the Flames (Fateskimmer), Once Per Turn (Army), Any Hero Phase: a visible friendly
+// Disciples of Tzeentch unit wholly within 12"; if it is destroyed this turn, 1 fate point (I529).
+
+registerAbility({
+  id: FUEL_FOR_THE_FLAMES_ID,
+  name: 'Fuel for the Flames',
+  kind: 'activated',
+  bsdata: true,
+});
+
+export function fuelTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (state.phase !== 'hero' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, FUEL_FOR_THE_FLAMES_ID)) return [];
+  if (armyUsed(state, unit.owner, FUEL_FOR_THE_FLAMES_ID)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      isArmyUnit(scenario, t) &&
+      isTzeentch(scenario, t) &&
+      seenBy(scenario, state, unit, t) &&
+      unitWhollyWithin(scenario, unit, t, FUEL_RANGE),
+  );
+}
+
+function useFuel(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId ? fuelTargets(scenario, s, unit).find((t) => t.id === targetId) : undefined;
+  if (!unit || !target) {
+    illegal('Fuel for the Flames: pick a friendly Disciples of Tzeentch unit wholly within 12".');
+  }
+  markArmyUsed(s, unit.owner, FUEL_FOR_THE_FLAMES_ID);
+  stateOf(s, unit.owner).fuel = { turn: turnSerial(s), unit: target.id };
+  note(
+    ctx,
+    `Fuel for the Flames: if ${target.name} is destroyed this turn, you gain 1 fate point.`,
+  );
+}
+
+/** 1 fate point when the target is destroyed in the turn it was picked; it lapses after that. */
+function settleFuel(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const pending = readState(s, player).fuel;
+  if (!pending) return;
+  const now = turnSerial(s);
+  let turn = now - ctx.events.filter((e) => e.t === 'turnStart').length;
+  for (const e of ctx.events) {
+    if (e.t === 'turnStart') turn++;
+    else if (e.t === 'damage' && e.destroyed && e.unit === pending.unit && turn === pending.turn) {
+      delete stateOf(s, player).fuel;
+      gainFate(ctx, player, 1, `Fuel for the Flames: ${s.units[e.unit]!.name} was destroyed`);
+      return;
+    }
+  }
+  if (pending.turn < now) delete stateOf(s, player).fuel;
+}
+
+// Spread the Inferno (Fateskimmer), Passive: Companion weapons of friendly Disciples of Tzeentch
+// units wholly within 12" have Crit (2 Hits) (I530).
+
+registerAbility({
+  id: SPREAD_THE_INFERNO_ID,
+  name: 'Spread the Inferno',
+  kind: 'passive',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon, scenario, state) => {
+    if (!isCompanion(weapon) || weapon.abilities.some((a) => a.t === 'crit2Hits')) return weapon;
+    const source = state.units[eff.sourceUnit];
+    if (
+      !source ||
+      source.status !== 'battlefield' ||
+      unit.owner !== eff.owner ||
+      unit.status !== 'battlefield' ||
+      !isTzeentch(scenario, unit) ||
+      !unitWhollyWithin(scenario, source, unit, INFERNO_RANGE)
+    ) {
+      return weapon;
+    }
+    // A weapon with another Crit ability keeps it too; the better one is used (I300).
+    return {
+      ...weapon,
+      abilities: [...weapon.abilities, { t: 'crit2Hits' }],
+      abilityText: [...weapon.abilityText, 'Crit (2 Hits)'],
+    };
+  },
+});
+
+// Fiery Death From Above (Burning Chariot) and Imperilling Slashes (Screamers), Once Per Turn
+// (Army), Any Charge Phase, if the unit charged this turn (I531, I532).
+
+registerAbility({
+  id: FIERY_DEATH_ID,
+  name: 'Fiery Death From Above',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FIERY_RETREAT_ID,
+  name: 'Fiery Death From Above (Retreat)',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { noRetreatDamage: true } : {}),
+});
+registerAbility({
+  id: IMPERILLING_SLASHES_ID,
+  name: 'Imperilling Slashes',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.target.id === eff.targetUnit
+      ? [{ stat: 'save', value: -1, source: 'Imperilling Slashes' }]
+      : [],
+});
+
+/** The targets of a charged unit's "Any Charge Phase" ability `id` now, if it has it. */
+export function chargeAbilityTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  id: typeof FIERY_DEATH_ID | typeof IMPERILLING_SLASHES_ID,
+): UnitState[] {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield' || !unit.charged) return [];
+  if (!carries(scenario, unit, id) || armyUsed(state, unit.owner, id)) return [];
+  if (id === FIERY_DEATH_ID) {
+    return enemiesWithin(scenario, state, unit, FIERY_RANGE).filter(
+      (e) => isArmyUnit(scenario, e) && isUnitVisible(scenario, state, unit, e),
+    );
+  }
+  return enemiesInCombat(scenario, state, unit).filter((e) => isArmyUnit(scenario, e));
+}
+
+const CHARGE_ABILITIES = [
+  [FIERY_DEATH_ID, 'Fiery Death From Above'],
+  [IMPERILLING_SLASHES_ID, 'Imperilling Slashes'],
+] as const;
+
+function useFiery(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId
+      ? chargeAbilityTargets(scenario, s, unit, FIERY_DEATH_ID).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) illegal('Fiery Death From Above: pick a visible enemy unit within 1".');
+  markArmyUsed(s, unit.owner, FIERY_DEATH_ID);
+  const roll = rollD3(ctx, unit.owner, 'Fiery Death From Above');
+  if (roll === 1) {
+    gainFate(ctx, unit.owner, 1, 'Fiery Death From Above rolled a 1');
+    return;
+  }
+  // Asked once the mortal damage has been allocated (the question waits under it).
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player: unit.owner,
+    key: FIERY_KEY,
+    title: 'Fiery Death From Above',
+    prompt: `${unit.name} can Retreat now, with no mortal damage.`,
+    options: [{ id: 'retreat', label: 'Retreat' }],
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { unit: unit.id },
+  });
+  inflictMortalDamage(ctx, target, roll, 'Fiery Death From Above');
+}
+
+function answerFiery(ctx: Ctx, unitId: string, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || !ids.includes('retreat') || unit.status !== 'battlefield') return;
+  if (!inCombat(scenario, s, unit)) {
+    note(ctx, `Fiery Death From Above: ${unit.name} is no longer in combat and does not Retreat.`);
+    return;
+  }
+  addEffect(s, {
+    id: FIERY_RETREAT_ID,
+    name: 'Fiery Death From Above (Retreat)',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  note(ctx, `Fiery Death From Above: ${unit.name} Retreats.`);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'retreat',
+    allowance: moveOf(scenario, s, unit),
+    dice: [],
+  });
+}
+
+function useSlashes(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId
+      ? chargeAbilityTargets(scenario, s, unit, IMPERILLING_SLASHES_ID).find(
+          (t) => t.id === targetId,
+        )
+      : undefined;
+  if (!unit || !target) illegal('Imperilling Slashes: pick an enemy unit in combat with it.');
+  markArmyUsed(s, unit.owner, IMPERILLING_SLASHES_ID);
+  addEffect(s, {
+    id: IMPERILLING_SLASHES_ID,
+    name: 'Imperilling Slashes',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Imperilling Slashes: -1 to save rolls for ${target.name} for the rest of the turn.`);
+}
+
+// ─── DT6: options and reactions ───────────────────────────────────────────────────
+
+function dt6Options(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  const out: UnitOption[] = [...summonDaemonsOption(scenario, state, unit, decision)];
+  if (ownMain(state, unit.owner, decision, 'hero')) {
+    const fuel = fuelTargets(scenario, state, unit);
+    if (fuel.length > 0) {
+      out.push({
+        t: 'ability',
+        abilityId: FUEL_FOR_THE_FLAMES_ID,
+        name: 'Fuel for the Flames',
+        kind: 'activated',
+        targets: fuel.map((t) => t.id),
+      });
+    }
+  }
+  if (ownMain(state, unit.owner, decision, 'charge')) {
+    for (const [id, name] of CHARGE_ABILITIES) {
+      const targets = chargeAbilityTargets(scenario, state, unit, id);
+      if (targets.length > 0) {
+        out.push({
+          t: 'ability',
+          abilityId: id,
+          name,
+          kind: 'activated',
+          targets: targets.map((t) => t.id),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** DT6's "Any Hero Phase", "Enemy Hero Phase" and "Any Charge Phase" abilities in the enemy turn. */
+function dt6Reactions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.active === player) return [];
+  const out: ReactionOption[] = [...planningReactions(scenario, state, player)];
+  for (const u of unitsOf(state, player)) {
+    const fuel = fuelTargets(scenario, state, u);
+    if (fuel.length > 0) {
+      out.push({
+        ability: 'pack',
+        abilityId: FUEL_FOR_THE_FLAMES_ID,
+        name: 'Fuel for the Flames',
+        unit: u.id,
+        cost: 0,
+        targets: fuel.map((t) => t.id),
+      });
+    }
+    for (const [id, name] of CHARGE_ABILITIES) {
+      const targets = chargeAbilityTargets(scenario, state, u, id);
+      if (targets.length > 0) {
+        out.push({
+          ability: 'pack',
+          abilityId: id,
+          name,
+          unit: u.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 /** `abilityId#suffix` (an amount or a choice offered as a reaction). */
@@ -1902,6 +2910,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
   },
   startOfPhase(ctx, player) {
     askHideous(ctx, player);
+    askRetinue(ctx, player);
   },
   endOfRound(ctx, player) {
     destroyMasked(ctx, player);
@@ -1916,12 +2925,20 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     settleShard(ctx, player);
     settleHideous(ctx, player);
     settleSummoner(ctx, player);
+    settleDaemons(ctx, player);
+    settleRetinue(ctx, player);
     settleScorched(ctx, player);
     comethTheHour(ctx, player);
     settleEnding(ctx, player, false);
     recordSlain(ctx, player);
     arcaneSacrifice(ctx, player);
+    settleFuel(ctx, player);
+    wavesOfMutation(ctx, player);
+    ensureWarscrollEffects(ctx, player);
     twistOfFate(ctx, player);
+  },
+  afterActionChoices(ctx, player) {
+    planningChoice(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return [
@@ -1930,13 +2947,21 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...duplicationOptions(state, unit, decision),
       ...summonerOption(scenario, state, unit, decision),
       ...heroOptions(scenario, state, unit, decision),
+      ...dt6Options(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
-    return [...smokeReactions(scenario, state, player), ...heroReactions(scenario, state, player)];
+    return [
+      ...smokeReactions(scenario, state, player),
+      ...heroReactions(scenario, state, player),
+      ...dt6Reactions(scenario, state, player),
+    ];
   },
-  endOfMovementOptions(_scenario, state, player) {
-    return duplicationReactions(state, player);
+  endOfMovementOptions(scenario, state, player) {
+    return [...duplicationReactions(state, player), ...destinyReactions(scenario, state, player)];
+  },
+  startOfCombatOptions(scenario, state, player) {
+    return spellSwordOptions(scenario, state, player);
   },
   ownChargeOptions(scenario, state, charger) {
     return battleOptions(scenario, state, charger);
@@ -1968,6 +2993,27 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       case DEFIANT_SUPREMACY_ID:
         useDefiant(ctx, action.unit);
         return true;
+      case SUMMON_DAEMONS_ID:
+        useSummonDaemons(ctx, action.unit, action.target);
+        return true;
+      case LONG_IN_THE_PLANNING_ID:
+        usePlanning(ctx, action.unit, action.target);
+        return true;
+      case WITH_SPELL_AND_SWORD_ID:
+        useSpellSword(ctx, action.unit);
+        return true;
+      case DRIVEN_BY_DESTINY_ID:
+        useDestiny(ctx, action.unit);
+        return true;
+      case FUEL_FOR_THE_FLAMES_ID:
+        useFuel(ctx, action.unit, action.target);
+        return true;
+      case FIERY_DEATH_ID:
+        useFiery(ctx, action.unit, action.target);
+        return true;
+      case IMPERILLING_SLASHES_ID:
+        useSlashes(ctx, action.unit, action.target);
+        return true;
       default:
         return false;
     }
@@ -1988,6 +3034,15 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
         return;
       case HIDEOUS_KEY:
         useHideous(ctx, frame.player, ids[0]);
+        return;
+      case RETINUE_KEY:
+        useRetinue(ctx, frame.player, ids[0]);
+        return;
+      case PLANNING_KEY:
+        answerPlanning(ctx, String(frame.data?.unit ?? ''), ids[0]);
+        return;
+      case FIERY_KEY:
+        answerFiery(ctx, String(frame.data?.unit ?? ''), ids);
         return;
     }
   },

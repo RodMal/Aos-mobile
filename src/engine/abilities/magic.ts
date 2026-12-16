@@ -109,8 +109,19 @@ export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number
     power -
       (unit.castsUsed ?? 0) -
       (unit.powerLevelPenalty ?? 0) -
-      (unit.powerLevelAuraPenalty ?? 0),
+      (unit.powerLevelAuraPenalty ?? 0) -
+      warscrollPowerLevelPenalty(scenario, unit),
   );
+}
+
+/** What the unit's own warscroll abilities take off its power level now (Battle Damaged). */
+function warscrollPowerLevelPenalty(scenario: Scenario, unit: UnitState): number {
+  let out = 0;
+  for (const a of profileOf(scenario, unit).abilities) {
+    const f = getAbility(a.id)?.powerLevelPenalty;
+    if (f) out += f(unit);
+  }
+  return out;
 }
 
 /** Place of Power boons that change magic (Core Rules / GHB 2026-27, docs I36). */
@@ -414,15 +425,21 @@ export function magicOptionsForUnit(
   const inHeroMain =
     state.stack.length === 0 && state.phase === 'hero' && state.active === unit.owner;
   if (!inHeroMain && !inMagicalIntervention) return [];
+  // With Spell and Sword: one non-Summon Spell, as if Unlimited and as if the unit had cast none.
+  const free = inMagicalIntervention && top?.t === 'magicalIntervention' && !!top.free;
 
   const out: UnitOption[] = [];
-  const usedByUnit = unit.abilitiesUsed ?? [];
-  const usedByArmy = state.players[unit.owner].spellsAttempted ?? [];
+  const usedByUnit = free ? [] : (unit.abilitiesUsed ?? []);
+  const usedByArmy = free ? [] : (state.players[unit.owner].spellsAttempted ?? []);
+  const canCast = free
+    ? unit.status === 'battlefield' && (profileOf(scenario, unit).wizard ?? 0) > 0
+    : canCastSpells(scenario, unit);
 
-  if (canCastSpells(scenario, unit) && !unit.miscast) {
+  if (canCast && !unit.miscast) {
     for (const id of knownSpellAndSummonIds(scenario, unit)) {
       const def = getAbility(id);
       if (!def) continue;
+      if (free && def.kind !== 'spell') continue;
       if (!def.repeatSameUnit && usedByUnit.includes(def.id)) continue;
       // Tome of Scorched Insight: the unit cannot use that spell again for the rest of the battle.
       if (unit.barredSpells?.includes(def.id)) continue;
@@ -494,6 +511,8 @@ export function magicOptionsForUnit(
       }
     }
   }
+
+  if (free) return out;
 
   if (canChantPrayers(scenario, unit)) {
     for (const id of knownPrayerIds(scenario, unit)) {
@@ -864,10 +883,12 @@ export function declareAbility(
   // Pop magicalIntervention frame if we were inside one
   const top = ctx.s.stack[ctx.s.stack.length - 1];
   const wasMagicalIntervention = top?.t === 'magicalIntervention' && top.unit === unit.id;
+  // With Spell and Sword: no Magical Intervention penalty, and the spell is cast as if Unlimited.
+  const freeCast = wasMagicalIntervention && top?.t === 'magicalIntervention' && !!top.free;
   if (wasMagicalIntervention) {
     ctx.s.stack.pop();
   }
-  let penalty = wasMagicalIntervention || unit.magicalIntervention ? -1 : 0;
+  let penalty = (wasMagicalIntervention && !freeCast) || unit.magicalIntervention ? -1 : 0;
   unit.magicalIntervention = false;
 
   if (action.abilityId === 'banish') {
@@ -931,7 +952,7 @@ export function declareAbility(
         text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
       });
     }
-    markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
+    markAbilityAttempted(ctx.s, unit, def.id, def.unlimited || freeCast);
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
     const relay = def.kind === 'spell' ? spellRelay(ctx.s, unit) : null;
     if (relay) {

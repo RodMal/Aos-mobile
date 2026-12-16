@@ -146,8 +146,11 @@ export interface PlaceRules {
   stayInCombatWith?: readonly UnitId[];
   /** Ceaseless Violence: the move must end in combat with an enemy unit. */
   endInCombat?: boolean;
-  /** The Maw Opens: the move must end no further than `gap` from this enemy unit. */
-  noFurtherFrom?: { unit: UnitId; gap: number };
+  /**
+   * The Maw Opens: the move must end no further than `gap` from this enemy unit. With `closer`
+   * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
+   */
+  noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
 }
 
 /**
@@ -456,7 +459,14 @@ export function checkMovePlacement(
       for (const fp of ends.values()) {
         for (const ef of efps) gap = Math.min(gap, footprintGap(fp, ef));
       }
-      if (gap > rules.noFurtherFrom.gap + DIST_EPS) {
+      if (rules.noFurtherFrom.closer) {
+        if (gap >= rules.noFurtherFrom.gap - DIST_EPS) {
+          violations.push({
+            code: 'TOO_FAR',
+            message: `This move must end closer to ${e.name} than it started.`,
+          });
+        }
+      } else if (gap > rules.noFurtherFrom.gap + DIST_EPS) {
         violations.push({
           code: 'TOO_FAR',
           message: `This move cannot end further from ${e.name} than it started.`,
