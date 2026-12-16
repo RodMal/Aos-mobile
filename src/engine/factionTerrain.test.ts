@@ -10,7 +10,7 @@ import {
   unitDistance,
   type GameState,
 } from './index.js';
-import { editable, keepOnly, passTo, placeUnit, startGame } from './test-helpers.js';
+import { editable, keepOnly, passTo, placeUnit, skipWindows, startGame } from './test-helpers.js';
 import { eventLine } from '../ui/game/eventText.js';
 import { WYLDWOOD_OUTLINES, WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import {
@@ -138,7 +138,8 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
   });
 
   it('may be attacked in the combat phase by units within 3", but need not be', () => {
-    const combat = passTo(engine, nearEngine(), 'combat');
+    // Sacred Edifice's start-of-combat window (the Realmshaper's own ability, I605) is passed.
+    const combat = skipWindows(engine, passTo(engine, nearEngine(), 'combat'));
     const dryads = named(combat, 'Dryads');
     const d = engine.decision(combat);
     expect(d).toMatchObject({ kind: 'fightPick', player: 0, canPass: true });
@@ -154,7 +155,8 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
   });
 
   it('declining to attack the terrain does not stop the unit fighting later if an enemy comes within 3"', () => {
-    const combat = passTo(engine, nearEngine(), 'combat');
+    // Sacred Edifice's start-of-combat window (the Realmshaper's own ability, I605) is passed.
+    const combat = skipWindows(engine, passTo(engine, nearEngine(), 'combat'));
     const dryads = named(combat, 'Dryads');
     const passed = editable(engine.apply(combat, { t: 'pass' }).state);
     expect(passed.units[dryads.id]!.fought).toBe(false);

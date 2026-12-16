@@ -17,6 +17,7 @@ import {
   hasEffectiveKeyword,
   unitGrants,
 } from '../../engine/abilities/effects.js';
+import type { Ctx } from '../../engine/ctx.js';
 import { profileOf } from '../../engine/query.js';
 import { startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
@@ -37,9 +38,14 @@ import {
   ENFORCER_IDS,
   ENFORCER_USED,
   ENVENOMED_ID,
+  SACRED_EDIFICE_EFFECT_ID,
+  SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_EFFECT_ID,
   SCALED_PROTECTORS_ID,
   THICK_SCALES_IDS,
+  VENOMITES_GONE_ID,
+  hasVenomites,
+  venomitesAfterAction,
   WINGS_OF_TEPOK_FLY_ID,
   WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
@@ -379,5 +385,107 @@ describe('Scaled Protectors, Sunblood Pack (0c76-2101-7a61-c56c; I603)', () => {
     expect(
       seraphonUnitsMain(engine, field({ [PACK]: [10, 10], [DRYADS]: [50, 55] }), 0),
     ).toBeNull();
+  });
+});
+
+describe('Venomites, Sunblood Pack (0c9a-83a3-310f-ca7b; I604)', () => {
+  const PACK = '0:7';
+  const s = arena({ [PACK]: [30, 30], [DRYADS]: [30, 32] }, 'combat');
+  const melee = weapon({ kind: 'melee', range: 1 });
+  const hitMod = (state: GameState, mode: 'fight' | 'shoot' = 'fight') =>
+    weaponMods(scenario, state, state.units[DRYADS]!, state.units[PACK]!, melee, mode).hit;
+  const attacked = (state: GameState, save: number[]): GameState => {
+    const ctx = {
+      scenario,
+      s: JSON.parse(JSON.stringify(state)) as GameState,
+      events: [
+        {
+          t: 'attacks',
+          attacker: DRYADS,
+          target: PACK,
+          weapon: 'Wracking Talons',
+          mode: 'fight',
+          attacks: save.length,
+          hits: save.length,
+          crits: 0,
+          wounds: save.length,
+          unsaved: 0,
+          mortal: 0,
+          damage: 0,
+          warded: 0,
+          dice: { hit: [], wound: [], save, ward: [] },
+        },
+      ],
+      rng: undefined as never,
+    } as Ctx;
+    venomitesAfterAction(ctx, 0);
+    return ctx.s;
+  };
+
+  it('takes 1 from hit rolls for combat attacks on the pack while it has its Venomites', () => {
+    expect(hasVenomites(scenario, s, s.units[PACK]!)).toBe(true);
+    expect(hitMod(s)).toBe(-1);
+    expect(hitMod(s, 'shoot')).toBe(0);
+  });
+
+  it('loses the Venomites for the battle on an unmodified save roll of 1, and not otherwise', () => {
+    const kept = attacked(s, [2, 6, 4]);
+    expect(hasVenomites(scenario, kept, kept.units[PACK]!)).toBe(true);
+    const gone = attacked(s, [5, 1]);
+    expect(hasVenomites(scenario, gone, gone.units[PACK]!)).toBe(false);
+    expect(gone.effects?.find((e) => e.id === VENOMITES_GONE_ID)?.expires).toBe('battle');
+    expect(hitMod(gone)).toBe(0);
+  });
+});
+
+describe('Sacred Edifice, Realmshaper Engine (a2c5-1d2c-f359-001d; I605)', () => {
+  const TERRAIN = '0:terrain';
+  // Saurus Warriors fighting the Dryads 6" from the Realmshaper; Belthanos 20" away.
+  const field = (dryadsAt: [number, number] = [36, 30]) =>
+    enterCombat(
+      engine,
+      arena(
+        {
+          [TERRAIN]: [30, 30],
+          [WARRIORS]: [dryadsAt[0], dryadsAt[1] + 2],
+          [DRYADS]: dryadsAt,
+          [BELTHANOS]: [30, 55],
+        },
+        'charge',
+      ),
+    );
+  const offered = (s: GameState) =>
+    startOfCombatAbilities(scenario, s, 0).some((o) => o.abilityId === SACRED_EDIFICE_ID);
+  const use: Action = { t: 'ability', unit: TERRAIN, abilityId: SACRED_EDIFICE_ID };
+  const hit = (s: GameState, attacker: UnitId, target: UnitId) =>
+    weaponMods(
+      scenario,
+      s,
+      s.units[attacker]!,
+      s.units[target]!,
+      weapon({ kind: 'melee', range: 1 }),
+      'fight',
+    ).hit;
+
+  it('is offered at the start of the combat phase with an enemy unit within 9"', () => {
+    expect(offered(field())).toBe(true);
+    expect(offered(field([60, 10]))).toBe(false);
+  });
+
+  it('gives Seraphon combat attacks +1 to hit against the enemy units within 9" for the turn', () => {
+    const s = field();
+    const before = hit(s, WARRIORS, DRYADS);
+    const after = engine.apply(s, use).state;
+    expect(hit(after, WARRIORS, DRYADS)).toBe(before + 1);
+    expect(hit(after, DRYADS, WARRIORS)).toBe(hit(s, DRYADS, WARRIORS));
+    expect(
+      after.effects?.some((e) => e.id === SACRED_EDIFICE_EFFECT_ID && e.targetUnit === BELTHANOS),
+    ).toBe(false);
+    expect(after.effects?.find((e) => e.id === SACRED_EDIFICE_EFFECT_ID)?.expires).toBe('turn');
+    expect(offered(after)).toBe(false);
+  });
+
+  it('the computer uses it when offered', () => {
+    expect(chooseAction(engine, field())).toEqual(use);
   });
 });

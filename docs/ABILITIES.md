@@ -114,6 +114,8 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Scaled Protectors             | Sunblood Pack                    | 3ffa-e9b3-901b-8d06 | Implemented | `seraphon.test.ts`; I100                                     |      |
 | Beastmaster (trait)           | Sunblood Pack                    | 5e50-d938-39d2-19a6 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Scaled Protectors (2026)      | Sunblood Pack                    | 0c76-2101-7a61-c56c | Implemented | `seraphonD1g.test.ts`; I603                                  | D1g  |
+| Venomites (2026)              | Sunblood Pack                    | 0c9a-83a3-310f-ca7b | Implemented | `seraphonD1g.test.ts`; I604                                  | D1g  |
+| Sacred Edifice                | Realmshaper Engine               | a2c5-1d2c-f359-001d | Implemented | `seraphonD1g.test.ts`; I605                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |

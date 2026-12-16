@@ -140,7 +140,10 @@ export function createEngine(scenario: Scenario): Engine {
     return unit;
   }
 
-  /** A faction extension offers this ability to the unit (Call to Murder on faction terrain). */
+  /**
+   * A faction extension offers this ability to the unit (Call to Murder on faction terrain), or
+   * the reaction being decided offers it to the unit (Sacred Edifice in the start-of-combat window).
+   */
   function terrainPackAbility(
     state: GameState,
     unitId: UnitId,
@@ -149,6 +152,12 @@ export function createEngine(scenario: Scenario): Engine {
   ): boolean {
     const unit = state.units[unitId];
     if (!unit || !hasExtensions()) return false;
+    if (
+      d.kind === 'reaction' &&
+      d.options.some((o) => o.ability === 'pack' && o.unit === unitId && o.abilityId === abilityId)
+    ) {
+      return true;
+    }
     return packUnitOptions(scenario, state, unit, d).some(
       (o) => o.t === 'ability' && o.abilityId === abilityId,
     );

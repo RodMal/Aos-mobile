@@ -22,6 +22,7 @@
 import {
   abilitiesOf,
   addEffect,
+  effectsOnUnit,
   hasEffectiveKeyword,
   registerAbility,
 } from '../../engine/abilities/effects.js';
@@ -36,6 +37,7 @@ import {
   isFactionTerrainUnit,
   profileOf,
   unitsOf,
+  unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -484,4 +486,138 @@ registerAbility({
   name: 'Scaled Protectors (ignore save modifiers)',
   kind: 'activated',
   effectGrants: (eff, u) => (u.id === eff.targetUnit ? { ignoreSaveModifiers: true } : {}),
+});
+
+// ─── Venomites (Sunblood Pack) ────────────────────────────────────────────────
+
+/** The Sunblood Pack's Venomites token: -1 to hit for combat attacks on the pack while it is there. */
+export const VENOMITES_ID = '0c9a-83a3-310f-ca7b';
+/** The Venomites have been removed (an unmodified save roll of 1), for the rest of the battle. */
+export const VENOMITES_GONE_ID = '0c9a-83a3-310f-ca7b:gone';
+
+/** Whether `unit` still has its Venomites token. */
+export const hasVenomites = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  abilitiesOf(scenario, unit).some((a) => a.id === VENOMITES_ID) &&
+  !effectsOnUnit(state, unit.id).some((e) => e.id === VENOMITES_GONE_ID);
+
+/**
+ * After an action: a unit of `player`'s that made an unmodified save roll of 1 loses its Venomites
+ * token once the attacks are resolved (the damage point is still inflicted).
+ */
+export function venomitesAfterAction(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || !e.dice.save.includes(1)) continue;
+    const unit = ctx.s.units[e.target];
+    if (!unit || unit.owner !== player || !hasVenomites(ctx.scenario, ctx.s, unit)) continue;
+    addEffect(ctx.s, {
+      id: VENOMITES_GONE_ID,
+      name: 'Venomites removed',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Venomites: a save roll of 1 for ${unit.name}. Its Venomites are removed.`,
+    });
+  }
+}
+
+registerAbility({
+  id: VENOMITES_ID,
+  name: 'Venomites',
+  kind: 'passive',
+  bsdata: true,
+  defenceModifiers: (self, sit, scenario, state) =>
+    sit.target.id === self.id && sit.mode === 'fight' && hasVenomites(scenario, state, self)
+      ? [{ stat: 'hit', value: -1, source: 'Venomites' }]
+      : [],
+});
+registerAbility({ id: VENOMITES_GONE_ID, name: 'Venomites removed', kind: 'passive' });
+
+// ─── Sacred Edifice (Realmshaper Engine) ──────────────────────────────────────
+
+export const SACRED_EDIFICE_ID = 'a2c5-1d2c-f359-001d';
+/** Sacred Edifice on one enemy unit: +1 to hit for friendly Seraphon combat attacks on it. */
+export const SACRED_EDIFICE_EFFECT_ID = 'a2c5-1d2c-f359-001d:effect';
+const SACRED_EDIFICE_RANGE = 9;
+
+/** The enemy units within 9" of the Realmshaper Engine `terrain` (Sacred Edifice's targets). */
+export const sacredEdificeTargets = (
+  scenario: Scenario,
+  state: GameState,
+  terrain: UnitState,
+): UnitState[] =>
+  Object.values(state.units).filter(
+    (e) =>
+      e.owner !== terrain.owner &&
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      unitsWithin(scenario, terrain, e, SACRED_EDIFICE_RANGE),
+  );
+
+/** Sacred Edifice, offered in the start-of-combat window when an enemy unit is within 9". */
+export function sacredEdificeOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (unit.abilitiesUsed ?? []).includes(SACRED_EDIFICE_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === SACRED_EDIFICE_ID)
+  ) {
+    return [];
+  }
+  const targets = sacredEdificeTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: SACRED_EDIFICE_ID,
+          name: 'Sacred Edifice',
+          unit: unit.id,
+          cost: 0,
+          targets: [],
+        },
+      ];
+}
+
+export function useSacredEdifice(ctx: Ctx, unit: UnitState): void {
+  if (sacredEdificeOptions(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Sacred Edifice cannot be used now.');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), SACRED_EDIFICE_ID];
+  const targets = sacredEdificeTargets(ctx.scenario, ctx.s, unit);
+  for (const t of targets) {
+    addEffect(ctx.s, {
+      id: SACRED_EDIFICE_EFFECT_ID,
+      name: 'Sacred Edifice (+1 to hit for Seraphon combat attacks)',
+      sourceUnit: unit.id,
+      targetUnit: t.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Sacred Edifice: +1 to hit for Seraphon combat attacks on ${targets.map((t) => t.name).join(', ')} this turn.`,
+  });
+}
+
+registerAbility({ id: SACRED_EDIFICE_ID, name: 'Sacred Edifice', kind: 'activated', bsdata: true });
+registerAbility({
+  id: SACRED_EDIFICE_EFFECT_ID,
+  name: 'Sacred Edifice',
+  kind: 'activated',
+  effectModifiers: (eff, sit, scenario) =>
+    sit.target.id === eff.targetUnit &&
+    sit.mode === 'fight' &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'SERAPHON')
+      ? [{ stat: 'hit', value: 1, source: 'Sacred Edifice' }]
+      : [],
 });
