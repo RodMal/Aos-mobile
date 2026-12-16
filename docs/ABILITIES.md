@@ -571,126 +571,126 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **0 implemented, 0 partly, 116 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **15 implemented, 0 partly, 101 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
-| Ability                               | Unit or group                     | BSData id           | Status  | Task |
-| ------------------------------------- | --------------------------------- | ------------------- | ------- | ---- |
-| Blood-drenched                        | Battle traits                     | eb7f-4967-8702-afca | Missing | BK4  |
-| Blood for the Blood God               | Battle traits                     | 394d-bccb-ffa4-118c | Missing | BK4  |
-| Skulls for the Skull Throne           | Battle traits                     | 3c67-66e4-25ed-6b12 | Missing | BK4  |
-| Murderlust                            | Battle traits (Blood Tithe)       | 6d28-b92b-4fb1-bb0e | Missing | BK4  |
-| Divine Scorn                          | Battle traits (Blood Tithe)       | 4ad6-054b-9e41-1df8 | Missing | BK4  |
-| Punish the Pacifist                   | Battle traits (Blood Tithe)       | 9fd3-0eec-9806-d3c8 | Missing | BK4  |
-| Murder the Mystic                     | Battle traits (Blood Tithe)       | 8385-c7fa-9ff7-7b88 | Missing | BK4  |
-| Glorious Combat or Naught             | Battle traits (Blood Tithe)       | 2b69-3316-d2c2-1441 | Missing | BK4  |
-| Revel in Battle                       | Battle traits (Blood Tithe)       | 83d6-6dad-ffeb-c430 | Missing | BK4  |
-| Slaughter Triumphant                  | Battle traits (Blood Tithe)       | 47d5-9e49-402b-b936 | Missing | BK4  |
-| Cleave Wide the Grin of Khorne        | Battle traits (Blood Tithe)       | 4ec0-1c53-d054-99f3 | Missing | BK4  |
-| Words of Hate                         | Skull Altar (faction terrain)     | 99dd-dc65-dad4-130b | Missing | BK4  |
-| Ascend the Altar                      | Skull Altar (faction terrain)     | 514d-d4ea-c659-2b24 | Missing | BK4  |
-| Hatred of Sorcery                     | Skull Altar (faction terrain)     | ee81-bb7a-1748-2d4d | Missing | BK4  |
-| Descend the Altar                     | Skull Altar (faction terrain)     | e80d-c78e-1c20-8f9d | Missing | BK4  |
-| Obliterating Charge                   | Brass Stampede (formation)        | d6d0-b1cf-2231-15b9 | Missing | BK5  |
-| Butchers of Nations                   | Khornate Legion (formation)       | bc8a-d722-6a86-4161 | Missing | BK5  |
-| Eager Killers                         | Murderhost (formation)            | 989c-d958-d667-7b15 | Missing | BK5  |
-| Tireless Conquerors                   | Bloodbound Warhorde (formation)   | 8dab-6df3-1e4-5b29  | Missing | BK5  |
-| Magical Scorn                         | Heroic Traits                     | 5b7-2469-41a5-fdd6  | Missing | BK5  |
-| Skull Collector                       | Heroic Traits                     | e2dc-52bb-fc82-1e9d | Missing | BK5  |
-| Frenzied Taskmaster                   | Heroic Traits                     | 5f0a-7fd8-8235-9604 | Missing | BK5  |
-| Collar of Contempt                    | Artefacts of Power                | defa-ab8a-3572-9d77 | Missing | BK5  |
-| Butcher's Blade                       | Artefacts of Power                | 3a4f-9b6b-b406-e3da | Missing | BK5  |
-| Ar'gath, the King of Blades           | Artefacts of Power                | 6511-6823-aee9-e30c | Missing | BK5  |
-| Brass Flesh                           | Brazen Mutations                  | 09ea-8035-8a85-f939 | Missing | BK5  |
-| Blade-Limbs                           | Brazen Mutations                  | 0af5-0e0a-bee6-6995 | Missing | BK5  |
-| Scorpion Tails                        | Brazen Mutations                  | dc9d-3a49-8734-5f56 | Missing | BK5  |
-| Lord of the Bloodbound                | Mighty Lord of Khorne             | 7b84-c5e3-59f-7b48  | Missing | BK6  |
-| 'Bring Me Their Skull!'               | Mighty Lord of Khorne             | 82c7-f740-e2fd-74c  | Missing | BK6  |
-| Lord of the Brass Stampede            | Lord of Khorne on Juggernaut      | 1b61-fb90-f68a-a754 | Missing | BK6  |
-| Slaughterous Charge                   | Lord of Khorne on Juggernaut      | d7c0-d49c-ff0c-f39d | Missing | BK6  |
-| Scorn of Sorcery                      | Slaughterpriest                   | 42b8-7de1-1fce-438c | Missing | BK6  |
-| Blood Sacrifice                       | Slaughterpriest                   | 2f51-3ca9-a7cb-c3c3 | Missing | BK6  |
-| Icon of the Blood God                 | Bloodsecrator                     | 3d7e-fb75-4135-ce68 | Missing | BK6  |
-| Rage of Khorne                        | Bloodsecrator                     | 515e-b04d-7594-7427 | Missing | BK6  |
-| Whipped to Fury                       | Bloodstoker                       | 657e-8fc-1908-9580  | Missing | BK6  |
-| Bone-crushing Strikes                 | Skullgrinder                      | e8b2-91c2-d917-3dcb | Missing | BK6  |
-| Tempered by Fury                      | Skullgrinder                      | 89b8-b879-ca54-ec9b | Missing | BK6  |
-| Trophies of Glorious Deaths           | Deathbringer                      | 46c3-b854-c929-9196 | Missing | BK6  |
-| Killer of Kings                       | Deathbringer                      | 195b-e423-0ec6-28e6 | Missing | BK6  |
-| Desecrating Blood Runes               | Realmgore Ritualist               | 4e2a-cf22-f69d-892f | Missing | BK6  |
-| Blood for the Blood God!              | Bloodreavers                      | c6f2-92f-f1cb-2771  | Missing | BK6b |
-| No Respite                            | Blood Warriors                    | 17ba-6833-2266-6f7c | Missing | BK6b |
-| Only the Worthy                       | Blood Warriors (Scourge of Aqshy) | c5b1-5cf9-4359-0b23 | Missing | BK6b |
-| Trial of Skulls                       | Skullreapers                      | a9bf-ea6e-83aa-b00a | Missing | BK6b |
-| Bloodfury                             | Wrathmongers                      | b2c9-c7f6-dea1-637f | Missing | BK6b |
-| Crimson Haze                          | Wrathmongers                      | 96b0-b748-91d7-118d | Missing | BK6b |
-| Horrific Predators                    | Khorgorath                        | 53b4-20b2-dde4-d0c9 | Missing | BK6b |
-| Feast Upon Their Bones                | Khorgorath                        | 26-4c15-b65b-fdc    | Missing | BK6b |
-| Slaughterous Charge                   | Mighty Skullcrushers              | 4b5a-9b7e-b4db-9407 | Missing | BK6b |
-| The Blood Must Flow                   | Bloodmaster, Herald of Khorne     | c54d-2571-272f-79b3 | Missing | BK6c |
-| Slaughterous Charge                   | Skullmaster, Herald of Khorne     | 15b3-5960-41e5-9a52 | Missing | BK6c |
-| Herald of Trampling Death             | Skullmaster, Herald of Khorne     | ca97-fd3e-772d-e23b | Missing | BK6c |
-| Blood Marked                          | Herald of Khorne on Blood Throne  | 12d0-7ad0-b5ee-4012 | Missing | BK6c |
-| Offering of Blood                     | Herald of Khorne on Blood Throne  | de94-f06a-2944-2c47 | Missing | BK6c |
-| Ceaseless Violence                    | Bloodletters                      | 387f-a46e-145c-3e6c | Missing | BK6c |
-| Drawn to Slaughter                    | Bloodletters (Scourge of Aqshy)   | edf4-7ea0-4726-ad35 | Missing | BK6c |
-| Crushing Onslaught                    | Bloodcrushers                     | a25a-83c-23a5-d4c9  | Missing | BK6c |
-| Hunters of Mystics                    | Flesh Hounds                      | ad19-7141-651d-26b9 | Missing | BK6c |
-| Beast                                 | Flesh Hounds                      | 8e01-c681-8a44-8f44 | Missing | BK6c |
-| Gruesome Bombardment                  | Skull Cannon                      | 88b9-89a9-cb26-7e69 | Missing | BK6c |
-| Grind Their Bones, Seize Their Skulls | Skull Cannon                      | 186d-bc82-3631-6bba | Missing | BK6c |
-| Battle Damaged                        | Wrath of Khorne Bloodthirster     | 8813-1cbf-a200-a1e0 | Missing | BK6d |
-| Vengeance of Khorne                   | Wrath of Khorne Bloodthirster     | 34e9-d6e7-8745-b045 | Missing | BK6d |
-| Commander of Tyrants                  | Wrath of Khorne Bloodthirster     | 7ab7-3451-fc0f-c995 | Missing | BK6d |
-| Wrathful Dominance                    | Wrath of Khorne Bloodthirster     | c051-3a66-b8f3-94da | Missing | BK6d |
-| Battle Damaged                        | Bloodthirster of Unfettered Fury  | ab73-a893-5f41-95bb | Missing | BK6d |
-| Ensnaring Lash                        | Bloodthirster of Unfettered Fury  | 5dac-23eb-107b-660d | Missing | BK6d |
-| Beckon the Hunt                       | Bloodthirster of Unfettered Fury  | 9105-a40c-f13-920c  | Missing | BK6d |
-| Battle Damaged                        | Bloodthirster of Insensate Rage   | 2de3-10bd-1c27-c445 | Missing | BK6d |
-| Shattering Charge                     | Bloodthirster of Insensate Rage   | 7014-cac0-86da-e7a2 | Missing | BK6d |
-| Outrageous Carnage                    | Bloodthirster of Insensate Rage   | 7a75-67db-b858-1b30 | Missing | BK6d |
-| Skarbrand's Rage                      | Skarbrand                         | 1da1-b47-89a6-db58  | Missing | BK6d |
-| Roar of Total Rage                    | Skarbrand                         | 341e-7778-5a15-2647 | Missing | BK6d |
-| Inescapable Wrath                     | Skarbrand                         | f1c8-2850-58c0-ebc8 | Missing | BK6d |
-| Prey of the Blood God                 | Karanak                           | 3f27-b7c4-6efd-c774 | Missing | BK6e |
-| Stalk the Prey                        | Karanak                           | cc0b-7545-3f68-8cbd | Missing | BK6e |
-| First of the Pack                     | Karanak                           | bdda-4c1a-3bc5-7824 | Missing | BK6e |
-| Heroes' Bane                          | Skulltaker                        | 2acf-4cab-11c6-caa3 | Missing | BK6e |
-| The Eternal Duel                      | Skulltaker                        | 7e2-dae2-3133-1640  | Missing | BK6e |
-| Drawn by Blood                        | Skulltaker                        | d6d5-c9c6-f562-8114 | Missing | BK6e |
-| Borne on Wings of Blood               | Valkia the Bloody                 | f15c-3565-7b54-5c3b | Missing | BK6e |
-| The Red Angel of Slaughter            | Valkia the Bloody                 | 0015-1e5f-9e5b-d311 | Missing | BK6e |
-| The Gaze of Khorne                    | Valkia the Bloody                 | 902d-90cb-7d38-6c06 | Missing | BK6e |
-| The Slaughterborn                     | Skarr Bloodwrath                  | e0eb-6e2d-e02f-b34  | Missing | BK6e |
-| Murderous Paragon                     | Skarr Bloodwrath                  | e872-86a9-d886-36d3 | Missing | BK6e |
-| Retinue of Blood                      | Khorgos Khul                      | e1e6-89d5-6e05-66da | Missing | BK6e |
-| Master of the Goretide                | Khorgos Khul                      | 239e-10f4-182c-d82a | Missing | BK6e |
-| Reality-Splitting Axe                 | Khorgos Khul                      | 95fd-aa4e-2236-ee2a | Missing | BK6e |
-| Loathe the Arcane                     | Khul Ascended                     | d32c-d632-51a1-2a37 | Missing | BK6e |
-| Ascended Warlord                      | Khul Ascended                     | c81d-d41d-2575-247e | Missing | BK6e |
-| Reality-Splitting Axe                 | Khul Ascended                     | 4784-12e9-1097-166e | Missing | BK6e |
-| Bestial Leap                          | Scyla Anfingrimm                  | 5b6e-69a8-75f1-692b | Missing | BK6e |
-| Brass Collar of Khorne                | Scyla Anfingrimm                  | e874-77bc-e831-8ab0 | Missing | BK6e |
-| Blood for the Blood God!              | Garrek's Reavers                  | 98ee-ea2c-89bf-997e | Missing | BK6f |
-| Grisly Trophies                       | Garrek's Reavers                  | 7dd3-5e7f-47bd-9b86 | Missing | BK6f |
-| No Respite                            | Magore's Fiends                   | c8d1-4ea0-87f7-3e14 | Missing | BK6f |
-| Khornate Hound                        | Kamandora's Blades                | dc77-8585-a55d-1374 | Missing | BK6f |
-| Gather the Skulls                     | Kamandora's Blades                | 2047-b9b2-3dfc-ca0f | Missing | BK6f |
-| Grisly Trophies                       | Gorechosen of Dromm               | 77b1-3c62-b7ff-83f5 | Missing | BK6f |
-| The Scent of Blood                    | Claws of Karanak                  | c5fc-a58e-9094-31d9 | Missing | BK6f |
-| Pack Hunters                          | Claws of Karanak                  | af0-a85e-2565-c69f  | Missing | BK6f |
-| Stoke the Flames                      | Proclamations of Murder           | 6abc-c075-8a94-29fe | Missing | BK7  |
-| Gift of Apoplexy                      | Proclamations of Murder           | 77dd-c510-4ce8-092b | Missing | BK7  |
-| Fetters of Blood                      | Proclamations of Murder           | 5418-a7a1-8d56-2f4b | Missing | BK7  |
-| Blood Boil                            | Blood Blessings of Khorne         | 7110-35e0-803b-2487 | Missing | BK7  |
-| Uncontrollable Rage                   | Blood Blessings of Khorne         | ce16-4ab0-2908-305f | Missing | BK7  |
-| Final Act of Violence                 | Blood Blessings of Khorne         | 3951-df2c-1c3a-2943 | Missing | BK7  |
-| Summon Bleeding Icon                  | Judgements of Khorne              | bb76-cde-8439-1002  | Missing | BK7b |
-| Summon Hexgorger Skulls               | Judgements of Khorne              | b6a5-476a-e7d5-9ceb | Missing | BK7b |
-| Summon Wrath-axe                      | Judgements of Khorne              | fd45-a955-74b-78f   | Missing | BK7b |
-| Hatred's Edge                         | Wrath-axe (manifestation)         | 6e6c-3b92-d121-14c8 | Missing | BK7b |
-| Hexgorgers                            | Hexgorger Skulls (manifestation)  | fa7b-78ca-975e-58d3 | Missing | BK7b |
-| Multiple Parts                        | Hexgorger Skulls (manifestation)  | 2885-e482-ada4-9ce2 | Missing | BK7b |
-| Sigil of Doom                         | Bleeding Icon (manifestation)     | ad16-c968-9563-c280 | Missing | BK7b |
+| Ability                               | Unit or group                     | BSData id           | Status                  | Task |
+| ------------------------------------- | --------------------------------- | ------------------- | ----------------------- | ---- |
+| Blood-drenched                        | Battle traits                     | eb7f-4967-8702-afca | Implemented (BK4, I403) | BK4  |
+| Blood for the Blood God               | Battle traits                     | 394d-bccb-ffa4-118c | Implemented (BK4, I402) | BK4  |
+| Skulls for the Skull Throne           | Battle traits                     | 3c67-66e4-25ed-6b12 | Implemented (BK4, I401) | BK4  |
+| Murderlust                            | Battle traits (Blood Tithe)       | 6d28-b92b-4fb1-bb0e | Implemented (BK4, I404) | BK4  |
+| Divine Scorn                          | Battle traits (Blood Tithe)       | 4ad6-054b-9e41-1df8 | Implemented (BK4, I405) | BK4  |
+| Punish the Pacifist                   | Battle traits (Blood Tithe)       | 9fd3-0eec-9806-d3c8 | Implemented (BK4, I406) | BK4  |
+| Murder the Mystic                     | Battle traits (Blood Tithe)       | 8385-c7fa-9ff7-7b88 | Implemented (BK4, I407) | BK4  |
+| Glorious Combat or Naught             | Battle traits (Blood Tithe)       | 2b69-3316-d2c2-1441 | Implemented (BK4, I408) | BK4  |
+| Revel in Battle                       | Battle traits (Blood Tithe)       | 83d6-6dad-ffeb-c430 | Implemented (BK4, I408) | BK4  |
+| Slaughter Triumphant                  | Battle traits (Blood Tithe)       | 47d5-9e49-402b-b936 | Implemented (BK4, I408) | BK4  |
+| Cleave Wide the Grin of Khorne        | Battle traits (Blood Tithe)       | 4ec0-1c53-d054-99f3 | Implemented (BK4, I408) | BK4  |
+| Words of Hate                         | Skull Altar (faction terrain)     | 99dd-dc65-dad4-130b | Implemented (BK4, I409) | BK4  |
+| Ascend the Altar                      | Skull Altar (faction terrain)     | 514d-d4ea-c659-2b24 | Implemented (BK4, I409) | BK4  |
+| Hatred of Sorcery                     | Skull Altar (faction terrain)     | ee81-bb7a-1748-2d4d | Implemented (BK4, I410) | BK4  |
+| Descend the Altar                     | Skull Altar (faction terrain)     | e80d-c78e-1c20-8f9d | Implemented (BK4, I410) | BK4  |
+| Obliterating Charge                   | Brass Stampede (formation)        | d6d0-b1cf-2231-15b9 | Missing                 | BK5  |
+| Butchers of Nations                   | Khornate Legion (formation)       | bc8a-d722-6a86-4161 | Missing                 | BK5  |
+| Eager Killers                         | Murderhost (formation)            | 989c-d958-d667-7b15 | Missing                 | BK5  |
+| Tireless Conquerors                   | Bloodbound Warhorde (formation)   | 8dab-6df3-1e4-5b29  | Missing                 | BK5  |
+| Magical Scorn                         | Heroic Traits                     | 5b7-2469-41a5-fdd6  | Missing                 | BK5  |
+| Skull Collector                       | Heroic Traits                     | e2dc-52bb-fc82-1e9d | Missing                 | BK5  |
+| Frenzied Taskmaster                   | Heroic Traits                     | 5f0a-7fd8-8235-9604 | Missing                 | BK5  |
+| Collar of Contempt                    | Artefacts of Power                | defa-ab8a-3572-9d77 | Missing                 | BK5  |
+| Butcher's Blade                       | Artefacts of Power                | 3a4f-9b6b-b406-e3da | Missing                 | BK5  |
+| Ar'gath, the King of Blades           | Artefacts of Power                | 6511-6823-aee9-e30c | Missing                 | BK5  |
+| Brass Flesh                           | Brazen Mutations                  | 09ea-8035-8a85-f939 | Missing                 | BK5  |
+| Blade-Limbs                           | Brazen Mutations                  | 0af5-0e0a-bee6-6995 | Missing                 | BK5  |
+| Scorpion Tails                        | Brazen Mutations                  | dc9d-3a49-8734-5f56 | Missing                 | BK5  |
+| Lord of the Bloodbound                | Mighty Lord of Khorne             | 7b84-c5e3-59f-7b48  | Missing                 | BK6  |
+| 'Bring Me Their Skull!'               | Mighty Lord of Khorne             | 82c7-f740-e2fd-74c  | Missing                 | BK6  |
+| Lord of the Brass Stampede            | Lord of Khorne on Juggernaut      | 1b61-fb90-f68a-a754 | Missing                 | BK6  |
+| Slaughterous Charge                   | Lord of Khorne on Juggernaut      | d7c0-d49c-ff0c-f39d | Missing                 | BK6  |
+| Scorn of Sorcery                      | Slaughterpriest                   | 42b8-7de1-1fce-438c | Missing                 | BK6  |
+| Blood Sacrifice                       | Slaughterpriest                   | 2f51-3ca9-a7cb-c3c3 | Missing                 | BK6  |
+| Icon of the Blood God                 | Bloodsecrator                     | 3d7e-fb75-4135-ce68 | Missing                 | BK6  |
+| Rage of Khorne                        | Bloodsecrator                     | 515e-b04d-7594-7427 | Missing                 | BK6  |
+| Whipped to Fury                       | Bloodstoker                       | 657e-8fc-1908-9580  | Missing                 | BK6  |
+| Bone-crushing Strikes                 | Skullgrinder                      | e8b2-91c2-d917-3dcb | Missing                 | BK6  |
+| Tempered by Fury                      | Skullgrinder                      | 89b8-b879-ca54-ec9b | Missing                 | BK6  |
+| Trophies of Glorious Deaths           | Deathbringer                      | 46c3-b854-c929-9196 | Missing                 | BK6  |
+| Killer of Kings                       | Deathbringer                      | 195b-e423-0ec6-28e6 | Missing                 | BK6  |
+| Desecrating Blood Runes               | Realmgore Ritualist               | 4e2a-cf22-f69d-892f | Missing                 | BK6  |
+| Blood for the Blood God!              | Bloodreavers                      | c6f2-92f-f1cb-2771  | Missing                 | BK6b |
+| No Respite                            | Blood Warriors                    | 17ba-6833-2266-6f7c | Missing                 | BK6b |
+| Only the Worthy                       | Blood Warriors (Scourge of Aqshy) | c5b1-5cf9-4359-0b23 | Missing                 | BK6b |
+| Trial of Skulls                       | Skullreapers                      | a9bf-ea6e-83aa-b00a | Missing                 | BK6b |
+| Bloodfury                             | Wrathmongers                      | b2c9-c7f6-dea1-637f | Missing                 | BK6b |
+| Crimson Haze                          | Wrathmongers                      | 96b0-b748-91d7-118d | Missing                 | BK6b |
+| Horrific Predators                    | Khorgorath                        | 53b4-20b2-dde4-d0c9 | Missing                 | BK6b |
+| Feast Upon Their Bones                | Khorgorath                        | 26-4c15-b65b-fdc    | Missing                 | BK6b |
+| Slaughterous Charge                   | Mighty Skullcrushers              | 4b5a-9b7e-b4db-9407 | Missing                 | BK6b |
+| The Blood Must Flow                   | Bloodmaster, Herald of Khorne     | c54d-2571-272f-79b3 | Missing                 | BK6c |
+| Slaughterous Charge                   | Skullmaster, Herald of Khorne     | 15b3-5960-41e5-9a52 | Missing                 | BK6c |
+| Herald of Trampling Death             | Skullmaster, Herald of Khorne     | ca97-fd3e-772d-e23b | Missing                 | BK6c |
+| Blood Marked                          | Herald of Khorne on Blood Throne  | 12d0-7ad0-b5ee-4012 | Missing                 | BK6c |
+| Offering of Blood                     | Herald of Khorne on Blood Throne  | de94-f06a-2944-2c47 | Missing                 | BK6c |
+| Ceaseless Violence                    | Bloodletters                      | 387f-a46e-145c-3e6c | Missing                 | BK6c |
+| Drawn to Slaughter                    | Bloodletters (Scourge of Aqshy)   | edf4-7ea0-4726-ad35 | Missing                 | BK6c |
+| Crushing Onslaught                    | Bloodcrushers                     | a25a-83c-23a5-d4c9  | Missing                 | BK6c |
+| Hunters of Mystics                    | Flesh Hounds                      | ad19-7141-651d-26b9 | Missing                 | BK6c |
+| Beast                                 | Flesh Hounds                      | 8e01-c681-8a44-8f44 | Missing                 | BK6c |
+| Gruesome Bombardment                  | Skull Cannon                      | 88b9-89a9-cb26-7e69 | Missing                 | BK6c |
+| Grind Their Bones, Seize Their Skulls | Skull Cannon                      | 186d-bc82-3631-6bba | Missing                 | BK6c |
+| Battle Damaged                        | Wrath of Khorne Bloodthirster     | 8813-1cbf-a200-a1e0 | Missing                 | BK6d |
+| Vengeance of Khorne                   | Wrath of Khorne Bloodthirster     | 34e9-d6e7-8745-b045 | Missing                 | BK6d |
+| Commander of Tyrants                  | Wrath of Khorne Bloodthirster     | 7ab7-3451-fc0f-c995 | Missing                 | BK6d |
+| Wrathful Dominance                    | Wrath of Khorne Bloodthirster     | c051-3a66-b8f3-94da | Missing                 | BK6d |
+| Battle Damaged                        | Bloodthirster of Unfettered Fury  | ab73-a893-5f41-95bb | Missing                 | BK6d |
+| Ensnaring Lash                        | Bloodthirster of Unfettered Fury  | 5dac-23eb-107b-660d | Missing                 | BK6d |
+| Beckon the Hunt                       | Bloodthirster of Unfettered Fury  | 9105-a40c-f13-920c  | Missing                 | BK6d |
+| Battle Damaged                        | Bloodthirster of Insensate Rage   | 2de3-10bd-1c27-c445 | Missing                 | BK6d |
+| Shattering Charge                     | Bloodthirster of Insensate Rage   | 7014-cac0-86da-e7a2 | Missing                 | BK6d |
+| Outrageous Carnage                    | Bloodthirster of Insensate Rage   | 7a75-67db-b858-1b30 | Missing                 | BK6d |
+| Skarbrand's Rage                      | Skarbrand                         | 1da1-b47-89a6-db58  | Missing                 | BK6d |
+| Roar of Total Rage                    | Skarbrand                         | 341e-7778-5a15-2647 | Missing                 | BK6d |
+| Inescapable Wrath                     | Skarbrand                         | f1c8-2850-58c0-ebc8 | Missing                 | BK6d |
+| Prey of the Blood God                 | Karanak                           | 3f27-b7c4-6efd-c774 | Missing                 | BK6e |
+| Stalk the Prey                        | Karanak                           | cc0b-7545-3f68-8cbd | Missing                 | BK6e |
+| First of the Pack                     | Karanak                           | bdda-4c1a-3bc5-7824 | Missing                 | BK6e |
+| Heroes' Bane                          | Skulltaker                        | 2acf-4cab-11c6-caa3 | Missing                 | BK6e |
+| The Eternal Duel                      | Skulltaker                        | 7e2-dae2-3133-1640  | Missing                 | BK6e |
+| Drawn by Blood                        | Skulltaker                        | d6d5-c9c6-f562-8114 | Missing                 | BK6e |
+| Borne on Wings of Blood               | Valkia the Bloody                 | f15c-3565-7b54-5c3b | Missing                 | BK6e |
+| The Red Angel of Slaughter            | Valkia the Bloody                 | 0015-1e5f-9e5b-d311 | Missing                 | BK6e |
+| The Gaze of Khorne                    | Valkia the Bloody                 | 902d-90cb-7d38-6c06 | Missing                 | BK6e |
+| The Slaughterborn                     | Skarr Bloodwrath                  | e0eb-6e2d-e02f-b34  | Missing                 | BK6e |
+| Murderous Paragon                     | Skarr Bloodwrath                  | e872-86a9-d886-36d3 | Missing                 | BK6e |
+| Retinue of Blood                      | Khorgos Khul                      | e1e6-89d5-6e05-66da | Missing                 | BK6e |
+| Master of the Goretide                | Khorgos Khul                      | 239e-10f4-182c-d82a | Missing                 | BK6e |
+| Reality-Splitting Axe                 | Khorgos Khul                      | 95fd-aa4e-2236-ee2a | Missing                 | BK6e |
+| Loathe the Arcane                     | Khul Ascended                     | d32c-d632-51a1-2a37 | Missing                 | BK6e |
+| Ascended Warlord                      | Khul Ascended                     | c81d-d41d-2575-247e | Missing                 | BK6e |
+| Reality-Splitting Axe                 | Khul Ascended                     | 4784-12e9-1097-166e | Missing                 | BK6e |
+| Bestial Leap                          | Scyla Anfingrimm                  | 5b6e-69a8-75f1-692b | Missing                 | BK6e |
+| Brass Collar of Khorne                | Scyla Anfingrimm                  | e874-77bc-e831-8ab0 | Missing                 | BK6e |
+| Blood for the Blood God!              | Garrek's Reavers                  | 98ee-ea2c-89bf-997e | Missing                 | BK6f |
+| Grisly Trophies                       | Garrek's Reavers                  | 7dd3-5e7f-47bd-9b86 | Missing                 | BK6f |
+| No Respite                            | Magore's Fiends                   | c8d1-4ea0-87f7-3e14 | Missing                 | BK6f |
+| Khornate Hound                        | Kamandora's Blades                | dc77-8585-a55d-1374 | Missing                 | BK6f |
+| Gather the Skulls                     | Kamandora's Blades                | 2047-b9b2-3dfc-ca0f | Missing                 | BK6f |
+| Grisly Trophies                       | Gorechosen of Dromm               | 77b1-3c62-b7ff-83f5 | Missing                 | BK6f |
+| The Scent of Blood                    | Claws of Karanak                  | c5fc-a58e-9094-31d9 | Missing                 | BK6f |
+| Pack Hunters                          | Claws of Karanak                  | af0-a85e-2565-c69f  | Missing                 | BK6f |
+| Stoke the Flames                      | Proclamations of Murder           | 6abc-c075-8a94-29fe | Missing                 | BK7  |
+| Gift of Apoplexy                      | Proclamations of Murder           | 77dd-c510-4ce8-092b | Missing                 | BK7  |
+| Fetters of Blood                      | Proclamations of Murder           | 5418-a7a1-8d56-2f4b | Missing                 | BK7  |
+| Blood Boil                            | Blood Blessings of Khorne         | 7110-35e0-803b-2487 | Missing                 | BK7  |
+| Uncontrollable Rage                   | Blood Blessings of Khorne         | ce16-4ab0-2908-305f | Missing                 | BK7  |
+| Final Act of Violence                 | Blood Blessings of Khorne         | 3951-df2c-1c3a-2943 | Missing                 | BK7  |
+| Summon Bleeding Icon                  | Judgements of Khorne              | bb76-cde-8439-1002  | Missing                 | BK7b |
+| Summon Hexgorger Skulls               | Judgements of Khorne              | b6a5-476a-e7d5-9ceb | Missing                 | BK7b |
+| Summon Wrath-axe                      | Judgements of Khorne              | fd45-a955-74b-78f   | Missing                 | BK7b |
+| Hatred's Edge                         | Wrath-axe (manifestation)         | 6e6c-3b92-d121-14c8 | Missing                 | BK7b |
+| Hexgorgers                            | Hexgorger Skulls (manifestation)  | fa7b-78ca-975e-58d3 | Missing                 | BK7b |
+| Multiple Parts                        | Hexgorger Skulls (manifestation)  | 2885-e482-ada4-9ce2 | Missing                 | BK7b |
+| Sigil of Doom                         | Bleeding Icon (manifestation)     | ad16-c968-9563-c280 | Missing                 | BK7b |
 
 ## Summoned manifestations
 

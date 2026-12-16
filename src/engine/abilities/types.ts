@@ -33,6 +33,15 @@ export interface UnitGrants {
   ignoreSaveModifiers?: boolean;
   /** Negative modifiers to the unit's save rolls (including Rend) are ignored (Witchbrew). */
   ignoreNegativeSaveModifiers?: boolean;
+  /**
+   * Positive modifiers to the unit's save rolls (including a negative Rend modifier) are ignored
+   * (Blood-drenched: Wild-eyed Brutality).
+   */
+  ignorePositiveSaveModifiers?: boolean;
+  /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
+  cannotMove?: boolean;
+  /** Added to the unit's chanting rolls only (Words of Hate). */
+  chantingBonus?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
