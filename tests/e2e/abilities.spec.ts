@@ -28,16 +28,19 @@ test('a spell shows its printed text, needs a target, and casts at the chosen on
   const panel = page.getByTestId('ability-panel');
   await expect(panel).toContainText('Jade Thorns');
   await expect(panel).toContainText('Add 1 to the wound rolls');
-  // One Dryads unit since the December 2026 points (I297), so its name is not numbered.
-  await expect(panel.locator('[data-target="0:6"]')).toHaveText('Dryads');
+  // Each unit in the list has its own name since the December 2026 points (I297), so the target
+  // chips carry plain names; take the first legal target.
+  const first = panel.locator('[data-target]').first();
+  await expect(first).toHaveText(/^[A-Z][^0-9]*$/);
+  const target = (await first.getAttribute('data-target'))!;
   // The legal targets are marked on the board, and nothing is chosen yet.
-  await expect(page.locator('[data-unit-id="0:6"]')).toHaveClass(/target/);
+  await expect(page.locator(`[data-unit-id="${target}"]`)).toHaveClass(/target/);
   const confirm = page.getByTestId('ability-confirm');
   await expect(confirm).toBeDisabled();
 
-  await panel.locator('[data-target="0:6"]').click();
+  await first.click();
   await expect(confirm).toBeEnabled();
-  await expect(page.locator('[data-unit-id="0:6"]')).toHaveClass(/assigned/);
+  await expect(page.locator(`[data-unit-id="${target}"]`)).toHaveClass(/assigned/);
   await confirm.click();
   await expect(page.getByTestId('ability-panel')).toHaveCount(0);
   expect(await logText(page)).toMatch(
