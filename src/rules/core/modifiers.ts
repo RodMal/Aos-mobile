@@ -81,8 +81,9 @@ export function attackModifiers(
     out.push({ stat: 'damage', value: charge, source: 'Charge', appliesToCompanion: true });
   }
   const fromAbilities = abilityAttackModifiers(scenario, state, a);
+  const grants = unitGrants(scenario, state, a.attacker);
   // Beloved Leader (I228): negative hit and wound modifiers from enemy abilities are ignored.
-  const beloved = unitGrants(scenario, state, a.attacker).ignoreEnemyHitWoundPenalties;
+  const beloved = grants.ignoreEnemyHitWoundPenalties;
   out.push(
     ...(beloved
       ? fromAbilities.filter(
@@ -104,6 +105,15 @@ export function attackModifiers(
   const bp = battleplanRules(scenario.battlefield.id);
   if (bp.attackModifiers) {
     out.push(...bp.attackModifiers(scenario, state, a));
+  }
+  // Dreaded Far and Wide (non-Companion attacks) and Key to the Larder (combat attacks): every
+  // negative modifier to hit and wound rolls is ignored (I308, I311).
+  const companion = a.weapon.abilities.some((x) => x.t === 'companion');
+  if (
+    (grants.ignoreNegativeHitWound && !companion) ||
+    (grants.ignoreNegativeCombatHitWound && a.mode === 'fight')
+  ) {
+    return out.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
   }
   return out;
 }

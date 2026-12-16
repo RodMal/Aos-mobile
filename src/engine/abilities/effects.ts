@@ -46,6 +46,7 @@ let effectWeaponCount = 0;
 let critOnCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
+let firstDamageCache: AbilityDefinition[] | null = null;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
@@ -56,6 +57,7 @@ export function registerAbility(def: AbilityDefinition): void {
   REGISTRY.set(def.id, def);
   traitCache = null;
   hideCache = null;
+  firstDamageCache = null;
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
@@ -320,6 +322,36 @@ export function controlScoreCap(state: GameState, unit: UnitState, scenario?: Sc
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
 export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
+}
+
+/** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
+export function pileInPrevented(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsPileIn);
+}
+
+/**
+ * `unit` has just used a command (paid for and recorded): true when an effect on it makes the
+ * command have no effect (Mantle of Entrails).
+ */
+export function commandNegated(ctx: StepCtx, unit: UnitState): boolean {
+  for (const eff of effectsOnUnit(ctx.s, unit.id)) {
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectNegatesCommand?.(ctx, eff, unit)) return true;
+  }
+  return false;
+}
+
+/** Runs the abilities of `unit` that act once it has resolved 'Eruption of Fury' (Rusty Grater). */
+export function afterEruptionOfFury(ctx: StepCtx, unit: UnitState): void {
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    REGISTRY.get(a.id)?.afterEruptionOfFury?.(ctx, unit);
+  }
+}
+
+/** Abilities that ignore the first damage point allocated to a unit each phase (A Choice Cut). */
+export function ignoreFirstDamageDefinitions(): AbilityDefinition[] {
+  firstDamageCache ??= [...REGISTRY.values()].filter((d) => d.ignoresFirstDamage);
+  return firstDamageCache;
 }
 
 /** The unit `attacker`'s melee attacks must all target, when an effect says so (Murderous Duellist). */
@@ -621,6 +653,13 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     }
   }
 
+  // Dreaded Far and Wide: negative modifiers to charge rolls and to their dice are ignored.
+  if (grants.ignoreNegativeCharge) {
+    grants.chargeRollModifier -= grants.chargeRollPenalty ?? 0;
+    delete grants.chargeRollPenalty;
+    delete grants.chargeDiceFewer;
+  }
+
   return grants;
 }
 
@@ -706,7 +745,12 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
   }
   if (add.moveBonus) into.moveBonus = (into.moveBonus ?? 0) + add.moveBonus;
-  if (add.chargeRollModifier) into.chargeRollModifier += add.chargeRollModifier;
+  if (add.chargeRollModifier) {
+    into.chargeRollModifier += add.chargeRollModifier;
+    if (add.chargeRollModifier < 0) {
+      into.chargeRollPenalty = (into.chargeRollPenalty ?? 0) + add.chargeRollModifier;
+    }
+  }
   if (add.retreatAndShoot) into.retreatAndShoot = true;
   if (add.noRetreatDamage) into.noRetreatDamage = true;
   if (add.chargeMatchHighest) into.chargeMatchHighest = true;
@@ -760,6 +804,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
       add.unmodifiedHitsFailUpTo,
     );
   }
+  if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
+  if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
+  if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
 }
 
 /**
