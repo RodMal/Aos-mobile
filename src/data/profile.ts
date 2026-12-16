@@ -17,6 +17,11 @@ export type WeaponAbility =
   | { t: 'companion' }
   | { t: 'shootInCombat' }
   | { t: 'chargeDamage'; value: number }
+  /**
+   * Blades of Khorne's "Blood-hungry": a tag with no effect of its own, which faction
+   * abilities (Blood-drenched) refer to (BK1, I400).
+   */
+  | { t: 'bloodHungry' }
   /** `keyword` is upper case; "CHARGE" means the target charged this turn. */
   | { t: 'anti'; keyword: string; rend: number };
 
@@ -126,9 +131,11 @@ export function parseWeaponAbility(raw: string): WeaponAbility | null {
   if (lower === 'crit (mortal)') return { t: 'critMortal' };
   if (lower === 'companion') return { t: 'companion' };
   if (lower === 'shoot in combat') return { t: 'shootInCombat' };
+  if (lower === 'blood-hungry') return { t: 'bloodHungry' };
   const charge = /^charge \(\+(\d+) damage\)$/i.exec(s);
   if (charge) return { t: 'chargeDamage', value: Number(charge[1]) };
-  const anti = /^anti-(.+?)\s*\(\+(\d+) rend\)$/i.exec(s);
+  // The opening bracket is optional: the data prints "Anti-Cavalry +1 Rend)" once (I400).
+  const anti = /^anti-(.+?)\s*\(?\+(\d+) rend\)$/i.exec(s);
   if (anti) return { t: 'anti', keyword: anti[1]!.trim().toUpperCase(), rend: Number(anti[2]) };
   return null;
 }

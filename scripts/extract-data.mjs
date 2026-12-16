@@ -21,6 +21,7 @@ const FACTIONS = [
   'daughters-of-khaine',
   'cities-of-sigmar',
   'ogor-mawtribes',
+  'blades-of-khorne',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';
