@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the Lore of Celestial Manipulation (Empower Celestite, Celestial Reinforcements; re-check Comet's Call, which still runs its old text) and Prayers to the Old Ones (Bite of Chotec, Speed of Huanchi, Teachings of Tepok) work and are tested.
-- **Notes**: Left by D1d (I285): Expert Beasthandlers lets the modifiers of an effect whose ability is of kind spell or prayer reach Companion weapons, so register each new spell's and prayer's effects under the spell's or prayer's own id (or with that kind). Bite of Chotec is done (I291, `src/rules/factions/seraphonLores.ts`). The owner's list has no Wizard, so the prayers come first.
+- **Notes**: Left by D1d (I285): Expert Beasthandlers lets the modifiers of an effect whose ability is of kind spell or prayer reach Companion weapons, so register each new spell's and prayer's effects under the spell's or prayer's own id (or with that kind). Bite of Chotec (I291) and Teachings of Tepok (I292) are done (`src/rules/factions/seraphonLores.ts`). The owner's list has no Wizard, so the prayers come first.
 
 ### D1g Other Seraphon warscrolls (2026)
 
