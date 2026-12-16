@@ -128,6 +128,38 @@ describe('the memory', () => {
     }
   });
 
+  it('fits the adjustment within each matchup, not on the armies’ different results', () => {
+    // As one army the NPC wins 4 games in 5, as the other 1 in 2; tacticProgress sits at a
+    // different level for each army and says nothing about the result within an army.
+    const games: StoredGame[] = Array.from({ length: 40 }, (_, i) => {
+      const first = i % 2 === 0;
+      const won = first ? i % 10 !== 0 : i % 4 === 1;
+      return {
+        ...game(i),
+        result: won ? 1 : 0,
+        x: Array.from({ length: 5 }, (_, r) =>
+          FEATURE_NAMES.map((n) =>
+            n === 'vpDiff'
+              ? (won ? 1 : -1) * r + (r % 2 ? 2 : -2)
+              : n === 'tacticProgress'
+                ? first
+                  ? 0.24
+                  : -0.7
+                : 0,
+          ),
+        ),
+        matchup: first ? 'seraphon:sylvaneth' : 'sylvaneth:seraphon',
+      };
+    });
+    const within = fitWeightDelta(games, FEATURE_NAMES, champion.weights);
+    expect(Math.abs(within.tacticProgress!)).toBeLessThan(0.005);
+    // Pooled (games stored without a matchup), the feature takes the credit for the armies.
+    const pooled = games.map(({ matchup: _, ...g }) => g);
+    expect(fitWeightDelta(pooled, FEATURE_NAMES, champion.weights).tacticProgress).toBeGreaterThan(
+      0.01,
+    );
+  });
+
   it('clamps a stored adjustment beyond ±15% when it is applied', () => {
     const m = { ...emptyMemory(champion, RULES), weightDelta: { aliveShare: 0.9 } };
     expect(adaptedConfig(champion, m).weights.aliveShare).toBeCloseTo(
@@ -232,6 +264,8 @@ describe('observing a game', () => {
     const chances = g.charge.reduce((s, c) => s + c[1], 0);
     expect(chances).toBeGreaterThan(0);
     expect(Object.keys(g.commands).length).toBeGreaterThan(0);
+    // The NPC (player 1) plays Seraphon against the owner's Sylvaneth.
+    expect(g.matchup).toBe('seraphon:sylvaneth');
   }, 30_000);
 
   it('keeps what replays of a record that stops being legal, with the app-given result', () => {
