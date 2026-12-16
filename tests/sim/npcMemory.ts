@@ -41,7 +41,7 @@ export const scriptedOwner: Policy = (e, s) => {
 };
 
 export const TRAINING_SEEDS = { from: 101, count: 10 };
-// Seeds 1001-1020 since the December 2026 points (owner, I298); 1-20 before.
+// Seeds 1001-1020 since the December 2026 points (owner, I284); 1-20 before.
 export const TEST_SEEDS = { from: 1001, count: 20 };
 
 /** The memory after the NPC (the champion) played the owner on the training seeds. */

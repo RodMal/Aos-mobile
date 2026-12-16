@@ -6,7 +6,7 @@ import { openPosition } from './positions.js';
 test('Eruption of Fury: choose how many rage dice and the target, then spend them', async ({
   page,
 }, info) => {
-  // As the Seraphon player: since the December 2026 points (I297) the Sylvaneth, the attacker
+  // As the Seraphon player: since the December 2026 points (I299) the Sylvaneth, the attacker
   // with one rage die a round, rarely end a turn in combat with two rage dice to spend.
   const position = await openPosition(
     page,

@@ -1,0 +1,146 @@
+/**
+ * D1g: the other 2026 Seraphon warscroll abilities, from data/factions/seraphon.json; readings
+ * from I297. The Kroak list has a Kroxigor unit and a Saurus Scar-Veteran on Carnosaur.
+ */
+import { describe, expect, it } from 'vitest';
+import { SERAPHON_SUNCLAW_KROAK, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import { chooseAction } from '../../ai/baseline.js';
+import { abilitiesOf, abilityWeapon } from '../../engine/abilities/effects.js';
+import { profileOf } from '../../engine/query.js';
+import { startOfCombatAbilities } from '../../engine/anyPhase.js';
+import { weaponMods } from '../../engine/combat.js';
+import { createEngine, createScenario, type GameState } from '../../engine/index.js';
+import {
+  editable,
+  enterCombat,
+  keepOnly,
+  placeUnit,
+  startGame,
+  weapon,
+} from '../../engine/test-helpers.js';
+import type { Action, UnitId } from '../../engine/types.js';
+import {
+  ENFORCER_EFFECT_ID,
+  ENFORCER_IDS,
+  ENFORCER_USED,
+  THICK_SCALES_IDS,
+} from './seraphonWarscrolls.js';
+
+const scenario = createScenario([
+  { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
+  SYLVANETH_LORDS_OF_THE_CLAN,
+]);
+const engine = createEngine(scenario);
+const KROXIGOR = '0:3';
+const CARNOSAUR = '0:4';
+const WARRIORS = '0:5';
+const BELTHANOS = '1:1';
+const DRYADS = '1:6';
+
+/** Only the units in `at`, placed there; round 2, no command points, `asterisms` witnessed. */
+function arena(
+  at: Record<string, [number, number]>,
+  phase: GameState['phase'],
+  asterisms: string[] = [],
+): GameState {
+  const s = editable(startGame(engine, 1));
+  keepOnly(s, Object.keys(at));
+  for (const [id, [x, y]] of Object.entries(at)) placeUnit(scenario, s, id, x, y);
+  s.phase = phase;
+  s.stack = [];
+  s.round = 2;
+  for (const p of [0, 1] as const) {
+    s.players[p].cp = 0;
+    s.players[p].usedOncePerTurn = [];
+    s.players[p].usedOncePerBattle = [];
+  }
+  s.players[0].ext = {
+    seraphon: {
+      asterisms,
+      stages: ['astromatrix', 'leyLines', 'realmshaper'],
+      completed: [],
+      spells: 0,
+      roundUsed: [],
+    },
+  };
+  return s;
+}
+
+describe('Thick Scales (c452-58ba-e612-df07, 0570-cf1b-37ea-1473; I297)', () => {
+  const s = arena({ [KROXIGOR]: [30, 30], [WARRIORS]: [10, 10], [DRYADS]: [30, 50] }, 'shooting');
+  const mods = (target: UnitId, w = weapon({ kind: 'ranged', range: 18, rend: 1 }), shoot = true) =>
+    weaponMods(scenario, s, s.units[DRYADS]!, s.units[target]!, w, shoot ? 'shoot' : 'fight');
+
+  it('is the Kroxigor’s, on both Kroxigor warscrolls', () => {
+    expect(abilitiesOf(scenario, s.units[KROXIGOR]!).map((a) => a.id)).toContain(
+      THICK_SCALES_IDS[0],
+    );
+    expect(THICK_SCALES_IDS).toHaveLength(2);
+  });
+
+  it('takes 1 from the Rend of shooting attacks that target the unit, and only those', () => {
+    expect(mods(KROXIGOR).rend).toBe(-1);
+    expect(mods(WARRIORS).rend).toBe(0);
+    expect(mods(KROXIGOR, weapon({ rend: 1 }), false).rend).toBe(0);
+  });
+});
+
+describe('Enforcer of the Great Plan (4a4c-b268-8ec0-3a38, 61ac-f0b3-3667-7b0f; I298)', () => {
+  const ENFORCER = ENFORCER_IDS[1];
+  // The Scar-Veteran within 1" of Belthanos, in the combat phase of `active`.
+  const field = (opts: { asterisms?: string[]; active?: 0 | 1 } = {}) => {
+    const s = arena({ [CARNOSAUR]: [30, 37], [BELTHANOS]: [30, 30] }, 'charge', opts.asterisms);
+    s.active = opts.active ?? 0;
+    return enterCombat(engine, s);
+  };
+  const option = (s: GameState) => {
+    const d = engine.decision(s);
+    if (d?.kind !== 'reaction' || d.player !== 0) return undefined;
+    return d.options.find((o) => o.ability === 'pack' && o.abilityId === ENFORCER);
+  };
+  const use: Action = { t: 'ability', unit: CARNOSAUR, abilityId: ENFORCER };
+  const relic = (s: GameState) => {
+    const u = s.units[CARNOSAUR]!;
+    const w = profileOf(scenario, u).weapons.find((x) => x.name === 'Relic Celestite Weapon')!;
+    return abilityWeapon(scenario, s, u, w);
+  };
+  const jaws = (s: GameState) => {
+    const u = s.units[CARNOSAUR]!;
+    const w = profileOf(scenario, u).weapons.find((x) => x.name !== 'Relic Celestite Weapon')!;
+    return abilityWeapon(scenario, s, u, w);
+  };
+
+  it('is offered at the start of either player’s combat phase, to the unit in combat', () => {
+    expect(option(field())).toBeDefined();
+    // In the enemy's combat phase, the enemy's window comes first; this player's is next.
+    const enemyTurn = field({ active: 1 });
+    expect(
+      startOfCombatAbilities(scenario, enemyTurn, 0).some((o) => o.abilityId === ENFORCER),
+    ).toBe(true);
+    const apart = arena({ [CARNOSAUR]: [30, 50], [BELTHANOS]: [30, 30] }, 'charge');
+    expect(option(enterCombat(engine, apart))).toBeUndefined();
+  });
+
+  it('gives the Relic Celestite Weapon Crit (2 Hits) and +X Attacks for the turn', () => {
+    const before = relic(field());
+    const r = engine.apply(field({ asterisms: ['Eye of Tepok', 'Jaws of Itzl'] }), use);
+    const after = relic(r.state);
+    expect(after.abilities.some((a) => a.t === 'crit2Hits')).toBe(true);
+    expect(after.attacks.plus).toBe(before.attacks.plus + 2);
+    expect(jaws(r.state).abilities.some((a) => a.t === 'crit2Hits')).toBe(false);
+    expect(r.state.effects?.find((e) => e.id === ENFORCER_EFFECT_ID)?.expires).toBe('turn');
+    expect(r.state.players[0].usedOncePerTurn).toContain(ENFORCER_USED);
+    expect(option(r.state)).toBeUndefined();
+  });
+
+  it('adds no attacks with no asterism witnessed, but still gives Crit (2 Hits)', () => {
+    const before = relic(field());
+    const r = engine.apply(field(), use);
+    expect(relic(r.state).attacks.plus).toBe(before.attacks.plus);
+    expect(relic(r.state).abilities.some((a) => a.t === 'crit2Hits')).toBe(true);
+  });
+
+  it('the computer uses it when offered', () => {
+    expect(chooseAction(engine, field())).toEqual(use);
+  });
+});

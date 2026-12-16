@@ -25,7 +25,7 @@ function items(f: Faction): Record<'warscrolls' | 'enhancements' | 'formations',
   };
 }
 
-describe('December 2026 battlescroll points (I297)', () => {
+describe('December 2026 battlescroll points (I299)', () => {
   for (const [slug, update] of Object.entries(POINTS_UPDATE)) {
     const raw = items(RAW[slug]!);
     const live = items(FACTIONS[slug]!);

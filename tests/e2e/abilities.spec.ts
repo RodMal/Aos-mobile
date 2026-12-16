@@ -28,7 +28,7 @@ test('a spell shows its printed text, needs a target, and casts at the chosen on
   const panel = page.getByTestId('ability-panel');
   await expect(panel).toContainText('Jade Thorns');
   await expect(panel).toContainText('Add 1 to the wound rolls');
-  // Each unit in the list has its own name since the December 2026 points (I297), so the target
+  // Each unit in the list has its own name since the December 2026 points (I299), so the target
   // chips carry plain names; take the first legal target.
   const first = panel.locator('[data-target]').first();
   await expect(first).toHaveText(/^[A-Z][^0-9]*$/);

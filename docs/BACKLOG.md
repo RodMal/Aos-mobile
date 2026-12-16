@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
-- **Notes**: Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. Ask the owner what the casting roll of 2D6 does (it names no casting value) before building it.
+- **Notes**: Done in the first D1g PR: Thick Scales and Enforcer of the Great Plan (I297, I298). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. Ask the owner what the casting roll of 2D6 does (it names no casting value) before building it.
 
 ### M5m2 The NPC that learns the owner wins more than the champion again
 
@@ -59,12 +59,26 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT0 Plan Disciples of Tzeentch
+### DT4 to DT7 Disciples of Tzeentch abilities
 
-- **After BK9**
-- **Tier**: sonnet
-- **Touches**: docs
-- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
+- **After DT3** (DT0 to DT3 are done: `docs/factions/disciples-of-tzeentch.md`); batches as lettered in the DT2 audit
+- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
+- **Touches**: rules, engine
+- **Done when** (each batch): playbook step 4. Fate points, masked by illusion and the spell reactions need engine hooks first (plan, What the faction needs from the engine).
+
+### DT8 The NPC plays Disciples of Tzeentch
+
+- **After DT7**
+- **Tier**: sonnet+review
+- **Touches**: ai
+- **Done when**: playbook step 5 (plan, The NPC).
+
+### DT9 Seven factions everywhere
+
+- **After DT8**
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Disciples of Tzeentch.
 
 ## Waiting on the owner
 

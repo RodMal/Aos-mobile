@@ -45,6 +45,7 @@ describe('without a pack', () => {
       'cities-of-sigmar',
       'ogor-mawtribes',
       'blades-of-khorne',
+      'disciples-of-tzeentch',
     ]);
     expect(isKnownFaction('testlings')).toBe(false);
     expect(packRefsFor([SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_STARHOST])).toEqual([]);
@@ -85,6 +86,7 @@ describe('with the fake pack', () => {
       'cities-of-sigmar',
       'ogor-mawtribes',
       'blades-of-khorne',
+      'disciples-of-tzeentch',
       'testlings',
     ]);
     expect(factionSlugs().map(factionLabel)).toEqual([
@@ -94,6 +96,7 @@ describe('with the fake pack', () => {
       'Cities of Sigmar',
       'Ogor Mawtribes',
       'Blades of Khorne',
+      'Disciples of Tzeentch',
       'Testlings (fake test pack)',
     ]);
     const titles = pickableLists([]).map((l) => l.title);

@@ -3,7 +3,7 @@ import type { Faction } from './schema/index.js';
 /**
  * The December 2026 battlescroll's points (GW "Battle Profiles and Rules Updates, December
  * 2026", the starred rows), applied over the BSData-derived faction files until a data refresh
- * brings them in (RULES-DECISIONS I297, data/SOURCE.md). The faction JSON is never edited by
+ * brings them in (RULES-DECISIONS I299, data/SOURCE.md). The faction JSON is never edited by
  * hand, so the new prices live here, keyed by the data's ids. Each entry also names the price
  * it replaces: `pointsUpdate.test.ts` fails when the data no longer has that price (a refresh
  * landed), so the entry can be dropped instead of silently doing nothing.

@@ -5,6 +5,7 @@ import {
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   listPoints,
   LORE_POINTS_COUNTED,
   resolveArmy,
@@ -41,7 +42,7 @@ describe('built-in lists (I121)', () => {
     });
   }
 
-  it('the Sylvaneth list is 1990 points at the December 2026 points (I297)', () => {
+  it('the Sylvaneth list is 1990 points at the December 2026 points (I299)', () => {
     expect(listPoints(SYLVANETH_LORDS_OF_THE_CLAN)).toEqual({
       units: 1960,
       enhancements: 30,
@@ -73,7 +74,7 @@ describe('built-in lists (I121)', () => {
     ]);
   });
 
-  it('the Daughters of Khaine list (DK3) is 1920 points and 39 models at the December 2026 points (I297)', () => {
+  it('the Daughters of Khaine list (DK3) is 1920 points and 39 models at the December 2026 points (I299)', () => {
     const list = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
     expect(list.title).toBe('Daughters of Khaine: Coven of Blood');
     const p = listPoints(list);
@@ -83,7 +84,7 @@ describe('built-in lists (I121)', () => {
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(39);
   });
-  it('the Cities of Sigmar list (CS3) is 1900 points and 40 models at the December 2026 points (I297)', () => {
+  it('the Cities of Sigmar list (CS3) is 1900 points and 40 models at the December 2026 points (I299)', () => {
     const list = CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS;
     expect(list.title).toBe('Cities of Sigmar: Collegiate Exemplars');
     expect(checkList(list).legal).toBe(true);
@@ -127,6 +128,27 @@ describe('built-in lists (I121)', () => {
       u.enhancements.some((e) => e.ability.name === 'Scorpion Tails'),
     );
     expect(tails.map((u) => u.profile.name)).toEqual(['Blood Warriors (Scourge of Aqshy)']);
+  });
+  it("the owner's Disciples of Tzeentch list (DT3) is 1990 points and 62 models from the data", () => {
+    const list = DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS;
+    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1950, 40, 0, 0, 0, 1990,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(62);
+    // The owner's ruling (I500): the export less the Regiment 1 Chaos Spawn of Tzeentch.
+    const spawn = list.units.filter((u) => u.name === 'Chaos Spawn of Tzeentch');
+    expect(spawn.map((u) => u.regiment)).toEqual([0]);
+    const enhanced = army.units
+      .filter((u) => u.enhancements.length > 0)
+      .map((u) => [u.profile.name, u.enhancements.map((e) => e.ability.name)]);
+    expect(enhanced).toEqual([
+      ['Lord of Change', ['Fate Slicer']],
+      ['Fateskimmer, Herald of Tzeentch on Burning Chariot', ['Silver Summoner']],
+      ['Burning Chariot of Tzeentch', ['Vision of Arcane Sacrifice']],
+    ]);
   });
 });
 
