@@ -107,7 +107,11 @@ function fresh(ids?: UnitId[], seed = 1): GameState {
   for (const p of s.players) {
     p.rageDice = 0;
     p.cp = 4;
+    // Murderlust costs nothing, so the start of the game may already have unlocked it: start clean.
+    p.usedOncePerTurn = [];
+    if (p.ext?.[KHORNE_PACK_ID]) p.ext[KHORNE_PACK_ID] = { tithe: 0 };
   }
+  s.effects = (s.effects ?? []).filter((e) => e.id !== BLOOD_DRENCHED_ID);
   return s;
 }
 
@@ -386,7 +390,8 @@ describe('Blades of Khorne battle traits and Skull Altar (BK4)', () => {
     for (let rng = 1; rng < 200; rng++) {
       s = fresh([PRIEST, DRYCHA]);
       s.rng = rng;
-      unlock(s, DIVINE_SCORN_ID);
+      // Murderlust costs nothing: unlock it too, so Skulls for the Skull Throne is not asked first.
+      unlock(s, MURDERLUST_ID, DIVINE_SCORN_ID);
       placeNear(s, PRIEST, DRYCHA, 5);
       const ctx = ctxOf(s);
       EXT.startOfTurn!(ctx, 0);
