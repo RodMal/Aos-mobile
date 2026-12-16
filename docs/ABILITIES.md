@@ -571,7 +571,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **51 implemented, 0 partly, 65 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **63 implemented, 0 partly, 53 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                   | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ------------------------ | ---- |
@@ -626,18 +626,18 @@ Counts: **51 implemented, 0 partly, 65 missing** (116 rows). These rows are not 
 | Horrific Predators                    | Khorgorath                        | 53b4-20b2-dde4-d0c9 | Implemented (BK6b, I425) | BK6b |
 | Feast Upon Their Bones                | Khorgorath                        | 26-4c15-b65b-fdc    | Implemented (BK6b, I425) | BK6b |
 | Slaughterous Charge                   | Mighty Skullcrushers              | 4b5a-9b7e-b4db-9407 | Implemented (BK6b, I419) | BK6b |
-| The Blood Must Flow                   | Bloodmaster, Herald of Khorne     | c54d-2571-272f-79b3 | Missing                  | BK6c |
-| Slaughterous Charge                   | Skullmaster, Herald of Khorne     | 15b3-5960-41e5-9a52 | Missing                  | BK6c |
-| Herald of Trampling Death             | Skullmaster, Herald of Khorne     | ca97-fd3e-772d-e23b | Missing                  | BK6c |
-| Blood Marked                          | Herald of Khorne on Blood Throne  | 12d0-7ad0-b5ee-4012 | Missing                  | BK6c |
-| Offering of Blood                     | Herald of Khorne on Blood Throne  | de94-f06a-2944-2c47 | Missing                  | BK6c |
-| Ceaseless Violence                    | Bloodletters                      | 387f-a46e-145c-3e6c | Missing                  | BK6c |
-| Drawn to Slaughter                    | Bloodletters (Scourge of Aqshy)   | edf4-7ea0-4726-ad35 | Missing                  | BK6c |
-| Crushing Onslaught                    | Bloodcrushers                     | a25a-83c-23a5-d4c9  | Missing                  | BK6c |
-| Hunters of Mystics                    | Flesh Hounds                      | ad19-7141-651d-26b9 | Missing                  | BK6c |
-| Beast                                 | Flesh Hounds                      | 8e01-c681-8a44-8f44 | Missing                  | BK6c |
-| Gruesome Bombardment                  | Skull Cannon                      | 88b9-89a9-cb26-7e69 | Missing                  | BK6c |
-| Grind Their Bones, Seize Their Skulls | Skull Cannon                      | 186d-bc82-3631-6bba | Missing                  | BK6c |
+| The Blood Must Flow                   | Bloodmaster, Herald of Khorne     | c54d-2571-272f-79b3 | Implemented (BK6c, I427) | BK6c |
+| Slaughterous Charge                   | Skullmaster, Herald of Khorne     | 15b3-5960-41e5-9a52 | Implemented (BK6c, I428) | BK6c |
+| Herald of Trampling Death             | Skullmaster, Herald of Khorne     | ca97-fd3e-772d-e23b | Implemented (BK6c, I428) | BK6c |
+| Blood Marked                          | Herald of Khorne on Blood Throne  | 12d0-7ad0-b5ee-4012 | Implemented (BK6c, I435) | BK6c |
+| Offering of Blood                     | Herald of Khorne on Blood Throne  | de94-f06a-2944-2c47 | Implemented (BK6c, I429) | BK6c |
+| Ceaseless Violence                    | Bloodletters                      | 387f-a46e-145c-3e6c | Implemented (BK6c, I430) | BK6c |
+| Drawn to Slaughter                    | Bloodletters (Scourge of Aqshy)   | edf4-7ea0-4726-ad35 | Implemented (BK6c, I431) | BK6c |
+| Crushing Onslaught                    | Bloodcrushers                     | a25a-83c-23a5-d4c9  | Implemented (BK6c, I432) | BK6c |
+| Hunters of Mystics                    | Flesh Hounds                      | ad19-7141-651d-26b9 | Implemented (BK6c, I434) | BK6c |
+| Beast                                 | Flesh Hounds                      | 8e01-c681-8a44-8f44 | Implemented (BK6c, I436) | BK6c |
+| Gruesome Bombardment                  | Skull Cannon                      | 88b9-89a9-cb26-7e69 | Implemented (BK6c, I436) | BK6c |
+| Grind Their Bones, Seize Their Skulls | Skull Cannon                      | 186d-bc82-3631-6bba | Implemented (BK6c, I433) | BK6c |
 | Battle Damaged                        | Wrath of Khorne Bloodthirster     | 8813-1cbf-a200-a1e0 | Missing                  | BK6d |
 | Vengeance of Khorne                   | Wrath of Khorne Bloodthirster     | 34e9-d6e7-8745-b045 | Missing                  | BK6d |
 | Commander of Tyrants                  | Wrath of Khorne Bloodthirster     | 7ab7-3451-fc0f-c995 | Missing                  | BK6d |

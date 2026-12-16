@@ -28,6 +28,10 @@
  * BK6b adds the Bloodbound units' warscroll abilities: Bloodreavers, Blood Warriors, Skullreapers,
  * Wrathmongers, the Khorgorath and Mighty Skullcrushers (I423 to I426).
  *
+ * BK6c adds the daemon heroes, the daemon units and the Skull Cannon: the Bloodmaster, the
+ * Skullmaster, the Herald on Blood Throne, Bloodletters (both warscrolls), Bloodcrushers, Flesh
+ * Hounds and the Skull Cannon (I427 to I436).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -39,7 +43,10 @@ import {
   critOnOf,
   effectiveWard,
   effectsOnUnit,
+  healingPrevented,
+  pileInPrevented,
   registerAbility,
+  ritualPointsBarred,
   saveCannotFail,
   unitGrants,
   wardRollModifier,
@@ -48,7 +55,12 @@ import type { UnitGrants } from '../../engine/abilities/types.js';
 import { priestLevelOf, remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/manifestations.js';
 import { rollAttackCount, rollAttackSequence, rollWard } from '../../engine/attack.js';
-import { expectedWeaponDamage, usedWeapon, weaponMods } from '../../engine/combat.js';
+import {
+  expectedWeaponDamage,
+  usedWeapon,
+  weaponMods,
+  weaponTargets,
+} from '../../engine/combat.js';
 import { chargeReaches } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
@@ -56,8 +68,13 @@ import {
   allocateDamage,
   destroyUnit,
   inflictMortalDamage,
+  modelRoom,
+  returnPosition,
   slayOneModel,
 } from '../../engine/damage.js';
+import { rawEligibleFighters } from '../../engine/eligibility.js';
+import { PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { BEAST_ID } from './ogorMawtribes.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -204,6 +221,18 @@ export interface KhorneState {
   dealt?: { turn: string; by: Record<string, string[]> };
   /** Frenzied Taskmaster: the unit moving, the bearer and the roll. */
   frenzied?: { unit: string; bearer: string; roll: number };
+  /** The Blood Must Flow: the Bloodmasters asked this turn (`round:player`). */
+  flowAsked?: { turn: string; ids: string[] };
+  /** The Blood Must Flow: the Bloodletters unit that fights once the Bloodmaster's fight ends. */
+  flow?: { master: string; target: string };
+  /** Offering of Blood: the power level added to each Herald this turn. */
+  offering?: { unit: string; bonus: number }[];
+  /** Ceaseless Violence: the Bloodletters unit making its move. */
+  ceaseless?: string;
+  /** Crushing Onslaught: Bloodcrushers passing through enemy models this phase, and the enemy units they had passed across before. */
+  crushing?: { unit: string; before: string[] }[];
+  /** Grind Their Bones, Seize Their Skulls: the Skull Cannon fighting, and whether it slew an enemy model. */
+  grind?: { unit: string; slew: boolean };
 }
 
 const stateOf = (s: GameState, player: PlayerId): KhorneState => {
@@ -1756,6 +1785,7 @@ function combatWindowOptions(
     ...out,
     ...bk6CombatOptions(scenario, state, player),
     ...bk6bCombatOptions(scenario, state, player),
+    ...bk6cCombatOptions(scenario, state, player),
   ];
 }
 
@@ -2006,8 +2036,11 @@ export function useSacrifice(ctx: Ctx, priestId: string, targetId: string | unde
   markUsed(priest, BLOOD_SACRIFICE_ID);
   const roll = rollD3(ctx, priest.owner, `Blood Sacrifice on ${target.name}`);
   if (roll < 2) return;
-  priest.ritualPoints = (priest.ritualPoints ?? 0) + 1;
-  note(ctx, `Blood Sacrifice: ${priest.name} gains 1 ritual point (${priest.ritualPoints}).`);
+  // Hunters of Mystics: no ritual points can be given to the Priest this phase.
+  if (!ritualPointsBarred(ctx.s, priest)) {
+    priest.ritualPoints = (priest.ritualPoints ?? 0) + 1;
+    note(ctx, `Blood Sacrifice: ${priest.name} gains 1 ritual point (${priest.ritualPoints}).`);
+  }
   inflictMortalDamage(ctx, target, roll, 'Blood Sacrifice');
 }
 
@@ -2988,6 +3021,688 @@ export function resolveBloodfury(
   if (warded.taken > 0) allocateDamage(ctx, victim, warded.taken, 'Bloodfury');
 }
 
+// ─── BK6c: daemon heroes, daemon units and the Skull Cannon ──────────────────────
+
+export const THE_BLOOD_MUST_FLOW_ID = 'c54d-2571-272f-79b3';
+export const SLAUGHTEROUS_CHARGE_SKULLMASTER_ID = '15b3-5960-41e5-9a52';
+export const HERALD_OF_TRAMPLING_DEATH_ID = 'ca97-fd3e-772d-e23b';
+export const BLOOD_MARKED_ID = '12d0-7ad0-b5ee-4012';
+export const OFFERING_OF_BLOOD_ID = 'de94-f06a-2944-2c47';
+export const CEASELESS_VIOLENCE_ID = '387f-a46e-145c-3e6c';
+export const DRAWN_TO_SLAUGHTER_ID = 'edf4-7ea0-4726-ad35';
+export const CRUSHING_ONSLAUGHT_ID = 'a25a-83c-23a5-d4c9';
+export const HUNTERS_OF_MYSTICS_ID = 'ad19-7141-651d-26b9';
+/** Beast (Flesh Hounds) shares its BSData id, and its definition, with the Ogor Mawtribes' Beast. */
+export const FLESH_HOUNDS_BEAST_ID = BEAST_ID;
+export const GRUESOME_BOMBARDMENT_ID = '88b9-89a9-cb26-7e69';
+export const GRIND_THEIR_BONES_ID = '186d-bc82-3631-6bba';
+const FLOW_HIT_ID = `${THE_BLOOD_MUST_FLOW_ID}:hit`;
+const HUNTERS_BAR_ID = `${HUNTERS_OF_MYSTICS_ID}:ritual`;
+const CRUSHING_THROUGH_ID = `${CRUSHING_ONSLAUGHT_ID}:through`;
+const CRUSHING_PILE_IN_ID = `${CRUSHING_ONSLAUGHT_ID}:pileIn`;
+const GRUESOME_EFFECT_ID = `${GRUESOME_BOMBARDMENT_ID}:control`;
+
+const FLOW_KEY = 'khorneBloodMustFlow';
+const BLOOD_MARKED_WARD = 4;
+const OFFERING_REACH = 3;
+const OFFERING_DAMAGE = 3;
+const OFFERING_MAX_POWER = 2;
+const CEASELESS_MOVE = 3;
+const DRAWN_RANGE = 12;
+const DRAWN_IN_COMBAT = 3;
+const CRUSHING_ROLL = 8;
+const HUNTERS_RANGE = 12;
+const GRUESOME_CONTROL = 3;
+
+/** A unit of the warscroll `name` (its variants included: Bloodletters (Scourge of Aqshy)). */
+const isNamed = (scenario: Scenario, unit: UnitState, name: string): boolean =>
+  profileOf(scenario, unit).name.startsWith(name);
+
+const frameMentions = (frame: unknown, id: string): boolean => {
+  const f = frame as { unit?: unknown; attacker?: unknown };
+  return f.unit === id || f.attacker === id;
+};
+
+/** Returns up to `n` slain models to `unit`; how many came back. */
+function returnSlain(ctx: Ctx, unit: UnitState, n: number): number {
+  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
+  const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
+  let back = 0;
+  for (const i of dead.slice(0, n)) {
+    const at = returnPosition(ctx.scenario, ctx.s, unit, i);
+    if (!at) break;
+    Object.assign(unit.models[i]!, at, { alive: true });
+    back++;
+  }
+  return back;
+}
+
+// The Blood Must Flow (Bloodmaster), Reaction: you declared a Fight ability for this unit. Asked
+// as soon as the Bloodmaster is picked to fight; the Bloodletters fight once nothing of its fight
+// is left on the stack (I427).
+
+registerAbility({
+  id: THE_BLOOD_MUST_FLOW_ID,
+  name: 'The Blood Must Flow',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: FLOW_HIT_ID,
+  name: 'The Blood Must Flow',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.mode === 'fight'
+      ? [{ stat: 'hit', value: 1, source: 'The Blood Must Flow' }]
+      : [],
+});
+
+/** The Blood Must Flow's targets: friendly Bloodletters within the Bloodmaster's combat range. */
+export function flowTargets(scenario: Scenario, state: GameState, master: UnitState): UnitState[] {
+  if (master.status !== 'battlefield') return [];
+  return rawEligibleFighters(scenario, state, master.owner).filter(
+    (u) =>
+      u.id !== master.id &&
+      !u.fought &&
+      isNamed(scenario, u, 'Bloodletters') &&
+      unitsWithin(scenario, master, u, COMBAT_RANGE),
+  );
+}
+
+function askFlow(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'combat') return;
+  for (const master of withAbility(scenario, s, player, THE_BLOOD_MUST_FLOW_ID)) {
+    const asked = readState(s, player).flowAsked;
+    const ids = asked?.turn === turnKey(s) ? asked.ids : [];
+    if (!master.fought || ids.includes(master.id)) continue;
+    // Just declared: its pile-in or its targets are still waiting.
+    if (
+      !s.stack.some((f) => (f.t === 'place' || f.t === 'targets') && frameMentions(f, master.id))
+    ) {
+      continue;
+    }
+    stateOf(s, player).flowAsked = { turn: turnKey(s), ids: [...ids, master.id] };
+    const targets = flowTargets(scenario, s, master);
+    if (targets.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: KHORNE_PACK_ID,
+      player,
+      key: FLOW_KEY,
+      title: 'The Blood Must Flow',
+      prompt: `Pick a friendly Bloodletters unit within ${master.name}'s combat range: it fights straight after ${master.name}, and both add 1 to hit rolls for their combat attacks for the rest of the turn.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [targets[0]!.id],
+      data: { unit: master.id },
+    });
+  }
+}
+
+export function answerFlow(ctx: Ctx, player: PlayerId, masterId: string, ids: string[]): void {
+  const master = ctx.s.units[masterId];
+  const target = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!master || !target) return;
+  if (!flowTargets(ctx.scenario, ctx.s, master).some((u) => u.id === target.id)) {
+    illegal('The Blood Must Flow: pick a friendly Bloodletters unit within combat range.');
+  }
+  stateOf(ctx.s, player).flow = { master: master.id, target: target.id };
+  for (const u of [master, target]) {
+    addEffect(ctx.s, {
+      id: FLOW_HIT_ID,
+      name: 'The Blood Must Flow',
+      sourceUnit: master.id,
+      targetUnit: u.id,
+      owner: player,
+      expires: 'turn',
+    });
+  }
+  note(ctx, `The Blood Must Flow: ${target.name} will fight straight after ${master.name}.`);
+}
+
+/** Once the Bloodmaster's Fight ability is resolved, the Bloodletters fight. */
+function resolveFlow(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pick = readState(s, player).flow;
+  if (!pick) return;
+  if (s.phase === 'combat' && s.stack.some((f) => frameMentions(f, pick.master))) return;
+  delete stateOf(s, player).flow;
+  const target = s.units[pick.target];
+  if (
+    s.phase !== 'combat' ||
+    !target ||
+    target.fought ||
+    !rawEligibleFighters(scenario, s, player).some((u) => u.id === target.id)
+  ) {
+    return;
+  }
+  target.fought = true;
+  note(ctx, `The Blood Must Flow: ${target.name} fights next.`);
+  s.stack.push({ t: 'targets', unit: target.id, mode: 'fight' });
+  if (pileInPrevented(s, target)) return;
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'pileIn',
+    allowance: PILE_IN_DISTANCE,
+    dice: [],
+  });
+}
+
+// Slaughterous Charge (Skullmaster), Any Charge Phase: as the Lord on Juggernaut's.
+
+registerAbility({
+  id: SLAUGHTEROUS_CHARGE_SKULLMASTER_ID,
+  name: 'Slaughterous Charge',
+  kind: 'activated',
+  bsdata: true,
+});
+SLAUGHTEROUS_IDS.push(SLAUGHTEROUS_CHARGE_SKULLMASTER_ID);
+
+// Herald of Trampling Death (Skullmaster), Once Per Battle, Any Charge Phase.
+
+registerAbility({
+  id: HERALD_OF_TRAMPLING_DEATH_ID,
+  name: 'Herald of Trampling Death',
+  kind: 'activated',
+  bsdata: true,
+  // Charge (+1 Damage) on the weapons of the Skullmaster and the Bloodcrushers; not Companion
+  // weapons (I9, I428).
+  effectWeaponFor: (eff, unit, weapon) =>
+    (unit.id === eff.sourceUnit || unit.id === eff.targetUnit) &&
+    !isCompanion(weapon) &&
+    !weapon.abilities.some((a) => a.t === 'chargeDamage')
+      ? {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'chargeDamage', value: 1 }],
+          abilityText: [...weapon.abilityText, 'Charge (+1 Damage)'],
+        }
+      : weapon,
+});
+
+/** Herald of Trampling Death's targets: friendly Bloodcrushers within the Skullmaster's combat range. */
+export function tramplingTargets(
+  scenario: Scenario,
+  state: GameState,
+  herald: UnitState,
+): UnitState[] {
+  if (state.phase !== 'charge' || herald.status !== 'battlefield') return [];
+  if (!hasAbilityId(scenario, herald, HERALD_OF_TRAMPLING_DEATH_ID)) return [];
+  if (usedThisBattle(state, herald.owner, HERALD_OF_TRAMPLING_DEATH_ID)) return [];
+  return unitsOf(state, herald.owner).filter(
+    (u) =>
+      u.id !== herald.id &&
+      isNamed(scenario, u, 'Bloodcrushers') &&
+      unitsWithin(scenario, herald, u, COMBAT_RANGE),
+  );
+}
+
+export function useTrampling(ctx: Ctx, heraldId: string, targetId: string | undefined): void {
+  const herald = ctx.s.units[heraldId];
+  const target = herald
+    ? tramplingTargets(ctx.scenario, ctx.s, herald).find((u) => u.id === targetId)
+    : undefined;
+  if (!herald || !target) {
+    illegal('Herald of Trampling Death: pick a friendly Bloodcrushers unit within combat range.');
+  }
+  markUsedThisBattle(ctx.s, herald.owner, HERALD_OF_TRAMPLING_DEATH_ID);
+  addEffect(ctx.s, {
+    id: HERALD_OF_TRAMPLING_DEATH_ID,
+    name: 'Herald of Trampling Death',
+    sourceUnit: herald.id,
+    targetUnit: target.id,
+    owner: herald.owner,
+    expires: 'turn',
+  });
+  note(
+    ctx,
+    `Herald of Trampling Death: the weapons of ${herald.name} and ${target.name} have Charge (+1 Damage) this turn.`,
+  );
+}
+
+// Blood Marked (Herald on Blood Throne), Passive: Ward (4+) against spells and manifestations.
+
+registerAbility({
+  id: BLOOD_MARKED_ID,
+  name: 'Blood Marked',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ spellWard: BLOOD_MARKED_WARD }),
+});
+
+// Offering of Blood (Herald on Blood Throne), Once Per Turn (Army), Your Hero Phase.
+
+registerAbility({
+  id: OFFERING_OF_BLOOD_ID,
+  name: 'Offering of Blood',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The power level Offering of Blood would add to `herald` now (0 at the maximum of 2). */
+export function offeringBonus(scenario: Scenario, herald: UnitState): number {
+  const p = profileOf(scenario, herald);
+  const level =
+    Math.max(p.wizard ?? 0, priestLevelOf(scenario, herald)) + (herald.powerLevelBonus ?? 0);
+  return Math.max(0, Math.min(1, OFFERING_MAX_POWER - level));
+}
+
+/** Offering of Blood's targets: other friendly units within 3" of the Herald (I429). */
+export function offeringTargets(
+  scenario: Scenario,
+  state: GameState,
+  herald: UnitState,
+): UnitState[] {
+  if (state.phase !== 'hero' || state.active !== herald.owner) return [];
+  if (herald.status !== 'battlefield' || !hasAbilityId(scenario, herald, OFFERING_OF_BLOOD_ID)) {
+    return [];
+  }
+  if (armyUsed(state, herald.owner, OFFERING_OF_BLOOD_ID)) return [];
+  return unitsOf(state, herald.owner).filter(
+    (u) =>
+      u.id !== herald.id &&
+      isArmyUnit(scenario, u) &&
+      unitsWithin(scenario, herald, u, OFFERING_REACH),
+  );
+}
+
+function offeringOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'hero')) return [];
+  const targets = offeringTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: OFFERING_OF_BLOOD_ID,
+      name: 'Offering of Blood',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useOffering(ctx: Ctx, heraldId: string, targetId: string | undefined): void {
+  const herald = ctx.s.units[heraldId];
+  const target = herald
+    ? offeringTargets(ctx.scenario, ctx.s, herald).find((u) => u.id === targetId)
+    : undefined;
+  if (!herald || !target) illegal('Offering of Blood: pick another friendly unit within 3".');
+  markArmyUsed(ctx.s, herald.owner, OFFERING_OF_BLOOD_ID);
+  const bonus = offeringBonus(ctx.scenario, herald);
+  // Damage points with no ward rolls.
+  allocateDamage(ctx, target, OFFERING_DAMAGE, 'Offering of Blood');
+  if (bonus <= 0) {
+    note(ctx, `Offering of Blood: ${herald.name}'s power level is already 2.`);
+    return;
+  }
+  herald.powerLevelBonus = (herald.powerLevelBonus ?? 0) + bonus;
+  const st = stateOf(ctx.s, herald.owner);
+  st.offering = [...(st.offering ?? []), { unit: herald.id, bonus }];
+  note(ctx, `Offering of Blood: ${herald.name} has 1 more power level this turn.`);
+}
+
+/** The end of the turn: Offering of Blood's power level goes. */
+function endOffering(ctx: Ctx, player: PlayerId): void {
+  const st = readState(ctx.s, player);
+  if (!st.offering?.length) return;
+  for (const o of st.offering) {
+    const u = ctx.s.units[o.unit];
+    if (!u) continue;
+    const left = (u.powerLevelBonus ?? 0) - o.bonus;
+    if (left > 0) u.powerLevelBonus = left;
+    else delete u.powerLevelBonus;
+  }
+  delete stateOf(ctx.s, player).offering;
+}
+
+// Ceaseless Violence (Bloodletters), Once Per Turn (Army), Any Combat Phase: in the
+// start-of-combat window (I114, I430).
+
+registerAbility({
+  id: CEASELESS_VIOLENCE_ID,
+  name: 'Ceaseless Violence',
+  kind: 'activated',
+  bsdata: true,
+});
+
+export function useCeaseless(ctx: Ctx, unitId: string): void {
+  const unit = ctx.s.units[unitId];
+  if (
+    !unit ||
+    !combatWindowOptions(ctx.scenario, ctx.s, unit.owner).some(
+      (o) => o.abilityId === CEASELESS_VIOLENCE_ID && o.unit === unit.id,
+    )
+  ) {
+    illegal('Ceaseless Violence: pick a Bloodletters unit in combat.');
+  }
+  markArmyUsed(ctx.s, unit.owner, CEASELESS_VIOLENCE_ID);
+  stateOf(ctx.s, unit.owner).ceaseless = unit.id;
+  note(ctx, `Ceaseless Violence: ${unit.name} can move 3", ending in combat.`);
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: CEASELESS_MOVE,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    endInCombat: true,
+  });
+}
+
+function settleCeaseless(ctx: Ctx, player: PlayerId): void {
+  const id = readState(ctx.s, player).ceaseless;
+  if (!id || ctx.s.stack.some((f) => f.t === 'place' && f.unit === id)) return;
+  delete stateOf(ctx.s, player).ceaseless;
+}
+
+// Drawn to Slaughter (Bloodletters (Scourge of Aqshy)), Once Per Turn (Army), Reaction to an
+// 'Eruption of Fury' declared for a unit within 12": used for you (I431).
+
+registerAbility({
+  id: DRAWN_TO_SLAUGHTER_ID,
+  name: 'Drawn to Slaughter',
+  kind: 'activated',
+  bsdata: true,
+  onEruptionDeclared: (ctx, erupting, self) => drawnToSlaughter(ctx, erupting, self),
+});
+
+function drawnToSlaughter(ctx: Ctx, erupting: UnitState, self: UnitState): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, self.owner, DRAWN_TO_SLAUGHTER_ID) || !self.models.some((m) => !m.alive)) return;
+  if (erupting.status !== 'battlefield' || !unitsWithin(scenario, self, erupting, DRAWN_RANGE)) {
+    return;
+  }
+  const engaged =
+    erupting.owner !== self.owner &&
+    enemiesInCombat(scenario, s, self).some((e) => e.id === erupting.id);
+  const back = returnSlain(ctx, self, engaged ? DRAWN_IN_COMBAT : 1);
+  if (back === 0) return;
+  markArmyUsed(s, self.owner, DRAWN_TO_SLAUGHTER_ID);
+  note(
+    ctx,
+    `Drawn to Slaughter: ${back} slain model${back === 1 ? '' : 's'} return${back === 1 ? 's' : ''} to ${self.name}.`,
+  );
+}
+
+// Crushing Onslaught (Bloodcrushers), Passive: an unmodified charge roll of 8+ (I432).
+
+registerAbility({
+  id: CRUSHING_ONSLAUGHT_ID,
+  name: 'Crushing Onslaught',
+  kind: 'passive',
+  bsdata: true,
+  tracksPassedAcross: true,
+});
+registerAbility({
+  id: CRUSHING_THROUGH_ID,
+  name: 'Crushing Onslaught',
+  kind: 'passive',
+  effectPassesThroughEnemyModels: true,
+});
+registerAbility({
+  id: CRUSHING_PILE_IN_ID,
+  name: 'Crushing Onslaught',
+  kind: 'passive',
+  effectPreventsPileIn: true,
+});
+
+/**
+ * After each action in the charge phase: a Bloodcrushers unit whose charge dice add up to 8+ can
+ * pass through enemy models for the rest of the phase, and enemy Cavalry units it passes through
+ * cannot pile in for the rest of the turn.
+ */
+function settleCrushing(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'charge') {
+    if (readState(s, player).crushing) delete stateOf(s, player).crushing;
+    return;
+  }
+  for (const f of s.stack) {
+    if (f.t !== 'place' || f.reason !== 'charge') continue;
+    const unit = s.units[f.unit];
+    if (!unit || unit.owner !== player || !hasAbilityId(scenario, unit, CRUSHING_ONSLAUGHT_ID)) {
+      continue;
+    }
+    if ((readState(s, player).crushing ?? []).some((c) => c.unit === unit.id)) continue;
+    if (f.dice.reduce((a, b) => a + b, 0) < CRUSHING_ROLL) continue;
+    const st = stateOf(s, player);
+    st.crushing = [...(st.crushing ?? []), { unit: unit.id, before: unit.passedAcross ?? [] }];
+    addEffect(s, {
+      id: CRUSHING_THROUGH_ID,
+      name: 'Crushing Onslaught',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: player,
+      expires: 'phase',
+    });
+    note(ctx, `Crushing Onslaught: ${unit.name} can pass through enemy models this phase.`);
+  }
+  const crushing = readState(s, player).crushing;
+  if (!crushing) return;
+  stateOf(s, player).crushing = crushing.map((c) => {
+    const unit = s.units[c.unit];
+    const now = unit?.passedAcross ?? [];
+    for (const id of now) {
+      const e = s.units[id];
+      if (
+        c.before.includes(id) ||
+        !e ||
+        e.owner === player ||
+        !hasKeyword(scenario, e, 'CAVALRY')
+      ) {
+        continue;
+      }
+      if (effectsOnUnit(s, e.id).some((x) => x.id === CRUSHING_PILE_IN_ID)) continue;
+      addEffect(s, {
+        id: CRUSHING_PILE_IN_ID,
+        name: 'Crushing Onslaught',
+        sourceUnit: c.unit,
+        targetUnit: e.id,
+        owner: player,
+        expires: 'turn',
+      });
+      note(ctx, `Crushing Onslaught: ${e.name} cannot make pile-in moves this turn.`);
+    }
+    return { unit: c.unit, before: [...now] };
+  });
+}
+
+// Hunters of Mystics (Flesh Hounds), Passive: enemy Wizards and Priests within 12".
+
+registerAbility({
+  id: HUNTERS_OF_MYSTICS_ID,
+  name: 'Hunters of Mystics',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    unit.owner !== source.owner &&
+    unit.status === 'battlefield' &&
+    unitsWithin(scenario, source, unit, HUNTERS_RANGE)
+      ? {
+          miscastOnLowPair: 'Hunters of Mystics',
+          chantFailsOnTwo: { name: 'Hunters of Mystics', barEffect: HUNTERS_BAR_ID },
+        }
+      : {},
+});
+registerAbility({
+  id: HUNTERS_BAR_ID,
+  name: 'Hunters of Mystics',
+  kind: 'passive',
+  effectBarsRitualPoints: true,
+});
+
+/** Beast (Flesh Hounds): the shared definition reads an effect laid on each Flesh Hounds unit. */
+function layBeasts(ctx: Ctx, player: PlayerId): void {
+  for (const u of withAbility(ctx.scenario, ctx.s, player, FLESH_HOUNDS_BEAST_ID)) {
+    if (effectsOnUnit(ctx.s, u.id).some((e) => e.id === FLESH_HOUNDS_BEAST_ID)) continue;
+    addEffect(ctx.s, {
+      id: FLESH_HOUNDS_BEAST_ID,
+      name: 'Beast',
+      sourceUnit: u.id,
+      targetUnit: u.id,
+      owner: player,
+      expires: 'battle',
+    });
+  }
+}
+
+// Gruesome Bombardment (Skull Cannon), Passive: -3 control score for the rest of the turn.
+
+registerAbility({
+  id: GRUESOME_BOMBARDMENT_ID,
+  name: 'Gruesome Bombardment',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: GRUESOME_EFFECT_ID,
+  name: 'Gruesome Bombardment',
+  kind: 'passive',
+  effectControlScoreBonus: (eff, unit) => (unit.id === eff.targetUnit ? -GRUESOME_CONTROL : 0),
+});
+
+/** After each action: enemy units the Skull Cannon's shooting attacks allocated damage to. */
+function gruesomeBombardment(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'shoot' || ev.damage <= 0) continue;
+    const cannon = s.units[ev.attacker];
+    const target = s.units[ev.target];
+    if (!cannon || !target || cannon.owner !== player || target.owner === player) continue;
+    if (!hasAbilityId(scenario, cannon, GRUESOME_BOMBARDMENT_ID)) continue;
+    if (effectsOnUnit(s, target.id).some((e) => e.id === GRUESOME_EFFECT_ID)) continue;
+    addEffect(s, {
+      id: GRUESOME_EFFECT_ID,
+      name: 'Gruesome Bombardment',
+      sourceUnit: cannon.id,
+      targetUnit: target.id,
+      owner: player,
+      expires: 'turn',
+    });
+    note(ctx, `Gruesome Bombardment: ${target.name} has -3 control score this turn.`);
+  }
+}
+
+// Grind Their Bones, Seize Their Skulls (Skull Cannon), Passive: it shoots after a Fight ability
+// that slew an enemy model (I433).
+
+registerAbility({
+  id: GRIND_THEIR_BONES_ID,
+  name: 'Grind Their Bones, Seize Their Skulls',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** After each action: the Skull Cannon fighting, and whether its attacks slew an enemy model. */
+function trackGrind(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight') continue;
+    const cannon = s.units[ev.attacker];
+    if (!cannon || cannon.owner !== player) continue;
+    if (!hasAbilityId(scenario, cannon, GRIND_THEIR_BONES_ID)) continue;
+    if (readState(s, player).grind?.unit !== cannon.id) {
+      stateOf(s, player).grind = { unit: cannon.id, slew: false };
+    }
+  }
+  const grind = readState(s, player).grind;
+  if (!grind || grind.slew) return;
+  const source = `${s.units[grind.unit]?.name ?? ''} (fight)`;
+  if (
+    ctx.events.some(
+      (ev) =>
+        ev.t === 'damage' &&
+        ev.slain > 0 &&
+        ev.source === source &&
+        s.units[ev.unit]?.owner !== player,
+    )
+  ) {
+    stateOf(s, player).grind = { unit: grind.unit, slew: true };
+  }
+}
+
+/** Once the Skull Cannon's Fight ability is resolved: it can shoot if it slew an enemy model. */
+function resolveGrind(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const grind = readState(s, player).grind;
+  if (!grind || s.stack.some((f) => frameMentions(f, grind.unit))) return;
+  delete stateOf(s, player).grind;
+  const cannon = s.units[grind.unit];
+  if (!grind.slew || !cannon || cannon.status !== 'battlefield') return;
+  if (weaponTargets(scenario, s, cannon, 'shoot').length === 0) return;
+  note(ctx, `Grind Their Bones, Seize Their Skulls: ${cannon.name} can shoot.`);
+  s.stack.push({ t: 'targets', unit: cannon.id, mode: 'shoot' });
+}
+
+/** The BK6c "Any Combat Phase" abilities for the start-of-combat window. */
+function bk6cCombatOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (state.phase !== 'combat' || armyUsed(state, player, CEASELESS_VIOLENCE_ID)) return [];
+  return withAbility(scenario, state, player, CEASELESS_VIOLENCE_ID)
+    .filter((u) => inCombat(scenario, state, u))
+    .map((u) => ({
+      ability: 'pack' as const,
+      abilityId: CEASELESS_VIOLENCE_ID,
+      name: 'Ceaseless Violence',
+      unit: u.id,
+      cost: 0,
+    }));
+}
+
+/** The BK6c "Any Charge Phase" abilities in the opponent's charge phase. */
+function bk6cEndOfPhaseOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (state.active === player) return [];
+  const out: ReactionOption[] = [];
+  for (const u of withAbility(scenario, state, player, HERALD_OF_TRAMPLING_DEATH_ID)) {
+    const targets = tramplingTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: HERALD_OF_TRAMPLING_DEATH_ID,
+      name: 'Herald of Trampling Death',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+function tramplingOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'charge')) return [];
+  const targets = tramplingTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: HERALD_OF_TRAMPLING_DEATH_ID,
+      name: 'Herald of Trampling Death',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -3001,6 +3716,8 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     askTempered(ctx, player);
   },
   startOfTurn(ctx, player) {
+    endOffering(ctx, player);
+    layBeasts(ctx, player);
     watchTrophies(ctx, player);
     layCrimsonHaze(ctx, player);
     endScorn(ctx, player);
@@ -3015,6 +3732,10 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     recordDealt(ctx, player);
     collarDamage(ctx, player);
     butchersOfNations(ctx, player);
+    settleCeaseless(ctx, player);
+    settleCrushing(ctx, player);
+    gruesomeBombardment(ctx, player);
+    trackGrind(ctx, player);
     earnTithe(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -3022,8 +3743,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     altarDestroyed(ctx, player);
     earnTithe(ctx, player, from);
     askMurderlust(ctx, player);
+    resolveGrind(ctx, player);
+    resolveFlow(ctx, player);
+    askFlow(ctx, player);
   },
   turnEndChoices(ctx, player) {
+    endOffering(ctx, player);
     recordDealt(ctx, player);
     useButchersBlade(ctx, player);
     useKillerOfKings(ctx, player);
@@ -3041,10 +3766,15 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...whippedOption(scenario, state, unit, decision),
       ...runesOption(scenario, state, unit, decision),
       ...slaughterousOption(scenario, state, unit, decision),
+      ...tramplingOption(scenario, state, unit, decision),
+      ...offeringOption(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
-    return bk6EndOfPhaseOptions(scenario, state, player);
+    return [
+      ...bk6EndOfPhaseOptions(scenario, state, player),
+      ...bk6cEndOfPhaseOptions(scenario, state, player),
+    ];
   },
   startOfCombatOptions(scenario, state, player) {
     return [
@@ -3101,6 +3831,15 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       case HORRIFIC_PREDATORS_ID:
         useHorrificPredators(ctx, action.unit, action.target);
         return true;
+      case HERALD_OF_TRAMPLING_DEATH_ID:
+        useTrampling(ctx, action.unit, action.target);
+        return true;
+      case OFFERING_OF_BLOOD_ID:
+        useOffering(ctx, action.unit, action.target);
+        return true;
+      case CEASELESS_VIOLENCE_ID:
+        useCeaseless(ctx, action.unit);
+        return true;
       default:
         if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
           useSlaughterous(ctx, action.unit, action.target);
@@ -3151,6 +3890,9 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return;
       case RUNES_KEY:
         if (ids[0]) placeRunes(ctx, unit, ids[0]);
+        return;
+      case FLOW_KEY:
+        answerFlow(ctx, frame.player, unit, ids);
         return;
       case BLOODFURY_KEY:
         if (ids[0]) {
@@ -3314,6 +4056,14 @@ function npcAbility(
       const target = [...option.targets].sort((a, b) => gap(a) - gap(b))[0];
       return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
     }
+    case HERALD_OF_TRAMPLING_DEATH_ID: {
+      const target = npcTrampling(state, unit, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case OFFERING_OF_BLOOD_ID: {
+      const target = npcOffering(scenario, state, unit, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
     default:
       if (SLAUGHTEROUS_IDS.includes(option.abilityId)) {
         const target = npcWeakest(scenario, state, option.targets);
@@ -3321,6 +4071,56 @@ function npcAbility(
       }
       return null;
   }
+}
+
+/** Herald of Trampling Death: once the Skullmaster or the Bloodcrushers charged this turn. */
+function npcTrampling(
+  state: GameState,
+  herald: UnitState,
+  ids: readonly string[],
+): string | undefined {
+  const charged = ids.filter((id) => state.units[id]!.charged);
+  return charged[0] ?? (herald.charged ? ids[0] : undefined);
+}
+
+/**
+ * Offering of Blood: only for a power level the army's prayer lore can use, on the friendly unit
+ * that loses no model to the 3 damage points and has the most wounds left (never a Hero).
+ */
+function npcOffering(
+  scenario: Scenario,
+  state: GameState,
+  herald: UnitState,
+  ids: readonly string[],
+): string | undefined {
+  if (offeringBonus(scenario, herald) <= 0) return undefined;
+  if (!scenario.armies[herald.owner].prayerLore) return undefined;
+  const left = (u: UnitState) =>
+    u.models.filter((m) => m.alive).length * profileOf(scenario, u).health - u.damage;
+  const safe = ids
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        !hasKeyword(scenario, u, 'HERO') &&
+        u.damage + OFFERING_DAMAGE < profileOf(scenario, u).health,
+    );
+  return safe.sort((a, b) => left(b) - left(a))[0]?.id;
+}
+
+/** Ceaseless Violence: when some of the Bloodletters' models are not within an enemy's combat range. */
+function npcCeaseless(scenario: Scenario, state: GameState, unitId: string): boolean {
+  const unit = state.units[unitId];
+  if (!unit) return false;
+  const enemies = enemiesInCombat(scenario, state, unit).flatMap((e) =>
+    unitFootprints(scenario, e),
+  );
+  return unit.models.some(
+    (m, i) =>
+      m.alive &&
+      !enemies.some(
+        (e) => footprintGap(modelFootprint(scenario, unit, i), e) <= COMBAT_RANGE + DIST_EPS,
+      ),
+  );
 }
 
 /** The unit among `ids` with the fewest wounds left. */
@@ -3347,6 +4147,11 @@ function npcSacrificeTarget(
 
 /** The NPC's pack reactions: each is used when it has a target. */
 function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): Action | null {
+  if (o.abilityId === CEASELESS_VIOLENCE_ID) {
+    return npcCeaseless(scenario, state, o.unit)
+      ? { t: 'ability', unit: o.unit, abilityId: o.abilityId }
+      : null;
+  }
   if (o.abilityId === RAGE_OF_KHORNE_ID) {
     // Once per battle: kept for a combat phase with 2 or more Bloodbound units in combat.
     const engaged = unitsOf(state, state.units[o.unit]!.owner).filter(
@@ -3380,6 +4185,10 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
     case BLOOD_SACRIFICE_ID: {
       const priest = state.units[o.unit]!;
       const target = npcSacrificeTarget(scenario, state, priest, o.targets ?? []);
+      return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
+    }
+    case HERALD_OF_TRAMPLING_DEATH_ID: {
+      const target = npcTrampling(state, state.units[o.unit]!, o.targets ?? []);
       return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
     }
     case SCORPION_TAILS_ID: {
@@ -3429,11 +4238,14 @@ function npcPlace(
   player: PlayerId,
   unitId: string,
 ): Action | null {
-  const pending = readState(state, player).frenzied;
-  if (!pending || pending.unit !== unitId) return null;
   const top = state.stack[state.stack.length - 1];
   if (top?.t !== 'place' || top.unit !== unitId) return null;
   const { scenario } = engine;
+  if (readState(state, player).ceaseless === unitId) {
+    return npcToward(engine, state, state.units[unitId]!, top.allowance);
+  }
+  const pending = readState(state, player).frenzied;
+  if (!pending || pending.unit !== unitId) return null;
   const unit = state.units[unitId]!;
   const bearer = state.units[pending.bearer];
   if (!bearer) return null;
@@ -3455,6 +4267,30 @@ function npcPlace(
       const a = toward + (turn * Math.PI) / 180;
       const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
       if (unitsWithin(scenario, bearer, movedTo(unit, p), COMBAT_RANGE)) continue;
+      if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
+    }
+  }
+  return { t: 'pass' };
+}
+
+/**
+ * Ceaseless Violence's move: the longest legal move (in 0.5" steps, turning up to 90 degrees)
+ * toward the nearest enemy unit in combat with it; the NPC passes when there is none.
+ */
+function npcToward(engine: Engine, state: GameState, unit: UnitState, allowance: number): Action {
+  const { scenario } = engine;
+  const c = unitCentre(unit);
+  const foes = enemiesInCombat(scenario, state, unit);
+  const nearest = [...(foes.length > 0 ? foes : unitsOf(state, opponent(unit.owner)))]
+    .filter((e) => isArmyUnit(scenario, e))
+    .sort((a, b) => unitDistance(scenario, unit, a) - unitDistance(scenario, unit, b))[0];
+  if (!nearest) return { t: 'pass' };
+  const e = unitCentre(nearest);
+  const toward = Math.atan2(e.y - c.y, e.x - c.x);
+  for (let dist = allowance; dist >= 0.5; dist -= 0.5) {
+    for (const turn of [0, 20, -20, 45, -45, 70, -70, 90, -90]) {
+      const a = toward + (turn * Math.PI) / 180;
+      const p = shiftPlacement(currentPlacement(unit), Math.cos(a) * dist, Math.sin(a) * dist);
       if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
     }
   }

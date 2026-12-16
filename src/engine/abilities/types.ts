@@ -162,6 +162,26 @@ export interface UnitGrants {
   eruptionSixesThree?: boolean;
   /** Unmodified save rolls of this value or more for the unit cannot fail (Brass Flesh: 5). */
   saveCannotFailOn?: number;
+  /**
+   * Ward against damage inflicted by Spell abilities and by abilities (and attacks) of
+   * manifestations, not prayers (Blood Marked).
+   */
+  spellWard?: number;
+  /**
+   * The ability (by name) that makes the unit's casting roll a miscast when 2 or more of its dice
+   * are a 1 or 2 (Hunters of Mystics, on enemy Wizards near the Flesh Hounds).
+   */
+  miscastOnLowPair?: string;
+  /**
+   * An unmodified chanting roll of 2 for the unit fails, and an effect of the id `barEffect` (one
+   * with `effectBarsRitualPoints`) is laid on it for the rest of the phase (Hunters of Mystics).
+   */
+  chantFailsOnTwo?: { name: string; barEffect: string };
+  /**
+   * The ability (by name) that rolls 1 more dice for the unit's charge rolls, to a maximum of 3,
+   * and discards 1 of them, the lowest (Beckon the Hunt).
+   */
+  chargeDiscardDie?: string;
 }
 
 export interface AbilityTargetSpec {
@@ -552,6 +572,26 @@ export interface AbilityDefinition {
   afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
+  /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */
+  effectBarsRitualPoints?: boolean;
+  /** A unit with an ActiveEffect of this id can pass through models in enemy units (Crushing Onslaught). */
+  effectPassesThroughEnemyModels?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: the enemy unit `unit`'s pile-in moves must be
+   * made toward (no model ending further from it), or undefined (Ensnaring Lash).
+   */
+  effectPileInTarget?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * Called for `self`, a unit on the battlefield whose warscroll has this ability, when 'Eruption
+   * of Fury' has been declared for `erupting` (either army), before it is resolved (Drawn to
+   * Slaughter).
+   */
+  onEruptionDeclared?: (ctx: StepCtx, erupting: UnitState, self: UnitState) => void;
   /**
    * While an ActiveEffect of this id is in play: true when `unit` (any unit, not only the
    * effect's target) cannot use RAMPAGE abilities now (Big Name: Giant-wrestler).

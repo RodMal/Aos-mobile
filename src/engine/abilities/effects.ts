@@ -50,6 +50,7 @@ let shootHookCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
+let eruptionCache: AbilityDefinition[] | null = null;
 /** How many registered abilities have `effectRemovesKeywords` (Trapped!). */
 let removeKeywordCount = 0;
 
@@ -76,6 +77,7 @@ export function registerAbility(def: AbilityDefinition): void {
   areaCache = null;
   auraDefenceCache = null;
   saveCache = undefined;
+  eruptionCache = null;
 }
 
 /** Abilities whose holders change attacks that target their army's units (`auraDefenceModifiers`). */
@@ -343,6 +345,49 @@ export function healingPrevented(state: GameState, unit: UnitState): boolean {
 /** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
 export function pileInPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsPileIn);
+}
+
+/** Whether no ritual points can be given to `unit` now (Hunters of Mystics). */
+export function ritualPointsBarred(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectBarsRitualPoints);
+}
+
+/** Whether `unit` can pass through models in enemy units now (Crushing Onslaught). */
+export function passesThroughEnemyModels(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some(
+    (e) => REGISTRY.get(e.id)?.effectPassesThroughEnemyModels,
+  );
+}
+
+/** The enemy unit `unit`'s pile-in moves must be made toward now, if any (Ensnaring Lash). */
+export function pileInTarget(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId | undefined {
+  if (!state.effects || state.effects.length === 0) return undefined;
+  for (const e of state.effects) {
+    const id = REGISTRY.get(e.id)?.effectPileInTarget?.(e, unit, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/**
+ * 'Eruption of Fury' has been declared for `erupting`: the abilities that react to that, on
+ * units of either army on the battlefield, are run before it is resolved (Drawn to Slaughter).
+ */
+export function reactToEruptionOfFury(ctx: StepCtx, erupting: UnitState): void {
+  eruptionCache ??= [...REGISTRY.values()].filter((d) => d.onEruptionDeclared);
+  if (eruptionCache.length === 0) return;
+  for (const id of [...ctx.s.unitOrder]) {
+    const unit = ctx.s.units[id];
+    if (!unit || unit.status !== 'battlefield') continue;
+    for (const a of profileOf(ctx.scenario, unit).abilities) {
+      const def = eruptionCache.find((d) => d.id === a.id);
+      if (def) def.onEruptionDeclared!(ctx, erupting, unit);
+    }
+  }
 }
 
 /** Whether an effect in play stops `unit` using RAMPAGE abilities now (Giant-wrestler). */
@@ -1029,6 +1074,10 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
+  if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
+  if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;
+  if (add.chantFailsOnTwo) into.chantFailsOnTwo = add.chantFailsOnTwo;
+  if (add.chargeDiscardDie) into.chargeDiscardDie = add.chargeDiscardDie;
 }
 
 /**
@@ -1092,6 +1141,29 @@ export function isMagicDamageSource(scenario: Scenario, source: string): boolean
       }
     }
     magicNames.set(scenario, names);
+  }
+  return names.has(source);
+}
+
+const spellNames = new WeakMap<Scenario, Set<string>>();
+
+/**
+ * Whether damage with this `source` comes from a Spell ability or from an ability of a
+ * manifestation (not a prayer), matched by the ability's name (Blood Marked).
+ */
+export function isSpellDamageSource(scenario: Scenario, source: string): boolean {
+  let names = spellNames.get(scenario);
+  if (!names) {
+    names = new Set<string>();
+    for (const army of scenario.armies) {
+      for (const a of army.spellLore?.abilities ?? []) names.add(a.name);
+    }
+    for (const profile of Object.values(scenario.profiles)) {
+      for (const a of profile.abilities) {
+        if (profile.isManifestation || a.kind === 'spell') names.add(a.name);
+      }
+    }
+    spellNames.set(scenario, names);
   }
   return names.has(source);
 }
