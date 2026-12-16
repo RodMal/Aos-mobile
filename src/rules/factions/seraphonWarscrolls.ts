@@ -26,6 +26,13 @@
  * - Cunning Skirmishers (Skinks), Once Per Turn (Army), Any Combat Phase: an enemy non-Monster,
  *   non-War Machine unit in combat with the Skinks must pile in toward them for the rest of the
  *   turn while it is in combat with them. Offered in the start-of-combat window (I608).
+ * - Scorching Splash (Spawn of Chotec), Once Per Turn (Army), Any Shooting Phase: the enemy unit
+ *   all of its shooting attacks targeted this phase; a dice, +1 if it has 5 or more models, and on
+ *   a 4+ it is Scorched for the battle: its attacks ignore positive modifiers to hit and wound
+ *   rolls. Offered after the Spawn has shot, in the shooting phase (I609).
+ * - Sun Acolytes (Spawn of Chotec), passive: 3 tokens, +1 control score each; with none, a
+ *   maximum control score of 1. A token is removed for each unmodified save roll of 1 for the
+ *   unit, once the action's attacks are resolved (I610).
  */
 import {
   abilitiesOf,
@@ -879,4 +886,172 @@ registerAbility({
     unit.id === eff.targetUnit && state.units[eff.sourceUnit]?.status === 'battlefield'
       ? eff.sourceUnit
       : undefined,
+});
+
+// ─── Scorching Splash (Spawn of Chotec) ──────────────────────────────────────
+
+export const SCORCHING_SPLASH_ID = '9764-2d50-41d4-3c55';
+/** Its effect on the target: Scorched for the rest of the battle. */
+export const SCORCHED_ID = '9764-2d50-41d4-3c55:scorched';
+/** The mark on a unit whose shooting attacks targeted `target` this turn (cleared each turn). */
+const splashMark = (target: UnitId): string => `${SCORCHING_SPLASH_ID}:shot:${target}`;
+
+/** After each action: record the units that a Spawn of Chotec of `player`'s shot at. */
+export function scorchingSplashAfterAction(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot') continue;
+    const unit = ctx.s.units[e.attacker];
+    if (!unit || unit.owner !== player) continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === SCORCHING_SPLASH_ID)) continue;
+    const mark = splashMark(e.target);
+    if (!(unit.abilitiesUsed ?? []).includes(mark)) {
+      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), mark];
+    }
+  }
+}
+
+/** Scorching Splash in a shooting phase, on the one unit all of this unit's attacks targeted. */
+export function scorchingSplashOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'shooting' ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(SCORCHING_SPLASH_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === SCORCHING_SPLASH_ID)
+  ) {
+    return [];
+  }
+  const prefix = `${SCORCHING_SPLASH_ID}:shot:`;
+  const shotAt = (unit.abilitiesUsed ?? []).filter((m) => m.startsWith(prefix));
+  // Attacks split between two units: no unit was targeted by all of them.
+  if (shotAt.length !== 1) return [];
+  const target = state.units[shotAt[0]!.slice(prefix.length)];
+  if (!target || target.status !== 'battlefield' || isScorched(state, target)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: SCORCHING_SPLASH_ID,
+      name: 'Scorching Splash',
+      kind: 'activated',
+      targets: [target.id],
+    },
+  ];
+}
+
+/** Whether `unit` is Scorched. */
+export const isScorched = (state: GameState, unit: UnitState): boolean =>
+  effectsOnUnit(state, unit.id).some((e) => e.id === SCORCHED_ID);
+
+export function useScorchingSplash(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = scorchingSplashOptions(ctx.scenario, ctx.s, unit, decision)[0];
+  if (!option || option.t !== 'ability') illegal('Scorching Splash cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Scorching Splash: pick the enemy unit all of this unit’s shooting attacks targeted.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SCORCHING_SPLASH_ID];
+  const [die = 1] = d6s(ctx, 1);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Scorching Splash', dice: [die] });
+  const bonus = aliveIndices(target).length >= 5 ? 1 : 0;
+  if (die + bonus < 4) {
+    ctx.events.push({ t: 'note', text: `Scorching Splash: ${die + bonus}, no effect.` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: SCORCHED_ID,
+    name: 'Scorched (no positive modifiers to hit or wound)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'battle',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Scorching Splash: ${die + bonus}. ${target.name} is Scorched for the rest of the battle: its attacks ignore positive modifiers to hit and wound rolls.`,
+  });
+}
+
+registerAbility({
+  id: SCORCHING_SPLASH_ID,
+  name: 'Scorching Splash',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: SCORCHED_ID,
+  name: 'Scorched',
+  kind: 'passive',
+  // Lasts even if the Spawn of Chotec is destroyed.
+  effectGrants: (eff, u) =>
+    u.id === eff.targetUnit ? { keywords: ['SCORCHED'], ignorePositiveHitWound: true } : {},
+});
+
+// ─── Sun Acolytes (Spawn of Chotec) ──────────────────────────────────────────
+
+export const SUN_ACOLYTES_ID = '5eb9-96c3-95d5-dd6e';
+/** The Sun Acolytes removed from a unit so far (`data.lost`), for the rest of the battle. */
+export const SUN_ACOLYTES_LOST_ID = '5eb9-96c3-95d5-dd6e:lost';
+const SUN_ACOLYTES = 3;
+
+/** How many Sun Acolytes `unit` still has. */
+export function sunAcolytes(state: GameState, unit: UnitState): number {
+  const lost = effectsOnUnit(state, unit.id).find((e) => e.id === SUN_ACOLYTES_LOST_ID);
+  return Math.max(0, SUN_ACOLYTES - Number(lost?.data?.lost ?? 0));
+}
+
+/** After each action: a Sun Acolyte is removed for each unmodified save roll of 1 for the unit. */
+export function sunAcolytesAfterAction(ctx: Ctx, player: PlayerId): void {
+  const ones = new Map<UnitId, number>();
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks') continue;
+    const unit = ctx.s.units[e.target];
+    if (!unit || unit.owner !== player) continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === SUN_ACOLYTES_ID)) continue;
+    const n = e.dice.save.filter((d) => d === 1).length;
+    if (n > 0) ones.set(unit.id, (ones.get(unit.id) ?? 0) + n);
+  }
+  for (const [id, n] of ones) {
+    const unit = ctx.s.units[id]!;
+    const had = sunAcolytes(ctx.s, unit);
+    if (had === 0) continue;
+    const left = Math.max(0, had - n);
+    ctx.s.effects = (ctx.s.effects ?? []).filter(
+      (e) => !(e.id === SUN_ACOLYTES_LOST_ID && e.targetUnit === id),
+    );
+    addEffect(ctx.s, {
+      id: SUN_ACOLYTES_LOST_ID,
+      name: `Sun Acolytes: ${left} left`,
+      sourceUnit: id,
+      targetUnit: id,
+      owner: unit.owner,
+      expires: 'battle',
+      data: { lost: SUN_ACOLYTES - left },
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Sun Acolytes: ${had - left} removed from ${unit.name}, ${left} left.`,
+    });
+  }
+}
+
+registerAbility({
+  id: SUN_ACOLYTES_ID,
+  name: 'Sun Acolytes',
+  kind: 'passive',
+  bsdata: true,
+  controlScoreBonus: (unit, _scenario, state) => sunAcolytes(state, unit),
+});
+registerAbility({
+  id: SUN_ACOLYTES_LOST_ID,
+  name: 'Sun Acolytes removed',
+  kind: 'passive',
+  effectMaxControlScore: (eff) => (Number(eff.data?.lost ?? 0) >= SUN_ACOLYTES ? 1 : undefined),
 });

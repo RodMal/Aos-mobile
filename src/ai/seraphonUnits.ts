@@ -52,6 +52,7 @@ import {
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import {
   CUNNING_SKIRMISHERS_ID,
+  SCORCHING_SPLASH_ID,
   DEVOUR_ID,
   devourDice,
   ENFORCER_IDS,
@@ -329,6 +330,13 @@ export function seraphonUnitsMain(
         (e) => profileOf(scenario, e).points,
       );
       if (t) return abilityAction(u.id, ENVENOMED_ID, t.id);
+    }
+    // Scorching Splash once the Spawn of Chotec has shot all its attacks at one unit.
+    for (const u of mine) {
+      const splash = optionsOf(u).find((o) => o.abilityId === SCORCHING_SPLASH_ID);
+      if (splash && splash.targets[0]) {
+        return abilityAction(u.id, SCORCHING_SPLASH_ID, splash.targets[0]);
+      }
     }
     return null;
   }

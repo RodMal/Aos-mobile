@@ -25,7 +25,8 @@ export const RULES_VERSION = 88;
 //      and Entangled (Hunters of Huanchi) and Scaled Protectors (Sunblood Pack), 2026.
 // 86 — D1g: Venomites (Sunblood Pack) and Sacred Edifice (Realmshaper Engine), 2026.
 // 87 — D1g: Invigorated by Slaughter and Shredding Charge (Aggradon Lancers), 2026.
-// 88 — D1g: Cunning Skirmishers (Skinks), 2026.
+// 88 — D1g: Cunning Skirmishers (Skinks), Scorching Splash and Sun Acolytes (Spawn of Chotec),
+//      2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
