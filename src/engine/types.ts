@@ -350,6 +350,11 @@ export type Frame =
       throughCombat?: true;
       /** Smash and Grab: the move must end in combat with each of these enemy units. */
       stayInCombatWith?: UnitId[];
+      /**
+       * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
+       * one when the move began) than `gap`, its distance then.
+       */
+      noFurtherFrom?: { unit: UnitId; gap: number };
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -646,7 +651,12 @@ export interface Relocation {
      * Step Away from the Maw and a demolished Mawpit: wholly within `reach` of `target` (the
      * Mawpit, measured from where it stands or stood) and not in combat.
      */
-    | 'maw';
+    | 'maw'
+    /**
+     * Through the Frosts: wholly within `reach` (3" if unset) of a terrain feature, more than 9"
+     * from all enemy units.
+     */
+    | 'frosts';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -1017,7 +1027,9 @@ export type CommandId =
   | 'furyOfTheForest'
   | 'landAwakens'
   | 'goddessOfLife'
-  | 'mercilessAmbush';
+  | 'mercilessAmbush'
+  /** From the Depths of the Cauldron (Redd the Maw), used as a pack ability. */
+  | 'fromTheDepths';
 
 export interface ReactionOption {
   command?: CommandId;

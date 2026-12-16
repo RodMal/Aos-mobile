@@ -443,7 +443,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **23 implemented, 0 partly, 99 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **35 implemented, 0 partly, 87 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -470,18 +470,18 @@ Counts: **23 implemented, 0 partly, 99 missing** (122 rows). These rows are not 
 | Extremely Obstinate             | Monstrous Traits                            | 5722-6058-41d1-56e4 | Implemented (OM5)             | OM5  |
 | Horn Toss                       | Monstrous Traits                            | a94b-92dc-954f-df41 | Implemented (OM5, I313)       | OM5  |
 | Grumpy Alpha                    | Monstrous Traits                            | 0fd4-da4f-3493-2dc8 | Implemented (OM5, I314)       | OM5  |
-| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Missing                       | OM6  |
-| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Missing                       | OM6  |
-| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Missing                       | OM6  |
-| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Missing                       | OM6  |
-| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Missing                       | OM6  |
-| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Missing                       | OM6  |
-| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Missing                       | OM6  |
-| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Missing                       | OM6  |
-| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Missing                       | OM6  |
-| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Missing                       | OM6  |
-| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Missing                       | OM6  |
-| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Missing                       | OM6  |
+| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Implemented (OM6)             | OM6  |
+| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Implemented (OM6, I320)       | OM6  |
+| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Implemented (OM6, I318)       | OM6  |
+| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Implemented (OM6, I319)       | OM6  |
+| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Implemented (OM6)             | OM6  |
+| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Implemented (OM6, I321)       | OM6  |
+| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Implemented (OM6, I321)       | OM6  |
+| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Implemented (OM6)             | OM6  |
+| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Implemented (OM6, I323)       | OM6  |
+| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Implemented (OM6, I323)       | OM6  |
+| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Implemented (OM6, I322)       | OM6  |
+| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Implemented (OM6, I324, I325) | OM6  |
 | Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Missing                       | OM6b |
 | Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Missing                       | OM6b |
 | Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Missing                       | OM6b |

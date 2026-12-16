@@ -45,6 +45,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   landAwakens: 'The Land Awakens',
   goddessOfLife: 'The Goddess Of Life',
   mercilessAmbush: 'Merciless Ambush',
+  fromTheDepths: 'From the Depths of the Cauldron',
 };
 
 export function inches(n: number): string {
