@@ -18,7 +18,7 @@ import {
 
 test('loads with both armies on the table', async ({ page }) => {
   await startGame(page);
-  await expect(page.locator('[data-unit-id^="0:"] [data-model]')).toHaveCount(31);
+  await expect(page.locator('[data-unit-id^="0:"] [data-model]')).toHaveCount(21);
   await expect(page.locator('[data-unit-id^="1:"] [data-model]')).toHaveCount(12);
   await expect(page.getByTestId('round')).toContainText('Round 1');
   await expect(page.getByTestId('decision')).toContainText('Your hero phase');
@@ -157,15 +157,15 @@ test('reloading the page resumes the same game', async ({ page }) => {
   await page.goto('./?seed=11&side=0&fast=1');
   await answerPreBattle(page);
   await endPhaseUntil(page, /Movement/);
-  await selectFromRoster(page, '0:7');
+  await selectFromRoster(page, '0:6');
   await page.locator('[data-action="normal"]').click();
   const from = await boardPoint(page);
   await drag(page, from, await ahead(page, from, 2));
   await page.getByTestId('place-confirm').click();
-  const moved = await modelTablePos(page, '[data-unit-id="0:7"] [data-model="0"]');
+  const moved = await modelTablePos(page, '[data-unit-id="0:6"] [data-model="0"]');
   await page.reload();
   await expect(page.getByTestId('phase').locator('[aria-current="step"]')).toHaveText('Movement');
-  expect(await modelTablePos(page, '[data-unit-id="0:7"] [data-model="0"]')).toEqual(moved);
+  expect(await modelTablePos(page, '[data-unit-id="0:6"] [data-model="0"]')).toEqual(moved);
   await page.getByRole('button', { name: 'Log' }).click();
   await expect(page.getByTestId('log-list')).toContainText('Dryads moved 2');
 });

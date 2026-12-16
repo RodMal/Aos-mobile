@@ -4,7 +4,7 @@
  * data/factions/sylvaneth.json, readings in docs/RULES-DECISIONS.md I106 and I107.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../data/lists.js';
 import type { ArmyList } from '../data/lists.js';
 import {
   advanceEndlessGrowth,
@@ -37,7 +37,7 @@ import {
   startGame,
 } from './test-helpers.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 
 const ALARIELLE = '0:0';
@@ -428,7 +428,7 @@ describe('Aspect of Heartwood (0770-09a1-99c6-1a99)', () => {
 
   it('returns 1 slain model to a Kurnothi target instead of rolling', () => {
     const list: ArmyList = {
-      ...SYLVANETH_LORDS_OF_THE_CLAN,
+      ...SYLVANETH_FIXTURE,
       units: [
         { name: 'Alarielle the Everqueen', regiment: 0, general: true },
         { name: 'Kurnoth Hunters with Kurnoth Greatswords', regiment: 1 },
@@ -472,7 +472,7 @@ describe('Aspect of Heartwood (0770-09a1-99c6-1a99)', () => {
 
   it('kurnothi is offered only for a Kurnothi target with a slain model and returns 1 model', () => {
     const list: ArmyList = {
-      ...SYLVANETH_LORDS_OF_THE_CLAN,
+      ...SYLVANETH_FIXTURE,
       units: [
         { name: 'Alarielle the Everqueen', regiment: 0, general: true },
         { name: 'Kurnoth Hunters with Kurnoth Greatswords', regiment: 1 },

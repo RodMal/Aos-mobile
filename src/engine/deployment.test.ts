@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SERAPHON_PLACEHOLDER,
   SERAPHON_SUNCLAW_STARHOST,
-  SYLVANETH_LORDS_OF_THE_CLAN,
+  SYLVANETH_FIXTURE,
 } from '../data/lists.js';
 import { pointInPolygon } from '../geom/index.js';
 import {
@@ -49,7 +49,7 @@ function makeReserveState(scenario: Scenario): GameState {
 }
 
 describe('deployment: createReserveUnits and buildDeploymentFrames', () => {
-  const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+  const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 
   it('creates all army units plus faction terrain in reserve with coordinates inside their home territory', () => {
     const units = createReserveUnits(scenario);
@@ -116,7 +116,7 @@ describe('deployment: createReserveUnits and buildDeploymentFrames', () => {
 });
 
 describe('deployment: checkDeployPlacement', () => {
-  const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER]);
+  const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_PLACEHOLDER]);
 
   it('allows setting up on ruins and outcrops (1" high or less) but not on a spire', () => {
     const state = makeReserveState(scenario);
@@ -210,8 +210,8 @@ describe('deployment: checkDeployPlacement', () => {
 
 describe('deployment: full alternating deployment via npcDeployPlacement', () => {
   it.each([
-    ['Sylvaneth vs Seraphon Sunclaw', SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST],
-    ['Sylvaneth vs Seraphon Placeholder', SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER],
+    ['Sylvaneth vs Seraphon Sunclaw', SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST],
+    ['Sylvaneth vs Seraphon Placeholder', SYLVANETH_FIXTURE, SERAPHON_PLACEHOLDER],
   ])(
     'deploys all units and faction terrain legally on Into the Fire (%s)',
     (_label, list0, list1) => {
@@ -251,7 +251,7 @@ describe('deployment: full alternating deployment via npcDeployPlacement', () =>
 });
 
 describe('deployment robustness', () => {
-  const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+  const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
   const engine = createEngine(scenario);
 
   it('keeps the state plain JSON through deployment (no Infinity allowance)', () => {
@@ -296,7 +296,7 @@ describe('deployment robustness', () => {
 
 describe('deployment: quick start sets up faction terrain', () => {
   it('places both armies’ faction terrain legally, so overgrowth works in the default game', () => {
-    const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+    const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
     const s = startGame(createEngine(scenario), 1);
     for (const id of ['0:terrain', '1:terrain']) {
       const t = s.units[id]!;

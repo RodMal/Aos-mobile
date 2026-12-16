@@ -28,17 +28,19 @@ test('a spell shows its printed text, needs a target, and casts at the chosen on
   const panel = page.getByTestId('ability-panel');
   await expect(panel).toContainText('Jade Thorns');
   await expect(panel).toContainText('Add 1 to the wound rolls');
-  // Two Dryads units: the names are numbered.
-  await expect(panel.locator('[data-target="0:6"]')).toHaveText('Dryads 1');
-  await expect(panel.locator('[data-target="0:7"]')).toHaveText('Dryads 2');
+  // Each unit in the list has its own name since the December 2026 points (I299), so the target
+  // chips carry plain names; take the first legal target.
+  const first = panel.locator('[data-target]').first();
+  await expect(first).toHaveText(/^[A-Z][^0-9]*$/);
+  const target = (await first.getAttribute('data-target'))!;
   // The legal targets are marked on the board, and nothing is chosen yet.
-  await expect(page.locator('[data-unit-id="0:6"]')).toHaveClass(/target/);
+  await expect(page.locator(`[data-unit-id="${target}"]`)).toHaveClass(/target/);
   const confirm = page.getByTestId('ability-confirm');
   await expect(confirm).toBeDisabled();
 
-  await panel.locator('[data-target="0:7"]').click();
+  await first.click();
   await expect(confirm).toBeEnabled();
-  await expect(page.locator('[data-unit-id="0:7"]')).toHaveClass(/assigned/);
+  await expect(page.locator(`[data-unit-id="${target}"]`)).toHaveClass(/assigned/);
   await confirm.click();
   await expect(page.getByTestId('ability-panel')).toHaveCount(0);
   expect(await logText(page)).toMatch(
@@ -59,18 +61,29 @@ test('a target can be chosen by tapping it on the board, and Cancel closes the p
   const boardBox = (await page.getByTestId('board').boundingBox())!;
   const bottom = isDesktop() ? boardBox.y + boardBox.height : sheetBox.y;
   const right = isDesktop() ? sheetBox.x : boardBox.x + boardBox.width;
+  // Any legal target will do: the first one with a model on screen beside the sheet.
+  const ids = await page
+    .getByTestId('ability-panel')
+    .locator('[data-target]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-target')!));
   let at: { x: number; y: number } | null = null;
-  for (let m = 0; m < 10 && !at; m++) {
-    const c = await modelCentre(page, '0:6', m).catch(() => null);
-    if (c && c.y < bottom - 20 && c.y > boardBox.y + 20 && c.x > 60 && c.x < right - 60) at = c;
+  let picked = '';
+  for (const id of ids) {
+    for (let m = 0; m < 10 && !at; m++) {
+      const c = await modelCentre(page, id, m).catch(() => null);
+      if (c && c.y < bottom - 20 && c.y > boardBox.y + 20 && c.x > 60 && c.x < right - 60) {
+        at = c;
+        picked = id;
+      }
+    }
+    if (at) break;
   }
-  expect(at, 'a Dryad is on screen beside the sheet').not.toBeNull();
+  expect(at, 'a target is on screen beside the sheet').not.toBeNull();
   await tapAt(page, at!);
   await expect(confirm).toBeEnabled();
-  await expect(page.getByTestId('ability-panel').locator('[data-target="0:6"]')).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(
+    page.getByTestId('ability-panel').locator(`[data-target="${picked}"]`),
+  ).toHaveAttribute('aria-checked', 'true');
   await page.getByTestId('ability-cancel').click();
   await expect(page.getByTestId('ability-panel')).toHaveCount(0);
 });
@@ -192,7 +205,7 @@ test('Enrage The Spites: toggle up to 3 targets, the count shows, Cast needs one
 }) => {
   const ENRAGE = 'a924-fd6e-9278-4d4c';
   const pos = await openPosition(page, 1, (engine, s, d) => {
-    if (d.kind !== 'main' || d.phase !== 'hero' || d.player !== 0) return null;
+    if (d.kind !== 'main' || d.phase !== 'hero' || d.player !== 0 || s.active !== 0) return null;
     for (const id of s.unitOrder) {
       const o = engine
         .unitOptions(s, id)

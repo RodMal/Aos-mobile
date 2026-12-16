@@ -4,7 +4,7 @@
  */
 import { VENGEFUL_FOREST_SPIRITS_ID } from './factionTerrainActive.js';
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../data/lists.js';
 import { strikeOrder } from './abilities/effects.js';
 import { createEngine, createScenario, type GameState } from './index.js';
 import { abilitiesOf } from './abilities/effects.js';
@@ -15,7 +15,7 @@ import type { Placement, UnitId } from './types.js';
 import { editable, keepOnly, passTo, placeUnit, ScriptedDice, startGame } from './test-helpers.js';
 import { resolveEndlessGrowth } from '../rules/factions/sylvaneth.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 const WYLDWOOD = '0:terrain';
 const named = (s: GameState, owner: 0 | 1, name: string) =>

@@ -4,7 +4,7 @@
  * Readings: docs/RULES-DECISIONS.md I91 to I97.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../../data/lists.js';
 import { attackModifiers } from '../../rules/core/modifiers.js';
 import { moveOf } from '../../rules/factions/seraphon.js';
 import { rollAttackSequence, rollWard } from '../attack.js';
@@ -40,7 +40,7 @@ import { clearExpiredEffects, effectiveWard, unitGrants, wardRollModifier } from
 import { chooseAction } from '../../ai/baseline.js';
 import { glamourRerolls, spendGlamourweave } from './sylvaneth.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 
 const ALARIELLE = '0:0';
