@@ -41,6 +41,9 @@
  * BK6f adds the named warbands: Garrek's Reavers, Magore's Fiends, Kamandora's Blades, the
  * Gorechosen of Dromm and the Claws of Karanak (I458 to I462).
  *
+ * BK7 adds the prayer lores Proclamations of Murder and Blood Blessings of Khorne (I463 to
+ * I467).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -96,6 +99,7 @@ import {
   type NpcHook,
 } from '../../engine/extensions.js';
 import {
+  aliveCount,
   COMBAT_RANGE,
   currentPlacement,
   DIST_EPS,
@@ -125,6 +129,7 @@ import type { Modifier } from '../core/modifiers.js';
 import { activeObjectives, contestedObjective, footprintToPoint } from '../core/objectives.js';
 import type {
   Action,
+  ActiveEffect,
   Decision,
   Engine,
   Frame,
@@ -498,8 +503,9 @@ registerAbility({
   kind: 'activated',
   bsdata: true,
   // Wild-eyed Brutality: positive modifiers to the target's save rolls are ignored.
-  effectGrants: (eff, unit) =>
-    unit.id === eff.targetUnit ? { ignorePositiveSaveModifiers: true } : {},
+  // Uncontrollable Rage on 8+ ignores it (I466).
+  effectGrants: (eff, unit, _sc, state) =>
+    unit.id === eff.targetUnit && !calmed(state, unit) ? { ignorePositiveSaveModifiers: true } : {},
   effectWeaponFor: (eff, unit, weapon, scenario) =>
     unit.id === eff.targetUnit ? drenchedWeapon(scenario, unit, weapon) : weapon,
 });
@@ -4174,7 +4180,7 @@ registerAbility({
   kind: 'passive',
   bsdata: true,
   passiveGrants: (unit, sc, state) =>
-    raging(sc, state, unit) ? { ignorePositiveSaveModifiers: true } : {},
+    raging(sc, state, unit) && !calmed(state, unit) ? { ignorePositiveSaveModifiers: true } : {},
   weaponFor: (unit, weapon, sc, state) =>
     raging(sc, state, unit) && !drenchedEffect(state, unit)
       ? drenchedWeapon(sc, unit, weapon)
@@ -5704,6 +5710,340 @@ export function packHunting(sc: Scenario, state: GameState, unit: UnitState): bo
   );
 }
 
+// ─── BK7: Proclamations of Murder and Blood Blessings of Khorne ───────────────────
+
+export const STOKE_THE_FLAMES_ID = '6abc-c075-8a94-29fe';
+export const GIFT_OF_APOPLEXY_ID = '77dd-c510-4ce8-092b';
+export const FETTERS_OF_BLOOD_ID = '5418-a7a1-8d56-2f4b';
+export const BLOOD_BOIL_ID = '7110-35e0-803b-2487';
+export const UNCONTROLLABLE_RAGE_ID = 'ce16-4ab0-2908-305f';
+export const FINAL_ACT_ID = '3951-df2c-1c3a-2943';
+
+const PRAYER_RANGE = 12;
+const ENEMY_PRAYER_RANGE = 18;
+const STOKE_HIGH = 6;
+const STOKE_RAGE = 1;
+const STOKE_HIGH_RAGE = 2;
+const APOPLEXY_HIGH = 8;
+const APOPLEXY_HIGH_DAMAGE = 3;
+const FETTERS_HIGH = 8;
+const BLOOD_BOIL_HIGH = 8;
+const BLOOD_BOIL_ROLL = 5;
+const RAGE_HIGH = 8;
+const FINAL_ACT_HIGH = 8;
+
+/** Prayer targets: a visible friendly Blades of Khorne unit wholly within 12" of the chanter. */
+const FRIENDLY_KHORNE_TARGET = {
+  side: 'friendly' as const,
+  range: PRAYER_RANGE,
+  whollyWithin: true,
+  keywords: [KHORNE],
+  filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t),
+};
+/** Uncontrollable Rage: a visible friendly unit wholly within 12" of the chanter. */
+const FRIENDLY_UNIT_TARGET = {
+  side: 'friendly' as const,
+  range: PRAYER_RANGE,
+  whollyWithin: true,
+  filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t),
+};
+/** A visible enemy unit within 18" of the chanter. */
+const ENEMY_TARGET = {
+  side: 'enemy' as const,
+  range: ENEMY_PRAYER_RANGE,
+  filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t),
+};
+/** The chanter is a Blades of Khorne Priest. */
+const khornePriest = (scenario: Scenario, _state: GameState, unit: UnitState): boolean =>
+  isKhorne(scenario, unit);
+
+/** Lays a prayer's effect on `target` until the start of the chanter's next turn. */
+function prayerEffect(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  chanter: UnitState,
+  target: UnitState,
+  data?: { [key: string]: boolean | number },
+): void {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: chanter.id,
+    targetUnit: target.id,
+    owner: chanter.owner,
+    expires: 'startOfNextTurn',
+    ...(data ? { data } : {}),
+  });
+}
+
+const highRoll = (roll: number | undefined, at: number): boolean => (roll ?? 0) >= at;
+
+// Stoke the Flames, chanting value 3, Unlimited: until your next turn, no rage dice for enemy
+// units in combat with the target; 1 rage dice (2 on 6+) if the target is destroyed (I463).
+
+registerAbility({
+  id: STOKE_THE_FLAMES_ID,
+  name: 'Stoke the Flames',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  unlimited: true,
+  target: FRIENDLY_KHORNE_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const rage = highRoll(roll, STOKE_HIGH) ? STOKE_HIGH_RAGE : STOKE_RAGE;
+    prayerEffect(ctx, STOKE_THE_FLAMES_ID, 'Stoke the Flames', unit, target, { rage });
+    note(
+      ctx,
+      `Stoke the Flames: until your next turn, enemy units in combat with ${target.name} cannot use Fight Through the Pain; ${rage} rage dice if it is destroyed.`,
+    );
+  },
+  effectAuraGrants: (eff, unit, sc, state) => {
+    const target = state.units[eff.targetUnit];
+    if (!target || target.status !== 'battlefield' || unit.status !== 'battlefield') return {};
+    if (unit.owner === eff.owner || unitDistance(sc, unit, target) > COMBAT_RANGE) return {};
+    return { noFightThroughThePain: true };
+  },
+});
+
+/** Stoke the Flames: rage dice for each target destroyed; its effect then ends. */
+function stokeDestroyed(ctx: Ctx, player: PlayerId): void {
+  const done = (ctx.s.effects ?? []).filter(
+    (e) =>
+      e.id === STOKE_THE_FLAMES_ID &&
+      e.owner === player &&
+      ctx.s.units[e.targetUnit]?.status === 'destroyed',
+  );
+  if (done.length === 0) return;
+  ctx.s.effects = (ctx.s.effects ?? []).filter((e) => !done.includes(e));
+  const me = ctx.s.players[player];
+  for (const eff of done) {
+    const rage = typeof eff.data?.rage === 'number' ? eff.data.rage : STOKE_RAGE;
+    me.rageDice = (me.rageDice ?? 0) + rage;
+    note(
+      ctx,
+      `Stoke the Flames: ${ctx.s.units[eff.targetUnit]!.name} was destroyed; you gain ${rage} rage dice.`,
+    );
+  }
+}
+
+// Gift of Apoplexy, chanting value 3: until your next turn, D3 mortal damage (3 on 8+) on the
+// target after each ability it uses that is not a Move or Fight ability (I464).
+
+registerAbility({
+  id: GIFT_OF_APOPLEXY_ID,
+  name: 'Gift of Apoplexy',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  target: ENEMY_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const high = highRoll(roll, APOPLEXY_HIGH);
+    prayerEffect(ctx, GIFT_OF_APOPLEXY_ID, 'Gift of Apoplexy', unit, target, { high });
+    note(
+      ctx,
+      `Gift of Apoplexy: until your next turn, ${target.name} takes ${high ? APOPLEXY_HIGH_DAMAGE : 'D3'} mortal damage after each ability it uses that is not a Move or Fight ability.`,
+    );
+  },
+});
+
+/** Commands that are Move abilities (I49, I64): they do not set off Gift of Apoplexy. */
+const MOVE_COMMANDS: readonly string[] = ['redeploy', 'powerThrough'];
+
+/** The abilities `unitId` used in these events that are not Move or Fight abilities (I464). */
+export function apoplexyUses(events: readonly GameEvent[], unitId: string): number {
+  let uses = 0;
+  let shot = false;
+  for (const ev of events) {
+    if (ev.t === 'command' && ev.unit === unitId && !MOVE_COMMANDS.includes(ev.command)) uses++;
+    else if (
+      (ev.t === 'cast' || ev.t === 'chant' || ev.t === 'unbind' || ev.t === 'banish') &&
+      ev.unit === unitId
+    ) {
+      uses++;
+    } else if (ev.t === 'attacks' && ev.mode === 'shoot' && ev.attacker === unitId) shot = true;
+  }
+  return uses + (shot ? 1 : 0);
+}
+
+/** Gift of Apoplexy: the mortal damage for each ability a target used in this action. */
+function apoplexy(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const gifts = (s.effects ?? []).filter((e) => e.id === GIFT_OF_APOPLEXY_ID && e.owner === player);
+  if (gifts.length === 0) return;
+  const events = [...ctx.events];
+  for (const eff of gifts) {
+    const unit = s.units[eff.targetUnit];
+    if (!unit || unit.status !== 'battlefield') continue;
+    const uses = apoplexyUses(events, unit.id);
+    for (let i = 0; i < uses && unit.status === 'battlefield'; i++) {
+      const amount =
+        eff.data?.high === true
+          ? APOPLEXY_HIGH_DAMAGE
+          : rollD3(ctx, player, `Gift of Apoplexy on ${unit.name}`);
+      inflictMortalDamage(ctx, unit, amount, 'Gift of Apoplexy', { immediate: true });
+    }
+  }
+}
+
+// Fetters of Blood, chanting value 4: until your next turn the target (and a second one on 8+)
+// cannot Retreat or Run, or be removed to be set up elsewhere or in reserve (I465).
+
+registerAbility({
+  id: FETTERS_OF_BLOOD_ID,
+  name: 'Fetters of Blood',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  highChantThreshold: FETTERS_HIGH,
+  target: ENEMY_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, secondTarget, roll }) => {
+    const targets = [target];
+    if (secondTarget && secondTarget.id !== target?.id && highRoll(roll, FETTERS_HIGH)) {
+      targets.push(secondTarget);
+    }
+    for (const t of targets) {
+      if (!t) continue;
+      prayerEffect(ctx, FETTERS_OF_BLOOD_ID, 'Fetters of Blood', unit, t);
+      note(
+        ctx,
+        `Fetters of Blood: until your next turn, ${t.name} cannot Retreat or Run, or be set up elsewhere.`,
+      );
+    }
+  },
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit
+      ? { cannotRun: true, cannotRetreat: true, cannotBeSetUpElsewhere: true }
+      : {},
+});
+
+/**
+ * Fetters of Blood: a set-up elsewhere waiting for a fettered unit is dropped; the unit stays where
+ * it is and the ability that set it up is still used (I465).
+ */
+function holdFettered(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (!(s.effects ?? []).some((e) => e.id === FETTERS_OF_BLOOD_ID && e.owner === player)) return;
+  const held = s.stack.filter(
+    (f) =>
+      f.t === 'place' &&
+      f.reason === 'relocate' &&
+      effectsOnUnit(s, f.unit).some((e) => e.id === FETTERS_OF_BLOOD_ID && e.owner === player),
+  );
+  if (held.length === 0) return;
+  s.stack = s.stack.filter((f) => !held.includes(f));
+  for (const f of held) {
+    if (f.t !== 'place') continue;
+    note(ctx, `Fetters of Blood: ${s.units[f.unit]!.name} cannot be set up elsewhere.`);
+  }
+}
+
+// Blood Boil, chanting value 4: a dice per model in the target, 1 mortal damage per 5+; on 8+ -1 to
+// the target's wound rolls until your next turn.
+
+registerAbility({
+  id: BLOOD_BOIL_ID,
+  name: 'Blood Boil',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  target: ENEMY_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const dice = d6s(ctx, aliveCount(target));
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Blood Boil', dice });
+    const amount = dice.filter((d) => d >= BLOOD_BOIL_ROLL).length;
+    if (highRoll(roll, BLOOD_BOIL_HIGH)) {
+      prayerEffect(ctx, BLOOD_BOIL_ID, 'Blood Boil', unit, target);
+      note(ctx, `Blood Boil: -1 to ${target.name}'s wound rolls until your next turn.`);
+    }
+    if (amount > 0) inflictMortalDamage(ctx, target, amount, 'Blood Boil');
+  },
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit ? [{ stat: 'wound', value: -1, source: 'Blood Boil' }] : [],
+});
+
+// Uncontrollable Rage, chanting value 4, Unlimited: Blood-drenched until your next turn; on 8+ the
+// target ignores Wild-eyed Brutality (I466).
+
+registerAbility({
+  id: UNCONTROLLABLE_RAGE_ID,
+  name: 'Uncontrollable Rage',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  unlimited: true,
+  target: FRIENDLY_UNIT_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const high = highRoll(roll, RAGE_HIGH);
+    prayerEffect(ctx, UNCONTROLLABLE_RAGE_ID, 'Uncontrollable Rage', unit, target, { high });
+    note(
+      ctx,
+      `Uncontrollable Rage: ${target.name} is Blood-drenched until your next turn${high ? ', without Wild-eyed Brutality' : ''}.`,
+    );
+  },
+  effectGrants: (eff, unit, _sc, state) =>
+    unit.id === eff.targetUnit && !calmed(state, unit) ? { ignorePositiveSaveModifiers: true } : {},
+  effectWeaponFor: (eff, unit, weapon, sc, state) =>
+    unit.id === eff.targetUnit &&
+    rageEffect(state, unit) === eff &&
+    !drenchedEffect(state, unit) &&
+    !raging(sc, state, unit)
+      ? drenchedWeapon(sc, unit, weapon)
+      : weapon,
+});
+
+/** The first Uncontrollable Rage effect on `unit` (more than one does not stack). */
+const rageEffect = (state: GameState, unit: UnitState) =>
+  effectsOnUnit(state, unit.id).find((e) => e.id === UNCONTROLLABLE_RAGE_ID);
+
+/** Uncontrollable Rage on 8+: the effect of Wild-eyed Brutality on `unit` is ignored. */
+export const calmed = (state: GameState, unit: UnitState): boolean =>
+  effectsOnUnit(state, unit.id).some(
+    (e) => e.id === UNCONTROLLABLE_RAGE_ID && e.data?.high === true,
+  );
+
+// Final Act of Violence, chanting value 4: until your next turn, a dice (2 on 8+) for each model of
+// the target slain by a combat attack; each 5+ is 1 mortal damage on the attacking unit (I467).
+
+registerAbility({
+  id: FINAL_ACT_ID,
+  name: 'Final Act of Violence',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  target: FRIENDLY_KHORNE_TARGET,
+  canUse: khornePriest,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const dice = highRoll(roll, FINAL_ACT_HIGH) ? 2 : 1;
+    prayerEffect(ctx, FINAL_ACT_ID, 'Final Act of Violence', unit, target, { dice });
+    note(
+      ctx,
+      `Final Act of Violence: until your next turn, ${dice} dice for each model of ${target.name} slain in combat; each 5+ is 1 mortal damage on the attacker.`,
+    );
+  },
+  // Only the strongest of several on one unit counts: they do not stack.
+  effectSlainDice: (eff, target, _sc, state) => {
+    if (target.id !== eff.targetUnit) return 0;
+    const dice = (e: ActiveEffect): number => (typeof e.data?.dice === 'number' ? e.data.dice : 1);
+    const all = effectsOnUnit(state, target.id).filter((e) => e.id === FINAL_ACT_ID);
+    const best = all.reduce((a, b) => (dice(b) > dice(a) ? b : a));
+    return best === eff ? dice(eff) : 0;
+  },
+});
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -5747,6 +6087,9 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     gruesomeBombardment(ctx, player);
     trackGrind(ctx, player);
     outrageousCarnage(ctx, player);
+    stokeDestroyed(ctx, player);
+    apoplexy(ctx, player);
+    holdFettered(ctx, player);
     earnTithe(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -6091,9 +6434,97 @@ export const BLADES_OF_KHORNE_NPC: NpcHook = {
         if (action) return action;
       }
     }
-    return null;
+    return npcPrayer(engine, state, player);
   },
 };
+
+// ─── NPC: prayers (BK7) ───────────────────────────────────────────────────────────
+
+/** The Khorne prayers the NPC picks for itself; the others are left to the baseline NPC. */
+const NPC_PRAYERS: readonly string[] = [
+  FETTERS_OF_BLOOD_ID,
+  GIFT_OF_APOPLEXY_ID,
+  FINAL_ACT_ID,
+  UNCONTROLLABLE_RAGE_ID,
+];
+/** Uncontrollable Rage: on a unit this close to an enemy unit. */
+const NPC_RAGE_GAP = 12;
+/** Final Act of Violence: on a unit in combat with at least this many models. */
+const NPC_FINAL_ACT_MODELS = 3;
+
+/** A hero-phase prayer for one of the NPC's Priests, or null to leave it to the baseline NPC. */
+function npcPrayer(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const { scenario } = engine;
+  if (state.phase !== 'hero') return null;
+  for (const unit of unitsOf(state, player)) {
+    if (unit.status !== 'battlefield' || priestLevelOf(scenario, unit) === 0) continue;
+    const options = engine
+      .unitOptions(state, unit.id)
+      .filter(
+        (o): o is Extract<UnitOption, { t: 'ability' }> =>
+          o.t === 'ability' && o.kind === 'prayer' && NPC_PRAYERS.includes(o.abilityId),
+      );
+    for (const id of NPC_PRAYERS) {
+      const option = options.find((o) => o.abilityId === id);
+      if (!option) continue;
+      const target = npcPrayerTarget(scenario, state, id, option.targets);
+      if (target) return { t: 'ability', unit: unit.id, abilityId: id, target };
+    }
+  }
+  return null;
+}
+
+/** The target the NPC picks for the prayer `id`, or undefined to skip it. */
+function npcPrayerTarget(
+  scenario: Scenario,
+  state: GameState,
+  id: string,
+  targets: readonly string[],
+): string | undefined {
+  const units = targets
+    .map((t) => state.units[t]!)
+    .filter((u) => !effectsOnUnit(state, u.id).some((e) => e.id === id));
+  const pick = (list: UnitState[]) =>
+    npcMostPoints(
+      scenario,
+      state,
+      list.map((u) => u.id),
+    );
+  switch (id) {
+    // An enemy unit in combat, so that it cannot Retreat.
+    case FETTERS_OF_BLOOD_ID:
+      return pick(units.filter((u) => inCombat(scenario, state, u)));
+    // An enemy Wizard or Priest, or a unit that can shoot.
+    case GIFT_OF_APOPLEXY_ID:
+      return pick(
+        units.filter(
+          (u) =>
+            (profileOf(scenario, u).wizard ?? 0) > 0 ||
+            priestLevelOf(scenario, u) > 0 ||
+            profileOf(scenario, u).weapons.some((w) => w.kind === 'ranged'),
+        ),
+      );
+    // A friendly unit of several models in combat.
+    case FINAL_ACT_ID:
+      return pick(
+        units.filter((u) => inCombat(scenario, state, u) && aliveCount(u) >= NPC_FINAL_ACT_MODELS),
+      );
+    // A friendly unit near the enemy that is not drenched already.
+    case UNCONTROLLABLE_RAGE_ID:
+      return pick(
+        units.filter(
+          (u) =>
+            !drenchedEffect(state, u) &&
+            !raging(scenario, state, u) &&
+            unitsOf(state, opponent(u.owner)).some(
+              (e) => isArmyUnit(scenario, e) && unitsWithin(scenario, u, e, NPC_RAGE_GAP),
+            ),
+        ),
+      );
+    default:
+      return undefined;
+  }
+}
 
 function npcAbility(
   scenario: Scenario,

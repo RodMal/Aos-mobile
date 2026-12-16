@@ -571,7 +571,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **103 implemented, 0 partly, 13 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **109 implemented, 0 partly, 7 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                   | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ------------------------ | ---- |
@@ -678,12 +678,12 @@ Counts: **103 implemented, 0 partly, 13 missing** (116 rows). These rows are not
 | Grisly Trophies                       | Gorechosen of Dromm               | 77b1-3c62-b7ff-83f5 | Implemented (BK6f)       | BK6f |
 | The Scent of Blood                    | Claws of Karanak                  | c5fc-a58e-9094-31d9 | Implemented (BK6f, I461) | BK6f |
 | Pack Hunters                          | Claws of Karanak                  | af0-a85e-2565-c69f  | Implemented (BK6f)       | BK6f |
-| Stoke the Flames                      | Proclamations of Murder           | 6abc-c075-8a94-29fe | Missing                  | BK7  |
-| Gift of Apoplexy                      | Proclamations of Murder           | 77dd-c510-4ce8-092b | Missing                  | BK7  |
-| Fetters of Blood                      | Proclamations of Murder           | 5418-a7a1-8d56-2f4b | Missing                  | BK7  |
-| Blood Boil                            | Blood Blessings of Khorne         | 7110-35e0-803b-2487 | Missing                  | BK7  |
-| Uncontrollable Rage                   | Blood Blessings of Khorne         | ce16-4ab0-2908-305f | Missing                  | BK7  |
-| Final Act of Violence                 | Blood Blessings of Khorne         | 3951-df2c-1c3a-2943 | Missing                  | BK7  |
+| Stoke the Flames                      | Proclamations of Murder           | 6abc-c075-8a94-29fe | Implemented (BK7, I463)  | BK7  |
+| Gift of Apoplexy                      | Proclamations of Murder           | 77dd-c510-4ce8-092b | Implemented (BK7, I464)  | BK7  |
+| Fetters of Blood                      | Proclamations of Murder           | 5418-a7a1-8d56-2f4b | Implemented (BK7, I465)  | BK7  |
+| Blood Boil                            | Blood Blessings of Khorne         | 7110-35e0-803b-2487 | Implemented (BK7)        | BK7  |
+| Uncontrollable Rage                   | Blood Blessings of Khorne         | ce16-4ab0-2908-305f | Implemented (BK7, I466)  | BK7  |
+| Final Act of Violence                 | Blood Blessings of Khorne         | 3951-df2c-1c3a-2943 | Implemented (BK7, I467)  | BK7  |
 | Summon Bleeding Icon                  | Judgements of Khorne              | bb76-cde-8439-1002  | Missing                  | BK7b |
 | Summon Hexgorger Skulls               | Judgements of Khorne              | b6a5-476a-e7d5-9ceb | Missing                  | BK7b |
 | Summon Wrath-axe                      | Judgements of Khorne              | fd45-a955-74b-78f   | Missing                  | BK7b |

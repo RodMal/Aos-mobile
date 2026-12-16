@@ -5,7 +5,8 @@
  * every invariant checked, so no named character's ability can leave the game stuck. The Legends
  * warscrolls (Valkia, Skarr Bloodwrath, Khorgos Khul, Khul Ascended, Scyla Anfingrimm and the
  * named warbands) cannot be in a legal list: the unit tests cover them. The games are spread over
- * the CI shards.
+ * the CI shards. BK7 adds the hunt with the other prayer lore, Blood Blessings of Khorne, so that
+ * the NPC's Priests chant every prayer of both lores.
  */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../src/ai/baseline.js';
@@ -52,11 +53,22 @@ const HUNT: ArmyList = {
   ],
 };
 
-const LISTS = [HUNT];
+/** The hunt with Blood Blessings of Khorne instead of Proclamations of Murder (BK7). */
+const BLESSED_HUNT: ArmyList = {
+  ...HUNT,
+  units: [...HUNT.units],
+  id: 'bk7-blessed-hunt',
+  title: 'Blades of Khorne: the blessed hunt',
+  prayerLore: 'Blood Blessings of Khorne',
+};
+
+const LISTS = [HUNT, BLESSED_HUNT];
 
 const MATCHUPS: [ArmyList, ArmyList][] = [
   [HUNT, SYLVANETH_LORDS_OF_THE_CLAN],
   [OGOR_MAWTRIBES_LVO_2026, HUNT],
+  [BLESSED_HUNT, SYLVANETH_LORDS_OF_THE_CLAN],
+  [OGOR_MAWTRIBES_LVO_2026, BLESSED_HUNT],
 ];
 
 describe('Blades of Khorne named characters play whole games', () => {

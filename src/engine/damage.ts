@@ -10,6 +10,7 @@ import {
   checkCoherencyFootprints,
   footprintGapAtLeast,
   footprintInsidePolygon,
+  footprintOverlapsPolygon,
   footprintsOverlap,
   withinCoherencyRange,
   COHERENCY_RANGE_IN,
@@ -31,6 +32,7 @@ import { rollD3, type Ctx } from './ctx.js';
 import { closestFeatureWithoutToken, giveOvergrownToken } from './overgrowth.js';
 import { applyStarspawned } from './starspawned.js';
 import { boardPolygon } from './movement.js';
+import { canStandOn } from '../data/battlefield.js';
 import {
   aliveIndices,
   COMBAT_RANGE,
@@ -144,7 +146,8 @@ export function inflictMortalDamage(
     !opts.immediate &&
     unit.status === 'battlefield' &&
     (ctx.s.players[unit.owner].rageDice ?? 0) > 0 &&
-    !profileOf(ctx.scenario, unit).isFactionTerrain
+    !profileOf(ctx.scenario, unit).isFactionTerrain &&
+    !unitGrants(ctx.scenario, ctx.s, unit).noFightThroughThePain
   ) {
     ctx.s.pendingMortal = [
       ...(ctx.s.pendingMortal ?? []),
@@ -426,6 +429,13 @@ export function returnPosition(
       const y = anchor.y + Math.sin(a) * dist;
       const fp = baseFootprint(base, x, y, anchor.rot);
       if (!footprintInsidePolygon(fp, board)) continue;
+      // Never on a feature models cannot stand on (the spires).
+      if (
+        scenario.battlefield.terrain.some(
+          (f) => !canStandOn(scenario.battlefield, f) && footprintOverlapsPolygon(fp, f.polygon),
+        )
+      )
+        continue;
       if (own.some((o) => footprintsOverlap(fp, o))) continue;
       if (others.some((o) => footprintsOverlap(fp, o))) continue;
       if (enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS))) continue;
