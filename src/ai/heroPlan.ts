@@ -111,6 +111,7 @@ import { COMETS_CALL_ID, huanchiHelps } from './seraphonMagic.js';
 import {
   BITE_OF_CHOTEC_ID,
   contestsControlledObjective,
+  EMPOWER_CELESTITE_ID,
   SPEED_OF_HUANCHI_ID,
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
@@ -401,7 +402,12 @@ function sideEffectsValue(
       if (!t || !isLivingUnit(scenario, t)) continue;
       const tp = profileOf(scenario, t);
 
-      if (eff.id === JADE_THORNS_ID || eff.id === SONG_OF_WAR_ID || eff.id === BITE_OF_CHOTEC_ID) {
+      if (
+        eff.id === JADE_THORNS_ID ||
+        eff.id === SONG_OF_WAR_ID ||
+        eff.id === BITE_OF_CHOTEC_ID ||
+        eff.id === EMPOWER_CELESTITE_ID
+      ) {
         if (t.owner !== side) continue;
         const dmg = baselineMeleeOutput(scenario, t);
         if (dmg <= 0) continue;
@@ -807,7 +813,8 @@ function staticTargetScore(
   if (
     abilityId === JADE_THORNS_ID ||
     abilityId === SONG_OF_WAR_ID ||
-    abilityId === BITE_OF_CHOTEC_ID
+    abilityId === BITE_OF_CHOTEC_ID ||
+    abilityId === EMPOWER_CELESTITE_ID
   ) {
     const engaged = inCombat(scenario, state, u);
     const near = nearestEnemy(engine, state, u)?.gap ?? Infinity;
