@@ -1,8 +1,21 @@
 /** M5m: the learned model of the owner and the policy that plays it in look-aheads. */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
-import { createEngine, createScenario, type Action, type GameState } from '../engine/index.js';
-import { chooseAction } from './baseline.js';
+import {
+  SERAPHON_SUNCLAW_STARHOST,
+  SIM_LISTS,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../data/lists.js';
+import {
+  createEngine,
+  createScenario,
+  opponent,
+  unitDistance,
+  unitsOf,
+  type Action,
+  type Engine,
+  type GameState,
+} from '../engine/index.js';
+import { CHARGE_GAP, chooseAction } from './baseline.js';
 import {
   CHARGE_BUCKETS,
   chargeCandidates,
@@ -21,13 +34,13 @@ const engine = createEngine(
 );
 
 /** Every state of a baseline game from the start, with the action taken there. */
-function baselineStates(seed: number): { state: GameState; action: Action }[] {
-  let s = engine.newGame(seed);
+function baselineStates(seed: number, e: Engine = engine): { state: GameState; action: Action }[] {
+  let s = e.newGame(seed);
   const out: { state: GameState; action: Action }[] = [];
-  while (engine.decision(s)) {
-    const a = chooseAction(engine, s);
+  while (e.decision(s)) {
+    const a = chooseAction(e, s);
     out.push({ state: s, action: a });
-    s = engine.apply(s, a).state;
+    s = e.apply(s, a).state;
   }
   return out;
 }
@@ -102,5 +115,58 @@ describe('the opponent model', () => {
   it('fears every charge in reach for a bucket without evidence', () => {
     const ctx = opponentContext(emptyModel());
     for (const gap of [1, 5, 9, 11]) expect(ctx.chargeRate(gap)).toBe(1);
+  });
+
+  describe('with the 2026 Seraphon (D1h)', () => {
+    const sim = createEngine(createScenario(SIM_LISTS));
+    const charges = [1, 2, 3, 4].flatMap((seed) =>
+      baselineStates(seed, sim).filter(({ state }) => {
+        const d = sim.decision(state)!;
+        return d.kind === 'main' && d.phase === 'charge';
+      }),
+    );
+    /** The gap from the unit to its nearest enemy (as the model buckets it). */
+    const gapOf = (state: GameState, id: string): number => {
+      const u = state.units[id]!;
+      return Math.min(
+        ...unitsOf(state, opponent(u.owner)).map((e) => unitDistance(sim.scenario, u, e)),
+      );
+    };
+
+    it('a model learned from the baseline plays its charge phases as the baseline', () => {
+      const model = emptyModel();
+      for (const seed of [5, 6, 7, 8]) {
+        const seen = new Set<string>();
+        for (const { state, action } of baselineStates(seed, sim)) {
+          observeDecision(sim, state, action, sim.decision(state)!.player, model, seen);
+        }
+      }
+      const policy = modelPolicy(model);
+      for (const { state, action } of charges) expect(policy(sim, state)).toEqual(action);
+    }, 120_000);
+
+    it('keeps a charge the baseline declares from beyond its charge gap (Stegadon Charge)', () => {
+      const never: OpponentModel = { ...emptyModel(), charge: CHARGE_BUCKETS.map(() => [0, 10]) };
+      const spots = charges.filter(
+        ({ state, action }) => action.t === 'charge' && gapOf(state, action.unit) > CHARGE_GAP,
+      );
+      expect(spots.length).toBeGreaterThan(0);
+      for (const { state, action } of spots) expect(modelPolicy(never)(sim, state)).toEqual(action);
+    });
+
+    it('does not add a charge the baseline holds back from within its charge gap', () => {
+      const eager: OpponentModel = { ...emptyModel(), charge: CHARGE_BUCKETS.map(() => [10, 10]) };
+      const spots = charges.filter(({ state, action }) => {
+        const d = sim.decision(state)!;
+        const units = chargeCandidates(sim, state, d.player);
+        return (
+          action.t === 'pass' &&
+          units.length > 0 &&
+          units.every((u) => gapOf(state, u.id) <= CHARGE_GAP)
+        );
+      });
+      expect(spots.length).toBeGreaterThan(0);
+      for (const { state, action } of spots) expect(modelPolicy(eager)(sim, state)).toEqual(action);
+    });
   });
 });

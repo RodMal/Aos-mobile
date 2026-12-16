@@ -22,7 +22,6 @@ import {
   unitGrants,
   wardRollModifier,
 } from './abilities/effects.js';
-import { recordDartpipeDamage } from './abilities/seraphon.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
 import { RerollNeeded } from './attack.js';
 import { applyStarspawned } from './starspawned.js';
@@ -44,7 +43,6 @@ import {
 } from './query.js';
 import { effectiveWeaponRange, isGuardedHero, isUnitVisible } from './terrain.js';
 import type { Weapon } from '../data/profile.js';
-import { asterismWeapon } from '../rules/factions/seraphon.js';
 import type {
   Allocation,
   AttackMode,
@@ -57,14 +55,14 @@ import type {
   WeaponTargets,
 } from './types.js';
 
-/** The weapon as `unit` uses it now: Asterism and Battle Damaged changes applied. */
+/** The weapon as `unit` uses it now: Battle Damaged changes applied. */
 export function usedWeapon(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
   weapon: Weapon,
 ): Weapon {
-  const used = abilityWeapon(scenario, state, unit, asterismWeapon(scenario, state, unit, weapon));
+  const used = abilityWeapon(scenario, state, unit, weapon);
   // Other than Companion, weapon abilities have no effect.
   if (!unitGrants(scenario, state, unit).weaponAbilitiesOff) return used;
   return {
@@ -494,9 +492,6 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
-    if (ward.taken > 0 && frame.mode === 'shoot') {
-      recordDartpipeDamage(scenario, s, attacker, weapon, target);
-    }
   }
   clearExpiredEffects(s, 'attack');
   allocatePending(ctx, {

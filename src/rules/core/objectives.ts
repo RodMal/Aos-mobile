@@ -11,8 +11,6 @@ import { controlOf, controlScoreBonusOf, controlScoreCap } from '../../engine/ab
 import { DIST_EPS, modelFootprint, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { battleplanRules } from '../battleplans/index.js';
-import { conduitControlBonus } from '../factions/conduit.js';
-import { terrorPenalty } from '../factions/terror.js';
 
 /** Edge-of-base distance from a footprint to a point. */
 export function footprintToPoint(fp: Footprint, x: number, y: number): number {
@@ -66,7 +64,6 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
     const control = controlOf(scenario, state, unit);
     if (control <= 0 || profile.isFactionTerrain || profile.isManifestation) continue;
     const contestingObjectives = new Set<string>();
-    const contributed = new Map<string, number>();
     // Agonising Spasms: what the unit adds to each objective, capped once it is all counted.
     const cap = controlScoreCap(state, unit, scenario);
     const before = cap < Infinity ? active.map((o) => scores.get(o.id)![unit.owner]) : [];
@@ -76,22 +73,13 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
       if (o) {
         contestingObjectives.add(o.id);
         scores.get(o.id)![unit.owner] += control;
-        contributed.set(o.id, (contributed.get(o.id) ?? 0) + control);
       }
     });
-    // Terror: taken off the unit's control score for each objective it contests, never below 0.
-    const terror = contestingObjectives.size > 0 ? terrorPenalty(scenario, state, unit) : 0;
-    if (terror > 0) {
-      for (const [objId, own] of contributed)
-        scores.get(objId)![unit.owner] -= Math.min(terror, own);
-    }
-    // Celestial Conduit and ability bonuses (Twin-tailed Comet): added to the unit's control score, once for each objective it contests.
-    const conduit =
-      contestingObjectives.size > 0
-        ? conduitControlBonus(scenario, state, unit) + controlScoreBonusOf(scenario, state, unit)
-        : 0;
-    if (conduit > 0) {
-      for (const objId of contestingObjectives) scores.get(objId)![unit.owner] += conduit;
+    // Ability bonuses (Twin-tailed Comet): added to the unit's control score, once for each
+    // objective it contests.
+    const extra = contestingObjectives.size > 0 ? controlScoreBonusOf(scenario, state, unit) : 0;
+    if (extra > 0) {
+      for (const objId of contestingObjectives) scores.get(objId)![unit.owner] += extra;
     }
     if (bp.controlBonus && contestingObjectives.size > 0) {
       for (const objId of contestingObjectives) {

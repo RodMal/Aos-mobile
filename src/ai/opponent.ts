@@ -25,7 +25,7 @@ import {
   type PlayerId,
   type UnitState,
 } from '../engine/index.js';
-import { chooseAction, isRanged } from './baseline.js';
+import { CHARGE_GAP, chooseAction, isRanged, staysOutOfCombat } from './baseline.js';
 import type { Policy } from './search.js';
 
 /** A decayed count: `[times it happened, times it could have]`. */
@@ -82,12 +82,15 @@ function nearestGap(engine: Engine, state: GameState, unit: UnitState): number {
   return best;
 }
 
-/** Melee units of `player` that may declare a charge now. */
+/**
+ * Melee units of `player` that may declare a charge now: those the baseline would charge with
+ * (`staysOutOfCombat`, so a Stegadon the Seraphon plan sends in counts, D1h).
+ */
 export function chargeCandidates(engine: Engine, state: GameState, player: PlayerId): UnitState[] {
   return unitsOf(state, player).filter(
     (u) =>
       !u.isManifestation &&
-      !isRanged(engine, u) &&
+      !staysOutOfCombat(engine, state, u) &&
       engine.unitOptions(state, u.id).some((o) => o.t === 'charge'),
   );
 }
@@ -172,6 +175,13 @@ export function chargeRates(model: OpponentModel): number[] {
  * Where the policy charges unlike the baseline: the owner's observed (unsmoothed) rate in the
  * bucket is at least `CHARGE_MORE` (charges almost always) or at most `CHARGE_LESS` (almost
  * never). In between the baseline decides, so a model learned from the baseline plays as it.
+ *
+ * Each departure is a disagreement with the baseline's own rule (charge when the nearest enemy
+ * is within `CHARGE_GAP`), so it applies only on that rule's other side: the policy declines a
+ * charge from within `CHARGE_GAP` and adds one from beyond it. A charge the baseline declares
+ * from beyond `CHARGE_GAP` (a Stegadon after Stegadon Charge, 3D6, D1h) or holds back from
+ * within it (the Seraphon plan's checks, Lead the Stampede last) has a reason of its own that
+ * the owner's rate by distance says nothing about, so the baseline decides it.
  */
 const CHARGE_MORE = 0.9;
 const CHARGE_LESS = 0.1;
@@ -202,9 +212,10 @@ function chargeAction(
   const bucket = (u: UnitState) => chargeBucket(nearestGap(engine, state, u));
   if (base.t === 'charge') {
     const u = state.units[base.unit];
-    if (!u || isRanged(engine, u)) return base;
-    const b = bucket(u);
-    const r = seen(b);
+    if (!u || staysOutOfCombat(engine, state, u)) return base;
+    const gap = nearestGap(engine, state, u);
+    if (gap > CHARGE_GAP) return base;
+    const r = seen(chargeBucket(gap));
     if (r === null || r > CHARGE_LESS) return base;
     // The owner would not charge from here: another unit the owner would charge with, or end.
     const alt = units.find((x) => {
@@ -214,7 +225,10 @@ function chargeAction(
     return alt ? { t: 'charge', unit: alt.id } : { t: 'pass' };
   }
   if (base.t !== 'pass') return base;
-  const eager = units.find((u) => (seen(bucket(u)) ?? 0) >= CHARGE_MORE);
+  const eager = units.find((u) => {
+    const gap = nearestGap(engine, state, u);
+    return gap > CHARGE_GAP && (seen(chargeBucket(gap)) ?? 0) >= CHARGE_MORE;
+  });
   return eager ? { t: 'charge', unit: eager.id } : base;
 }
 

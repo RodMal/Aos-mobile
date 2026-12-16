@@ -8,7 +8,7 @@ import { runPackHookFor, runPackHooks } from './extensions.js';
 import { attackerOf, opponent, unitsOf } from './query.js';
 import { canFuryOfTheForest } from './eligibility.js';
 import { canHuntmaster } from './relocate.js';
-import { endOfTurnAbilities, startOfCombatAbilities } from './anyPhase.js';
+import { startOfCombatAbilities } from './anyPhase.js';
 import {
   evaluateEndOfTurnTactics,
   initBattleTactics,
@@ -26,16 +26,9 @@ import {
   hasCreepingDread,
   seasonsUnit,
 } from '../rules/factions/seasons.js';
-import { asterismOptions, nextAsterismFrame, recordAsterism } from '../rules/factions/seraphon.js';
-import {
-  DEAD_FOR_AGES_ID,
-  hasWarscrollAbility,
-  vengeanceCandidates,
-} from '../rules/factions/kroak.js';
-import { healUnit, destroyUnit } from './damage.js';
 import { morbidDetonations, primalEndOfTurn } from './manifestations.js';
 import { AMBUSH_DESTROYED_ROUND, destroyAmbushUnits } from './reserve.js';
-import { PHASES, type Action, type PlayerId, type ReactionOption } from './types.js';
+import { PHASES, type PlayerId, type ReactionOption } from './types.js';
 
 // ─── Turn sequence ──────────────────────────────────────────────────────────────
 
@@ -195,17 +188,9 @@ export function continueRound(ctx: Ctx): void {
   finishRound(ctx);
 }
 
-/**
- * The end of the start of the battle round: Seraphon prophecies (The Great Plan in round 1,
- * Further the Great Plan later), then who takes the first turn.
- */
+/** The end of the start of the battle round: who takes the first turn. */
 function finishRound(ctx: Ctx): void {
-  const { s, scenario } = ctx;
-  const asterism = nextAsterismFrame(scenario, s);
-  if (asterism) {
-    s.stack.push({ t: 'asterism', ...asterism });
-    return;
-  }
+  const { s } = ctx;
   if (s.round === 1) {
     roundOneFirstTurn(ctx);
     return;
@@ -232,40 +217,6 @@ export function roundOneFirstTurn(ctx: Ctx): void {
   // takes the first turn; in a quick-start game (no deployment) the attacker chooses.
   const chooser = s.deploymentFinishedFirst ?? attackerOf(scenario);
   s.stack.push({ t: 'priority', winner: chooser, rolls: [0, 0], reason: 'deployment' });
-}
-
-/** The answer to The Great Plan or Further the Great Plan (see `Decision` kind `asterism`). */
-export function chooseAsterism(ctx: Ctx, action: Action): void {
-  const { s, scenario } = ctx;
-  const frame = s.stack[s.stack.length - 1];
-  if (frame?.t !== 'asterism') illegal('There is no Asterism to pick.');
-  let key: string | null = null;
-  let id: string | null = null;
-  if (action.t === 'choose') {
-    // The Great Plan: the Asterism. Further the Great Plan: `<key>,<Asterism to prophesy>`.
-    const lists = asterismOptions(scenario, s, frame.player, frame.stage);
-    const parts = action.value.split(',');
-    if (frame.stage === 'great') {
-      id = parts.length === 1 ? parts[0]! : null;
-    } else {
-      key = parts.length === 2 ? parts[0]! : null;
-      id = parts.length === 2 ? parts[1]! : null;
-      const keyOption = lists.keys.find((k) => k.id === key);
-      if (!keyOption) illegal('Pick a prophesied Asterism you have not picked before as the key.');
-      if (!keyOption.met)
-        illegal(
-          'That Asterism’s condition is not met: Further the Great Plan would have no effect.',
-        );
-    }
-    if (!lists.options.some((o) => o.id === id)) {
-      illegal('Pick an Asterism that is not prophesied yet.');
-    }
-  } else if (action.t !== 'pass') {
-    illegal('Pick an Asterism to prophesy.');
-  }
-  s.stack.pop();
-  ctx.events.push({ t: 'note', text: recordAsterism(s, frame.player, key, id) });
-  finishRound(ctx);
 }
 
 export function chooseFugitive(ctx: Ctx, value: string): void {
@@ -311,11 +262,10 @@ export function endGame(ctx: Ctx): void {
 export function endTurn(ctx: Ctx): void {
   const { s, scenario } = ctx;
   runPackHooks(ctx, 'endOfTurn');
-  deadForInnumerableAges(ctx);
   morbidDetonations(ctx);
   primalEndOfTurn(ctx);
-  // "For the rest of the turn" lasts through objective control (Celestial Conduit), which is
-  // why the turn's effects are cleared after it.
+  // "For the rest of the turn" lasts through objective control, which is why the turn's effects
+  // are cleared after it.
   for (const change of resolveControl(scenario, s)) {
     s.objectives.find((o) => o.id === change.id)!.controller = change.controller;
     ctx.events.push({ t: 'objective', objective: change.id, controller: change.controller });
@@ -340,35 +290,6 @@ export function endTurn(ctx: Ctx): void {
     ctx.events.push({ t: 'score', player, vp: st.vp, reason });
   }
   clearExpiredEffects(s, 'turn');
-}
-
-/**
- * Dead for Innumerable Ages (c5a7-920c-9ff8-652): at the end of any turn each damaged unit with
- * it rolls 3D6 and adds its damage points; 20+ destroys it, otherwise it heals 18.
- */
-function deadForInnumerableAges(ctx: Ctx): void {
-  const { s, scenario } = ctx;
-  for (const id of s.unitOrder) {
-    const unit = s.units[id]!;
-    if (unit.status !== 'battlefield' || unit.damage <= 0) continue;
-    if (!hasWarscrollAbility(scenario, unit, DEAD_FOR_AGES_ID)) continue;
-    const dice = [d6(ctx), d6(ctx), d6(ctx)];
-    const total = dice[0]! + dice[1]! + dice[2]! + unit.damage;
-    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Dead for Innumerable Ages', dice });
-    if (total >= 20) {
-      ctx.events.push({
-        t: 'note',
-        text: `Dead for Innumerable Ages: ${unit.name} rolls ${total} (${dice.join('+')} plus ${unit.damage} damage points) and is destroyed.`,
-      });
-      destroyUnit(ctx, unit, 'Dead for Innumerable Ages');
-    } else {
-      ctx.events.push({
-        t: 'note',
-        text: `Dead for Innumerable Ages: ${unit.name} rolls ${total} (${dice.join('+')} plus ${unit.damage} damage points).`,
-      });
-      healUnit(ctx, unit, 18, 'Dead for Innumerable Ages');
-    }
-  }
 }
 
 export function advancePhase(ctx: Ctx): void {
@@ -397,7 +318,7 @@ export function advancePhase(ctx: Ctx): void {
 /**
  * The start of the combat phase (Core 13.0, 13.1): abilities that are not FIGHT abilities are used
  * before fighting starts, the active player's first and then the defender's. Rhythm of the Chase,
- * Groundshaker, Venomite Swarm and Ark of Sotek are such abilities (owner, 2026-11-20; R14). The defender's Fury of The Forest comes after their own.
+ * Groundshaker and Armour Cruncher are such abilities (owner, 2026-11-20; R14). The defender's Fury of The Forest comes after their own.
  */
 function offerStartOfCombat(ctx: Ctx): void {
   const { s, scenario } = ctx;
@@ -429,21 +350,13 @@ function offerFuryOfTheForest(ctx: Ctx): void {
  * The end of a turn (Core 13.0, 31.0; owner ruling 2026-11-20, I111): the active player's
  * end-of-turn abilities resolve first, then the other player's, and objective control and
  * scoring come after all of them. Within a player's set the order is fixed: Endless Growth
- * (the heal, resolved by `settle` from an `endGrowth` frame), Huntmaster's Strike, then
- * Vengeance of Azyr. `settle` calls `finishTurn` once nothing is waiting.
+ * (the heal, resolved by `settle` from an `endGrowth` frame) then Huntmaster's Strike. `settle` calls `finishTurn` once nothing is waiting.
  */
 function beginTurnEnd(ctx: Ctx): void {
   const { s, scenario } = ctx;
   s.stack.push({ t: 'turnEnd' });
   // The stack resolves from the top, so the other player's frames go on first.
   for (const player of [opponent(s.active), s.active]) {
-    // Maim and Tear (I129) resolves last of the player's set, once the others have moved units.
-    const maim = endOfTurnAbilities(scenario, s, player);
-    if (maim.length > 0)
-      s.stack.push({ t: 'reaction', player, options: maim, trigger: 'end:turn' });
-    if (vengeanceCandidates(scenario, s, player).length > 0) {
-      s.stack.push({ t: 'vengeance', player, stage: 'pick', queue: [] });
-    }
     // Huntmaster's Strike ("End of Any Turn"): a unit that charged this turn.
     const options: ReactionOption[] = unitsOf(s, player)
       .filter((u) => canHuntmaster(scenario, s, u))

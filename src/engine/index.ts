@@ -38,11 +38,7 @@ export {
   RHYTHM_OF_THE_CHASE_ID,
   WYLDWOOD_REVENANTS_ID,
 } from './abilities/sylvaneth.js';
-export {
-  FIERCE_GUARDIANS_ID,
-  POWER_UNLEASHED_ID,
-  VENGEFUL_FOREST_SPIRITS_ID,
-} from './factionTerrainActive.js';
+export { VENGEFUL_FOREST_SPIRITS_ID } from './factionTerrainActive.js';
 export { SCYTHING_BLADE_ID } from './sweep.js';
 export { TIME_FLOW_REROLL_ID, timeFlowReroll, oublietteAssignable } from './manifestations.js';
 export {
@@ -50,14 +46,4 @@ export {
   MECHANISMS_OF_TIME_ID,
 } from './abilities/manifestations.js';
 export { ARMOUR_CRUNCHER_ROLL_ID } from './seraphonActive.js';
-export {
-  ARK_OF_SOTEK_ID,
-  ARMOUR_CRUNCHER_ID,
-  BLOOD_FRENZY_ID,
-  MAIM_AND_TEAR_ID,
-  COATL_FAMILIAR_ID,
-  SCRY_THE_STARS_ID,
-  STAR_VENOM_ID,
-  VENOMITE_SWARM_ID,
-  CELESTIAL_CONDUIT_ID,
-} from './abilities/seraphon.js';
+export { ARMOUR_CRUNCHER_ID, COATL_FAMILIAR_ID, SCRY_THE_STARS_ID } from './abilities/seraphon.js';

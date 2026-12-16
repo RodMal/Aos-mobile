@@ -1,105 +1,52 @@
 /**
- * Seraphon passive abilities (task M4f): Brutal Blows, Starspawned, Scaled Protectors,
- * Beastmaster, Selfless Protectors, Revivifying Energies and Ordered Cohorts; and the activated
- * abilities of task M4h (their effects; who may use them is in `../seraphonActive.ts`).
- * Hand-written and keyed by BSData id. Readings: docs/RULES-DECISIONS.md I100 to I105.
+ * Seraphon passive abilities (task M4f): Starspawned, Selfless Protectors, Revivifying Energies,
+ * Ordered Cohorts and Battle Damaged; and the activated abilities of task M4h (their effects; who
+ * may use them is in `../seraphonActive.ts`). Hand-written and keyed by BSData id. Readings:
+ * docs/RULES-DECISIONS.md I100 to I105. The old battletome's abilities that left the data with
+ * the 2026 battletome (D1a) are removed.
  */
-import type { Weapon } from '../../data/profile.js';
 import { contestedObjective } from '../../rules/core/objectives.js';
-import { CELESTIAL_CONDUIT_ID } from '../../rules/factions/conduit.js';
-import { TERROR_OLDBLOOD_ID, TERROR_SCAR_VETERAN_ID } from '../../rules/factions/terror.js';
 import {
-  aliveCount,
   aliveIndices,
   COMBAT_RANGE,
   hasKeyword,
-  inCombat,
   profileOf,
   unitWhollyWithin,
   unitsOf,
   unitsWithin,
 } from '../query.js';
-import type { GameState, Scenario, UnitState } from '../types.js';
-import { abilitiesOf, addEffect, registerAbility } from './effects.js';
-import {
-  FIERCE_GUARDIANS_ID,
-  POWER_UNLEASHED_ID,
-  fierceGuardiansModifiers,
-} from '../factionTerrainActive.js';
+import type { Scenario, UnitState } from '../types.js';
+import { registerAbility } from './effects.js';
 import { STARSPAWNED_ID } from '../starspawned.js';
 import { battleDamaged } from './sylvaneth.js';
 import type { AbilityDefinition } from './types.js';
 
-export const BRUTAL_BLOWS_ID = '786b-b219-e23-42f8';
-export const SCALED_PROTECTORS_ID = '3ffa-e9b3-901b-8d06';
-export const BEASTMASTER_ID = '5e50-d938-39d2-19a6';
 export const SELFLESS_PROTECTORS_ID = 'e49d-3d7e-2eee-a5e0';
 export const REVIVIFYING_ENERGIES_ID = '15e-ebba-9386-bd1a';
 export const ORDERED_COHORTS_ID = '4181-bbd5-a4d8-1f59';
 
-// M5u: the Carnosaur heroes and the Warspawned.
-export { TERROR_OLDBLOOD_ID, TERROR_SCAR_VETERAN_ID };
+// M5u: the Carnosaur heroes.
 export const BATTLE_DAMAGED_OLDBLOOD_ID = 'f265-5dc2-cdbe-1c';
 export const BATTLE_DAMAGED_SCAR_VETERAN_ID = '54d8-ccde-c517-d7d3';
-export const SPEARHEAD_OF_THE_CHARGE_ID = '8045-180d-4bf9-e99e';
-export const BLOOD_FRENZY_ID = 'c752-b71f-2543-e942';
-export const SPAWN_OF_SOTEK_ID = 'c8c3-e113-42a6-b0c0';
-export const HEAVY_SCALED_SKIN_ID = '3a7d-42b7-dc14-444c';
-const CARNOSAUR_JAWS = "Carnosaur's Massive Jaws";
-export const SPEARHEAD_RANGE = 18;
-
-// M5y: the Scar-Veteran's Maim and Tear.
-export const MAIM_AND_TEAR_ID = '5737-7bcf-e9d6-13f8';
+const CARNOSAUR_JAWS = "Carnosaur's Jaws and Claws";
 
 // M4h: activated abilities.
-export const VENOMITE_SWARM_ID = 'cf2e-d237-9320-1105';
 export const SCRY_THE_STARS_ID = 'b8a5-8e24-ad08-d213';
 export const COATL_FAMILIAR_ID = '2302-6d4-c346-7bc6';
-export const ARK_OF_SOTEK_ID = '714c-4cb6-fce8-6ef9';
 export const ARMOUR_CRUNCHER_ID = 'f6fe-3e8d-dd90-00b8';
-export const STAR_VENOM_ID = 'c71d-2217-fcf1-6110';
 export const HIDDEN_HUNTERS_ID = 'c78e-71e9-a948-fb09';
 export const CHAMELEON_AMBUSH_ID = '4a89-1c50-df0e-4b2b';
-export { CELESTIAL_CONDUIT_ID };
-/** An effect (not an ability): the target had damage allocated by the unit's Dartpipe this turn. */
-export const DARTPIPE_DAMAGE_ID = 'star-venom:dartpipe-damage';
 
 const isFriend = (scenario: Scenario, source: UnitState, unit: UnitState): boolean =>
   unit.owner === source.owner && !profileOf(scenario, unit).isFactionTerrain;
 
+export const BATTLE_DAMAGED_STEGADON_ID = '358a-1736-e974-6cba';
+export const BATTLE_DAMAGED_STEGADON_CHIEF_ID = 'ee1a-e075-6f04-d332';
+const STEGADON_HORNS = "Stegadon's Horns and Feet";
+
 export const SERAPHON_PASSIVES: AbilityDefinition[] = [
-  {
-    id: BRUTAL_BLOWS_ID,
-    name: 'Brutal Blows',
-    kind: 'passive',
-    bsdata: true,
-    offenceModifiers: (_self, sit) =>
-      sit.mode === 'fight' && aliveCount(sit.target) >= 10
-        ? [{ stat: 'damage', value: 1, source: 'Brutal Blows' }]
-        : [],
-  },
   // The first damage point of each phase is ignored by `applyStarspawned` (starspawned.ts).
   { id: STARSPAWNED_ID, name: 'Starspawned', kind: 'passive', bsdata: true },
-  {
-    id: SCALED_PROTECTORS_ID,
-    name: 'Scaled Protectors',
-    kind: 'passive',
-    bsdata: true,
-    passiveGrants: () => ({ ignoreSaveModifiers: true }),
-  },
-  {
-    id: BEASTMASTER_ID,
-    name: 'Beastmaster',
-    kind: 'passive',
-    bsdata: true,
-    auraGrants: (source, unit, scenario) =>
-      isFriend(scenario, source, unit) &&
-      hasKeyword(scenario, unit, 'SERAPHON') &&
-      (hasKeyword(scenario, unit, 'CAVALRY') || hasKeyword(scenario, unit, 'MONSTER')) &&
-      unitWhollyWithin(scenario, source, unit, 12)
-        ? { moveBonus: 2 }
-        : {},
-  },
   {
     id: SELFLESS_PROTECTORS_ID,
     name: 'Selfless Protectors',
@@ -156,76 +103,19 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
       return every ? [{ stat: 'save', value: 1, source: 'Ordered Cohorts' }] : [];
     },
   },
-  // M5u. Terror is read by objective control (`rules/factions/terror.ts`).
-  { id: TERROR_OLDBLOOD_ID, name: 'Terror', kind: 'passive', bsdata: true },
-  { id: TERROR_SCAR_VETERAN_ID, name: 'Terror', kind: 'passive', bsdata: true },
-  battleDamaged(BATTLE_DAMAGED_OLDBLOOD_ID, CARNOSAUR_JAWS, 2),
-  battleDamaged(BATTLE_DAMAGED_SCAR_VETERAN_ID, CARNOSAUR_JAWS, 2),
-  {
-    id: SPEARHEAD_OF_THE_CHARGE_ID,
-    name: 'Spearhead of the Charge',
-    kind: 'passive',
-    bsdata: true,
-    // "If this unit charged this turn, add 1 to charge rolls for friendly Saurus units while they
-    // are wholly within 18" of this unit for the rest of the turn."
-    // Rule of One (I128): a unit gets the +1 once, however many Oldbloods reach it; the first
-    // qualifying Oldblood in unit order is the one that applies.
-    auraGrants: (source, unit, scenario, state) => {
-      const reaches = (from: UnitState): boolean =>
-        from.status === 'battlefield' &&
-        from.charged &&
-        isFriend(scenario, from, unit) &&
-        hasKeyword(scenario, unit, 'SAURUS') &&
-        profileOf(scenario, from).abilities.some((a) => a.id === SPEARHEAD_OF_THE_CHARGE_ID) &&
-        (unit.id === from.id || unitWhollyWithin(scenario, from, unit, SPEARHEAD_RANGE));
-      if (!reaches(source)) return {};
-      for (const id of state.unitOrder) {
-        if (id === source.id) break;
-        if (reaches(state.units[id]!)) return {};
-      }
-      return { chargeRollModifier: 1 };
-    },
-  },
-  {
-    id: SPAWN_OF_SOTEK_ID,
-    name: 'Spawn of Sotek',
-    kind: 'passive',
-    bsdata: true,
-    // "Add 1 to the Damage characteristic of this unit's melee weapons while this unit is wholly
-    // within 12" of any friendly Skink Infantry or Skink Cavalry units in combat."
-    offenceModifiers: (self, sit, scenario, state) =>
-      sit.mode === 'fight' &&
-      unitsOf(state, self.owner).some(
-        (o) =>
-          o.id !== self.id &&
-          hasKeyword(scenario, o, 'SKINK') &&
-          (hasKeyword(scenario, o, 'INFANTRY') || hasKeyword(scenario, o, 'CAVALRY')) &&
-          unitWhollyWithin(scenario, o, self, 12) &&
-          inCombat(scenario, state, o),
-      )
-        ? [{ stat: 'damage', value: 1, source: 'Spawn of Sotek' }]
-        : [],
-  },
-  {
-    id: HEAVY_SCALED_SKIN_ID,
-    name: 'Heavy-scaled Skin',
-    kind: 'passive',
-    bsdata: true,
-    // "Subtract 1 from the Rend characteristic of ranged weapons used for shooting attacks that
-    // target this unit."
-    defenceModifiers: (_self, sit) =>
-      sit.mode === 'shoot' ? [{ stat: 'rend', value: -1, source: 'Heavy-scaled Skin' }] : [],
-  },
+  // M5u.
+  battleDamaged(BATTLE_DAMAGED_OLDBLOOD_ID, CARNOSAUR_JAWS, 4),
+  battleDamaged(BATTLE_DAMAGED_SCAR_VETERAN_ID, CARNOSAUR_JAWS, 4),
+  // D1b: 10 or more damage points, Stegadon's Horns and Feet has 4 Attacks.
+  battleDamaged(BATTLE_DAMAGED_STEGADON_ID, STEGADON_HORNS, 4),
+  battleDamaged(BATTLE_DAMAGED_STEGADON_CHIEF_ID, STEGADON_HORNS, 4),
 ];
 
 /**
  * The activated abilities of M4h. Their options and resolution are in `../seraphonActive.ts`;
- * what lasts is here: Scry the Stars' ward, Armour Cruncher's -1 to saves and Star-venom's -1 to
- * wound rolls. Celestial Conduit's bonus is read by objective control (`conduit.ts`).
+ * what lasts is here: Scry the Stars' ward and Armour Cruncher's -1 to saves.
  */
 export const SERAPHON_ACTIVATED: AbilityDefinition[] = [
-  { id: VENOMITE_SWARM_ID, name: 'Venomite Swarm', kind: 'activated', bsdata: true },
-  { id: CELESTIAL_CONDUIT_ID, name: 'Celestial Conduit', kind: 'activated', bsdata: true },
   {
     id: SCRY_THE_STARS_ID,
     name: 'Scry the Stars',
@@ -234,7 +124,6 @@ export const SERAPHON_ACTIVATED: AbilityDefinition[] = [
     effectGrants: () => ({ ward: 5 }),
   },
   { id: COATL_FAMILIAR_ID, name: 'Coatl Familiar', kind: 'activated', bsdata: true },
-  { id: ARK_OF_SOTEK_ID, name: 'Ark of Sotek', kind: 'activated', bsdata: true },
   {
     id: ARMOUR_CRUNCHER_ID,
     name: 'Armour Cruncher',
@@ -245,74 +134,7 @@ export const SERAPHON_ACTIVATED: AbilityDefinition[] = [
         ? [{ stat: 'save', value: -1, source: 'Armour Cruncher' }]
         : [],
   },
-  {
-    id: BLOOD_FRENZY_ID,
-    name: 'Blood Frenzy',
-    kind: 'activated',
-    bsdata: true,
-    // Strike-first for the rest of the turn, after a 3+ (`seraphonActive.ts`).
-    effectGrants: () => ({ keywords: ['STRIKE-FIRST'] }),
-  },
-  { id: MAIM_AND_TEAR_ID, name: 'Maim and Tear', kind: 'activated', bsdata: true },
-  {
-    id: STAR_VENOM_ID,
-    name: 'Star-venom',
-    kind: 'activated',
-    bsdata: true,
-    // "subtract 1 from wound rolls for the target's combat attacks"
-    effectModifiers: (eff, sit) =>
-      eff.targetUnit === sit.attacker.id && sit.mode === 'fight'
-        ? [{ stat: 'wound', value: -1, source: 'Star-venom' }]
-        : [],
-  },
-];
-
-/**
- * Records that the Hunters' Dartpipe allocated damage to `target`, for Star-venom (any damage
- * points from the attacks made with it this turn). Mutates `state`.
- */
-export function recordDartpipeDamage(
-  scenario: Scenario,
-  state: GameState,
-  attacker: UnitState,
-  weapon: Weapon,
-  target: UnitState,
-): void {
-  if (weapon.name !== 'Dartpipe') return;
-  if (!abilitiesOf(scenario, attacker).some((a) => a.id === STAR_VENOM_ID)) return;
-  if (
-    (state.effects ?? []).some(
-      (e) =>
-        e.id === DARTPIPE_DAMAGE_ID && e.sourceUnit === attacker.id && e.targetUnit === target.id,
-    )
-  ) {
-    return;
-  }
-  addEffect(state, {
-    id: DARTPIPE_DAMAGE_ID,
-    name: 'Dartpipe damage',
-    sourceUnit: attacker.id,
-    targetUnit: target.id,
-    owner: attacker.owner,
-    expires: 'turn',
-  });
-}
-
-/** Realmshaper Engine (faction terrain, M4m): Fierce Guardians and Power Unleashed. */
-export const SERAPHON_TERRAIN: AbilityDefinition[] = [
-  {
-    id: FIERCE_GUARDIANS_ID,
-    name: 'Fierce Guardians',
-    kind: 'passive',
-    bsdata: true,
-    terrainModifiers: (terrain, sit, scenario) =>
-      sit.mode === 'fight'
-        ? fierceGuardiansModifiers(terrain, sit.attacker, sit.target, scenario)
-        : [],
-  },
-  { id: POWER_UNLEASHED_ID, name: 'Power Unleashed', kind: 'activated', bsdata: true },
 ];
 
 for (const def of SERAPHON_PASSIVES) registerAbility(def);
 for (const def of SERAPHON_ACTIVATED) registerAbility(def);
-for (const def of SERAPHON_TERRAIN) registerAbility(def);

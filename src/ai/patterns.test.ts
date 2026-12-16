@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { battlefieldFor } from '../data/battlefield.js';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
 import {
   createEngine,
@@ -7,7 +6,6 @@ import {
   unitBounds,
   unitCentre,
   unitDistance,
-  type Action,
   type GameState,
   type Placement,
 } from '../engine/index.js';
@@ -15,7 +13,6 @@ import { applyUntil, editable, keepOnly, placeUnit, startGame } from '../engine/
 import { pointInPolygon } from '../geom/index.js';
 import { BURNING_FOR_VENGEANCE_ID } from '../rules/core/tactics/shared.js';
 import { chooseAction } from './baseline.js';
-import { championAction } from './champion.js';
 import { loadChampion, type NpcConfig } from './index.js';
 import { movementCandidates } from './movementPlan.js';
 import { enemyCanLand, pinTarget, purpleSunPlacement } from './patterns.js';
@@ -32,39 +29,6 @@ const centreOf = (p: Placement): { x: number; y: number } => ({
 const territoryA = scenario.battlefield.territories[scenario.sides[1]];
 
 describe('M5z Seraphon game-plan patterns', () => {
-  it('engineScreen: the Realmshaper Engine is deployed in front of the home objective', () => {
-    // On Into the Fire the baseline already sets it up there (37.5, 21.5, in front of
-    // golden-lions-2), so the switch changes nothing; Treacherous Ground shows the difference.
-    const sc = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST], {
-      battlefield: battlefieldFor('treacherous-ground'),
-    });
-    const e = createEngine(sc);
-    let s = e.newGame(1, { deploy: true });
-    for (let i = 0; i < 100; i++) {
-      const d = e.decision(s);
-      if (d?.kind === 'place' && d.reason === 'deploy' && d.unit === '1:terrain') break;
-      s = e.apply(s, chooseAction(e, s)).state;
-    }
-    const d = e.decision(s);
-    expect(d?.kind === 'place' && d.unit).toBe('1:terrain');
-    const own = sc.battlefield.territories[sc.sides[1]];
-    const mid = { x: sc.battlefield.width / 2, y: sc.battlefield.height / 2 };
-    const toMid = (p: { x: number; y: number }): number => Math.hypot(p.x - mid.x, p.y - mid.y);
-    const home = sc.battlefield.objectives
-      .filter((o) => own.some((poly) => pointInPolygon([o.x, o.y], poly)))
-      .sort((a, b) => toMid(a) - toMid(b))[0]!;
-    // In front: next to the home objective, on the side towards the centre.
-    const front = (a: Action): boolean => {
-      if (a.t !== 'place') throw new Error('not a placement');
-      const c = centreOf(a.placement);
-      return Math.hypot(c.x - home.x, c.y - home.y) <= home.radius + 9 && toMid(c) < toMid(home);
-    };
-    expect(front(chooseAction(e, s))).toBe(false);
-    expect(front(chooseAction(e, s, { engineScreen: true }))).toBe(true);
-    expect(front(championAction(e, s, cfg({ deployment: true })))).toBe(false);
-    expect(front(championAction(e, s, cfg({ deployment: true, engineScreen: true })))).toBe(true);
-  });
-
   /** Kroak has cast Purple Sun; its set-up decision is pending. */
   function purpleSun(enemy: string): GameState {
     const s = editable(startGame(engine, 1));

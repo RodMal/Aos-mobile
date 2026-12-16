@@ -57,7 +57,7 @@ describe('All-out Defence against a unit with several weapon profiles', () => {
     const weapons = r.events
       .filter((e) => e.t === 'attacks')
       .map((e) => (e.t === 'attacks' ? e.weapon : ''));
-    expect(weapons).toEqual(['Bludgeoning Tail', 'Ark of Sotek']);
+    expect(weapons).toEqual(['Ark of Sotek', 'Javelins and Bludgeoning Tail']);
     // Nothing further asks for All-out Defence once the attacks are through.
     expect(engine.decision(r.state)).not.toMatchObject({ kind: 'reaction' });
   });

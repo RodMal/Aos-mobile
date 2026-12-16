@@ -7,7 +7,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 import { chooseAction } from '../../src/ai/baseline.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../src/data/lists.js';
+import { SIM_LISTS } from '../../src/data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -26,7 +26,7 @@ const results: { seed: number; winner: GameState['winner']; vp: [number, number]
   [];
 
 describe('full games, baseline NPC against itself', () => {
-  const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+  const scenario = createScenario(SIM_LISTS);
   const engine = createEngine(scenario);
   startGame(engine, 0); // warm the set-up cache
 

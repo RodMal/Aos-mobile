@@ -40,6 +40,7 @@ const REGISTRY = new Map<string, AbilityDefinition>();
 let auraCache: AbilityDefinition[] | null = null;
 let lateAuraCache: AbilityDefinition[] | null = null;
 let areaCache: AbilityDefinition[] | null = null;
+let auraDefenceCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
 /** How many registered abilities have a `critOn` (so `critOnOf` skips the warscroll scan when none). */
 let critOnCount = 0;
@@ -58,7 +59,14 @@ export function registerAbility(def: AbilityDefinition): void {
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
+  auraDefenceCache = null;
   saveCache = undefined;
+}
+
+/** Abilities whose holders change attacks that target their army's units (`auraDefenceModifiers`). */
+function auraDefenceDefinitions(): AbilityDefinition[] {
+  auraDefenceCache ??= [...REGISTRY.values()].filter((d) => d.auraDefenceModifiers);
+  return auraDefenceCache;
 }
 
 function areaDefinitions(): AbilityDefinition[] {
@@ -719,6 +727,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeDiceFewer) {
     into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
   }
+  if (add.chargeExtraDie) into.chargeExtraDie = add.chargeExtraDie;
   if (add.summonCastingBonus) {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }
@@ -950,6 +959,18 @@ export function abilityAttackModifiers(
     const def = REGISTRY.get(ab.id);
     if (def?.offenceModifiers)
       out.push(...def.offenceModifiers(sit.attacker, sit, scenario, state));
+  }
+
+  // Auras that protect the target's army (Guardian of the Skies): its units on the battlefield.
+  const guards = auraDefenceDefinitions();
+  if (guards.length > 0) {
+    for (const id of state.unitOrder) {
+      const source = state.units[id]!;
+      if (source.owner !== sit.target.owner || source.status !== 'battlefield') continue;
+      for (const def of aurasCarried(guards, abilitiesOf(scenario, source))) {
+        out.push(...def.auraDefenceModifiers!(source, sit, scenario, state));
+      }
+    }
   }
 
   // Battle traits that modify attacks for an army (Blessings of Khaine).

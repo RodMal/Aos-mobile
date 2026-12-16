@@ -77,17 +77,18 @@ The "Task" column names the backlog task that closes each gap.
 
 ### Battle traits, formation and faction terrain
 
-The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once prophesied by The Great Plan (deployment) and Further the Great Plan (start of each round after the first); both are implemented (M4b).
+The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the first turn, and each asterism, once witnessed (Will of the Old Ones, Heed the Stars, Tepok's Will), unlocks its ability once per battle round. The old battletome's Great Plan, asterisms and Vengeance of Azyr went with D1a.
 
 | Ability                               | BSData id           | Status      | Gap                                                                                             | Task |
 | ------------------------------------- | ------------------- | ----------- | ----------------------------------------------------------------------------------------------- | ---- |
-| The Great Plan                        | 9db2-50c6-6181-fc51 | Implemented | `seraphon.test.ts`, `session.test.ts` (old saves); I76                                          |      |
-| Further the Great Plan                | 4d17-ddf6-7d2a-9889 | Implemented | `seraphon.test.ts`, `asterism.spec.ts`; I77, I78                                                |      |
-| Itzl the Tamer                        | 360d-fd80-f153-269f | Implemented | `seraphon.test.ts`; I80                                                                         |      |
-| Quetzl the Preserver                  | 5089-fe1e-4dd7-5eb4 | Implemented | `seraphon.test.ts`; I80                                                                         |      |
-| Sotek the Deliverer                   | 6960-effd-2a46-d7d4 | Implemented | `seraphon.test.ts`, `asterism.spec.ts`; I79                                                     |      |
-| Tepok the Seer                        | 90ae-3432-b3f3-4727 | Implemented | `seraphon.test.ts`; I79                                                                         |      |
-| Vengeance of Azyr (Sunclaw Starhost)  | 7c7e-3757-9881-5bd7 | Implemented | `kroak.test.ts`, `session.test.ts` (old saves), `kroak.spec.ts`; I85 to I88                     |      |
+| Interpret the Great Plan              | cfd4-6dbc-d475-69c4 | Implemented | `seraphonD1c.test.ts`; I274, I276                                                               |      |
+| Will of the Old Ones                  | 6498-b246-9217-a3f8 | Implemented | `seraphonD1c.test.ts`; I275                                                                     |      |
+| Heed the Stars                        | b4c7-d7c7-1dd2-7a16 | Implemented | `seraphonD1c.test.ts`; I275                                                                     |      |
+| Coils of Sotek                        | ad6e-39a8-64f3-e455 | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
+| Rays of Chotec                        | e23e-7430-3971-1d3d | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
+| Jaws of Itzl                          | 0960-2e31-49c3-fe19 | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
+| Eye of Tepok                          | a880-a12a-f46f-2823 | Implemented | `seraphonD1c.test.ts`; I277                                                                     |      |
+| Living Bastions (Thunderquake)        | cd60-e9a9-e00c-9116 | Implemented | `seraphonD1c.test.ts`; I279                                                                     |      |
 | Fierce Guardians (Realmshaper Engine) | bf4d-2061-b8d1-193  | Implemented | `factionTerrainActive.test.ts` (+1 to hit, Saurus/Kroxigor, within 9"); I113                    |      |
 | Power Unleashed (Realmshaper Engine)  | aa75-204a-4256-8c68 | Implemented | `factionTerrainActive.test.ts` (Wizard within 3", up to 3 targets round one feature, NPC); I113 |      |
 
@@ -98,6 +99,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 | Arcane Vassal                 | Lord Kroak                   | 6bfc-5f30-ec02-307  | Implemented | `kroak.test.ts`; I83                                         |      |
 | Supreme Master of Order       | Lord Kroak                   | 244b-f6f2-322d-5345 | Implemented | `kroak.test.ts`; I82                                         |      |
 | Dead for Innumerable Ages     | Lord Kroak                   | c5a7-920c-9ff8-652  | Implemented | `kroak.test.ts`; I84                                         |      |
+| Astral Meditations            | Lord Kroak                   | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                   | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                     | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
 | Starspawned                   | Sunblood Pack                | f571-744e-c103-8568 | Implemented | `seraphon.test.ts`; I101                                     |      |
@@ -108,7 +110,7 @@ The four Asterism abilities (Itzl, Quetzl, Sotek, Tepok) can be used only once p
 | Celestial Conduit             | Saurus Astrolith Bearer      | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer      | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Ordered Cohorts               | Saurus Warriors              | 4181-bbd5-a4d8-1f59 | Implemented | `seraphon.test.ts`; I102                                     |      |
-| Scry the Stars                | Skink Starseer               | b8a5-8e24-ad08-d213 | Implemented | `seraphonActive.test.ts`; I104                               |      |
+| Scry the Stars                | Skink Starseer               | b8a5-8e24-ad08-d213 | Implemented | `seraphonActive.test.ts`; I104, I266, I280                   |      |
 | Celestial Doom (spell)        | Skink Starseer               | 2209-9b15-d3f-15ed  | Implemented | `magic.test.ts`; I29                                         |      |
 | Coatl Familiar (artefact)     | Skink Starseer               | 2302-6d4-c346-7bc6  | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Ark of Sotek                  | Bastiladon with Ark of Sotek | 714c-4cb6-fce8-6ef9 | Implemented | `seraphonActive.test.ts` (start-of-combat window, R14); I104 |      |

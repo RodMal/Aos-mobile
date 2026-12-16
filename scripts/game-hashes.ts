@@ -13,16 +13,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chooseAction } from '../src/ai/baseline.js';
 import { chooseNpcAction, loadChampion } from '../src/ai/index.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
+import { SIM_LISTS } from '../src/data/lists.js';
 import { createEngine, createScenario } from '../src/engine/index.js';
 import { startGame } from '../src/engine/test-helpers.js';
 
 const champion = process.env.NPC === 'champion' ? loadChampion() : null;
 const N = Number(process.env.N ?? 20);
 const file = fileURLToPath(new URL('./.game-hashes.txt', import.meta.url));
-const engine = createEngine(
-  createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-);
+const engine = createEngine(createScenario(SIM_LISTS));
 startGame(engine, 0); // warm-up: set-up is computed once per engine
 
 const lines: string[] = [];

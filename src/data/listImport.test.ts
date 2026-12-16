@@ -18,7 +18,7 @@ const readFixture = (name: string): string => readFileSync(resolve(FIXTURES_DIR,
 const withoutId = ({ id: _id, ...rest }: ArmyList) => rest;
 
 describe('listImport', () => {
-  it('imports the Seraphon OTTD fixture to exactly SERAPHON_SUNCLAW_KROAK at 2000 pts', () => {
+  it('imports the Seraphon OTTD fixture to exactly SERAPHON_SUNCLAW_KROAK at 1910 pts', () => {
     const text = readFixture('seraphon-ottd.txt');
     const result = importList(text, SERAPHON_SUNCLAW_KROAK.id);
 
@@ -29,14 +29,14 @@ describe('listImport', () => {
     expect(parseArmyList(result.list)).toEqual(SERAPHON_SUNCLAW_KROAK);
 
     const points = listPoints(result.list!);
-    expect(points.total).toBe(2000);
+    expect(points.total).toBe(1910);
     const check = checkList(result.list!);
-    expect(check).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    expect(check).toEqual({ points: 1910, limit: 2000, legal: true, problems: [] });
 
     // Every BSData id from the pinned faction/ruleset data resolves.
     expect(result.resolvedIds).toMatchObject({
       factionId: '4e3-e1a7-a8d4-8719',
-      formationId: '8468-aa4c-c167-b4f4',
+      formationId: 'b97a-6930-afde-a025',
       spellLoreId: '952b-16dc-5986-cf19',
       manifestationLoreId: 'b4d2-4178-ff43-a44b',
       tacticCardIds: ['2cf4-fa15-532b-64af', 'f94b-bda7-237e-74be'],
@@ -46,8 +46,7 @@ describe('listImport', () => {
     expect(result.resolvedIds!.units[3]!.weaponIds).toEqual({
       'Moonstone Hammer': '8876-93ba-275a-639',
     });
-    expect(result.resolvedIds!.units[5]!.enhancementIds).toEqual([
-      '8512-c133-c055-2804',
+    expect(result.resolvedIds!.units[4]!.enhancementIds).toEqual([
       'ea2f-0674-d1c2-81f2',
       '249e-88d9-32cd-8e77',
     ]);
@@ -72,11 +71,11 @@ describe('listImport', () => {
       'Seraphon Test 1000/2000 pts',
       '',
       'Seraphon',
-      'Sunclaw Starhost',
+      'Thunderquake Warhost',
       'Battle Tactic Cards: Burning for Vengeance, Siege of Ashes',
       '',
       "General's Regiment",
-      'Lord Kroak (410)',
+      'Lord Kroak (330)',
       ' • General',
       ' • Imaginary Relic of Doom',
       'Mythical Sky-Lizard (300)',
@@ -137,14 +136,14 @@ describe('listImport', () => {
 
   it('imports New Recruit plain-text exports', () => {
     const text = [
-      'Seraphon - Sunclaw Starhost - [2000 pts]',
+      'Seraphon - Thunderquake Warhost - [1910 pts]',
       '',
-      '# ++ Army Roster ++ [2000 pts]',
+      '# ++ Army Roster ++ [1910 pts]',
       '## Configuration',
       'Battle Size: Strike Force (2000 point limit)',
       '',
       '## Army Composition',
-      'Battle Formation: Sunclaw Starhost',
+      'Battle Formation: Thunderquake Warhost',
       'Spell Lore: Lore of Celestial Manipulation',
       'Manifestation Lore: Morbid Conjuration [20 pts]',
       '',
@@ -152,21 +151,20 @@ describe('listImport', () => {
       'Battle Tactic Card: Burning for Vengeance',
       'Battle Tactic Card: Siege of Ashes',
       '',
-      "## General's Regiment [1110 pts]",
-      '1x Lord Kroak [410 pts]: General',
-      '5x Hunters of Huanchi with Dartpipes [80 pts]',
-      '5x Hunters of Huanchi with Dartpipes [80 pts]',
+      "## General's Regiment [910 pts]",
+      '1x Lord Kroak [330 pts]: General',
+      '5x Hunters of Huanchi [90 pts]',
+      '5x Hunters of Huanchi [90 pts]',
       '6x Kroxigor [400 pts]: 2x Moonstone Hammer',
-      '1x Skink Starseer [140 pts]',
       '',
-      '## Regiment 1 [630 pts]',
-      '1x Saurus Scar-Veteran on Carnosaur [200 pts]: Incandescent Rectrices, Armour Cruncher [10 pts], Being of the Stars',
+      '## Regiment 1 [700 pts]',
+      '1x Saurus Scar-Veteran on Carnosaur [270 pts]: Armour Cruncher [10 pts], Being of the Stars',
       '10x Saurus Warriors [140 pts]',
       '10x Saurus Warriors [140 pts]',
       '3x Sunblood Pack [150 pts]',
       '',
-      '## Regiment 2 [240 pts]',
-      '1x Saurus Astrolith Bearer [100 pts]',
+      '## Regiment 2 [260 pts]',
+      '1x Saurus Astrolith Bearer [120 pts]',
       '10x Saurus Warriors [140 pts]',
       '',
       '## Faction Terrain',
@@ -179,10 +177,10 @@ describe('listImport', () => {
     expect(result.list).not.toBeNull();
     expect(withoutId(result.list!)).toEqual({
       ...withoutId(SERAPHON_SUNCLAW_KROAK),
-      title: 'Seraphon - Sunclaw Starhost',
+      title: 'Seraphon - Thunderquake Warhost',
     });
     expect(checkList(result.list!).legal).toBe(true);
-    expect(listPoints(result.list!).total).toBe(2000);
+    expect(listPoints(result.list!).total).toBe(1910);
   });
 
   it('returns null with a clear warning on empty or unsupported faction text', () => {

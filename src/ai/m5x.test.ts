@@ -1,17 +1,12 @@
-/** M5x: the Carnosaur and Seraphon reaction switches (`bloodFrenzy`, `doomedRage`, `powerThroughTag`). */
+/**
+ * M5x: the reaction switches (`doomedRage`, `powerThroughTag`, `tempoCounterCharge`). The
+ * `bloodFrenzy` switch went with Blood Frenzy and the old Seraphon battletome (D1a).
+ */
 import { describe, expect, it } from 'vitest';
 import { SYLVANETH_LORDS_OF_THE_CLAN, type ArmyList } from '../data/lists.js';
-import { BLOOD_FRENZY_ID } from '../engine/abilities/seraphon.js';
 import { createEngine, createScenario, type GameState } from '../engine/index.js';
-import {
-  editable,
-  enterCombat,
-  keepOnly,
-  passTo,
-  placeUnit,
-  startGame,
-} from '../engine/test-helpers.js';
-import { SERAPHON_SUNCLAW_STARHOST } from '../data/lists.js';
+import { editable, keepOnly, passTo, placeUnit, startGame } from '../engine/test-helpers.js';
+import { SERAPHON_PLACEHOLDER, SERAPHON_SUNCLAW_STARHOST } from '../data/lists.js';
 import { championAction } from './champion.js';
 import { chooseAction, eruptionAction } from './baseline.js';
 import { behaviourOpts } from './heuristics.js';
@@ -21,7 +16,7 @@ const FIXTURE: ArmyList = {
   id: 'm5x-fixture',
   title: 'M5x fixture',
   faction: 'seraphon',
-  formation: 'Sunclaw Starhost',
+  formation: 'Thunderquake Warhost',
   spellLore: 'Lore of Celestial Manipulation',
   tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
   units: [
@@ -40,25 +35,7 @@ const on = (name: string) => behaviourOpts({ ...loadChampion(), features: { [nam
 describe('M5x switches', () => {
   it('are off in a config that does not set them', () => {
     const o = behaviourOpts(loadChampion());
-    expect(o.bloodFrenzy || o.doomedRage || o.powerThroughTag || o.tempoCounterCharge).toBe(false);
-  });
-
-  it('bloodFrenzy: the baseline uses Blood Frenzy against a damaged Monster only when on', () => {
-    const s: GameState = editable(startGame(engine, 1));
-    const at: Record<string, [number, number]> = { [ALARIELLE]: [30, 28], [OLDBLOOD]: [30, 22] };
-    keepOnly(s, Object.keys(at));
-    for (const [id, [x, y]] of Object.entries(at)) placeUnit(scenario, s, id, x, y);
-    s.active = 1;
-    s.units[ALARIELLE]!.damage = 30;
-    let w = enterCombat(engine, s);
-    for (let i = 0; i < 4; i++) {
-      const d = engine.decision(w);
-      if (d?.kind === 'reaction' && d.options.some((o) => o.ability === 'bloodFrenzy')) break;
-      w = engine.apply(w, { t: 'pass' }).state;
-    }
-    const use = { t: 'ability', unit: OLDBLOOD, abilityId: BLOOD_FRENZY_ID };
-    expect(chooseAction(engine, w, on('bloodFrenzy'))).toEqual(use);
-    expect(chooseAction(engine, w)).not.toEqual(use);
+    expect(o.doomedRage || o.powerThroughTag || o.tempoCounterCharge).toBe(false);
   });
 
   it('doomedRage: a unit about to die spends every rage die it may', () => {
@@ -78,7 +55,7 @@ describe('M5x switches', () => {
     expect(probe(on('doomedRage'))).toBeGreaterThanOrEqual(probe());
   });
 
-  describe('with the Sunclaw list', () => {
+  describe('with the Thunderquake list', () => {
     const sc = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
     const eng = createEngine(sc);
     const base = (): GameState => {
@@ -89,18 +66,24 @@ describe('M5x switches', () => {
     };
 
     it('powerThroughTag: Power Through targets the shooter, not targets[0]', () => {
+      // The placeholder list's Spawn of Chotec (1:8) is a shooter (more ranged than melee output);
+      // the Saurus Warriors (1:5) are not.
+      const scP = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_PLACEHOLDER]);
+      const engP = createEngine(scP);
       const probeTarget = (name: string | null) => {
-        const st = base();
+        const st = editable(startGame(engP, 1));
+        st.players[0].cp = 4;
+        st.players[1].cp = 4;
         const spots = { '0:2': [20, 20], '1:5': [23, 20], '1:8': [20, 24] } as const;
         keepOnly(st, Object.keys(spots));
-        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(sc, st, id, x, y);
+        for (const [id, [x, y]] of Object.entries(spots)) placeUnit(scP, st, id, x, y);
         st.stack = [];
         st.turnIndex = 1;
         st.phase = 'end';
         st.players[0].rageDice = 0;
         st.units['0:2']!.charged = true;
         const opts = name ? on(name) : undefined;
-        return chooseAction(eng, st, opts) as { target?: string };
+        return chooseAction(engP, st, opts) as { target?: string };
       };
       const off = probeTarget(null);
       const tagged = probeTarget('powerThroughTag');

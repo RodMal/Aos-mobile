@@ -9,7 +9,10 @@ import { About } from './About.js';
 const pkgText = readFileSync(new URL('../../../package.json', import.meta.url), 'utf8');
 const pkg = JSON.parse(pkgText) as { version: string };
 const source = readFileSync(new URL('../../../data/SOURCE.md', import.meta.url), 'utf8');
-const bsdata = /BSData\/age-of-sigmar-4th\]\([^)]*\) at commit `([0-9a-f]{40})`/.exec(source)![1]!;
+// The data commit (D1a: the owner's fork of the BSData data, see data/SOURCE.md).
+const bsdata = /aos-data-ogp\]\([^)]*\) \(branch `[^`]+`\) at commit `([0-9a-f]{40})`/.exec(
+  source,
+)![1]!;
 
 describe('About', () => {
   const html = renderToStaticMarkup(<About onClose={() => {}} />);

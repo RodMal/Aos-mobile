@@ -61,6 +61,11 @@ const StoredGameSchema = z.object({
   commands: CountsSchema,
   /** The NPC's features (named by `NpcMemory.features`) at a few of its decisions. */
   x: z.array(z.array(z.number())),
+  /**
+   * The armies' factions, the NPC's then the owner's (`'seraphon:sylvaneth'`), so the weight fit
+   * compares positions within a matchup (`fitWeightDelta`). Absent in games stored before it.
+   */
+  matchup: z.string().optional(),
 });
 
 export type StoredGame = z.infer<typeof StoredGameSchema>;
@@ -162,6 +167,7 @@ export function observeRecord(
     // The rest does not replay (an illegal or malformed action): keep what was seen.
   }
   const w = finished ? state.winner : winner;
+  const { armies } = engine.scenario;
   return {
     id: recordId(record),
     result: w === npc ? 1 : w === owner ? 0 : 0.5,
@@ -169,6 +175,7 @@ export function observeRecord(
     targets: model.targets,
     commands: model.commands,
     x,
+    matchup: `${armies[npc].faction}:${armies[owner].faction}`,
   };
 }
 
@@ -205,10 +212,17 @@ export function decayedModel(games: readonly StoredGame[]): OpponentModel {
 /**
  * The relative adjustment of each champion weight (`weights[j] * (1 + delta[j])`), fitted from
  * the stored positions: a weighted logistic regression of the NPC's result on the champion's
- * per-feature contributions `z_j = w_j x_j`, as `t * sum(z) + sum(u_j z_j) + b`. `t` carries
+ * per-feature contributions `z_j = w_j x_j`, as `t * sum(z) + sum(u_j z_j) + b_m`. `t` carries
  * the champion's own evaluation; `u_j / t` is how much more (or less) feature j predicted the
  * result. The `u` are penalised (pulled toward the champion), the result shrunk by the games
  * seen, and clamped to ±`DELTA_BOUND`. Deterministic: fixed Newton steps.
+ *
+ * `b_m` is one intercept per matchup (`StoredGame.matchup`; games without one share a single
+ * intercept), so the fit compares positions only within a matchup. With one intercept for all,
+ * a feature whose level differs between the armies the NPC plays (threatBalance: about +18 as
+ * the 2026 Seraphon, -9 as Sylvaneth) took the credit for the armies' different win rates
+ * (80% and 50% against the owner stand-in), a result of the matchup that weighting the
+ * feature cannot change, and was pushed to the clamp.
  */
 export function fitWeightDelta(
   games: readonly StoredGame[],
@@ -220,7 +234,8 @@ export function fitWeightDelta(
     .sort();
   if (keys.length === 0) return {};
   const col = keys.map((k) => names.indexOf(k));
-  const rows: { z: number[]; y: number; w: number }[] = [];
+  const matchups = [...new Set(games.map((g) => g.matchup ?? ''))].sort();
+  const rows: { z: number[]; y: number; w: number; m: number }[] = [];
   let effective = 0;
   games.forEach((g, i) => {
     const w = DECAY ** (games.length - 1 - i);
@@ -230,15 +245,20 @@ export function fitWeightDelta(
         z: keys.map((k, j) => (col[j]! >= 0 ? weights[k]! * (x[col[j]!] ?? 0) : 0)),
         y: g.result,
         w,
+        m: matchups.indexOf(g.matchup ?? ''),
       });
     }
   });
   const zero = Object.fromEntries(keys.map((k) => [k, 0]));
   const ys = new Set(rows.map((r) => r.y));
   if (rows.length < 2 || ys.size < 2) return zero;
-  // Columns: the u's (one per weight), then sum(z) for t, then the intercept.
-  const d = keys.length + 2;
-  const xs = rows.map((r) => [...r.z, r.z.reduce((s, v) => s + v, 0), 1]);
+  // Columns: the u's (one per weight), then sum(z) for t, then an intercept per matchup.
+  const d = keys.length + 1 + matchups.length;
+  const xs = rows.map((r) => [
+    ...r.z,
+    r.z.reduce((s, v) => s + v, 0),
+    ...matchups.map((_, m) => (m === r.m ? 1 : 0)),
+  ]);
   const scale = new Array<number>(d).fill(0);
   let total = 0;
   rows.forEach((r, i) => {
@@ -247,7 +267,7 @@ export function fitWeightDelta(
   });
   for (let j = 0; j < d; j++) scale[j] = scale[j]! > 0 ? Math.sqrt(scale[j]! / total) : 1;
   const zs = xs.map((x) => x.map((v, j) => v / scale[j]!));
-  const l2 = keys.map(() => DELTA_L2).concat([0.01, 0.01]);
+  const l2 = keys.map(() => DELTA_L2).concat(new Array<number>(1 + matchups.length).fill(0.01));
   let theta = new Array<number>(d).fill(0);
   for (let step = 0; step < 25; step++) {
     const grad = theta.map((t, j) => -l2[j]! * t);

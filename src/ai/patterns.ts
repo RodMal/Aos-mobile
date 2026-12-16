@@ -1,10 +1,9 @@
 /**
  * The remaining Seraphon game-plan patterns (M5z; the Seraphon research in `docs/research`, I127, I148),
  * each behind its own switch in `NpcConfig.features` (off by default, so the baseline and the
- * shipped champion are unchanged):
+ * shipped champion are unchanged). Pattern 2 (`engineScreen`, the old Realmshaper Engine's Fierce
+ * Guardians in front of the home objective) went with the old battletome (D1a):
  *
- * - `engineScreen`: faction terrain with Fierce Guardians (the Realmshaper Engine) is deployed
- *   in front of the home objective, between it and the board centre (pattern 2).
  * - `purpleSunBackfield`: a summoned Purple Sun of Shyish (End Given Form) is set up where it
  *   takes the most landing room from enemy set-ups in its own territory, when the enemy can set
  *   up mid-battle (pattern 3).
@@ -22,8 +21,6 @@ import {
   currentPlacement,
   expectedAttacks,
   expectedDamage,
-  facingTowards,
-  formPlacement,
   hasKeyword,
   inCombat,
   opponent,
@@ -47,17 +44,13 @@ import {
   REALMROOT_GUIDE_ID,
   SHADOWCREEP_ID,
 } from '../engine/abilities/sylvaneth.js';
-import { checkDeployPlacement } from '../engine/deployment.js';
-import { FIERCE_GUARDIANS_ID } from '../engine/factionTerrainActive.js';
 import { END_GIVEN_FORM_ID } from '../engine/sweep.js';
-import { baseFootprint, footprintOuterRadius, pointInPolygon } from '../geom/index.js';
+import { pointInPolygon } from '../geom/index.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import type { NpcConfig } from './params/schema.js';
 
 /** The M5z switches. */
 export interface PatternOpts {
-  /** Deploy the Realmshaper Engine in front of the home objective. */
-  engineScreen?: boolean;
   /** Set up Purple Sun where it denies the most landing room in own territory. */
   purpleSunBackfield?: boolean;
   /** Offer support heroes a Quick Pursuit spot within 12" of the fugitive. */
@@ -70,68 +63,10 @@ export function patternOpts(config?: NpcConfig): PatternOpts {
   if (!config) return {};
   const f = config.features;
   const out: PatternOpts = {};
-  if (f.engineScreen) out.engineScreen = true;
   if (f.purpleSunBackfield) out.purpleSunBackfield = true;
   if (f.burningHeroes) out.burningHeroes = true;
   if (f.sacrificialPins) out.sacrificialPins = true;
   return out;
-}
-
-// ─── Realmshaper Engine in front of the home objective ─────────────────────────
-
-/** The outer radius of `unit` once formed, from its bases (it may still be in reserve). */
-function formedRadius(scenario: Scenario, unit: UnitState): number {
-  const profile = profileOf(scenario, unit);
-  const p = formPlacement(scenario, unit, { x: 0, y: 0 }, 0);
-  let r = 0;
-  for (const m of p.models) {
-    const fp = baseFootprint(profile.models[m.i]!.base, 0, 0, m.rot);
-    r = Math.max(r, Math.hypot(m.x, m.y) + footprintOuterRadius(fp));
-  }
-  return r;
-}
-
-/**
- * A deployment placement for faction terrain with Fierce Guardians, just in front of the home
- * objective nearest the board centre (towards the centre), so its +1 to hit covers the objective
- * and it stands in the path to it. Null for other units, with no home objective, or no legal spot.
- */
-export function engineScreenPlacement(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-): Placement | null {
-  const profile = profileOf(scenario, unit);
-  if (!profile.isFactionTerrain) return null;
-  if (!abilitiesOf(scenario, unit).some((a) => a.id === FIERCE_GUARDIANS_ID)) return null;
-  const { battlefield } = scenario;
-  const own = battlefield.territories[scenario.sides[unit.owner]];
-  const centre = { x: battlefield.width / 2, y: battlefield.height / 2 };
-  const home = battlefield.objectives
-    .filter((o) => own.some((poly) => pointInPolygon([o.x, o.y], poly)))
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - centre.x, a.y - centre.y) - Math.hypot(b.x - centre.x, b.y - centre.y),
-    )[0];
-  if (!home) return null;
-  const len = Math.hypot(centre.x - home.x, centre.y - home.y);
-  if (len < 1) return null;
-  const ux = (centre.x - home.x) / len;
-  const uy = (centre.y - home.y) / len;
-  const r = formedRadius(scenario, unit);
-  const facing = facingTowards(home, centre);
-  for (const gap of [0.5, 1.5, 3, 4.5, 6]) {
-    const ahead = home.radius + r + gap;
-    for (const lat of [0, 2, -2, 4, -4]) {
-      const x = home.x + ux * ahead - uy * lat;
-      const y = home.y + uy * ahead + ux * lat;
-      for (const turn of [0, 90]) {
-        const p = formPlacement(scenario, unit, { x, y }, facing + turn);
-        if (checkDeployPlacement(scenario, state, unit, p).length === 0) return p;
-      }
-    }
-  }
-  return null;
 }
 
 // ─── Purple Sun in the backfield ───────────────────────────────────────────────

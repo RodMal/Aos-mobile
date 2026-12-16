@@ -25,7 +25,7 @@ test('build, save, pick and start a list; it is still there after a reload', asy
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
   await buildList(page, NAME);
-  await expect(page.getByTestId('list-points')).toHaveText('820 / 2000 pts · legal');
+  await expect(page.getByTestId('list-points')).toHaveText('750 / 2000 pts · legal');
   await expect(page.getByTestId('list-problems')).toContainText('The list is legal');
   await page.screenshot({ path: `test-results/list-builder-${project}.png` });
   await page.getByTestId('save-list').click();

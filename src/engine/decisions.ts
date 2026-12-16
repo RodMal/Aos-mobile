@@ -12,9 +12,7 @@ import {
   eruptionOfFuryTargets,
   MAX_ERUPTION_RAGE_DICE,
 } from '../rules/core/fury.js';
-import { VENGEANCE_MAX, vengeanceCandidates, vengeanceFoes } from '../rules/factions/kroak.js';
-import { asterismOptions } from '../rules/factions/seraphon.js';
-import { scryOptions, starVenomOptions } from './seraphonActive.js';
+import { scryOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
 import {
   bounteousOptions,
@@ -25,7 +23,6 @@ import {
   raveningOptions,
   timeFlowRerollOptions,
 } from './manifestations.js';
-import { powerUnleashedOptions } from './factionTerrainActive.js';
 import { refreshOption, startOfCombatAbilities } from './anyPhase.js';
 import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js';
 import {
@@ -134,7 +131,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           kind: 'reaction',
           player: top.player,
           options:
-            top.trigger === 'start:combat' || top.options.some((o) => o.ability === 'maimAndTear')
+            top.trigger === 'start:combat'
               ? startOfCombatOptions(scenario, state, top)
               : top.options,
           trigger: top.trigger,
@@ -192,12 +189,9 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           max: Math.min(top.successes, top.units.length),
         };
       case 'asterism':
-        return {
-          kind: 'asterism',
-          player: top.player,
-          stage: top.stage,
-          ...asterismOptions(scenario, state, top.player, top.stage),
-        };
+      case 'vengeance':
+        // The old Seraphon battletome's The Great Plan and Vengeance of Azyr (D1a): never pushed.
+        throw new Error(`internal: a ${top.t} frame is no longer used`);
       case 'prayer':
         return {
           kind: 'prayer',
@@ -236,26 +230,6 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           min: top.min,
           max: top.max,
         };
-      case 'vengeance': {
-        if (top.stage === 'pick') {
-          return {
-            kind: 'vengeance',
-            player: top.player,
-            stage: 'pick',
-            units: vengeanceCandidates(scenario, state, top.player).map((u) => u.id),
-            max: VENGEANCE_MAX,
-          };
-        }
-        const unit = unitById(state, top.queue[0]!);
-        return {
-          kind: 'vengeance',
-          player: top.player,
-          stage: 'enemy',
-          units: vengeanceFoes(scenario, state, unit).map((u) => u.id),
-          max: 1,
-          unit: unit.id,
-        };
-      }
       case 'endGrowth': {
         const ask = top.ask;
         if (!ask) throw new Error('internal: unresolved endGrowth frame on top of the stack');
@@ -340,14 +314,10 @@ function coreUnitOptions(
       choice: String(p.piece),
       targets: [],
     }));
-    if (isFactionTerrainUnit(scenario, unit)) {
-      return [...setUps, ...powerUnleashedOptions(scenario, state, unit)];
-    }
+    if (isFactionTerrainUnit(scenario, unit)) return setUps;
     return [...unitOptionsInner(scenario, state, unit, d), ...setUps];
   }
-  if (isFactionTerrainUnit(scenario, unit)) {
-    return d.kind === 'main' ? powerUnleashedOptions(scenario, state, unit) : [];
-  }
+  if (isFactionTerrainUnit(scenario, unit)) return [];
   return unitOptionsInner(scenario, state, unit, d);
 }
 
@@ -377,8 +347,8 @@ export function unitOptionsInner(
     )
       ? [{ t: 'fight' }]
       : [];
-    // Only FIGHT abilities once fighting starts (Core 13.1): Groundshaker, Venomite Swarm, Ark of
-    // Sotek and Armour Cruncher are offered in the start-of-combat window instead (R14).
+    // Only FIGHT abilities once fighting starts (Core 13.1): Groundshaker and Armour Cruncher are
+    // offered in the start-of-combat window instead (R14).
     return fight;
   }
   if (d.kind !== 'main') return [];
@@ -425,7 +395,7 @@ export function unitOptionsInner(
         weaponTargets(scenario, state, unit, 'shoot').length > 0
           ? [{ t: 'shoot' }]
           : [];
-      return [...shoot, ...starVenomOptions(scenario, state, unit)];
+      return shoot;
     }
     case 'charge': {
       const opts: UnitOption[] = [];

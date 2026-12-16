@@ -81,6 +81,11 @@ export interface UnitGrants {
   redeployMinimum?: number;
   /** Charge rolls for the unit use this many fewer dice, to a minimum of 1 (Heartseekers). */
   chargeDiceFewer?: number;
+  /**
+   * The ability (by name) that adds 1 to the number of dice rolled for the unit's charge rolls,
+   * to a maximum of 3 (Stegadon Charge).
+   */
+  chargeExtraDie?: string;
   /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
   summonCastingBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
@@ -213,6 +218,17 @@ export interface AbilityDefinition {
   /** Attack modifiers for attacks that target a unit whose warscroll has this ability. */
   defenceModifiers?: (
     self: UnitState,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => Modifier[];
+  /**
+   * Attack modifiers from `source`, a unit on the battlefield whose warscroll has this ability,
+   * for attacks that target a unit of `source`'s army (Guardian of the Skies: friendly units
+   * wholly within 12" of it). It decides the range and which targets it covers.
+   */
+  auraDefenceModifiers?: (
+    source: UnitState,
     sit: AttackSituation,
     scenario: Scenario,
     state: GameState,

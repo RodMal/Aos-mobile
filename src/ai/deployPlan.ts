@@ -66,7 +66,6 @@ import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import { enemyListMonsterCount, hammerExposureAt, isMainHammer } from './heuristics.js';
 import type { NpcConfig } from './params/schema.js';
-import { engineScreenPlacement } from './patterns.js';
 import { forkChance, pickBest, RESOLVE_MAX_ACTIONS, searchBudget } from './search.js';
 import { twoDiceChance } from './sylvaneth.js';
 
@@ -565,8 +564,8 @@ function positionalScore(
     own.some((poly) => pointInPolygon([o.x, o.y], poly)),
   );
 
-  // Faction terrain: forward-central so its auras (Creeping Overgrowth, Fierce Guardians, Power
-  // Unleashed) reach into the central fight.
+  // Faction terrain: forward-central so its auras (Creeping Overgrowth) reach into the central
+  // fight.
   if (profile.isFactionTerrain) {
     const dCentre = Math.hypot(c.x - boardCentre.x, c.y - boardCentre.y);
     return -pr.posWeight * dCentre;
@@ -722,10 +721,6 @@ export function plannedDeployAction(
   const pr = deployPriors(config);
   const protectHammer = Boolean(config.features.protectHammer);
   const unit = state.units[d.unit]!;
-  if (config.features.engineScreen) {
-    const screen = engineScreenPlacement(engine.scenario, state, unit);
-    if (screen) return { t: 'place', placement: screen };
-  }
   const player = d.player;
   const basePlacement = baseline.t === 'place' ? baseline.placement : null;
   const slotCount = Math.min(pr.slots, Math.max(1, d.canAmbush ? cap - 1 : cap));

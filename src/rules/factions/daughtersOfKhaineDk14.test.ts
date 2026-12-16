@@ -79,7 +79,7 @@ describe('Krethusa the Croneseer (DK14)', () => {
     const { fresh, named, scenario, st } = setup();
     const s = fresh();
     const kreth = named(s, 'Krethusa the Croneseer');
-    const hunters = named(s, 'Hunters of Huanchi with Dartpipes');
+    const hunters = named(s, 'Hunters of Huanchi');
     keepOnly(s, [kreth.id, hunters.id]);
     placeUnit(scenario, s, kreth.id, 20, 22);
     placeUnit(scenario, s, hunters.id, 30, 22);

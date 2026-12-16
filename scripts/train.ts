@@ -20,7 +20,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import { configText, ownerGamePositions, parseOwnerGames, train } from '../src/ai/train/index.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../src/data/lists.js';
+import { SIM_LISTS } from '../src/data/lists.js';
 import { refuseHeldOut } from '../src/ai/seeds.js';
 import { createEngine, createScenario } from '../src/engine/index.js';
 import { RULES_VERSION } from '../src/ui/game/rulesVersion.js';
@@ -56,9 +56,7 @@ const features =
           (f) => [f, flags.features!.split(',').includes(f)],
         ),
       );
-const engine = createEngine(
-  createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]),
-);
+const engine = createEngine(createScenario(SIM_LISTS));
 
 const gamesSource = flags.GAMES ?? process.env.GAMES;
 let extra = ownerGamePositions(engine, [], RULES_VERSION);

@@ -407,7 +407,10 @@ describe('Place of Power (owner ruling, 2026-11-11)', () => {
       player: 0,
       hero: warsong.id,
     });
-    expect(engine.decision(engine.apply(after, { t: 'pass' }).state)).toMatchObject({
+    // The Seraphon hero holds a spire in enemy territory: Heed the Stars is asked too (I275).
+    const heed = engine.apply(after, { t: 'pass' }).state;
+    expect(engine.decision(heed)).toMatchObject({ kind: 'packChoice', key: 'heedTheStars' });
+    expect(engine.decision(engine.apply(heed, { t: 'pass' }).state)).toMatchObject({
       kind: 'main',
       phase: 'hero',
     });

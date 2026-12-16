@@ -12,15 +12,11 @@ import { battleplanRules, hasBattleplanRules } from '../../rules/battleplans/ind
 import { NECROTIC_VORTEX_ID, vortexCast } from './manifestations.js';
 import { reapingBonus } from '../../rules/factions/seasons.js';
 import {
-  ARCANE_VASSAL_ID,
-  arcaneVassalTargets,
   hasSupremeMaster,
   isWizard,
   supremeCastBonus,
   supremeUnbindBonus,
-  vassalOf,
 } from '../../rules/factions/kroak.js';
-import { tepokBonus } from '../../rules/factions/seraphon.js';
 import { allocateDamage, applyMortalDamage, destroyUnit, type StepCtx } from '../damage.js';
 import {
   hasManifestationAbility,
@@ -54,18 +50,11 @@ import {
   type UnitOption,
   type UnitState,
 } from '../types.js';
-import {
-  CONDUIT_REACTION,
-  COATL_REACTION,
-  applyConduit,
-  castReactionAbilityId,
-  castReactionOptions,
-  spendCastReaction,
-} from '../seraphonActive.js';
+import { COATL_REACTION, castReactionOptions, spendCastReaction } from '../seraphonActive.js';
+import { COATL_FAMILIAR_ID } from './seraphon.js';
 import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../sylvanethActive.js';
 import {
   abilitiesOf,
-  addEffect,
   extraRollDieEffect,
   getAbility,
   legalTargetsForSpec,
@@ -397,8 +386,6 @@ export function magicOptionsForUnit(
   const out: UnitOption[] = [];
   const usedByUnit = unit.abilitiesUsed ?? [];
   const usedByArmy = state.players[unit.owner].spellsAttempted ?? [];
-  // Arcane Vassal: the next Spell is measured from the picked Skink Wizard (I83).
-  const origin = vassalOf(state, unit) ?? unit;
 
   if (canCastSpells(scenario, unit) && !unit.miscast) {
     for (const id of knownSpellAndSummonIds(scenario, unit)) {
@@ -414,7 +401,7 @@ export function magicOptionsForUnit(
         const pos = findSummonPlacement(
           scenario,
           state,
-          origin,
+          unit,
           def.summonWarscrollId,
           def.summonRange ?? 12,
           def.summonMinEnemyGap ?? 9,
@@ -438,7 +425,7 @@ export function magicOptionsForUnit(
         const targets = def.target
           ? [
               ...new Map(
-                [...legalTargetsForSpec(scenario, state, origin, def.target), ...fromPortal].map(
+                [...legalTargetsForSpec(scenario, state, unit, def.target), ...fromPortal].map(
                   (u) => [u.id, u],
                 ),
               ).values(),
@@ -483,24 +470,6 @@ export function magicOptionsForUnit(
         kind: 'prayer',
         targetValue: def.chantingValue,
         targets,
-      });
-    }
-  }
-
-  // Arcane Vassal: once per turn, in your own hero phase (I83).
-  if (
-    (inHeroMain || inMagicalIntervention) &&
-    !usedByUnit.includes(ARCANE_VASSAL_ID) &&
-    !vassalOf(state, unit)
-  ) {
-    const vassals = arcaneVassalTargets(scenario, state, unit);
-    if (vassals.length > 0) {
-      out.push({
-        t: 'ability',
-        abilityId: ARCANE_VASSAL_ID,
-        name: 'Arcane Vassal',
-        kind: 'activated',
-        targets: vassals.map((u) => u.id),
       });
     }
   }
@@ -697,7 +666,7 @@ function takenBonus(taken: CastReactionsTaken | undefined): number {
 }
 
 /**
- * `taken` is set when the spell is declared again after Celestial Conduit and Coatl Familiar were
+ * `taken` is set when the spell is declared again after Coatl Familiar was
  * offered (the reactions taken, possibly none); without it they are offered first.
  */
 export function declareAbility(
@@ -712,7 +681,7 @@ export function declareAbility(
     throw new IllegalActionError(`${unit.name} cannot use ability ${action.abilityId} now`);
   }
 
-  // Celestial Conduit and Coatl Familiar react to the declaration, before the casting roll.
+  // Coatl Familiar reacts to the declaration, before the casting roll.
   const declared = getAbility(action.abilityId);
   if (
     !taken &&
@@ -731,27 +700,6 @@ export function declareAbility(
       });
       return;
     }
-  }
-
-  if (action.abilityId === ARCANE_VASSAL_ID) {
-    const targetId = action.target ?? opt.targets[0];
-    if (!targetId || !opt.targets.includes(targetId)) {
-      throw new IllegalActionError('Arcane Vassal requires a friendly Skink Wizard within 18"');
-    }
-    unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), ARCANE_VASSAL_ID];
-    addEffect(ctx.s, {
-      id: ARCANE_VASSAL_ID,
-      name: 'Arcane Vassal',
-      sourceUnit: unit.id,
-      targetUnit: targetId,
-      owner: unit.owner,
-      expires: 'phase',
-    });
-    ctx.events.push({
-      t: 'note',
-      text: `Arcane Vassal: ${unit.name}'s next Spell is measured from ${unitById(ctx.s, targetId).name}.`,
-    });
-    return;
   }
 
   // Pop magicalIntervention frame if we were inside one
@@ -815,15 +763,6 @@ export function declareAbility(
     const portal = def.kind === 'spell' ? passagePortal(ctx.s, unit) : null;
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
-    // Arcane Vassal: the picked Skink Wizard counts as the caster (spell or summon) for range,
-    // visibility, set-up, Unbind and the effects; the casting roll and a miscast stay with `unit` (I83).
-    const vassal = vassalOf(ctx.s, unit);
-    const origin = vassal ?? unit;
-    if (vassal) {
-      ctx.s.effects = (ctx.s.effects ?? []).filter(
-        (e) => !(e.id === ARCANE_VASSAL_ID && e.sourceUnit === unit.id),
-      );
-    }
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
     let dice = castingDice(ctx, unit);
     // Coatl Familiar: add D6 to the casting roll.
@@ -837,7 +776,6 @@ export function declareAbility(
         text: `${unitById(ctx.s, r.unit).name}: Coatl Familiar adds ${die} to the casting roll.`,
       });
     }
-    const conduits = (taken ?? []).filter((x) => x.ability === CONDUIT_REACTION).map((x) => x.unit);
     const bonus =
       takenBonus(taken) +
       coatl +
@@ -848,7 +786,6 @@ export function declareAbility(
       (def.kind === 'summon'
         ? (unitGrants(ctx.scenario, ctx.s, unit).summonCastingBonus ?? 0)
         : 0) +
-      tepokBonus(ctx.scenario, ctx.s, unit) +
       supremeCastBonus(ctx.scenario, unit);
     const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);
     const isMiscast = (d: [number, number]): boolean => d[0] === 1 && d[1] === 1;
@@ -893,7 +830,7 @@ export function declareAbility(
     const unbinders = [
       ...new Map(
         [
-          ...eligibleUnbinders(ctx.scenario, ctx.s, origin),
+          ...eligibleUnbinders(ctx.scenario, ctx.s, unit),
           ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
         ].map((u) => [u.id, u]),
       ).values(),
@@ -901,12 +838,11 @@ export function declareAbility(
     if (unbinders.length > 0) {
       ctx.s.stack.push({
         t: 'spell',
-        unit: origin.id,
+        unit: unit.id,
         abilityId: def.id,
         target: target?.id,
         ...(targets ? { targets: targets.map((u) => u.id) } : {}),
         roll: total,
-        ...(conduits.length > 0 ? { conduits } : {}),
       });
       ctx.s.stack.push({
         t: 'reaction',
@@ -915,13 +851,12 @@ export function declareAbility(
           { ability: 'unbind' as const, unit: u.id, cost: 0 },
           ...unbindReactionOptions(ctx.scenario, ctx.s, u),
         ]),
-        trigger: `spell:${origin.id}:${def.name}`,
+        trigger: `spell:${unit.id}:${def.name}`,
       });
       return;
     }
 
-    for (const bearer of conduits) applyConduit(ctx, bearer);
-    resolveSpellOrSummon(ctx, origin, def, target, total, targets);
+    resolveSpellOrSummon(ctx, unit, def, target, total, targets);
     return;
   }
 
@@ -1175,7 +1110,6 @@ export function resolvePendingSpell(
     });
     if (unbound) return;
   }
-  for (const bearer of frame.conduits ?? []) applyConduit(ctx, bearer);
 
   const target = frame.target ? ctx.s.units[frame.target] : undefined;
   const targets = frame.targets?.map((id) => unitById(ctx.s, id));
@@ -1273,8 +1207,8 @@ export function setUpManifestation(
 export type { AbilityOptionKind };
 
 /**
- * An answer to the reactions offered for a declared spell: use Celestial Conduit or Coatl
- * Familiar (`ability` action by the unit), or pass. Once nothing more is offered, or on a pass,
+ * An answer to the reactions offered for a declared spell: use Coatl Familiar (`ability` action
+ * by the unit), or pass. Once nothing more is offered, or on a pass,
  * the spell is declared again with the reactions taken.
  */
 export function answerCastReaction(ctx: StepCtx, action: Action): void {
@@ -1312,13 +1246,13 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
     const offer = reaction.options.find(
       (o) =>
         o.unit === action.unit &&
-        (o.ability === CONDUIT_REACTION || o.ability === COATL_REACTION) &&
-        castReactionAbilityId(o.ability) === action.abilityId,
+        o.ability === COATL_REACTION &&
+        action.abilityId === COATL_FAMILIAR_ID,
     );
-    if (!offer || (offer.ability !== CONDUIT_REACTION && offer.ability !== COATL_REACTION)) {
+    if (!offer || offer.ability !== COATL_REACTION) {
       throw new IllegalActionError('That reaction is not available.');
     }
-    spendCastReaction(ctx, offer.ability, unitById(s, offer.unit));
+    spendCastReaction(ctx, unitById(s, offer.unit));
     used = [...used, { ability: offer.ability, unit: offer.unit }];
     const more = declareReactionOptions(ctx.scenario, s, caster, kind, used);
     if (more.length > 0) {

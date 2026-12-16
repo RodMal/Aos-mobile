@@ -6,6 +6,7 @@ import {
   listPoints,
   LORE_POINTS_COUNTED,
   resolveArmy,
+  SERAPHON_RAPTADON_HUNTERS,
   SERAPHON_SUNCLAW_KROAK,
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -49,25 +50,33 @@ describe('built-in lists (I121)', () => {
     });
   });
 
-  it('the Sunclaw Starhost list is 2000 points, Morbid Conjuration included', () => {
+  it('the Thunderquake Warhost list (the owner’s earlier list) is 1950 points, Morbid Conjuration included', () => {
     const p = listPoints(SERAPHON_SUNCLAW_STARHOST);
-    expect([p.units, p.enhancements, p.lores]).toEqual([1950, 30, 20]);
+    expect([p.units, p.enhancements, p.lores, p.terrain]).toEqual([1900, 10, 20, 20]);
     expect(LORE_POINTS_COUNTED).toBe(true);
-    expect(p.total).toBe(2000);
+    expect(p.total).toBe(1950);
   });
 
-  it('the Kroak tournament list is named for its army and is 2000 points', () => {
-    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Sunclaw Starhost (Kroak)');
+  it('the Raptadon Hunters list (the owner’s, 2026 battletome) is 2000 points, as Sigdex has it', () => {
+    const p = listPoints(SERAPHON_RAPTADON_HUNTERS);
+    expect([p.units, p.enhancements, p.lores, p.terrain, p.total]).toEqual([1990, 10, 0, 0, 2000]);
+    expect(SERAPHON_RAPTADON_HUNTERS.units.filter((u) => u.name === 'Stegadon')).toHaveLength(8);
+  });
+
+  it('the Kroak tournament list is named for its army and is 1910 points', () => {
+    expect(SERAPHON_SUNCLAW_KROAK.title).toBe('Seraphon – Thunderquake Warhost (Kroak)');
     const p = listPoints(SERAPHON_SUNCLAW_KROAK);
-    expect([p.units, p.enhancements, p.lores, p.total]).toEqual([1970, 10, 20, 2000]);
+    expect([p.units, p.enhancements, p.lores, p.terrain, p.total]).toEqual([
+      1860, 10, 20, 20, 1910,
+    ]);
   });
 
-  it('the Daughters of Khaine list (DK3) is 1980 points and 44 models from the data', () => {
+  it('the Daughters of Khaine list (DK3) is 2000 points and 44 models from the data', () => {
     const list = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
     expect(list.title).toBe('Daughters of Khaine: Coven of Blood');
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1940, 0, 0, 20, 20, 1980,
+      1960, 0, 0, 20, 20, 2000,
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(44);
@@ -134,8 +143,8 @@ describe('points', () => {
       ...u,
       { name: 'Saurus Astrolith Bearer', regiment: 3 },
     ]);
-    expect(checkList(list).points).toBe(2100);
-    expect(messages(list)).toContain('2100 points is over the 2000-point limit.');
+    expect(checkList(list).points).toBe(2070);
+    expect(messages(list)).toContain('2070 points is over the 2000-point limit.');
   });
 });
 
@@ -148,13 +157,21 @@ describe('regiments', () => {
     expect(messages(list)).toContain("Saurus Astrolith Bearer can't take Skinks in its regiment.");
   });
 
-  it('a capped option takes no more than its max (one Monster for a Skink Starseer)', () => {
-    const list = withUnits(SERAPHON_SUNCLAW_STARHOST, (u) => {
-      const i = u.findIndex((x) => x.name === 'Hunters of Huanchi with Dartpipes');
-      u[i] = { name: 'Stegadon', regiment: 2 };
+  it('a capped option takes no more than its max (one Favoured Spawning hero for a Skink Starseer)', () => {
+    const hunters = (u: ArmyListUnit[]) =>
+      u.flatMap((x, i) => (x.name === 'Hunters of Huanchi' ? [i] : []));
+    const one = withUnits(SERAPHON_SUNCLAW_STARHOST, (u) => {
+      u[hunters(u)[0]!] = { name: 'Skink Starpriest', regiment: 2 };
       return u;
     });
-    expect(messages(list)).toContain("Skink Starseer can't take Stegadon in its regiment.");
+    expect(messages(one)).toEqual([]);
+    const two = withUnits(one, (u) => {
+      u[hunters(u)[0]!] = { name: 'Saurus Scar-Veteran', regiment: 2 };
+      return u;
+    });
+    expect(messages(two)).toContain(
+      "Skink Starseer can't take Saurus Scar-Veteran in its regiment.",
+    );
   });
 
   it('a regiment has at most 4 units, the general’s 5', () => {
@@ -315,7 +332,9 @@ describe('builder helpers', () => {
     const kroak = warscrollNamed('seraphon', 'Lord Kroak')!;
     const units = regimentUnitChoices('seraphon', kroak).map((w) => w.name);
     expect(units).toContain('Kroxigor');
-    expect(units).toContain('Skink Starseer');
+    expect(units).toContain('Skink Starpriest');
+    // The 2026 Skink Starseer leads a regiment of its own: no leader takes it.
+    expect(units).not.toContain('Skink Starseer');
     expect(units).not.toContain('Slann Starmaster');
     expect(units).not.toContain('The Jaws of Itzl'); // legends
     expect(units).not.toContain('Realmshaper Engine');

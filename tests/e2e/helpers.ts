@@ -174,9 +174,34 @@ export async function answerOpponentTurnPrompt(page: Page): Promise<boolean> {
 }
 
 /**
+ * Answers a pack question if one is showing (the Seraphon Great Plan and asterisms, D1c): an
+ * optional one is passed; otherwise the first options are picked until it can be confirmed.
+ * True when it answered one.
+ */
+export async function answerPackChoice(page: Page): Promise<boolean> {
+  const question = page.getByTestId('pack-choice');
+  if (!(await question.isVisible().catch(() => false))) return false;
+  const pass = question.getByTestId('pack-choice-pass');
+  if (await usable(pass)) {
+    await pass.click();
+    return true;
+  }
+  const options = question.locator('[data-pack-option]');
+  const confirm = question.getByTestId('pack-choice-confirm');
+  if ((await confirm.count()) === 0) {
+    await options.first().click();
+    return true;
+  }
+  const n = await options.count();
+  for (let i = 0; i < n && !(await confirm.isEnabled()); i++) await options.nth(i).click();
+  await confirm.click();
+  return true;
+}
+
+/**
  * Answers one pre-battle or start-of-turn prompt if one is showing (Seasons Of War, the
- * fugitive pick, the first-turn choice; the optional Place of Power and Creeping Dread are
- * declined). True when it answered one.
+ * fugitive pick, the first-turn choice, a pack question; the optional Place of Power and
+ * Creeping Dread are declined). True when it answered one.
  */
 export async function answerStartPrompt(page: Page): Promise<boolean> {
   const fugitive = page.locator('[data-fugitive]').first();
@@ -192,7 +217,7 @@ export async function answerStartPrompt(page: Page): Promise<boolean> {
       return true;
     }
   }
-  return false;
+  return answerPackChoice(page);
 }
 
 /**
@@ -256,9 +281,10 @@ export const usable = async (l: Locator): Promise<boolean> =>
 
 /**
  * One step of a minimal player: ends its own phases, answers the priority roll, the fugitive
- * pick, the Seraphon prophecies, skips reactions (taking the damage instead of Fight Through the Pain), and fights back when it must. Returns what it clicked, or null if nothing applied.
+ * pick, the Seraphon pack questions, skips reactions (taking the damage instead of Fight Through the Pain), and fights back when it must. Returns what it clicked, or null if nothing applied.
  */
 export async function minimalPlayerStep(page: Page): Promise<string | null> {
+  if (await answerPackChoice(page)) return 'pack question';
   const controls: [string, Locator][] = [
     ['dismiss turn summary', page.getByTestId('turn-summary-close')],
     ['confirm', page.getByTestId('confirm-ok')],
@@ -272,10 +298,6 @@ export async function minimalPlayerStep(page: Page): Promise<string | null> {
         )
         .first(),
     ],
-    // The Great Plan, and Further the Great Plan (a key whose condition is met, then an Asterism).
-    ['asterism', page.locator('[data-asterism]').first()],
-    ['asterism key', page.locator('[data-key]:not([disabled])').first()],
-    ['asterism pass', page.getByTestId('asterism-pass')],
     // Endless Growth: Aspect of Heartwood, then heal or return.
     ['growth aspect', page.getByTestId('growth-d6')],
     ['growth effect', page.getByTestId('growth-heal')],

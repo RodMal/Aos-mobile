@@ -1,21 +1,15 @@
 /**
  * "Any ... Phase" abilities as reactions (tasks R13 and R14, owner rulings of 2026-11-20).
  *
- * - Core 13.1: abilities that are not FIGHT abilities are used before fighting starts. Groundshaker,
- *   Venomite Swarm and Ark of Sotek are offered in the start-of-combat window with Rhythm of the
- *   Chase (the active player first, then the defender), and never while a fighter is picked.
+ * - Core 13.1: abilities that are not FIGHT abilities are used before fighting starts. Groundshaker
+ *   and Armour Cruncher are offered in the start-of-combat window with Rhythm of the Chase (the
+ *   active player first, then the defender), and never while a fighter is picked.
  * - Core 13.0: an "Any Hero Phase" or "Any Charge Phase" ability can also be used in the opponent's
  *   turn, after the active player has finished the phase (Lifebloom, Living Battering Ram).
  *
  * Each is answered with one `ability` action; readings in docs/RULES-DECISIONS.md I104 and I106.
  */
-import {
-  ARK_OF_SOTEK_ID,
-  ARMOUR_CRUNCHER_ID,
-  BLOOD_FRENZY_ID,
-  MAIM_AND_TEAR_ID,
-  VENOMITE_SWARM_ID,
-} from './abilities/seraphon.js';
+import { ARMOUR_CRUNCHER_ID } from './abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
   LIFEBLOOM_ID,
@@ -29,20 +23,7 @@ import {
   vengefulTargets,
 } from './factionTerrainActive.js';
 import { rhythmTargets } from './relocate.js';
-import {
-  ARK_MAX_TARGETS,
-  ARMOUR_CRUNCHER_ROLL_ID,
-  arkOfSotek,
-  armourCruncher,
-  bloodFrenzy,
-  bloodFrenzyUsable,
-  maimAndTear,
-  maimAndTearTargets,
-  cruncherAvailable,
-  arkTargets,
-  venomiteSwarm,
-  venomiteTargets,
-} from './seraphonActive.js';
+import { ARMOUR_CRUNCHER_ROLL_ID, armourCruncher, cruncherAvailable } from './seraphonActive.js';
 import {
   batteringRamTargets,
   groundshakerTargets,
@@ -52,7 +33,7 @@ import {
   useLifebloom,
 } from './sylvanethActive.js';
 import { unitsOf } from './query.js';
-import { packStartOfCombatOptions, usePackAbility } from './extensions.js';
+import { packEndOfPhaseOptions, packStartOfCombatOptions, usePackAbility } from './extensions.js';
 import { BOUND_FOR_THE_GREAT_OUBLIETTE_ID } from './abilities/manifestations.js';
 import { oublietteReaction, useOubliette } from './manifestations.js';
 import { canScythingBlade, moveOptions } from './eligibility.js';
@@ -74,10 +55,6 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [LIFEBLOOM_ID]: 'lifebloom',
   [LIVING_BATTERING_RAM_ID]: 'livingBatteringRam',
   [GROUNDSHAKER_ID]: 'groundshaker',
-  [VENOMITE_SWARM_ID]: 'venomiteSwarm',
-  [ARK_OF_SOTEK_ID]: 'arkOfSotek',
-  [BLOOD_FRENZY_ID]: 'bloodFrenzy',
-  [MAIM_AND_TEAR_ID]: 'maimAndTear',
   [ARMOUR_CRUNCHER_ID]: 'armourCruncher',
   [ARMOUR_CRUNCHER_ROLL_ID]: 'armourCruncherRoll',
   [VENGEFUL_FOREST_SPIRITS_ID]: 'vengefulForestSpirits',
@@ -106,22 +83,6 @@ function current(
     }
     case 'groundshaker': {
       const targets = groundshakerTargets(scenario, state, unit);
-      return targets.length > 0 ? { ...base, targets } : null;
-    }
-    case 'venomiteSwarm': {
-      const targets = venomiteTargets(scenario, state, unit);
-      return targets.length > 0 ? { ...base, targets } : null;
-    }
-    case 'arkOfSotek': {
-      const targets = arkTargets(scenario, state, unit);
-      return targets.length > 0
-        ? { ...base, targets, maxTargets: Math.min(ARK_MAX_TARGETS, targets.length) }
-        : null;
-    }
-    case 'bloodFrenzy':
-      return bloodFrenzyUsable(scenario, state, unit) ? base : null;
-    case 'maimAndTear': {
-      const targets = maimAndTearTargets(scenario, state, unit);
       return targets.length > 0 ? { ...base, targets } : null;
     }
     case 'armourCruncher':
@@ -155,16 +116,13 @@ function current(
 export const isStartOfCombatKind = (kind: Kind | undefined): boolean =>
   kind === 'rhythmOfTheChase' ||
   kind === 'groundshaker' ||
-  kind === 'venomiteSwarm' ||
-  kind === 'arkOfSotek' ||
   kind === 'armourCruncher' ||
-  kind === 'bloodFrenzy' ||
   kind === 'armourCruncherRoll' ||
   kind === 'vengefulForestSpirits';
 
 /**
- * The start-of-combat window of `player` (Core 13.1): Rhythm of the Chase, Groundshaker, Venomite
- * Swarm and Ark of Sotek, one option per unit and ability.
+ * The start-of-combat window of `player` (Core 13.1): Rhythm of the Chase, Groundshaker, Armour
+ * Cruncher and Vengeful Forest Spirits, one option per unit and ability.
  */
 export function startOfCombatAbilities(
   scenario: Scenario,
@@ -174,11 +132,8 @@ export function startOfCombatAbilities(
   const kinds: Kind[] = [
     'rhythmOfTheChase',
     'groundshaker',
-    'venomiteSwarm',
-    'arkOfSotek',
     'armourCruncher',
     'armourCruncherRoll',
-    'bloodFrenzy',
     'vengefulForestSpirits',
   ];
   const core = unitsOf(state, player).flatMap((u) =>
@@ -206,24 +161,15 @@ export function endOfPhaseAbilities(
       : state.phase === 'charge'
         ? ['livingBatteringRam']
         : [];
-  return unitsOf(state, player).flatMap((u) =>
+  const core = unitsOf(state, player).flatMap((u) =>
     kinds.flatMap((kind) => {
       const o = current(scenario, state, kind, u);
       return o ? [o] : [];
     }),
   );
-}
-
-/** "End of Any Turn" abilities of `player` that need a pick (Maim and Tear; I129). */
-export function endOfTurnAbilities(
-  scenario: Scenario,
-  state: GameState,
-  player: PlayerId,
-): ReactionOption[] {
-  return unitsOf(state, player).flatMap((u) => {
-    const o = current(scenario, state, 'maimAndTear', u);
-    return o ? [o] : [];
-  });
+  if (state.phase !== 'hero' && state.phase !== 'charge') return core;
+  const pack = packEndOfPhaseOptions(scenario, state, player);
+  return pack.length === 0 ? core : [...core, ...pack];
 }
 
 /**
@@ -249,7 +195,7 @@ export function refreshOption(
 ): ReactionOption | null {
   const unit = state.units[option.unit];
   if (!unit || !option.ability) return option;
-  if (!isStartOfCombatKind(option.ability) && option.ability !== 'maimAndTear') return option;
+  if (!isStartOfCombatKind(option.ability)) return option;
   return current(scenario, state, option.ability, unit);
 }
 
@@ -311,15 +257,6 @@ export function useReactionAbility(
     case 'groundshaker':
       useGroundshaker(ctx, unit, one());
       break;
-    case 'venomiteSwarm':
-      venomiteSwarm(ctx, unit, one());
-      break;
-    case 'bloodFrenzy':
-      bloodFrenzy(ctx, unit);
-      break;
-    case 'maimAndTear':
-      maimAndTear(ctx, unit, one());
-      break;
     case 'vengefulForestSpirits':
       vengefulForestSpirits(
         ctx,
@@ -341,15 +278,6 @@ export function useReactionAbility(
         ).map((t) => t.id),
       );
       break;
-    default:
-      arkOfSotek(
-        ctx,
-        unit,
-        pick(
-          action.targets ?? (action.target ? [action.target] : targets.slice(0, 1)),
-          opt.maxTargets ?? 1,
-        ),
-      );
   }
   return true;
 }

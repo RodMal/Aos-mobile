@@ -101,8 +101,13 @@ function setup() {
   const all = (s: GameState, name: string) =>
     Object.values(s.units).filter((u) => u.owner === 0 && u.name === name);
   const named = (s: GameState, name: string) => all(s, name)[0]!;
-  const foeWith = (s: GameState, kw: string) =>
-    Object.values(s.units).find((u) => u.owner === 1 && hasKeyword(scenario, u, kw))!;
+  const foeWith = (s: GameState, kw: string, without?: string) =>
+    Object.values(s.units).find(
+      (u) =>
+        u.owner === 1 &&
+        hasKeyword(scenario, u, kw) &&
+        !(without && hasKeyword(scenario, u, without)),
+    )!;
   const offered = (s: GameState, u: UnitState, id: string) =>
     engine.unitOptions(s, u.id).filter((o) => o.t === 'ability' && o.abilityId === id);
   const use = (s: GameState, unit: UnitState, abilityId: string, extra = {}) => {
@@ -404,7 +409,8 @@ describe('Cities of Sigmar war machines and monsters (CS8a)', () => {
     const { engine, fresh, named, foeWith, offered, use, rolls, scenario } = setup();
     const s = fresh();
     const gyro = named(s, 'Gyrocopter');
-    const foe = foeWith(s, 'INFANTRY');
+    // Lord Kroak is Infantry with Fly in the 2026 battletome: the bombs need a non-Fly foe.
+    const foe = foeWith(s, 'INFANTRY', 'FLY');
     s.phase = 'movement';
     keepOnly(s, [gyro.id, foe.id]);
     placeUnit(scenario, s, gyro.id, 20, 10);
@@ -438,7 +444,8 @@ describe('Cities of Sigmar war machines and monsters (CS8a)', () => {
     const { fresh, named, foeWith, offered, use, rolls } = setup();
     const s = fresh();
     const bomber = named(s, 'Gyrobomber');
-    const foe = foeWith(s, 'INFANTRY');
+    // Lord Kroak is Infantry with Fly in the 2026 battletome: the bombs need a non-Fly foe.
+    const foe = foeWith(s, 'INFANTRY', 'FLY');
     s.phase = 'movement';
     bomber.moved = 'normal';
     bomber.passedAcross = [foe.id];

@@ -28,7 +28,9 @@
  * `undefined` for a unit the plan has no opinion on, and the baseline then decides.
  */
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
+import { GAUNTLET_OF_SERPENTS_ID } from '../rules/factions/seraphonExtension.js';
 import {
+  abilitiesOf,
   aliveIndices,
   hasKeyword,
   isFactionTerrainUnit,
@@ -59,7 +61,8 @@ import {
 } from '../rules/core/tactics/shared.js';
 import { hammerExposureAt, type BehaviourOpts } from './heuristics.js';
 
-export type SeraphonRole = 'slann' | 'hammer' | 'secondHammer' | 'anvil' | 'skirmisher' | 'support';
+export type SeraphonRole =
+  'slann' | 'hammer' | 'bastion' | 'secondHammer' | 'anvil' | 'skirmisher' | 'support';
 
 /** A goal for the move: a point and how far to go towards it. Null: stay put. */
 export type Goal = { x: number; y: number; distance: number } | null;
@@ -135,6 +138,7 @@ export function seraphonRole(
   const kw = (k: string) => hasKeyword(scenario, unit, k);
   if (kw('SLANN')) return 'slann';
   if (seraphonHammer(scenario, state, unit.owner)?.id === unit.id) return 'hammer';
+  if (abilitiesOf(scenario, unit).some((a) => a.id === GAUNTLET_OF_SERPENTS_ID)) return 'bastion';
   if (kw('KROXIGOR') || kw('MONSTER'))
     return meleeOutput(scenario, unit) > 0 ? 'secondHammer' : 'support';
   if (kw('HERO')) return 'support';
@@ -464,13 +468,15 @@ export function seraphonGoal(
       }
       return guardSlann(scenario, state, unit) ?? undefined;
     }
-    case 'secondHammer': {
+    case 'secondHammer':
+    case 'bastion': {
       const plan = planObjectives(scenario, state, player);
       const target = bestFoe(scenario, unit, intruders(scenario, state, player), Infinity);
       if (target) return approach(scenario, unit, target);
       const central = enemies.filter((e) => inCentralFight(scenario, state, player, e, plan));
       const fight = bestFoe(scenario, unit, central, move + FIGHT_LOOK);
-      return fight ? approach(scenario, unit, fight) : undefined;
+      if (fight) return approach(scenario, unit, fight);
+      return role === 'bastion' ? amidMonsters(scenario, state, unit) : undefined;
     }
     case 'slann':
       return behindHammer(scenario, state, unit);
@@ -532,6 +538,26 @@ function guardSlann(scenario: Scenario, state: GameState, hammer: UnitState): Go
 
 function slannReach(scenario: Scenario, u: UnitState): number {
   return unitBounds(scenario, u).r;
+}
+
+/** A bastion stops within this distance of the other Monsters' middle. */
+const BASTION_SLACK = 3;
+
+/**
+ * The bastion's post (a Bastiladon, D1h): the middle of the army's other Monsters, so an enemy
+ * that charges one of them is within 12" of it (Gauntlet of Serpents) and the army stays wholly
+ * within 12" of a Monster (Living Bastions). Undefined without another Monster on the table.
+ */
+function amidMonsters(scenario: Scenario, state: GameState, unit: UnitState): Goal | undefined {
+  const others = army(scenario, state, unit.owner).filter(
+    (u) => u.id !== unit.id && hasKeyword(scenario, u, 'MONSTER'),
+  );
+  if (others.length === 0) return undefined;
+  const x = others.reduce((s, u) => s + unitCentre(u).x, 0) / others.length;
+  const y = others.reduce((s, u) => s + unitCentre(u).y, 0) / others.length;
+  const c = unitCentre(unit);
+  const distance = Math.hypot(x - c.x, y - c.y) - BASTION_SLACK;
+  return distance >= 0.5 ? { x, y, distance } : null;
 }
 
 /** The Slann's post: behind the hammer, away from the nearest enemy. Undefined without a hammer. */
@@ -646,6 +672,20 @@ export function seraphonChargeOk(
   }
   // Together, not piecemeal: alone only into an enemy it out-fights.
   return together || meleeOutput(scenario, enemy) <= meleeOutput(scenario, unit);
+}
+
+/**
+ * A unit the plan sends into combat even though it shoots better than it fights (`isRanged`): the
+ * hammers. A Stegadon's Charge weapons, Lead the Stampede and Thunderous Charge all want charges
+ * (D1h).
+ */
+export function seraphonMeleeCharger(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): boolean {
+  const role = seraphonRole(scenario, state, unit);
+  return role === 'hammer' || role === 'secondHammer';
 }
 
 /** The nearest enemy among `pool` within `reach` of the unit (ties by id). */

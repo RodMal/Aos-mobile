@@ -91,7 +91,7 @@ describe('with the fake pack', () => {
       'Testlings (fake test pack)',
     ]);
     const titles = pickableLists([]).map((l) => l.title);
-    expect(titles).toContain('Seraphon: Sunclaw Starhost');
+    expect(titles).toContain('Seraphon: Thunderquake Warhost');
     expect(titles.at(-1)).toBe('Testlings: Practice Formation');
     // The army is named by its label (the top bar and the log).
     const scenario = createScenario([FAKE_LIST(), SERAPHON_SUNCLAW_STARHOST]);
@@ -178,7 +178,7 @@ describe('with the fake pack', () => {
     const engine = createEngine(createScenario([SERAPHON_SUNCLAW_STARHOST, FAKE_LIST()]));
     const start = engine.newGame(5);
     expect(start.players[1].ext).toEqual({ [FAKE_PACK_ID]: { turns: start.active === 1 ? 1 : 0 } });
-    expect(start.players[0].ext).toBeUndefined();
+    expect(start.players[0].ext?.[FAKE_PACK_ID]).toBeUndefined();
     // A clone is a deep copy: editing it leaves the original alone.
     const copy = cloneState(start);
     copy.players[1].ext![FAKE_PACK_ID]!.turns = 99;

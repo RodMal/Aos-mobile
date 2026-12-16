@@ -60,7 +60,14 @@ import {
 import { sweepKind } from '../engine/sweep.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { underdog } from '../rules/core/round.js';
-import { CHARGE_GAP, destination, isRanged, movementAction, nearestEnemy } from './baseline.js';
+import {
+  CHARGE_GAP,
+  destination,
+  isRanged,
+  movementAction,
+  nearestEnemy,
+  staysOutOfCombat,
+} from './baseline.js';
 import {
   behaviourOpts,
   hammerExposureAt,
@@ -394,7 +401,7 @@ function threatCost(ctx: Ctx, m: Side, at: Point): number {
 /** Points `m` is expected to take off the enemy this turn from `at` (none after a run). */
 function attackValue(ctx: Ctx, m: Side, at: Point, kind: Kind): number {
   if (kind === 'run') return 0;
-  const ranged = isRanged(ctx.engine, m.unit);
+  const ranged = staysOutOfCombat(ctx.engine, ctx.state, m.unit);
   let best = 0;
   for (const f of ctx.foes) {
     const d = ctx.out.get(m.unit.id)!.get(f.unit.id)!;
@@ -529,7 +536,7 @@ function candidates(
     charges =
       kind === 'normal' &&
       end !== undefined &&
-      !isRanged(engine, unit) &&
+      !staysOutOfCombat(engine, state, unit) &&
       ctx.foes.some((f) => dist(end, f.c) - m.r - f.r <= CHARGE_GAP);
   }
   if (!out.some((c) => c.base)) add('hold', 'hold', m.c, 0, pr.keep, true);

@@ -242,6 +242,23 @@ export function destroyUnit(ctx: Ctx, unit: UnitState, source: string): void {
 }
 
 /**
+ * "1 model in the target unit is slain" (The Stone of Tehemundi): no damage points are
+ * allocated, so no ward, Starspawned or Fight Through the Pain applies. The slain model is the
+ * one carrying the unit's damage points, so they go with it; the unit's last model destroys it.
+ */
+export function slayOneModel(ctx: Ctx, unit: UnitState, source: string): void {
+  if (unit.status !== 'battlefield') return;
+  if (aliveIndices(unit).length <= 1) {
+    destroyUnit(ctx, unit, source);
+    return;
+  }
+  removeModel(ctx.scenario, ctx.s, unit, pickCasualty(ctx.scenario, ctx.s, unit));
+  unit.damage = 0;
+  const slain = 1 + restoreCoherency(ctx.scenario, ctx.s, unit);
+  ctx.events.push({ t: 'damage', unit: unit.id, amount: 0, slain, destroyed: false, source });
+}
+
+/**
  * A manifestation is destroyed when the unit that summoned it is destroyed (owner's ruling,
  * 2026-11-12), by any cause.
  */

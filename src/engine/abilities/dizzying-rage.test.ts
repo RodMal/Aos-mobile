@@ -22,7 +22,7 @@ const engine = createEngine(scenario);
 
 const ALARIELLE = '0:0';
 const SAURUS_WARRIORS = '1:5'; // no Wizard, no Priest
-const CELESTIAL_DELIVERANCE = 'f7bf-5a9-2828-a74'; // a Seraphon lore spell
+const COMETS_CALL = '78d-5a7e-a6c9-7674'; // a Seraphon lore spell (Lore of Celestial Manipulation)
 const SUMMON_PENDULUM = '678b-96e1-66bb-1de8';
 const WS_PENDULUM = 'fcb6-ae80-2e58-aadb';
 
@@ -88,8 +88,8 @@ describe('Dizzying Rage (Place of Power)', () => {
       engine.apply(s, {
         t: 'ability',
         unit: SAURUS_WARRIORS,
-        abilityId: CELESTIAL_DELIVERANCE,
-        target: SAURUS_WARRIORS,
+        abilityId: COMETS_CALL,
+        target: ALARIELLE,
       }),
     ).toThrow(IllegalActionError);
   });

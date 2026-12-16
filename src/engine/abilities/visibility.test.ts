@@ -55,9 +55,6 @@ const CASES: [string, string, string[], UnitId][] = [
   ['Metamorphosis', 'b4bf-ef71-9dfe-e837', SYLVANETH_IDS, HUNTERS],
   ['Enrage The Spites', 'a924-fd6e-9278-4d4c', SYLVANETH_IDS, HUNTERS],
   ["Comet's Call", '78d-5a7e-a6c9-7674', SERAPHON_IDS, DRYADS],
-  ['Mystical Unforging', 'e0c2-6f59-3b19-9e51', SERAPHON_IDS, DRYADS],
-  ['Celestial Deliverance', 'f7bf-5a9-2828-a74', SERAPHON_IDS, DRYADS],
-  ['Celestial Doom', '2209-9b15-d3f-15ed', SERAPHON_IDS, DRYADS],
 ];
 
 // Friendly targets: Obscuring hides a unit only from enemies, so the caster still sees them.
@@ -66,7 +63,6 @@ const FRIENDLY_CASES: [string, string, string[], UnitId][] = [
   ['Zephyrspite Rush', '4ea1-b08a-3684-8d35', SYLVANETH_IDS, DRYADS],
   ['Song Of The Lost', 'a865-102f-ce95-480c', SYLVANETH_IDS, DRYADS],
   ['Song Of War', '1b5b-a2e8-6dd3-17fb', SYLVANETH_IDS, DRYADS],
-  ['Speed of Huanchi', '6086-ce9b-38be-28b2', SERAPHON_IDS, HUNTERS],
 ];
 
 describe('visibility for targeted spells and prayers (I75)', () => {

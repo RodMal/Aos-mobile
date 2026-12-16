@@ -93,7 +93,7 @@ describe('data:extract', () => {
     });
     const run = extract(src, out);
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain('pinned at 28ca9405');
+    expect(run.stderr).toContain('pinned at 7dc28bc2');
     expect(snapshot(out)).toEqual(snapshot(dataDir));
   });
 
