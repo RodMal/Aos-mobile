@@ -38,6 +38,7 @@ import {
   DREADED_FAR_AND_WIDE_ID,
   EXTREMELY_OBSTINATE_ID,
   FEAST_OF_BLOODSHED_ID,
+  FREEZING_AURA_ID,
   GRUBS_UP_ID,
   GRUMPY_ALPHA_ID,
   HORN_TOSS_ID,
@@ -403,6 +404,8 @@ describe('Ogor Mawtribes heroic traits (OM5)', () => {
       placeUnit(scenario, s, tusk.id, 30, 20);
       placeUnit(scenario, s, enemy.id, 30, 20 + gapFor(tusk, enemy) + 1);
       s.phase = 'combat';
+      // The Huskard's own Freezing Aura (OM6d) is used up, so the window shows The Crusherguts alone.
+      s.players[0].usedOncePerTurn = [FREEZING_AURA_ID];
       expect(EXT.startOfCombatOptions!(scenario, s, 0)).toEqual([]);
       s.units[tusk.id]!.charged = true;
       expect(EXT.startOfCombatOptions!(scenario, s, 0)).toEqual([

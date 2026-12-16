@@ -1,4 +1,4 @@
-/** Lists and a setup shared by the OM6b and OM6c tests (Gutbusters). */
+/** Lists and a setup shared by the OM6b, OM6c (Gutbusters) and OM6d (Beastclaw) tests. */
 import type { ArmyList } from '../../data/lists.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
@@ -51,8 +51,37 @@ export const SYLVANETH_TEST: ArmyList = {
   ],
 };
 
-export function gutSetup() {
-  const scenario = createScenario([OGOR_GUTBUSTERS_TEST, SYLVANETH_TEST]);
+/** Every Beastclaw warscroll of OM6d, with Gnoblars (Infantry) and the Great Mawpot. */
+export const OGOR_BEASTCLAW_TEST: ArmyList = {
+  id: 'test-ogor-beastclaw',
+  title: 'Ogor Mawtribes: Beastclaw (test)',
+  faction: 'ogor-mawtribes',
+  formation: 'Hunger-Filled Tribe',
+  spellLore: 'Lore of Gut Magic',
+  tacticCards: ['Blazing Onslaught', 'Siege of Ashes'],
+  units: [
+    { name: 'Frostlord on Stonehorn', regiment: 0, general: true },
+    { name: 'Stonehorn Beastriders', regiment: 0 },
+    { name: 'Mournfang Pack', regiment: 0 },
+    { name: 'Gnoblars', regiment: 0 },
+    { name: 'Frostlord on Thundertusk', regiment: 1 },
+    { name: 'Thundertusk Beastriders', regiment: 1 },
+    { name: 'Frostlord on Thundertusk (Scourge of Aqshy)', regiment: 2 },
+    { name: 'Icefall Yhetees', regiment: 2 },
+    { name: 'Huskard on Stonehorn', regiment: 3 },
+    { name: 'Huskard on Thundertusk', regiment: 4 },
+    { name: 'Icebrow Hunter', regiment: 5 },
+    { name: 'Frost Sabres', regiment: 5 },
+    { name: 'Frost Sabres', regiment: 5 },
+    { name: 'Mantrapper', regiment: 6 },
+    { name: 'Frost Sabres', regiment: 6 },
+  ],
+  factionTerrain: 'Great Mawpot',
+};
+
+/** A setup for the tests of one Ogor list (the Gutbusters by default) against `SYLVANETH_TEST`. */
+export function gutSetup(list: ArmyList = OGOR_GUTBUSTERS_TEST, foes: ArmyList = SYLVANETH_TEST) {
+  const scenario = createScenario([list, foes]);
   const engine = createEngine(scenario);
   const fresh = (seed = 1): GameState => {
     const s = editable(startGame(engine, seed));
@@ -68,8 +97,8 @@ export function gutSetup() {
     events,
     rng: new RngCursor(s.rng),
   });
-  const named = (s: GameState, name: string) =>
-    Object.values(s.units).find((u) => u.owner === 0 && u.name === name)!;
+  const named = (s: GameState, name: string, n = 0) =>
+    Object.values(s.units).filter((u) => u.owner === 0 && u.name === name)[n]!;
   const foe = (s: GameState, name: string) =>
     Object.values(s.units).find((u) => u.owner === 1 && u.name === name)!;
   const radius = (u: UnitState) => footprintOuterRadius(modelFootprint(scenario, u, 0));
@@ -93,4 +122,22 @@ export function gutSetup() {
   const option = (s: GameState, unit: UnitState, id: string) =>
     engine.unitOptions(s, unit.id).find((o) => o.t === 'ability' && o.abilityId === id);
   return { scenario, engine, fresh, ctxOf, named, foe, gapFor, only, answer, option };
+}
+
+/** Mortal damage inflicted on `unit`: dealt, or waiting to be allocated (after reactions). */
+export function mortalOn(state: GameState, events: GameEvent[], unit: string): number {
+  const dealt = events
+    .filter((e) => e.t === 'damage' && e.unit === unit)
+    .reduce((a, e) => a + (e.t === 'damage' ? e.amount : 0), 0);
+  const pending = state.stack
+    .flatMap((f) => (f.t === 'allocate' ? (f.pending ?? []) : []))
+    .filter((p) => p.target === unit)
+    .reduce((a, p) => a + p.amount, 0);
+  return dealt + pending;
+}
+
+/** The first die of the first roll event. */
+export function firstDie(events: GameEvent[]): number {
+  const roll = events.find((e) => e.t === 'roll');
+  return roll && roll.t === 'roll' ? roll.dice[0]! : 0;
 }
