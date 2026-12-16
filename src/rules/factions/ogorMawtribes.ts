@@ -25,7 +25,7 @@
  * Task OM6 adds the warscrolls of the owner's list, OM6b to OM6d the Gutbusters and the Beastclaw
  * Raiders, OM6e the 2026 range and the named characters (Kragnos, Morga, Grell Firefist, Gorlok
  * Blackpowder, the Hrothgorn Mantrapper, the Bloodpelt Hunter, the Tyrant on Glutthorn and the
- * Maulbeasts).
+ * Maulbeasts), and OM7 the Lore of Gut Magic and the Lore of the Everwinter.
  *
  * The faction is a core `EngineExtension` (pack id `ogor-mawtribes`). Readings are I300 to I306
  * (OM4) and I307 onward (OM5) in docs/RULES-DECISIONS.md.
@@ -6623,7 +6623,200 @@ function updateRange(ctx: Ctx, player: PlayerId): void {
   settleRavenous(ctx, player);
   settlePitiless(ctx, player);
   updateOi(ctx, player);
+  crunchShins(ctx, player);
 }
+
+// ─── OM7: Lore of Gut Magic and Lore of the Everwinter ────────────────────────────
+
+export const BLOOD_FEAST_ID = 'aea6-b194-048f-9118';
+export const SHINCRUNCHER_ID = '30f0-cbdc-6471-88e4';
+export const TALLOWFLAGE_ID = '5edd-65a7-c6c5-918d';
+export const FREEZING_TAILWINDS_ID = '3806-cf14-6e21-031e';
+export const PULVERISING_HAILSTORM_ID = '6a91-c703-5deb-4785';
+export const FORTIFYING_HOARFROST_ID = 'd373-2edb-e803-7270';
+
+const LORE_RANGE = 12;
+const TALLOWFLAGE_RANGE = 12;
+const TAILWINDS_HIGH = 6;
+const HAILSTORM_HIGH = 8;
+const HAILSTORM_DAMAGE = 3;
+const HOARFROST_HIGH = 8;
+
+/** Lore targets: a visible friendly Ogor Mawtribes unit wholly within 12" of the caster. */
+const FRIENDLY_MAWTRIBES = {
+  side: 'friendly' as const,
+  range: LORE_RANGE,
+  whollyWithin: true,
+  keywords: [MAWTRIBES],
+  filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t),
+};
+const ENEMY_IN_RANGE = {
+  side: 'enemy' as const,
+  range: LORE_RANGE,
+  filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t),
+};
+
+/** Lays a lore effect on `target` until the start of the caster's next turn. */
+function loreEffect(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  caster: UnitState,
+  target: UnitState,
+  data?: ActiveEffect['data'],
+): void {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: caster.id,
+    targetUnit: target.id,
+    owner: caster.owner,
+    expires: 'startOfNextTurn',
+    ...(data ? { data } : {}),
+  });
+}
+
+registerAbility({
+  id: BLOOD_FEAST_ID,
+  name: 'Blood Feast',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  unlimited: true,
+  target: FRIENDLY_MAWTRIBES,
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    loreEffect(ctx, BLOOD_FEAST_ID, 'Blood Feast', unit, target);
+    note(ctx, `Blood Feast: +1 to hit for ${target.name}'s combat attacks until your next turn.`);
+  },
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'hit', value: 1, source: 'Blood Feast' }]
+      : [],
+});
+
+registerAbility({
+  id: SHINCRUNCHER_ID,
+  name: 'Shincruncher',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: ENEMY_IN_RANGE,
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    loreEffect(ctx, SHINCRUNCHER_ID, 'Shincruncher', unit, target);
+    note(
+      ctx,
+      `Shincruncher: until your next turn, ${target.name} takes D3 mortal damage each time it ends a move or is set up.`,
+    );
+  },
+});
+
+/** Shincruncher: D3 mortal damage on each move a target of `player`'s spell ended this action. */
+function crunchShins(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (!(s.effects ?? []).some((e) => e.id === SHINCRUNCHER_ID && e.owner === player)) return;
+  for (const ev of [...ctx.events]) {
+    if (ev.t !== 'moved' || ev.kind === 'deploy') continue;
+    const unit = s.units[ev.unit];
+    if (!unit || unit.status !== 'battlefield') continue;
+    const crunched = effectsOnUnit(s, unit.id).some(
+      (e) => e.id === SHINCRUNCHER_ID && e.owner === player,
+    );
+    if (!crunched) continue;
+    const roll = rollD3(ctx, player, `Shincruncher on ${unit.name}`);
+    inflictMortalDamage(ctx, unit, roll, 'Shincruncher', { immediate: true });
+  }
+}
+
+registerAbility({
+  id: TALLOWFLAGE_ID,
+  name: 'Tallowflage',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: FRIENDLY_MAWTRIBES,
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    loreEffect(ctx, TALLOWFLAGE_ID, 'Tallowflage', unit, target);
+    note(
+      ctx,
+      `Tallowflage: ${target.name} is not visible to enemy units more than 12" away until your next turn.`,
+    );
+  },
+  effectHidesUnit: (eff, attacker, target, scenario) =>
+    target.id === eff.targetUnit &&
+    attacker.owner !== eff.owner &&
+    unitDistance(scenario, attacker, target) > TALLOWFLAGE_RANGE,
+});
+
+registerAbility({
+  id: FREEZING_TAILWINDS_ID,
+  name: 'Freezing Tailwinds',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 3,
+  highChantThreshold: TAILWINDS_HIGH,
+  unlimited: true,
+  target: FRIENDLY_MAWTRIBES,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const bonus = (roll ?? 0) >= TAILWINDS_HIGH ? 2 : 1;
+    loreEffect(ctx, FREEZING_TAILWINDS_ID, 'Freezing Tailwinds', unit, target, { bonus });
+    note(ctx, `Freezing Tailwinds: +${bonus} to ${target.name}'s run and charge rolls.`);
+  },
+  effectGrants: (eff, unit) => {
+    if (unit.id !== eff.targetUnit) return {};
+    const bonus = typeof eff.data?.bonus === 'number' ? eff.data.bonus : 1;
+    return { runRollModifier: bonus, chargeRollModifier: bonus };
+  },
+});
+
+registerAbility({
+  id: PULVERISING_HAILSTORM_ID,
+  name: 'Pulverising Hailstorm',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  highChantThreshold: HAILSTORM_HIGH,
+  target: ENEMY_IN_RANGE,
+  resolve: ({ ctx, target, secondTarget, roll }) => {
+    if (target) inflictMortalDamage(ctx, target, HAILSTORM_DAMAGE, 'Pulverising Hailstorm');
+    if (secondTarget && secondTarget.id !== target?.id && (roll ?? 0) >= HAILSTORM_HIGH) {
+      inflictMortalDamage(ctx, secondTarget, HAILSTORM_DAMAGE, 'Pulverising Hailstorm');
+    }
+  },
+});
+
+registerAbility({
+  id: FORTIFYING_HOARFROST_ID,
+  name: 'Fortifying Hoarfrost',
+  kind: 'prayer',
+  bsdata: true,
+  chantingValue: 4,
+  highChantThreshold: HOARFROST_HIGH,
+  target: FRIENDLY_MAWTRIBES,
+  resolve: ({ ctx, unit, target, roll }) => {
+    if (!target) return;
+    const high = (roll ?? 0) >= HOARFROST_HIGH;
+    loreEffect(ctx, FORTIFYING_HOARFROST_ID, 'Fortifying Hoarfrost', unit, target, { high });
+    note(
+      ctx,
+      `Fortifying Hoarfrost: -1 to wound${high ? ' and -1 Rend' : ''} for attacks that target ${target.name} until your next turn.`,
+    );
+  },
+  effectModifiers: (eff, sit) =>
+    sit.target.id === eff.targetUnit
+      ? [
+          { stat: 'wound', value: -1, source: 'Fortifying Hoarfrost' },
+          ...(eff.data?.high === true
+            ? [{ stat: 'rend' as const, value: -1, source: 'Fortifying Hoarfrost' }]
+            : []),
+        ]
+      : [],
+});
 
 // ─── The extension ────────────────────────────────────────────────────────────────
 
@@ -7071,6 +7264,55 @@ function npcMawOpens(engine: Engine, state: GameState, player: PlayerId): Action
   return null;
 }
 
+/**
+ * OM7: the Lore of Gut Magic and the Lore of the Everwinter before the baseline NPC's summons.
+ * Priests chant Fortifying Hoarfrost on a unit in combat, else Pulverising Hailstorm on the
+ * enemy unit worth the most points, else Freezing Tailwinds on the unit nearest the foe that is not
+ * in combat. Wizards cast Blood Feast on a unit in combat, else Shincruncher on the enemy unit
+ * worth the most points, else Tallowflage on a unit with no enemy unit within 12"; a unit that
+ * already has the effect is left out.
+ */
+function npcLore(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const { scenario } = engine;
+  const worth = (id: string) => profileOf(scenario, state.units[id]!).points;
+  const has = (id: string, abilityId: string) =>
+    effectsOnUnit(state, id).some((e) => e.id === abilityId);
+  const fighting = (id: string) => enemyUnitsInCombat(scenario, state, state.units[id]!).length > 0;
+  const gap = (id: string) => npcNearestEnemy(scenario, state, state.units[id]!)?.gap ?? Infinity;
+  const picks: [string, (ids: string[]) => string | undefined][] = [
+    [FORTIFYING_HOARFROST_ID, (ids) => ids.filter(fighting).sort((a, b) => worth(b) - worth(a))[0]],
+    [PULVERISING_HAILSTORM_ID, (ids) => [...ids].sort((a, b) => worth(b) - worth(a))[0]],
+    [
+      FREEZING_TAILWINDS_ID,
+      (ids) => ids.filter((id) => !fighting(id)).sort((a, b) => gap(a) - gap(b))[0],
+    ],
+    [BLOOD_FEAST_ID, (ids) => ids.filter(fighting).sort((a, b) => worth(b) - worth(a))[0]],
+    [SHINCRUNCHER_ID, (ids) => [...ids].sort((a, b) => worth(b) - worth(a))[0]],
+    [
+      TALLOWFLAGE_ID,
+      (ids) =>
+        ids.filter((id) => gap(id) > TALLOWFLAGE_RANGE).sort((a, b) => worth(b) - worth(a))[0],
+    ],
+  ];
+  for (const unit of unitsOf(state, player)) {
+    const options = engine.unitOptions(state, unit.id);
+    for (const [abilityId, pick] of picks) {
+      const option = options.find((o) => o.t === 'ability' && o.abilityId === abilityId);
+      if (option?.t !== 'ability') continue;
+      const target = pick(option.targets.filter((id) => !has(id, abilityId)));
+      if (!target) continue;
+      const action: Action = { t: 'ability', unit: unit.id, abilityId, target };
+      try {
+        engine.apply(state, action);
+      } catch {
+        continue;
+      }
+      return action;
+    }
+  }
+  return null;
+}
+
 /** Troglodytic Lurkers: one unit lurks on the fringes while 3 other units are set up. */
 function npcLurk(
   engine: Engine,
@@ -7161,6 +7403,10 @@ function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
  * The End of Empires before any charge; Rampaging Destruction after a charge (a Monster in combat
  * first); Ogor-Made Ammunition, Thunderous Diversion, The First Shot's Mine! and Hunting Beast on
  * the first target. The rest are used automatically (I351 to I362).
+ *
+ * OM7: in the hero phase, after the army's own abilities, it casts the Lore of Gut Magic and
+ * chants the Lore of the Everwinter before the baseline NPC summons manifestations (`npcLore`,
+ * I363).
  */
 export const OGOR_MAWTRIBES_NPC: NpcHook = {
   packId: OGOR_PACK_ID,
@@ -7215,6 +7461,10 @@ export const OGOR_MAWTRIBES_NPC: NpcHook = {
       if (prep) return prep;
       const maw = npcMawOpens(engine, state, player);
       if (maw) return maw;
+      // The army's own hero-phase abilities, then the lores before the baseline's summons.
+      const own = npcUnitAbility(engine, state, player, d);
+      if (own) return own;
+      return npcLore(engine, state, player);
     }
     if (d.phase === 'charge') {
       const first = npcUnitAbility(engine, state, player, d, NPC_CHARGE_FIRST);
