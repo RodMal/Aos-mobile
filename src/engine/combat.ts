@@ -160,6 +160,7 @@ export function weaponMods(
     {
       ignoreSaveModifiers: targetGrants.ignoreSaveModifiers,
       ignoreNegativeSaveModifiers: targetGrants.ignoreNegativeSaveModifiers,
+      ignorePositiveSaveModifiers: targetGrants.ignorePositiveSaveModifiers,
     },
   );
 }

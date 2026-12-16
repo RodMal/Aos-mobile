@@ -30,8 +30,10 @@ import { FURY_OF_THE_FOREST_ID } from './abilities/commands.js';
 import {
   type CommandId,
   type Frame,
+  type GameState,
   type MoveKind,
   type PlayerState,
+  type Scenario,
   type UnitId,
   type UnitState,
 } from './types.js';
@@ -263,6 +265,25 @@ const chargeEvent = (unit: UnitState, dice: [number, number], oneDie: boolean, s
   }) as const;
 
 /**
+ * True when a charge roll of `roll` lets `unit` end its charge move within combat range of an
+ * enemy unit it may charge (not faction terrain; Guardian Of The Glades: only those it names).
+ */
+export function chargeReaches(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  roll: number,
+): boolean {
+  const only = chargeRestriction(scenario, state, unit);
+  return (
+    roll > 0 &&
+    unitsOf(state, opponent(unit.owner))
+      .filter((e) => !isFactionTerrainUnit(scenario, e) && (!only || only.includes(e.id)))
+      .some((e) => unitsWithin(scenario, unit, e, roll + CHARGE_END_RANGE))
+  );
+}
+
+/**
  * Rolls `unit`'s charge roll and, when it reaches an enemy unit, asks for the charge move.
  * Returns the final roll unmodified: the sum of its dice (Gauntlet of Serpents).
  */
@@ -271,13 +292,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
   let { dice, oneDie } = rollChargeDice(ctx, unit);
   const grants = unitGrants(ctx.scenario, s, unit);
   const mod = grants.chargeRollModifier;
-  // Guardian Of The Glades: the charge may only reach the enemy units it names.
-  const only = chargeRestriction(ctx.scenario, s, unit);
-  const reaches = (roll: number): boolean =>
-    roll > 0 &&
-    unitsOf(s, opponent(unit.owner))
-      .filter((e) => !isFactionTerrainUnit(ctx.scenario, e) && (!only || only.includes(e.id)))
-      .some((e) => unitsWithin(ctx.scenario, unit, e, roll + CHARGE_END_RANGE));
+  const reaches = (roll: number): boolean => chargeReaches(ctx.scenario, s, unit, roll);
   // Arcane Predator (I214): a third die while an enemy manifestation is within 18".
   const predator = arcanePredatorPrey(ctx.scenario, s, unit) !== null;
   const extraDie = (): number => {

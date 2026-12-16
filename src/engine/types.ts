@@ -653,7 +653,8 @@ export interface Relocation {
     | 'jaws'
     /**
      * Step Away from the Maw and a demolished Mawpit: wholly within `reach` of `target` (the
-     * Mawpit, measured from where it stands or stood) and not in combat.
+     * Mawpit, measured from where it stands or stood) and not in combat. Descend the Altar and a
+     * destroyed Skull Altar use it too (the Skull Altar as `target`).
      */
     | 'maw'
     /**

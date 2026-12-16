@@ -1118,7 +1118,8 @@ function resolveChant(
       penalty +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
-      castingBonusOf(ctx.scenario, ctx.s, unit),
+      castingBonusOf(ctx.scenario, ctx.s, unit) +
+      (unitGrants(ctx.scenario, ctx.s, unit).chantingBonus ?? 0),
   );
   const currentPoints = (unit.ritualPoints ?? 0) + modifiedDie;
   const bankOnly = action.choice === 'bank' || currentPoints < cv;
