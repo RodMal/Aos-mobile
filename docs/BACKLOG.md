@@ -59,17 +59,9 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT1 Disciples of Tzeentch data and catalog
-
-- **After DT0** (`docs/factions/disciples-of-tzeentch.md`)
-- **Tier**: sonnet (agent `aos-faction`)
-- **Touches**: data
-- **Read**: `docs/factions/disciples-of-tzeentch.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
-- **Done when**: playbook step 1: `disciples-of-tzeentch` in `FACTIONS`, `pnpm data:extract` without `--refresh` writes `data/factions/disciples-of-tzeentch.json` at `7dc28bc` (other faction files unchanged, `lores.json` gains only the Tzeentch lores); `data/SOURCE.md` lists it; catalog wiring; `catalog.test.ts` builds a playable profile for every warscroll; `pnpm game-hashes` IDENTICAL.
-
 ### DT2 Disciples of Tzeentch audit
 
-- **After DT1**
+- **After DT1** (DT0 and DT1 are done: `docs/factions/disciples-of-tzeentch.md`)
 - **Tier**: sonnet (agent `aos-faction`)
 - **Touches**: docs
 - **Read**: `docs/factions/disciples-of-tzeentch.md`, `docs/ABILITIES.md` (the Blades of Khorne section as the model), `data/factions/disciples-of-tzeentch.json`, `data/lores.json`
