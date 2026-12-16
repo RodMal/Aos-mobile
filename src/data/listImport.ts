@@ -427,6 +427,14 @@ function tryMatchUnitLine(faction: FactionSlug, text: string): UnitLineMatch | n
   const exact = matchWarscroll(faction, working);
   if (exact) return { warscroll: exact, leadingCount, inlineModifiers };
 
+  // 1b. The GW app writes a season variant as a prefix, "Scourge of Aqshy: Huskard on
+  // Thundertusk"; the data names it "Huskard on Thundertusk (Scourge of Aqshy)" (OM3).
+  const season = working.match(/^(Scourge of [^:]+):\s*(.+)$/i);
+  if (season) {
+    const hit = matchWarscroll(faction, `${season[2]!.trim()} (${season[1]!.trim()})`);
+    if (hit) return { warscroll: hit, leadingCount, inlineModifiers };
+  }
+
   // 2. If there are commas, try stripping trailing comma-separated modifiers, e.g.
   // "Kroxigor, Reinforced, 2x Moonstone Hammer".
   if (working.includes(',')) {

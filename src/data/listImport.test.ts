@@ -7,6 +7,7 @@ import { importList } from './listImport.js';
 import { parseArmyList } from './listSchema.js';
 import {
   listPoints,
+  OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
@@ -92,6 +93,19 @@ describe('listImport', () => {
       '• Imaginary Relic of Doom',
       'Mythical Sky-Lizard (300)',
     ]);
+  });
+
+  it("imports the owner's Ogor Mawtribes export, reading the app's Scourge of Aqshy prefix (OM3)", () => {
+    const result = importList(readFixture('ogor-mawtribes-lvo-2026.txt'), OGOR_MAWTRIBES_LVO_2026.id);
+    // Only the list's own name line is left over.
+    expect(result.unmatched).toHaveLength(1);
+    expect(result.unmatched[0]).toMatch(/ 2000\/2000 pts$/);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).toEqual({
+      ...OGOR_MAWTRIBES_LVO_2026,
+      title: 'LVO 2026 - Age of Sigmar Championships - Las Vegas Open',
+    });
+    expect(checkList(result.list!)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
   });
 
   it('resolves curly apostrophes, en/em dashes and bullet/indent/points variants', () => {
