@@ -571,7 +571,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **15 implemented, 0 partly, 101 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **28 implemented, 0 partly, 88 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                  | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ----------------------- | ---- |
@@ -590,19 +590,19 @@ Counts: **15 implemented, 0 partly, 101 missing** (116 rows). These rows are not
 | Ascend the Altar                      | Skull Altar (faction terrain)     | 514d-d4ea-c659-2b24 | Implemented (BK4, I409) | BK4  |
 | Hatred of Sorcery                     | Skull Altar (faction terrain)     | ee81-bb7a-1748-2d4d | Implemented (BK4, I410) | BK4  |
 | Descend the Altar                     | Skull Altar (faction terrain)     | e80d-c78e-1c20-8f9d | Implemented (BK4, I410) | BK4  |
-| Obliterating Charge                   | Brass Stampede (formation)        | d6d0-b1cf-2231-15b9 | Missing                 | BK5  |
-| Butchers of Nations                   | Khornate Legion (formation)       | bc8a-d722-6a86-4161 | Missing                 | BK5  |
-| Eager Killers                         | Murderhost (formation)            | 989c-d958-d667-7b15 | Missing                 | BK5  |
-| Tireless Conquerors                   | Bloodbound Warhorde (formation)   | 8dab-6df3-1e4-5b29  | Missing                 | BK5  |
-| Magical Scorn                         | Heroic Traits                     | 5b7-2469-41a5-fdd6  | Missing                 | BK5  |
-| Skull Collector                       | Heroic Traits                     | e2dc-52bb-fc82-1e9d | Missing                 | BK5  |
-| Frenzied Taskmaster                   | Heroic Traits                     | 5f0a-7fd8-8235-9604 | Missing                 | BK5  |
-| Collar of Contempt                    | Artefacts of Power                | defa-ab8a-3572-9d77 | Missing                 | BK5  |
-| Butcher's Blade                       | Artefacts of Power                | 3a4f-9b6b-b406-e3da | Missing                 | BK5  |
-| Ar'gath, the King of Blades           | Artefacts of Power                | 6511-6823-aee9-e30c | Missing                 | BK5  |
-| Brass Flesh                           | Brazen Mutations                  | 09ea-8035-8a85-f939 | Missing                 | BK5  |
-| Blade-Limbs                           | Brazen Mutations                  | 0af5-0e0a-bee6-6995 | Missing                 | BK5  |
-| Scorpion Tails                        | Brazen Mutations                  | dc9d-3a49-8734-5f56 | Missing                 | BK5  |
+| Obliterating Charge                   | Brass Stampede (formation)        | d6d0-b1cf-2231-15b9 | Implemented (BK5, I414) | BK5  |
+| Butchers of Nations                   | Khornate Legion (formation)       | bc8a-d722-6a86-4161 | Implemented (BK5, I412) | BK5  |
+| Eager Killers                         | Murderhost (formation)            | 989c-d958-d667-7b15 | Implemented (BK5, I413) | BK5  |
+| Tireless Conquerors                   | Bloodbound Warhorde (formation)   | 8dab-6df3-1e4-5b29  | Implemented (BK5, I414) | BK5  |
+| Magical Scorn                         | Heroic Traits                     | 5b7-2469-41a5-fdd6  | Implemented (BK5, I414) | BK5  |
+| Skull Collector                       | Heroic Traits                     | e2dc-52bb-fc82-1e9d | Implemented (BK5, I415) | BK5  |
+| Frenzied Taskmaster                   | Heroic Traits                     | 5f0a-7fd8-8235-9604 | Implemented (BK5, I416) | BK5  |
+| Collar of Contempt                    | Artefacts of Power                | defa-ab8a-3572-9d77 | Implemented (BK5, I417) | BK5  |
+| Butcher's Blade                       | Artefacts of Power                | 3a4f-9b6b-b406-e3da | Implemented (BK5, I415) | BK5  |
+| Ar'gath, the King of Blades           | Artefacts of Power                | 6511-6823-aee9-e30c | Implemented (BK5, I417) | BK5  |
+| Brass Flesh                           | Brazen Mutations                  | 09ea-8035-8a85-f939 | Implemented (BK5, I417) | BK5  |
+| Blade-Limbs                           | Brazen Mutations                  | 0af5-0e0a-bee6-6995 | Implemented (BK5, I417) | BK5  |
+| Scorpion Tails                        | Brazen Mutations                  | dc9d-3a49-8734-5f56 | Implemented (BK5, I417) | BK5  |
 | Lord of the Bloodbound                | Mighty Lord of Khorne             | 7b84-c5e3-59f-7b48  | Missing                 | BK6  |
 | 'Bring Me Their Skull!'               | Mighty Lord of Khorne             | 82c7-f740-e2fd-74c  | Missing                 | BK6  |
 | Lord of the Brass Stampede            | Lord of Khorne on Juggernaut      | 1b61-fb90-f68a-a754 | Missing                 | BK6  |

@@ -155,6 +155,13 @@ export interface UnitGrants {
    * unit in combat with it, and 1 (not D3) on itself per unmodified 1 (Cold Fury).
    */
   coldFury?: boolean;
+  /**
+   * The unit's Eruption of Fury inflicts 3 mortal damage (not D3) per unmodified 6 on each enemy
+   * unit in combat with it; its 1s are unchanged (Blade-Limbs).
+   */
+  eruptionSixesThree?: boolean;
+  /** Unmodified save rolls of this value or more for the unit cannot fail (Brass Flesh: 5). */
+  saveCannotFailOn?: number;
 }
 
 export interface AbilityTargetSpec {

@@ -914,6 +914,20 @@ export function castOrChantRerollOf(
   return unitGrants(scenario, state, unit).castOrChantReroll ?? null;
 }
 
+/**
+ * `defence` with the unit's "unmodified save rolls of X+ cannot fail" (Brass Flesh) added; the
+ * same object when it has none.
+ */
+export function saveCannotFail<T extends { save: number }>(
+  defence: T,
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): T & { saveCannotFailOn?: number } {
+  const on = unitGrants(scenario, state, unit).saveCannotFailOn;
+  return on === undefined ? defence : { ...defence, saveCannotFailOn: on };
+}
+
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
@@ -956,6 +970,10 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.chargeInCombat) into.chargeInCombat = true;
   if (add.cannotCharge) into.cannotCharge = true;
   if (add.coldFury) into.coldFury = true;
+  if (add.eruptionSixesThree) into.eruptionSixesThree = true;
+  if (add.saveCannotFailOn) {
+    into.saveCannotFailOn = Math.min(into.saveCannotFailOn ?? 7, add.saveCannotFailOn);
+  }
   if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
