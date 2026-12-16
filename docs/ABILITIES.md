@@ -440,7 +440,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **47 implemented, 0 partly, 75 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **57 implemented, 0 partly, 65 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -481,7 +481,7 @@ Counts: **47 implemented, 0 partly, 75 missing** (122 rows). These rows are not 
 | Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Implemented (OM6, I324, I325) | OM6  |
 | Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Implemented (OM6b, I327)      | OM6b |
 | Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Implemented (OM6b, I328)      | OM6b |
-| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Implemented (OM6b)            | OM6b |
+| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Implemented (OM6b, I339)      | OM6b |
 | More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Implemented (OM6b, I329)      | OM6b |
 | Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Implemented (OM6b, I330)      | OM6b |
 | Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Implemented (OM6b, I330)      | OM6b |
@@ -491,16 +491,16 @@ Counts: **47 implemented, 0 partly, 75 missing** (122 rows). These rows are not 
 | Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Implemented (OM6b, I331)      | OM6b |
 | Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Implemented (OM6b, I332)      | OM6b |
 | Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Implemented (OM6b, I333)      | OM6b |
-| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Missing                       | OM6c |
-| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Missing                       | OM6c |
-| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Missing                       | OM6c |
-| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Missing                       | OM6c |
-| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Missing                       | OM6c |
-| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Missing                       | OM6c |
-| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Missing                       | OM6c |
-| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Missing                       | OM6c |
-| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Missing                       | OM6c |
-| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Missing                       | OM6c |
+| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Implemented (OM6c)            | OM6c |
+| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Implemented (OM6c, I339)      | OM6c |
+| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Implemented (OM6c, I334)      | OM6c |
+| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Implemented (OM6c, I335)      | OM6c |
+| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Implemented (OM6c, I335)      | OM6c |
+| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Implemented (OM6c, I336)      | OM6c |
+| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Implemented (OM6c, I339)      | OM6c |
+| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Implemented (OM6c, I339)      | OM6c |
+| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Implemented (OM6c, I337)      | OM6c |
+| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Implemented (OM6c, I338)      | OM6c |
 | Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Missing                       | OM6d |
 | Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Missing                       | OM6d |
 | Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Missing                       | OM6d |
