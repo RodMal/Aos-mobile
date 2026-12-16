@@ -21,6 +21,10 @@
  * - Comet's Call, casting value 6: the enemy units within 3" of a point within 18" of the caster
  *   each take D3 mortal damage; the caster picks the units, which must fit around one point
  *   (I295).
+ * - Celestial Reinforcements, casting value 7: a destroyed friendly non-Hero non-Monster Seraphon
+ *   unit comes back with half its models (rounded up), wholly within 12" of the caster and more
+ *   than 9" from enemy units; -1 to the casting roll in the enemy turn (Magical Intervention)
+ *   (I296).
  */
 import { addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import { targetsAroundPoint } from '../../engine/abilities/magic.js';
@@ -31,13 +35,14 @@ import type { Weapon } from '../../data/profile.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { aliveIndices, hasKeyword, inCombat } from '../../engine/query.js';
 import { contestedObjective } from '../core/objectives.js';
-import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
+import type { GameState, PlayerId, PlayerState, Scenario, UnitState } from '../../engine/types.js';
 
 export const BITE_OF_CHOTEC_ID = '8fd4-abe8-9d27-7a89';
 export const TEACHINGS_OF_TEPOK_ID = 'f90e-d966-2a14-1a2a';
 export const SPEED_OF_HUANCHI_ID = '4d0b-0923-3fed-981d';
 export const EMPOWER_CELESTITE_ID = 'e0c2-6f59-3b19-9e51';
 export const COMETS_CALL_ID = '78d-5a7e-a6c9-7674';
+export const CELESTIAL_REINFORCEMENTS_ID = '6086-ce9b-38be-28b2';
 
 /** The range of the Seraphon spells and prayers that pick a friendly unit. */
 const LORE_RANGE = 12;
@@ -284,5 +289,83 @@ registerAbility({
       const dmg = rollD3(ctx, unit.owner, "Comet's Call");
       applyMortalDamage(ctx, t, dmg, "Comet's Call");
     }
+  },
+});
+
+/** How far from the caster Celestial Reinforcements sets up the replacement unit, wholly within. */
+const REINFORCEMENTS_RANGE = 12;
+
+/**
+ * Celestial Reinforcements' targets for `player`: destroyed friendly Seraphon units that are not
+ * Heroes, Monsters or manifestations, and have not been replaced already (core 24.2).
+ */
+export function reinforcementTargets(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.owner === player &&
+        u.status === 'destroyed' &&
+        !u.replaced &&
+        !u.isManifestation &&
+        hasKeyword(scenario, u, 'SERAPHON') &&
+        !hasKeyword(scenario, u, 'HERO') &&
+        !hasKeyword(scenario, u, 'MONSTER'),
+    );
+}
+
+/**
+ * Celestial Reinforcements: a replacement unit with half the target's models (rounded up),
+ * damage cleared, set up wholly within 12" of the caster and more than 9" from all enemy units,
+ * as The Land Awakens (core 24.2: it cannot be replaced again). A pass at the set-up undoes the
+ * replacement; the spell was still cast (I296).
+ */
+registerAbility({
+  id: CELESTIAL_REINFORCEMENTS_ID,
+  name: 'Celestial Reinforcements',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  enemyTurnCastingModifier: -1,
+  // The battlefield search is not used: `destroyedTargets` names the targets.
+  target: { side: 'friendly', range: REINFORCEMENTS_RANGE },
+  destroyedTargets: (scenario, state, caster) =>
+    reinforcementTargets(scenario, state, caster.owner),
+  resolve: ({ ctx, unit, target }) => {
+    const { s } = ctx;
+    if (!target || target.status !== 'destroyed' || target.replaced) return;
+    const undo = {
+      unit: JSON.parse(JSON.stringify(target)) as UnitState,
+      player: JSON.parse(JSON.stringify(s.players[target.owner])) as PlayerState,
+    };
+    const keep = Math.ceil(target.models.length / 2);
+    target.models.forEach((m, i) => {
+      m.alive = i < keep;
+    });
+    target.damage = 0;
+    target.maxModels = keep;
+    target.replaced = true;
+    // Start the set-up beside the caster.
+    const at = unit.models.find((m) => m.alive)!;
+    target.models.forEach((m) => Object.assign(m, { x: at.x, y: at.y }));
+    ctx.events.push({
+      t: 'note',
+      text: `Celestial Reinforcements: ${target.name} returns with ${keep} model${keep === 1 ? '' : 's'} wholly within ${REINFORCEMENTS_RANGE}" of ${unit.name}.`,
+    });
+    s.stack.push({
+      t: 'place',
+      unit: target.id,
+      reason: 'replacement',
+      allowance: 0,
+      dice: [],
+      replacement: {
+        undo,
+        near: { units: [unit.id], range: REINFORCEMENTS_RANGE, wholly: true },
+      },
+    });
   },
 });

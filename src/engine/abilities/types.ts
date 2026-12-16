@@ -184,6 +184,8 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */
+  enemyTurnCastingModifier?: number;
   chantingValue?: number;
   highChantThreshold?: number;
   summonWarscrollId?: string;
@@ -202,6 +204,12 @@ export interface AbilityDefinition {
     caster: UnitState,
     targets: readonly UnitState[],
   ) => boolean;
+  /**
+   * The spell's targets when they are destroyed units (Celestial Reinforcements): used in place
+   * of `target`'s battlefield search, and the target is passed to `resolve` though it is not on
+   * the battlefield.
+   */
+  destroyedTargets?: (scenario: Scenario, state: GameState, caster: UnitState) => UnitState[];
   canUse?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
   resolve?: (args: AbilityResolveArgs) => void;
   /** Attack modifiers evaluated when an ActiveEffect with `effect.id === def.id` is in play. */

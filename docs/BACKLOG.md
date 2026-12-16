@@ -20,12 +20,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 - **Done when**: heroic traits (Chosen Hunter, Arcane Receptivity, Being of the Stars, Arcane Determination, Lord of Space and Time), artefacts (Coatl Familiar, Crest of Chotec, Golden Almanac) and monstrous traits (Armour Cruncher, Titanic Slam, Chameleonic Camouflage) match the 2026 text. Armour Cruncher still runs its old text. Armour Cruncher and Calm and Collected use rage dice and fury levels, which the app does not have yet: ask the owner how to treat them before building them.
 - **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first. Being of the Stars (I288), Titanic Slam (I289) and Coatl Familiar's 2026 text (I290) are done. The app's default matchup plays the Raptadon Hunters since D1h, so give the NPC a use for each in the same task (and for the new lores in D1f).
 
-### D1f Seraphon lores (2026)
-
-- **Tier**: sonnet
-- **Done when**: the Lore of Celestial Manipulation (Empower Celestite, Celestial Reinforcements, Comet's Call's 2026 text) and Prayers to the Old Ones (Bite of Chotec, Speed of Huanchi, Teachings of Tepok) work and are tested.
-- **Notes**: Left by D1d (I285): Expert Beasthandlers lets the modifiers of an effect whose ability is of kind spell or prayer reach Companion weapons, so register each new spell's and prayer's effects under the spell's or prayer's own id (or with that kind). Bite of Chotec (I291), Teachings of Tepok (I292), Speed of Huanchi (I293), Empower Celestite (I294) and Comet's Call (I295) are done (`src/rules/factions/seraphonLores.ts`). The owner's list has no Wizard, so the prayers come first.
-
 ### D1g Other Seraphon warscrolls (2026)
 
 - **Tier**: sonnet

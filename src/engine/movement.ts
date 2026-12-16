@@ -115,7 +115,10 @@ export interface PlaceRules {
   /** One enemy unit that only needs to be more than `gap` away, not `minEnemyGap` (I245). */
   nearerGap?: { unit: UnitId; gap: number };
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
-  replacement?: { near?: { units: readonly UnitId[]; range: number }; edge?: number };
+  replacement?: {
+    near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
+    edge?: number;
+  };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
    * stay in combat with them (or leave), but not enter combat with any other unit.
@@ -187,12 +190,16 @@ export function checkMovePlacement(
       .filter((u): u is UnitState => u?.status === 'battlefield' && u.id !== unit.id)
       .flatMap((u) => unitFootprints(scenario, u));
     const away = placement.models
-      .filter((m) => !anchors.some((a) => footprintGap(ends.get(m.i)!, a) <= near.range + DIST_EPS))
+      .filter((m) =>
+        near.wholly
+          ? !footprintWhollyWithin(ends.get(m.i)!, anchors, near.range)
+          : !anchors.some((a) => footprintGap(ends.get(m.i)!, a) <= near.range + DIST_EPS),
+      )
       .map((m) => m.i);
     if (away.length > 0) {
       violations.push({
         code: 'TOO_FAR',
-        message: `Must be set up within ${formatInches(near.range)} of ${near.units
+        message: `Must be set up ${near.wholly ? 'wholly ' : ''}within ${formatInches(near.range)} of ${near.units
           .map((id) => state.units[id]?.name ?? id)
           .join(' or ')}.`,
         models: away,
