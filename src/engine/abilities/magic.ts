@@ -181,6 +181,12 @@ export function knownPrayerIds(scenario: Scenario, unit: UnitState): string[] {
   const army = scenario.armies[unit.owner];
   const ids: string[] = [];
   for (const a of army.prayerLore?.abilities ?? []) ids.push(a.id);
+  // A manifestation lore whose summons are prayers (Judgements of Khorne) is chanted by Priests.
+  for (const m of army.manifestationLore?.summons ?? []) {
+    if (getAbility(m.abilityId)?.kind === 'prayer' && !ids.includes(m.abilityId)) {
+      ids.push(m.abilityId);
+    }
+  }
   for (const a of profileOf(scenario, unit).abilities) {
     if (a.kind === 'prayer' && !ids.includes(a.id)) ids.push(a.id);
   }
@@ -881,6 +887,7 @@ export function declareAbility(
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +
+      (unitGrants(ctx.scenario, ctx.s, unit).castingRollBonus ?? 0) +
       (def.kind === 'summon'
         ? (unitGrants(ctx.scenario, ctx.s, unit).summonCastingBonus ?? 0)
         : 0) +

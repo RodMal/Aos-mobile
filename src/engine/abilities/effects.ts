@@ -1041,6 +1041,9 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   }
   if (add.chargeExtraDie) into.chargeExtraDie = add.chargeExtraDie;
   if (add.chargeDieReroll) into.chargeDieReroll = add.chargeDieReroll;
+  if (add.castingRollBonus) {
+    into.castingRollBonus = (into.castingRollBonus ?? 0) + add.castingRollBonus;
+  }
   if (add.summonCastingBonus) {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }

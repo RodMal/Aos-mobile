@@ -44,6 +44,9 @@
  * BK7 adds the prayer lores Proclamations of Murder and Blood Blessings of Khorne (I463 to
  * I467).
  *
+ * BK7b adds the manifestation lore Judgements of Khorne, chanted as prayers by Priests: the
+ * Bleeding Icon, Hexgorger Skulls and the Wrath-axe (I468 to I470).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -66,7 +69,13 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { UnitGrants } from '../../engine/abilities/types.js';
 import { registerReserveDeploy } from '../../engine/reserve.js';
-import { priestLevelOf, remainingPowerLevel } from '../../engine/abilities/magic.js';
+import {
+  findSummonPlacement,
+  isManifestationInPlayOrBanished,
+  priestLevelOf,
+  remainingPowerLevel,
+  setUpManifestation,
+} from '../../engine/abilities/magic.js';
 import { hasManifestationAbility, WILD_FORM_ID } from '../../engine/abilities/manifestations.js';
 import { rollAttackCount, rollAttackSequence, rollWard } from '../../engine/attack.js';
 import {
@@ -111,6 +120,7 @@ import {
   inCombat,
   isFactionTerrainUnit,
   modelFootprint,
+  modelsWithinRangeOf,
   opponent,
   profileOf,
   shiftPlacement,
@@ -950,7 +960,7 @@ function titheModifiers(
   const out: Modifier[] = [];
   if (
     sit.mode === 'fight' &&
-    unlocked(state, sit.attacker.owner, CLEAVE_WIDE_ID) &&
+    titheFor(state, sit.attacker, CLEAVE_WIDE_ID) &&
     isKhorne(scenario, sit.attacker)
   ) {
     out.push({ stat: 'hit', value: 1, source: 'Cleave Wide the Grin of Khorne' });
@@ -977,7 +987,7 @@ function titheModifiers(
   if (
     sit.mode === 'shoot' &&
     sit.target.owner !== sit.attacker.owner &&
-    unlocked(state, sit.target.owner, GLORIOUS_COMBAT_ID) &&
+    titheFor(state, sit.target, GLORIOUS_COMBAT_ID) &&
     isKhorne(scenario, sit.target)
   ) {
     out.push({ stat: 'hit', value: -1, source: 'Glorious Combat or Naught' });
@@ -6044,6 +6054,272 @@ registerAbility({
   },
 });
 
+// ─── BK7b: Judgements of Khorne ───────────────────────────────────────────────────
+
+export const SUMMON_BLEEDING_ICON_ID = 'bb76-cde-8439-1002';
+export const SUMMON_HEXGORGER_SKULLS_ID = 'b6a5-476a-e7d5-9ceb';
+export const SUMMON_WRATH_AXE_ID = 'fd45-a955-74b-78f';
+export const HATREDS_EDGE_ID = '6e6c-3b92-d121-14c8';
+export const HEXGORGERS_ID = 'fa7b-78ca-975e-58d3';
+export const HEXGORGER_PARTS_ID = '2885-e482-ada4-9ce2';
+export const SIGIL_OF_DOOM_ID = 'ad16-c968-9563-c280';
+export const BLEEDING_ICON_WARSCROLL = '9cf2-1402-85ab-c410';
+export const HEXGORGER_SKULLS_WARSCROLL = '8499-3fb6-56fa-7b71';
+export const WRATH_AXE_WARSCROLL = '2186-5d86-2a34-1f6e';
+
+const JUDGEMENT_CHANT = 4;
+const BLEEDING_ICON_RANGE = 18;
+const INVOCATION_RANGE = 12;
+const INVOCATION_GAP = 9;
+const HATREDS_EDGE_ROLL = 8;
+const HEXGORGER_RANGE = 8;
+const SIGIL_RANGE = 8;
+/** The passive Blood Tithe abilities Sigil of Doom can lend. */
+const SIGIL_TITHES: readonly string[] = [
+  GLORIOUS_COMBAT_ID,
+  REVEL_IN_BATTLE_ID,
+  SLAUGHTER_TRIUMPHANT_ID,
+  CLEAVE_WIDE_ID,
+];
+
+/**
+ * A Judgements of Khorne summon, chanted by a Blades of Khorne Priest (chanting value 4) while
+ * there is no friendly manifestation of that warscroll on the battlefield (I468).
+ */
+function registerJudgement(
+  id: string,
+  name: string,
+  warscroll: string,
+  range: number,
+  gap: number,
+): void {
+  registerAbility({
+    id,
+    name,
+    kind: 'prayer',
+    bsdata: true,
+    chantingValue: JUDGEMENT_CHANT,
+    canUse: (sc, state, unit) =>
+      isKhorne(sc, unit) &&
+      !isManifestationInPlayOrBanished(state, unit.owner, warscroll) &&
+      findSummonPlacement(sc, state, unit, warscroll, range, gap) !== null,
+    resolve: ({ ctx, unit }) => {
+      if (!setUpManifestation(ctx, unit, warscroll, range, gap)) {
+        note(ctx, `${name}: there is no room to set it up.`);
+      }
+    },
+  });
+}
+
+// The Bleeding Icon: wholly within 18" and visible; the text sets no distance from enemy units.
+registerJudgement(
+  SUMMON_BLEEDING_ICON_ID,
+  'Summon Bleeding Icon',
+  BLEEDING_ICON_WARSCROLL,
+  BLEEDING_ICON_RANGE,
+  0,
+);
+registerJudgement(
+  SUMMON_HEXGORGER_SKULLS_ID,
+  'Summon Hexgorger Skulls',
+  HEXGORGER_SKULLS_WARSCROLL,
+  INVOCATION_RANGE,
+  INVOCATION_GAP,
+);
+registerJudgement(
+  SUMMON_WRATH_AXE_ID,
+  'Summon Wrath-axe',
+  WRATH_AXE_WARSCROLL,
+  INVOCATION_RANGE,
+  INVOCATION_GAP,
+);
+
+// Multiple Parts (Hexgorger Skulls): two parts within 8" of each other that stand and fall
+// together, each armed with a Stream of Molten Blood (the shared rules, `MULTIPLE_PARTS`).
+registerAbility({ id: HEXGORGER_PARTS_ID, name: 'Multiple Parts', kind: 'passive', bsdata: true });
+
+const isWizard = (sc: Scenario, unit: UnitState): boolean =>
+  (profileOf(sc, unit).wizard ?? 0) > 0 || hasKeyword(sc, unit, 'WIZARD');
+
+// Hexgorgers (Hexgorger Skulls), Passive: -1 to a Wizard's casting rolls (friendly or enemy) for
+// each part within 8"; casting rolls only, not chanting or unbinding rolls (I470).
+registerAbility({
+  id: HEXGORGERS_ID,
+  name: 'Hexgorgers',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, sc) => {
+    if (unit.status !== 'battlefield' || unit.id === source.id || !isWizard(sc, unit)) return {};
+    const parts = modelsWithinRangeOf(sc, source, unit, HEXGORGER_RANGE).length;
+    return parts > 0 ? { castingRollBonus: -parts } : {};
+  },
+});
+
+// Hatred's Edge (Wrath-axe), Any Combat Phase: if it charged this turn, 2D6 against an enemy unit
+// in combat with it whose starting size is above 1; on 8+ 1 model is slain.
+registerAbility({ id: HATREDS_EDGE_ID, name: "Hatred's Edge", kind: 'activated', bsdata: true });
+
+/** Hatred's Edge's targets: enemy units in combat with the Wrath-axe that started with 2+ models. */
+export function hatredsEdgeTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (!unit.charged || usedByUnit(unit, HATREDS_EDGE_ID)) return [];
+  return enemiesInCombat(sc, state, unit).filter(
+    (e) => !isFactionTerrainUnit(sc, e) && e.models.length > 1,
+  );
+}
+
+export function useHatredsEdge(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? hatredsEdgeTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target) {
+    illegal("Hatred's Edge: pick an enemy unit of more than 1 model in combat with the Wrath-axe.");
+  }
+  markUsed(unit, HATREDS_EDGE_ID);
+  const dice = roll2D6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: "Hatred's Edge", dice: [...dice] });
+  const total = dice[0] + dice[1];
+  if (total < HATREDS_EDGE_ROLL) {
+    note(ctx, `Hatred's Edge: ${total}, no model is slain.`);
+    return;
+  }
+  note(ctx, `Hatred's Edge: ${total}, a model of ${target.name} is slain.`);
+  slayOneModel(ctx, target, "Hatred's Edge");
+}
+
+function bk7bCombatOptions(sc: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.phase !== 'combat') return [];
+  const out: ReactionOption[] = [];
+  for (const u of withAbility(sc, state, player, HATREDS_EDGE_ID)) {
+    const targets = hatredsEdgeTargets(sc, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: HATREDS_EDGE_ID,
+      name: "Hatred's Edge",
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+// Sigil of Doom (Bleeding Icon), Your Hero Phase: a visible friendly Blades of Khorne unit wholly
+// within 8" and a passive Blood Tithe ability not unlocked; a dice equal to or above its cost
+// lends the ability to that unit until the start of your next turn (I469).
+registerAbility({
+  id: SIGIL_OF_DOOM_ID,
+  name: 'Sigil of Doom',
+  kind: 'activated',
+  bsdata: true,
+  // Slaughter Triumphant: +1 Attacks if the unit charged this turn; not Companion weapons (I408).
+  effectWeaponFor: (eff, unit, weapon, sc, state) =>
+    eff.targetUnit === unit.id &&
+    eff.data?.tithe === SLAUGHTER_TRIUMPHANT_ID &&
+    !unlocked(state, unit.owner, SLAUGHTER_TRIUMPHANT_ID) &&
+    unit.charged &&
+    isKhorne(sc, unit) &&
+    !isCompanion(weapon)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+  // Revel in Battle: combat attacks against the unit by enemy units that charged this turn lose
+  // every weapon ability but Companion.
+  effectWeaponAgainst: (eff, sit, sc, state) =>
+    eff.targetUnit === sit.target.id &&
+    eff.data?.tithe === REVEL_IN_BATTLE_ID &&
+    !unlocked(state, sit.target.owner, REVEL_IN_BATTLE_ID) &&
+    sit.mode === 'fight' &&
+    sit.attacker.owner !== sit.target.owner &&
+    sit.attacker.charged &&
+    isKhorne(sc, sit.target) &&
+    sit.weapon.abilities.some((a) => a.t !== 'companion')
+      ? {
+          ...sit.weapon,
+          abilities: sit.weapon.abilities.filter((a) => a.t === 'companion'),
+          abilityText: sit.weapon.abilityText.filter((t) => t.trim() === 'Companion'),
+        }
+      : undefined,
+});
+
+/** Whether the passive Blood Tithe ability `tithe` applies to `unit`: unlocked, or lent to it. */
+function titheFor(state: GameState, unit: UnitState, tithe: string): boolean {
+  return (
+    unlocked(state, unit.owner, tithe) ||
+    effectsOnUnit(state, unit.id).some((e) => e.id === SIGIL_OF_DOOM_ID && e.data?.tithe === tithe)
+  );
+}
+
+/** Sigil of Doom's targets: visible friendly Blades of Khorne units wholly within 8" of the Icon. */
+export function sigilTargets(sc: Scenario, state: GameState, icon: UnitState): UnitState[] {
+  return unitsOf(state, icon.owner).filter(
+    (u) =>
+      u.id !== icon.id &&
+      isArmyUnit(sc, u) &&
+      isKhorne(sc, u) &&
+      unitWhollyWithin(sc, icon, u, SIGIL_RANGE) &&
+      isUnitVisible(sc, state, icon, u),
+  );
+}
+
+function sigilOptions(
+  sc: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'hero') || !hasAbilityId(sc, unit, SIGIL_OF_DOOM_ID)) {
+    return [];
+  }
+  if (usedByUnit(unit, SIGIL_OF_DOOM_ID)) return [];
+  const targets = sigilTargets(sc, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return SIGIL_TITHES.filter((id) => !unlocked(state, unit.owner, id)).map((id) => ({
+    t: 'ability',
+    abilityId: SIGIL_OF_DOOM_ID,
+    name: `Sigil of Doom: ${BLOOD_TITHE_NAMES[id]} (${BLOOD_TITHE_COSTS[id]}+)`,
+    kind: 'activated',
+    choice: id,
+    targets,
+  }));
+}
+
+export function useSigil(ctx: Ctx, action: Extract<Action, { t: 'ability' }>): void {
+  const icon = ctx.s.units[action.unit];
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = icon
+    ? sigilOptions(ctx.scenario, ctx.s, icon, decision).find(
+        (o) => o.t === 'ability' && o.choice === action.choice,
+      )
+    : undefined;
+  if (!icon || option?.t !== 'ability') {
+    illegal('Sigil of Doom: pick a passive Blood Tithe ability you have not unlocked.');
+  }
+  if (!action.target || !option.targets.includes(action.target)) {
+    illegal('Sigil of Doom: pick a friendly Blades of Khorne unit wholly within 8" of the Icon.');
+  }
+  const tithe = action.choice!;
+  const target = ctx.s.units[action.target]!;
+  markUsed(icon, SIGIL_OF_DOOM_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player: icon.owner, label: 'Sigil of Doom', dice: [roll] });
+  const name = BLOOD_TITHE_NAMES[tithe]!;
+  if (roll < BLOOD_TITHE_COSTS[tithe]!) {
+    note(ctx, `Sigil of Doom: ${roll}, ${name} does not apply to ${target.name}.`);
+    return;
+  }
+  addEffect(ctx.s, {
+    id: SIGIL_OF_DOOM_ID,
+    name: `Sigil of Doom (${name})`,
+    sourceUnit: icon.id,
+    targetUnit: target.id,
+    owner: icon.owner,
+    expires: 'startOfNextTurn',
+    data: { tithe },
+  });
+  note(ctx, `Sigil of Doom: ${roll}, ${name} applies to ${target.name} until your next turn.`);
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -6134,6 +6410,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...beckonOption(scenario, state, unit, decision),
       ...shatteringOption(scenario, state, unit, decision),
       ...bk6eUnitOptions(scenario, state, unit, decision),
+      ...sigilOptions(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -6148,6 +6425,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...punishOptions(scenario, state, player),
       ...combatWindowOptions(scenario, state, player),
       ...bk6eCombatOptions(scenario, state, player),
+      ...bk7bCombatOptions(scenario, state, player),
     ];
   },
   useAbility(ctx, action) {
@@ -6246,6 +6524,12 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return true;
       case BESTIAL_LEAP_ID:
         useLeap(ctx, action.unit);
+        return true;
+      case HATREDS_EDGE_ID:
+        useHatredsEdge(ctx, action.unit, action.target);
+        return true;
+      case SIGIL_OF_DOOM_ID:
+        useSigil(ctx, action);
         return true;
       default:
         if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
@@ -6452,6 +6736,13 @@ const NPC_RAGE_GAP = 12;
 /** Final Act of Violence: on a unit in combat with at least this many models. */
 const NPC_FINAL_ACT_MODELS = 3;
 
+/** The Judgements of Khorne the NPC chants first, while it has none of them on the battlefield. */
+const NPC_SUMMONS: readonly string[] = [
+  SUMMON_WRATH_AXE_ID,
+  SUMMON_BLEEDING_ICON_ID,
+  SUMMON_HEXGORGER_SKULLS_ID,
+];
+
 /** A hero-phase prayer for one of the NPC's Priests, or null to leave it to the baseline NPC. */
 function npcPrayer(engine: Engine, state: GameState, player: PlayerId): Action | null {
   const { scenario } = engine;
@@ -6462,8 +6753,13 @@ function npcPrayer(engine: Engine, state: GameState, player: PlayerId): Action |
       .unitOptions(state, unit.id)
       .filter(
         (o): o is Extract<UnitOption, { t: 'ability' }> =>
-          o.t === 'ability' && o.kind === 'prayer' && NPC_PRAYERS.includes(o.abilityId),
+          o.t === 'ability' &&
+          o.kind === 'prayer' &&
+          (NPC_PRAYERS.includes(o.abilityId) || NPC_SUMMONS.includes(o.abilityId)),
       );
+    // A summon has no target; the engine sets the manifestation up.
+    const summon = NPC_SUMMONS.find((id) => options.some((o) => o.abilityId === id));
+    if (summon) return { t: 'ability', unit: unit.id, abilityId: summon };
     for (const id of NPC_PRAYERS) {
       const option = options.find((o) => o.abilityId === id);
       if (!option) continue;
@@ -6472,6 +6768,32 @@ function npcPrayer(engine: Engine, state: GameState, player: PlayerId): Action |
     }
   }
   return null;
+}
+
+/** Sigil of Doom's lent abilities, best first: in combat, about to charge, or out of reach. */
+const NPC_SIGIL_IN_COMBAT: readonly string[] = [CLEAVE_WIDE_ID, REVEL_IN_BATTLE_ID];
+const NPC_SIGIL_CHARGING: readonly string[] = [SLAUGHTER_TRIUMPHANT_ID, CLEAVE_WIDE_ID];
+const NPC_SIGIL_AWAY: readonly string[] = [GLORIOUS_COMBAT_ID, REVEL_IN_BATTLE_ID];
+/** Sigil of Doom: a unit this close to an enemy unit is about to charge. */
+const NPC_SIGIL_CHARGE_GAP = 12;
+
+/** The unit and Blood Tithe ability the NPC picks for Sigil of Doom, or null for none. */
+function npcSigil(
+  scenario: Scenario,
+  state: GameState,
+  targets: readonly string[],
+): { target: string; tithe: string } | null {
+  const target = npcMostPoints(scenario, state, [...targets]);
+  if (!target) return null;
+  const unit = state.units[target]!;
+  const order = inCombat(scenario, state, unit)
+    ? NPC_SIGIL_IN_COMBAT
+    : npcEnemyGap(scenario, state, unit) <= NPC_SIGIL_CHARGE_GAP
+      ? NPC_SIGIL_CHARGING
+      : NPC_SIGIL_AWAY;
+  const offered = SIGIL_TITHES.filter((id) => !unlocked(state, unit.owner, id));
+  const tithe = order.find((id) => offered.includes(id)) ?? offered[0];
+  return tithe ? { target, tithe } : null;
 }
 
 /** The target the NPC picks for the prayer `id`, or undefined to skip it. */
@@ -6533,6 +6855,18 @@ function npcAbility(
   option: Extract<UnitOption, { t: 'ability' }>,
 ): Action | null {
   switch (option.abilityId) {
+    case SIGIL_OF_DOOM_ID: {
+      const pick = npcSigil(scenario, state, option.targets);
+      return pick && pick.tithe === option.choice
+        ? {
+            t: 'ability',
+            unit: unit.id,
+            abilityId: option.abilityId,
+            target: pick.target,
+            choice: pick.tithe,
+          }
+        : null;
+    }
     case MURDER_THE_MYSTIC_ID: {
       const value = (id: string) => profileOf(scenario, state.units[id]!).banishment ?? 7;
       const targets = [...option.targets]
@@ -6805,7 +7139,8 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
       const target = npcWeakest(scenario, state, army.length > 0 ? army : (o.targets ?? []));
       return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
     }
-    case HEROES_BANE_ID: {
+    case HEROES_BANE_ID:
+    case HATREDS_EDGE_ID: {
       const target = npcMostPoints(scenario, state, o.targets ?? []);
       return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
     }
