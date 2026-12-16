@@ -606,7 +606,14 @@ export function allocatePending(ctx: Ctx, frame: Extract<Frame, { t: 'allocate' 
     const rage = s.players[target.owner].rageDice ?? 0;
     // Faction terrain never acts or is acted for (owner's ruling): no Fight Through the Pain.
     const terrain = profileOf(ctx.scenario, target).isFactionTerrain;
-    if (amount > 0 && rage > 0 && target.status === 'battlefield' && !terrain) {
+    // Stoke the Flames: no rage dice can be spent for the target.
+    if (
+      amount > 0 &&
+      rage > 0 &&
+      target.status === 'battlefield' &&
+      !terrain &&
+      !unitGrants(ctx.scenario, s, target).noFightThroughThePain
+    ) {
       s.stack.push(frame);
       s.stack.push({
         t: 'reaction',

@@ -182,6 +182,16 @@ export interface UnitGrants {
    * and discards 1 of them, the lowest (Beckon the Hunt).
    */
   chargeDiscardDie?: string;
+  /**
+   * Enemy units' owner cannot spend rage dice for Fight Through the Pain when damage is allocated
+   * to the unit (Stoke the Flames: enemy units in combat with its target).
+   */
+  noFightThroughThePain?: boolean;
+  /**
+   * The unit cannot be removed from the battlefield by an ability that would set it up elsewhere
+   * on the battlefield or in reserve (Fetters of Blood).
+   */
+  cannotBeSetUpElsewhere?: boolean;
 }
 
 export interface AbilityTargetSpec {

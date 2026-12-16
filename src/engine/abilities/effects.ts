@@ -1028,6 +1028,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];
   }
   if (add.retreatAndCharge) into.retreatAndCharge = true;
+  if (add.noFightThroughThePain) into.noFightThroughThePain = true;
+  if (add.cannotBeSetUpElsewhere) into.cannotBeSetUpElsewhere = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
