@@ -276,6 +276,19 @@ export function setUpLimits(
       limits.push('Close to where it stood');
       gap = top.minEnemyGap ?? 3;
       break;
+    case 'jaws':
+      limits.push(`Wholly within ${fmt(rel.reach ?? 9)} of a battlefield edge`);
+      limits.push(
+        `Wholly within ${fmt(rel.reach ?? 9)} of ${(rel.target && state.units[rel.target]?.name) || 'the Hero'}`,
+      );
+      break;
+    case 'maw':
+      limits.push(
+        `Wholly within ${fmt(rel.reach ?? 3)} of ${(rel.target && state.units[rel.target]?.name) || 'the Mawpit'}`,
+      );
+      limits.push('Not in combat');
+      gap = top.minEnemyGap ?? 3;
+      break;
     case 'sally':
       limits.push(
         `Wholly within 6" of ${(rel.target && state.units[rel.target]?.name) || 'the Cogfort'}`,
@@ -284,8 +297,11 @@ export function setUpLimits(
       gap = 0;
       break;
     case 'lariat':
+      // Horn Toss sets `reach`: within 1" of the Ogor Monster.
       limits.push(
-        `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`,
+        rel.reach === undefined
+          ? `In combat with ${(rel.target && state.units[rel.target]?.name) || 'the Shadowstalkers'}`
+          : `Within ${rel.reach}" of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
       );
       gap = 0;
       break;

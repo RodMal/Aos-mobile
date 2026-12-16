@@ -204,7 +204,7 @@ export function blindingLightBlocks(
 }
 
 /** True when the segment a-b touches or passes across the footprint `fp` (its outline or inside). */
-function segmentCrossesFootprint(
+export function segmentCrossesFootprint(
   fp: Footprint,
   a: readonly [number, number],
   b: readonly [number, number],

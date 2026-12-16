@@ -498,6 +498,11 @@ export function checkPlacement(
       ? { allowLeaveCombat: true }
       : {}),
     ...(top?.t === 'place' && top.neverInCombat ? { neverInCombat: true } : {}),
+    ...(top?.t === 'place' && top.throughCombat ? { throughCombat: true } : {}),
+    ...(top?.t === 'place' && top.stayInCombatWith
+      ? { stayInCombatWith: top.stayInCombatWith }
+      : {}),
+    ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   });
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {

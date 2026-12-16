@@ -170,8 +170,8 @@ export function answerReaction(ctx: Ctx, action: Action): void {
         (o) => o.command === action.command && o.unit === action.unit,
       );
       if (!ok) illegal('That reaction is not available.');
-      useCommandOn(ctx, 'allOutDefence', s.units[action.unit]!);
-      defended = [action.unit];
+      // Mantle of Entrails: All-out Defence with no effect defends nothing.
+      if (useCommandOn(ctx, 'allOutDefence', s.units[action.unit]!)) defended = [action.unit];
     } else if (action.t !== 'pass') {
       illegal('Use a reaction or pass.');
     }

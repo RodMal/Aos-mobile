@@ -74,6 +74,10 @@ import {
   setUpExclusionTest,
   unitGrants,
   useRollReaction,
+  abilityShruggedOff,
+  artefactShruggedOff,
+  spellRelay,
+  spendSpellRelay,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -93,8 +97,15 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
 
 export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
-  const power = Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit));
-  return Math.max(0, power - (unit.castsUsed ?? 0) - (unit.powerLevelPenalty ?? 0));
+  const power =
+    Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit)) + (unit.powerLevelBonus ?? 0);
+  return Math.max(
+    0,
+    power -
+      (unit.castsUsed ?? 0) -
+      (unit.powerLevelPenalty ?? 0) -
+      (unit.powerLevelAuraPenalty ?? 0),
+  );
 }
 
 /** Place of Power boons that change magic (Core Rules / GHB 2026-27, docs I36). */
@@ -428,13 +439,15 @@ export function magicOptionsForUnit(
         const portal = passagePortal(state, unit);
         const fromPortal =
           portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
+        // Conduits of Gut Magic: range and visibility from the relaying unit instead.
+        const from = spellRelay(state, unit) ?? unit;
         // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
         const targets = def.destroyedTargets
           ? def.destroyedTargets(scenario, state, unit).map((u) => u.id)
           : def.target
             ? [
                 ...new Map(
-                  [...legalTargetsForSpec(scenario, state, unit, def.target), ...fromPortal].map(
+                  [...legalTargetsForSpec(scenario, state, from, def.target), ...fromPortal].map(
                     (u) => [u.id, u],
                   ),
                 ).values(),
@@ -721,12 +734,14 @@ function castSucceeded(
   total: number,
   targets: UnitState[] | undefined,
   portal: UnitState | null,
+  relay: UnitState | null = null,
 ): void {
   // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
+  // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
   const unbinders = [
     ...new Map(
       [
-        ...eligibleUnbinders(ctx.scenario, ctx.s, unit),
+        ...eligibleUnbinders(ctx.scenario, ctx.s, relay ?? unit),
         ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
       ].map((u) => [u.id, u]),
     ).values(),
@@ -854,6 +869,15 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
+    // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
+    const relay = def.kind === 'spell' ? spellRelay(ctx.s, unit) : null;
+    if (relay) {
+      spendSpellRelay(ctx.s, unit);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name}'s spell is measured from ${relay.name} (Conduits of Gut Magic).`,
+      });
+    }
     // Coatl Familiar (2026, I290): a value of 7 instead of the casting roll, not modified.
     const coatl = (taken ?? []).find((x) => x.ability === COATL_REACTION);
     if (coatl) {
@@ -874,7 +898,7 @@ export function declareAbility(
         fixed: true,
       });
       if (!ok) return;
-      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal);
+      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay);
       return;
     }
     let dice = castingDice(ctx, unit);
@@ -930,7 +954,7 @@ export function declareAbility(
       return;
     }
     if (!success) return;
-    castSucceeded(ctx, unit, def, target, total, targets, portal);
+    castSucceeded(ctx, unit, def, target, total, targets, portal, relay);
     return;
   }
 
@@ -988,6 +1012,11 @@ export function declareAbility(
     return;
   }
 
+  // Tiny Braggarts (Peggz): an enemy artefact of power's ability may have no effect on its target.
+  if (target && artefactShruggedOff(ctx, unit, target, def.id)) {
+    ctx.events.push({ t: 'note', text: `${def.name} has no effect on ${target.name}.` });
+    return;
+  }
   def.resolve?.({ ctx, unit, target, choice: action.choice });
 }
 
@@ -1206,11 +1235,19 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
     answered: true,
     ritualPoints: 0,
   });
+  // Been There, Done That: the prayer may have no effect on a target.
+  const kept = (id: UnitId | undefined): UnitState | undefined => {
+    const u = id ? unitById(ctx.s, id) : undefined;
+    return u && abilityShruggedOff(ctx, unit, u, def.id) ? undefined : u;
+  };
+  const prayerTarget = kept(frame.target);
+  const prayerSecond = kept(frame.secondTarget);
+  if (frame.target && !prayerTarget) return;
   def.resolve?.({
     ctx,
     unit,
-    target: frame.target ? unitById(ctx.s, frame.target) : undefined,
-    secondTarget: frame.secondTarget ? unitById(ctx.s, frame.secondTarget) : undefined,
+    target: prayerTarget,
+    secondTarget: prayerSecond,
     roll: frame.points,
     choice: frame.choice,
   });
@@ -1274,13 +1311,17 @@ export function resolveSpellOrSummon(
   }
 
   if (targets) {
-    // Several targets: those still on the battlefield are affected.
-    const left = targets.filter((u) => u.status === 'battlefield');
+    // Several targets: those still on the battlefield are affected (Been There, Done That: a
+    // target may shrug the spell off).
+    const left = targets.filter(
+      (u) => u.status === 'battlefield' && !abilityShruggedOff(ctx, caster, u, def.id),
+    );
     if (left.length === 0) return;
     def.resolve?.({ ctx, unit: caster, target: left[0], targets: left, roll });
     return;
   }
   if (target && target.status !== 'battlefield' && !def.destroyedTargets) return;
+  if (target && abilityShruggedOff(ctx, caster, target, def.id)) return;
   def.resolve?.({ ctx, unit: caster, target, roll });
 }
 

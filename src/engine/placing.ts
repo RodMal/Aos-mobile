@@ -401,8 +401,9 @@ export function startAttacks(
 ): void {
   const { s } = ctx;
   if (allOutAttack) {
-    useCommandOn(ctx, 'allOutAttack', unit);
-    unit.allOutAttack = true;
+    // Mantle of Entrails: All-out Attack with no effect gives no bonus.
+    if (useCommandOn(ctx, 'allOutAttack', unit)) unit.allOutAttack = true;
+    else allOutAttack = false;
   }
   const frame: Extract<Frame, { t: 'resolve' }> = {
     t: 'resolve',

@@ -405,6 +405,37 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
 };
 
 /**
+ * The owner's Ogor Mawtribes list (2026-12-16, OM3), a list from the Las Vegas Open 2026 Age of
+ * Sigmar Championships as the owner sent it from the GW app, named for its army (I123). 2000
+ * points at the pinned points, with Maw-Cult Fanatics' 10.
+ */
+export const OGOR_MAWTRIBES_LVO_2026: ArmyList = {
+  id: 'ogor-mawtribes-lvo-2026',
+  title: 'Ogor Mawtribes: Maw-Cult Fanatics',
+  faction: 'ogor-mawtribes',
+  formation: 'Maw-Cult Fanatics',
+  spellLore: 'Lore of Gut Magic',
+  prayerLore: 'Lore of the Everwinter',
+  manifestationLore: 'Aetherwrought Machineries',
+  tacticCards: ['Blazing Onslaught', 'Siege of Ashes'],
+  units: [
+    { name: 'Redd the Maw, High Slaughtermaster', regiment: 0, general: true },
+    { name: 'Gluttons', regiment: 0, reinforced: true },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    {
+      name: 'Huskard on Thundertusk (Scourge of Aqshy)',
+      regiment: 1,
+      enhancements: ['The Crusherguts', 'A Choice Cut'],
+      weapons: { Chaintrap: 1 },
+    },
+    { name: 'Hunters with Sabrefangs', regiment: 1 },
+  ],
+  factionTerrain: 'Mawpit',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -422,6 +453,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   SERAPHON_SUNCLAW_KROAK,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
+  OGOR_MAWTRIBES_LVO_2026,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];
