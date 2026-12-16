@@ -38,10 +38,12 @@ import {
   ENFORCER_IDS,
   ENFORCER_USED,
   ENVENOMED_ID,
+  INVIGORATED_SEEN_ID,
   SACRED_EDIFICE_EFFECT_ID,
   SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_EFFECT_ID,
   SCALED_PROTECTORS_ID,
+  SHREDDING_CHARGE_ID,
   THICK_SCALES_IDS,
   VENOMITES_GONE_ID,
   hasVenomites,
@@ -487,5 +489,112 @@ describe('Sacred Edifice, Realmshaper Engine (a2c5-1d2c-f359-001d; I605)', () =>
 
   it('the computer uses it when offered', () => {
     expect(chooseAction(engine, field())).toEqual(use);
+  });
+});
+
+describe('Aggradon Lancers (368b-40e7-fe7b-884f, e9ee-bb96-f756-7cce; I606, I607)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const LANCERS = '0:4';
+  const field = (at: Record<string, [number, number]>, phase: GameState['phase']) => {
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    for (const p of [0, 1] as const) {
+      s.players[p].cp = 0;
+      s.players[p].usedOncePerTurn = [];
+    }
+    return s;
+  };
+
+  describe('Shredding Charge (I607)', () => {
+    // The Lancers have charged into the Dryads; Belthanos is 30" away.
+    const charged = (lancersCharged = true) => {
+      const s = field(
+        { [LANCERS]: [30, 30], [DRYADS]: [30, 33.5], [BELTHANOS]: [30, 70] },
+        'charge',
+      );
+      s.units[LANCERS]!.charged = lancersCharged;
+      // No rage dice, so the mortal damage is allocated at once (no Fight Through the Pain).
+      s.players[1].rageDice = 0;
+      return s;
+    };
+    const shredOf = (s: GameState) =>
+      pEngine
+        .unitOptions(s, LANCERS)
+        .find((o) => o.t === 'ability' && o.abilityId === SHREDDING_CHARGE_ID);
+    const shred: Action = {
+      t: 'ability',
+      unit: LANCERS,
+      abilityId: SHREDDING_CHARGE_ID,
+      target: DRYADS,
+    };
+    const rolled = (r: StepResult): number[] =>
+      r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Shredding Charge' ? e.dice : []));
+    const mortal = (r: StepResult): number =>
+      r.events
+        .filter((e) => e.t === 'damage' && e.unit === DRYADS && e.source === 'Shredding Charge')
+        .reduce((n, e) => n + (e.t === 'damage' ? e.amount : 0), 0);
+
+    it('is offered in the charge phase to Lancers that charged, on enemy units within 1"', () => {
+      const s = charged();
+      const o = shredOf(s);
+      expect(o && o.t === 'ability' ? o.targets : []).toEqual([DRYADS]);
+      expect(shredOf(charged(false))).toBeUndefined();
+    });
+
+    it('rolls a dice per model within 3", +1 against Infantry, 1 mortal damage per 4+', () => {
+      const s = charged();
+      const before = s.units[DRYADS]!.damage;
+      const near = s.units[LANCERS]!.models.filter((m) => m.alive !== false).length;
+      const r = pEngine.apply(s, shred);
+      const dice = rolled(r);
+      expect(dice.length).toBeGreaterThan(0);
+      expect(dice.length).toBeLessThanOrEqual(near);
+      // The Dryads are Infantry, so each 3+ is a 4+ after the +1.
+      expect(mortal(r)).toBe(dice.filter((d) => d >= 3).length);
+      const dead = r.state.units[DRYADS]!.models.filter((m) => m.alive === false).length;
+      expect(
+        dead * profileOf(pScenario, r.state.units[DRYADS]!).health +
+          r.state.units[DRYADS]!.damage -
+          before,
+      ).toBe(mortal(r));
+      expect(r.state.players[0].usedOncePerTurn).toContain(SHREDDING_CHARGE_ID);
+      expect(shredOf(r.state)).toBeUndefined();
+    });
+
+    it('the computer uses it once the Lancers have charged', () => {
+      expect(seraphonUnitsMain(pEngine, charged(), 0)).toEqual(shred);
+    });
+  });
+
+  describe('Invigorated by Slaughter (I606)', () => {
+    it('heals D3 once the Lancers’ Fight ability is resolved, once a fight', () => {
+      const s = field({ [LANCERS]: [30, 30], [DRYADS]: [30, 33.5] }, 'combat');
+      s.units[LANCERS]!.damage = 4;
+      s.units[LANCERS]!.charged = true;
+      let r = pEngine.apply(s, { t: 'fight', unit: LANCERS });
+      const events = [...r.events];
+      for (let i = 0; i < 30; i++) {
+        const d = pEngine.decision(r.state);
+        if (!d || d.kind === 'fightPick' || d.kind === 'main') break;
+        r = pEngine.apply(r.state, pEngine.defaultAction(r.state));
+        events.push(...r.events);
+      }
+      const heals = events.flatMap((e) =>
+        e.t === 'roll' && e.label?.startsWith('Invigorated by Slaughter') ? e.dice : [],
+      );
+      expect(heals).toHaveLength(1);
+      expect(heals[0]).toBeGreaterThanOrEqual(1);
+      expect(heals[0]).toBeLessThanOrEqual(3);
+      expect(r.state.units[LANCERS]!.damage).toBe(4 - heals[0]!);
+      expect(
+        r.state.effects?.some((e) => e.id === INVIGORATED_SEEN_ID && e.targetUnit === LANCERS),
+      ).toBe(true);
+    });
   });
 });
