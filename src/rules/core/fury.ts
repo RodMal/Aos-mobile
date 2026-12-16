@@ -25,6 +25,7 @@ import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/type
 import { attackModifiers, sumModifiers } from './modifiers.js';
 import {
   afterEruptionOfFury,
+  reactToEruptionOfFury,
   effectiveWard,
   saveCannotFail,
   unitGrants,
@@ -129,6 +130,8 @@ export function resolveEruptionOfFury(
   const spent = Math.max(1, Math.min(diceToSpend, MAX_ERUPTION_RAGE_DICE, available));
   pState.rageDice = Math.max(0, available - spent);
   pState.furyUsedThisTurn = [...(pState.furyUsedThisTurn ?? []), ERUPTION_OF_FURY_ID];
+  // Reactions to the declaration, before it is resolved (Drawn to Slaughter).
+  reactToEruptionOfFury(ctx, unit);
 
   // Attack sequence: critical hits disabled
   // Eruption of Fury has no crits, so Itzl the Tamer's Crit (2 Hits) never applies here.

@@ -354,6 +354,8 @@ export type Frame =
       throughCombat?: true;
       /** Smash and Grab: the move must end in combat with each of these enemy units. */
       stayInCombatWith?: UnitId[];
+      /** Ceaseless Violence: the move must end in combat (with any enemy unit). */
+      endInCombat?: true;
       /**
        * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
        * one when the move began) than `gap`, its distance then.

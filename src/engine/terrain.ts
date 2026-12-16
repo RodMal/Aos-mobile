@@ -27,6 +27,7 @@ import {
   getAbility,
   hasAnyEffectiveKeyword,
   hasEffectiveKeyword,
+  passesThroughEnemyModels,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
 import { illegal, type Ctx } from './ctx.js';
@@ -229,9 +230,12 @@ export function pathBlockedModels(
     maxMove = Math.max(maxMove, Math.hypot(m.x - from.x, m.y - from.y));
   }
 
+  // Crushing Onslaught: the unit can pass through models in enemy units.
+  const throughEnemies = passesThroughEnemyModels(state, unit);
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;
+    if (throughEnemies && other.owner !== unit.owner) continue;
     const b = unitBounds(scenario, other);
     if (Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r > maxMove + 2) continue;
     // Models walk over an Awakened Wyldwood, but not through its trunk.

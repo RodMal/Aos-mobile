@@ -60,6 +60,8 @@ import { COATL_FAMILIAR_ID } from './seraphon.js';
 import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../sylvanethActive.js';
 import {
   abilitiesOf,
+  addEffect,
+  ritualPointsBarred,
   extraRollDieEffect,
   getAbility,
   legalTargetsForSpec,
@@ -881,7 +883,10 @@ export function declareAbility(
         : 0) +
       supremeCastBonus(ctx.scenario, unit);
     const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);
-    const isMiscast = (d: [number, number]): boolean => d[0] === 1 && d[1] === 1;
+    // Hunters of Mystics: 2 or more results of 1 or 2 are a miscast too.
+    const hunted = unitGrants(ctx.scenario, ctx.s, unit).miscastOnLowPair;
+    const isMiscast = (d: [number, number]): boolean =>
+      (d[0] === 1 && d[1] === 1) || (hunted !== undefined && d[0] <= 2 && d[1] <= 2);
     // In Dark Communion (I156): a casting roll that would fail or miscast is re-rolled, once a turn.
     const reroll = castOrChantRerollOf(ctx.scenario, ctx.s, unit);
     if (reroll && (isMiscast(dice) || totalOf(dice) < cv)) {
@@ -906,6 +911,9 @@ export function declareAbility(
       miscast,
     });
     if (miscast) {
+      if (hunted && !(dice[0] === 1 && dice[1] === 1)) {
+        ctx.events.push({ t: 'note', text: `${unit.name}'s spell is miscast (${hunted}).` });
+      }
       // Miscast: the spell fails, D3 mortal damage to the caster, and it cannot use more
       // spells this phase. Its power level is not used up: it may still unbind and banish.
       unit.miscast = true;
@@ -1096,6 +1104,33 @@ function resolveChant(
   die: number,
 ): void {
   const cv = def.chantingValue ?? 4;
+  // Hunters of Mystics: an unmodified 2 fails, and no ritual points are given for the phase.
+  const failsOnTwo = die === 2 ? unitGrants(ctx.scenario, ctx.s, unit).chantFailsOnTwo : undefined;
+  if (failsOnTwo) {
+    addEffect(ctx.s, {
+      id: failsOnTwo.barEffect,
+      name: failsOnTwo.name,
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: opponent(unit.owner),
+      expires: 'phase',
+    });
+    ctx.events.push({
+      t: 'chant',
+      unit: unit.id,
+      ability: def.name,
+      die,
+      total: die,
+      targetValue: cv,
+      answered: false,
+      ritualPoints: unit.ritualPoints ?? 0,
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name}'s prayer fails on a 2, and it cannot be given ritual points this phase (${failsOnTwo.name}).`,
+    });
+    return;
+  }
   if (die === 1) {
     const lost = rollD3(ctx, unit.owner, 'Chanting roll of 1');
     unit.ritualPoints = Math.max(0, (unit.ritualPoints ?? 0) - lost);
@@ -1124,7 +1159,8 @@ function resolveChant(
   const currentPoints = (unit.ritualPoints ?? 0) + modifiedDie;
   const bankOnly = action.choice === 'bank' || currentPoints < cv;
   if (bankOnly) {
-    unit.ritualPoints = currentPoints;
+    // Hunters of Mystics: no ritual points can be given to the Priest this phase.
+    if (!ritualPointsBarred(ctx.s, unit)) unit.ritualPoints = currentPoints;
     ctx.events.push({
       t: 'chant',
       unit: unit.id,
@@ -1133,7 +1169,7 @@ function resolveChant(
       total: currentPoints,
       targetValue: cv,
       answered: false,
-      ritualPoints: unit.ritualPoints,
+      ritualPoints: unit.ritualPoints ?? 0,
     });
     return;
   }
@@ -1176,7 +1212,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
   if (!def) return;
   const cv = def.chantingValue ?? 4;
   if (action.value === 'bank') {
-    unit.ritualPoints = frame.points;
+    if (!ritualPointsBarred(ctx.s, unit)) unit.ritualPoints = frame.points;
     ctx.events.push({
       t: 'chant',
       unit: unit.id,
@@ -1185,7 +1221,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
       total: frame.points,
       targetValue: cv,
       answered: false,
-      ritualPoints: unit.ritualPoints,
+      ritualPoints: unit.ritualPoints ?? 0,
     });
     return;
   }

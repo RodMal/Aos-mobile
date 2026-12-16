@@ -301,17 +301,33 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     ctx.events.push({ t: 'roll', player: unit.owner, label: 'Arcane Predator', dice: [die] });
     return die;
   };
-  // Stegadon Charge (D1b): 1 more dice, to a maximum of 3 dice in all.
-  const more = Boolean(grants.chargeExtraDie) && (oneDie ? 1 : 2) + (predator ? 1 : 0) < 3;
+  // Stegadon Charge (D1b): 1 more dice, to a maximum of 3 dice in all. Beckon the Hunt: the same,
+  // and then 1 dice is discarded, the lowest.
+  const moreLabel = grants.chargeExtraDie ?? grants.chargeDiscardDie;
+  const more = Boolean(moreLabel) && (oneDie ? 1 : 2) + (predator ? 1 : 0) < 3;
+  const discard = more && !grants.chargeExtraDie && Boolean(grants.chargeDiscardDie);
   const moreDie = (): number => {
     if (!more) return 0;
     const die = d6(ctx);
-    ctx.events.push({ t: 'roll', player: unit.owner, label: grants.chargeExtraDie!, dice: [die] });
+    ctx.events.push({ t: 'roll', player: unit.owner, label: moreLabel!, dice: [die] });
     return die;
   };
+  // The dice the charge roll keeps (all of them, unless one is discarded).
+  const kept = (): number[] => {
+    const all = [
+      ...(oneDie ? [dice[0]] : dice),
+      ...(predator ? [extra] : []),
+      ...(more ? [third] : []),
+    ];
+    if (!discard) return all;
+    const low = all.indexOf(Math.min(...all));
+    return all.filter((_, i) => i !== low);
+  };
+  const keptSum = (): number =>
+    discard ? kept().reduce((a, b) => a + b, 0) : dice[0] + dice[1] + extra + third;
   let extra = extraDie();
   let third = moreDie();
-  let roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+  let roll = Math.max(0, keptSum() + mod);
   let success = reaches(roll);
   // Strident War Cry (I157): a failed charge roll is re-rolled, once.
   if (!success && grants.chargeReroll && !unit.chargeRerolled) {
@@ -324,7 +340,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     ({ dice, oneDie } = rollChargeDice(ctx, unit));
     extra = extraDie();
     third = moreDie();
-    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    roll = Math.max(0, keptSum() + mod);
     success = reaches(roll);
   }
   // Pitiless Warlord: 1 dice of a failed charge roll is re-rolled, the lowest, once per charge.
@@ -340,7 +356,7 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     });
     if (low === 2) third = die;
     else dice = (low === 0 ? [die, dice[1]] : [dice[0], die]) as [number, number];
-    roll = Math.max(0, dice[0] + dice[1] + extra + third + mod);
+    roll = Math.max(0, keptSum() + mod);
     success = reaches(roll);
   }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
@@ -350,14 +366,16 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
       unit: unit.id,
       reason: 'charge',
       allowance: roll,
-      dice: [
-        ...(oneDie ? [dice[0]] : dice),
-        ...(predator ? [extra] : []),
-        ...(more ? [third] : []),
-      ],
+      dice: kept(),
     });
   }
-  return dice[0] + dice[1] + extra + third;
+  if (discard) {
+    ctx.events.push({
+      t: 'note',
+      text: `${unit.name} keeps ${kept().join(' and ')} for its charge roll (${grants.chargeDiscardDie}).`,
+    });
+  }
+  return keptSum();
 }
 
 /** Hero phase: sets up a further Awakened Wyldwood (the piece in `choice`, else the next) at a suggested legal spot, then places it. */

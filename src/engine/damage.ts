@@ -20,6 +20,7 @@ import {
   effectiveWard,
   healingPrevented,
   isMagicDamageSource,
+  isSpellDamageSource,
   savedFromDestruction,
   unitGrants,
   wardRollModifier,
@@ -117,9 +118,14 @@ export function inflictMortalDamage(
   if (!opts.noWard) {
     let wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;
     // Aura of Agony: a better ward against mortal damage from spells, prayers and manifestations.
-    const magicWard = unitGrants(ctx.scenario, ctx.s, unit).magicWard;
+    const grants = unitGrants(ctx.scenario, ctx.s, unit);
+    const magicWard = grants.magicWard;
     if (magicWard && isMagicDamageSource(ctx.scenario, source)) {
       wardVal = Math.min(wardVal ?? 7, magicWard);
+    }
+    // Blood Marked: a better ward against damage from spells and manifestations' abilities.
+    if (grants.spellWard && isSpellDamageSource(ctx.scenario, source)) {
+      wardVal = Math.min(wardVal ?? 7, grants.spellWard);
     }
     const ward = rollWard(ctx.rng, amount, wardVal, wardRollModifier(ctx.scenario, ctx.s, unit));
     if (ward.dice.length > 0) {

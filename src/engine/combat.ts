@@ -386,9 +386,13 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     if (indices.length === 0) continue;
     const tp = profileOf(scenario, target);
     // Dancing Blades: no ward rolls against the damage of a Quicksilver Swords attack.
-    const targetWard = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
-      ? null
-      : (effectiveWard(scenario, s, target) ?? null);
+    const noWards = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID);
+    let targetWard = noWards ? null : (effectiveWard(scenario, s, target) ?? null);
+    // Blood Marked: a better ward against the damage of a manifestation's attacks.
+    if (!noWards && attacker.isManifestation) {
+      const spellWard = unitGrants(scenario, s, target).spellWard;
+      if (spellWard) targetWard = Math.min(targetWard ?? 7, spellWard);
+    }
     const start = ctx.rng.state;
     const attacks = rollAttackCount(
       ctx.rng,

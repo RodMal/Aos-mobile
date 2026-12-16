@@ -503,6 +503,7 @@ export function checkPlacement(
       ? { stayInCombatWith: top.stayInCombatWith }
       : {}),
     ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
+    ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   });
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {
