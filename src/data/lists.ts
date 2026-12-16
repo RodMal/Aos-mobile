@@ -176,7 +176,8 @@ export function listPoints(list: ArmyList): ListPoints {
 
 /**
  * The owner's Sylvaneth list (GW app export, app 1.39.0, data 488): Lords of the Clan,
- * 2000 points, 5 drops.
+ * 2000 points, 5 drops. At the December 2026 points it came to 2090, so it drops one unit of
+ * Dryads (owner, 2026-12-16): 1990 points.
  */
 export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
   id: 'sylvaneth-lords-of-the-clan',
@@ -194,10 +195,23 @@ export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
     { name: 'Drycha Hamadreth', regiment: 3 },
     { name: 'Spite-Revenants', regiment: 3 },
     { name: 'Warsong Revenant', regiment: 4, enhancements: ['Realmroot Guide'] },
-    { name: 'Dryads', regiment: 4 },
     { name: 'Dryads', regiment: 4, enhancements: ['Aspect of Heartwood'] },
   ],
   factionTerrain: 'Awakened Wyldwood',
+};
+
+/**
+ * The Sylvaneth list as it stood before the December 2026 points, with both Dryads units (2000
+ * at the November points). Kept as a fixture for the engine's unit tests, whose unit ids
+ * (`0:7` is the second Dryads) predate the cut; not offered in the game.
+ */
+export const SYLVANETH_FIXTURE: ArmyList = {
+  ...SYLVANETH_LORDS_OF_THE_CLAN,
+  units: [
+    ...SYLVANETH_LORDS_OF_THE_CLAN.units.slice(0, 6),
+    { name: 'Dryads', regiment: 4 },
+    ...SYLVANETH_LORDS_OF_THE_CLAN.units.slice(6),
+  ],
 };
 
 /**
@@ -332,7 +346,8 @@ export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
  * fitted to 2000 points at the pinned points: its Blood Hags are not reinforced, and since the
  * 2026 data costs the Khainite Shadowstalkers 130 (was 100) it takes the Scourge of Aqshy
  * Shadowstalkers (120) instead (D1a). The Shadow Queen has no points: she comes with
- * Morathi-Khaine, in her regiment. Task DK3.
+ * Morathi-Khaine, in her regiment. Task DK3. At the December 2026 points it came to 2040, so it
+ * drops the Khinerai Lifetakers (owner, 2026-12-16): 1920 points.
  */
 export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
   id: 'daughters-of-khaine-coven-of-blood',
@@ -348,7 +363,6 @@ export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
     { name: 'The Shadow Queen', regiment: 0 },
     { name: 'Blood Sisters', regiment: 0, reinforced: true },
     { name: 'Khinerai Heartrenders', regiment: 0 },
-    { name: 'Khinerai Lifetakers', regiment: 0 },
     { name: 'Hag Queen', regiment: 1, enhancements: ['Hand of Khaine'] },
     { name: 'Slaughter Queen', regiment: 2, enhancements: ['Witchbrew'] },
     { name: 'Blood Hags', regiment: 2 },
@@ -475,6 +489,45 @@ export const BLADES_OF_KHORNE_KHORNATE_LEGION: ArmyList = {
 };
 
 /**
+ * The owner's Disciples of Tzeentch list (2026-12-16, DT3), a tournament list as the owner sent
+ * it from the GW app, named for its army (I123), less the Regiment 1 Chaos Spawn of Tzeentch: the
+ * export is 2050 points at the pinned points, and the owner ruled to drop a Chaos Spawn (I500).
+ * 1990 points: 1950 for the units and 40 for Fate Slicer, Silver Summoner and Vision of Arcane
+ * Sacrifice.
+ */
+export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
+  id: 'disciples-of-tzeentch-malevolent-schemers',
+  title: 'Disciples of Tzeentch: Malevolent Schemers',
+  faction: 'disciples-of-tzeentch',
+  formation: 'Malevolent Schemers',
+  spellLore: 'Lore of Fate',
+  manifestationLore: 'Manifestations of Tzeentch',
+  tacticCards: ['Burning for Vengeance', 'Flanking Firestorm'],
+  units: [
+    { name: 'Lord of Change', regiment: 0, general: true, enhancements: ['Fate Slicer'] },
+    { name: 'Blue Horrors and Brimstone Horrors', regiment: 0, reinforced: true },
+    { name: 'Chaos Spawn of Tzeentch', regiment: 0 },
+    { name: 'Fatemaster', regiment: 0 },
+    { name: 'Tzaangors', regiment: 0, reinforced: true },
+    { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
+    { name: 'Kairic Acolytes', regiment: 1 },
+    {
+      name: 'Fateskimmer, Herald of Tzeentch on Burning Chariot',
+      regiment: 2,
+      enhancements: ['Silver Summoner'],
+    },
+    {
+      name: 'Burning Chariot of Tzeentch',
+      regiment: 2,
+      enhancements: ['Vision of Arcane Sacrifice'],
+    },
+    { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+    { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+  ],
+  factionTerrain: 'Argent Shard',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -494,6 +547,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
   BLADES_OF_KHORNE_KHORNATE_LEGION,
+  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

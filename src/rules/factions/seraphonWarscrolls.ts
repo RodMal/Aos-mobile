@@ -1,0 +1,124 @@
+/**
+ * The other 2026 Seraphon warscroll abilities (task D1g), from data/factions/seraphon.json.
+ * Registered by the Seraphon extension (`seraphonExtension.ts`).
+ *
+ * - Thick Scales (Kroxigor, Kroxigor Warspawned), passive: -1 to the Rend of ranged weapons used
+ *   for shooting attacks that target the unit (I297).
+ * - Enforcer of the Great Plan (Saurus Scar-Veteran, on foot and on Carnosaur), Once Per Turn
+ *   (Army), Any Combat Phase: for the rest of the turn, the unit's Relic Celestite Weapon has
+ *   Crit (2 Hits) and +X Attacks, X being the asterisms witnessed when it is used. Offered in the
+ *   start-of-combat window of each combat phase, to a unit in combat (I298).
+ */
+import { abilitiesOf, addEffect, registerAbility } from '../../engine/abilities/effects.js';
+import type { Ctx } from '../../engine/ctx.js';
+import { illegal } from '../../engine/ctx.js';
+import { enemiesInCombat, isFactionTerrainUnit } from '../../engine/query.js';
+import type { Weapon } from '../../data/profile.js';
+import type { GameState, ReactionOption, Scenario, UnitState } from '../../engine/types.js';
+import { asterismCount } from './seraphon.js';
+
+export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
+/** Enforcer of the Great Plan: the Saurus Scar-Veteran's, then the one on Carnosaur. */
+export const ENFORCER_IDS = ['4a4c-b268-8ec0-3a38', '61ac-f0b3-3667-7b0f'] as const;
+/** The army's once-per-turn mark for Enforcer of the Great Plan, whichever warscroll used it. */
+export const ENFORCER_USED = 'enforcer-of-the-great-plan';
+/** Enforcer of the Great Plan's effect on the user, for the rest of the turn. */
+export const ENFORCER_EFFECT_ID = 'enforcer-of-the-great-plan:effect';
+const RELIC_CELESTITE_WEAPON = 'Relic Celestite Weapon';
+
+// ─── Thick Scales ─────────────────────────────────────────────────────────────
+
+for (const id of THICK_SCALES_IDS) {
+  registerAbility({
+    id,
+    name: 'Thick Scales',
+    kind: 'passive',
+    bsdata: true,
+    defenceModifiers: (self, sit) =>
+      sit.target.id === self.id && sit.mode === 'shoot' && sit.weapon.kind === 'ranged'
+        ? [{ stat: 'rend', value: -1, source: 'Thick Scales' }]
+        : [],
+  });
+}
+
+// ─── Enforcer of the Great Plan ───────────────────────────────────────────────
+
+const enforcerIdOf = (scenario: Scenario, unit: UnitState): string | undefined =>
+  abilitiesOf(scenario, unit).find((a) => (ENFORCER_IDS as readonly string[]).includes(a.id))?.id;
+
+/** Enforcer of the Great Plan, offered at the start of any combat phase to a unit in combat. */
+export function enforcerOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  const id = enforcerIdOf(scenario, unit);
+  if (
+    !id ||
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    isFactionTerrainUnit(scenario, unit) ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(ENFORCER_USED) ||
+    enemiesInCombat(scenario, state, unit).length === 0
+  ) {
+    return [];
+  }
+  return [
+    {
+      ability: 'pack',
+      abilityId: id,
+      name: 'Enforcer of the Great Plan',
+      unit: unit.id,
+      cost: 0,
+      targets: [],
+    },
+  ];
+}
+
+export function useEnforcer(ctx: Ctx, unit: UnitState): void {
+  if (enforcerOptions(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Enforcer of the Great Plan cannot be used now.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), ENFORCER_USED];
+  const x = asterismCount(ctx.scenario, ctx.s, unit.owner);
+  addEffect(ctx.s, {
+    id: ENFORCER_EFFECT_ID,
+    name: 'Enforcer of the Great Plan',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+    data: { attacks: x },
+  });
+  ctx.events.push({
+    t: 'note',
+    text:
+      `Enforcer of the Great Plan: ${unit.name}'s ${RELIC_CELESTITE_WEAPON} has Crit (2 Hits)` +
+      (x > 0 ? ` and +${x} Attacks` : '') +
+      ' for the rest of the turn.',
+  });
+}
+
+/** The Relic Celestite Weapon with Crit (2 Hits) and `x` more attacks. */
+function enforced(weapon: Weapon, x: number): Weapon {
+  if (weapon.name !== RELIC_CELESTITE_WEAPON) return weapon;
+  const crit = weapon.abilities.some((a) => a.t === 'crit2Hits');
+  return {
+    ...weapon,
+    attacks: { ...weapon.attacks, plus: weapon.attacks.plus + x },
+    abilities: crit ? weapon.abilities : [...weapon.abilities, { t: 'crit2Hits' }],
+    abilityText: crit ? weapon.abilityText : [...weapon.abilityText, 'Crit (2 Hits)'],
+  };
+}
+
+for (const id of ENFORCER_IDS) {
+  registerAbility({ id, name: 'Enforcer of the Great Plan', kind: 'activated', bsdata: true });
+}
+registerAbility({
+  id: ENFORCER_EFFECT_ID,
+  name: 'Enforcer of the Great Plan',
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) =>
+    eff.targetUnit === unit.id ? enforced(weapon, Number(eff.data?.attacks ?? 0)) : weapon,
+});

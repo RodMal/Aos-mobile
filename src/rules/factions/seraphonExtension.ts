@@ -70,6 +70,7 @@ import type {
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
 import { huanchiStartOfPhase } from './seraphonLores.js';
+import { ENFORCER_IDS, enforcerOptions, useEnforcer } from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
@@ -776,6 +777,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...thunderousOptions(scenario, state, u),
         ...callOfItzlOptions(scenario, state, u),
         ...titanicSlamOptions(scenario, state, u),
+        ...enforcerOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
   },
@@ -816,6 +818,10 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case TITANIC_SLAM_ID:
         useTitanicSlam(ctx, unit, action.target);
+        return true;
+      case ENFORCER_IDS[0]:
+      case ENFORCER_IDS[1]:
+        useEnforcer(ctx, unit);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);

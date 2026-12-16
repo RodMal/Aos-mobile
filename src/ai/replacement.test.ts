@@ -2,12 +2,12 @@
  * R8 (I99.5, I108): the NPC uses The Land Awakens and The Goddess Of Life when it helps its plan.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../data/lists.js';
 import { createEngine, createScenario, type GameState, type UnitId } from '../engine/index.js';
 import { editable, keepOnly, placeUnit, startGame } from '../engine/test-helpers.js';
 import { chooseAction } from './baseline.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 const WYLDWOOD = '0:terrain';
 const named = (s: GameState, owner: 0 | 1, name: string) =>
@@ -57,8 +57,10 @@ describe('NPC: The Land Awakens', () => {
     const p = chooseAction(engine, r.state);
     expect(p.t).toBe('place');
     const done = engine.apply(r.state, p);
-    const unit = done.state.units[named(s, 0, 'Dryads').id]!;
-    expect(unit.status).toBe('battlefield');
+    // keepOnly took the other units off too, so it may pick another one (at the December 2026
+    // points, the Spite-Revenants): the one it picked comes back.
+    const picked = a.t === 'command' ? a.target : undefined;
+    expect(done.state.units[picked!]!.status).toBe('battlefield');
     expect(done.state.players[0].cp).toBe(3);
   });
 

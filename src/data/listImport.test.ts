@@ -7,6 +7,7 @@ import { importList } from './listImport.js';
 import { parseArmyList } from './listSchema.js';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
+  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   listPoints,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
@@ -54,7 +55,7 @@ describe('listImport', () => {
     ]);
   });
 
-  it('imports the Sylvaneth fixture to exactly SYLVANETH_LORDS_OF_THE_CLAN at 2000 pts', () => {
+  it('imports the Sylvaneth fixture to exactly SYLVANETH_LORDS_OF_THE_CLAN at 1990 pts', () => {
     const text = readFixture('sylvaneth-lords-of-the-clan.txt');
     const result = importList(text, SYLVANETH_LORDS_OF_THE_CLAN.id);
 
@@ -65,7 +66,7 @@ describe('listImport', () => {
     expect(parseArmyList(result.list)).toEqual(SYLVANETH_LORDS_OF_THE_CLAN);
 
     const check = checkList(result.list!);
-    expect(check).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    expect(check).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 
   it('reports both an unknown unit and an unknown enhancement in unmatched', () => {
@@ -121,6 +122,67 @@ describe('listImport', () => {
       title: 'Blades of Khorne – Khornate Legion',
     });
     expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+  });
+
+  it("imports the owner's Disciples of Tzeentch export with nothing unmatched; the pinned data prices it at 2050 (DT3, I500)", () => {
+    const result = importList(
+      readFixture('disciples-of-tzeentch-malevolent-schemers.txt'),
+      'disciples-of-tzeentch-malevolent-schemers',
+    );
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).toEqual({
+      id: 'disciples-of-tzeentch-malevolent-schemers',
+      title: 'Disciples of Tzeentch – Malevolent Schemers',
+      faction: 'disciples-of-tzeentch',
+      formation: 'Malevolent Schemers',
+      spellLore: 'Lore of Fate',
+      manifestationLore: 'Manifestations of Tzeentch',
+      tacticCards: ['Burning for Vengeance', 'Flanking Firestorm'],
+      units: [
+        { name: 'Lord of Change', regiment: 0, general: true, enhancements: ['Fate Slicer'] },
+        { name: 'Blue Horrors and Brimstone Horrors', regiment: 0, reinforced: true },
+        { name: 'Chaos Spawn of Tzeentch', regiment: 0 },
+        { name: 'Fatemaster', regiment: 0 },
+        { name: 'Tzaangors', regiment: 0, reinforced: true },
+        { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
+        { name: 'Chaos Spawn of Tzeentch', regiment: 1 },
+        { name: 'Kairic Acolytes', regiment: 1 },
+        {
+          name: 'Fateskimmer, Herald of Tzeentch on Burning Chariot',
+          regiment: 2,
+          enhancements: ['Silver Summoner'],
+        },
+        {
+          name: 'Burning Chariot of Tzeentch',
+          regiment: 2,
+          enhancements: ['Vision of Arcane Sacrifice'],
+        },
+        { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+        { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
+      ],
+      factionTerrain: 'Argent Shard',
+    });
+    // The export's points (2000, enhancements at no cost; Lord of Change 390, Fateskimmer 140,
+    // Burning Chariot 140, Screamers 110) are not the pinned data's: there the units are 2010 and
+    // the enhancements 40.
+    expect(listPoints(result.list!)).toMatchObject({ units: 2010, enhancements: 40, total: 2050 });
+    expect(checkList(result.list!)).toEqual({
+      points: 2050,
+      limit: 2000,
+      legal: false,
+      problems: [{ message: '2050 points is over the 2000-point limit.' }],
+    });
+    // The built-in list is the export less the Regiment 1 Chaos Spawn of Tzeentch (owner, I500).
+    const spawn = result.list!.units.findIndex(
+      (u) => u.name === 'Chaos Spawn of Tzeentch' && u.regiment === 1,
+    );
+    expect(spawn).toBe(6);
+    expect({
+      ...result.list!,
+      title: DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.title,
+      units: result.list!.units.filter((_, i) => i !== spawn),
+    }).toEqual(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
   });
 
   it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {

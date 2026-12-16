@@ -6,19 +6,26 @@ import { openPosition } from './positions.js';
 test('Eruption of Fury: choose how many rage dice and the target, then spend them', async ({
   page,
 }, info) => {
-  const position = await openPosition(page, 5, (engine, s, d) => {
-    if (d.kind !== 'main' || d.player !== 0 || d.phase !== 'end') return null;
-    if ((s.players[0].rageDice ?? 0) < 2) return null;
-    const unit = Object.values(s.units).find(
-      (u) =>
-        u.owner === 0 &&
-        engine
-          .unitOptions(s, u.id)
-          .some((o) => o.t === 'ability' && o.abilityId === 'eruption-of-fury'),
-    );
-    return unit ? unit.id : null;
-  });
-  const rageBefore = position.state.players[0].rageDice ?? 0;
+  // As the Seraphon player: since the December 2026 points (I299) the Sylvaneth, the attacker
+  // with one rage die a round, rarely end a turn in combat with two rage dice to spend.
+  const position = await openPosition(
+    page,
+    2,
+    (engine, s, d) => {
+      if (d.kind !== 'main' || d.player !== 1 || d.phase !== 'end') return null;
+      if ((s.players[1].rageDice ?? 0) < 2) return null;
+      const unit = Object.values(s.units).find(
+        (u) =>
+          u.owner === 1 &&
+          engine
+            .unitOptions(s, u.id)
+            .some((o) => o.t === 'ability' && o.abilityId === 'eruption-of-fury'),
+      );
+      return unit ? unit.id : null;
+    },
+    { side: 1 },
+  );
+  const rageBefore = position.state.players[1].rageDice ?? 0;
   await expect(page.getByTestId('phase').locator('[aria-current="step"]')).toHaveText('End');
   await selectFromRoster(page, position.note);
   await page.locator('[data-ability="eruption-of-fury"]').click();

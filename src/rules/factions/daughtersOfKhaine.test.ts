@@ -96,13 +96,15 @@ import {
 
 /**
  * The Coven of Blood list, plus the Khainite Shadowstalkers it fielded until the 2026 data costed
- * them 130 (the list now takes the Scourge of Aqshy ones), for the Shadow Leap tests.
+ * them 130 (the list now takes the Scourge of Aqshy ones), for the Shadow Leap tests, and the
+ * Khinerai Lifetakers it dropped for the December 2026 points, for the Fire and Flight tests.
  */
 const COVEN: ArmyList = {
   ...DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   units: [
     ...DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD.units,
     { name: 'Khainite Shadowstalkers', regiment: 1 },
+    { name: 'Khinerai Lifetakers', regiment: 0 },
   ],
 };
 const scenario = createScenario([COVEN, SERAPHON_SUNCLAW_STARHOST]);

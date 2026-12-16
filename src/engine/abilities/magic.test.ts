@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chargePlacement } from '../../ai/placement.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../../data/lists.js';
 import { attackModifiers, sumModifiers } from '../../rules/core/modifiers.js';
 import { weaponMods } from '../combat.js';
 import {
@@ -57,7 +57,7 @@ function applyUntil(
   throw new Error('no RNG state gave the wanted outcome');
 }
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 
 // Sylvaneth (Player 0)
