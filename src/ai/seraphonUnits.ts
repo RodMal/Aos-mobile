@@ -49,6 +49,7 @@ import {
   isDarkOmen,
   stampedeChargers,
 } from '../rules/factions/seraphonExtension.js';
+import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import { npcScryWorthUsing } from './seraphon.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
@@ -121,6 +122,16 @@ export function seraphonUnitsReaction(
         const t = best(
           targets,
           (u) => (hasKeyword(scenario, u, 'MONSTER') ? 1000 : 0) - woundsLeft(scenario, u),
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
+      case TITANIC_SLAM_ID: {
+        // The enemy that would hurt most if it struck first: the one with the most wounds left
+        // that does not already strike last (Thunderous Charge may have seen to a Monster).
+        const t = best(
+          targets.filter((u) => !strikesLast(scenario, state, u)),
+          (u) => woundsLeft(scenario, u),
         );
         if (t) return abilityAction(o.unit, o.abilityId, t.id);
         break;

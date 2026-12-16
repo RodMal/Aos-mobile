@@ -18,7 +18,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: heroic traits (Chosen Hunter, Arcane Receptivity, Being of the Stars, Arcane Determination, Lord of Space and Time), artefacts (Coatl Familiar, Crest of Chotec, Golden Almanac) and monstrous traits (Armour Cruncher, Titanic Slam, Chameleonic Camouflage) match the 2026 text. Coatl Familiar and Armour Cruncher still run their old text. Armour Cruncher and Calm and Collected use rage dice and fury levels, which the app does not have yet: ask the owner how to treat them before building them.
-- **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first. Being of the Stars is done (I288, `src/rules/factions/seraphonEnhancements.ts`). The app's default matchup plays the Raptadon Hunters since D1h, so give the NPC a use for each in the same task (and for the new lores in D1f).
+- **Notes**: Left by D1b (I273): the owner's Stegadon Chief carries Coatl Familiar, Being of the Stars and Titanic Slam; build those three first. Being of the Stars (I288) and Titanic Slam (I289) are done, in `src/rules/factions/seraphonEnhancements.ts`. The app's default matchup plays the Raptadon Hunters since D1h, so give the NPC a use for each in the same task (and for the new lores in D1f).
 
 ### D1f Seraphon lores (2026)
 
