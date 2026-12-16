@@ -132,6 +132,15 @@ export interface UnitGrants {
   ignoreNegativeCharge?: boolean;
   /** The negative part of `chargeRollModifier` (kept so that `ignoreNegativeCharge` can drop it). */
   chargeRollPenalty?: number;
+  /** The unit can use Charge abilities even while it is in combat (Snow Plough). */
+  chargeInCombat?: boolean;
+  /** The unit cannot use Charge abilities (Plough the Icepath). */
+  cannotCharge?: boolean;
+  /**
+   * The unit's Eruption of Fury inflicts 3 mortal damage (not D3) per unmodified 6 on each enemy
+   * unit in combat with it, and 1 (not D3) on itself per unmodified 1 (Cold Fury).
+   */
+  coldFury?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -515,6 +524,11 @@ export interface AbilityDefinition {
    * While an ActiveEffect of this id is in play: true when `unit` (any unit, not only the
    * effect's target) cannot use RAMPAGE abilities now (Big Name: Giant-wrestler).
    */
+  /**
+   * Keywords the effect's target (`targetUnit`) does not have while an ActiveEffect of this id is
+   * on it, even when its warscroll gives them (Trapped!: the target does not have FLY).
+   */
+  effectRemovesKeywords?: readonly string[];
   effectAuraPreventsRampage?: (
     effect: ActiveEffect,
     unit: UnitState,

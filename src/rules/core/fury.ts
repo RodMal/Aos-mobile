@@ -37,6 +37,9 @@ export const DEFENDER_STARTING_FURY = 2;
 export const RAGE_DAMAGE_NEGATION_TARGET = 3;
 export const MAX_ERUPTION_RAGE_DICE = 3;
 export const ERUPTION_OF_FURY_ID = 'eruption-of-fury';
+/** Cold Fury (Frostlord on Thundertusk, Scourge of Aqshy): fixed mortal damage per 6 and per 1. */
+const COLD_FURY_SIX = 3;
+const COLD_FURY_ONE = 1;
 
 /** Initialises Fury levels and Rage pools for both players at game setup. */
 export function initFury(state: GameState, attacker: PlayerId = 0): void {
@@ -158,6 +161,8 @@ export function resolveEruptionOfFury(
   const hitRolls = attackSeq.dice.hit;
   const sixes = hitRolls.filter((d) => d === 6).length;
   const ones = hitRolls.filter((d) => d === 1).length;
+  // Cold Fury: 3 mortal damage per 6 on each engaged enemy unit, 1 per 1 on the unit itself.
+  const cold = sixes + ones > 0 && unitGrants(scenario, s, unit).coldFury === true;
 
   // Allocate damage to target from successful attacks
   const targetWardRoll = rollWard(
@@ -190,7 +195,7 @@ export function resolveEruptionOfFury(
       }
       let dmgForEnemy = 0;
       for (let k = 0; k < sixes; k++) {
-        dmgForEnemy += rollD3(ctx, player, 'Eruption of Fury (6s)');
+        dmgForEnemy += cold ? COLD_FURY_SIX : rollD3(ctx, player, 'Eruption of Fury (6s)');
       }
       inflictMortalDamage(ctx, enemy, dmgForEnemy, `${unit.name} (Eruption of Fury 6s)`);
       mortalDamageBySixes += dmgForEnemy;
@@ -201,7 +206,7 @@ export function resolveEruptionOfFury(
   let selfMortalDamage = 0;
   if (ones > 0) {
     for (let k = 0; k < ones; k++) {
-      selfMortalDamage += rollD3(ctx, player, 'Eruption of Fury (1s)');
+      selfMortalDamage += cold ? COLD_FURY_ONE : rollD3(ctx, player, 'Eruption of Fury (1s)');
     }
     // No ward roll; Fight Through the Pain applies (owner, 2026-11-18).
     inflictMortalDamage(ctx, unit, selfMortalDamage, `${unit.name} (Eruption of Fury 1s)`, {

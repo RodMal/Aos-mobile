@@ -199,7 +199,9 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
     return false;
   }
   if (unit.moved === 'run' && !grants.runAndCharge) return false;
-  if (inCombat(scenario, state, unit)) return false;
+  if (grants.cannotCharge) return false;
+  // Snow Plough: the unit can use Charge abilities even if it is in combat.
+  if (inCombat(scenario, state, unit) && !grants.chargeInCombat) return false;
   // Arcane Predator: a third die reaches 6" further, towards enemy manifestations only.
   if (arcanePredatorPrey(scenario, state, unit)) return true;
   // Stegadon Charge: a third dice reaches 6" further.
