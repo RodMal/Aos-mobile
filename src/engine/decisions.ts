@@ -494,10 +494,17 @@ export function checkPlacement(
     ...(top?.t === 'place' && top.replacement?.edge !== undefined
       ? { replacement: { edge: top.replacement.edge } }
       : {}),
+    ...(top?.t === 'place' && top.replacement?.anywhere ? { replacement: { anywhere: true } } : {}),
     ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
       ? { allowLeaveCombat: true }
       : {}),
     ...(top?.t === 'place' && top.neverInCombat ? { neverInCombat: true } : {}),
+    ...(top?.t === 'place' && top.throughCombat ? { throughCombat: true } : {}),
+    ...(top?.t === 'place' && top.stayInCombatWith
+      ? { stayInCombatWith: top.stayInCombatWith }
+      : {}),
+    ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
+    ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   });
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {

@@ -12,6 +12,8 @@ import '../../engine/abilities/seraphon.js';
 import '../../engine/abilities/manifestation-defs.js';
 import '../factions/daughtersOfKhaine.js';
 import '../factions/citiesOfSigmar.js';
+import '../factions/ogorMawtribes.js';
+import '../factions/bladesOfKhorne.js';
 import '../factions/seraphonExtension.js';
 import type { AttackMods } from '../../engine/expected.js';
 import { hasKeyword } from '../../engine/query.js';
@@ -80,8 +82,9 @@ export function attackModifiers(
     out.push({ stat: 'damage', value: charge, source: 'Charge', appliesToCompanion: true });
   }
   const fromAbilities = abilityAttackModifiers(scenario, state, a);
+  const grants = unitGrants(scenario, state, a.attacker);
   // Beloved Leader (I228): negative hit and wound modifiers from enemy abilities are ignored.
-  const beloved = unitGrants(scenario, state, a.attacker).ignoreEnemyHitWoundPenalties;
+  const beloved = grants.ignoreEnemyHitWoundPenalties;
   out.push(
     ...(beloved
       ? fromAbilities.filter(
@@ -104,6 +107,15 @@ export function attackModifiers(
   if (bp.attackModifiers) {
     out.push(...bp.attackModifiers(scenario, state, a));
   }
+  // Dreaded Far and Wide (non-Companion attacks) and Key to the Larder (combat attacks): every
+  // negative modifier to hit and wound rolls is ignored (I308, I311).
+  const companion = a.weapon.abilities.some((x) => x.t === 'companion');
+  if (
+    (grants.ignoreNegativeHitWound && !companion) ||
+    (grants.ignoreNegativeCombatHitWound && a.mode === 'fight')
+  ) {
+    return out.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
+  }
   return out;
 }
 
@@ -115,7 +127,11 @@ export function attackModifiers(
 export function sumModifiers(
   mods: readonly Modifier[],
   weapon: Weapon,
-  options?: { ignoreSaveModifiers?: boolean; ignoreNegativeSaveModifiers?: boolean },
+  options?: {
+    ignoreSaveModifiers?: boolean;
+    ignoreNegativeSaveModifiers?: boolean;
+    ignorePositiveSaveModifiers?: boolean;
+  },
 ): AttackMods {
   const companion = weapon.abilities.some((x) => x.t === 'companion');
   const total = { hit: 0, wound: 0, save: 0, rend: 0, damage: 0 };
@@ -123,7 +139,10 @@ export function sumModifiers(
     if (companion && m.stat !== 'save' && m.value > 0 && !m.appliesToCompanion) continue;
     total[m.stat] += m.value;
   }
-  if (options?.ignoreSaveModifiers) {
+  if (
+    options?.ignoreSaveModifiers ||
+    (options?.ignoreNegativeSaveModifiers && options.ignorePositiveSaveModifiers)
+  ) {
     // Ignoring save modifiers (Song Of The Lost on 8+, owner's ruling 2026-11-11) also ignores
     // the weapon's own Rend: cancel it here, since `rend` is added to the weapon's Rend.
     return { ...capped(total), save: 0, rend: -weapon.rend };
@@ -137,6 +156,12 @@ export function sumModifiers(
       save: Math.max(0, out.save),
       rend: Math.min(0, weapon.rend + total.rend) - weapon.rend,
     };
+  }
+  if (options?.ignorePositiveSaveModifiers) {
+    // Wild-eyed Brutality (I403): a positive save modifier and a negative Rend modifier (a
+    // positive modifier to the save roll) are ignored; the weapon's own Rend still applies.
+    const out = capped(total);
+    return { ...out, save: Math.min(0, out.save), rend: Math.max(0, out.rend) };
   }
   return capped(total);
 }

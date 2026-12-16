@@ -154,6 +154,26 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'A unit not in combat that has not run or retreated makes a charge roll of 2D6, then may be set up again within 1/2" of an enemy unit and wholly within X" of a terrain feature that has a friendly overgrown token, X being the charge roll. If it is, it has charged.',
   },
+  fromTheDepths: {
+    id: 'fromTheDepths',
+    name: 'From the Depths of the Cauldron',
+    cost: 1,
+    phases: ['hero'],
+    turn: 'your',
+    implemented: true,
+    effect:
+      "Redd the Maw: a visible friendly non-Hero Ogor Mawtribes unit wholly within 12\" can use 'Eat 'Em Alive' at once, as if it were the end of the turn and it were eligible.",
+  },
+  rightMotivation: {
+    id: 'rightMotivation',
+    name: 'The Right Motivation',
+    cost: 1,
+    phases: ['combat'],
+    turn: 'any',
+    implemented: true,
+    effect:
+      'Morga the Mighty: a visible friendly Ogor Mawtribes Infantry unit wholly within 12" gets, for the rest of the turn: while it has had no damage points allocated this phase, 1 mortal damage on the attacking unit for each unmodified hit roll of 1 for a combat attack that targets it; once it has, +1 Attacks for its melee weapons.',
+  },
 };
 
 /**

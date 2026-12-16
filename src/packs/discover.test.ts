@@ -25,6 +25,8 @@ describe('pack discovery', () => {
         'seraphon',
         'daughters-of-khaine',
         'cities-of-sigmar',
+        'ogor-mawtribes',
+        'blades-of-khorne',
       ]);
   });
 

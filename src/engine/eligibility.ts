@@ -96,6 +96,8 @@ export function moveOptions(scenario: Scenario, state: GameState, unit: UnitStat
   const profile = profileOf(scenario, unit);
   if (profile.move <= 0 && !profile.moveDice) return [];
   const grants = unitGrants(scenario, state, unit);
+  // An Invoker on a Skull Altar cannot use Move abilities (Words of Hate).
+  if (grants.cannotMove) return [];
   if (inCombat(scenario, state, unit)) {
     // Manifestations cannot use their move from combat (owner, 2026-11-27, I115).
     if (unit.isManifestation || grants.cannotRetreat) return [];
@@ -199,7 +201,9 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
     return false;
   }
   if (unit.moved === 'run' && !grants.runAndCharge) return false;
-  if (inCombat(scenario, state, unit)) return false;
+  if (grants.cannotCharge) return false;
+  // Snow Plough: the unit can use Charge abilities even if it is in combat.
+  if (inCombat(scenario, state, unit) && !grants.chargeInCombat) return false;
   // Arcane Predator: a third die reaches 6" further, towards enemy manifestations only.
   if (arcanePredatorPrey(scenario, state, unit)) return true;
   // Stegadon Charge: a third dice reaches 6" further.
@@ -218,7 +222,8 @@ export function canRedeploy(scenario: Scenario, state: GameState, unit: UnitStat
   if (commandBlocker(scenario, state, unit.owner, 'redeploy', unit)) return false;
   if (inCombat(scenario, state, unit) || unit.moved !== null) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
-  return profileOf(scenario, unit).move > 0;
+  if (profileOf(scenario, unit).move <= 0) return false;
+  return !unitGrants(scenario, state, unit).cannotMove;
 }
 
 /**

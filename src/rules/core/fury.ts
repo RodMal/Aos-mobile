@@ -23,7 +23,14 @@ import { rollAttackSequence, rollWard } from '../../engine/attack.js';
 import { enemiesInCombat, inCombat, opponent, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { attackModifiers, sumModifiers } from './modifiers.js';
-import { effectiveWard, unitGrants, wardRollModifier } from '../../engine/abilities/effects.js';
+import {
+  afterEruptionOfFury,
+  reactToEruptionOfFury,
+  effectiveWard,
+  saveCannotFail,
+  unitGrants,
+  wardRollModifier,
+} from '../../engine/abilities/effects.js';
 
 export const MIN_FURY_LEVEL = 0;
 export const MAX_FURY_LEVEL = 7;
@@ -32,6 +39,9 @@ export const DEFENDER_STARTING_FURY = 2;
 export const RAGE_DAMAGE_NEGATION_TARGET = 3;
 export const MAX_ERUPTION_RAGE_DICE = 3;
 export const ERUPTION_OF_FURY_ID = 'eruption-of-fury';
+/** Cold Fury (Frostlord on Thundertusk, Scourge of Aqshy): fixed mortal damage per 6 and per 1. */
+const COLD_FURY_SIX = 3;
+const COLD_FURY_ONE = 1;
 
 /** Initialises Fury levels and Rage pools for both players at game setup. */
 export function initFury(state: GameState, attacker: PlayerId = 0): void {
@@ -120,6 +130,8 @@ export function resolveEruptionOfFury(
   const spent = Math.max(1, Math.min(diceToSpend, MAX_ERUPTION_RAGE_DICE, available));
   pState.rageDice = Math.max(0, available - spent);
   pState.furyUsedThisTurn = [...(pState.furyUsedThisTurn ?? []), ERUPTION_OF_FURY_ID];
+  // Reactions to the declaration, before it is resolved (Drawn to Slaughter).
+  reactToEruptionOfFury(ctx, unit);
 
   // Attack sequence: critical hits disabled
   // Eruption of Fury has no crits, so Itzl the Tamer's Crit (2 Hits) never applies here.
@@ -147,12 +159,16 @@ export function resolveEruptionOfFury(
     weapon: weaponWithoutCrits,
     attacks: spent,
     mods,
-    target: { save: tp.save, ward: targetWard },
+    target: saveCannotFail({ save: tp.save, ward: targetWard }, scenario, s, target),
   });
 
   const hitRolls = attackSeq.dice.hit;
   const sixes = hitRolls.filter((d) => d === 6).length;
   const ones = hitRolls.filter((d) => d === 1).length;
+  // Cold Fury: 3 mortal damage per 6 on each engaged enemy unit, 1 per 1 on the unit itself.
+  const cold = sixes + ones > 0 && unitGrants(scenario, s, unit).coldFury === true;
+  // Blade-Limbs: 3 mortal damage per 6 on each engaged enemy unit; the 1s are unchanged.
+  const bladeLimbs = sixes > 0 && unitGrants(scenario, s, unit).eruptionSixesThree === true;
 
   // Allocate damage to target from successful attacks
   const targetWardRoll = rollWard(
@@ -185,7 +201,8 @@ export function resolveEruptionOfFury(
       }
       let dmgForEnemy = 0;
       for (let k = 0; k < sixes; k++) {
-        dmgForEnemy += rollD3(ctx, player, 'Eruption of Fury (6s)');
+        dmgForEnemy +=
+          cold || bladeLimbs ? COLD_FURY_SIX : rollD3(ctx, player, 'Eruption of Fury (6s)');
       }
       inflictMortalDamage(ctx, enemy, dmgForEnemy, `${unit.name} (Eruption of Fury 6s)`);
       mortalDamageBySixes += dmgForEnemy;
@@ -196,7 +213,7 @@ export function resolveEruptionOfFury(
   let selfMortalDamage = 0;
   if (ones > 0) {
     for (let k = 0; k < ones; k++) {
-      selfMortalDamage += rollD3(ctx, player, 'Eruption of Fury (1s)');
+      selfMortalDamage += cold ? COLD_FURY_ONE : rollD3(ctx, player, 'Eruption of Fury (1s)');
     }
     // No ward roll; Fight Through the Pain applies (owner, 2026-11-18).
     inflictMortalDamage(ctx, unit, selfMortalDamage, `${unit.name} (Eruption of Fury 1s)`, {
@@ -213,6 +230,8 @@ export function resolveEruptionOfFury(
         : '') +
       (ones > 0 ? `, ${ones} one(s) dealt ${selfMortalDamage} mortal damage to self` : ''),
   });
+  // Rusty Grater: after the ability has been resolved.
+  afterEruptionOfFury(ctx, unit);
 
   return {
     rageDiceSpent: spent,

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BLADES_OF_KHORNE_KHORNATE_LEGION,
   BUILT_IN_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
+  OGOR_MAWTRIBES_LVO_2026,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   listPoints,
   LORE_POINTS_COUNTED,
@@ -91,6 +93,40 @@ describe('built-in lists (I121)', () => {
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);
+  });
+  it("the owner's Ogor Mawtribes list (OM3) is 2000 points and 32 models from the data", () => {
+    const list = OGOR_MAWTRIBES_LVO_2026;
+    expect(checkList(list).problems).toEqual([]);
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1990, 0, 0, 10, 0, 2000,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(32);
+    const huskard = army.units.find((u) => u.profile.name.startsWith('Huskard'))!;
+    expect(huskard.enhancements.map((e) => e.ability.name)).toEqual([
+      'The Crusherguts',
+      'A Choice Cut',
+    ]);
+  });
+  it("the owner's Blades of Khorne list (BK3) is 1990 points and 77 models from the data", () => {
+    const list = BLADES_OF_KHORNE_KHORNATE_LEGION;
+    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1980, 10, 0, 0, 0, 1990,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(77);
+    const secrator = army.units.find((u) => u.profile.name === 'Bloodsecrator')!;
+    expect(secrator.enhancements.map((e) => e.ability.name)).toEqual([
+      "Ar'gath, the King of Blades",
+      'Frenzied Taskmaster',
+    ]);
+    const tails = army.units.filter((u) =>
+      u.enhancements.some((e) => e.ability.name === 'Scorpion Tails'),
+    );
+    expect(tails.map((u) => u.profile.name)).toEqual(['Blood Warriors (Scourge of Aqshy)']);
   });
 });
 

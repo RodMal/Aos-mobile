@@ -405,6 +405,76 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
 };
 
 /**
+ * The owner's Ogor Mawtribes list (2026-12-16, OM3), a list from the Las Vegas Open 2026 Age of
+ * Sigmar Championships as the owner sent it from the GW app, named for its army (I123). 2000
+ * points at the pinned points, with Maw-Cult Fanatics' 10.
+ */
+export const OGOR_MAWTRIBES_LVO_2026: ArmyList = {
+  id: 'ogor-mawtribes-lvo-2026',
+  title: 'Ogor Mawtribes: Maw-Cult Fanatics',
+  faction: 'ogor-mawtribes',
+  formation: 'Maw-Cult Fanatics',
+  spellLore: 'Lore of Gut Magic',
+  prayerLore: 'Lore of the Everwinter',
+  manifestationLore: 'Aetherwrought Machineries',
+  tacticCards: ['Blazing Onslaught', 'Siege of Ashes'],
+  units: [
+    { name: 'Redd the Maw, High Slaughtermaster', regiment: 0, general: true },
+    { name: 'Gluttons', regiment: 0, reinforced: true },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    { name: 'Gorger Mawpack', regiment: 0 },
+    {
+      name: 'Huskard on Thundertusk (Scourge of Aqshy)',
+      regiment: 1,
+      enhancements: ['The Crusherguts', 'A Choice Cut'],
+      weapons: { Chaintrap: 1 },
+    },
+    { name: 'Hunters with Sabrefangs', regiment: 1 },
+  ],
+  factionTerrain: 'Mawpit',
+};
+
+/**
+ * The owner's Blades of Khorne list (2026-12-16, BK3), a tournament list as the owner sent it
+ * from the GW app, named for its army (I123). 1990 points at the pinned points: 1980 for the
+ * units and 10 for Scorpion Tails. Proclamations of Murder is the GW app's "(Scourge of Aqshy)"
+ * lore, the only version in the data (I471).
+ */
+export const BLADES_OF_KHORNE_KHORNATE_LEGION: ArmyList = {
+  id: 'blades-of-khorne-khornate-legion',
+  title: 'Blades of Khorne: Khornate Legion',
+  faction: 'blades-of-khorne',
+  formation: 'Khornate Legion',
+  prayerLore: 'Proclamations of Murder',
+  manifestationLore: 'Judgements of Khorne',
+  tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
+  units: [
+    {
+      name: 'Bloodsecrator',
+      regiment: 0,
+      general: true,
+      enhancements: ["Ar'gath, the King of Blades", 'Frenzied Taskmaster'],
+    },
+    {
+      name: 'Blood Warriors (Scourge of Aqshy)',
+      regiment: 0,
+      reinforced: true,
+      enhancements: ['Scorpion Tails'],
+    },
+    { name: 'Blood Warriors (Scourge of Aqshy)', regiment: 0, reinforced: true },
+    { name: 'Blood Warriors (Scourge of Aqshy)', regiment: 0, reinforced: true },
+    { name: 'Realmgore Ritualist', regiment: 1 },
+    { name: 'Wrathmongers', regiment: 1 },
+    { name: 'Wrathmongers', regiment: 1 },
+    { name: 'Skulltaker', regiment: 2 },
+    { name: 'Bloodcrushers', regiment: 2 },
+    { name: 'Karanak', regiment: 3 },
+  ],
+  factionTerrain: 'Skull Altar',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -422,6 +492,8 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   SERAPHON_SUNCLAW_KROAK,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
+  OGOR_MAWTRIBES_LVO_2026,
+  BLADES_OF_KHORNE_KHORNATE_LEGION,
 ];
 
 export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];

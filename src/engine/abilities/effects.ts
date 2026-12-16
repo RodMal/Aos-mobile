@@ -44,8 +44,15 @@ let auraDefenceCache: AbilityDefinition[] | null = null;
 let effectWeaponCount = 0;
 /** How many registered abilities have a `critOn` (so `critOnOf` skips the warscroll scan when none). */
 let critOnCount = 0;
+/** How many registered abilities have `shrugsOffAbility`, and the shooting hooks (Powder Gnoblars). */
+let shrugCount = 0;
+let shootHookCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
+let firstDamageCache: AbilityDefinition[] | null = null;
+let eruptionCache: AbilityDefinition[] | null = null;
+/** How many registered abilities have `effectRemovesKeywords` (Trapped!). */
+let removeKeywordCount = 0;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
@@ -53,14 +60,24 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.effectWeaponFor) effectWeaponCount++;
   if (had?.critOn) critOnCount--;
   if (def.critOn) critOnCount++;
+  if (had?.effectRemovesKeywords) removeKeywordCount--;
+  if (def.effectRemovesKeywords) removeKeywordCount++;
+  if (had?.shrugsOffAbility) shrugCount--;
+  if (def.shrugsOffAbility) shrugCount++;
+  const shootHooks = (d?: AbilityDefinition): boolean =>
+    !!(d?.hitOneRerolls || d?.afterHitOneRerolls || d?.afterShoot);
+  if (shootHooks(had)) shootHookCount--;
+  if (shootHooks(def)) shootHookCount++;
   REGISTRY.set(def.id, def);
   traitCache = null;
   hideCache = null;
+  firstDamageCache = null;
   auraCache = null;
   lateAuraCache = null;
   areaCache = null;
   auraDefenceCache = null;
   saveCache = undefined;
+  eruptionCache = null;
 }
 
 /** Abilities whose holders change attacks that target their army's units (`auraDefenceModifiers`). */
@@ -298,6 +315,9 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const eff of effectsOnUnit(state, unit.id)) {
     bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
   }
+  for (const eff of state.effects ?? []) {
+    bonus += REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state) ?? 0;
+  }
   return bonus;
 }
 
@@ -322,6 +342,184 @@ export function healingPrevented(state: GameState, unit: UnitState): boolean {
   return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
 }
 
+/** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
+export function pileInPrevented(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsPileIn);
+}
+
+/** Whether no ritual points can be given to `unit` now (Hunters of Mystics). */
+export function ritualPointsBarred(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectBarsRitualPoints);
+}
+
+/** Whether `unit` can pass through models in enemy units now (Crushing Onslaught). */
+export function passesThroughEnemyModels(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some(
+    (e) => REGISTRY.get(e.id)?.effectPassesThroughEnemyModels,
+  );
+}
+
+/** The enemy unit `unit`'s pile-in moves must be made toward now, if any (Ensnaring Lash). */
+export function pileInTarget(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitId | undefined {
+  if (!state.effects || state.effects.length === 0) return undefined;
+  for (const e of state.effects) {
+    const id = REGISTRY.get(e.id)?.effectPileInTarget?.(e, unit, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/**
+ * 'Eruption of Fury' has been declared for `erupting`: the abilities that react to that, on
+ * units of either army on the battlefield, are run before it is resolved (Drawn to Slaughter).
+ */
+export function reactToEruptionOfFury(ctx: StepCtx, erupting: UnitState): void {
+  eruptionCache ??= [...REGISTRY.values()].filter((d) => d.onEruptionDeclared);
+  if (eruptionCache.length === 0) return;
+  for (const id of [...ctx.s.unitOrder]) {
+    const unit = ctx.s.units[id];
+    if (!unit || unit.status !== 'battlefield') continue;
+    for (const a of profileOf(ctx.scenario, unit).abilities) {
+      const def = eruptionCache.find((d) => d.id === a.id);
+      if (def) def.onEruptionDeclared!(ctx, erupting, unit);
+    }
+  }
+}
+
+/** Whether an effect in play stops `unit` using RAMPAGE abilities now (Giant-wrestler). */
+export function rampagePrevented(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (!state.effects || state.effects.length === 0) return false;
+  return state.effects.some(
+    (e) => REGISTRY.get(e.id)?.effectAuraPreventsRampage?.(e, unit, scenario, state) === true,
+  );
+}
+
+/** Whether `unit`'s ability with this id (or name) is a RAMPAGE ability (warscroll or enhancement). */
+export function isRampageAbility(scenario: Scenario, unit: UnitState, key: string): boolean {
+  const profile = profileOf(scenario, unit);
+  const army = scenario.armies[unit.owner].units[unit.armyIndex];
+  const all = [...profile.abilities, ...(army?.enhancements ?? []).map((e) => e.ability)];
+  return all.some(
+    (a) => (a.id === key || a.name === key) && (a.keywords ?? []).includes('RAMPAGE'),
+  );
+}
+
+/**
+ * The options left once those of RAMPAGE abilities of units that cannot use them now are dropped
+ * (Giant-wrestler). `key` gives an option's unit and ability id or name, or null to keep it.
+ */
+export function dropPreventedRampage<T>(
+  scenario: Scenario,
+  state: GameState,
+  options: T[],
+  key: (o: T) => { unit: UnitId; ability: string } | null,
+): T[] {
+  if (!state.effects?.some((e) => REGISTRY.get(e.id)?.effectAuraPreventsRampage)) return options;
+  return options.filter((o) => {
+    const k = key(o);
+    const unit = k ? state.units[k.unit] : undefined;
+    return (
+      !k ||
+      !unit ||
+      !rampagePrevented(scenario, state, unit) ||
+      !isRampageAbility(scenario, unit, k.ability)
+    );
+  });
+}
+
+/** The unit `wizard`'s next non-Summon spell is measured from (Conduits of Gut Magic), if any. */
+export function spellRelay(state: GameState, wizard: UnitState): UnitState | null {
+  const eff = (state.effects ?? []).find(
+    (e) => e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectSpellFrom,
+  );
+  const from = eff ? state.units[eff.sourceUnit] : undefined;
+  return from && from.status === 'battlefield' ? from : null;
+}
+
+/** Uses up `wizard`'s spell relay (its next non-Summon spell). */
+export function spendSpellRelay(state: GameState, wizard: UnitState): void {
+  state.effects = (state.effects ?? []).filter(
+    (e) => !(e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectSpellFrom),
+  );
+}
+
+/**
+ * `target` was picked as a target of the spell or prayer `abilityId` used by `source`: true when
+ * one of its abilities makes that ability have no effect on it (Been There, Done That).
+ */
+export function abilityShruggedOff(
+  ctx: StepCtx,
+  source: UnitState,
+  target: UnitState,
+  abilityId: string,
+): boolean {
+  if (shrugCount === 0) return false;
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    if (REGISTRY.get(a.id)?.shrugsOffAbility?.(ctx, target, source, abilityId)) return true;
+  }
+  return false;
+}
+
+/** The unmodified hit rolls of 1 `attacker` may re-roll in its current Shoot ability. */
+export function hitOneRerollsOf(scenario: Scenario, state: GameState, attacker: UnitState): number {
+  if (shootHookCount === 0) return 0;
+  let n = 0;
+  for (const a of abilitiesOf(scenario, attacker)) {
+    n += REGISTRY.get(a.id)?.hitOneRerolls?.(attacker, scenario, state) ?? 0;
+  }
+  return n;
+}
+
+/** Tells `attacker`'s abilities how its hit rolls of 1 were re-rolled (Powder Gnoblars). */
+export function afterHitOneRerolls(
+  ctx: StepCtx,
+  attacker: UnitState,
+  rerolled: number,
+  missed: number,
+): void {
+  if (shootHookCount === 0 || rerolled === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, attacker)) {
+    REGISTRY.get(a.id)?.afterHitOneRerolls?.(ctx, attacker, rerolled, missed);
+  }
+}
+
+/** Runs `attacker`'s abilities that act once its Shoot ability has been resolved. */
+export function afterShoot(ctx: StepCtx, attacker: UnitState): void {
+  if (shootHookCount === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, attacker)) {
+    REGISTRY.get(a.id)?.afterShoot?.(ctx, attacker);
+  }
+}
+
+/**
+ * `unit` has just used a command (paid for and recorded): true when an effect on it makes the
+ * command have no effect (Mantle of Entrails).
+ */
+export function commandNegated(ctx: StepCtx, unit: UnitState): boolean {
+  for (const eff of effectsOnUnit(ctx.s, unit.id)) {
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectNegatesCommand?.(ctx, eff, unit)) return true;
+  }
+  return false;
+}
+
+/** Runs the abilities of `unit` that act once it has resolved 'Eruption of Fury' (Rusty Grater). */
+export function afterEruptionOfFury(ctx: StepCtx, unit: UnitState): void {
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    REGISTRY.get(a.id)?.afterEruptionOfFury?.(ctx, unit);
+  }
+}
+
+/** Abilities that ignore the first damage point allocated to a unit each phase (A Choice Cut). */
+export function ignoreFirstDamageDefinitions(): AbilityDefinition[] {
+  firstDamageCache ??= [...REGISTRY.values()].filter((d) => d.ignoresFirstDamage);
+  return firstDamageCache;
+}
+
 /** The unit `attacker`'s melee attacks must all target, when an effect says so (Murderous Duellist). */
 export function forcedFightTarget(
   scenario: Scenario,
@@ -333,6 +531,82 @@ export function forcedFightTarget(
     if (id) return id;
   }
   return undefined;
+}
+
+/** The unit all of `attacker`'s shooting attacks must target, when an effect says so (Ogor-Made Ammunition). */
+export function forcedShootTarget(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+): UnitId | undefined {
+  for (const eff of effectsOnUnit(state, attacker.id)) {
+    const id = REGISTRY.get(eff.id)?.effectForcedShootTarget?.(eff, attacker, scenario, state);
+    if (id) return id;
+  }
+  return undefined;
+}
+
+/**
+ * The mortal damage the effects on `target` inflict on `attacker` for these unmodified hit rolls
+ * of an attack that targets `target` (Tiny Braggarts: Mange), each with its source.
+ */
+export function hitRetaliation(
+  scenario: Scenario,
+  state: GameState,
+  target: UnitState,
+  attacker: UnitState,
+  mode: 'shoot' | 'fight',
+  hitDice: readonly number[],
+): { amount: number; source: string }[] {
+  const out: { amount: number; source: string }[] = [];
+  for (const eff of effectsOnUnit(state, target.id)) {
+    const def = REGISTRY.get(eff.id);
+    const n =
+      def?.effectHitRetaliation?.(eff, target, attacker, mode, hitDice, scenario, state) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  return out;
+}
+
+/** True when an ability of `unit` stops it being automatically destroyed (Avatar of Destruction). */
+export function avoidedAutoDestroy(ctx: StepCtx, unit: UnitState, source: string): boolean {
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    if (REGISTRY.get(a.id)?.avoidsAutoDestroy?.(ctx, unit, source)) return true;
+  }
+  return false;
+}
+
+/** Whether every failed hit roll of the attack `sit` is re-rolled by a warscroll ability (Gnoblar Minions). */
+export function rerollsFailedHits(
+  scenario: Scenario,
+  state: GameState,
+  sit: AttackSituation,
+): boolean {
+  return profileOf(scenario, sit.attacker).abilities.some((a) =>
+    REGISTRY.get(a.id)?.rerollsHits?.(sit.attacker, sit, scenario, state),
+  );
+}
+
+/**
+ * `target` was picked as the target of `source`'s activated ability `abilityId`: true when that
+ * ability comes from an artefact of power of `source`'s army and an ability of `target` makes it
+ * have no effect on it (Tiny Braggarts: Peggz).
+ */
+export function artefactShruggedOff(
+  ctx: StepCtx,
+  source: UnitState,
+  target: UnitState,
+  abilityId: string,
+): boolean {
+  if (target.owner === source.owner) return false;
+  const artefact = ctx.scenario.armies[source.owner].units.some((u) =>
+    u.enhancements.some((e) => e.ability.id === abilityId && /artefact/i.test(e.group)),
+  );
+  if (!artefact) return false;
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    if (REGISTRY.get(a.id)?.shrugsOffArtefact?.(ctx, target, source, abilityId)) return true;
+  }
+  return false;
 }
 
 /** Runs the crit hooks of the effects on `attacker` after an attack roll that scored critical hits. */
@@ -621,6 +895,13 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     }
   }
 
+  // Dreaded Far and Wide: negative modifiers to charge rolls and to their dice are ignored.
+  if (grants.ignoreNegativeCharge) {
+    grants.chargeRollModifier -= grants.chargeRollPenalty ?? 0;
+    delete grants.chargeRollPenalty;
+    delete grants.chargeDiceFewer;
+  }
+
   return grants;
 }
 
@@ -681,6 +962,20 @@ export function castOrChantRerollOf(
   return unitGrants(scenario, state, unit).castOrChantReroll ?? null;
 }
 
+/**
+ * `defence` with the unit's "unmodified save rolls of X+ cannot fail" (Brass Flesh) added; the
+ * same object when it has none.
+ */
+export function saveCannotFail<T extends { save: number }>(
+  defence: T,
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): T & { saveCannotFailOn?: number } {
+  const on = unitGrants(scenario, state, unit).saveCannotFailOn;
+  return on === undefined ? defence : { ...defence, saveCannotFailOn: on };
+}
+
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
@@ -701,23 +996,40 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.cannotRun) into.cannotRun = true;
   if (add.ignoreSaveModifiers) into.ignoreSaveModifiers = true;
   if (add.ignoreNegativeSaveModifiers) into.ignoreNegativeSaveModifiers = true;
+  if (add.ignorePositiveSaveModifiers) into.ignorePositiveSaveModifiers = true;
+  if (add.cannotMove) into.cannotMove = true;
+  if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
   }
   if (add.moveBonus) into.moveBonus = (into.moveBonus ?? 0) + add.moveBonus;
-  if (add.chargeRollModifier) into.chargeRollModifier += add.chargeRollModifier;
+  if (add.chargeRollModifier) {
+    into.chargeRollModifier += add.chargeRollModifier;
+    if (add.chargeRollModifier < 0) {
+      into.chargeRollPenalty = (into.chargeRollPenalty ?? 0) + add.chargeRollModifier;
+    }
+  }
   if (add.retreatAndShoot) into.retreatAndShoot = true;
   if (add.noRetreatDamage) into.noRetreatDamage = true;
   if (add.chargeMatchHighest) into.chargeMatchHighest = true;
   if (add.ignoreEnemyHitWoundPenalties) into.ignoreEnemyHitWoundPenalties = true;
   if (add.eruptionSixesImmune) into.eruptionSixesImmune = true;
+  if (add.chargeInCombat) into.chargeInCombat = true;
+  if (add.cannotCharge) into.cannotCharge = true;
+  if (add.coldFury) into.coldFury = true;
+  if (add.eruptionSixesThree) into.eruptionSixesThree = true;
+  if (add.saveCannotFailOn) {
+    into.saveCannotFailOn = Math.min(into.saveCannotFailOn ?? 7, add.saveCannotFailOn);
+  }
   if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
     into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];
   }
   if (add.retreatAndCharge) into.retreatAndCharge = true;
+  if (add.noFightThroughThePain) into.noFightThroughThePain = true;
+  if (add.cannotBeSetUpElsewhere) into.cannotBeSetUpElsewhere = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
@@ -728,6 +1040,10 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
   }
   if (add.chargeExtraDie) into.chargeExtraDie = add.chargeExtraDie;
+  if (add.chargeDieReroll) into.chargeDieReroll = add.chargeDieReroll;
+  if (add.castingRollBonus) {
+    into.castingRollBonus = (into.castingRollBonus ?? 0) + add.castingRollBonus;
+  }
   if (add.summonCastingBonus) {
     into.summonCastingBonus = (into.summonCastingBonus ?? 0) + add.summonCastingBonus;
   }
@@ -760,6 +1076,13 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
       add.unmodifiedHitsFailUpTo,
     );
   }
+  if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
+  if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
+  if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
+  if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
+  if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;
+  if (add.chantFailsOnTwo) into.chantFailsOnTwo = add.chantFailsOnTwo;
+  if (add.chargeDiscardDie) into.chargeDiscardDie = add.chargeDiscardDie;
 }
 
 /**
@@ -827,6 +1150,29 @@ export function isMagicDamageSource(scenario: Scenario, source: string): boolean
   return names.has(source);
 }
 
+const spellNames = new WeakMap<Scenario, Set<string>>();
+
+/**
+ * Whether damage with this `source` comes from a Spell ability or from an ability of a
+ * manifestation (not a prayer), matched by the ability's name (Blood Marked).
+ */
+export function isSpellDamageSource(scenario: Scenario, source: string): boolean {
+  let names = spellNames.get(scenario);
+  if (!names) {
+    names = new Set<string>();
+    for (const army of scenario.armies) {
+      for (const a of army.spellLore?.abilities ?? []) names.add(a.name);
+    }
+    for (const profile of Object.values(scenario.profiles)) {
+      for (const a of profile.abilities) {
+        if (profile.isManifestation || a.kind === 'spell') names.add(a.name);
+      }
+    }
+    spellNames.set(scenario, names);
+  }
+  return names.has(source);
+}
+
 export function effectiveWard(
   scenario: Scenario,
   state: GameState,
@@ -836,12 +1182,23 @@ export function effectiveWard(
   return g.disableWard ? undefined : g.ward;
 }
 
+/** Whether an effect on `unit` takes `keyword` away from it (Trapped!: no FLY). */
+function keywordRemoved(state: GameState, unit: UnitState, keyword: string): boolean {
+  if (removeKeywordCount === 0 || !state.effects || state.effects.length === 0) return false;
+  for (const eff of state.effects) {
+    if (eff.targetUnit !== unit.id) continue;
+    if (REGISTRY.get(eff.id)?.effectRemovesKeywords?.includes(keyword)) return true;
+  }
+  return false;
+}
+
 export function hasEffectiveKeyword(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
   keyword: string,
 ): boolean {
+  if (keywordRemoved(state, unit, keyword)) return false;
   if (hasKeyword(scenario, unit, keyword)) return true;
   return unitGrants(scenario, state, unit).keywords.includes(keyword);
 }
@@ -853,9 +1210,11 @@ export function hasAnyEffectiveKeyword(
   unit: UnitState,
   keywords: readonly string[],
 ): boolean {
-  if (keywords.some((kw) => hasKeyword(scenario, unit, kw))) return true;
+  const kept =
+    removeKeywordCount === 0 ? keywords : keywords.filter((kw) => !keywordRemoved(state, unit, kw));
+  if (kept.some((kw) => hasKeyword(scenario, unit, kw))) return true;
   const granted = unitGrants(scenario, state, unit).keywords;
-  return keywords.some((kw) => granted.includes(kw));
+  return kept.some((kw) => granted.includes(kw));
 }
 
 /**

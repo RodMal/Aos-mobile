@@ -7,6 +7,9 @@ import { blindingLightBlocks } from './abilities/manifestations.js';
 import { attackModifiers, sumModifiers } from '../rules/core/modifiers.js';
 import {
   abilityWeapon,
+  afterHitOneRerolls,
+  afterShoot,
+  hitOneRerollsOf,
   clearExpiredEffects,
   critOnOf,
   weaponAgainst,
@@ -15,8 +18,12 @@ import {
   onCritHits,
   effectiveWard,
   forcedFightTarget,
+  forcedShootTarget,
+  hitRetaliation,
   oneRerolls,
+  rerollsFailedHits,
   spendOneRerolls,
+  saveCannotFail,
   saveRetaliation,
   slainRetaliationDice,
   unitGrants,
@@ -24,6 +31,7 @@ import {
 } from './abilities/effects.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
 import { RerollNeeded } from './attack.js';
+import { modelWeaponsOf } from './modelWeapons.js';
 import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
@@ -94,8 +102,13 @@ export function weaponCarriers(
   weapon: Weapon,
 ): Set<number> | null {
   if (unit.isManifestation) return null;
+  const split = modelWeaponsOf(profileOf(scenario, unit).warscrollId);
+  if (split) return split(scenario, unit, weapon);
   const loadout = scenario.armies[unit.owner].list.units[unit.armyIndex]?.weapons;
   if (!loadout) return null;
+  // A Companion weapon belongs to the mount, whatever the rider carries (the Thundertusk's Ice
+  // Blast beside a Huskard's Chaintrap).
+  if (weapon.abilities.some((a) => a.t === 'companion')) return null;
   const profile = profileOf(scenario, unit);
   const named = profile.weapons.filter((w) => loadout[w.name] !== undefined);
   if (!named.some((w) => w.kind === weapon.kind)) return null;
@@ -148,6 +161,7 @@ export function weaponMods(
     {
       ignoreSaveModifiers: targetGrants.ignoreSaveModifiers,
       ignoreNegativeSaveModifiers: targetGrants.ignoreNegativeSaveModifiers,
+      ignorePositiveSaveModifiers: targetGrants.ignorePositiveSaveModifiers,
     },
   );
 }
@@ -216,6 +230,9 @@ export function weaponTargets(
       const b = unitBounds(scenario, e);
       return Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r <= maxRange + 1e-6;
     });
+    // Ogor-Made Ammunition: every shooting attack must target that unit.
+    const forcedShot = forcedShootTarget(scenario, state, unit);
+    if (forcedShot) candidates = candidates.filter((c) => c.id === forcedShot);
   } else {
     weapons = profile.weapons
       .filter((w) => w.kind === 'melee')
@@ -369,9 +386,13 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     if (indices.length === 0) continue;
     const tp = profileOf(scenario, target);
     // Dancing Blades: no ward rolls against the damage of a Quicksilver Swords attack.
-    const targetWard = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
-      ? null
-      : (effectiveWard(scenario, s, target) ?? null);
+    const noWards = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID);
+    let targetWard = noWards ? null : (effectiveWard(scenario, s, target) ?? null);
+    // Blood Marked: a better ward against the damage of a manifestation's attacks.
+    if (!noWards && attacker.isManifestation) {
+      const spellWard = unitGrants(scenario, s, target).spellWard;
+      if (spellWard) targetWard = Math.min(targetWard ?? 7, spellWard);
+    }
     const start = ctx.rng.state;
     const attacks = rollAttackCount(
       ctx.rng,
@@ -397,16 +418,27 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
           }
         : glamour;
     const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
+    // Powder Gnoblars: hit rolls of 1 re-rolled in a Shoot ability.
+    const hitOneRerolls = frame.mode === 'shoot' ? hitOneRerollsOf(scenario, s, attacker) : 0;
+    // Gnoblar Minions: every failed hit roll is re-rolled.
+    const rerollHits = rerollsFailedHits(scenario, s, {
+      attacker,
+      target,
+      weapon,
+      mode: frame.mode,
+    });
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
       roll = rollAttackSequence(ctx.rng, {
         weapon,
         attacks,
         mods,
-        target: { save: tp.save, ward: targetWard },
+        target: saveCannotFail({ save: tp.save, ward: targetWard }, scenario, s, target),
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
+        ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
+        ...(rerollHits ? { rerollFailed: { hit: true } } : {}),
         chooseReroll: (kind, die) => {
           if (answered < choices.length) return choices[answered++]!;
           throw new RerollNeeded(kind, die);
@@ -488,10 +520,15 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       dice: { ...roll.dice, ward: ward.dice },
     });
     if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
+    if (roll.hitOnes) {
+      afterHitOneRerolls(ctx, attacker, roll.hitOnes.rerolled, roll.hitOnes.missed);
+    }
     countHitOnes(s, attacker, roll.dice.hit);
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
+    // Tiny Braggarts (Mange) and The Right Motivation: hit rolls of 1 are mortal damage on it.
+    retaliation.push(...hitRetaliation(scenario, s, target, attacker, frame.mode, roll.dice.hit));
   }
   clearExpiredEffects(s, 'attack');
   allocatePending(ctx, {
@@ -511,7 +548,10 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
   }
   hitOnesMortal(ctx, attacker);
   // Burning Up: after the Burning Head's Shoot ability (I207).
-  if (frame.mode === 'shoot') burningUp(ctx, attacker);
+  if (frame.mode === 'shoot') {
+    burningUp(ctx, attacker);
+    afterShoot(ctx, attacker);
+  }
 }
 
 /** Counts unmodified hit rolls of 1 on effects that punish them (Curse of Scorched Metal). */
@@ -566,7 +606,14 @@ export function allocatePending(ctx: Ctx, frame: Extract<Frame, { t: 'allocate' 
     const rage = s.players[target.owner].rageDice ?? 0;
     // Faction terrain never acts or is acted for (owner's ruling): no Fight Through the Pain.
     const terrain = profileOf(ctx.scenario, target).isFactionTerrain;
-    if (amount > 0 && rage > 0 && target.status === 'battlefield' && !terrain) {
+    // Stoke the Flames: no rage dice can be spent for the target.
+    if (
+      amount > 0 &&
+      rage > 0 &&
+      target.status === 'battlefield' &&
+      !terrain &&
+      !unitGrants(ctx.scenario, s, target).noFightThroughThePain
+    ) {
       s.stack.push(frame);
       s.stack.push({
         t: 'reaction',

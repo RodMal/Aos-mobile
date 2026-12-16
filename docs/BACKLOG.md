@@ -38,44 +38,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Ogor Mawtribes (OM), then Blades of Khorne (BK), then Disciples of Tzeentch (DT).
 
-### OM1 Ogor Mawtribes data and catalog
-
-- **After D1a (PR 190) merges**, which moves the data pin to RodMal/aos-data-ogp `7dc28bc`
-- **Tier**: sonnet (agent `aos-faction`)
-- **Touches**: data
-- **Read**: `docs/factions/ogor-mawtribes.md`, `scripts/extract-data.mjs`, `data/SOURCE.md`, `src/data/catalog.ts`, `src/data/catalog.test.ts`
-- **Done when**: playbook step 1: `ogor-mawtribes` in `FACTIONS`, `pnpm data:extract` without `--refresh` writes `data/factions/ogor-mawtribes.json` at `7dc28bc` (other faction files unchanged, `lores.json` gains only Ogor lores); `data/SOURCE.md` lists it; catalog wiring; `catalog.test.ts` builds a playable profile for every warscroll; `pnpm game-hashes` IDENTICAL.
-
-### OM2 Ogor Mawtribes audit and the owner's list
-
-- **After OM1**; the owner's list is in the plan (The list)
-- **Tier**: sonnet (agent `aos-faction`)
-- **Touches**: docs
-- **Read**: `docs/factions/ogor-mawtribes.md`, `docs/ABILITIES.md` (Cities of Sigmar sections as the model), `data/factions/ogor-mawtribes.json`, `src/rules/army/legality.ts`
-- **Done when**: playbook step 2: a `docs/ABILITIES.md` section for the full Ogor range, every row Missing with a batch (OM4 battle traits and faction terrain; OM5 formations and enhancements; OM6 the list's warscrolls; OM6b-OM6e the rest of the range by group; OM7 Gut Magic, Everwinter and manifestations), each batch about 8 rows; the owner's list checked with `checkList` and written into the plan. Docs only.
-
-### OM3 An Ogor Mawtribes list to play
-
-- **After OM2**
-- **Tier**: sonnet (agent `aos-faction`)
-- **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `tests/sim/daughters-of-khaine.test.ts`, the CS3 e2e spec
-- **Done when**: playbook step 3; `importList` reads the GW app's "Scourge of Aqshy: " prefix (the export in the plan imports with no unmatched unit line).
-
-### OM4 to OM7 Ogor Mawtribes abilities
-
-- **After OM3**; batches as lettered in the OM2 audit
-- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
-- **Touches**: rules, engine
-- **Done when** (each batch): playbook step 4.
-
-### OM8 The NPC plays Ogor Mawtribes
-
-- **After OM7**
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Done when**: playbook step 5.
-
 ### OM9 Five factions everywhere
 
 - **After OM8**
@@ -83,12 +45,26 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6.
 
-### BK0 and DT0 Plan Blades of Khorne, then Disciples of Tzeentch
+### BK9 Six factions everywhere
 
-- **After OM9** (BK0), then after the last BK task (DT0)
+- **After BK8** (BK0 to BK8 are done: `docs/factions/blades-of-khorne.md`)
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Blades of Khorne.
+
+### FW1 December 2026 battlescroll for the new factions
+
+- **After** BSData (and the fork the data is pinned to) carries the December 2026 battlescroll; points and rules come only from the data (`data/SOURCE.md`), never from GW's PDFs
+- **Tier**: sonnet+review (agent `aos-faction`)
+- **Touches**: data, rules, lists
+- **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
+
+### DT0 Plan Disciples of Tzeentch
+
+- **After BK9**
 - **Tier**: sonnet
 - **Touches**: docs
-- **Done when**: playbook step 0 for each, from the data at the pin (both are in the fork at `7dc28bc`: Blades of Khorne 45 warscrolls, Disciples of Tzeentch 39).
+- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
 
 ## Waiting on the owner
 

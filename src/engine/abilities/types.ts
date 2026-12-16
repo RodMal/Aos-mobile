@@ -33,6 +33,15 @@ export interface UnitGrants {
   ignoreSaveModifiers?: boolean;
   /** Negative modifiers to the unit's save rolls (including Rend) are ignored (Witchbrew). */
   ignoreNegativeSaveModifiers?: boolean;
+  /**
+   * Positive modifiers to the unit's save rolls (including a negative Rend modifier) are ignored
+   * (Blood-drenched: Wild-eyed Brutality).
+   */
+  ignorePositiveSaveModifiers?: boolean;
+  /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
+  cannotMove?: boolean;
+  /** Added to the unit's chanting rolls only (Words of Hate). */
+  chantingBonus?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -86,8 +95,15 @@ export interface UnitGrants {
    * to a maximum of 3 (Stegadon Charge).
    */
   chargeExtraDie?: string;
+  /**
+   * The ability (by name) that re-rolls 1 dice of the unit's failed charge roll, the lowest
+   * (Pitiless Warlord). Once per charge.
+   */
+  chargeDieReroll?: string;
   /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
   summonCastingBonus?: number;
+  /** Added to the unit's casting rolls only, not chanting rolls (Hexgorgers: -1 for each part). */
+  castingRollBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
   banishBonus?: number;
   /** Extra dice for the unit's rally rolls (Icon of Slaughter). */
@@ -118,6 +134,66 @@ export interface UnitGrants {
   weaponAbilitiesOff?: boolean;
   /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
   weaponWardPenalty?: Record<string, number>;
+  /**
+   * Negative modifiers to hit and wound rolls for the unit's non-Companion attacks are ignored
+   * (Dreaded Far and Wide).
+   */
+  ignoreNegativeHitWound?: boolean;
+  /** Negative modifiers to hit and wound rolls for the unit's combat attacks are ignored (Key to the Larder). */
+  ignoreNegativeCombatHitWound?: boolean;
+  /**
+   * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
+   * are ignored (Dreaded Far and Wide).
+   */
+  ignoreNegativeCharge?: boolean;
+  /** The negative part of `chargeRollModifier` (kept so that `ignoreNegativeCharge` can drop it). */
+  chargeRollPenalty?: number;
+  /** The unit can use Charge abilities even while it is in combat (Snow Plough). */
+  chargeInCombat?: boolean;
+  /** The unit cannot use Charge abilities (Plough the Icepath). */
+  cannotCharge?: boolean;
+  /**
+   * The unit's Eruption of Fury inflicts 3 mortal damage (not D3) per unmodified 6 on each enemy
+   * unit in combat with it, and 1 (not D3) on itself per unmodified 1 (Cold Fury).
+   */
+  coldFury?: boolean;
+  /**
+   * The unit's Eruption of Fury inflicts 3 mortal damage (not D3) per unmodified 6 on each enemy
+   * unit in combat with it; its 1s are unchanged (Blade-Limbs).
+   */
+  eruptionSixesThree?: boolean;
+  /** Unmodified save rolls of this value or more for the unit cannot fail (Brass Flesh: 5). */
+  saveCannotFailOn?: number;
+  /**
+   * Ward against damage inflicted by Spell abilities and by abilities (and attacks) of
+   * manifestations, not prayers (Blood Marked).
+   */
+  spellWard?: number;
+  /**
+   * The ability (by name) that makes the unit's casting roll a miscast when 2 or more of its dice
+   * are a 1 or 2 (Hunters of Mystics, on enemy Wizards near the Flesh Hounds).
+   */
+  miscastOnLowPair?: string;
+  /**
+   * An unmodified chanting roll of 2 for the unit fails, and an effect of the id `barEffect` (one
+   * with `effectBarsRitualPoints`) is laid on it for the rest of the phase (Hunters of Mystics).
+   */
+  chantFailsOnTwo?: { name: string; barEffect: string };
+  /**
+   * The ability (by name) that rolls 1 more dice for the unit's charge rolls, to a maximum of 3,
+   * and discards 1 of them, the lowest (Beckon the Hunt).
+   */
+  chargeDiscardDie?: string;
+  /**
+   * Enemy units' owner cannot spend rage dice for Fight Through the Pain when damage is allocated
+   * to the unit (Stoke the Flames: enemy units in combat with its target).
+   */
+  noFightThroughThePain?: boolean;
+  /**
+   * The unit cannot be removed from the battlefield by an ability that would set it up elsewhere
+   * on the battlefield or in reserve (Fetters of Blood).
+   */
+  cannotBeSetUpElsewhere?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -284,6 +360,12 @@ export interface AbilityDefinition {
    */
   /** The unit can use the 'Unbind' ability as if it had Wizard (1) (Runes of Spellbreaking). */
   unbindsAsWizard?: boolean;
+  /**
+   * The unit can use the 'Unbind' ability as if it had Wizard (N), even with no Wizard or Priest
+   * level of its own (Brass Collar of Khorne): N unbinding attempts a turn. A function gives the
+   * level now (Grisly Trophies of the Gorechosen of Dromm: only while Dromm is on the battlefield).
+   */
+  unbindLevel?: number | ((unit: UnitState, scenario: Scenario) => number);
   noCritsAgainst?: (
     self: UnitState,
     sit: AttackSituation,
@@ -472,6 +554,17 @@ export interface AbilityDefinition {
     state: GameState,
   ) => number | undefined;
   /**
+   * Added to the control score of any `unit` (not only the effect's target) while the effect is
+   * in play, once for each objective it contests; a negative value cannot take the unit's score on
+   * an objective below 0 (Feast Upon Their Bones).
+   */
+  effectAuraControlScoreBonus?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
+  /**
    * The next time the effect's target makes attacks, each unmodified hit roll of 1 is counted;
    * once those attacks are resolved, that much mortal damage is inflicted on it and the effect
    * ends (Curse of Scorched Metal).
@@ -497,5 +590,134 @@ export interface AbilityDefinition {
     attackerIdx: number,
     target: UnitState,
     targetIdx: number,
+  ) => boolean;
+  /**
+   * Called once a unit whose abilities (warscroll or enhancement) include this one has resolved
+   * 'Eruption of Fury' (Rusty Grater).
+   */
+  afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
+  /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
+  effectPreventsPileIn?: boolean;
+  /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */
+  effectBarsRitualPoints?: boolean;
+  /** A unit with an ActiveEffect of this id can pass through models in enemy units (Crushing Onslaught). */
+  effectPassesThroughEnemyModels?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: the enemy unit `unit`'s pile-in moves must be
+   * made toward (no model ending further from it), or undefined (Ensnaring Lash).
+   */
+  effectPileInTarget?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * Called for `self`, a unit on the battlefield whose warscroll has this ability, when 'Eruption
+   * of Fury' has been declared for `erupting` (either army), before it is resolved (Drawn to
+   * Slaughter).
+   */
+  onEruptionDeclared?: (ctx: StepCtx, erupting: UnitState, self: UnitState) => void;
+  /**
+   * While an ActiveEffect of this id is in play: true when `unit` (any unit, not only the
+   * effect's target) cannot use RAMPAGE abilities now (Big Name: Giant-wrestler).
+   */
+  /**
+   * Keywords the effect's target (`targetUnit`) does not have while an ActiveEffect of this id is
+   * on it, even when its warscroll gives them (Trapped!: the target does not have FLY).
+   */
+  effectRemovesKeywords?: readonly string[];
+  effectAuraPreventsRampage?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), the range and visibility of
+   * its next non-Summon spell are measured from the effect's `sourceUnit` instead, which is also
+   * treated as the caster for unbinding; the effect is then used up (Conduits of Gut Magic).
+   */
+  effectSpellFrom?: boolean;
+  /**
+   * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
+   * used by `source`: true when that ability has no effect on it (Been There, Done That). The
+   * definition rolls and records its own use.
+   */
+  shrugsOffAbility?: (
+    ctx: StepCtx,
+    self: UnitState,
+    source: UnitState,
+    abilityId: string,
+  ) => boolean;
+  /**
+   * Shooting attacks by a unit with this ability: how many unmodified hit rolls of 1 it may
+   * re-roll in its current Shoot ability (Powder Gnoblars), 0 for none.
+   */
+  hitOneRerolls?: (self: UnitState, scenario: Scenario, state: GameState) => number;
+  /**
+   * After one allocation of such shooting attacks: how many hit rolls of 1 were re-rolled and
+   * how many of those re-rolled attacks missed.
+   */
+  afterHitOneRerolls?: (ctx: StepCtx, self: UnitState, rerolled: number, missed: number) => void;
+  /** Once a unit with this ability has resolved a Shoot ability's attacks (Powder Gnoblars). */
+  afterShoot?: (ctx: StepCtx, self: UnitState) => void;
+  /**
+   * While an ActiveEffect of this id is on a unit, each time that unit uses a command: true when
+   * the command has no effect (it is still paid for and counts as used; Mantle of Entrails).
+   */
+  effectNegatesCommand?: (ctx: StepCtx, effect: ActiveEffect, unit: UnitState) => boolean;
+  /**
+   * The first damage point that would be allocated to `unit` each phase is ignored when this
+   * returns true (A Choice Cut). Asked for every unit damage is allocated to, so it must be cheap
+   * for units it does not cover.
+   */
+  ignoresFirstDamage?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+  /**
+   * An effect on `target`: the mortal damage to inflict on `attacker` once its attacks are
+   * resolved, for these unmodified hit rolls of an attack that targets `target` (Tiny Braggarts:
+   * Mange, 1 for each 1), or 0.
+   */
+  effectHitRetaliation?: (
+    effect: ActiveEffect,
+    target: UnitState,
+    attacker: UnitState,
+    mode: 'shoot' | 'fight',
+    hitDice: readonly number[],
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
+  /**
+   * While an ActiveEffect of this id is on `attacker`, the unit all its shooting attacks must
+   * target (Ogor-Made Ammunition), else undefined.
+   */
+  effectForcedShootTarget?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * `unit` (a unit with this ability) would be automatically destroyed now: return true when the
+   * ability stops it (Avatar of Destruction); the definition applies the rest itself.
+   */
+  avoidsAutoDestroy?: (ctx: StepCtx, unit: UnitState, source: string) => boolean;
+  /** Every failed hit roll for the attack `sit` by a unit with this ability is re-rolled (Gnoblar Minions). */
+  rerollsHits?: (
+    self: UnitState,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * `self` (a unit with this ability) was picked as the target of `source`'s activated ability
+   * `abilityId`, from an artefact of power of `source`'s army: true when it has no effect on
+   * `self` (Tiny Braggarts: Peggz).
+   */
+  shrugsOffArtefact?: (
+    ctx: StepCtx,
+    self: UnitState,
+    source: UnitState,
+    abilityId: string,
   ) => boolean;
 }

@@ -465,10 +465,44 @@ export function relocateViolations(
       const holder = relocate.target ? state.units[relocate.target] : undefined;
       const holderFps =
         holder && holder.status === 'battlefield' ? unitFootprints(scenario, holder) : [];
-      if (!footprintsWithin(fps, holderFps, COMBAT_RANGE)) {
+      // Horn Toss sets `reach`: within 1" of the Ogor Monster rather than in combat.
+      const reach = relocate.reach ?? COMBAT_RANGE;
+      if (!footprintsWithin(fps, holderFps, reach)) {
         out.push({
           code: 'TOO_FAR',
-          message: `Must be set up in combat with ${holder?.name ?? 'the Shadowstalkers'}.`,
+          message:
+            relocate.reach === undefined
+              ? `Must be set up in combat with ${holder?.name ?? 'the Shadowstalkers'}.`
+              : `Must be set up within ${reach}" of ${holder?.name ?? 'the unit'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'duel': {
+      // Drawn by Blood: in combat with the enemy Hero, and with no other enemy unit.
+      const foe = relocate.target ? state.units[relocate.target] : undefined;
+      const foeFps = foe && foe.status === 'battlefield' ? unitFootprints(scenario, foe) : [];
+      if (!footprintsWithin(fps, foeFps, COMBAT_RANGE)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up in combat with ${foe?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      const others = state.unitOrder
+        .map((id) => state.units[id]!)
+        .filter(
+          (u) =>
+            u.owner !== unit.owner &&
+            u.status === 'battlefield' &&
+            u.id !== relocate.target &&
+            !isFactionTerrainUnit(scenario, u),
+        );
+      if (others.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
+        out.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message: 'Cannot be set up in combat with any other enemy unit.',
           models: all(),
         });
       }
@@ -517,6 +551,52 @@ export function relocateViolations(
         out.push({
           code: 'TOO_FAR',
           message: `Must be set up wholly within ${range}" of a battlefield edge.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'jaws': {
+      // Closing the Jaws: wholly within 9" of a battlefield edge and of the Beastclaw Hero (I302).
+      const range = relocate.reach ?? EMERGE_GAP;
+      const strips = edgeStrips(scenario, range);
+      const hero = relocate.target ? state.units[relocate.target] : undefined;
+      const heroFps = hero && hero.status === 'battlefield' ? unitFootprints(scenario, hero) : [];
+      const nearEdge = strips.some((strip) => fps.every((fp) => footprintInsidePolygon(fp, strip)));
+      const nearHero = fps.every((fp) => footprintWhollyWithin(fp, heroFps, range));
+      if (!nearEdge || !nearHero) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a battlefield edge and of ${hero?.name ?? 'the Hero'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'maw': {
+      // Step Away from the Maw: wholly within 3" of the Mawpit, from where it stands or stood
+      // (a demolished Mawpit's models keep their place) (I305).
+      const maw = relocate.target ? state.units[relocate.target] : undefined;
+      const range = relocate.reach ?? COMBAT_RANGE;
+      const mawFps = maw ? maw.models.map((_, i) => modelFootprint(scenario, maw, i)) : [];
+      if (!fps.every((fp) => footprintWhollyWithin(fp, mawFps, range))) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of ${maw?.name ?? 'the Mawpit'}.`,
+          models: all(),
+        });
+      }
+      break;
+    }
+    case 'frosts': {
+      // Through the Frosts: wholly within 3" of a terrain feature (I322).
+      const range = relocate.reach ?? SHADOWCREEP_RANGE;
+      if (
+        !terrainFeatures(scenario, state).some((f) => whollyWithinFeature(scenario, f, fps, range))
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up wholly within ${range}" of a terrain feature.`,
           models: all(),
         });
       }
@@ -665,7 +745,11 @@ export function relocateGap(kind: Relocation['kind']): number {
       return SHADOW_LEAP_GAP;
     case 'emerge':
     case 'edge':
+    case 'jaws':
+    case 'frosts':
       return EMERGE_GAP;
+    case 'maw':
+      return COMBAT_RANGE;
     case 'corner':
       return 3;
     case 'deathlyPassage':

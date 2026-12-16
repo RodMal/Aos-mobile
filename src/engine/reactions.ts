@@ -25,6 +25,7 @@ import {
   endOfMovementAbilities,
   endOfPhaseAbilities,
   kindOfAbilityId,
+  startOfCombatAbilities,
   useReactionAbility,
 } from './anyPhase.js';
 import { opponent, unitsOf } from './query.js';
@@ -170,8 +171,8 @@ export function answerReaction(ctx: Ctx, action: Action): void {
         (o) => o.command === action.command && o.unit === action.unit,
       );
       if (!ok) illegal('That reaction is not available.');
-      useCommandOn(ctx, 'allOutDefence', s.units[action.unit]!);
-      defended = [action.unit];
+      // Mantle of Entrails: All-out Defence with no effect defends nothing.
+      if (useCommandOn(ctx, 'allOutDefence', s.units[action.unit]!)) defended = [action.unit];
     } else if (action.t !== 'pass') {
       illegal('Use a reaction or pass.');
     }
@@ -212,8 +213,13 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     }
     return;
   }
+  // The start-of-combat window shows its abilities as they are now (`startOfCombatOptions`), not
+  // as it opened: an earlier one may have brought a unit into range (Ceaseless Violence).
+  const offered = reaction.window
+    ? startOfCombatAbilities(ctx.scenario, s, reaction.player)
+    : reaction.options;
   if (reaction.trigger === 'start:combat') keepWindowOpen(ctx, reaction, action);
-  if (useReactionAbility(ctx, reaction.options, action)) return;
+  if (useReactionAbility(ctx, offered, action)) return;
   if (action.t === 'ability' && action.abilityId === HUNTMASTERS_STRIKE_ID) {
     const ok = reaction.options.some(
       (o) => o.ability === 'huntmastersStrike' && o.unit === action.unit,
