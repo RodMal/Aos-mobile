@@ -440,7 +440,7 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **116 implemented, 0 partly, 6 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                         | Unit or group                               | BSData id           | Status                        | Task |
 | ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
@@ -560,12 +560,12 @@ Counts: **116 implemented, 0 partly, 6 missing** (122 rows). These rows are not 
 | Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Implemented (OM6e, I360)      | OM6e |
 | Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Implemented (OM6e)            | OM6e |
 | The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Implemented (OM6e, I357)      | OM6e |
-| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Missing                       | OM7  |
-| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Missing                       | OM7  |
-| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Missing                       | OM7  |
-| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Missing                       | OM7  |
-| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Missing                       | OM7  |
-| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Missing                       | OM7  |
+| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Implemented (OM7, I363)       | OM7  |
+| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Implemented (OM7, I363)       | OM7  |
+| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Implemented (OM7, I363)       | OM7  |
+| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Implemented (OM7, I363)       | OM7  |
+| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Implemented (OM7, I363)       | OM7  |
+| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Implemented (OM7, I363)       | OM7  |
 
 ## Summoned manifestations
 
