@@ -87,7 +87,13 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
 export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
   const power = Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit));
-  return Math.max(0, power - (unit.castsUsed ?? 0) - (unit.powerLevelPenalty ?? 0));
+  return Math.max(
+    0,
+    power -
+      (unit.castsUsed ?? 0) -
+      (unit.powerLevelPenalty ?? 0) -
+      (unit.powerLevelAuraPenalty ?? 0),
+  );
 }
 
 /** Place of Power boons that change magic (Core Rules / GHB 2026-27, docs I36). */

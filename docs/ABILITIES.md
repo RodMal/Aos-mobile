@@ -443,132 +443,132 @@ Audit of 2026-12-14 (the owner asked for the full range), from `data/factions/ci
 
 Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait, the Mawpit, every formation and enhancement, every warscroll ability and the faction's spell and prayer lores (the owner asked for all their rules). The built-in list is the owner's Las Vegas Open 2026 list (`docs/factions/ogor-mawtribes.md`, The list); its warscrolls are batch OM6. The manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **0 implemented, 0 partly, 122 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **7 implemented, 0 partly, 115 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
-| Ability                         | Unit or group                               | BSData id           | Status  | Task |
-| ------------------------------- | ------------------------------------------- | ------------------- | ------- | ---- |
-| Eat 'Em Alive                   | Battle traits                               | 9f51-0b9d-387e-f209 | Missing | OM4  |
-| Bull Charge                     | Battle traits                               | af33-ad3b-ecfd-28aa | Missing | OM4  |
-| Jaws of the Beast               | Battle traits                               | f64a-7291-75dd-646d | Missing | OM4  |
-| Closing the Jaws                | Battle traits                               | 9488-ba78-79fe-da9a | Missing | OM4  |
-| Hungry Sinkhole                 | Mawpit (faction terrain)                    | 4afc-abf2-4777-fa14 | Missing | OM4  |
-| Feed the Maw                    | Mawpit (faction terrain)                    | 0856-aeb1-2830-2553 | Missing | OM4  |
-| Step Away from the Maw          | Mawpit (faction terrain)                    | 35cf-4d00-b749-7096 | Missing | OM4  |
-| Feast of Bloodshed              | Hunger-Filled Tribe (formation)             | 3c5d-5de4-0320-8913 | Missing | OM5  |
-| Smash and Grab                  | Vanguard of the Mawpath (formation)         | c4de-f11d-f9ab-0f61 | Missing | OM5  |
-| Prowling Predators              | Hinterland Hunters (formation)              | d82f-10d6-702a-eadc | Missing | OM5  |
-| Grub's Up, Mateys!              | Maw-Cult Fanatics (formation)               | eb4f-7ba2-6a2d-988d | Missing | OM5  |
-| Leave Not a Morsel              | Heroic Traits                               | aeac-1f3f-e463-c025 | Missing | OM5  |
-| Dreaded Far and Wide            | Heroic Traits                               | ebcf-81b7-f136-b6db | Missing | OM5  |
-| The Crusherguts                 | Heroic Traits                               | 21b3-86a4-4748-bcd5 | Missing | OM5  |
-| A Choice Cut                    | Artefacts of Power                          | 7aab-3be9-e869-af49 | Missing | OM5  |
-| Rusty Grater                    | Artefacts of Power                          | d002-15f5-a3e3-2289 | Missing | OM5  |
-| Key to the Larder               | Artefacts of Power                          | 0b6b-1c8b-3b3b-dc36 | Missing | OM5  |
-| Trophy Rack                     | Artefacts of Power                          | f96f-c778-c701-56eb | Missing | OM5  |
-| Carvalox Hide                   | Artefacts of Power                          | 0137-ba57-4ee0-7ae0 | Missing | OM5  |
-| Mantle of Entrails              | Artefacts of Power                          | 935a-8605-77e6-9a0f | Missing | OM5  |
-| Extremely Obstinate             | Monstrous Traits                            | 5722-6058-41d1-56e4 | Missing | OM5  |
-| Horn Toss                       | Monstrous Traits                            | a94b-92dc-954f-df41 | Missing | OM5  |
-| Grumpy Alpha                    | Monstrous Traits                            | 0fd4-da4f-3493-2dc8 | Missing | OM5  |
-| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Missing | OM6  |
-| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Missing | OM6  |
-| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Missing | OM6  |
-| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Missing | OM6  |
-| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Missing | OM6  |
-| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Missing | OM6  |
-| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Missing | OM6  |
-| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Missing | OM6  |
-| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Missing | OM6  |
-| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Missing | OM6  |
-| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Missing | OM6  |
-| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Missing | OM6  |
-| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Missing | OM6b |
-| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Missing | OM6b |
-| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Missing | OM6b |
-| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Missing | OM6b |
-| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Missing | OM6b |
-| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Missing | OM6b |
-| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Missing | OM6b |
-| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Missing | OM6b |
-| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Missing | OM6b |
-| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Missing | OM6b |
-| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Missing | OM6b |
-| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Missing | OM6b |
-| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Missing | OM6c |
-| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Missing | OM6c |
-| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Missing | OM6c |
-| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Missing | OM6c |
-| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Missing | OM6c |
-| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Missing | OM6c |
-| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Missing | OM6c |
-| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Missing | OM6c |
-| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Missing | OM6c |
-| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Missing | OM6c |
-| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Missing | OM6d |
-| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Missing | OM6d |
-| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Missing | OM6d |
-| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Missing | OM6d |
-| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Missing | OM6d |
-| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Missing | OM6d |
-| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Missing | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Missing | OM6d |
-| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Missing | OM6d |
-| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Missing | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Missing | OM6d |
-| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Missing | OM6d |
-| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Missing | OM6d |
-| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Missing | OM6d |
-| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Missing | OM6d |
-| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Missing | OM6d |
-| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Missing | OM6d |
-| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Missing | OM6d |
-| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Missing | OM6d |
-| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Missing | OM6d |
-| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Missing | OM6d |
-| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Missing | OM6d |
-| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Missing | OM6d |
-| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Missing | OM6d |
-| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Missing | OM6d |
-| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Missing | OM6d |
-| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Missing | OM6d |
-| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Missing | OM6d |
-| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Missing | OM6d |
-| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Missing | OM6d |
-| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Missing | OM6d |
-| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Missing | OM6d |
-| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Missing | OM6e |
-| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Missing | OM6e |
-| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Missing | OM6e |
-| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Missing | OM6e |
-| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Missing | OM6e |
-| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Missing | OM6e |
-| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Missing | OM6e |
-| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Missing | OM6e |
-| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Missing | OM6e |
-| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Missing | OM6e |
-| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Missing | OM6e |
-| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Missing | OM6e |
-| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Missing | OM6e |
-| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Missing | OM6e |
-| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Missing | OM6e |
-| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Missing | OM6e |
-| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Missing | OM6e |
-| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Missing | OM6e |
-| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Missing | OM6e |
-| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Missing | OM6e |
-| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Missing | OM6e |
-| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Missing | OM6e |
-| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Missing | OM6e |
-| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Missing | OM6e |
-| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Missing | OM6e |
-| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Missing | OM6e |
-| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Missing | OM6e |
-| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Missing | OM7  |
-| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Missing | OM7  |
-| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Missing | OM7  |
-| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Missing | OM7  |
-| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Missing | OM7  |
-| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Missing | OM7  |
+| Ability                         | Unit or group                               | BSData id           | Status                  | Task |
+| ------------------------------- | ------------------------------------------- | ------------------- | ----------------------- | ---- |
+| Eat 'Em Alive                   | Battle traits                               | 9f51-0b9d-387e-f209 | Implemented (OM4, I300) | OM4  |
+| Bull Charge                     | Battle traits                               | af33-ad3b-ecfd-28aa | Implemented (OM4, I301) | OM4  |
+| Jaws of the Beast               | Battle traits                               | f64a-7291-75dd-646d | Implemented (OM4, I302) | OM4  |
+| Closing the Jaws                | Battle traits                               | 9488-ba78-79fe-da9a | Implemented (OM4, I302) | OM4  |
+| Hungry Sinkhole                 | Mawpit (faction terrain)                    | 4afc-abf2-4777-fa14 | Implemented (OM4, I303) | OM4  |
+| Feed the Maw                    | Mawpit (faction terrain)                    | 0856-aeb1-2830-2553 | Implemented (OM4, I304) | OM4  |
+| Step Away from the Maw          | Mawpit (faction terrain)                    | 35cf-4d00-b749-7096 | Implemented (OM4, I305) | OM4  |
+| Feast of Bloodshed              | Hunger-Filled Tribe (formation)             | 3c5d-5de4-0320-8913 | Missing                 | OM5  |
+| Smash and Grab                  | Vanguard of the Mawpath (formation)         | c4de-f11d-f9ab-0f61 | Missing                 | OM5  |
+| Prowling Predators              | Hinterland Hunters (formation)              | d82f-10d6-702a-eadc | Missing                 | OM5  |
+| Grub's Up, Mateys!              | Maw-Cult Fanatics (formation)               | eb4f-7ba2-6a2d-988d | Missing                 | OM5  |
+| Leave Not a Morsel              | Heroic Traits                               | aeac-1f3f-e463-c025 | Missing                 | OM5  |
+| Dreaded Far and Wide            | Heroic Traits                               | ebcf-81b7-f136-b6db | Missing                 | OM5  |
+| The Crusherguts                 | Heroic Traits                               | 21b3-86a4-4748-bcd5 | Missing                 | OM5  |
+| A Choice Cut                    | Artefacts of Power                          | 7aab-3be9-e869-af49 | Missing                 | OM5  |
+| Rusty Grater                    | Artefacts of Power                          | d002-15f5-a3e3-2289 | Missing                 | OM5  |
+| Key to the Larder               | Artefacts of Power                          | 0b6b-1c8b-3b3b-dc36 | Missing                 | OM5  |
+| Trophy Rack                     | Artefacts of Power                          | f96f-c778-c701-56eb | Missing                 | OM5  |
+| Carvalox Hide                   | Artefacts of Power                          | 0137-ba57-4ee0-7ae0 | Missing                 | OM5  |
+| Mantle of Entrails              | Artefacts of Power                          | 935a-8605-77e6-9a0f | Missing                 | OM5  |
+| Extremely Obstinate             | Monstrous Traits                            | 5722-6058-41d1-56e4 | Missing                 | OM5  |
+| Horn Toss                       | Monstrous Traits                            | a94b-92dc-954f-df41 | Missing                 | OM5  |
+| Grumpy Alpha                    | Monstrous Traits                            | 0fd4-da4f-3493-2dc8 | Missing                 | OM5  |
+| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Missing                 | OM6  |
+| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Missing                 | OM6  |
+| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Missing                 | OM6  |
+| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Missing                 | OM6  |
+| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Missing                 | OM6  |
+| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Missing                 | OM6  |
+| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Missing                 | OM6  |
+| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Missing                 | OM6  |
+| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Missing                 | OM6  |
+| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Missing                 | OM6  |
+| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Missing                 | OM6  |
+| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Missing                 | OM6  |
+| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Missing                 | OM6b |
+| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Missing                 | OM6b |
+| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Missing                 | OM6b |
+| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Missing                 | OM6b |
+| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Missing                 | OM6b |
+| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Missing                 | OM6b |
+| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Missing                 | OM6b |
+| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Missing                 | OM6b |
+| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Missing                 | OM6b |
+| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Missing                 | OM6b |
+| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Missing                 | OM6b |
+| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Missing                 | OM6b |
+| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Missing                 | OM6c |
+| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Missing                 | OM6c |
+| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Missing                 | OM6c |
+| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Missing                 | OM6c |
+| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Missing                 | OM6c |
+| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Missing                 | OM6c |
+| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Missing                 | OM6c |
+| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Missing                 | OM6c |
+| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Missing                 | OM6c |
+| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Missing                 | OM6c |
+| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Missing                 | OM6d |
+| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Missing                 | OM6d |
+| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Missing                 | OM6d |
+| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Missing                 | OM6d |
+| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Missing                 | OM6d |
+| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Missing                 | OM6d |
+| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Missing                 | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Missing                 | OM6d |
+| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Missing                 | OM6d |
+| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Missing                 | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Missing                 | OM6d |
+| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Missing                 | OM6d |
+| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Missing                 | OM6d |
+| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Missing                 | OM6d |
+| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Missing                 | OM6d |
+| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Missing                 | OM6d |
+| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Missing                 | OM6d |
+| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Missing                 | OM6d |
+| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Missing                 | OM6d |
+| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Missing                 | OM6d |
+| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Missing                 | OM6d |
+| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Missing                 | OM6d |
+| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Missing                 | OM6d |
+| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Missing                 | OM6d |
+| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Missing                 | OM6d |
+| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Missing                 | OM6d |
+| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Missing                 | OM6d |
+| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Missing                 | OM6d |
+| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Missing                 | OM6d |
+| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Missing                 | OM6d |
+| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Missing                 | OM6d |
+| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Missing                 | OM6d |
+| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Missing                 | OM6e |
+| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Missing                 | OM6e |
+| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Missing                 | OM6e |
+| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Missing                 | OM6e |
+| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Missing                 | OM6e |
+| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Missing                 | OM6e |
+| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Missing                 | OM6e |
+| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Missing                 | OM6e |
+| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Missing                 | OM6e |
+| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Missing                 | OM6e |
+| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Missing                 | OM6e |
+| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Missing                 | OM6e |
+| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Missing                 | OM6e |
+| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Missing                 | OM6e |
+| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Missing                 | OM6e |
+| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Missing                 | OM6e |
+| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Missing                 | OM6e |
+| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Missing                 | OM6e |
+| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Missing                 | OM6e |
+| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Missing                 | OM6e |
+| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Missing                 | OM6e |
+| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Missing                 | OM6e |
+| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Missing                 | OM6e |
+| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Missing                 | OM6e |
+| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Missing                 | OM6e |
+| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Missing                 | OM6e |
+| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Missing                 | OM6e |
+| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Missing                 | OM7  |
+| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Missing                 | OM7  |
+| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Missing                 | OM7  |
+| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Missing                 | OM7  |
+| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Missing                 | OM7  |
+| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Missing                 | OM7  |
 
 ## Summoned manifestations
 
