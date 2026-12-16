@@ -65,7 +65,7 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Tier**: sonnet (agent `aos-faction`)
 - **Touches**: data, rules, e2e
 - **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `tests/sim/blades-of-khorne.test.ts`, `tests/e2e/blades-of-khorne.spec.ts`
-- **Done when**: playbook step 3; the owner's export (`tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt`) imports with nothing unmatched and is legal at 2000 points or less; built in as "Disciples of Tzeentch: Malevolent Schemers".
+- **Done when**: playbook step 3; the owner's export (`tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt`) imports with nothing unmatched and is legal at 2000 points or less; built in as "Disciples of Tzeentch: Malevolent Schemers" in `BUILT_IN_LISTS`, with legality, sim (`tests/sim/disciples-of-tzeentch.test.ts`) and e2e (`tests/e2e/disciples-of-tzeentch.spec.ts`) tests. Already in: the fixture and its import test in `src/data/listImport.test.ts`, which pins the data's 2050 points and changes with the ruling or FW1.
 
 ### DT4 to DT7 Disciples of Tzeentch abilities
 

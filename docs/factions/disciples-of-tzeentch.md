@@ -38,14 +38,14 @@ Abilities that need a new engine hook get a task of their own (playbook step 4).
 
 ## The list
 
-The owner's tournament list (2026-12-16), from the GW app (General's Handbook 2026-27, 3 drops): `tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt`, to be built in as "Disciples of Tzeentch: Malevolent Schemers" (DT3).
+The owner's tournament list (2026-12-16), from the GW app (General's Handbook 2026-27, 3 drops): `tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt` (verbatim), to be built in as "Disciples of Tzeentch: Malevolent Schemers" (DT3).
 
 - Malevolent Schemers; Lore of Fate; Manifestations of Tzeentch; Burning for Vengeance and Flanking Firestorm; Argent Shard.
 - General's Regiment: Lord of Change (General; Fate Slicer); reinforced Blue Horrors and Brimstone Horrors; Chaos Spawn of Tzeentch; Fatemaster; reinforced Tzaangors.
 - Regiment 1: Curseling, Eye of Tzeentch; Chaos Spawn of Tzeentch; Kairic Acolytes.
 - Regiment 2: Fateskimmer, Herald of Tzeentch on Burning Chariot (Silver Summoner); Burning Chariot of Tzeentch (Vision of Arcane Sacrifice); 2 Screamers of Tzeentch (Scourge of Aqshy).
 
-**Points.** The export totals 2000 with the enhancements at no cost and four units at points the pinned data does not have: Lord of Change 390 (data 380), Fateskimmer 140 (data 150), Burning Chariot of Tzeentch 140 (data 130), Screamers of Tzeentch (Scourge of Aqshy) 110 each (data 120). At the data's points (BSData `Disciples of Tzeentch.cat` at `7dc28bc`, for example entry link 746a-8ba2-2a6b-3a95: Burning Chariot 130) the units are 2010 and the three enhancements 40 (Fate Slicer 10, Silver Summoner 10, Vision of Arcane Sacrifice 20), 2050 in all, over the 2000 limit. The export's points look like a later battlescroll, which the data does not carry yet (FW1). Imported with `importList`, the export matches every line (nothing unmatched, no warnings) and `checkList` finds one problem only: "2050 points is over the 2000-point limit." DT3 waits for the owner: a ruling on the points, or FW1.
+**Points.** The export totals 2000 with the enhancements at no cost and four units at points the pinned data does not have: Lord of Change 390 (data 380), Fateskimmer 140 (data 150), Burning Chariot of Tzeentch 140 (data 130), Screamers of Tzeentch (Scourge of Aqshy) 110 each (data 120). At the data's points (BSData `Disciples of Tzeentch.cat` at `7dc28bc`, for example entry link 746a-8ba2-2a6b-3a95: Burning Chariot 130) the units are 2010 and the three enhancements 40 (Fate Slicer 10, Silver Summoner 10, Vision of Arcane Sacrifice 20), 2050 in all, over the 2000 limit. The export's points look like a later battlescroll, which the data does not carry yet (FW1). Imported with `importList` (`src/data/listImport.test.ts`), the export matches every line (nothing unmatched, no warnings) and `checkList` finds one problem only: "2050 points is over the 2000-point limit." DT3 waits for the owner: a ruling on the points, or FW1.
 
 ## Phases
 
