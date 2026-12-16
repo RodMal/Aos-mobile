@@ -17,6 +17,7 @@ import {
   type Footprint,
 } from '../../src/geom/index.js';
 import { canStandOn } from '../../src/data/battlefield.js';
+import { partsOf } from '../../src/engine/abilities/manifestations.js';
 
 /**
  * Checks the invariants after each step. Geometry is only re-checked for units whose models
@@ -68,7 +69,12 @@ export class InvariantChecker {
       this.seen.set(id, sig);
       changed.push(id);
       expect(unitFps.length, `${unit.name} has living models`).toBeGreaterThan(0);
-      expect(checkCoherencyFootprints(unitFps).coherent, `${unit.name} coherency`).toBe(true);
+      // Multiple Parts: each part within its range of another part, not the unit's ½" (I118, I210).
+      const parts = partsOf(scenario, unit);
+      expect(
+        checkCoherencyFootprints(unitFps, parts?.range).coherent,
+        `${unit.name} coherency`,
+      ).toBe(true);
       const { battlefield } = scenario;
       for (const fp of unitFps) {
         expect(footprintInsidePolygon(fp, this.board), `${unit.name} on board`).toBe(true);
