@@ -52,7 +52,7 @@ describe('listImport', () => {
     ]);
   });
 
-  it('imports the Sylvaneth fixture to exactly SYLVANETH_LORDS_OF_THE_CLAN at 2000 pts', () => {
+  it('imports the Sylvaneth fixture to exactly SYLVANETH_LORDS_OF_THE_CLAN at 1990 pts', () => {
     const text = readFixture('sylvaneth-lords-of-the-clan.txt');
     const result = importList(text, SYLVANETH_LORDS_OF_THE_CLAN.id);
 
@@ -63,7 +63,7 @@ describe('listImport', () => {
     expect(parseArmyList(result.list)).toEqual(SYLVANETH_LORDS_OF_THE_CLAN);
 
     const check = checkList(result.list!);
-    expect(check).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    expect(check).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 
   it('reports both an unknown unit and an unknown enhancement in unmatched', () => {

@@ -5,6 +5,7 @@ import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json'
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
 import universalJson from '../../data/factions/universal.json';
+import { withPointsUpdate } from './pointsUpdate.js';
 import type { Ability, Faction, Warscroll } from './schema/index.js';
 
 /**
@@ -42,14 +43,18 @@ export interface BattleTacticCard {
 }
 
 /**
- * Every installed faction by slug: the core ones, plus any a pack registered with
+ * Every installed faction by slug: the core ones (with the latest battlescroll's points over
+ * the data, `pointsUpdate.ts`), plus any a pack registered with
  * `registerPackFaction`. Index it with a core slug, or use `factionOf` for any slug.
  */
 export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string, Faction>> = {
-  sylvaneth: sylvanethJson as unknown as Faction,
-  seraphon: seraphonJson as unknown as Faction,
-  'daughters-of-khaine': daughtersOfKhaineJson as unknown as Faction,
-  'cities-of-sigmar': citiesOfSigmarJson as unknown as Faction,
+  sylvaneth: withPointsUpdate('sylvaneth', sylvanethJson as unknown as Faction),
+  seraphon: withPointsUpdate('seraphon', seraphonJson as unknown as Faction),
+  'daughters-of-khaine': withPointsUpdate(
+    'daughters-of-khaine',
+    daughtersOfKhaineJson as unknown as Faction,
+  ),
+  'cities-of-sigmar': withPointsUpdate('cities-of-sigmar', citiesOfSigmarJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

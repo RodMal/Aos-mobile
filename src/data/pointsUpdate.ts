@@ -1,0 +1,164 @@
+import type { Faction } from './schema/index.js';
+
+/**
+ * The December 2026 battlescroll's points (GW "Battle Profiles and Rules Updates, December
+ * 2026", the starred rows), applied over the BSData-derived faction files until a data refresh
+ * brings them in (RULES-DECISIONS I297, data/SOURCE.md). The faction JSON is never edited by
+ * hand, so the new prices live here, keyed by the data's ids. Each entry also names the price
+ * it replaces: `pointsUpdate.test.ts` fails when the data no longer has that price (a refresh
+ * landed), so the entry can be dropped instead of silently doing nothing.
+ *
+ * `points: 0` means free: the entry's `points` key is removed, as the schema omits 0.
+ */
+export interface PointsChange {
+  id: string;
+  /** The name in the data, for readers and the test's message. */
+  name: string;
+  /** The price in the pinned data (0 when the data has none). */
+  was: number;
+  points: number;
+}
+
+export interface FactionPointsUpdate {
+  warscrolls: PointsChange[];
+  enhancements: PointsChange[];
+  formations: PointsChange[];
+}
+
+/** Which battlescroll the prices come from, for the UI and the docs. */
+export const POINTS_UPDATE_NAME = 'December 2026 battlescroll';
+
+export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
+  sylvaneth: {
+    warscrolls: [
+      { id: 'efc2-ef9b-4eee-a341', name: 'Alarielle the Everqueen', was: 620, points: 660 },
+      { id: 'f6f4-66ce-c346-42ed', name: 'Belthanos, First Thorn of Kurnoth', was: 290, points: 300 },
+      { id: 'b3b6-f91d-754d-af73', name: 'Drycha Hamadreth', was: 250, points: 260 },
+      { id: '1902-0dee-b6d1-0f58', name: 'Grove Guardian', was: 200, points: 190 },
+      { id: '72e5-d623-ac8c-14a1', name: 'The Lady of Vines', was: 280, points: 260 },
+      { id: '438e-768a-7545-d329', name: 'Warsong Revenant', was: 190, points: 210 },
+      {
+        id: '9ea2-174b-8d35-0f18',
+        name: 'Treelord Ancient (Scourge of Aqshy)',
+        was: 290,
+        points: 260,
+      },
+      {
+        id: 'a457-63b8-99fb-b82f',
+        name: 'Kurnoth Hunters with Kurnoth Greatbows',
+        was: 190,
+        points: 170,
+      },
+      {
+        id: 'a522-3c8c-8a44-3ca3',
+        name: 'Kurnoth Hunters with Kurnoth Greatswords (Scourge of Aqshy)',
+        was: 220,
+        points: 210,
+      },
+      { id: '766a-54f1-440b-b878', name: 'Revenant Seekers', was: 180, points: 170 },
+      { id: 'bede-574b-208d-f486', name: 'Spite-Revenants', was: 100, points: 110 },
+      { id: '8d4f-cdc2-f74f-daac', name: 'Spiterider Lancers', was: 230, points: 220 },
+    ],
+    enhancements: [
+      { id: 'dec7-46cb-e9df-e167', name: 'Glamourweave', was: 20, points: 10 },
+      { id: 'ecb4-a20b-99ed-27da', name: 'Aspect of Heartwood', was: 10, points: 20 },
+    ],
+    formations: [],
+  },
+  seraphon: {
+    warscrolls: [
+      {
+        id: 'f354-afb4-3845-9bfe',
+        name: 'Slann Starmaster (Scourge of Aqshy)',
+        was: 230,
+        points: 210,
+      },
+    ],
+    enhancements: [
+      { id: '2793-953d-0f67-5888', name: 'Lord of Space and Time', was: 20, points: 0 },
+    ],
+    formations: [],
+  },
+  'daughters-of-khaine': {
+    warscrolls: [
+      {
+        id: '1e3d-3078-af9f-43d8',
+        name: 'Melusai Ironscale (Scourge of Aqshy)',
+        was: 150,
+        points: 170,
+      },
+      { id: 'd65a-2556-6d7f-ad62', name: 'Blood Hags', was: 150, points: 140 },
+      { id: '192e-9619-7359-2e5c', name: 'Khinerai Heartrenders', was: 100, points: 110 },
+      { id: '2194-f219-8c36-54d2', name: 'Khinerai Lifetakers', was: 110, points: 120 },
+      { id: '0683-943c-7667-2b67', name: 'Sisters of Slaughter', was: 110, points: 100 },
+      { id: 'f3b2-f764-110e-fbe5', name: 'Witch Aelves', was: 120, points: 110 },
+    ],
+    enhancements: [
+      { id: 'f212-a892-cb3d-3501', name: 'Loyal Unto Death', was: 0, points: 10 },
+      { id: 'd6bf-cfa1-b439-9898', name: 'Honoured Among Sects', was: 0, points: 10 },
+      { id: 'd60a-298e-9b66-7b30', name: 'Witchbrew', was: 0, points: 20 },
+    ],
+    formations: [
+      { id: '8b93-cab5-fc0f-61a4', name: 'Coven of Blood', was: 20, points: 30 },
+      { id: '85d1-5b5c-67a3-f30a', name: 'Fervent Ritualists', was: 10, points: 0 },
+    ],
+  },
+  'cities-of-sigmar': {
+    warscrolls: [
+      { id: '4e2b-f8f0-8fad-1d28', name: 'Amethyst Knellmage', was: 110, points: 100 },
+      { id: 'bead-f727-a5cc-fde1', name: 'Callis and Toll', was: 240, points: 220 },
+      { id: '2325-8939-e7a3-5c84', name: 'Conqueror Cogfort', was: 420, points: 400 },
+      {
+        id: '6c28-ad39-4f2d-7a41',
+        name: 'Erasmus Zonn, the Enlightened One',
+        was: 160,
+        points: 150,
+      },
+      { id: 'd898-284d-8946-d04f', name: 'Galen and Doralia ven Denst', was: 140, points: 130 },
+      { id: 'c11a-fad2-bb2a-d00c', name: 'Mallus Forgepriest', was: 130, points: 120 },
+      {
+        id: '16c9-ff28-9e7d-8702',
+        name: 'Tahlia Vedra, Lioness of the Parch',
+        was: 340,
+        points: 320,
+      },
+      { id: '8186-4957-8449-590c', name: 'Ironweld Great Cannon', was: 140, points: 130 },
+      { id: 'f9e7-7b02-8660-65f7', name: 'Wildercorps Hunters', was: 120, points: 110 },
+    ],
+    enhancements: [],
+    formations: [],
+  },
+};
+
+function priced<T extends { id: string; points?: number | null }>(
+  item: T,
+  byId: Map<string, PointsChange>,
+): T {
+  const change = byId.get(item.id);
+  if (!change) return item;
+  const copy = { ...item };
+  if (change.points > 0) copy.points = change.points;
+  else Reflect.deleteProperty(copy, 'points');
+  return copy;
+}
+
+const index = (changes: PointsChange[]): Map<string, PointsChange> =>
+  new Map(changes.map((c) => [c.id, c]));
+
+/** The faction with this battlescroll's prices; the input is not changed. */
+export function withPointsUpdate(slug: string, faction: Faction): Faction {
+  const update = POINTS_UPDATE[slug];
+  if (!update) return faction;
+  const warscrolls = index(update.warscrolls);
+  const enhancements = index(update.enhancements);
+  const formations = index(update.formations);
+  return {
+    ...faction,
+    warscrolls: faction.warscrolls.map((w) => priced(w, warscrolls)),
+    enhancements: faction.enhancements.map((t) => ({
+      ...t,
+      options: t.options.map((o) => priced(o, enhancements)),
+    })),
+    battleFormations: faction.battleFormations.map((f) => priced(f, formations)),
+  };
+}

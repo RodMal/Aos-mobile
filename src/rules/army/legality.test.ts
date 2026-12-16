@@ -39,14 +39,14 @@ describe('built-in lists (I121)', () => {
     });
   }
 
-  it('the Sylvaneth list is 2000 points from the data', () => {
+  it('the Sylvaneth list is 1990 points at the December 2026 points (I297)', () => {
     expect(listPoints(SYLVANETH_LORDS_OF_THE_CLAN)).toEqual({
-      units: 1970,
+      units: 1960,
       enhancements: 30,
       lores: 0,
       formation: 0,
       terrain: 0,
-      total: 2000,
+      total: 1990,
     });
   });
 
@@ -71,23 +71,23 @@ describe('built-in lists (I121)', () => {
     ]);
   });
 
-  it('the Daughters of Khaine list (DK3) is 2000 points and 44 models from the data', () => {
+  it('the Daughters of Khaine list (DK3) is 1920 points and 39 models at the December 2026 points (I297)', () => {
     const list = DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD;
     expect(list.title).toBe('Daughters of Khaine: Coven of Blood');
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1960, 0, 0, 20, 20, 2000,
+      1850, 20, 0, 30, 20, 1920,
     ]);
     const army = resolveArmy(list);
-    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(44);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(39);
   });
-  it('the Cities of Sigmar list (CS3) is 1920 points and 40 models from the data', () => {
+  it('the Cities of Sigmar list (CS3) is 1900 points and 40 models at the December 2026 points (I297)', () => {
     const list = CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS;
     expect(list.title).toBe('Cities of Sigmar: Collegiate Exemplars');
     expect(checkList(list).legal).toBe(true);
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1900, 0, 20, 0, 0, 1920,
+      1880, 0, 20, 0, 0, 1900,
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);

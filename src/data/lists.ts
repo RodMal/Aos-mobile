@@ -176,7 +176,8 @@ export function listPoints(list: ArmyList): ListPoints {
 
 /**
  * The owner's Sylvaneth list (GW app export, app 1.39.0, data 488): Lords of the Clan,
- * 2000 points, 5 drops.
+ * 2000 points, 5 drops. At the December 2026 points it came to 2090, so it drops one unit of
+ * Dryads (owner, 2026-12-16): 1990 points.
  */
 export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
   id: 'sylvaneth-lords-of-the-clan',
@@ -194,10 +195,23 @@ export const SYLVANETH_LORDS_OF_THE_CLAN: ArmyList = {
     { name: 'Drycha Hamadreth', regiment: 3 },
     { name: 'Spite-Revenants', regiment: 3 },
     { name: 'Warsong Revenant', regiment: 4, enhancements: ['Realmroot Guide'] },
-    { name: 'Dryads', regiment: 4 },
     { name: 'Dryads', regiment: 4, enhancements: ['Aspect of Heartwood'] },
   ],
   factionTerrain: 'Awakened Wyldwood',
+};
+
+/**
+ * The Sylvaneth list as it stood before the December 2026 points, with both Dryads units (2000
+ * at the November points). Kept as a fixture for the engine's unit tests, whose unit ids
+ * (`0:7` is the second Dryads) predate the cut; not offered in the game.
+ */
+export const SYLVANETH_FIXTURE: ArmyList = {
+  ...SYLVANETH_LORDS_OF_THE_CLAN,
+  units: [
+    ...SYLVANETH_LORDS_OF_THE_CLAN.units.slice(0, 6),
+    { name: 'Dryads', regiment: 4 },
+    ...SYLVANETH_LORDS_OF_THE_CLAN.units.slice(6),
+  ],
 };
 
 /**
@@ -332,7 +346,8 @@ export const SERAPHON_SUNCLAW_KROAK: ArmyList = {
  * fitted to 2000 points at the pinned points: its Blood Hags are not reinforced, and since the
  * 2026 data costs the Khainite Shadowstalkers 130 (was 100) it takes the Scourge of Aqshy
  * Shadowstalkers (120) instead (D1a). The Shadow Queen has no points: she comes with
- * Morathi-Khaine, in her regiment. Task DK3.
+ * Morathi-Khaine, in her regiment. Task DK3. At the December 2026 points it came to 2040, so it
+ * drops the Khinerai Lifetakers (owner, 2026-12-16): 1920 points.
  */
 export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
   id: 'daughters-of-khaine-coven-of-blood',
@@ -348,7 +363,6 @@ export const DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD: ArmyList = {
     { name: 'The Shadow Queen', regiment: 0 },
     { name: 'Blood Sisters', regiment: 0, reinforced: true },
     { name: 'Khinerai Heartrenders', regiment: 0 },
-    { name: 'Khinerai Lifetakers', regiment: 0 },
     { name: 'Hag Queen', regiment: 1, enhancements: ['Hand of Khaine'] },
     { name: 'Slaughter Queen', regiment: 2, enhancements: ['Witchbrew'] },
     { name: 'Blood Hags', regiment: 2 },

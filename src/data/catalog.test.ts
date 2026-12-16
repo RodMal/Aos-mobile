@@ -88,10 +88,10 @@ describe('army lists', () => {
     for (const list of ARMY_LISTS) expect(() => resolveArmy(list), list.id).not.toThrow();
   });
 
-  it("the owner's Sylvaneth list is exactly 2000 points with 30 models", () => {
+  it("the owner's Sylvaneth list is 1990 points with 20 models (December 2026 points)", () => {
     const army = resolveArmy(SYLVANETH_LORDS_OF_THE_CLAN);
-    expect(army.points).toBe(2000);
-    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(30);
+    expect(army.points).toBe(1990);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(20);
     expect(army.formation.abilities.map((a) => a.name)).toEqual(["Nature's Titans"]);
     expect(army.tacticCards.map((c) => c.name)).toEqual([
       'Flanking Firestorm',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../data/lists.js';
 import {
   createEngine,
   createScenario,
@@ -18,7 +18,7 @@ import { movementCandidates } from './movementPlan.js';
 import { enemyCanLand, pinTarget, purpleSunPlacement } from './patterns.js';
 import { chargePlacement } from './placement.js';
 
-const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
+const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
 const cfg = (features: Record<string, boolean>): NpcConfig => ({ ...loadChampion(), features });
 const centreOf = (p: Placement): { x: number; y: number } => ({
