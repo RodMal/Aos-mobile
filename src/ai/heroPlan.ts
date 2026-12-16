@@ -805,7 +805,8 @@ function staticTargetScore(
   const teleBonus = focusTeleporters && isTeleportThreat(scenario, u) ? 450 : 0;
 
   if (abilityId === COMETS_CALL_ID) {
-    return dupPenalty + teleBonus + n * 120 + (n === 1 && left <= 2 ? 500 : 0) + p.points * 0.2;
+    // D3 mortal damage on each target (I295): best on a unit it could finish.
+    return dupPenalty + teleBonus + 120 + (left <= 2 ? 500 : 0) + p.points * 0.2;
   }
   if (abilityId === METAMORPHOSIS_ID || abilityId === ENRAGE_THE_SPITES_ID) {
     return dupPenalty + teleBonus + (n === 1 && left <= 3 ? 1000 : 0) + p.points;

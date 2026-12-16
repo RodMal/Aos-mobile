@@ -3,6 +3,8 @@ import { FACTIONS, LORES, UNIVERSAL, warscrollById } from '../../data/catalog.js
 import { COMMAND_ABILITIES } from './commands.js';
 import { allRegisteredAbilities, getAbility } from './effects.js';
 import { LORE_ABILITIES } from './lores.js';
+// The 2026 Seraphon spells and prayers, Comet's Call among them, register here (D1f).
+import '../../rules/factions/seraphonLores.js';
 
 describe('ability registry', () => {
   it('registers command and lore abilities', () => {
@@ -19,7 +21,9 @@ describe('ability registry', () => {
         catalogIndex.set(ab.id, ab.name);
       }
     }
-    for (const faction of [FACTIONS.sylvaneth, FACTIONS.seraphon, UNIVERSAL]) {
+    // Every faction: the Seraphon lore file's imports register other factions' abilities too.
+    for (const faction of [...Object.values(FACTIONS), UNIVERSAL]) {
+      if (!faction) continue;
       for (const ws of faction.warscrolls) {
         for (const ab of ws.abilities) {
           catalogIndex.set(ab.id, ab.name);
@@ -68,8 +72,7 @@ describe('ability registry', () => {
       'a865-102f-ce95-480c',
       '4c37-4bd5-f9d5-170a',
       '1b5b-a2e8-6dd3-17fb',
-      // Lore of Celestial Manipulation (Mystical Unforging and Speed of Huanchi left with the old
-      // battletome, D1a; their ids now name spells not implemented yet)
+      // Lore of Celestial Manipulation (Comet's Call, 2026 text in seraphonLores.ts, D1f)
       '78d-5a7e-a6c9-7674',
       // Aetherwrought Machineries
       '678b-96e1-66bb-1de8',
