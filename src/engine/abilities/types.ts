@@ -33,6 +33,15 @@ export interface UnitGrants {
   ignoreSaveModifiers?: boolean;
   /** Negative modifiers to the unit's save rolls (including Rend) are ignored (Witchbrew). */
   ignoreNegativeSaveModifiers?: boolean;
+  /**
+   * Positive modifiers to the unit's save rolls (including a negative Rend modifier) are ignored
+   * (Blood-drenched: Wild-eyed Brutality).
+   */
+  ignorePositiveSaveModifiers?: boolean;
+  /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
+  cannotMove?: boolean;
+  /** Added to the unit's chanting rolls only (Words of Hate). */
+  chantingBonus?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -93,6 +102,8 @@ export interface UnitGrants {
   chargeDieReroll?: string;
   /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
   summonCastingBonus?: number;
+  /** Added to the unit's casting rolls only, not chanting rolls (Hexgorgers: -1 for each part). */
+  castingRollBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
   banishBonus?: number;
   /** Extra dice for the unit's rally rolls (Icon of Slaughter). */
@@ -146,6 +157,43 @@ export interface UnitGrants {
    * unit in combat with it, and 1 (not D3) on itself per unmodified 1 (Cold Fury).
    */
   coldFury?: boolean;
+  /**
+   * The unit's Eruption of Fury inflicts 3 mortal damage (not D3) per unmodified 6 on each enemy
+   * unit in combat with it; its 1s are unchanged (Blade-Limbs).
+   */
+  eruptionSixesThree?: boolean;
+  /** Unmodified save rolls of this value or more for the unit cannot fail (Brass Flesh: 5). */
+  saveCannotFailOn?: number;
+  /**
+   * Ward against damage inflicted by Spell abilities and by abilities (and attacks) of
+   * manifestations, not prayers (Blood Marked).
+   */
+  spellWard?: number;
+  /**
+   * The ability (by name) that makes the unit's casting roll a miscast when 2 or more of its dice
+   * are a 1 or 2 (Hunters of Mystics, on enemy Wizards near the Flesh Hounds).
+   */
+  miscastOnLowPair?: string;
+  /**
+   * An unmodified chanting roll of 2 for the unit fails, and an effect of the id `barEffect` (one
+   * with `effectBarsRitualPoints`) is laid on it for the rest of the phase (Hunters of Mystics).
+   */
+  chantFailsOnTwo?: { name: string; barEffect: string };
+  /**
+   * The ability (by name) that rolls 1 more dice for the unit's charge rolls, to a maximum of 3,
+   * and discards 1 of them, the lowest (Beckon the Hunt).
+   */
+  chargeDiscardDie?: string;
+  /**
+   * Enemy units' owner cannot spend rage dice for Fight Through the Pain when damage is allocated
+   * to the unit (Stoke the Flames: enemy units in combat with its target).
+   */
+  noFightThroughThePain?: boolean;
+  /**
+   * The unit cannot be removed from the battlefield by an ability that would set it up elsewhere
+   * on the battlefield or in reserve (Fetters of Blood).
+   */
+  cannotBeSetUpElsewhere?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -312,6 +360,12 @@ export interface AbilityDefinition {
    */
   /** The unit can use the 'Unbind' ability as if it had Wizard (1) (Runes of Spellbreaking). */
   unbindsAsWizard?: boolean;
+  /**
+   * The unit can use the 'Unbind' ability as if it had Wizard (N), even with no Wizard or Priest
+   * level of its own (Brass Collar of Khorne): N unbinding attempts a turn. A function gives the
+   * level now (Grisly Trophies of the Gorechosen of Dromm: only while Dromm is on the battlefield).
+   */
+  unbindLevel?: number | ((unit: UnitState, scenario: Scenario) => number);
   noCritsAgainst?: (
     self: UnitState,
     sit: AttackSituation,
@@ -500,6 +554,17 @@ export interface AbilityDefinition {
     state: GameState,
   ) => number | undefined;
   /**
+   * Added to the control score of any `unit` (not only the effect's target) while the effect is
+   * in play, once for each objective it contests; a negative value cannot take the unit's score on
+   * an objective below 0 (Feast Upon Their Bones).
+   */
+  effectAuraControlScoreBonus?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
+  /**
    * The next time the effect's target makes attacks, each unmodified hit roll of 1 is counted;
    * once those attacks are resolved, that much mortal damage is inflicted on it and the effect
    * ends (Curse of Scorched Metal).
@@ -533,6 +598,26 @@ export interface AbilityDefinition {
   afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
+  /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */
+  effectBarsRitualPoints?: boolean;
+  /** A unit with an ActiveEffect of this id can pass through models in enemy units (Crushing Onslaught). */
+  effectPassesThroughEnemyModels?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: the enemy unit `unit`'s pile-in moves must be
+   * made toward (no model ending further from it), or undefined (Ensnaring Lash).
+   */
+  effectPileInTarget?: (
+    effect: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitId | undefined;
+  /**
+   * Called for `self`, a unit on the battlefield whose warscroll has this ability, when 'Eruption
+   * of Fury' has been declared for `erupting` (either army), before it is resolved (Drawn to
+   * Slaughter).
+   */
+  onEruptionDeclared?: (ctx: StepCtx, erupting: UnitState, self: UnitState) => void;
   /**
    * While an ActiveEffect of this id is in play: true when `unit` (any unit, not only the
    * effect's target) cannot use RAMPAGE abilities now (Big Name: Giant-wrestler).

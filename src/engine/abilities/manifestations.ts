@@ -87,6 +87,7 @@ export const MULTIPLE_PARTS: Readonly<Record<string, { parts: number; range: num
   '7f8e-f2c5-2638-f35d': { parts: 2, range: 9 }, // Geminids of Uhl-Gysh
   '676c-91fa-8432-ee8d': { parts: 2, range: 9 }, // Soulscream Bridge
   '86da-767f-a1d7-9b8a': { parts: 2, range: 9 }, // Shards of Valagharr
+  '2885-e482-ada4-9ce2': { parts: 2, range: 8 }, // Hexgorger Skulls (Blades of Khorne)
 };
 
 /** The parts of a manifestation with Multiple Parts, else null. */

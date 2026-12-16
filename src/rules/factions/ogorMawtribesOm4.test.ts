@@ -5,7 +5,7 @@ import { controlOf, getAbility, unitGrants } from '../../engine/abilities/effect
 import { remainingPowerLevel } from '../../engine/abilities/magic.js';
 import { usedWeapon } from '../../engine/combat.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { inflictMortalDamage } from '../../engine/damage.js';
+import { destroyUnit, inflictMortalDamage } from '../../engine/damage.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
@@ -188,6 +188,39 @@ describe("Ogor Mawtribes Eat 'Em Alive (OM4)", () => {
     EXT.startOfTurn!(ctxOf(s), 0);
     EXT.turnEndChoices!(ctxOf(s), 0);
     expect(s.stack.some((f) => f.t === 'packChoice' && f.key === 'ogorEatUnit')).toBe(false);
+  });
+
+  it("Eat 'Em Alive: a pick or target destroyed since the question was asked lapses (BK8, I473)", () => {
+    const { scenario, fresh, ctxOf, named, foes, gapFor, answer } = setup();
+    const s = fresh();
+    const glut = named(s, 'Gluttons');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [glut.id, enemy.id]);
+    placeUnit(scenario, s, glut.id, 30, 20);
+    placeUnit(scenario, s, enemy.id, 30, 20 + gapFor(glut, enemy) + 1);
+    EXT.afterAction!(ctxOf(s, [fightEvent(glut, enemy)]), 0);
+    const ctx = ctxOf(s);
+    EXT.turnEndChoices!(ctx, 0);
+    // Another end-of-turn ability (Bloodfury in the BK8 self-play) destroys the Gluttons first.
+    destroyUnit(ctx, s.units[glut.id]!, 'test');
+    expect(() => answer(ctx, 'ogorEatUnit', [glut.id])).not.toThrow();
+    expect(s.stack.some((f) => f.t === 'packChoice' && f.key.startsWith('ogorEat'))).toBe(false);
+    // A target destroyed after it was offered takes nothing, and the meal is still asked.
+    const t = fresh();
+    const g2 = named(t, 'Gluttons');
+    const e2 = foes(t)[0]!;
+    keepOnly(t, [g2.id, e2.id]);
+    placeUnit(scenario, t, g2.id, 30, 20);
+    placeUnit(scenario, t, e2.id, 30, 20 + gapFor(g2, e2) + 1);
+    EXT.afterAction!(ctxOf(t, [fightEvent(g2, e2)]), 0);
+    const events: GameEvent[] = [];
+    const c2 = ctxOf(t, events);
+    EXT.turnEndChoices!(c2, 0);
+    answer(c2, 'ogorEatUnit', [g2.id]);
+    destroyUnit(c2, t.units[e2.id]!, 'test');
+    expect(() => answer(c2, 'ogorEatTarget', [e2.id])).not.toThrow();
+    expect(events.some((e) => e.t === 'roll' && e.label.startsWith("Eat 'Em Alive"))).toBe(false);
+    expect(t.stack.some((f) => f.t === 'packChoice' && f.key === 'ogorEatMeal')).toBe(true);
   });
 
   it("Eat 'Em Alive meals: Exotic Giblets, Steaming Brains, Crunchy Bones and Mystery Meat", () => {

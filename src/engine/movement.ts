@@ -9,7 +9,12 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { hasEffectiveKeyword, pileInPrevented, setUpExclusionTest } from './abilities/effects.js';
+import {
+  hasEffectiveKeyword,
+  pileInPrevented,
+  pileInTarget,
+  setUpExclusionTest,
+} from './abilities/effects.js';
 import {
   aliveIndices,
   CHARGE_END_RANGE,
@@ -26,6 +31,7 @@ import {
   profileOf,
   unitFootprints,
   unitsOf,
+  unitsWithin,
 } from './query.js';
 import { modelsOutsideOvergrowth } from './overgrowth.js';
 import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
@@ -118,6 +124,7 @@ export interface PlaceRules {
   replacement?: {
     near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
     edge?: number;
+    anywhere?: boolean;
   };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
@@ -137,6 +144,8 @@ export interface PlaceRules {
   throughCombat?: boolean;
   /** Smash and Grab: the move must end in combat with each of these enemy units. */
   stayInCombatWith?: readonly UnitId[];
+  /** Ceaseless Violence: the move must end in combat with an enemy unit. */
+  endInCombat?: boolean;
   /** The Maw Opens: the move must end no further than `gap` from this enemy unit. */
   noFurtherFrom?: { unit: UnitId; gap: number };
 }
@@ -215,7 +224,7 @@ export function checkMovePlacement(
         models: placement.models.map((m) => m.i),
       });
     }
-  } else if (rules.reason === 'replacement') {
+  } else if (rules.reason === 'replacement' && !rules.replacement?.anywhere) {
     const outside = modelsOutsideOvergrowth(
       scenario,
       state,
@@ -424,6 +433,20 @@ export function checkMovePlacement(
     }
   }
 
+  // Ceaseless Violence: the move must end in combat.
+  if (rules.endInCombat) {
+    const endFps = [...ends.values()];
+    const engaged = unitsOf(state, opponent(unit.owner)).some((e) => {
+      const efps = unitFootprints(scenario, e);
+      return endFps.some((fp) =>
+        efps.some((ef) => !footprintGapAtLeast(fp, ef, COMBAT_RANGE + DIST_EPS)),
+      );
+    });
+    if (!engaged) {
+      violations.push({ code: 'STILL_IN_COMBAT', message: 'This move must end in combat.' });
+    }
+  }
+
   // The Maw Opens: the move cannot end further from the nearest visible enemy unit.
   if (rules.noFurtherFrom) {
     const e = state.units[rules.noFurtherFrom.unit];
@@ -444,12 +467,13 @@ export function checkMovePlacement(
 
   if (rules.reason === 'pileIn' && inCombat(scenario, state, unit)) {
     // A unit still in combat: no model may end further from the nearest enemy unit than it started.
-    const enemies = nearbyEnemyFootprints(
-      scenario,
-      state,
-      unit,
-      PILE_IN_DISTANCE + COMBAT_RANGE * 4,
-    );
+    // Ensnaring Lash: the pile-in is made toward the unit it names, while in combat with it.
+    const forced = pileInTarget(scenario, state, unit);
+    const toward = forced ? state.units[forced] : undefined;
+    const enemies =
+      toward && toward.status === 'battlefield' && unitsWithin(scenario, unit, toward, COMBAT_RANGE)
+        ? unitFootprints(scenario, toward)
+        : nearbyEnemyFootprints(scenario, state, unit, PILE_IN_DISTANCE + COMBAT_RANGE * 4);
     const further: number[] = [];
     for (const m of placement.models) {
       const before = minGap(modelFootprint(scenario, unit, m.i), enemies);

@@ -479,6 +479,35 @@ export function relocateViolations(
       }
       break;
     }
+    case 'duel': {
+      // Drawn by Blood: in combat with the enemy Hero, and with no other enemy unit.
+      const foe = relocate.target ? state.units[relocate.target] : undefined;
+      const foeFps = foe && foe.status === 'battlefield' ? unitFootprints(scenario, foe) : [];
+      if (!footprintsWithin(fps, foeFps, COMBAT_RANGE)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up in combat with ${foe?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      const others = state.unitOrder
+        .map((id) => state.units[id]!)
+        .filter(
+          (u) =>
+            u.owner !== unit.owner &&
+            u.status === 'battlefield' &&
+            u.id !== relocate.target &&
+            !isFactionTerrainUnit(scenario, u),
+        );
+      if (others.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
+        out.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message: 'Cannot be set up in combat with any other enemy unit.',
+          models: all(),
+        });
+      }
+      break;
+    }
     case 'shadows': {
       // Strike from the Shadows: wholly within 6" of the friendly target and in combat (I206).
       const anchor = relocate.target ? state.units[relocate.target] : undefined;
