@@ -4,18 +4,24 @@
  * chant the Prayers to the Old Ones.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_RAPTADON_HUNTERS, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import {
+  SERAPHON_RAPTADON_HUNTERS,
+  SERAPHON_SUNCLAW_KROAK,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
 import { chooseAction } from '../../ai/baseline.js';
 import { abilityWeapon, getAbility, weaponAgainst } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import { profileOf } from '../../engine/query.js';
 import { RngCursor } from '../../engine/rng.js';
+import { attackModifiers, sumModifiers } from '../core/modifiers.js';
 import { editable, keepOnly, placeUnit, startGame, weapon } from '../../engine/test-helpers.js';
 import type { UnitId, UnitState } from '../../engine/types.js';
 import { STONE_OF_TEHEMUNDI_ID } from './seraphonExtension.js';
 import {
   BITE_OF_CHOTEC_ID,
+  EMPOWER_CELESTITE_ID,
   huanchiStartOfPhase,
   SPEED_OF_HUANCHI_ID,
   TEACHINGS_OF_TEPOK_ID,
@@ -293,5 +299,104 @@ describe('Speed of Huanchi (4d0b-0923-3fed-981d; I293)', () => {
     near.units[TETAXI]!.abilitiesUsed = [STONE_OF_TEHEMUNDI_ID, BITE_OF_CHOTEC_ID];
     near.units[TETAXI]!.castsUsed = 1;
     expect(chooseAction(engine, near)).not.toMatchObject({ abilityId: SPEED_OF_HUANCHI_ID });
+  });
+});
+
+describe('Empower Celestite (e0c2-6f59-3b19-9e51; I294)', () => {
+  // Lord Kroak casts; the Kroxigor, the Scar-Veteran on Carnosaur and the Saurus Warriors are
+  // Saurus or Kroxigor, the Hunters of Huanchi are Skinks.
+  // No manifestation lore, so Kroak's choice is among the Celestial Manipulation spells.
+  const kScenario = createScenario([
+    { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const kEngine = createEngine(kScenario);
+  const KROAK = '0:0';
+  const HUNTERS = '0:1';
+  const KROXIGOR = '0:3';
+  const CARNOSAUR = '0:4';
+  const WARRIORS = '0:5';
+  const field = (): GameState => {
+    const s = editable(startGame(kEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [KROAK]: [30, 20],
+      [HUNTERS]: [22, 20],
+      [KROXIGOR]: [30, 27],
+      [CARNOSAUR]: [38, 20],
+      [WARRIORS]: [30, 50],
+      [DRYADS]: [30, 31],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(kScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    return s;
+  };
+  const spell = getAbility(EMPOWER_CELESTITE_ID)!;
+  const cast = (s: GameState, target: UnitId) =>
+    spell.resolve!({
+      ctx: { scenario: kScenario, s, events: [], rng: new RngCursor(1) },
+      unit: s.units[KROAK]!,
+      target: s.units[target]!,
+      roll: 7,
+    });
+  const meleeMods = (s: GameState, id: UnitId, name: string) => {
+    const unit = s.units[id]!;
+    const w = profileOf(kScenario, unit).weapons.find((x) => x.name === name)!;
+    return sumModifiers(
+      attackModifiers(kScenario, s, {
+        attacker: unit,
+        target: s.units[DRYADS]!,
+        weapon: w,
+        mode: 'fight',
+      }),
+      w,
+    );
+  };
+
+  it('is a spell, casting value 7, Unlimited, at a friendly Saurus or Kroxigor unit wholly within 12"', () => {
+    expect(spell.kind).toBe('spell');
+    expect(spell.castingValue).toBe(7);
+    expect(spell.unlimited).toBe(true);
+    const o = kEngine
+      .unitOptions(field(), KROAK)
+      .find((x) => x.t === 'ability' && x.abilityId === EMPOWER_CELESTITE_ID);
+    const targets = o?.t === 'ability' ? o.targets : [];
+    expect(targets).toEqual(expect.arrayContaining([KROXIGOR, CARNOSAUR]));
+    expect(targets).not.toContain(HUNTERS);
+    expect(targets).not.toContain(WARRIORS); // more than 12" away
+  });
+
+  it('adds 1 to the Rend of the target’s melee weapons for the rest of the turn, not Companion ones', () => {
+    const s = field();
+    const hammer = 'Moonstone Hammer';
+    expect(meleeMods(s, KROXIGOR, hammer).rend).toBe(0);
+    cast(s, KROXIGOR);
+    expect(meleeMods(s, KROXIGOR, hammer).rend).toBe(1);
+    expect(s.effects!.find((e) => e.id === EMPOWER_CELESTITE_ID)!.expires).toBe('turn');
+    cast(s, CARNOSAUR);
+    const carnoWeapons = profileOf(kScenario, s.units[CARNOSAUR]!).weapons;
+    const rider = carnoWeapons.find(
+      (w) => w.kind === 'melee' && !w.abilities.some((a) => a.t === 'companion'),
+    )!;
+    const jaws = carnoWeapons.find((w) => w.abilities.some((a) => a.t === 'companion'))!;
+    expect(meleeMods(s, CARNOSAUR, rider.name).rend).toBe(1);
+    expect(meleeMods(s, CARNOSAUR, jaws.name).rend).toBe(0);
+  });
+
+  it('the computer casts it, after its damage spells, on the Kroxigor about to charge', () => {
+    const s = field();
+    placeUnit(kScenario, s, DRYADS, 30, 37);
+    // Comet's Call comes first.
+    s.units[KROAK]!.abilitiesUsed = ['78d-5a7e-a6c9-7674'];
+    s.units[KROAK]!.castsUsed = 1;
+    expect(chooseAction(kEngine, s)).toMatchObject({
+      t: 'ability',
+      unit: KROAK,
+      abilityId: EMPOWER_CELESTITE_ID,
+      target: KROXIGOR,
+    });
   });
 });

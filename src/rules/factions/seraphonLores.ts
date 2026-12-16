@@ -13,18 +13,24 @@
  * - Speed of Huanchi, chanting value 4: a visible friendly Skink unit wholly within 12", not set
  *   up this turn and not in combat, moves 5" (8" on 7+), never into combat; it can still move in
  *   its movement phase, but from then on it counts as having run this turn (I293).
+ *
+ * Lore of Celestial Manipulation:
+ * - Empower Celestite, casting value 7, Unlimited: a visible friendly Saurus or Kroxigor unit
+ *   wholly within 12" of the caster gets +1 Rend on its melee weapons for the rest of the turn;
+ *   a modifier, so not on Companion weapons unless Expert Beasthandlers applies (I294).
  */
 import { addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import type { AbilityTargetSpec } from '../../engine/abilities/types.js';
 import type { Weapon } from '../../data/profile.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { aliveIndices, inCombat } from '../../engine/query.js';
+import { aliveIndices, hasKeyword, inCombat } from '../../engine/query.js';
 import { contestedObjective } from '../core/objectives.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 
 export const BITE_OF_CHOTEC_ID = '8fd4-abe8-9d27-7a89';
 export const TEACHINGS_OF_TEPOK_ID = 'f90e-d966-2a14-1a2a';
 export const SPEED_OF_HUANCHI_ID = '4d0b-0923-3fed-981d';
+export const EMPOWER_CELESTITE_ID = 'e0c2-6f59-3b19-9e51';
 
 /** The range of the Seraphon spells and prayers that pick a friendly unit. */
 const LORE_RANGE = 12;
@@ -205,3 +211,40 @@ export function huanchiStartOfPhase(ctx: Ctx, player: PlayerId): void {
     if (u && u.moved !== 'retreat') u.moved = 'run';
   }
 }
+
+/**
+ * Empower Celestite: +1 Rend on the target's melee weapons for the rest of the turn. An attack
+ * modifier, so the Companion rule holds it back from Companion weapons (the Cold Ones' jaws),
+ * unless Expert Beasthandlers lets the Seraphon's spells reach them (I285, I294).
+ */
+registerAbility({
+  id: EMPOWER_CELESTITE_ID,
+  name: 'Empower Celestite',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  unlimited: true,
+  target: {
+    side: 'friendly',
+    range: LORE_RANGE,
+    whollyWithin: true,
+    filter: (scenario: Scenario, _state: GameState, _source: UnitState, t: UnitState) =>
+      !t.isManifestation &&
+      (hasKeyword(scenario, t, 'SAURUS') || hasKeyword(scenario, t, 'KROXIGOR')),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    addEffect(ctx.s, {
+      id: EMPOWER_CELESTITE_ID,
+      name: 'Empower Celestite',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  },
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.weapon.kind === 'melee'
+      ? [{ stat: 'rend', value: 1, source: 'Empower Celestite' }]
+      : [],
+});
