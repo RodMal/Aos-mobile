@@ -51,12 +51,19 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6.
 
-### BK0 and DT0 Plan Blades of Khorne, then Disciples of Tzeentch
+### BK9 Six factions everywhere
 
-- **After OM9** (BK0), then after the last BK task (DT0)
+- **After BK8** (BK0 to BK8 are done: `docs/factions/blades-of-khorne.md`)
+- **Tier**: haiku
+- **Touches**: docs, ui/drawers
+- **Done when**: playbook step 6 for Blades of Khorne.
+
+### DT0 Plan Disciples of Tzeentch
+
+- **After BK9**
 - **Tier**: sonnet
 - **Touches**: docs
-- **Done when**: playbook step 0 for each, from the data at the pin (both are in the fork at `7dc28bc`: Blades of Khorne 45 warscrolls, Disciples of Tzeentch 39).
+- **Done when**: playbook step 0, from the data at the pin (in the fork at `7dc28bc`: Disciples of Tzeentch 39 warscrolls).
 
 ## Waiting on the owner
 

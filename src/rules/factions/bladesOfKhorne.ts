@@ -6687,6 +6687,8 @@ function npcPunishWorth(scenario: Scenario, state: GameState, player: PlayerId):
  * levels, Punish the Pacifist when the enemy loses at least a third as much as the army, Murder
  * the Mystic on every enemy manifestation it can, puts a Priest on the Skull Altar as soon as it
  * can, uses Hatred of Sorcery whenever it can, and brings the Invoker down from round 4 (I411).
+ * Before round 4 it walks a Priest that can reach the altar this movement phase to within 3" of
+ * it, and keeps it there, so that it ascends in the next hero phase (BK8, I472).
  */
 export const BLADES_OF_KHORNE_NPC: NpcHook = {
   packId: KHORNE_PACK_ID,
@@ -6718,9 +6720,94 @@ export const BLADES_OF_KHORNE_NPC: NpcHook = {
         if (action) return action;
       }
     }
+    if (d.phase === 'movement') return npcAltarWalk(engine, state, player);
     return npcPrayer(engine, state, player);
   },
 };
+
+// ─── NPC: the Skull Altar (BK8) ───────────────────────────────────────────────────
+
+/**
+ * The Priest the NPC puts on the Skull Altar, while the altar has no Invoker and the battle is
+ * before round 4: a Blades of Khorne Infantry Priest on the battlefield and not in combat, the
+ * general last (its Icon and its fighting are wanted at the front), then the nearest (I472).
+ */
+function npcAltarPriest(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): { priest: UnitState; altar: UnitState } | null {
+  if (state.round >= NPC_DESCEND_ROUND || readState(state, player).invoker) return null;
+  const altar = skullAltarOf(scenario, state, player);
+  if (!altar || altar.status !== 'battlefield') return null;
+  const general = (u: UnitState) => scenario.armies[player].units[u.armyIndex]?.general === true;
+  const priest = unitsOf(state, player)
+    .filter(
+      (u) =>
+        isArmyUnit(scenario, u) &&
+        isKhorne(scenario, u) &&
+        hasKeyword(scenario, u, 'INFANTRY') &&
+        (hasKeyword(scenario, u, 'PRIEST') || priestLevelOf(scenario, u) > 0) &&
+        !inCombat(scenario, state, u),
+    )
+    .sort(
+      (a, b) =>
+        Number(general(a)) - Number(general(b)) ||
+        unitDistance(scenario, a, altar) - unitDistance(scenario, b, altar),
+    )[0];
+  return priest ? { priest, altar } : null;
+}
+
+/**
+ * The altar Priest's Normal Move in the movement phase, when it can end the move within 3" of
+ * the altar (so that it ascends in the next hero phase); null to leave the phase to the baseline.
+ */
+function npcAltarWalk(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const pick = npcAltarPriest(engine.scenario, state, player);
+  if (!pick) return null;
+  const { priest, altar } = pick;
+  const move = engine
+    .unitOptions(state, priest.id)
+    .find((o) => o.t === 'move' && o.kind === 'normal');
+  if (move?.t !== 'move') return null;
+  const gap = unitDistance(engine.scenario, priest, altar);
+  if (gap <= ALTAR_REACH || gap - ALTAR_REACH > move.allowance) return null;
+  // Only when the move can end within 3" of the altar (tried on the move's own set-up).
+  const action: Action = { t: 'move', unit: priest.id, kind: 'normal' };
+  const after = engine.apply(state, action).state;
+  const d = engine.decision(after);
+  if (d?.kind !== 'place' || d.unit !== priest.id) return null;
+  const spot = npcAltarSpot(engine, after, after.units[priest.id]!, altar, d.allowance);
+  return spot?.t === 'place' ? action : null;
+}
+
+/**
+ * The shortest legal move (in 0.5" steps, turning up to 70 degrees) toward the altar that ends
+ * within 3" of it, else null; staying put when the Priest is within 3" already.
+ */
+function npcAltarSpot(
+  engine: Engine,
+  state: GameState,
+  priest: UnitState,
+  altar: UnitState,
+  allowance: number,
+): Action | null {
+  const { scenario } = engine;
+  const reach = ALTAR_REACH - 0.25;
+  if (unitDistance(scenario, priest, altar) <= reach) return { t: 'pass' };
+  const c = unitCentre(priest);
+  const a0 = unitCentre(altar);
+  const toward = Math.atan2(a0.y - c.y, a0.x - c.x);
+  for (let dist = 0.5; dist <= allowance + DIST_EPS; dist += 0.5) {
+    for (const turn of [0, 20, -20, 45, -45, 70, -70]) {
+      const a = toward + (turn * Math.PI) / 180;
+      const p = shiftPlacement(currentPlacement(priest), Math.cos(a) * dist, Math.sin(a) * dist);
+      if (!unitsWithin(scenario, movedTo(priest, p), altar, reach)) continue;
+      if (engine.checkPlacement(state, p).length === 0) return { t: 'place', placement: p };
+    }
+  }
+  return null;
+}
 
 // ─── NPC: prayers (BK7) ───────────────────────────────────────────────────────────
 
@@ -6730,6 +6817,8 @@ const NPC_PRAYERS: readonly string[] = [
   GIFT_OF_APOPLEXY_ID,
   FINAL_ACT_ID,
   UNCONTROLLABLE_RAGE_ID,
+  // Last: nothing better to chant (BK8).
+  STOKE_THE_FLAMES_ID,
 ];
 /** Uncontrollable Rage: on a unit this close to an enemy unit. */
 const NPC_RAGE_GAP = 12;
@@ -6843,6 +6932,9 @@ function npcPrayerTarget(
             ),
         ),
       );
+    // A friendly unit in combat, the one worth the most points (BK8).
+    case STOKE_THE_FLAMES_ID:
+      return pick(units.filter((u) => inCombat(scenario, state, u)));
     default:
       return undefined;
   }
@@ -6874,10 +6966,12 @@ function npcAbility(
         .slice(0, MYSTIC_TARGETS);
       return { t: 'ability', unit: unit.id, abilityId: option.abilityId, targets };
     }
-    case ASCEND_THE_ALTAR_ID:
-      return option.targets[0]
-        ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target: option.targets[0] }
-        : null;
+    case ASCEND_THE_ALTAR_ID: {
+      // The altar Priest (the general last, I472), else the first Priest that can.
+      const chosen = npcAltarPriest(scenario, state, unit.owner)?.priest.id;
+      const target = chosen && option.targets.includes(chosen) ? chosen : option.targets[0];
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
     case HATRED_OF_SORCERY_ID:
       return { t: 'ability', unit: unit.id, abilityId: option.abilityId };
     case DESCEND_THE_ALTAR_ID:
@@ -7206,6 +7300,22 @@ function npcPlace(
   const { scenario } = engine;
   const khorne = npcKhornePlace(engine, state, state.units[unitId]!, top);
   if (khorne) return khorne;
+  // The altar Priest's Normal Move or run: to the Skull Altar, or staying by it (BK8).
+  const altarPick = npcAltarPriest(scenario, state, player);
+  const pack = readState(state, player);
+  if (
+    altarPick?.priest.id === unitId &&
+    (top.reason === 'normal' || top.reason === 'run') &&
+    !top.relocate &&
+    !top.endInCombat &&
+    !top.noFurtherFrom &&
+    pack.ceaseless !== unitId &&
+    pack.frenzied?.unit !== unitId
+  ) {
+    const spot = npcAltarSpot(engine, state, altarPick.priest, altarPick.altar, top.allowance);
+    const d = engine.decision(state);
+    if (spot && (spot.t !== 'pass' || (d?.kind === 'place' && d.canPass))) return spot;
+  }
   if (readState(state, player).ceaseless === unitId) {
     return npcToward(engine, state, state.units[unitId]!, top.allowance);
   }
