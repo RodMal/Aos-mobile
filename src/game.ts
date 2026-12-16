@@ -6,21 +6,17 @@
  * `scenario` and `engine` are live bindings: read them at use time, never copy them at import.
  */
 import { DEFAULT_BATTLEPLAN_ID, type BattleplanId } from './data/battlefield.js';
-import {
-  SERAPHON_SUNCLAW_STARHOST,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-  type ArmyList,
-} from './data/lists.js';
+import { SIM_LISTS, type ArmyList } from './data/lists.js';
 import { createEngine, createScenario, type Engine, type Scenario } from './engine/index.js';
 import { battlefieldForPlan } from './rules/battleplans/index.js';
 
 export { DEFAULT_BATTLEPLAN_ID };
 
-/** The matchup of a game saved before lists could be picked, and of a URL-started game. */
-export const DEFAULT_LISTS: [ArmyList, ArmyList] = [
-  SYLVANETH_LORDS_OF_THE_CLAN,
-  SERAPHON_SUNCLAW_STARHOST,
-];
+/**
+ * The matchup of a URL-started game and of a game saved before lists could be picked: the owner's
+ * Sylvaneth list against the owner's Raptadon Hunters, the same as the simulations (D1h).
+ */
+export const DEFAULT_LISTS: [ArmyList, ArmyList] = SIM_LISTS;
 
 const key = (lists: readonly [ArmyList, ArmyList], battleplan: BattleplanId): string =>
   `${battleplan}:${JSON.stringify(lists)}`;
