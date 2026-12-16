@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILT_IN_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
+  OGOR_MAWTRIBES_LVO_2026,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   listPoints,
   LORE_POINTS_COUNTED,
@@ -91,6 +92,21 @@ describe('built-in lists (I121)', () => {
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);
+  });
+  it("the owner's Ogor Mawtribes list (OM3) is 2000 points and 32 models from the data", () => {
+    const list = OGOR_MAWTRIBES_LVO_2026;
+    expect(checkList(list).problems).toEqual([]);
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1990, 0, 0, 10, 0, 2000,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(32);
+    const huskard = army.units.find((u) => u.profile.name.startsWith('Huskard'))!;
+    expect(huskard.enhancements.map((e) => e.ability.name)).toEqual([
+      'The Crusherguts',
+      'A Choice Cut',
+    ]);
   });
 });
 
