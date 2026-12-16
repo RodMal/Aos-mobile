@@ -6,7 +6,8 @@
  * warscrolls (Valkia, Skarr Bloodwrath, Khorgos Khul, Khul Ascended, Scyla Anfingrimm and the
  * named warbands) cannot be in a legal list: the unit tests cover them. The games are spread over
  * the CI shards. BK7 adds the hunt with the other prayer lore, Blood Blessings of Khorne, so that
- * the NPC's Priests chant every prayer of both lores.
+ * the NPC's Priests chant every prayer of both lores; BK7b adds the hunt with the manifestation
+ * lore Judgements of Khorne, whose summons the Priests chant.
  */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../src/ai/baseline.js';
@@ -62,13 +63,27 @@ const BLESSED_HUNT: ArmyList = {
   prayerLore: 'Blood Blessings of Khorne',
 };
 
-const LISTS = [HUNT, BLESSED_HUNT];
+/**
+ * The hunt with the manifestation lore Judgements of Khorne beside Proclamations of Murder (BK7b),
+ * so that its Priests chant the Bleeding Icon, the Hexgorger Skulls and the Wrath-axe.
+ */
+const JUDGED_HUNT: ArmyList = {
+  ...HUNT,
+  units: [...HUNT.units],
+  id: 'bk7b-judged-hunt',
+  title: 'Blades of Khorne: the judged hunt',
+  manifestationLore: 'Judgements of Khorne',
+};
+
+const LISTS = [HUNT, BLESSED_HUNT, JUDGED_HUNT];
 
 const MATCHUPS: [ArmyList, ArmyList][] = [
   [HUNT, SYLVANETH_LORDS_OF_THE_CLAN],
   [OGOR_MAWTRIBES_LVO_2026, HUNT],
   [BLESSED_HUNT, SYLVANETH_LORDS_OF_THE_CLAN],
   [OGOR_MAWTRIBES_LVO_2026, BLESSED_HUNT],
+  [JUDGED_HUNT, SYLVANETH_LORDS_OF_THE_CLAN],
+  [OGOR_MAWTRIBES_LVO_2026, JUDGED_HUNT],
 ];
 
 describe('Blades of Khorne named characters play whole games', () => {

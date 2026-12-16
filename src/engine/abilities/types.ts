@@ -102,6 +102,8 @@ export interface UnitGrants {
   chargeDieReroll?: string;
   /** Added to the unit's casting rolls for Summon abilities (Arcane Resonance). */
   summonCastingBonus?: number;
+  /** Added to the unit's casting rolls only, not chanting rolls (Hexgorgers: -1 for each part). */
+  castingRollBonus?: number;
   /** Added to the unit's banishment rolls (Arcane Resonance). */
   banishBonus?: number;
   /** Extra dice for the unit's rally rolls (Icon of Slaughter). */
