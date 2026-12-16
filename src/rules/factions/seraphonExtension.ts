@@ -77,6 +77,9 @@ import {
   enforcerOptions,
   ENVENOMED_ID,
   SHREDDING_CHARGE_ID,
+  CUNNING_SKIRMISHERS_ID,
+  cunningSkirmishersOptions,
+  useCunningSkirmishers,
   invigoratedAfterAction,
   shreddingChargeOptions,
   useShreddingCharge,
@@ -811,6 +814,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
+        ...cunningSkirmishersOptions(scenario, state, u),
         ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
@@ -862,6 +866,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case CUNNING_SKIRMISHERS_ID:
+        useCunningSkirmishers(ctx, unit, action.target);
         return true;
       case SHREDDING_CHARGE_ID:
         useShreddingCharge(ctx, unit, action.target);

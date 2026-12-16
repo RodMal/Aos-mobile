@@ -15,6 +15,7 @@ import {
   abilityWeapon,
   chargeDiceCount,
   hasEffectiveKeyword,
+  pileInTarget,
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -33,6 +34,8 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  CUNNING_SKIRMISHERS_EFFECT_ID,
+  CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
   ENFORCER_EFFECT_ID,
   ENFORCER_IDS,
@@ -596,5 +599,64 @@ describe('Aggradon Lancers (368b-40e7-fe7b-884f, e9ee-bb96-f756-7cce; I606, I607
         r.state.effects?.some((e) => e.id === INVIGORATED_SEEN_ID && e.targetUnit === LANCERS),
       ).toBe(true);
     });
+  });
+});
+
+describe('Cunning Skirmishers, Skinks (28a3-27b7-edaf-4be2; I608)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const SKINKS = '0:7';
+  const PWARRIORS = '0:5';
+  // The Skinks in combat with the Dryads and Belthanos (a Monster); the Warriors optionally too.
+  const field = (withWarriors: boolean) => {
+    const at: Record<string, [number, number]> = {
+      [SKINKS]: [30, 30],
+      [DRYADS]: [30, 33],
+      [BELTHANOS]: [38, 30],
+    };
+    if (withWarriors) at[PWARRIORS] = [30, 36.5];
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'charge';
+    s.stack = [];
+    s.round = 2;
+    for (const p of [0, 1] as const) {
+      s.players[p].cp = 0;
+      s.players[p].usedOncePerTurn = [];
+    }
+    return enterCombat(pEngine, s);
+  };
+  const offer = (s: GameState) =>
+    startOfCombatAbilities(pScenario, s, 0).find((o) => o.abilityId === CUNNING_SKIRMISHERS_ID);
+  const use: Action = {
+    t: 'ability',
+    unit: SKINKS,
+    abilityId: CUNNING_SKIRMISHERS_ID,
+    target: DRYADS,
+  };
+
+  it('is offered at the start of the combat phase on non-Monster enemy units in combat', () => {
+    const s = field(false);
+    expect(s.units[BELTHANOS]!.status).toBe('battlefield');
+    expect(offer(s)?.targets).toEqual([DRYADS]);
+  });
+
+  it('makes the target pile in toward the Skinks for the rest of the turn', () => {
+    const s = field(true);
+    const after = pEngine.apply(s, use).state;
+    expect(pileInTarget(pScenario, after, after.units[DRYADS]!)).toBe(SKINKS);
+    expect(pileInTarget(pScenario, after, after.units[BELTHANOS]!)).toBeUndefined();
+    expect(after.effects?.find((e) => e.id === CUNNING_SKIRMISHERS_EFFECT_ID)?.expires).toBe(
+      'turn',
+    );
+    expect(after.players[0].usedOncePerTurn).toContain(CUNNING_SKIRMISHERS_ID);
+    expect(offer(after)).toBeUndefined();
+  });
+
+  it('the computer uses it only on an enemy also in combat with another of its units', () => {
+    expect(chooseAction(pEngine, field(true))).toEqual(use);
+    expect(chooseAction(pEngine, field(false))).not.toEqual(use);
   });
 });

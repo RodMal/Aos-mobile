@@ -118,6 +118,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Sacred Edifice                | Realmshaper Engine               | a2c5-1d2c-f359-001d | Implemented | `seraphonD1g.test.ts`; I605                                  | D1g  |
 | Invigorated by Slaughter      | Aggradon Lancers                 | 368b-40e7-fe7b-884f | Implemented | `seraphonD1g.test.ts`; I606                                  | D1g  |
 | Shredding Charge              | Aggradon Lancers                 | e9ee-bb96-f756-7cce | Implemented | `seraphonD1g.test.ts`; I607                                  | D1g  |
+| Cunning Skirmishers           | Skinks                           | 28a3-27b7-edaf-4be2 | Implemented | `seraphonD1g.test.ts`; I608                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |

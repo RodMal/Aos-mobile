@@ -23,6 +23,9 @@
  * - Shredding Charge (Aggradon Lancers), Once Per Turn (Army), Any Charge Phase: if the unit
  *   charged this phase, an enemy unit within 1"; a dice for each of its models within 3" of the
  *   target, +1 against Infantry, and 1 mortal damage for each 4+. Offered after the charge (I607).
+ * - Cunning Skirmishers (Skinks), Once Per Turn (Army), Any Combat Phase: an enemy non-Monster,
+ *   non-War Machine unit in combat with the Skinks must pile in toward them for the rest of the
+ *   turn while it is in combat with them. Offered in the start-of-combat window (I608).
  */
 import {
   abilitiesOf,
@@ -781,4 +784,99 @@ registerAbility({
   name: 'Shredding Charge',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── Cunning Skirmishers (Skinks) ────────────────────────────────────────────
+
+export const CUNNING_SKIRMISHERS_ID = '28a3-27b7-edaf-4be2';
+/** Its effect on the target: pile-in moves toward the Skinks while in combat with them. */
+export const CUNNING_SKIRMISHERS_EFFECT_ID = '28a3-27b7-edaf-4be2:effect';
+
+/** Enemy non-Monster, non-War Machine units in combat with `unit` that it can pick. */
+export const cunningSkirmishersTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] =>
+  enemiesInCombat(scenario, state, unit).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      !hasKeyword(scenario, e, 'MONSTER') &&
+      !hasKeyword(scenario, e, 'WAR MACHINE'),
+  );
+
+/** Cunning Skirmishers, offered at the start of any combat phase to the Skinks in combat. */
+export function cunningSkirmishersOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(CUNNING_SKIRMISHERS_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === CUNNING_SKIRMISHERS_ID)
+  ) {
+    return [];
+  }
+  const targets = cunningSkirmishersTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: CUNNING_SKIRMISHERS_ID,
+          name: 'Cunning Skirmishers',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useCunningSkirmishers(
+  ctx: Ctx,
+  unit: UnitState,
+  targetId: UnitId | undefined,
+): void {
+  const option = cunningSkirmishersOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Cunning Skirmishers cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal(
+      'Cunning Skirmishers: pick an enemy non-Monster, non-War Machine unit in combat with this unit.',
+    );
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CUNNING_SKIRMISHERS_ID];
+  addEffect(ctx.s, {
+    id: CUNNING_SKIRMISHERS_EFFECT_ID,
+    name: 'Cunning Skirmishers (piles in toward the Skinks)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Cunning Skirmishers: ${target.name} must pile in toward ${unit.name} this turn while in combat with it.`,
+  });
+}
+
+registerAbility({
+  id: CUNNING_SKIRMISHERS_ID,
+  name: 'Cunning Skirmishers',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CUNNING_SKIRMISHERS_EFFECT_ID,
+  name: 'Cunning Skirmishers',
+  kind: 'passive',
+  // The movement check applies it only while the target is in combat with the Skinks.
+  effectPileInTarget: (eff, unit, _scenario, state) =>
+    unit.id === eff.targetUnit && state.units[eff.sourceUnit]?.status === 'battlefield'
+      ? eff.sourceUnit
+      : undefined,
 });

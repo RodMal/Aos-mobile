@@ -51,6 +51,7 @@ import {
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import {
+  CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
   devourDice,
   ENFORCER_IDS,
@@ -134,6 +135,16 @@ export function seraphonUnitsReaction(
         // Enforcer: offered only to a unit in combat, once a turn for the army. Sacred Edifice:
         // offered only with an enemy unit within 9" of the Realmshaper. Both are always worth it.
         return abilityAction(o.unit, o.abilityId);
+      case CUNNING_SKIRMISHERS_ID: {
+        // Only where it matters: an enemy that is also in combat with another friendly unit
+        // piles in toward the Skinks instead. The one worth the most points.
+        const t = best(
+          targets.filter((e) => enemiesInCombat(scenario, state, e).some((f) => f.id !== o.unit)),
+          (e) => profileOf(scenario, e).points,
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
       case DEVOUR_ID: {
         // The target where the expected points slain are highest; none with Health 6 or more.
         const worth = (u: UnitState): number => {
