@@ -177,11 +177,24 @@ export function chameleonFrame(unit: UnitId): Extract<Frame, { t: 'place' }> {
   };
 }
 
+/**
+ * A unit in reserve that its army's ability keeps past the start of the fourth battle round (masked
+ * by illusion: Eldritch Illusions destroys it at the end of the fifth round instead).
+ */
+export type ReserveKeeper = (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+
+const RESERVE_KEEPERS: ReserveKeeper[] = [];
+
+export function registerReserveKeeper(keeper: ReserveKeeper): void {
+  RESERVE_KEEPERS.push(keeper);
+}
+
 /** Core 24.1: at the start of the fourth battle round, units still in reserve in ambush are destroyed. */
 export function destroyAmbushUnits(ctx: Ctx): void {
   for (const id of ctx.s.unitOrder) {
     const unit = ctx.s.units[id]!;
     if (unit.status !== 'reserve' || !unit.inAmbush) continue;
+    if (RESERVE_KEEPERS.some((keep) => keep(ctx.scenario, ctx.s, unit))) continue;
     ctx.events.push({
       t: 'note',
       text: `${unit.name} is destroyed: it was still in reserve at the start of round ${AMBUSH_DESTROYED_ROUND}.`,

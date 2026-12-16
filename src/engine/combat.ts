@@ -36,6 +36,7 @@ import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
 import { d6s, illegal, type Ctx } from './ctx.js';
+import { damagePoolHookFor } from './damagePool.js';
 import { allocateDamage, inflictMortalDamage, runMortalFollowUp } from './damage.js';
 import { burningUp, devourerFed, harbingerOfHorror } from './manifestations.js';
 import { expectedAttacks, expectedDamage, type AttackMods } from './expected.js';
@@ -602,6 +603,18 @@ export function allocatePending(ctx: Ctx, frame: Extract<Frame, { t: 'allocate' 
     if (reduced !== amount) {
       amount = reduced;
       frame.pending = [{ ...frame.pending[0]!, amount }, ...frame.pending.slice(1)];
+    }
+    // A question before the damage is allocated (Destined to Serve): asked once per entry, the
+    // damage waiting under it; its answer may take points off, then the allocation goes on.
+    const entry = frame.pending[0]!;
+    if (amount > 0 && !entry.poolAsked && target.status === 'battlefield') {
+      const hook = damagePoolHookFor(ctx.scenario, s, target);
+      if (hook) {
+        frame.pending = [{ ...entry, poolAsked: true }, ...frame.pending.slice(1)];
+        s.stack.push(frame);
+        hook.ask(ctx, target, amount);
+        return;
+      }
     }
     const rage = s.players[target.owner].rageDice ?? 0;
     // Faction terrain never acts or is acted for (owner's ruling): no Fight Through the Pain.

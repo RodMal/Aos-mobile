@@ -377,7 +377,10 @@ export function finishTurn(ctx: Ctx): void {
     s.turnIndex = 1;
     s.active = opponent(s.active);
     startTurn(ctx);
-  } else if (s.round >= scenario.rounds) {
+    return;
+  }
+  runPackHooks(ctx, 'endOfRound');
+  if (s.round >= scenario.rounds) {
     endGame(ctx);
   } else {
     s.round += 1;
