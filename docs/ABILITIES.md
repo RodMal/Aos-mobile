@@ -579,7 +579,7 @@ Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not 
 
 Audit of 2026-12-16 (task BK2), from `data/factions/blades-of-khorne.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the eight Blood Tithe abilities), the Skull Altar, every formation and enhancement, every warscroll ability, the faction's two prayer lores and its own manifestation lore, Judgements of Khorne, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no spell lore. The built-in list is being chosen by the owner (`docs/factions/blades-of-khorne.md`, The list); until then the warscrolls are batched by kind. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **63 implemented, 0 partly, 53 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **76 implemented, 0 partly, 40 missing** (116 rows). These rows are not in the Counts line at the top. Batches: BK4 battle traits and the Skull Altar (15), BK5 formations and enhancements (13), BK6 Bloodbound heroes (14), BK6b Bloodbound units (9), BK6c daemon heroes, units and the Skull Cannon (12), BK6d the Bloodthirsters (13), BK6e named heroes (19), BK6f named warbands (8), BK7 Proclamations of Murder and Blood Blessings of Khorne (6), BK7b Judgements of Khorne and its manifestations (7). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                               | Unit or group                     | BSData id           | Status                   | Task |
 | ------------------------------------- | --------------------------------- | ------------------- | ------------------------ | ---- |
@@ -646,19 +646,19 @@ Counts: **63 implemented, 0 partly, 53 missing** (116 rows). These rows are not 
 | Beast                                 | Flesh Hounds                      | 8e01-c681-8a44-8f44 | Implemented (BK6c, I436) | BK6c |
 | Gruesome Bombardment                  | Skull Cannon                      | 88b9-89a9-cb26-7e69 | Implemented (BK6c, I436) | BK6c |
 | Grind Their Bones, Seize Their Skulls | Skull Cannon                      | 186d-bc82-3631-6bba | Implemented (BK6c, I433) | BK6c |
-| Battle Damaged                        | Wrath of Khorne Bloodthirster     | 8813-1cbf-a200-a1e0 | Missing                  | BK6d |
-| Vengeance of Khorne                   | Wrath of Khorne Bloodthirster     | 34e9-d6e7-8745-b045 | Missing                  | BK6d |
-| Commander of Tyrants                  | Wrath of Khorne Bloodthirster     | 7ab7-3451-fc0f-c995 | Missing                  | BK6d |
-| Wrathful Dominance                    | Wrath of Khorne Bloodthirster     | c051-3a66-b8f3-94da | Missing                  | BK6d |
-| Battle Damaged                        | Bloodthirster of Unfettered Fury  | ab73-a893-5f41-95bb | Missing                  | BK6d |
-| Ensnaring Lash                        | Bloodthirster of Unfettered Fury  | 5dac-23eb-107b-660d | Missing                  | BK6d |
-| Beckon the Hunt                       | Bloodthirster of Unfettered Fury  | 9105-a40c-f13-920c  | Missing                  | BK6d |
-| Battle Damaged                        | Bloodthirster of Insensate Rage   | 2de3-10bd-1c27-c445 | Missing                  | BK6d |
-| Shattering Charge                     | Bloodthirster of Insensate Rage   | 7014-cac0-86da-e7a2 | Missing                  | BK6d |
-| Outrageous Carnage                    | Bloodthirster of Insensate Rage   | 7a75-67db-b858-1b30 | Missing                  | BK6d |
-| Skarbrand's Rage                      | Skarbrand                         | 1da1-b47-89a6-db58  | Missing                  | BK6d |
-| Roar of Total Rage                    | Skarbrand                         | 341e-7778-5a15-2647 | Missing                  | BK6d |
-| Inescapable Wrath                     | Skarbrand                         | f1c8-2850-58c0-ebc8 | Missing                  | BK6d |
+| Battle Damaged                        | Wrath of Khorne Bloodthirster     | 8813-1cbf-a200-a1e0 | Implemented (BK6d, I439) | BK6d |
+| Vengeance of Khorne                   | Wrath of Khorne Bloodthirster     | 34e9-d6e7-8745-b045 | Implemented (BK6d, I437) | BK6d |
+| Commander of Tyrants                  | Wrath of Khorne Bloodthirster     | 7ab7-3451-fc0f-c995 | Implemented (BK6d, I438) | BK6d |
+| Wrathful Dominance                    | Wrath of Khorne Bloodthirster     | c051-3a66-b8f3-94da | Implemented (BK6d, I439) | BK6d |
+| Battle Damaged                        | Bloodthirster of Unfettered Fury  | ab73-a893-5f41-95bb | Implemented (BK6d, I439) | BK6d |
+| Ensnaring Lash                        | Bloodthirster of Unfettered Fury  | 5dac-23eb-107b-660d | Implemented (BK6d, I440) | BK6d |
+| Beckon the Hunt                       | Bloodthirster of Unfettered Fury  | 9105-a40c-f13-920c  | Implemented (BK6d, I441) | BK6d |
+| Battle Damaged                        | Bloodthirster of Insensate Rage   | 2de3-10bd-1c27-c445 | Implemented (BK6d, I439) | BK6d |
+| Shattering Charge                     | Bloodthirster of Insensate Rage   | 7014-cac0-86da-e7a2 | Implemented (BK6d, I442) | BK6d |
+| Outrageous Carnage                    | Bloodthirster of Insensate Rage   | 7a75-67db-b858-1b30 | Implemented (BK6d, I443) | BK6d |
+| Skarbrand's Rage                      | Skarbrand                         | 1da1-b47-89a6-db58  | Implemented (BK6d, I444) | BK6d |
+| Roar of Total Rage                    | Skarbrand                         | 341e-7778-5a15-2647 | Implemented (BK6d, I445) | BK6d |
+| Inescapable Wrath                     | Skarbrand                         | f1c8-2850-58c0-ebc8 | Implemented (BK6d, I441) | BK6d |
 | Prey of the Blood God                 | Karanak                           | 3f27-b7c4-6efd-c774 | Missing                  | BK6e |
 | Stalk the Prey                        | Karanak                           | cc0b-7545-3f68-8cbd | Missing                  | BK6e |
 | First of the Pack                     | Karanak                           | bdda-4c1a-3bc5-7824 | Missing                  | BK6e |

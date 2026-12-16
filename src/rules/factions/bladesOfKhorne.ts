@@ -32,6 +32,9 @@
  * Skullmaster, the Herald on Blood Throne, Bloodletters (both warscrolls), Bloodcrushers, Flesh
  * Hounds and the Skull Cannon (I427 to I436).
  *
+ * BK6d adds the Bloodthirsters: the Wrath of Khorne Bloodthirster, the Bloodthirsters of
+ * Unfettered Fury and Insensate Rage, and Skarbrand (I437 to I446).
+ *
  * The faction is a core `EngineExtension` (pack id `blades-of-khorne`). Readings are I401 to
  * I411 in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the blood tithe pool is shown in the Skulls for the Skull Throne question and in the log (I411).
@@ -44,6 +47,7 @@ import {
   effectiveWard,
   effectsOnUnit,
   healingPrevented,
+  isRampageAbility,
   pileInPrevented,
   registerAbility,
   ritualPointsBarred,
@@ -63,7 +67,7 @@ import {
 } from '../../engine/combat.js';
 import { chargeReaches } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
+import { d6s, illegal, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
 import {
   allocateDamage,
   destroyUnit,
@@ -75,6 +79,7 @@ import {
 import { rawEligibleFighters } from '../../engine/eligibility.js';
 import { PILE_IN_DISTANCE } from '../../engine/movement.js';
 import { BEAST_ID } from './ogorMawtribes.js';
+import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import {
   pushPackChoice,
   registerExtension,
@@ -192,6 +197,8 @@ const DESCEND_REACH = 6;
 const HATRED_RANGE = 18;
 /** The NPC's Invoker comes down from this battle round on. */
 const NPC_DESCEND_ROUND = 4;
+/** Beckon the Hunt: how far beyond its Move an enemy can be for the NPC to use it (a charge is 12"). */
+const NPC_BECKON_REACH = 12;
 
 const SKULLS_KEY = 'khorneSkulls';
 const DRENCHED_KEY = 'khorneDrenched';
@@ -233,6 +240,10 @@ export interface KhorneState {
   crushing?: { unit: string; before: string[] }[];
   /** Grind Their Bones, Seize Their Skulls: the Skull Cannon fighting, and whether it slew an enemy model. */
   grind?: { unit: string; slew: boolean };
+  /** Outrageous Carnage: the critical hits of each Bloodthirster's fight not yet resolved. */
+  carnage?: { unit: string; crits: number }[];
+  /** Skarbrand's Rage: the Skarbrands that used a Fight ability last turn. */
+  rageFought?: string[];
 }
 
 const stateOf = (s: GameState, player: PlayerId): KhorneState => {
@@ -429,6 +440,34 @@ const titheTarget = (player: PlayerId): string => `${player}:blood-tithe`;
 
 // ─── Blood-drenched ───────────────────────────────────────────────────────────────
 
+/**
+ * A weapon as Blood-drenched leaves it (Blood Haze, Weapons of Murder and Bloodlords Supreme); also
+ * used by Skarbrand's Rage.
+ */
+function drenchedWeapon(scenario: Scenario, unit: UnitState, weapon: Weapon): Weapon {
+  if (!isBloodHungry(weapon)) return weapon;
+  let out = weapon;
+  const monster = hasKeyword(scenario, unit, 'MONSTER');
+  // Blood Haze: Bloodbound units' Blood-hungry weapons have Crit (Mortal).
+  if (
+    hasKeyword(scenario, unit, 'BLOODBOUND') &&
+    !out.abilities.some((a) => a.t === 'critMortal')
+  ) {
+    out = {
+      ...out,
+      abilities: [...out.abilities, { t: 'critMortal' }],
+      abilityText: [...out.abilityText, 'Crit (Mortal)'],
+    };
+  }
+  // Weapons of Murder: +1 Rend for a non-Monster Daemon, Companion weapons included.
+  if (!monster && hasKeyword(scenario, unit, 'DAEMON')) out = { ...out, rend: out.rend + 1 };
+  // Bloodlords Supreme: +1 Damage for a Monster; not Companion weapons (I9, I403).
+  if (monster && !isCompanion(out)) {
+    out = { ...out, damage: { ...out.damage, plus: out.damage.plus + 1 } };
+  }
+  return out;
+}
+
 registerAbility({
   id: BLOOD_DRENCHED_ID,
   name: 'Blood-drenched',
@@ -437,29 +476,8 @@ registerAbility({
   // Wild-eyed Brutality: positive modifiers to the target's save rolls are ignored.
   effectGrants: (eff, unit) =>
     unit.id === eff.targetUnit ? { ignorePositiveSaveModifiers: true } : {},
-  effectWeaponFor: (eff, unit, weapon, scenario) => {
-    if (unit.id !== eff.targetUnit || !isBloodHungry(weapon)) return weapon;
-    let out = weapon;
-    const monster = hasKeyword(scenario, unit, 'MONSTER');
-    // Blood Haze: Bloodbound units' Blood-hungry weapons have Crit (Mortal).
-    if (
-      hasKeyword(scenario, unit, 'BLOODBOUND') &&
-      !out.abilities.some((a) => a.t === 'critMortal')
-    ) {
-      out = {
-        ...out,
-        abilities: [...out.abilities, { t: 'critMortal' }],
-        abilityText: [...out.abilityText, 'Crit (Mortal)'],
-      };
-    }
-    // Weapons of Murder: +1 Rend for a non-Monster Daemon, Companion weapons included.
-    if (!monster && hasKeyword(scenario, unit, 'DAEMON')) out = { ...out, rend: out.rend + 1 };
-    // Bloodlords Supreme: +1 Damage for a Monster; not Companion weapons (I9, I403).
-    if (monster && !isCompanion(out)) {
-      out = { ...out, damage: { ...out.damage, plus: out.damage.plus + 1 } };
-    }
-    return out;
-  },
+  effectWeaponFor: (eff, unit, weapon, scenario) =>
+    unit.id === eff.targetUnit ? drenchedWeapon(scenario, unit, weapon) : weapon,
 });
 
 /** The units Blood-drenched may pick: friendly army units not drenched yet (I403). */
@@ -1786,6 +1804,7 @@ function combatWindowOptions(
     ...bk6CombatOptions(scenario, state, player),
     ...bk6bCombatOptions(scenario, state, player),
     ...bk6cCombatOptions(scenario, state, player),
+    ...bk6dCombatOptions(scenario, state, player),
   ];
 }
 
@@ -3703,6 +3722,513 @@ function tramplingOption(
   ];
 }
 
+// ─── BK6d: the Bloodthirsters ─────────────────────────────────────────────────────
+
+export const WRATH_BATTLE_DAMAGED_ID = '8813-1cbf-a200-a1e0';
+export const VENGEANCE_OF_KHORNE_ID = '34e9-d6e7-8745-b045';
+export const COMMANDER_OF_TYRANTS_ID = '7ab7-3451-fc0f-c995';
+export const WRATHFUL_DOMINANCE_ID = 'c051-3a66-b8f3-94da';
+export const FURY_BATTLE_DAMAGED_ID = 'ab73-a893-5f41-95bb';
+export const ENSNARING_LASH_ID = '5dac-23eb-107b-660d';
+export const BECKON_THE_HUNT_ID = '9105-a40c-f13-920c';
+export const RAGE_BATTLE_DAMAGED_ID = '2de3-10bd-1c27-c445';
+export const SHATTERING_CHARGE_ID = '7014-cac0-86da-e7a2';
+export const OUTRAGEOUS_CARNAGE_ID = '7a75-67db-b858-1b30';
+export const SKARBRANDS_RAGE_ID = '1da1-b47-89a6-db58';
+export const ROAR_OF_TOTAL_RAGE_ID = '341e-7778-5a15-2647';
+export const INESCAPABLE_WRATH_ID = 'f1c8-2850-58c0-ebc8';
+const COMMANDER_EFFECT_ID = `${COMMANDER_OF_TYRANTS_ID}:attacks`;
+const ENSNARING_EFFECT_ID = `${ENSNARING_LASH_ID}:lash`;
+const BECKON_EFFECT_ID = `${BECKON_THE_HUNT_ID}:charge`;
+
+const VENGEANCE_DICE = 8;
+const MORTAL_ON = 4;
+const SHATTERING_ROLL = 2;
+const SHATTERING_INFANTRY = 3;
+const SHATTERING_REACH = 1;
+const CARNAGE_RANGE = 8;
+const RAGE_DAMAGE = 10;
+const ROAR_MIN_DICE = 3;
+
+// Battle Damaged: the Bloodthirsters' axes at 10 or more damage points.
+registerAbility(battleDamaged(WRATH_BATTLE_DAMAGED_ID, 'Mighty Axe of Khorne and Bloodflail', 4));
+registerAbility(battleDamaged(FURY_BATTLE_DAMAGED_ID, 'Mighty Axe of Khorne', 4));
+registerAbility(battleDamaged(RAGE_BATTLE_DAMAGED_ID, 'Great Axe of Khorne', 3));
+
+/** Whether `unit` used one of its RAMPAGE abilities this turn (one each turn: I437). */
+function usedRampage(scenario: Scenario, unit: UnitState): boolean {
+  return (unit.abilitiesUsed ?? []).some((id) => isRampageAbility(scenario, unit, id));
+}
+
+/** Rolls `n` dice and inflicts 1 mortal damage on `target` for each 4+; returns that damage. */
+function mortalPerFour(
+  ctx: Ctx,
+  unit: UnitState,
+  target: UnitState,
+  n: number,
+  name: string,
+): number {
+  const dice = d6s(ctx, n);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: `${name} on ${target.name}`, dice });
+  const hits = dice.filter((d) => d >= MORTAL_ON).length;
+  if (hits > 0) inflictMortalDamage(ctx, target, hits, name);
+  else note(ctx, `${name}: no 4+.`);
+  return hits;
+}
+
+const isDaemonNonUnique = (scenario: Scenario, unit: UnitState): boolean =>
+  isKhorne(scenario, unit) &&
+  hasKeyword(scenario, unit, 'DAEMON') &&
+  !hasKeyword(scenario, unit, 'UNIQUE') &&
+  isArmyUnit(scenario, unit);
+
+// Vengeance of Khorne (Wrath of Khorne Bloodthirster), RAMPAGE, Once Per Turn (Army), Any Combat
+// Phase: in the start-of-combat window (I114).
+registerAbility({
+  id: VENGEANCE_OF_KHORNE_ID,
+  name: 'Vengeance of Khorne',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Vengeance of Khorne's targets: enemy Heroes in combat with the Bloodthirster. */
+export function vengeanceTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  if (usedRampage(scenario, unit)) return [];
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => hasKeyword(scenario, e, 'HERO') && !isFactionTerrainUnit(scenario, e),
+  );
+}
+
+export function useVengeance(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? vengeanceTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, unit.owner, VENGEANCE_OF_KHORNE_ID)) {
+    illegal('Vengeance of Khorne: pick an enemy Hero in combat with this unit.');
+  }
+  markArmyUsed(ctx.s, unit.owner, VENGEANCE_OF_KHORNE_ID);
+  markUsed(unit, VENGEANCE_OF_KHORNE_ID);
+  mortalPerFour(ctx, unit, target, VENGEANCE_DICE, 'Vengeance of Khorne');
+}
+
+// Commander of Tyrants (Wrath of Khorne Bloodthirster), Once Per Turn (Army), Any Combat Phase:
+// +1 Attacks to the target's melee weapons for the rest of the turn; not Companion weapons (I9,
+// I438).
+registerAbility({
+  id: COMMANDER_OF_TYRANTS_ID,
+  name: 'Commander of Tyrants',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: COMMANDER_EFFECT_ID,
+  name: 'Commander of Tyrants',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && !isCompanion(weapon)
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+/** Commander of Tyrants' targets: other visible friendly non-Unique Blades of Khorne Daemons. */
+export function commanderTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      isDaemonNonUnique(scenario, u) &&
+      !effectsOnUnit(state, u.id).some((e) => e.id === COMMANDER_EFFECT_ID) &&
+      isUnitVisible(scenario, state, unit, u),
+  );
+}
+
+export function useCommander(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? commanderTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, unit.owner, COMMANDER_OF_TYRANTS_ID)) {
+    illegal('Commander of Tyrants: pick another visible friendly non-Unique Daemon unit.');
+  }
+  markArmyUsed(ctx.s, unit.owner, COMMANDER_OF_TYRANTS_ID);
+  addEffect(ctx.s, {
+    id: COMMANDER_EFFECT_ID,
+    name: 'Commander of Tyrants',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Commander of Tyrants: the melee weapons of ${target.name} have +1 Attacks this turn.`);
+}
+
+// Wrathful Dominance (Wrath of Khorne Bloodthirster), Passive: +1 to hit against enemy Heroes (I439).
+registerAbility({
+  id: WRATHFUL_DOMINANCE_ID,
+  name: 'Wrathful Dominance',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (self, sit, scenario) =>
+    sit.attacker.id === self.id &&
+    sit.target.owner !== self.owner &&
+    hasKeyword(scenario, sit.target, 'HERO')
+      ? [{ stat: 'hit', value: 1, source: 'Wrathful Dominance' }]
+      : [],
+});
+
+// Ensnaring Lash (Bloodthirster of Unfettered Fury), RAMPAGE, Once Per Turn (Army), Any Combat
+// Phase: for the rest of the phase, the enemy Monster piles in toward the Bloodthirster and its
+// attacks against it are -1 to hit and -1 to wound (I440).
+registerAbility({
+  id: ENSNARING_LASH_ID,
+  name: 'Ensnaring Lash',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: ENSNARING_EFFECT_ID,
+  name: 'Ensnaring Lash',
+  kind: 'passive',
+  effectPileInTarget: (eff, unit, _scenario, state) =>
+    unit.id === eff.targetUnit && state.units[eff.sourceUnit]?.status === 'battlefield'
+      ? eff.sourceUnit
+      : undefined,
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit && sit.target.id === eff.sourceUnit && sit.mode === 'fight'
+      ? [
+          { stat: 'hit', value: -1, source: 'Ensnaring Lash' },
+          { stat: 'wound', value: -1, source: 'Ensnaring Lash' },
+        ]
+      : [],
+});
+
+/** Ensnaring Lash's targets: enemy Monsters in combat with the Bloodthirster. */
+export function lashTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (usedRampage(scenario, unit)) return [];
+  return enemiesInCombat(scenario, state, unit).filter(
+    (e) => hasKeyword(scenario, e, 'MONSTER') && !isFactionTerrainUnit(scenario, e),
+  );
+}
+
+export function useLash(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? lashTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, unit.owner, ENSNARING_LASH_ID)) {
+    illegal('Ensnaring Lash: pick an enemy Monster in combat with this unit.');
+  }
+  markArmyUsed(ctx.s, unit.owner, ENSNARING_LASH_ID);
+  markUsed(unit, ENSNARING_LASH_ID);
+  addEffect(ctx.s, {
+    id: ENSNARING_EFFECT_ID,
+    name: 'Ensnaring Lash',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  note(
+    ctx,
+    `Ensnaring Lash: ${target.name} must pile in toward ${unit.name}, and its attacks against it are -1 to hit and -1 to wound this phase.`,
+  );
+}
+
+// Beckon the Hunt (Bloodthirster of Unfettered Fury), Once Per Turn (Army), Your Movement Phase:
+// one more charge die (to a maximum of 3) and one discarded; the lowest is discarded (I441).
+registerAbility({
+  id: BECKON_THE_HUNT_ID,
+  name: 'Beckon the Hunt',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: BECKON_EFFECT_ID,
+  name: 'Beckon the Hunt',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { chargeDiscardDie: 'Beckon the Hunt' } : {},
+});
+
+/** Beckon the Hunt's targets: friendly non-Unique Blades of Khorne Daemons. */
+export function beckonTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      isDaemonNonUnique(scenario, u) &&
+      !effectsOnUnit(state, u.id).some((e) => e.id === BECKON_EFFECT_ID),
+  );
+}
+
+function beckonOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'movement')) return [];
+  if (!hasAbilityId(scenario, unit, BECKON_THE_HUNT_ID)) return [];
+  if (armyUsed(state, unit.owner, BECKON_THE_HUNT_ID)) return [];
+  const targets = beckonTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: BECKON_THE_HUNT_ID,
+      name: 'Beckon the Hunt',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useBeckon(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? beckonTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, unit.owner, BECKON_THE_HUNT_ID)) {
+    illegal('Beckon the Hunt: pick a friendly non-Unique Blades of Khorne Daemon unit.');
+  }
+  markArmyUsed(ctx.s, unit.owner, BECKON_THE_HUNT_ID);
+  addEffect(ctx.s, {
+    id: BECKON_EFFECT_ID,
+    name: 'Beckon the Hunt',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Beckon the Hunt: ${target.name} rolls 1 more charge die this turn and discards 1.`);
+}
+
+// Shattering Charge (Bloodthirster of Insensate Rage), RAMPAGE, Once Per Turn (Army), Any Charge
+// Phase: once it has charged (I442).
+registerAbility({
+  id: SHATTERING_CHARGE_ID,
+  name: 'Shattering Charge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Shattering Charge's targets: visible enemy units within 1" of a Bloodthirster that charged. */
+export function shatteringTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  if (
+    state.phase !== 'charge' ||
+    !unit.charged ||
+    !hasAbilityId(scenario, unit, SHATTERING_CHARGE_ID) ||
+    armyUsed(state, unit.owner, SHATTERING_CHARGE_ID) ||
+    usedRampage(scenario, unit)
+  ) {
+    return [];
+  }
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (e) =>
+      !isFactionTerrainUnit(scenario, e) &&
+      unitsWithin(scenario, unit, e, SHATTERING_REACH) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function shatteringOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit, decision, 'charge')) return [];
+  const targets = shatteringTargets(scenario, state, unit);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: SHATTERING_CHARGE_ID,
+      name: 'Shattering Charge',
+      kind: 'activated',
+      targets: targets.map((u) => u.id),
+    },
+  ];
+}
+
+export function useShattering(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? shatteringTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target) {
+    illegal(
+      'Shattering Charge: pick a visible enemy unit within 1" of a Bloodthirster that charged.',
+    );
+  }
+  markArmyUsed(ctx.s, unit.owner, SHATTERING_CHARGE_ID);
+  markUsed(unit, SHATTERING_CHARGE_ID);
+  const roll = rollD3(ctx, unit.owner, `Shattering Charge on ${target.name}`);
+  let damage = roll >= SHATTERING_ROLL ? roll : 0;
+  // The 3 more against Infantry do not hang on the 2+ (I442).
+  if (hasKeyword(ctx.scenario, target, 'INFANTRY')) damage += SHATTERING_INFANTRY;
+  if (damage > 0) inflictMortalDamage(ctx, target, damage, 'Shattering Charge');
+  else note(ctx, 'Shattering Charge: no mortal damage.');
+}
+
+// Outrageous Carnage (Bloodthirster of Insensate Rage), Passive: for each critical hit of a Fight
+// ability, D3 mortal damage on each enemy unit within 8" once the Fight ability is resolved (I443).
+registerAbility({
+  id: OUTRAGEOUS_CARNAGE_ID,
+  name: 'Outrageous Carnage',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/** After each action: the critical hits of each Bloodthirster's fight, and the resolved fights. */
+function outrageousCarnage(ctx: Ctx, player: PlayerId): void {
+  const { scenario: sc, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight' || ev.crits <= 0) continue;
+    const unit = s.units[ev.attacker];
+    if (!unit || unit.owner !== player || !hasAbilityId(sc, unit, OUTRAGEOUS_CARNAGE_ID)) continue;
+    const st = stateOf(s, player);
+    const prior = (st.carnage ?? []).find((c) => c.unit === unit.id);
+    st.carnage = [
+      ...(st.carnage ?? []).filter((c) => c.unit !== unit.id),
+      { unit: unit.id, crits: (prior?.crits ?? 0) + ev.crits },
+    ];
+  }
+  const carnage = readState(s, player).carnage;
+  if (!carnage?.length) return;
+  const done = carnage.filter((c) => !s.stack.some((f) => frameMentions(f, c.unit)));
+  if (done.length === 0) return;
+  const left = carnage.filter((c) => !done.includes(c));
+  if (left.length > 0) stateOf(s, player).carnage = left;
+  else delete stateOf(s, player).carnage;
+  for (const c of done) {
+    const unit = s.units[c.unit];
+    if (!unit || unit.status !== 'battlefield') continue;
+    const near = unitsOf(s, opponent(player)).filter(
+      (e) => !isFactionTerrainUnit(sc, e) && unitsWithin(sc, unit, e, CARNAGE_RANGE),
+    );
+    note(ctx, `Outrageous Carnage: ${c.crits} critical hit(s) by ${unit.name}.`);
+    for (const e of near) {
+      if (e.status !== 'battlefield') continue;
+      const dice = Array.from({ length: c.crits }, () => ctx.rng.int(1, 3));
+      ctx.events.push({ t: 'roll', player, label: `Outrageous Carnage on ${e.name}`, dice });
+      inflictMortalDamage(
+        ctx,
+        e,
+        dice.reduce((a, b) => a + b, 0),
+        'Outrageous Carnage',
+      );
+    }
+  }
+}
+
+// Skarbrand's Rage (Skarbrand), Passive: Blood-drenched while it has 10+ damage points or did not
+// use a Fight ability last turn (I444).
+registerAbility({
+  id: SKARBRANDS_RAGE_ID,
+  name: "Skarbrand's Rage",
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, sc, state) =>
+    raging(sc, state, unit) ? { ignorePositiveSaveModifiers: true } : {},
+  weaponFor: (unit, weapon, sc, state) =>
+    raging(sc, state, unit) && !drenchedEffect(state, unit)
+      ? drenchedWeapon(sc, unit, weapon)
+      : weapon,
+});
+
+/** Whether Skarbrand's Rage applies to `unit` now. */
+export function raging(sc: Scenario, state: GameState, unit: UnitState): boolean {
+  if (!hasAbilityId(sc, unit, SKARBRANDS_RAGE_ID)) return false;
+  if (unit.damage >= RAGE_DAMAGE) return true;
+  return !(readState(state, unit.owner).rageFought ?? []).includes(unit.id);
+}
+
+/** At the end of each turn: the Skarbrands that used a Fight ability in it. */
+function recordRage(ctx: Ctx, player: PlayerId): void {
+  const units = withAbility(ctx.scenario, ctx.s, player, SKARBRANDS_RAGE_ID);
+  const had = readState(ctx.s, player).rageFought;
+  if (units.length === 0 && !had) return;
+  stateOf(ctx.s, player).rageFought = units.filter((u) => u.fought).map((u) => u.id);
+}
+
+// Roar of Total Rage (Skarbrand), RAMPAGE, Once Per Turn (Army), Any Combat Phase: 3 dice, or as
+// many as its damage points (whichever is more: I445).
+registerAbility({
+  id: ROAR_OF_TOTAL_RAGE_ID,
+  name: 'Roar of Total Rage',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Roar of Total Rage's targets: enemy units in combat with Skarbrand. */
+export function roarTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (usedRampage(sc, unit)) return [];
+  return enemiesInCombat(sc, state, unit).filter((e) => !isFactionTerrainUnit(sc, e));
+}
+
+export function useRoar(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const unit = ctx.s.units[unitId];
+  const target = unit
+    ? roarTargets(ctx.scenario, ctx.s, unit).find((u) => u.id === targetId)
+    : undefined;
+  if (!unit || !target || armyUsed(ctx.s, unit.owner, ROAR_OF_TOTAL_RAGE_ID)) {
+    illegal('Roar of Total Rage: pick an enemy unit in combat with this unit.');
+  }
+  markArmyUsed(ctx.s, unit.owner, ROAR_OF_TOTAL_RAGE_ID);
+  markUsed(unit, ROAR_OF_TOTAL_RAGE_ID);
+  mortalPerFour(ctx, unit, target, Math.max(ROAR_MIN_DICE, unit.damage), 'Roar of Total Rage');
+}
+
+// Inescapable Wrath (Skarbrand), Passive: 1 more charge die, to a maximum of 3.
+registerAbility({
+  id: INESCAPABLE_WRATH_ID,
+  name: 'Inescapable Wrath',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ chargeExtraDie: 'Inescapable Wrath' }),
+});
+
+/** The BK6d "Any Combat Phase" abilities for the start-of-combat window. */
+function bk6dCombatOptions(sc: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.phase !== 'combat') return [];
+  const out: ReactionOption[] = [];
+  const offer = (
+    id: string,
+    name: string,
+    targetsOf: (sc: Scenario, state: GameState, unit: UnitState) => UnitState[],
+  ): void => {
+    if (armyUsed(state, player, id)) return;
+    for (const u of withAbility(sc, state, player, id)) {
+      const targets = targetsOf(sc, state, u);
+      if (targets.length === 0) continue;
+      out.push({
+        ability: 'pack',
+        abilityId: id,
+        name,
+        unit: u.id,
+        cost: 0,
+        targets: targets.map((t) => t.id),
+      });
+    }
+  };
+  offer(VENGEANCE_OF_KHORNE_ID, 'Vengeance of Khorne', vengeanceTargets);
+  offer(COMMANDER_OF_TYRANTS_ID, 'Commander of Tyrants', commanderTargets);
+  offer(ENSNARING_LASH_ID, 'Ensnaring Lash', lashTargets);
+  offer(ROAR_OF_TOTAL_RAGE_ID, 'Roar of Total Rage', roarTargets);
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
@@ -3736,6 +4262,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
     settleCrushing(ctx, player);
     gruesomeBombardment(ctx, player);
     trackGrind(ctx, player);
+    outrageousCarnage(ctx, player);
     earnTithe(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -3749,6 +4276,7 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
   },
   turnEndChoices(ctx, player) {
     endOffering(ctx, player);
+    recordRage(ctx, player);
     recordDealt(ctx, player);
     useButchersBlade(ctx, player);
     useKillerOfKings(ctx, player);
@@ -3768,6 +4296,8 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
       ...slaughterousOption(scenario, state, unit, decision),
       ...tramplingOption(scenario, state, unit, decision),
       ...offeringOption(scenario, state, unit, decision),
+      ...beckonOption(scenario, state, unit, decision),
+      ...shatteringOption(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -3839,6 +4369,24 @@ export const BLADES_OF_KHORNE_EXTENSION: EngineExtension = {
         return true;
       case CEASELESS_VIOLENCE_ID:
         useCeaseless(ctx, action.unit);
+        return true;
+      case VENGEANCE_OF_KHORNE_ID:
+        useVengeance(ctx, action.unit, action.target);
+        return true;
+      case COMMANDER_OF_TYRANTS_ID:
+        useCommander(ctx, action.unit, action.target);
+        return true;
+      case ENSNARING_LASH_ID:
+        useLash(ctx, action.unit, action.target);
+        return true;
+      case BECKON_THE_HUNT_ID:
+        useBeckon(ctx, action.unit, action.target);
+        return true;
+      case SHATTERING_CHARGE_ID:
+        useShattering(ctx, action.unit, action.target);
+        return true;
+      case ROAR_OF_TOTAL_RAGE_ID:
+        useRoar(ctx, action.unit, action.target);
         return true;
       default:
         if (SLAUGHTEROUS_IDS.includes(action.abilityId)) {
@@ -4064,6 +4612,18 @@ function npcAbility(
       const target = npcOffering(scenario, state, unit, option.targets);
       return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
     }
+    case BECKON_THE_HUNT_ID: {
+      const target = npcBeckon(scenario, state, option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
+    case SHATTERING_CHARGE_ID: {
+      // Infantry first (3 more mortal damage), then the weakest.
+      const infantry = option.targets.filter((id) =>
+        hasKeyword(scenario, state.units[id]!, 'INFANTRY'),
+      );
+      const target = npcWeakest(scenario, state, infantry.length > 0 ? infantry : option.targets);
+      return target ? { t: 'ability', unit: unit.id, abilityId: option.abilityId, target } : null;
+    }
     default:
       if (SLAUGHTEROUS_IDS.includes(option.abilityId)) {
         const target = npcWeakest(scenario, state, option.targets);
@@ -4071,6 +4631,34 @@ function npcAbility(
       }
       return null;
   }
+}
+
+/**
+ * Beckon the Hunt: the friendly unit not in combat that is nearest an enemy unit, when that enemy
+ * is close enough to charge after a move (I446).
+ */
+function npcBeckon(
+  scenario: Scenario,
+  state: GameState,
+  ids: readonly string[],
+): string | undefined {
+  const gap = (id: string) => npcEnemyGap(scenario, state, state.units[id]!);
+  const reach = (id: string) => profileOf(scenario, state.units[id]!).move + NPC_BECKON_REACH;
+  return ids
+    .filter((id) => !inCombat(scenario, state, state.units[id]!) && gap(id) <= reach(id))
+    .sort((a, b) => gap(a) - gap(b))[0];
+}
+
+/** Commander of Tyrants: the unit in combat that has not fought, with the most models (I446). */
+function npcCommander(
+  state: GameState,
+  scenario: Scenario,
+  ids: readonly string[],
+): string | undefined {
+  const alive = (id: string) => state.units[id]!.models.filter((m) => m.alive).length;
+  return ids
+    .filter((id) => !state.units[id]!.fought && inCombat(scenario, state, state.units[id]!))
+    .sort((a, b) => alive(b) - alive(a))[0];
 }
 
 /** Herald of Trampling Death: once the Skullmaster or the Bloodcrushers charged this turn. */
@@ -4189,6 +4777,23 @@ function npcReaction(scenario: Scenario, state: GameState, o: ReactionOption): A
     }
     case HERALD_OF_TRAMPLING_DEATH_ID: {
       const target = npcTrampling(state, state.units[o.unit]!, o.targets ?? []);
+      return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
+    }
+    case VENGEANCE_OF_KHORNE_ID:
+    case ROAR_OF_TOTAL_RAGE_ID: {
+      // An army unit (not a manifestation) first, the one with the fewest wounds left.
+      const army = targets.filter((u) => isArmyUnit(scenario, u)).map((u) => u.id);
+      const target = npcWeakest(scenario, state, army.length > 0 ? army : (o.targets ?? []));
+      return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
+    }
+    case ENSNARING_LASH_ID: {
+      // The enemy Monster worth the most points.
+      const points = (u: UnitState) => profileOf(scenario, u).points ?? 0;
+      const best = [...targets].sort((a, b) => points(b) - points(a))[0]!;
+      return { t: 'ability', unit: o.unit, abilityId: o.abilityId, target: best.id };
+    }
+    case COMMANDER_OF_TYRANTS_ID: {
+      const target = npcCommander(state, scenario, o.targets ?? []);
       return target ? { t: 'ability', unit: o.unit, abilityId: o.abilityId, target } : null;
     }
     case SCORPION_TAILS_ID: {
