@@ -46,7 +46,7 @@ function sourceFromRepo(edit?: (slug: string, faction: Record<string, unknown>) 
   const src = tempDir();
   mkdirSync(join(src, 'factions'));
   mkdirSync(join(src, 'rulesets'));
-  for (const slug of ['sylvaneth', 'seraphon', 'daughters-of-khaine', 'cities-of-sigmar', 'ogor-mawtribes', 'universal']) {
+  for (const slug of ['sylvaneth', 'seraphon', 'daughters-of-khaine', 'cities-of-sigmar', 'ogor-mawtribes', 'blades-of-khorne', 'universal']) {
     const faction = JSON.parse(readFileSync(join(dataDir, `factions/${slug}.json`), 'utf8'));
     edit?.(slug, faction);
     writeFileSync(join(src, `factions/${slug}.json`), JSON.stringify(faction));
