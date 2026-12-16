@@ -70,7 +70,14 @@ import type {
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
 import { huanchiStartOfPhase } from './seraphonLores.js';
-import { ENFORCER_IDS, enforcerOptions, useEnforcer } from './seraphonWarscrolls.js';
+import {
+  DEVOUR_ID,
+  devourOptions,
+  ENFORCER_IDS,
+  enforcerOptions,
+  useDevour,
+  useEnforcer,
+} from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
@@ -778,6 +785,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...callOfItzlOptions(scenario, state, u),
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
+        ...devourOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
   },
@@ -822,6 +830,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       case ENFORCER_IDS[0]:
       case ENFORCER_IDS[1]:
         useEnforcer(ctx, unit);
+        return true;
+      case DEVOUR_ID:
+        useDevour(ctx, unit, action.target);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);

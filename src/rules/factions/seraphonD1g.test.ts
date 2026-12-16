@@ -11,6 +11,7 @@ import { startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
+  applyUntil,
   editable,
   enterCombat,
   keepOnly,
@@ -18,8 +19,9 @@ import {
   startGame,
   weapon,
 } from '../../engine/test-helpers.js';
-import type { Action, UnitId } from '../../engine/types.js';
+import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  DEVOUR_ID,
   ENFORCER_EFFECT_ID,
   ENFORCER_IDS,
   ENFORCER_USED,
@@ -142,5 +144,65 @@ describe('Enforcer of the Great Plan (4a4c-b268-8ec0-3a38, 61ac-f0b3-3667-7b0f; 
 
   it('the computer uses it when offered', () => {
     expect(chooseAction(engine, field())).toEqual(use);
+  });
+});
+
+describe('Devour (5c88-899a-7a7b-c3c1; I299)', () => {
+  const REVENANTS = '1:4';
+  // The Scar-Veteran on Carnosaur in combat with Belthanos and the Dryads (and the Revenants).
+  const field = (opts: { revenants?: boolean; dryads?: boolean } = {}) => {
+    const at: Record<string, [number, number]> = { [CARNOSAUR]: [30, 37], [BELTHANOS]: [30, 30] };
+    if (opts.dryads ?? true) at[DRYADS] = [37, 37];
+    if (opts.revenants) at[REVENANTS] = [30, 43];
+    const s = arena(at, 'charge');
+    s.active = 0;
+    s.units[CARNOSAUR]!.damage = 5;
+    return enterCombat(engine, s);
+  };
+  const devour = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: CARNOSAUR,
+    abilityId: DEVOUR_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Devour' ? e.dice : []));
+  const alive = (s: GameState, id: UnitId) => s.units[id]!.models.filter((m) => m.alive).length;
+
+  it('is offered at the start of the combat phase against enemies in combat', () => {
+    const s = field();
+    expect(abilitiesOf(scenario, s.units[CARNOSAUR]!).map((a) => a.id)).toContain(DEVOUR_ID);
+    const d = engine.decision(s);
+    const o = d?.kind === 'reaction' ? d.options.find((x) => x.abilityId === DEVOUR_ID) : undefined;
+    expect([...(o?.targets ?? [])].sort()).toEqual([BELTHANOS, DRYADS].sort());
+  });
+
+  it('rolls 3 dice against a unit of 10 or more, slays a model for each above its Health, and heals', () => {
+    const s = field();
+    expect(alive(s, DRYADS)).toBeGreaterThanOrEqual(10);
+    const r = applyUntil(engine, s, devour(DRYADS), (x) => {
+      const d = rolled(x);
+      return d.length === 3 && d.filter((v) => v > 1).length === 2;
+    });
+    expect(alive(r.state, DRYADS)).toBe(alive(s, DRYADS) - 2);
+    expect(r.state.units[CARNOSAUR]!.damage).toBe(3);
+    expect(r.state.players[0].usedOncePerTurn).toContain(DEVOUR_ID);
+  });
+
+  it('rolls 1 dice against a smaller unit, and nothing is slain on a roll not above its Health', () => {
+    const s = field({ revenants: true });
+    const r = applyUntil(engine, s, devour(REVENANTS), (x) => rolled(x)[0] === 1);
+    expect(rolled(r)).toHaveLength(1);
+    expect(alive(r.state, REVENANTS)).toBe(alive(s, REVENANTS));
+    expect(r.state.units[CARNOSAUR]!.damage).toBe(5);
+  });
+
+  it('the computer devours where it slays the most points, and never a Health 6+ unit alone', () => {
+    const r = field();
+    r.players[0].usedOncePerTurn = [ENFORCER_USED];
+    expect(chooseAction(engine, r)).toEqual(devour(DRYADS));
+    const alone = field({ dryads: false });
+    alone.players[0].usedOncePerTurn = [ENFORCER_USED];
+    expect(chooseAction(engine, alone)).not.toMatchObject({ abilityId: DEVOUR_ID });
   });
 });

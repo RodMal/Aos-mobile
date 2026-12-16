@@ -50,7 +50,7 @@ import {
   stampedeChargers,
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
-import { ENFORCER_IDS } from '../rules/factions/seraphonWarscrolls.js';
+import { DEVOUR_ID, devourDice, ENFORCER_IDS } from '../rules/factions/seraphonWarscrolls.js';
 import { npcScryWorthUsing } from './seraphon.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
@@ -122,6 +122,20 @@ export function seraphonUnitsReaction(
       case ENFORCER_IDS[1]:
         // Offered only to a unit in combat, once a turn for the army: always worth it.
         return abilityAction(o.unit, o.abilityId);
+      case DEVOUR_ID: {
+        // The target where the expected points slain are highest; none with Health 6 or more.
+        const worth = (u: UnitState): number => {
+          const { health, points } = profileOf(scenario, u);
+          const perModel = points / Math.max(1, u.models.length);
+          return (devourDice(u) * Math.max(0, 6 - health) * perModel) / 6;
+        };
+        const t = best(
+          targets.filter((u) => worth(u) > 0),
+          worth,
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
       case THUNDEROUS_CHARGE_ID: {
         // A Monster first (Strike-last), else the unit closest to being destroyed.
         const t = best(

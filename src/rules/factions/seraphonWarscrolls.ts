@@ -8,13 +8,22 @@
  *   (Army), Any Combat Phase: for the rest of the turn, the unit's Relic Celestite Weapon has
  *   Crit (2 Hits) and +X Attacks, X being the asterisms witnessed when it is used. Offered in the
  *   start-of-combat window of each combat phase, to a unit in combat (I298).
+ * - Devour (Saurus Scar-Veteran on Carnosaur), Once Per Turn (Army), Any Combat Phase: pick an
+ *   enemy unit in combat and roll a dice (3 dice if it has 10 or more models); each roll above
+ *   its Health slays a model, then Heal (X), X the models slain. Offered in the same window (I299).
  */
 import { abilitiesOf, addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal } from '../../engine/ctx.js';
-import { enemiesInCombat, isFactionTerrainUnit } from '../../engine/query.js';
+import { d6s, illegal } from '../../engine/ctx.js';
+import { healUnit, slayOneModel } from '../../engine/damage.js';
+import {
+  aliveIndices,
+  enemiesInCombat,
+  isFactionTerrainUnit,
+  profileOf,
+} from '../../engine/query.js';
 import type { Weapon } from '../../data/profile.js';
-import type { GameState, ReactionOption, Scenario, UnitState } from '../../engine/types.js';
+import type { GameState, ReactionOption, Scenario, UnitId, UnitState } from '../../engine/types.js';
 import { asterismCount } from './seraphon.js';
 
 export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
@@ -122,3 +131,76 @@ registerAbility({
   effectWeaponFor: (eff, unit, weapon) =>
     eff.targetUnit === unit.id ? enforced(weapon, Number(eff.data?.attacks ?? 0)) : weapon,
 });
+
+// ─── Devour ───────────────────────────────────────────────────────────────────
+
+export const DEVOUR_ID = '5c88-899a-7a7b-c3c1';
+
+/** Enemy units in combat with `unit` that Devour can pick. */
+export const devourTargets = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+  enemiesInCombat(scenario, state, unit).filter(
+    (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e),
+  );
+
+/** Devour's dice against `target`: 3 if it has 10 or more models, else 1. */
+export const devourDice = (target: UnitState): number =>
+  aliveIndices(target).length >= 10 ? 3 : 1;
+
+/** Devour, offered at the start of any combat phase to the bearer in combat. */
+export function devourOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(DEVOUR_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === DEVOUR_ID)
+  ) {
+    return [];
+  }
+  const targets = devourTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: DEVOUR_ID,
+          name: 'Devour',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useDevour(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = devourOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Devour cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal('Devour: pick an enemy unit in combat with this unit.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), DEVOUR_ID];
+  const health = profileOf(ctx.scenario, target).health;
+  const dice = d6s(ctx, devourDice(target));
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Devour', dice });
+  let slain = 0;
+  for (const d of dice) {
+    if (d <= health || target.status !== 'battlefield') continue;
+    slayOneModel(ctx, target, 'Devour');
+    slain++;
+  }
+  ctx.events.push({
+    t: 'note',
+    text:
+      slain === 0
+        ? `Devour: no roll above ${target.name}'s Health of ${health}.`
+        : `Devour: ${slain} ${slain === 1 ? 'model' : 'models'} of ${target.name} slain.`,
+  });
+  if (slain > 0) healUnit(ctx, unit, slain, 'Devour');
+}
+
+registerAbility({ id: DEVOUR_ID, name: 'Devour', kind: 'activated', bsdata: true });
