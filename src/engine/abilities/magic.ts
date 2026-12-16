@@ -63,6 +63,7 @@ import { WYLDWOOD_REVENANTS_ID, chantRerollOptions, spendChantReroll } from '../
 import {
   abilitiesOf,
   addEffect,
+  baseRollReactionId,
   ritualPointsBarred,
   extraRollDieEffect,
   getAbility,
@@ -423,6 +424,8 @@ export function magicOptionsForUnit(
       const def = getAbility(id);
       if (!def) continue;
       if (!def.repeatSameUnit && usedByUnit.includes(def.id)) continue;
+      // Tome of Scorched Insight: the unit cannot use that spell again for the rest of the battle.
+      if (unit.barredSpells?.includes(def.id)) continue;
       if (!def.unlimited && !def.repeatSameUnit && usedByArmy.includes(def.id)) continue;
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
@@ -716,6 +719,8 @@ function declareReactionOptions(
   unit: UnitState,
   kind: string,
   used: CastReactionsTaken = [],
+  /** The Spell or Prayer ability declared. */
+  declared?: string,
 ): ReactionOption[] {
   if (kind === 'prayer') {
     return [
@@ -725,7 +730,7 @@ function declareReactionOptions(
         unit,
         used.filter((u) => u.ability !== 'pack'),
       ),
-      ...rollReactionOptions(scenario, state, unit, 'chant', used),
+      ...rollReactionOptions(scenario, state, unit, 'chant', used, declared),
     ];
   }
   return [
@@ -735,8 +740,23 @@ function declareReactionOptions(
       unit,
       used.filter((u) => u.ability !== 'pack'),
     ),
-    ...rollReactionOptions(scenario, state, unit, 'cast', used),
+    ...rollReactionOptions(scenario, state, unit, 'cast', used, declared),
   ];
+}
+
+/** The roll reactions taken (`pack`), with their definitions and holders. */
+function takenRollReactions(
+  s: GameState,
+  taken: CastReactionsTaken | undefined,
+): { def: AbilityDefinition; holder: UnitState }[] {
+  const out: { def: AbilityDefinition; holder: UnitState }[] = [];
+  for (const t of taken ?? []) {
+    if (t.ability !== 'pack' || !t.abilityId) continue;
+    const def = getAbility(baseRollReactionId(t.abilityId));
+    const holder = s.units[t.unit];
+    if (def?.rollReaction && holder) out.push({ def, holder });
+  }
+  return out;
 }
 
 /** The bonus to the roll from the roll reactions taken (Talismans of Shadow). */
@@ -755,7 +775,13 @@ function castSucceeded(
   portal: UnitState | null,
   relay: UnitState | null = null,
   focus: UnitState | null = null,
+  /** False when the spell cannot be unbound (Tome of Scorched Insight). */
+  unbindable = true,
 ): void {
+  if (!unbindable) {
+    resolveSpellOrSummon(ctx, unit, def, target, total, targets);
+    return;
+  }
   // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
   // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
   const unbinders = [
@@ -815,7 +841,14 @@ export function declareAbility(
     (declared.kind === 'spell' || declared.kind === 'summon' || declared.kind === 'prayer')
   ) {
     pickTargets(ctx, declared, opt.targets, action);
-    const offers = declareReactionOptions(ctx.scenario, ctx.s, unit, declared.kind);
+    const offers = declareReactionOptions(
+      ctx.scenario,
+      ctx.s,
+      unit,
+      declared.kind,
+      [],
+      declared.id,
+    );
     if (offers.length > 0) {
       ctx.s.stack.push({ t: 'castReact', action, used: [] });
       ctx.s.stack.push({
@@ -931,6 +964,32 @@ export function declareAbility(
       castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
       return;
     }
+    const reactions = takenRollReactions(ctx.s, taken);
+    const unbindable = !reactions.some((r) => r.def.rollReaction!.cannotBeUnbound);
+    // Tome of Scorched Insight: a set casting roll that cannot be modified; no dice are rolled.
+    const fixedBy = reactions.find((r) => r.def.rollReaction!.fixedRoll !== undefined);
+    if (fixedBy) {
+      const value = fixedBy.def.rollReaction!.fixedRoll!;
+      ctx.events.push({
+        t: 'note',
+        text: `${fixedBy.holder.name}: ${fixedBy.def.name} sets ${unit.name}'s casting roll to ${value}.`,
+      });
+      const ok = value >= cv;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: value,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+      });
+      if (!ok) return;
+      castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus, unbindable);
+      return;
+    }
     let dice = castingDice(ctx, unit);
     // Celestial Reinforcements: -1 to the casting roll in the enemy turn (I296).
     if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
@@ -950,8 +1009,12 @@ export function declareAbility(
     const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);
     // Hunters of Mystics: 2 or more results of 1 or 2 are a miscast too.
     const hunted = unitGrants(ctx.scenario, ctx.s, unit).miscastOnLowPair;
+    // Vision of Arcane Sacrifice: an unmodified casting roll of 4 or less is a miscast too.
+    const upTo = unitGrants(ctx.scenario, ctx.s, unit).miscastUpTo;
     const isMiscast = (d: [number, number]): boolean =>
-      (d[0] === 1 && d[1] === 1) || (hunted !== undefined && d[0] <= 2 && d[1] <= 2);
+      (d[0] === 1 && d[1] === 1) ||
+      (hunted !== undefined && d[0] <= 2 && d[1] <= 2) ||
+      (upTo !== undefined && d[0] + d[1] <= upTo);
     // In Dark Communion (I156): a casting roll that would fail or miscast is re-rolled, once a turn.
     const reroll = castOrChantRerollOf(ctx.scenario, ctx.s, unit);
     if (reroll && (isMiscast(dice) || totalOf(dice) < cv)) {
@@ -962,8 +1025,17 @@ export function declareAbility(
       });
       dice = roll2D6(ctx);
     }
-    const miscast = isMiscast(dice);
-    const total = totalOf(dice);
+    // The Searing Eye: once the dice are rolled, a miscast or a bonus to the casting roll.
+    let afterBonus = 0;
+    let forced = false;
+    for (const r of reactions) {
+      const after = r.def.rollReaction!.afterCastDice?.(ctx, r.holder, unit, dice);
+      if (!after) continue;
+      afterBonus += after.bonus;
+      forced ||= after.miscast;
+    }
+    const miscast = isMiscast(dice) || forced;
+    const total = Math.max(2, dice[0] + dice[1] + bonus + afterBonus);
     const success = !miscast && total >= cv;
     ctx.events.push({
       t: 'cast',
@@ -978,6 +1050,16 @@ export function declareAbility(
     if (miscast) {
       if (hunted && !(dice[0] === 1 && dice[1] === 1)) {
         ctx.events.push({ t: 'note', text: `${unit.name}'s spell is miscast (${hunted}).` });
+      } else if (
+        upTo !== undefined &&
+        !forced &&
+        dice[0] + dice[1] <= upTo &&
+        !(dice[0] === 1 && dice[1] === 1)
+      ) {
+        ctx.events.push({
+          t: 'note',
+          text: `${unit.name}'s spell is miscast (an unmodified casting roll of ${dice[0] + dice[1]}).`,
+        });
       }
       // Miscast: the spell fails, D3 mortal damage to the caster, and it cannot use more
       // spells this phase. Its power level is not used up: it may still unbind and banish.
@@ -991,7 +1073,7 @@ export function declareAbility(
       return;
     }
     if (!success) return;
-    castSucceeded(ctx, unit, def, target, total, targets, portal, relay, focus);
+    castSucceeded(ctx, unit, def, target, total, targets, portal, relay, focus, unbindable);
     return;
   }
 
@@ -1335,7 +1417,12 @@ export function resolvePendingSpell(
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
     const dice = roll2D6(ctx);
-    const total = dice[0] + dice[1] + supremeUnbindBonus(ctx.scenario, unbinder) + unbindBonus;
+    const total =
+      dice[0] +
+      dice[1] +
+      supremeUnbindBonus(ctx.scenario, unbinder) +
+      unbindBonus +
+      (unitGrants(ctx.scenario, ctx.s, unbinder).unbindBonus ?? 0);
     const unbound = total > frame.roll;
     ctx.events.push({
       t: 'unbind',
@@ -1472,13 +1559,27 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
       : undefined;
   if (packOffer) {
     const rollKind = kind === 'prayer' ? 'chant' : 'cast';
-    const bonus = useRollReaction(ctx, packOffer.abilityId!, caster, rollKind, packOffer.unit);
+    const bonus = useRollReaction(
+      ctx,
+      packOffer.abilityId!,
+      caster,
+      rollKind,
+      packOffer.unit,
+      frame.action.abilityId,
+    );
     if (bonus === null) throw new IllegalActionError('That reaction is not available.');
     used = [
       ...used,
       { ability: 'pack', unit: packOffer.unit, abilityId: packOffer.abilityId!, bonus },
     ];
-    const more = declareReactionOptions(ctx.scenario, s, caster, kind, used);
+    const more = declareReactionOptions(
+      ctx.scenario,
+      s,
+      caster,
+      kind,
+      used,
+      frame.action.abilityId,
+    );
     if (more.length > 0) {
       s.stack.pop();
       s.stack[s.stack.length - 1] = { ...frame, used };
@@ -1497,7 +1598,14 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
     }
     spendCastReaction(ctx, unitById(s, offer.unit));
     used = [...used, { ability: offer.ability, unit: offer.unit }];
-    const more = declareReactionOptions(ctx.scenario, s, caster, kind, used);
+    const more = declareReactionOptions(
+      ctx.scenario,
+      s,
+      caster,
+      kind,
+      used,
+      frame.action.abilityId,
+    );
     if (more.length > 0) {
       s.stack.pop();
       s.stack[s.stack.length - 1] = { ...frame, used };
