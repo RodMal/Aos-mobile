@@ -7,6 +7,7 @@ import { importList } from './listImport.js';
 import { parseArmyList } from './listSchema.js';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
+  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   listPoints,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
@@ -123,7 +124,7 @@ describe('listImport', () => {
     expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 
-  it("imports the owner's Disciples of Tzeentch export with nothing unmatched; the pinned data prices it at 2050 (DT3)", () => {
+  it("imports the owner's Disciples of Tzeentch export with nothing unmatched; the pinned data prices it at 2050 (DT3, I500)", () => {
     const result = importList(
       readFixture('disciples-of-tzeentch-malevolent-schemers.txt'),
       'disciples-of-tzeentch-malevolent-schemers',
@@ -164,7 +165,7 @@ describe('listImport', () => {
     });
     // The export's points (2000, enhancements at no cost; Lord of Change 390, Fateskimmer 140,
     // Burning Chariot 140, Screamers 110) are not the pinned data's: there the units are 2010 and
-    // the enhancements 40. The list is built in once the owner rules or FW1 brings the points in.
+    // the enhancements 40.
     expect(listPoints(result.list!)).toMatchObject({ units: 2010, enhancements: 40, total: 2050 });
     expect(checkList(result.list!)).toEqual({
       points: 2050,
@@ -172,6 +173,16 @@ describe('listImport', () => {
       legal: false,
       problems: [{ message: '2050 points is over the 2000-point limit.' }],
     });
+    // The built-in list is the export less the Regiment 1 Chaos Spawn of Tzeentch (owner, I500).
+    const spawn = result.list!.units.findIndex(
+      (u) => u.name === 'Chaos Spawn of Tzeentch' && u.regiment === 1,
+    );
+    expect(spawn).toBe(6);
+    expect({
+      ...result.list!,
+      title: DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.title,
+      units: result.list!.units.filter((_, i) => i !== spawn),
+    }).toEqual(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
   });
 
   it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {

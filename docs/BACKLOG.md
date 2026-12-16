@@ -59,17 +59,9 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT3 A Disciples of Tzeentch list to play
-
-- **After DT2** (DT0 to DT2 are done: `docs/factions/disciples-of-tzeentch.md`), and after the owner rules on the list's points (the export's points disagree with the data: `docs/factions/disciples-of-tzeentch.md`, The list) or FW1 brings the later points in
-- **Tier**: sonnet (agent `aos-faction`)
-- **Touches**: data, rules, e2e
-- **Read**: `src/data/lists.ts`, `src/data/listImport.ts`, `tests/sim/blades-of-khorne.test.ts`, `tests/e2e/blades-of-khorne.spec.ts`
-- **Done when**: playbook step 3; the owner's export (`tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt`) imports with nothing unmatched and is legal at 2000 points or less; built in as "Disciples of Tzeentch: Malevolent Schemers" in `BUILT_IN_LISTS`, with legality, sim (`tests/sim/disciples-of-tzeentch.test.ts`) and e2e (`tests/e2e/disciples-of-tzeentch.spec.ts`) tests. Already in: the fixture and its import test in `src/data/listImport.test.ts`, which pins the data's 2050 points and changes with the ruling or FW1.
-
 ### DT4 to DT7 Disciples of Tzeentch abilities
 
-- **After DT3**; batches as lettered in the DT2 audit
+- **After DT3** (DT0 to DT3 are done: `docs/factions/disciples-of-tzeentch.md`); batches as lettered in the DT2 audit
 - **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
 - **Touches**: rules, engine
 - **Done when** (each batch): playbook step 4. Fate points, masked by illusion and the spell reactions need engine hooks first (plan, What the faction needs from the engine).

@@ -38,14 +38,16 @@ Abilities that need a new engine hook get a task of their own (playbook step 4).
 
 ## The list
 
-The owner's tournament list (2026-12-16), from the GW app (General's Handbook 2026-27, 3 drops): `tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt` (verbatim), to be built in as "Disciples of Tzeentch: Malevolent Schemers" (DT3).
+The owner's tournament list (2026-12-16), from the GW app (General's Handbook 2026-27, 3 drops): `tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt` (verbatim), built in as `DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS` titled "Disciples of Tzeentch: Malevolent Schemers" (DT3) less the Regiment 1 Chaos Spawn of Tzeentch (owner's ruling, I500, below). `checkList`: legal, 1990/2000 points (1950 for the units, 40 for the enhancements), 62 models.
 
 - Malevolent Schemers; Lore of Fate; Manifestations of Tzeentch; Burning for Vengeance and Flanking Firestorm; Argent Shard.
 - General's Regiment: Lord of Change (General; Fate Slicer); reinforced Blue Horrors and Brimstone Horrors; Chaos Spawn of Tzeentch; Fatemaster; reinforced Tzaangors.
-- Regiment 1: Curseling, Eye of Tzeentch; Chaos Spawn of Tzeentch; Kairic Acolytes.
+- Regiment 1: Curseling, Eye of Tzeentch; Chaos Spawn of Tzeentch (dropped from the built-in list, I500); Kairic Acolytes.
 - Regiment 2: Fateskimmer, Herald of Tzeentch on Burning Chariot (Silver Summoner); Burning Chariot of Tzeentch (Vision of Arcane Sacrifice); 2 Screamers of Tzeentch (Scourge of Aqshy).
 
-**Points.** The export totals 2000 with the enhancements at no cost and four units at points the pinned data does not have: Lord of Change 390 (data 380), Fateskimmer 140 (data 150), Burning Chariot of Tzeentch 140 (data 130), Screamers of Tzeentch (Scourge of Aqshy) 110 each (data 120). At the data's points (BSData `Disciples of Tzeentch.cat` at `7dc28bc`, for example entry link 746a-8ba2-2a6b-3a95: Burning Chariot 130) the units are 2010 and the three enhancements 40 (Fate Slicer 10, Silver Summoner 10, Vision of Arcane Sacrifice 20), 2050 in all, over the 2000 limit. The export's points look like a later battlescroll, which the data does not carry yet (FW1). Imported with `importList` (`src/data/listImport.test.ts`), the export matches every line (nothing unmatched, no warnings) and `checkList` finds one problem only: "2050 points is over the 2000-point limit." DT3 waits for the owner: a ruling on the points, or FW1.
+**Points.** The export totals 2000 with the enhancements at no cost and four units at points the pinned data does not have: Lord of Change 390 (data 380), Fateskimmer 140 (data 150), Burning Chariot of Tzeentch 140 (data 130), Screamers of Tzeentch (Scourge of Aqshy) 110 each (data 120). At the data's points (BSData `Disciples of Tzeentch.cat` at `7dc28bc`, for example entry link 746a-8ba2-2a6b-3a95: Burning Chariot 130) the units are 2010 and the three enhancements 40 (Fate Slicer 10, Silver Summoner 10, Vision of Arcane Sacrifice 20), 2050 in all, over the 2000 limit. The export's points look like a later battlescroll, which the data does not carry yet (FW1). Imported with `importList` (`src/data/listImport.test.ts`), the export matches every line (nothing unmatched, no warnings) and `checkList` finds one problem only: "2050 points is over the 2000-point limit."
+
+**The owner's ruling** (2026-12-16, I500): "Drop a Chaos Spawn". The built-in list drops the Regiment 1 Chaos Spawn of Tzeentch (60), which brings it to 1990 at the pinned data; the fixture stays the owner's export, and its import test still pins 2050.
 
 ## Phases
 
@@ -65,5 +67,5 @@ DT8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: when to spend fate points (Des
 
 ## What only the owner can provide
 
-1. **The list**: given (above); its points disagree with the data (above).
+1. **The list**: given (above); its points disagree with the data, and the owner ruled to drop a Chaos Spawn (I500).
 2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
