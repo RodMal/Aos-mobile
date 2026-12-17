@@ -225,12 +225,12 @@ export function NewGameForm({
       )}
       <div className={screen ? 'setup-start' : undefined}>
         <button
-          className={`btn wide ${screen ? 'primary' : ''}`}
+          className={screen ? 'tape' : 'btn wide'}
           onClick={start}
           disabled={problems.length > 0}
           data-testid="start-new-game"
         >
-          Start new game
+          {screen ? <span className="tape-title">Start new game</span> : 'Start new game'}
         </button>
       </div>
     </section>

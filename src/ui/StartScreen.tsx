@@ -2,7 +2,7 @@
  * The home screen, what loading the page shows: continue the saved game, set up a new one, build
  * and manage army lists, how to play and about. The new-game setup is a screen of its own.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { factionLabel, factionSlugs } from '../data/catalog.js';
 import { About } from './drawers/About.js';
 import { HowToPlay } from './drawers/HowToPlay.js';
@@ -11,26 +11,6 @@ import { factionColour } from './factionColors.js';
 import { useGame } from './game/instance.js';
 import { Icon } from './components/Icon.js';
 import { ArmyLists } from './lists/ArmyLists.js';
-
-/** The app's mark: an objective marker, as drawn on the battlefield, inside a ring. */
-function Emblem() {
-  return (
-    <svg className="home-emblem" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" strokeWidth="2" />
-      <circle
-        cx="32"
-        cy="32"
-        r="23"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeDasharray="3 4"
-        opacity="0.6"
-      />
-      <path d="M32 14 L44 32 L32 50 L20 32 Z" fill="currentColor" />
-    </svg>
-  );
-}
 
 /** "Sylvaneth against Seraphon, round 2": what Continue picks up. */
 function useSavedGameLine(): string {
@@ -42,7 +22,7 @@ function useSavedGameLine(): string {
 }
 
 function SavedGameLine() {
-  return <span className="home-action-sub">{useSavedGameLine()}</span>;
+  return <span className="tape-sub">{useSavedGameLine()}</span>;
 }
 
 function FactionRoster() {
@@ -53,12 +33,41 @@ function FactionRoster() {
       <ul>
         {slugs.map((slug) => (
           <li key={slug}>
-            <span className="faction-dot" style={{ background: factionColour(slug) }} />
+            <span
+              className="base"
+              style={{ '--faction': factionColour(slug) } as CSSProperties}
+              aria-hidden="true"
+            />
             {factionLabel(slug)}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** A ruled row on the mat: a secondary place to go from the home screen. */
+function HomeLink({
+  title,
+  sub,
+  onClick,
+  testId,
+}: {
+  title: string;
+  sub?: ReactNode;
+  onClick: () => void;
+  testId: string;
+}) {
+  return (
+    <li>
+      <button className="home-link" onClick={onClick} data-testid={testId}>
+        <span className="home-link-text">
+          <span className="home-link-title">{title}</span>
+          {sub && <span className="home-link-sub">{sub}</span>}
+        </span>
+        <Icon name="chevron" />
+      </button>
+    </li>
   );
 }
 
@@ -94,17 +103,18 @@ export function StartScreen() {
     );
   }
 
+  const newGame = () => setView('new');
   return (
     <main className="start-screen home" data-testid="start-screen">
       <div className="home-grid">
-        <section className="home-brand">
-          <Emblem />
-          <h1 className="home-title">AoS Mobile</h1>
+        <header className="home-brand">
+          <h1 className="home-title">
+            <span>AoS</span> <span>Mobile</span>
+          </h1>
           <p className="home-tagline">
             Play Age of Sigmar against a computer opponent, on your phone or at your desk.
           </p>
-          <FactionRoster />
-        </section>
+        </header>
         <nav className="home-menu" aria-label="Main menu">
           {outdated && (
             <p className="start-notice" role="status" data-testid="outdated-notice">
@@ -116,37 +126,41 @@ export function StartScreen() {
               {packNotice} Start a new game?
             </p>
           )}
-          {canContinue && (
-            <button className="home-action primary" onClick={resume} data-testid="continue-game">
-              <span className="home-action-title">Continue</span>
+          {canContinue ? (
+            <button className="tape" onClick={resume} data-testid="continue-game">
+              <span className="tape-title">Continue</span>
               <SavedGameLine />
             </button>
+          ) : (
+            <button className="tape" onClick={newGame} data-testid="home-new-game">
+              <span className="tape-title">New game</span>
+              <span className="tape-sub">Pick a battleplan and two armies</span>
+            </button>
           )}
-          <button
-            className={`home-action ${canContinue ? '' : 'primary'}`}
-            onClick={() => setView('new')}
-            data-testid="home-new-game"
-          >
-            <span className="home-action-title">New game</span>
-            <span className="home-action-sub">Pick a battleplan and two armies</span>
-          </button>
-          <button className="home-action" onClick={() => setLists(true)} data-testid="open-lists">
-            <span className="home-action-title">Army lists</span>
-            <span className="home-action-sub">Build, import, copy and delete lists</span>
-          </button>
-          <div className="home-row">
-            <button className="btn" onClick={() => setHelp(true)} data-testid="open-how-to-play">
-              How to play
-            </button>
-            <button className="btn" onClick={() => setAbout(true)} data-testid="open-about">
-              About
-            </button>
-          </div>
-          <p className="muted small credits">
-            Game data from the community BSData project. Warhammer Age of Sigmar is © Games
-            Workshop. Unofficial fan project.
-          </p>
+          <ul className="home-links">
+            {canContinue && (
+              <HomeLink
+                title="New game"
+                sub="Pick a battleplan and two armies"
+                onClick={newGame}
+                testId="home-new-game"
+              />
+            )}
+            <HomeLink
+              title="Army lists"
+              sub="Build, import, copy and delete lists"
+              onClick={() => setLists(true)}
+              testId="open-lists"
+            />
+            <HomeLink title="How to play" onClick={() => setHelp(true)} testId="open-how-to-play" />
+            <HomeLink title="About" onClick={() => setAbout(true)} testId="open-about" />
+          </ul>
         </nav>
+        <FactionRoster />
+        <p className="muted small credits">
+          Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
+          Unofficial fan project.
+        </p>
       </div>
       {lists && <ArmyLists onClose={() => setLists(false)} />}
       {help && <HowToPlay onClose={() => setHelp(false)} />}
