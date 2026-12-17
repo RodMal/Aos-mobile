@@ -1186,6 +1186,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
   if (add.ignoreNegativeShootingHitWound) into.ignoreNegativeShootingHitWound = true;
+  if (add.ignorePositiveHitWound) into.ignorePositiveHitWound = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
   if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
   if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;

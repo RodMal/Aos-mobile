@@ -50,6 +50,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   silverSummoner: 'Silver Summoner',
   summonDaemonsOfTzeentch: 'Summon Daemons of Tzeentch',
   imbuedWithArcaneFire: 'Imbued with Arcane Fire',
+  furyOfThePack: 'Fury of the Pack',
 };
 
 export function inches(n: number): string {

@@ -150,6 +150,8 @@ export interface UnitGrants {
   ignoreNegativeCombatHitWound?: boolean;
   /** Negative modifiers to hit and wound rolls for the unit's shooting attacks are ignored (Guided by the Future). */
   ignoreNegativeShootingHitWound?: boolean;
+  /** Positive modifiers to hit and wound rolls for the unit's attacks are ignored (Scorching Splash). */
+  ignorePositiveHitWound?: boolean;
   /**
    * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
    * are ignored (Dreaded Far and Wide).

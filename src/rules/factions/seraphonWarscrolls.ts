@@ -23,6 +23,20 @@
  * - Shredding Charge (Aggradon Lancers), Once Per Turn (Army), Any Charge Phase: if the unit
  *   charged this phase, an enemy unit within 1"; a dice for each of its models within 3" of the
  *   target, +1 against Infantry, and 1 mortal damage for each 4+. Offered after the charge (I607).
+ * - Cunning Skirmishers (Skinks), Once Per Turn (Army), Any Combat Phase: an enemy non-Monster,
+ *   non-War Machine unit in combat with the Skinks must pile in toward them for the rest of the
+ *   turn while it is in combat with them. Offered in the start-of-combat window (I608).
+ * - Scorching Splash (Spawn of Chotec), Once Per Turn (Army), Any Shooting Phase: the enemy unit
+ *   all of its shooting attacks targeted this phase; a dice, +1 if it has 5 or more models, and on
+ *   a 4+ it is Scorched for the battle: its attacks ignore positive modifiers to hit and wound
+ *   rolls. Offered after the Spawn has shot, in the shooting phase (I609).
+ * - Sun Acolytes (Spawn of Chotec), passive: 3 tokens, +1 control score each; with none, a
+ *   maximum control score of 1. A token is removed for each unmodified save roll of 1 for the
+ *   unit, once the action's attacks are resolved (I610).
+ * - Fury of the Pack (Saurus Scar-Veteran on Aggradon), a command (1 CP), Once Per Turn (Army),
+ *   Any Combat Phase: a visible friendly Aggradon Lancers unit wholly within 12"; for the rest of
+ *   the turn its Companion weapons get +1 Attacks for each of its models that is slain, and it
+ *   cannot use commands for the rest of the phase. Offered in the start-of-combat window (I611).
  */
 import {
   abilitiesOf,
@@ -34,6 +48,8 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
 import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
+import { commandBlocker } from '../../engine/eligibility.js';
+import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
 import {
   aliveIndices,
@@ -781,4 +797,383 @@ registerAbility({
   name: 'Shredding Charge',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── Cunning Skirmishers (Skinks) ────────────────────────────────────────────
+
+export const CUNNING_SKIRMISHERS_ID = '28a3-27b7-edaf-4be2';
+/** Its effect on the target: pile-in moves toward the Skinks while in combat with them. */
+export const CUNNING_SKIRMISHERS_EFFECT_ID = '28a3-27b7-edaf-4be2:effect';
+
+/** Enemy non-Monster, non-War Machine units in combat with `unit` that it can pick. */
+export const cunningSkirmishersTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] =>
+  enemiesInCombat(scenario, state, unit).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      !hasKeyword(scenario, e, 'MONSTER') &&
+      !hasKeyword(scenario, e, 'WAR MACHINE'),
+  );
+
+/** Cunning Skirmishers, offered at the start of any combat phase to the Skinks in combat. */
+export function cunningSkirmishersOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(CUNNING_SKIRMISHERS_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === CUNNING_SKIRMISHERS_ID)
+  ) {
+    return [];
+  }
+  const targets = cunningSkirmishersTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: CUNNING_SKIRMISHERS_ID,
+          name: 'Cunning Skirmishers',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useCunningSkirmishers(
+  ctx: Ctx,
+  unit: UnitState,
+  targetId: UnitId | undefined,
+): void {
+  const option = cunningSkirmishersOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Cunning Skirmishers cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal(
+      'Cunning Skirmishers: pick an enemy non-Monster, non-War Machine unit in combat with this unit.',
+    );
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CUNNING_SKIRMISHERS_ID];
+  addEffect(ctx.s, {
+    id: CUNNING_SKIRMISHERS_EFFECT_ID,
+    name: 'Cunning Skirmishers (piles in toward the Skinks)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Cunning Skirmishers: ${target.name} must pile in toward ${unit.name} this turn while in combat with it.`,
+  });
+}
+
+registerAbility({
+  id: CUNNING_SKIRMISHERS_ID,
+  name: 'Cunning Skirmishers',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CUNNING_SKIRMISHERS_EFFECT_ID,
+  name: 'Cunning Skirmishers',
+  kind: 'passive',
+  // The movement check applies it only while the target is in combat with the Skinks.
+  effectPileInTarget: (eff, unit, _scenario, state) =>
+    unit.id === eff.targetUnit && state.units[eff.sourceUnit]?.status === 'battlefield'
+      ? eff.sourceUnit
+      : undefined,
+});
+
+// ─── Scorching Splash (Spawn of Chotec) ──────────────────────────────────────
+
+export const SCORCHING_SPLASH_ID = '9764-2d50-41d4-3c55';
+/** Its effect on the target: Scorched for the rest of the battle. */
+export const SCORCHED_ID = '9764-2d50-41d4-3c55:scorched';
+/** The mark on a unit whose shooting attacks targeted `target` this turn (cleared each turn). */
+const splashMark = (target: UnitId): string => `${SCORCHING_SPLASH_ID}:shot:${target}`;
+
+/** After each action: record the units that a Spawn of Chotec of `player`'s shot at. */
+export function scorchingSplashAfterAction(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks' || e.mode !== 'shoot') continue;
+    const unit = ctx.s.units[e.attacker];
+    if (!unit || unit.owner !== player) continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === SCORCHING_SPLASH_ID)) continue;
+    const mark = splashMark(e.target);
+    if (!(unit.abilitiesUsed ?? []).includes(mark)) {
+      unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), mark];
+    }
+  }
+}
+
+/** Scorching Splash in a shooting phase, on the one unit all of this unit's attacks targeted. */
+export function scorchingSplashOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'shooting' ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(SCORCHING_SPLASH_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === SCORCHING_SPLASH_ID)
+  ) {
+    return [];
+  }
+  const prefix = `${SCORCHING_SPLASH_ID}:shot:`;
+  const shotAt = (unit.abilitiesUsed ?? []).filter((m) => m.startsWith(prefix));
+  // Attacks split between two units: no unit was targeted by all of them.
+  if (shotAt.length !== 1) return [];
+  const target = state.units[shotAt[0]!.slice(prefix.length)];
+  if (!target || target.status !== 'battlefield' || isScorched(state, target)) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: SCORCHING_SPLASH_ID,
+      name: 'Scorching Splash',
+      kind: 'activated',
+      targets: [target.id],
+    },
+  ];
+}
+
+/** Whether `unit` is Scorched. */
+export const isScorched = (state: GameState, unit: UnitState): boolean =>
+  effectsOnUnit(state, unit.id).some((e) => e.id === SCORCHED_ID);
+
+export function useScorchingSplash(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
+  const option = scorchingSplashOptions(ctx.scenario, ctx.s, unit, decision)[0];
+  if (!option || option.t !== 'ability') illegal('Scorching Splash cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Scorching Splash: pick the enemy unit all of this unit’s shooting attacks targeted.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SCORCHING_SPLASH_ID];
+  const [die = 1] = d6s(ctx, 1);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Scorching Splash', dice: [die] });
+  const bonus = aliveIndices(target).length >= 5 ? 1 : 0;
+  if (die + bonus < 4) {
+    ctx.events.push({ t: 'note', text: `Scorching Splash: ${die + bonus}, no effect.` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: SCORCHED_ID,
+    name: 'Scorched (no positive modifiers to hit or wound)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'battle',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Scorching Splash: ${die + bonus}. ${target.name} is Scorched for the rest of the battle: its attacks ignore positive modifiers to hit and wound rolls.`,
+  });
+}
+
+registerAbility({
+  id: SCORCHING_SPLASH_ID,
+  name: 'Scorching Splash',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: SCORCHED_ID,
+  name: 'Scorched',
+  kind: 'passive',
+  // Lasts even if the Spawn of Chotec is destroyed.
+  effectGrants: (eff, u) =>
+    u.id === eff.targetUnit ? { keywords: ['SCORCHED'], ignorePositiveHitWound: true } : {},
+});
+
+// ─── Sun Acolytes (Spawn of Chotec) ──────────────────────────────────────────
+
+export const SUN_ACOLYTES_ID = '5eb9-96c3-95d5-dd6e';
+/** The Sun Acolytes removed from a unit so far (`data.lost`), for the rest of the battle. */
+export const SUN_ACOLYTES_LOST_ID = '5eb9-96c3-95d5-dd6e:lost';
+const SUN_ACOLYTES = 3;
+
+/** How many Sun Acolytes `unit` still has. */
+export function sunAcolytes(state: GameState, unit: UnitState): number {
+  const lost = effectsOnUnit(state, unit.id).find((e) => e.id === SUN_ACOLYTES_LOST_ID);
+  return Math.max(0, SUN_ACOLYTES - Number(lost?.data?.lost ?? 0));
+}
+
+/** After each action: a Sun Acolyte is removed for each unmodified save roll of 1 for the unit. */
+export function sunAcolytesAfterAction(ctx: Ctx, player: PlayerId): void {
+  const ones = new Map<UnitId, number>();
+  for (const e of ctx.events) {
+    if (e.t !== 'attacks') continue;
+    const unit = ctx.s.units[e.target];
+    if (!unit || unit.owner !== player) continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === SUN_ACOLYTES_ID)) continue;
+    const n = e.dice.save.filter((d) => d === 1).length;
+    if (n > 0) ones.set(unit.id, (ones.get(unit.id) ?? 0) + n);
+  }
+  for (const [id, n] of ones) {
+    const unit = ctx.s.units[id]!;
+    const had = sunAcolytes(ctx.s, unit);
+    if (had === 0) continue;
+    const left = Math.max(0, had - n);
+    ctx.s.effects = (ctx.s.effects ?? []).filter(
+      (e) => !(e.id === SUN_ACOLYTES_LOST_ID && e.targetUnit === id),
+    );
+    addEffect(ctx.s, {
+      id: SUN_ACOLYTES_LOST_ID,
+      name: `Sun Acolytes: ${left} left`,
+      sourceUnit: id,
+      targetUnit: id,
+      owner: unit.owner,
+      expires: 'battle',
+      data: { lost: SUN_ACOLYTES - left },
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Sun Acolytes: ${had - left} removed from ${unit.name}, ${left} left.`,
+    });
+  }
+}
+
+registerAbility({
+  id: SUN_ACOLYTES_ID,
+  name: 'Sun Acolytes',
+  kind: 'passive',
+  bsdata: true,
+  controlScoreBonus: (unit, _scenario, state) => sunAcolytes(state, unit),
+});
+registerAbility({
+  id: SUN_ACOLYTES_LOST_ID,
+  name: 'Sun Acolytes removed',
+  kind: 'passive',
+  effectMaxControlScore: (eff) => (Number(eff.data?.lost ?? 0) >= SUN_ACOLYTES ? 1 : undefined),
+});
+
+// ─── Fury of the Pack (Saurus Scar-Veteran on Aggradon) ──────────────────────
+
+export const FURY_OF_THE_PACK_ID = 'ef31-fded-f0c3-5994';
+/** Its effect on the Lancers for the turn: +1 Attacks for Companion weapons per slain model. */
+export const FURY_OF_THE_PACK_EFFECT_ID = 'ef31-fded-f0c3-5994:fury';
+/** Its effect on the Lancers for the phase: no commands. */
+export const FURY_OF_THE_PACK_NO_COMMANDS_ID = 'ef31-fded-f0c3-5994:nocommands';
+const FURY_RANGE = 12;
+
+/** Friendly Aggradon Lancers units Fury of the Pack can pick: visible and wholly within 12". */
+export function furyOfThePackTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.id !== unit.id &&
+      t.status === 'battlefield' &&
+      profileOf(scenario, t).name === 'Aggradon Lancers' &&
+      unitWhollyWithin(scenario, unit, t, FURY_RANGE) &&
+      isUnitVisible(scenario, state, unit, t),
+  );
+}
+
+/** Fury of the Pack, offered at the start of any combat phase to the Scar-Veteran. */
+export function furyOfThePackOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(FURY_OF_THE_PACK_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === FURY_OF_THE_PACK_ID) ||
+    commandBlocker(scenario, state, unit.owner, 'furyOfThePack', unit)
+  ) {
+    return [];
+  }
+  const targets = furyOfThePackTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: FURY_OF_THE_PACK_ID,
+          name: 'Fury of the Pack (1 CP)',
+          unit: unit.id,
+          cost: 1,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+/** Models of `unit` that are slain now (returned models are alive again, so do not count). */
+const slainModels = (unit: UnitState): number => unit.models.filter((m) => !m.alive).length;
+
+export function useFuryOfThePack(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = furyOfThePackOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Fury of the Pack cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal('Fury of the Pack: pick a visible friendly Aggradon Lancers unit wholly within 12".');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), FURY_OF_THE_PACK_ID];
+  if (!useCommandOn(ctx, 'furyOfThePack', unit)) return;
+  addEffect(ctx.s, {
+    id: FURY_OF_THE_PACK_EFFECT_ID,
+    name: 'Fury of the Pack (+1 Attacks per slain model)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  addEffect(ctx.s, {
+    id: FURY_OF_THE_PACK_NO_COMMANDS_ID,
+    name: 'Fury of the Pack (no commands)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Fury of the Pack: ${target.name}'s Companion weapons get +1 Attacks for each of its slain models this turn (${slainModels(target)} now). It cannot use commands this phase.`,
+  });
+}
+
+registerAbility({
+  id: FURY_OF_THE_PACK_ID,
+  name: 'Fury of the Pack',
+  kind: 'command',
+  bsdata: true,
+});
+registerAbility({
+  id: FURY_OF_THE_PACK_EFFECT_ID,
+  name: 'Fury of the Pack',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit) return weapon;
+    if (!weapon.abilities.some((a) => a.t === 'companion')) return weapon;
+    const slain = slainModels(unit);
+    return slain === 0
+      ? weapon
+      : { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + slain } };
+  },
+});
+registerAbility({
+  id: FURY_OF_THE_PACK_NO_COMMANDS_ID,
+  name: 'Fury of the Pack (no commands)',
+  kind: 'passive',
+  effectGrants: (eff, u) => (u.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
 });

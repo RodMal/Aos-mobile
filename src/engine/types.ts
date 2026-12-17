@@ -1089,7 +1089,9 @@ export type CommandId =
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
   | 'summonDaemonsOfTzeentch'
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
-  | 'imbuedWithArcaneFire';
+  | 'imbuedWithArcaneFire'
+  /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
+  | 'furyOfThePack';
 
 export interface ReactionOption {
   command?: CommandId;

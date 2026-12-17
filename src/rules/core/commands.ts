@@ -204,6 +204,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Once per turn for the army, the Magister: a visible friendly Arcanite unit wholly within 12" of it has Crit (Mortal) on its melee weapons until the start of your next turn.',
   },
+  furyOfThePack: {
+    id: 'furyOfThePack',
+    name: 'Fury of the Pack',
+    cost: 1,
+    phases: ['combat'],
+    turn: 'any',
+    implemented: true,
+    effect:
+      'Saurus Scar-Veteran on Aggradon: a visible friendly Aggradon Lancers unit wholly within 12" gets, for the rest of the turn, +1 Attacks for its Companion weapons for each of its models that is slain; it cannot use commands for the rest of the phase.',
+  },
 };
 
 /**

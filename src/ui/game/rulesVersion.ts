@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 87;
+export const RULES_VERSION = 89;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -25,6 +25,9 @@ export const RULES_VERSION = 87;
 //      and Entangled (Hunters of Huanchi) and Scaled Protectors (Sunblood Pack), 2026.
 // 86 — D1g: Venomites (Sunblood Pack) and Sacred Edifice (Realmshaper Engine), 2026.
 // 87 — D1g: Invigorated by Slaughter and Shredding Charge (Aggradon Lancers), 2026.
+// 88 — D1g: Cunning Skirmishers (Skinks), Scorching Splash and Sun Acolytes (Spawn of Chotec),
+//      2026.
+// 89 — D1g: Fury of the Pack (Saurus Scar-Veteran on Aggradon), 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
