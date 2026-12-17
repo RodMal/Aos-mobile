@@ -37,6 +37,10 @@
  *   Any Combat Phase: a visible friendly Aggradon Lancers unit wholly within 12"; for the rest of
  *   the turn its Companion weapons get +1 Attacks for each of its models that is slain, and it
  *   cannot use commands for the rest of the phase. Offered in the start-of-combat window (I611).
+ * - Chargebreakers (Kroxigor), Once Per Turn (Army), Any Charge Phase: if the unit has not
+ *   charged and is in combat with an enemy unit that charged this turn, it can move up to 3"
+ *   ending in combat with such a unit; then +1 Damage for its melee weapons for the turn. Offered
+ *   once the opponent has finished its charge phase (I612).
  */
 import {
   abilitiesOf,
@@ -1176,4 +1180,102 @@ registerAbility({
   name: 'Fury of the Pack (no commands)',
   kind: 'passive',
   effectGrants: (eff, u) => (u.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
+});
+
+// ─── Chargebreakers (Kroxigor) ───────────────────────────────────────────────
+
+export const CHARGEBREAKERS_ID = 'ec7a-f8c3-9283-3c03';
+/** Its effect on the Kroxigor for the turn: +1 Damage for its melee weapons. */
+export const CHARGEBREAKERS_EFFECT_ID = 'ec7a-f8c3-9283-3c03:damage';
+const CHARGEBREAKERS_MOVE = 3;
+
+/** The enemy units that charged this turn and are in combat with `unit`. */
+export function chargebreakersChargers(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return enemiesInCombat(scenario, state, unit).filter((e) => e.charged);
+}
+
+/**
+ * Chargebreakers, offered in the opponent's charge phase once it has finished, to a Kroxigor unit
+ * that has not charged and is in combat with an enemy unit that charged this turn.
+ */
+export function chargebreakersOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (
+    state.phase !== 'charge' ||
+    (state.players[player].usedOncePerTurn ?? []).includes(CHARGEBREAKERS_ID)
+  ) {
+    return [];
+  }
+  return unitsOf(state, player)
+    .filter(
+      (u) =>
+        u.status === 'battlefield' &&
+        !u.charged &&
+        abilitiesOf(scenario, u).some((a) => a.id === CHARGEBREAKERS_ID) &&
+        chargebreakersChargers(scenario, state, u).length > 0,
+    )
+    .map((u) => ({
+      ability: 'pack' as const,
+      abilityId: CHARGEBREAKERS_ID,
+      name: 'Chargebreakers',
+      unit: u.id,
+      cost: 0,
+      targets: [],
+    }));
+}
+
+export function useChargebreakers(ctx: Ctx, unit: UnitState): void {
+  if (!chargebreakersOptions(ctx.scenario, ctx.s, unit.owner).some((o) => o.unit === unit.id)) {
+    illegal('Chargebreakers: pick a Kroxigor unit in combat with an enemy unit that charged.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CHARGEBREAKERS_ID];
+  const chargers = chargebreakersChargers(ctx.scenario, ctx.s, unit);
+  // The move must end in combat with a unit that charged, and the unit starts in combat with
+  // one: staying put meets the condition too, so the Damage bonus is given now (I612).
+  addEffect(ctx.s, {
+    id: CHARGEBREAKERS_EFFECT_ID,
+    name: 'Chargebreakers (+1 Damage)',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Chargebreakers: ${unit.name} can move up to 3", ending in combat with ${chargers.map((c) => c.name).join(' or ')}, and its melee weapons get +1 Damage this turn.`,
+  });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: CHARGEBREAKERS_MOVE,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    endInCombatWith: chargers.map((c) => c.id),
+  });
+}
+
+registerAbility({
+  id: CHARGEBREAKERS_ID,
+  name: 'Chargebreakers',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: CHARGEBREAKERS_EFFECT_ID,
+  name: 'Chargebreakers',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee'
+      ? { ...weapon, damage: { ...weapon.damage, plus: weapon.damage.plus + 1 } }
+      : weapon,
 });

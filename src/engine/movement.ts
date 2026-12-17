@@ -146,6 +146,8 @@ export interface PlaceRules {
   stayInCombatWith?: readonly UnitId[];
   /** Ceaseless Violence: the move must end in combat with an enemy unit. */
   endInCombat?: boolean;
+  /** Chargebreakers: the move must end in combat with at least one of these enemy units. */
+  endInCombatWith?: readonly UnitId[];
   /**
    * The Maw Opens: the move must end no further than `gap` from this enemy unit. With `closer`
    * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
@@ -447,6 +449,25 @@ export function checkMovePlacement(
     });
     if (!engaged) {
       violations.push({ code: 'STILL_IN_COMBAT', message: 'This move must end in combat.' });
+    }
+  }
+
+  // Chargebreakers: the move must end in combat with one of these enemy units.
+  if (rules.endInCombatWith) {
+    const endFps = [...ends.values()];
+    const engaged = rules.endInCombatWith.some((id) => {
+      const e = state.units[id];
+      if (!e || e.status !== 'battlefield') return false;
+      const efps = unitFootprints(scenario, e);
+      return endFps.some((fp) =>
+        efps.some((ef) => !footprintGapAtLeast(fp, ef, COMBAT_RANGE + DIST_EPS)),
+      );
+    });
+    if (!engaged) {
+      violations.push({
+        code: 'STILL_IN_COMBAT',
+        message: `This move must end in combat with ${rules.endInCombatWith.map((id) => state.units[id]?.name ?? id).join(' or ')}.`,
+      });
     }
   }
 

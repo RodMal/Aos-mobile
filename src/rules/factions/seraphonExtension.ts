@@ -78,6 +78,9 @@ import {
   ENVENOMED_ID,
   SHREDDING_CHARGE_ID,
   CUNNING_SKIRMISHERS_ID,
+  CHARGEBREAKERS_ID,
+  chargebreakersOptions,
+  useChargebreakers,
   FURY_OF_THE_PACK_ID,
   furyOfThePackOptions,
   useFuryOfThePack,
@@ -839,12 +842,14 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ];
     }
     if (state.phase !== 'charge' || state.active === player) return [];
-    return unitsOf(state, player).flatMap((u) => {
-      const targets = stampedeTargets(scenario, state, u);
-      return targets.length === 0
-        ? []
-        : [reaction(LEAD_THE_STAMPEDE_ID, 'Lead the Stampede', u, targets)];
-    });
+    return unitsOf(state, player)
+      .flatMap((u) => {
+        const targets = stampedeTargets(scenario, state, u);
+        return targets.length === 0
+          ? []
+          : [reaction(LEAD_THE_STAMPEDE_ID, 'Lead the Stampede', u, targets)];
+      })
+      .concat(chargebreakersOptions(scenario, state, player));
   },
   enemyChargeOptions(scenario, state, charger) {
     return gauntletOptions(scenario, state, charger);
@@ -881,6 +886,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case FURY_OF_THE_PACK_ID:
         useFuryOfThePack(ctx, unit, action.target);
+        return true;
+      case CHARGEBREAKERS_ID:
+        useChargebreakers(ctx, unit);
         return true;
       case SCORCHING_SPLASH_ID:
         useScorchingSplash(ctx, unit, action.target);

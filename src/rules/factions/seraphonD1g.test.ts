@@ -21,8 +21,8 @@ import {
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { profileOf } from '../../engine/query.js';
-import { startOfCombatAbilities } from '../../engine/anyPhase.js';
+import { currentPlacement, profileOf } from '../../engine/query.js';
+import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
@@ -36,6 +36,8 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  CHARGEBREAKERS_EFFECT_ID,
+  CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
   CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
@@ -880,5 +882,71 @@ describe('Fury of the Pack, Saurus Scar-Veteran on Aggradon (ef31-fded-f0c3-5994
   it('the computer uses it once the Lancers have lost a model, and not before', () => {
     expect(chooseAction(pEngine, field({ slain: 1 }))).toEqual(use);
     expect(chooseAction(pEngine, field())).not.toEqual(use);
+  });
+});
+
+describe('Chargebreakers, Kroxigor (ec7a-f8c3-9283-3c03; I612)', () => {
+  // The Dryads have charged the Kroxigor in the Sylvaneth charge phase, which has finished.
+  const field = (opts: { charged?: boolean; kroxCharged?: boolean } = {}) => {
+    const s = arena(
+      { [KROXIGOR]: [30, 30], [DRYADS]: [30, 33.5], [BELTHANOS]: [30, 70] },
+      'charge',
+    );
+    s.active = 1;
+    s.units[DRYADS]!.charged = opts.charged ?? true;
+    s.units[KROXIGOR]!.charged = opts.kroxCharged ?? false;
+    const options = endOfPhaseAbilities(scenario, s, 0);
+    if (options.length > 0) {
+      s.stack = [{ t: 'endPhase' }, { t: 'reaction', player: 0, options, trigger: 'phase:charge' }];
+    }
+    return s;
+  };
+  const offer = (s: GameState) =>
+    endOfPhaseAbilities(scenario, s, 0).find((o) => o.abilityId === CHARGEBREAKERS_ID);
+  const use: Action = { t: 'ability', unit: KROXIGOR, abilityId: CHARGEBREAKERS_ID };
+  const melee = (s: GameState) => {
+    const u = s.units[KROXIGOR]!;
+    return profileOf(scenario, u)
+      .weapons.filter((w) => w.kind === 'melee')
+      .map((w) => abilityWeapon(scenario, s, u, w).damage.plus);
+  };
+  const shifted = (s: GameState, dy: number) => {
+    const p = currentPlacement(s.units[KROXIGOR]!);
+    return { ...p, models: p.models.map((m) => ({ ...m, y: m.y + dy })) };
+  };
+
+  it('is offered once the enemy charge phase is over, to Kroxigor in combat with a charger', () => {
+    expect(offer(field())?.unit).toBe(KROXIGOR);
+    expect(offer(field({ charged: false }))).toBeUndefined();
+    expect(offer(field({ kroxCharged: true }))).toBeUndefined();
+  });
+
+  it('gives +1 Damage to its melee weapons for the turn and a 3" move ending in combat', () => {
+    const s = field();
+    const before = melee(s);
+    const r = engine.apply(s, use);
+    expect(melee(r.state)).toEqual(before.map((d) => d + 1));
+    expect(r.state.effects?.find((e) => e.id === CHARGEBREAKERS_EFFECT_ID)?.expires).toBe('turn');
+    expect(r.state.players[0].usedOncePerTurn).toContain(CHARGEBREAKERS_ID);
+    const d = engine.decision(r.state);
+    expect(d?.kind === 'place' && d.reason === 'normal' && d.unit === KROXIGOR).toBe(true);
+    // Staying put keeps it in combat with the Dryads; backing off 3" does not.
+    expect(engine.checkPlacement(r.state, shifted(r.state, 0))).toEqual([]);
+    expect(
+      engine
+        .checkPlacement(r.state, shifted(r.state, -3))
+        .some((v) => v.code === 'STILL_IN_COMBAT'),
+    ).toBe(true);
+    const done = engine.apply(r.state, { t: 'place', placement: shifted(r.state, 0) });
+    expect(offer(done.state)).toBeUndefined();
+  });
+
+  it('the computer uses it and keeps the Kroxigor in combat', () => {
+    const s = field();
+    expect(chooseAction(engine, s)).toEqual(use);
+    const r = engine.apply(s, use);
+    const a = chooseAction(engine, r.state);
+    expect(a.t).toBe('place');
+    if (a.t === 'place') expect(engine.checkPlacement(r.state, a.placement)).toEqual([]);
   });
 });
