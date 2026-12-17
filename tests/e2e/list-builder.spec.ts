@@ -57,6 +57,7 @@ test('build, save, pick and start a list; it is still there after a reload', asy
   const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), LISTS_KEY))!);
   expect(saved.v).toBe(1);
   expect(saved.lists.map((l: { title: string }) => l.title)).toEqual([NAME]);
+  await page.getByTestId('setup-back').click();
   await page.getByTestId('continue-game').click();
   await expect(page.locator('[data-unit-id^="0:"]')).toHaveCount(5);
 });
