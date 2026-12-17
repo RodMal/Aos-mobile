@@ -100,7 +100,7 @@ describe('with the fake pack', () => {
       'Testlings (fake test pack)',
     ]);
     const titles = pickableLists([]).map((l) => l.title);
-    expect(titles).toContain('Seraphon: Thunderquake Warhost');
+    expect(titles).toContain('Seraphon: Raptadon Hunters');
     expect(titles.at(-1)).toBe('Testlings: Practice Formation');
     // The army is named by its label (the top bar and the log).
     const scenario = createScenario([FAKE_LIST(), SERAPHON_SUNCLAW_STARHOST]);

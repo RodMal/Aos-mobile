@@ -1,6 +1,6 @@
 /**
  * P1: with a private faction pack built in, the pack faction shows next to the core factions in
- * the list builder and the picker, and a game against Seraphon starts and records the pack. Runs
+ * the list builder and the picker, and a game against a core faction starts and records the pack. Runs
  * only on a build with the fake test pack (`AOS_PACKS_DIR=tests/fixtures/packs`, see
  * docs/PRIVATE-PACKS.md); the public build has no pack, so the spec skips itself there.
  */
@@ -8,7 +8,9 @@ import { expect, test } from '@playwright/test';
 
 const GAME_KEY = 'aos-mobile:game';
 
-test('the pack faction is offered beside Seraphon and plays against it', async ({ page }) => {
+test('the pack faction is offered beside Seraphon and plays against a core faction', async ({
+  page,
+}) => {
   const project = test.info().project.name;
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
@@ -33,7 +35,9 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.getByTestId('close-lists').click();
 
   await page.getByTestId('pick-mine').selectOption({ label: 'Testlings: Practice Formation' });
-  await page.getByTestId('pick-theirs').selectOption({ label: 'Seraphon: Thunderquake Warhost' });
+  await page
+    .getByTestId('pick-theirs')
+    .selectOption({ label: 'Ogor Mawtribes: Maw-Cult Fanatics' });
   await page.getByRole('radio', { name: 'Quick start' }).click();
   await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
   await page.screenshot({ path: `test-results/packs-picker-${project}.png` });
@@ -45,7 +49,7 @@ test('the pack faction is offered beside Seraphon and plays against it', async (
   await page.screenshot({ path: `test-results/packs-choice-${project}.png` });
   await question.locator('[data-pack-option="right"]').click();
   await expect(question).toHaveCount(0);
-  // Seraphon Thunderquake Warhost has Hunters of Huanchi (Hidden Hunters), so Quick start runs
+  // The Ogor list has a unit set up in reserve, so Quick start runs
   // deployment; place all three Testlings units (Grand Testmaster and two Dummy Squads).
   const confirm = page.getByTestId('place-confirm');
   for (let i = 0; i < 3; i++) {

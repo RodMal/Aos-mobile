@@ -244,7 +244,7 @@ export const SERAPHON_PLACEHOLDER: ArmyList = {
  * The owner's earlier Seraphon list (Sigdex export, data v42), first built as a Sunclaw Starhost; the 2026
  * battletome has no Sunclaw Starhost, so it is a Thunderquake Warhost (D1a). 1950 points under
  * the 2026 data: units 1900, Armour Cruncher 10, Morbid Conjuration 20 and the Realmshaper Engine
- * 20 (Coatl Familiar is free now). 3 drops. A built-in list and the unit tests' fixture; the
+ * 20 (Coatl Familiar is free now). 3 drops. A retired list (no longer offered) and the unit tests' fixture; the
  * simulations, the strength gate and `pnpm game-hashes` play `SIM_LISTS` instead (D1h).
  */
 export const SERAPHON_SUNCLAW_STARHOST: ArmyList = {
@@ -541,8 +541,6 @@ export const SIM_LISTS: [ArmyList, ArmyList] = [
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
   SERAPHON_RAPTADON_HUNTERS,
-  SERAPHON_SUNCLAW_STARHOST,
-  SERAPHON_SUNCLAW_KROAK,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
@@ -550,7 +548,14 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
 ];
 
-export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, SERAPHON_PLACEHOLDER];
+/**
+ * The owner's two lists from the earlier Seraphon battletome. Owner, 2026-12-16: no longer offered
+ * in the picker (the 2026 book replaced them); kept as fixtures for unit tests and for e2e tests of
+ * units only they have (Lord Kroak, Hunters of Huanchi, the Starseer with Coatl Familiar).
+ */
+export const RETIRED_LISTS: ArmyList[] = [SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_KROAK];
+
+export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, ...RETIRED_LISTS, SERAPHON_PLACEHOLDER];
 
 const PACK_LISTS: ArmyList[] = [];
 
