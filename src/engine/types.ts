@@ -1077,7 +1077,9 @@ export type CommandId =
   /** Silver Summoner (a Disciples of Tzeentch heroic trait), used as a pack ability. */
   | 'silverSummoner'
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
-  | 'summonDaemonsOfTzeentch';
+  | 'summonDaemonsOfTzeentch'
+  /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
+  | 'furyOfThePack';
 
 export interface ReactionOption {
   command?: CommandId;

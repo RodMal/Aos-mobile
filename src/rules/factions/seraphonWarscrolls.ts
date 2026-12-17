@@ -33,6 +33,10 @@
  * - Sun Acolytes (Spawn of Chotec), passive: 3 tokens, +1 control score each; with none, a
  *   maximum control score of 1. A token is removed for each unmodified save roll of 1 for the
  *   unit, once the action's attacks are resolved (I610).
+ * - Fury of the Pack (Saurus Scar-Veteran on Aggradon), a command (1 CP), Once Per Turn (Army),
+ *   Any Combat Phase: a visible friendly Aggradon Lancers unit wholly within 12"; for the rest of
+ *   the turn its Companion weapons get +1 Attacks for each of its models that is slain, and it
+ *   cannot use commands for the rest of the phase. Offered in the start-of-combat window (I611).
  */
 import {
   abilitiesOf,
@@ -44,6 +48,8 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
 import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
+import { commandBlocker } from '../../engine/eligibility.js';
+import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
 import {
   aliveIndices,
@@ -1054,4 +1060,120 @@ registerAbility({
   name: 'Sun Acolytes removed',
   kind: 'passive',
   effectMaxControlScore: (eff) => (Number(eff.data?.lost ?? 0) >= SUN_ACOLYTES ? 1 : undefined),
+});
+
+// ─── Fury of the Pack (Saurus Scar-Veteran on Aggradon) ──────────────────────
+
+export const FURY_OF_THE_PACK_ID = 'ef31-fded-f0c3-5994';
+/** Its effect on the Lancers for the turn: +1 Attacks for Companion weapons per slain model. */
+export const FURY_OF_THE_PACK_EFFECT_ID = 'ef31-fded-f0c3-5994:fury';
+/** Its effect on the Lancers for the phase: no commands. */
+export const FURY_OF_THE_PACK_NO_COMMANDS_ID = 'ef31-fded-f0c3-5994:nocommands';
+const FURY_RANGE = 12;
+
+/** Friendly Aggradon Lancers units Fury of the Pack can pick: visible and wholly within 12". */
+export function furyOfThePackTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.id !== unit.id &&
+      t.status === 'battlefield' &&
+      profileOf(scenario, t).name === 'Aggradon Lancers' &&
+      unitWhollyWithin(scenario, unit, t, FURY_RANGE) &&
+      isUnitVisible(scenario, state, unit, t),
+  );
+}
+
+/** Fury of the Pack, offered at the start of any combat phase to the Scar-Veteran. */
+export function furyOfThePackOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(FURY_OF_THE_PACK_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === FURY_OF_THE_PACK_ID) ||
+    commandBlocker(scenario, state, unit.owner, 'furyOfThePack', unit)
+  ) {
+    return [];
+  }
+  const targets = furyOfThePackTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: FURY_OF_THE_PACK_ID,
+          name: 'Fury of the Pack (1 CP)',
+          unit: unit.id,
+          cost: 1,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+/** Models of `unit` that are slain now (returned models are alive again, so do not count). */
+const slainModels = (unit: UnitState): number => unit.models.filter((m) => !m.alive).length;
+
+export function useFuryOfThePack(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = furyOfThePackOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Fury of the Pack cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal('Fury of the Pack: pick a visible friendly Aggradon Lancers unit wholly within 12".');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), FURY_OF_THE_PACK_ID];
+  if (!useCommandOn(ctx, 'furyOfThePack', unit)) return;
+  addEffect(ctx.s, {
+    id: FURY_OF_THE_PACK_EFFECT_ID,
+    name: 'Fury of the Pack (+1 Attacks per slain model)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  addEffect(ctx.s, {
+    id: FURY_OF_THE_PACK_NO_COMMANDS_ID,
+    name: 'Fury of the Pack (no commands)',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Fury of the Pack: ${target.name}'s Companion weapons get +1 Attacks for each of its slain models this turn (${slainModels(target)} now). It cannot use commands this phase.`,
+  });
+}
+
+registerAbility({
+  id: FURY_OF_THE_PACK_ID,
+  name: 'Fury of the Pack',
+  kind: 'command',
+  bsdata: true,
+});
+registerAbility({
+  id: FURY_OF_THE_PACK_EFFECT_ID,
+  name: 'Fury of the Pack',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit) return weapon;
+    if (!weapon.abilities.some((a) => a.t === 'companion')) return weapon;
+    const slain = slainModels(unit);
+    return slain === 0
+      ? weapon
+      : { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + slain } };
+  },
+});
+registerAbility({
+  id: FURY_OF_THE_PACK_NO_COMMANDS_ID,
+  name: 'Fury of the Pack (no commands)',
+  kind: 'passive',
+  effectGrants: (eff, u) => (u.id === eff.targetUnit ? { cannotUseCommands: true } : {}),
 });
