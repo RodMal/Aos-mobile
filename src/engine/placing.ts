@@ -121,6 +121,8 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (frame.relocate?.kind === 'sally' && enemiesInCombat(ctx.scenario, s, unit).length > 0) {
       unit.charged = true;
     }
+    // Wrath of the Thaumaturge: set up in combat, the unit has charged.
+    if (frame.relocate?.kind === 'wrath') unit.charged = true;
     // Traverse the Tides of Death: 1 mortal damage once the Wizard is set up again (I216).
     if (frame.relocate?.kind === 'traverse') {
       inflictMortalDamage(ctx, unit, 1, 'Traverse the Tides of Death');

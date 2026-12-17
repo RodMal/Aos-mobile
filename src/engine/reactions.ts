@@ -1,5 +1,10 @@
 import { COMMANDS } from '../rules/core/commands.js';
-import { answerCastReaction, answerChantReroll, resolvePendingSpell } from './abilities/magic.js';
+import {
+  answerCastReaction,
+  answerChantReroll,
+  ownUnbind,
+  resolvePendingSpell,
+} from './abilities/magic.js';
 import { useRollReaction } from './abilities/effects.js';
 import {
   FIGHT_THROUGH_THE_PAIN_ID,
@@ -98,6 +103,23 @@ export function answerReaction(ctx: Ctx, action: Action): void {
   // 0c. Wyldwood Revenants, offered on a chanting roll of 1.
   if (under?.t === 'chantReact') {
     answerChantReroll(ctx, action);
+    return;
+  }
+
+  // 1a. Spellmaster: the caster's own army may unbind its spell (the opponent has not).
+  if (under?.t === 'spell' && reaction.trigger.startsWith('ownUnbind:')) {
+    const opt =
+      action.t === 'ability'
+        ? reaction.options.find(
+            (o) =>
+              o.ability === 'pack' && o.unit === action.unit && o.abilityId === action.abilityId,
+          )
+        : undefined;
+    if (action.t !== 'pass' && !opt) illegal('Unbind the spell or pass.');
+    s.stack.pop(); // reaction
+    const spellFrame = s.stack.pop() as Extract<Frame, { t: 'spell' }>;
+    if (opt) ownUnbind(ctx, spellFrame, opt.unit, opt.abilityId!);
+    else resolvePendingSpell(ctx, spellFrame);
     return;
   }
 

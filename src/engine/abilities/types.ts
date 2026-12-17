@@ -148,6 +148,8 @@ export interface UnitGrants {
   ignoreNegativeHitWound?: boolean;
   /** Negative modifiers to hit and wound rolls for the unit's combat attacks are ignored (Key to the Larder). */
   ignoreNegativeCombatHitWound?: boolean;
+  /** Negative modifiers to hit and wound rolls for the unit's shooting attacks are ignored (Guided by the Future). */
+  ignoreNegativeShootingHitWound?: boolean;
   /**
    * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
    * are ignored (Dreaded Far and Wide).
@@ -791,4 +793,21 @@ export interface AbilityDefinition {
     source: UnitState,
     abilityId: string,
   ) => boolean;
+  /**
+   * A reaction of the caster's own army to a friendly spell that met its casting value and was not
+   * unbound (Spellmaster): `holder`, a unit with this ability, may make an unbinding roll of 2D6
+   * against it. `against` is what the roll must exceed: the casting roll or the spell's casting
+   * value. `offer` says whether it may be used now; `after` records the use and, when `unbound`,
+   * applies what follows.
+   */
+  ownUnbind?: {
+    against: 'roll' | 'value';
+    offer: (scenario: Scenario, state: GameState, holder: UnitState, caster: UnitState) => boolean;
+    after: (ctx: StepCtx, holder: UnitState, unbound: boolean) => void;
+  };
+  /**
+   * `unit` (a unit with this ability) has just made `saved` successful ward rolls against damage
+   * (an attack's or mortal damage), before that damage is allocated (Soul-Deep Devotion).
+   */
+  onWardsSaved?: (ctx: StepCtx, unit: UnitState, saved: number) => void;
 }

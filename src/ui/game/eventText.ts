@@ -49,6 +49,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   rightMotivation: 'The Right Motivation',
   silverSummoner: 'Silver Summoner',
   summonDaemonsOfTzeentch: 'Summon Daemons of Tzeentch',
+  imbuedWithArcaneFire: 'Imbued with Arcane Fire',
 };
 
 export function inches(n: number): string {
@@ -249,7 +250,7 @@ export function toastLine(lines: readonly LogLine[]): LogLine | null {
 }
 
 /** `declare:` or `spell:<unit id>:<spell name>`; unit ids hold colons ("1:6", "m:1:...") so they are matched whole. */
-const SPELL_TRIGGER = /^(?:declare|spell|chant):(m:\d+:[^:]+|\d+:[^:]+):(.*)$/;
+const SPELL_TRIGGER = /^(?:declare|spell|chant|ownUnbind):(m:\d+:[^:]+|\d+:[^:]+):(.*)$/;
 
 /** The unit that caused a reaction (the caster, mover, shooter or fighter), if there is one. */
 export function triggerUnit(trigger: string): string | null {
@@ -264,6 +265,10 @@ export function reactionText(trigger: string, ctx: LogContext): string {
   if (trigger.startsWith('spell:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
     return `${casterId ? ctx.unitName(casterId) : 'Enemy Wizard'} cast ${abilityName ?? 'a spell'}. Unbind?`;
+  }
+  if (trigger.startsWith('ownUnbind:')) {
+    const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
+    return `${casterId ? ctx.unitName(casterId) : 'Your Wizard'} cast ${abilityName ?? 'a spell'}. Unbind it yourself?`;
   }
   if (trigger.startsWith('declare:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];

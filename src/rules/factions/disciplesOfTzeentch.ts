@@ -50,6 +50,18 @@
  * Death From Above (905d-414-b123-f570); the Screamers' Imperilling Slashes (f1f1-2fc8-fbe1-71c3).
  * The Blue Horrors' Split Again and Immolation wait for models of two kinds (DT6f).
  *
+ * Arcanite heroes (task DT6b, I533 to I542): the Magisters' Spellmaster (1a76-ffdf-fbdf-53e4,
+ * ecf1-d6ea-5105-440e) and Imbued with Arcane Fire (3e6f-da68-d94c-4f51, a command); Fates
+ * Converge (4d85-25d8-a8b-e602); the Fatemaster on Disc's Soulbound Shield (d869-3ff5-ffd9-4ae1)
+ * and Lord of Fate (f101-9721-3aa1-3d94); the Tzaangor Shaman's Avian Swiftness
+ * (2dad-e15d-3623-46d4) and Wit of Beasts (6d13-419c-32d2-feb2); the Ogroid Thaumaturges' Arcane
+ * Absorption (67ad-473b-124f-bbaf), Thaumaturgic Hunger (265b-b879-3cf-7839), Soul-Deep Devotion
+ * (cc34-50a3-2104-3991) and Wrath of the Thaumaturge (769c-6c6c-9529-6a43). Arcanite units (task
+ * DT6c, I543 to I548): All Too Predictable (8da0-82ad-ff90-9756), Vicious Protectors
+ * (6b25-8516-5c2f-bee0), Guided by the Future (daa8-a3b2-fe1a-c8b), Destined Quarry
+ * (bcc2-dfdb-3c7b-3c71), Silver Monoliths (417c-a7e9-8173-8504), Idolarc (4012-a5a1-b555-1e4f),
+ * Chosen by the Stone (a680-da5e-b884-307d) and Brimstone Horror (d5f8-8f27-c239-f421).
+ *
  * The faction is a core `EngineExtension` (pack id `disciples-of-tzeentch`). Readings are I501
  * onward in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the fate points are shown in the questions and options that spend them and in the log (I502).
@@ -66,7 +78,7 @@ import {
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { destroyUnit, inflictMortalDamage } from '../../engine/damage.js';
+import { destroyUnit, healUnit, inflictMortalDamage } from '../../engine/damage.js';
 import { magicOptionsForUnit } from '../../engine/abilities/magic.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { reduceWaitingDamage, registerDamagePoolHook } from '../../engine/damagePool.js';
@@ -94,6 +106,7 @@ import { registerReserveDeploy, registerReserveKeeper } from '../../engine/reser
 import { isUnitVisible } from '../../engine/terrain.js';
 import type {
   Action,
+  ActiveEffect,
   Decision,
   Frame,
   GameEvent,
@@ -202,6 +215,16 @@ export interface TzeentchState {
   planning?: { turn: number; unit: string };
   /** Fuel for the Flames: the unit picked this turn (`turn` is its `turnSerial`). */
   fuel?: { turn: number; unit: string };
+  /** Arcane Absorption: this turn's attacks (`thaumaturge>target`) on enemy Wizards and Priests. */
+  absorbed?: { turn: number; hits: string[] };
+  /** Soul-Deep Devotion: the successful ward rolls of each Thaumaturge, waiting to be allocated. */
+  devotion?: Record<string, number>;
+  /** Destined Quarry: this phase's attacks (`unit>target`) that put damage points on an enemy. */
+  quarry?: { key: string; hits: string[] };
+  /** Chosen by the Stone: the enemy unit each Jade Obelisk's Idolarc stands next to. */
+  idolarcs?: Record<string, string>;
+  /** Brimstone Horror: placed (`on`) or removed again (`off`), for each Eyes of the Nine. */
+  brimstone?: Record<string, 'on' | 'off'>;
 }
 
 const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
@@ -2233,6 +2256,8 @@ function ensureWarscrollEffects(ctx: Ctx, player: PlayerId): void {
     for (const [abilityId, name] of [
       [BEAST_ID, 'Beast'],
       [SPREAD_THE_INFERNO_ID, 'Spread the Inferno'],
+      [FATES_CONVERGE_ID, 'Fates Converge'],
+      [LORD_OF_FATE_ID, 'Lord of Fate'],
     ] as const) {
       if (!onWarscroll(scenario, u, abilityId)) continue;
       if (effectsOnUnit(s, u.id).some((e) => e.id === abilityId)) continue;
@@ -2886,6 +2911,1033 @@ function dt6Reactions(scenario: Scenario, state: GameState, player: PlayerId): R
   return out;
 }
 
+// ─── DT6b: the Arcanite heroes ────────────────────────────────────────────────────
+
+export const SPELLMASTER_ID = '1a76-ffdf-fbdf-53e4';
+export const SPELLMASTER_DISC_ID = 'ecf1-d6ea-5105-440e';
+export const IMBUED_WITH_ARCANE_FIRE_ID = '3e6f-da68-d94c-4f51';
+export const FATES_CONVERGE_ID = '4d85-25d8-a8b-e602';
+export const SOULBOUND_SHIELD_ID = 'd869-3ff5-ffd9-4ae1';
+export const LORD_OF_FATE_ID = 'f101-9721-3aa1-3d94';
+export const AVIAN_SWIFTNESS_ID = '2dad-e15d-3623-46d4';
+export const WIT_OF_BEASTS_ID = '6d13-419c-32d2-feb2';
+export const ARCANE_ABSORPTION_ID = '67ad-473b-124f-bbaf';
+export const THAUMATURGIC_HUNGER_ID = '265b-b879-3cf-7839';
+export const SOUL_DEEP_DEVOTION_ID = 'cc34-50a3-2104-3991';
+export const WRATH_OF_THE_THAUMATURGE_ID = '769c-6c6c-9529-6a43';
+
+/** Spellmaster: "a Wizard within 30\" of this unit". */
+export const SPELLMASTER_RANGE = 30;
+/** Imbued with Arcane Fire: "wholly within 12\" of this unit". */
+export const IMBUED_RANGE = 12;
+/** Fates Converge: "while you have 6 or more fate points", "wholly within 12\"". */
+export const FATES_CONVERGE_AT = 6;
+export const FATES_CONVERGE_RANGE = 12;
+/** Soulbound Shield: "On a 4+". */
+export const SOULBOUND_ROLL = 4;
+/** Lord of Fate: "wholly within 12\" of this unit". */
+export const LORD_OF_FATE_RANGE = 12;
+/** Avian Swiftness: "wholly within 12\"", "On a 3+". */
+export const AVIAN_RANGE = 12;
+export const AVIAN_ROLL = 3;
+/** Wit of Beasts: "within 6\"". */
+export const WIT_RANGE = 6;
+/** Arcane Absorption: "Heal (7) this unit". */
+export const ABSORPTION_HEAL = 7;
+/** Thaumaturgic Hunger: "a unit within 30\" of this unit", "move 6\"". */
+export const HUNGER_RANGE = 30;
+export const HUNGER_MOVE = 6;
+/** Soul-Deep Devotion: "Ward (4+)". */
+export const DEVOTION_WARD = 4;
+/** Wrath of the Thaumaturge: "within 1\" of the target". */
+export const WRATH_RANGE = 1;
+
+/** Spellmaster's use, shared by the Magister's and the Magister on Disc's (I533). */
+const SPELLMASTER_KEY = 'spellmaster';
+const SPELLMASTER_BONUS_ID = `${SPELLMASTER_ID}:bonus`;
+const HUNGER_KEY = 'thaumaturgic-hunger';
+const ARCANITE = 'ARCANITE';
+
+const isArcanite = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, ARCANITE);
+
+/** A unit of `owner`'s army on the battlefield, Arcanite, wholly within `range` of `source`. */
+const arcaniteNear = (
+  scenario: Scenario,
+  source: UnitState,
+  unit: UnitState,
+  owner: PlayerId,
+  range: number,
+): boolean =>
+  source.status === 'battlefield' &&
+  unit.status === 'battlefield' &&
+  unit.owner === owner &&
+  isArcanite(scenario, unit) &&
+  unitWhollyWithin(scenario, source, unit, range);
+
+/**
+ * The first effect `id` in play whose source passes `holds`: an aura that several units give does
+ * not stack (I535).
+ */
+function firstSource(
+  state: GameState,
+  id: string,
+  holds: (eff: ActiveEffect) => boolean,
+): ActiveEffect | undefined {
+  return (state.effects ?? []).find((e) => e.id === id && holds(e));
+}
+
+// Spellmaster (Magister, Magister on Disc), Once Per Turn (Army), Reaction: you declared a Spell
+// for a Wizard within 30", it met its casting value and was not unbound. Asked once the opponent
+// has passed its unbind; 2D6 that unbind the spell if more than the casting roll (the Magister's)
+// or the casting value (the Disc's). An unbound spell earns a fate point as any other, and +1 to
+// the Magister's casting rolls for the rest of the phase (I533).
+
+for (const [id, against] of [
+  [SPELLMASTER_ID, 'roll'],
+  [SPELLMASTER_DISC_ID, 'value'],
+] as const) {
+  registerAbility({
+    id,
+    name: 'Spellmaster',
+    kind: 'activated',
+    bsdata: true,
+    ownUnbind: {
+      against,
+      offer: (scenario, state, holder, caster) =>
+        holder.status === 'battlefield' &&
+        caster.status === 'battlefield' &&
+        onWarscroll(scenario, holder, id) &&
+        hasKeyword(scenario, caster, 'WIZARD') &&
+        !armyUsed(state, holder.owner, SPELLMASTER_KEY) &&
+        unitsWithin(scenario, holder, caster, SPELLMASTER_RANGE),
+      after: (ctx, holder, unbound) => {
+        markArmyUsed(ctx.s, holder.owner, SPELLMASTER_KEY);
+        if (!unbound) {
+          note(ctx, `Spellmaster: ${holder.name} fails to unbind the spell.`);
+          return;
+        }
+        addEffect(ctx.s, {
+          id: SPELLMASTER_BONUS_ID,
+          name: 'Spellmaster',
+          sourceUnit: holder.id,
+          targetUnit: holder.id,
+          owner: holder.owner,
+          expires: 'phase',
+        });
+        note(ctx, `Spellmaster: +1 to casting rolls for ${holder.name} for the rest of the phase.`);
+      },
+    },
+  });
+}
+registerAbility({
+  id: SPELLMASTER_BONUS_ID,
+  name: 'Spellmaster',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { castingRollBonus: 1 } : {}),
+});
+
+// Imbued with Arcane Fire (Magister), a command (1), Once Per Turn (Army), Any Combat Phase: a
+// visible friendly Arcanite unit wholly within 12" has Crit (Mortal) on its melee weapons until
+// the start of your next turn. Offered in the start-of-combat window (I534).
+
+registerAbility({
+  id: IMBUED_WITH_ARCANE_FIRE_ID,
+  name: 'Imbued with Arcane Fire',
+  kind: 'command',
+  bsdata: true,
+  // A weapon with another Crit ability keeps it too; the better one is used (I300).
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit &&
+    weapon.kind === 'melee' &&
+    !weapon.abilities.some((a) => a.t === 'critMortal')
+      ? {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'critMortal' }],
+          abilityText: [...weapon.abilityText, 'Crit (Mortal)'],
+        }
+      : weapon,
+});
+
+export function imbuedTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (unit.status !== 'battlefield' || !carries(scenario, unit, IMBUED_WITH_ARCANE_FIRE_ID)) {
+    return [];
+  }
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      isArmyUnit(scenario, t) &&
+      arcaniteNear(scenario, unit, t, unit.owner, IMBUED_RANGE) &&
+      seenBy(scenario, state, unit, t),
+  );
+}
+
+function imbuedOptions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.phase !== 'combat' || armyUsed(state, player, IMBUED_WITH_ARCANE_FIRE_ID)) return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = imbuedTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    if (commandBlocker(scenario, state, player, 'imbuedWithArcaneFire', u)) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: IMBUED_WITH_ARCANE_FIRE_ID,
+      name: 'Imbued with Arcane Fire (1 CP)',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+function useImbued(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const option = unit
+    ? imbuedOptions(scenario, s, unit.owner).find((o) => o.unit === unit.id)
+    : undefined;
+  if (!unit || !option || !targetId || !option.targets?.includes(targetId)) {
+    illegal('Imbued with Arcane Fire: pick a visible friendly Arcanite unit wholly within 12".');
+  }
+  const target = s.units[targetId]!;
+  markArmyUsed(s, unit.owner, IMBUED_WITH_ARCANE_FIRE_ID);
+  if (!useCommandOn(ctx, 'imbuedWithArcaneFire', unit)) return;
+  addEffect(s, {
+    id: IMBUED_WITH_ARCANE_FIRE_ID,
+    name: 'Imbued with Arcane Fire',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(
+    ctx,
+    `Imbued with Arcane Fire: ${target.name}'s melee weapons have Crit (Mortal) until the start of your next turn.`,
+  );
+}
+
+// Fates Converge (Magister on Disc), Passive: with 6 or more fate points, +1 Attacks to the melee
+// weapons (not Companion weapons, I9) of friendly Arcanite units wholly within 12". Lord of Fate
+// (Fatemaster on Disc), Passive: +1 to wound rolls for attacks by friendly Arcanite units wholly
+// within 12". Several such units do not add more (I535).
+
+registerAbility({
+  id: FATES_CONVERGE_ID,
+  name: 'Fates Converge',
+  kind: 'passive',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon, scenario, state) => {
+    if (weapon.kind !== 'melee' || isCompanion(weapon)) return weapon;
+    if (fatePoints(state, eff.owner) < FATES_CONVERGE_AT) return weapon;
+    const near = (e: ActiveEffect): boolean => {
+      const source = state.units[e.sourceUnit];
+      return !!source && arcaniteNear(scenario, source, unit, e.owner, FATES_CONVERGE_RANGE);
+    };
+    if (firstSource(state, FATES_CONVERGE_ID, near)?.sourceUnit !== eff.sourceUnit) return weapon;
+    return { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } };
+  },
+});
+
+registerAbility({
+  id: LORD_OF_FATE_ID,
+  name: 'Lord of Fate',
+  kind: 'passive',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario, state) => {
+    const near = (e: ActiveEffect): boolean => {
+      const source = state.units[e.sourceUnit];
+      return !!source && arcaniteNear(scenario, source, sit.attacker, e.owner, LORD_OF_FATE_RANGE);
+    };
+    return firstSource(state, LORD_OF_FATE_ID, near)?.sourceUnit === eff.sourceUnit
+      ? [{ stat: 'wound', value: 1, source: 'Lord of Fate' }]
+      : [];
+  },
+});
+
+// Soulbound Shield (Fatemaster on Disc), Reaction: opponent declared a Spell that picked it as a
+// target: on a 4+, the spell has no effect on it. Always used (I536).
+
+registerAbility({
+  id: SOULBOUND_SHIELD_ID,
+  name: 'Soulbound Shield',
+  kind: 'activated',
+  bsdata: true,
+  shrugsOffAbility: (ctx, self, source, abilityId) => {
+    if (source.owner === self.owner || getAbility(abilityId)?.kind !== 'spell') return false;
+    if (!onWarscroll(ctx.scenario, self, SOULBOUND_SHIELD_ID)) return false;
+    const die = rollD6(ctx);
+    ctx.events.push({
+      t: 'roll',
+      player: self.owner,
+      label: `Soulbound Shield (${SOULBOUND_ROLL}+)`,
+      dice: [die],
+    });
+    if (die < SOULBOUND_ROLL) return false;
+    note(ctx, `Soulbound Shield: the spell has no effect on ${self.name}.`);
+    return true;
+  },
+});
+
+// Avian Swiftness (Tzaangor Shaman), Your Hero Phase: a visible friendly Arcanite unit wholly
+// within 12"; on a 3+ it can use Charge abilities this turn even if it used a Run ability (I537).
+
+registerAbility({
+  id: AVIAN_SWIFTNESS_ID,
+  name: 'Avian Swiftness',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { runAndCharge: true } : {}),
+});
+
+export function avianTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (unit.status !== 'battlefield' || !carries(scenario, unit, AVIAN_SWIFTNESS_ID)) return [];
+  if (usedThisPhase(state, unit, AVIAN_SWIFTNESS_ID)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      isArmyUnit(scenario, t) &&
+      arcaniteNear(scenario, unit, t, unit.owner, AVIAN_RANGE) &&
+      seenBy(scenario, state, unit, t),
+  );
+}
+
+function useAvian(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId && s.phase === 'hero' && s.active === unit.owner
+      ? avianTargets(scenario, s, unit).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) {
+    illegal('Avian Swiftness: pick a visible friendly Arcanite unit wholly within 12".');
+  }
+  markPhaseUsed(s, unit, AVIAN_SWIFTNESS_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Avian Swiftness (${AVIAN_ROLL}+)`,
+    dice: [roll],
+  });
+  if (roll < AVIAN_ROLL) {
+    note(ctx, `Avian Swiftness: ${roll}, no effect.`);
+    return;
+  }
+  addEffect(s, {
+    id: AVIAN_SWIFTNESS_ID,
+    name: 'Avian Swiftness',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Avian Swiftness: ${target.name} can charge this turn even if it runs.`);
+}
+
+// Wit of Beasts (Tzaangor Shaman), Once Per Turn (Army), Any Combat Phase: a visible enemy Monster
+// or Cavalry unit within 6" of the Shaman; its melee weapons have Companion for the rest of the
+// turn. Offered in the start-of-combat window (I538).
+
+registerAbility({
+  id: WIT_OF_BEASTS_ID,
+  name: 'Wit of Beasts',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && !isCompanion(weapon)
+      ? {
+          ...weapon,
+          abilities: [...weapon.abilities, { t: 'companion' }],
+          abilityText: [...weapon.abilityText, 'Companion'],
+        }
+      : weapon,
+});
+
+export function witTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, WIT_OF_BEASTS_ID) || armyUsed(state, unit.owner, WIT_OF_BEASTS_ID)) {
+    return [];
+  }
+  return enemiesWithin(scenario, state, unit, WIT_RANGE).filter(
+    (e) =>
+      isArmyUnit(scenario, e) &&
+      (hasKeyword(scenario, e, 'MONSTER') || hasKeyword(scenario, e, 'CAVALRY')) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function witOptions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = witTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: WIT_OF_BEASTS_ID,
+      name: 'Wit of Beasts',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
+function useWit(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId ? witTargets(scenario, s, unit).find((t) => t.id === targetId) : undefined;
+  if (!unit || !target) {
+    illegal('Wit of Beasts: pick a visible enemy Monster or Cavalry unit within 6".');
+  }
+  markArmyUsed(s, unit.owner, WIT_OF_BEASTS_ID);
+  addEffect(s, {
+    id: WIT_OF_BEASTS_ID,
+    name: 'Wit of Beasts',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(
+    ctx,
+    `Wit of Beasts: ${target.name}'s melee weapons have Companion for the rest of the turn.`,
+  );
+}
+
+// Arcane Absorption (Ogroid Thaumaturge), End of Any Turn: damage points allocated this turn by
+// its attacks to an enemy Wizard or Priest that has been destroyed: Heal (7) and +1 to its power
+// level for the rest of the battle, once for each such enemy unit (I539).
+
+registerAbility({
+  id: ARCANE_ABSORPTION_ID,
+  name: 'Arcane Absorption',
+  kind: 'activated',
+  bsdata: true,
+});
+
+const isSpellcaster = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'WIZARD') || hasKeyword(scenario, unit, 'PRIEST');
+
+/** This action's attacks by a Thaumaturge that put damage points on an enemy Wizard or Priest. */
+function recordAbsorbed(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const turn = turnSerial(s);
+  let st = readState(s, player).absorbed;
+  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
+    if (ev.t !== 'attacks' || ev.damage <= 0) continue;
+    const attacker = s.units[ev.attacker];
+    const target = s.units[ev.target];
+    if (!attacker || attacker.owner !== player || !target || target.owner === player) continue;
+    if (!onWarscroll(scenario, attacker, ARCANE_ABSORPTION_ID)) continue;
+    if (!isSpellcaster(scenario, target)) continue;
+    if (st?.turn !== turn) st = { turn, hits: [] };
+    const key = `${attacker.id}>${target.id}`;
+    if (!st.hits.includes(key)) st = { turn, hits: [...st.hits, key] };
+    stateOf(s, player).absorbed = st;
+  }
+}
+
+function arcaneAbsorption(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  recordAbsorbed(ctx, player);
+  const st = readState(s, player).absorbed;
+  if (!st) return;
+  delete stateOf(s, player).absorbed;
+  if (st.turn !== turnSerial(s)) return;
+  for (const key of st.hits) {
+    const [attackerId, targetId] = key.split('>') as [string, string];
+    const unit = s.units[attackerId];
+    const target = s.units[targetId];
+    if (unit?.status !== 'battlefield' || target?.status !== 'destroyed') continue;
+    healUnit(ctx, unit, ABSORPTION_HEAL, 'Arcane Absorption');
+    unit.powerLevelBonus = (unit.powerLevelBonus ?? 0) + 1;
+    note(
+      ctx,
+      `Arcane Absorption: ${unit.name} absorbs ${target.name}'s power (+1 to its power level for the rest of the battle).`,
+    );
+  }
+}
+
+// Thaumaturgic Hunger (Ogroid Thaumaturge), Reaction: opponent declared a Spell for a unit within
+// 30". Asked once the casting roll is made (as Loathe the Arcane, I453): a 6" move that can go
+// into combat, ending closer to the caster, and in combat if it began in combat (I540).
+
+registerAbility({
+  id: THAUMATURGIC_HUNGER_ID,
+  name: 'Thaumaturgic Hunger',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function askHunger(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const casts = ctx.events.filter(
+    (e): e is Extract<GameEvent, { t: 'cast' }> =>
+      e.t === 'cast' && s.units[e.unit]?.owner === opponent(player),
+  );
+  if (casts.length === 0) return;
+  const caster = s.units[casts[casts.length - 1]!.unit]!;
+  if (caster.status !== 'battlefield') return;
+  for (const unit of unitsOf(s, player)) {
+    if (!onWarscroll(scenario, unit, THAUMATURGIC_HUNGER_ID)) continue;
+    if (usedThisPhase(s, unit, THAUMATURGIC_HUNGER_ID)) continue;
+    if (!unitsWithin(scenario, unit, caster, HUNGER_RANGE)) continue;
+    pushPackChoice(ctx, {
+      packId: TZEENTCH_PACK_ID,
+      player,
+      key: HUNGER_KEY,
+      title: 'Thaumaturgic Hunger',
+      prompt: `${caster.name} declared a spell: move ${unit.name} ${HUNGER_MOVE}", ending closer to it?`,
+      options: [
+        { id: 'move', label: 'Move' },
+        { id: 'stay', label: 'Stay' },
+      ],
+      min: 1,
+      max: 1,
+      defaults: ['stay'],
+      data: { unit: unit.id, caster: caster.id },
+    });
+  }
+}
+
+export function useHunger(ctx: Ctx, unitId: string, casterId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const caster = s.units[casterId];
+  if (unit?.status !== 'battlefield' || caster?.status !== 'battlefield') return;
+  if (usedThisPhase(s, unit, THAUMATURGIC_HUNGER_ID)) return;
+  markPhaseUsed(s, unit, THAUMATURGIC_HUNGER_ID);
+  const fighting = inCombat(scenario, s, unit);
+  note(
+    ctx,
+    `Thaumaturgic Hunger: ${unit.name} moves up to ${HUNGER_MOVE}" towards ${caster.name}.`,
+  );
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: HUNGER_MOVE,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    ...(fighting ? { endInCombat: true } : {}),
+    noFurtherFrom: { unit: caster.id, gap: unitDistance(scenario, unit, caster), closer: true },
+  });
+}
+
+// Soul-Deep Devotion (Ogroid Thaumaturge, Scourge of Aqshy), Passive: within the combat range of a
+// friendly non-Hero Arcanite unit, Ward (4+); each successful ward roll puts 1 damage point (no
+// ward rolls) on such a unit once the damage has been allocated, the one with the most health
+// left (I541).
+
+/** The friendly non-Hero Arcanite units whose combat range `unit` is within. */
+export function devotionPartners(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (unit.status !== 'battlefield') return [];
+  return unitsOf(state, unit.owner).filter(
+    (u) =>
+      u.id !== unit.id &&
+      isArmyUnit(scenario, u) &&
+      isArcanite(scenario, u) &&
+      !hasKeyword(scenario, u, 'HERO') &&
+      unitsWithin(scenario, u, unit, COMBAT_RANGE),
+  );
+}
+
+registerAbility({
+  id: SOUL_DEEP_DEVOTION_ID,
+  name: 'Soul-Deep Devotion',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: (unit, scenario, state) =>
+    devotionPartners(scenario, state, unit).length > 0 ? { ward: DEVOTION_WARD } : {},
+  onWardsSaved: (ctx, unit, saved) => {
+    if (!onWarscroll(ctx.scenario, unit, SOUL_DEEP_DEVOTION_ID)) return;
+    if (devotionPartners(ctx.scenario, ctx.s, unit).length === 0) return;
+    const st = stateOf(ctx.s, unit.owner);
+    st.devotion = { ...st.devotion, [unit.id]: (st.devotion?.[unit.id] ?? 0) + saved };
+  },
+});
+
+function settleDevotion(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pending = readState(s, player).devotion;
+  if (!pending) return;
+  delete stateOf(s, player).devotion;
+  for (const [id, points] of Object.entries(pending)) {
+    const unit = s.units[id];
+    if (!unit) continue;
+    for (let i = 0; i < points; i++) {
+      const partners = devotionPartners(scenario, s, unit);
+      if (partners.length === 0) break;
+      const pick = [...partners].sort(
+        (a, b) => healthLeft(scenario, b) - healthLeft(scenario, a),
+      )[0]!;
+      note(ctx, `Soul-Deep Devotion: 1 damage point on ${pick.name}.`);
+      inflictMortalDamage(ctx, pick, 1, 'Soul-Deep Devotion', { immediate: true, noWard: true });
+    }
+  }
+}
+
+// Wrath of the Thaumaturge (Ogroid Thaumaturge, Scourge of Aqshy), Once Per Turn (Army), Any
+// Charge Phase, a Charge ability: not in combat, it is set up again within 1" of a friendly
+// Arcanite unit in combat and in combat itself, and has charged (I542).
+
+registerAbility({
+  id: WRATH_OF_THE_THAUMATURGE_ID,
+  name: 'Wrath of the Thaumaturge',
+  kind: 'activated',
+  bsdata: true,
+});
+
+export function wrathTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, WRATH_OF_THE_THAUMATURGE_ID)) return [];
+  if (armyUsed(state, unit.owner, WRATH_OF_THE_THAUMATURGE_ID)) return [];
+  if (unit.chargeDeclared || unit.charged || inCombat(scenario, state, unit)) return [];
+  const grants = unitGrants(scenario, state, unit);
+  if (grants.cannotCharge) return [];
+  if (unit.moved === 'run' && !grants.runAndCharge) return [];
+  if (unit.moved === 'retreat' && !grants.retreatAndCharge) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.id !== unit.id &&
+      isArmyUnit(scenario, t) &&
+      isArcanite(scenario, t) &&
+      inCombat(scenario, state, t),
+  );
+}
+
+function useWrath(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId ? wrathTargets(scenario, s, unit).find((t) => t.id === targetId) : undefined;
+  if (!unit || !target)
+    illegal('Wrath of the Thaumaturge: pick a friendly Arcanite unit in combat.');
+  markArmyUsed(s, unit.owner, WRATH_OF_THE_THAUMATURGE_ID);
+  unit.chargeDeclared = true;
+  note(ctx, `Wrath of the Thaumaturge: ${unit.name} is set up again by ${target.name}, in combat.`);
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    relocate: { kind: 'wrath', target: target.id, reach: WRATH_RANGE },
+  });
+}
+
+// ─── DT6c: the Arcanite units ─────────────────────────────────────────────────────
+
+export const ALL_TOO_PREDICTABLE_ID = '8da0-82ad-ff90-9756';
+export const VICIOUS_PROTECTORS_ID = '6b25-8516-5c2f-bee0';
+export const GUIDED_BY_THE_FUTURE_ID = 'daa8-a3b2-fe1a-c8b';
+export const DESTINED_QUARRY_ID = 'bcc2-dfdb-3c7b-3c71';
+export const SILVER_MONOLITHS_ID = '417c-a7e9-8173-8504';
+export const IDOLARC_ID = '4012-a5a1-b555-1e4f';
+export const CHOSEN_BY_THE_STONE_ID = 'a680-da5e-b884-307d';
+export const BRIMSTONE_HORROR_ID = 'd5f8-8f27-c239-f421';
+
+/** All Too Predictable's two effects (`abilityId#choice` in the start-of-combat window). */
+export const PREDICTABLE_CRIT = 'crit';
+export const PREDICTABLE_REND = 'rend';
+const PREDICTABLE_WEAPON = 'Tzeentchian Spear and Vicious Beak';
+/** Silver Monoliths: "wholly within 12\" of a friendly Argent Shard". */
+export const MONOLITHS_RANGE = 12;
+/** Chosen by the Stone: "within 18\" of this unit", "On a 3+". */
+export const CHOSEN_RANGE = 18;
+export const CHOSEN_ROLL = 3;
+const BOLT_WEAPON = 'Mighty Sorcerous Bolt';
+
+// All Too Predictable (Tzaangor Enlightened), Any Combat Phase: if it charged this turn, its
+// Tzeentchian Spear and Vicious Beak has Crit (2 Hits) or +1 Rend for the rest of the turn.
+// Offered in the start-of-combat window (I543).
+
+registerAbility({
+  id: ALL_TOO_PREDICTABLE_ID,
+  name: 'All Too Predictable',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.name !== PREDICTABLE_WEAPON) return weapon;
+    if (eff.data?.choice === PREDICTABLE_REND) return { ...weapon, rend: weapon.rend + 1 };
+    if (weapon.abilities.some((a) => a.t === 'crit2Hits')) return weapon;
+    return {
+      ...weapon,
+      abilities: [...weapon.abilities, { t: 'crit2Hits' }],
+      abilityText: [...weapon.abilityText, 'Crit (2 Hits)'],
+    };
+  },
+});
+
+const canPredictable = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  state.phase === 'combat' &&
+  unit.status === 'battlefield' &&
+  unit.charged &&
+  carries(scenario, unit, ALL_TOO_PREDICTABLE_ID) &&
+  !usedThisPhase(state, unit, ALL_TOO_PREDICTABLE_ID);
+
+function predictableOptions(scenario: Scenario, state: GameState, player: PlayerId) {
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    if (!canPredictable(scenario, state, u)) continue;
+    out.push(
+      {
+        ability: 'pack',
+        abilityId: `${ALL_TOO_PREDICTABLE_ID}#${PREDICTABLE_CRIT}`,
+        name: 'All Too Predictable: Crit (2 Hits)',
+        unit: u.id,
+        cost: 0,
+      },
+      {
+        ability: 'pack',
+        abilityId: `${ALL_TOO_PREDICTABLE_ID}#${PREDICTABLE_REND}`,
+        name: 'All Too Predictable: +1 Rend',
+        unit: u.id,
+        cost: 0,
+      },
+    );
+  }
+  return out;
+}
+
+function usePredictable(ctx: Ctx, unitId: string, choice: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || !canPredictable(scenario, s, unit)) {
+    illegal('All Too Predictable: pick a unit with the ability that charged this turn.');
+  }
+  if (choice !== PREDICTABLE_CRIT && choice !== PREDICTABLE_REND) {
+    illegal('All Too Predictable: pick Crit (2 Hits) or +1 Rend.');
+  }
+  markPhaseUsed(s, unit, ALL_TOO_PREDICTABLE_ID);
+  addEffect(s, {
+    id: ALL_TOO_PREDICTABLE_ID,
+    name: 'All Too Predictable',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+    data: { choice },
+  });
+  note(
+    ctx,
+    `All Too Predictable: ${unit.name}'s ${PREDICTABLE_WEAPON} has ${choice === PREDICTABLE_CRIT ? 'Crit (2 Hits)' : '+1 Rend'} for the rest of the turn.`,
+  );
+}
+
+// Vicious Protectors (Tzaangor Enlightened on Foot), Passive: while a visible friendly Arcanite
+// Hero is within its combat range, -1 to hit for combat attacks that target that Hero and +1 to
+// hit for its own combat attacks (I544).
+
+/** Whether a visible friendly Arcanite Hero is within `unit`'s combat range. */
+const guardsHero = (scenario: Scenario, state: GameState, unit: UnitState, hero: UnitState) =>
+  hero.id !== unit.id &&
+  hero.owner === unit.owner &&
+  hero.status === 'battlefield' &&
+  hasKeyword(scenario, hero, 'HERO') &&
+  isArcanite(scenario, hero) &&
+  unitsWithin(scenario, unit, hero, COMBAT_RANGE) &&
+  isUnitVisible(scenario, state, unit, hero);
+
+registerAbility({
+  id: VICIOUS_PROTECTORS_ID,
+  name: 'Vicious Protectors',
+  kind: 'passive',
+  bsdata: true,
+  offenceModifiers: (self, sit, scenario, state) =>
+    sit.mode === 'fight' &&
+    unitsOf(state, self.owner).some((h) => guardsHero(scenario, state, self, h))
+      ? [{ stat: 'hit', value: 1, source: 'Vicious Protectors' }]
+      : [],
+  auraDefenceModifiers: (source, sit, scenario, state) =>
+    sit.mode === 'fight' && guardsHero(scenario, state, source, sit.target)
+      ? [{ stat: 'hit', value: -1, source: 'Vicious Protectors' }]
+      : [],
+});
+
+// Guided by the Future (Tzaangor Skyfires), Passive: negative modifiers to hit and wound rolls are
+// ignored for its shooting attacks (I545).
+
+registerAbility({
+  id: GUIDED_BY_THE_FUTURE_ID,
+  name: 'Guided by the Future',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ ignoreNegativeShootingHitWound: true }),
+});
+
+// Destined Quarry (Tzaangor Skyfires), Your Shooting Phase: an enemy unit its attacks put damage
+// points on this phase; +1 to hit for combat attacks by friendly Warflock units that target it for
+// the rest of the turn (I546).
+
+registerAbility({
+  id: DESTINED_QUARRY_ID,
+  name: 'Destined Quarry',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit, scenario) =>
+    sit.mode === 'fight' &&
+    sit.target.id === eff.targetUnit &&
+    sit.attacker.owner === eff.owner &&
+    hasKeyword(scenario, sit.attacker, 'WARFLOCK')
+      ? [{ stat: 'hit', value: 1, source: 'Destined Quarry' }]
+      : [],
+});
+
+const phaseSerial = (s: GameState): string => `${turnSerial(s)}:${s.phase}`;
+
+/** This action's attacks by a unit with Destined Quarry that put damage points on an enemy. */
+function recordQuarry(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'shooting' || s.active !== player) return;
+  const key = phaseSerial(s);
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.damage <= 0) continue;
+    const attacker = s.units[ev.attacker];
+    if (attacker?.owner !== player || s.units[ev.target]?.owner === player) continue;
+    if (!onWarscroll(scenario, attacker, DESTINED_QUARRY_ID)) continue;
+    let st = readState(s, player).quarry;
+    if (st?.key !== key) st = { key, hits: [] };
+    const hit = `${attacker.id}>${ev.target}`;
+    if (!st.hits.includes(hit)) stateOf(s, player).quarry = { key, hits: [...st.hits, hit] };
+  }
+}
+
+export function quarryTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'shooting' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, DESTINED_QUARRY_ID)) return [];
+  if (usedThisPhase(state, unit, DESTINED_QUARRY_ID)) return [];
+  const st = readState(state, unit.owner).quarry;
+  if (st?.key !== phaseSerial(state)) return [];
+  return st.hits.flatMap((h) => {
+    const [a, t] = h.split('>') as [string, string];
+    const target = state.units[t];
+    return a === unit.id && target?.status === 'battlefield' ? [target] : [];
+  });
+}
+
+function useQuarry(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId && s.active === unit.owner
+      ? quarryTargets(scenario, s, unit).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) {
+    illegal('Destined Quarry: pick an enemy unit its attacks damaged this phase.');
+  }
+  markPhaseUsed(s, unit, DESTINED_QUARRY_ID);
+  addEffect(s, {
+    id: DESTINED_QUARRY_ID,
+    name: 'Destined Quarry',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(
+    ctx,
+    `Destined Quarry: +1 to hit for combat attacks by friendly Warflock units that target ${target.name} this turn.`,
+  );
+}
+
+// Silver Monoliths (Jade Obelisk), Passive: -1 to Rend for attacks that target it while it is
+// wholly within 12" of a friendly Argent Shard.
+
+registerAbility({
+  id: SILVER_MONOLITHS_ID,
+  name: 'Silver Monoliths',
+  kind: 'passive',
+  bsdata: true,
+  defenceModifiers: (self, sit, scenario, state) =>
+    sit.target.id === self.id &&
+    shardsOf(state, self.owner).some((shard) =>
+      unitWhollyWithin(scenario, shard, self, MONOLITHS_RANGE),
+    )
+      ? [{ stat: 'rend', value: -1, source: 'Silver Monoliths' }]
+      : [],
+});
+
+// Idolarc and Chosen by the Stone (Jade Obelisk): the Idolarc token stands next to its unit until
+// Chosen by the Stone (Once Per Turn (Army), Your Shooting Phase; every Jade Obelisk is taken to
+// carry Antithete Bows) places it next to a visible enemy unit within 18" on a 3+, the others'
+// coming back to their units. While a friendly Idolarc is next to an enemy unit, its Move is cut
+// by 1" for each fate point, to half its unmodified Move at most; two Idolarcs do not add (I547).
+
+registerAbility({
+  id: IDOLARC_ID,
+  name: 'Idolarc',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario, state) => {
+    if (unit.owner === source.owner || unit.status !== 'battlefield') return {};
+    const marks = readState(state, source.owner).idolarcs ?? {};
+    if (marks[source.id] !== unit.id) return {};
+    const first = unitsOf(state, source.owner).find(
+      (o) => marks[o.id] === unit.id && onWarscroll(scenario, o, IDOLARC_ID),
+    );
+    if (first?.id !== source.id) return {};
+    const move = profileOf(scenario, unit).move;
+    const cut = Math.min(fatePoints(state, source.owner), move / 2);
+    return cut > 0 ? { moveBonus: -cut } : {};
+  },
+});
+registerAbility({
+  id: CHOSEN_BY_THE_STONE_ID,
+  name: 'Chosen by the Stone',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** The enemy unit `obelisk`'s Idolarc stands next to, if it is not next to its own unit. */
+export function idolarcAt(state: GameState, obelisk: UnitState): UnitState | undefined {
+  const at = readState(state, obelisk.owner).idolarcs?.[obelisk.id];
+  const target = at ? state.units[at] : undefined;
+  return target?.status === 'battlefield' ? target : undefined;
+}
+
+export function chosenTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'shooting' || unit.status !== 'battlefield') return [];
+  if (!carries(scenario, unit, CHOSEN_BY_THE_STONE_ID)) return [];
+  if (armyUsed(state, unit.owner, CHOSEN_BY_THE_STONE_ID)) return [];
+  return enemiesWithin(scenario, state, unit, CHOSEN_RANGE).filter(
+    (e) => isArmyUnit(scenario, e) && isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+function useChosen(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId && s.active === unit.owner
+      ? chosenTargets(scenario, s, unit).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) illegal('Chosen by the Stone: pick a visible enemy unit within 18".');
+  markArmyUsed(s, unit.owner, CHOSEN_BY_THE_STONE_ID);
+  const roll = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Chosen by the Stone (${CHOSEN_ROLL}+)`,
+    dice: [roll],
+  });
+  if (roll < CHOSEN_ROLL) {
+    note(ctx, `Chosen by the Stone: ${roll}, the Idolarc stays where it is.`);
+    return;
+  }
+  stateOf(s, unit.owner).idolarcs = { [unit.id]: target.id };
+  note(
+    ctx,
+    `Chosen by the Stone: ${unit.name}'s Idolarc is placed next to ${target.name} (-1" Move for each fate point).`,
+  );
+}
+
+// Brimstone Horror (Eyes of the Nine), Passive: the token is placed when the Blue Horror (the
+// unit's fifth model, on a 25mm base) is slain; +1 Damage to the Mighty Sorcerous Bolt while it is
+// on the battlefield; an unmodified save roll of 1 for the unit removes it (I548).
+
+registerAbility({
+  id: BRIMSTONE_HORROR_ID,
+  name: 'Brimstone Horror',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon, _scenario, state) =>
+    weapon.name === BOLT_WEAPON && readState(state, unit.owner).brimstone?.[unit.id] === 'on'
+      ? { ...weapon, damage: { ...weapon.damage, plus: weapon.damage.plus + 1 } }
+      : weapon,
+});
+
+/** The Blue Horror's model index in Eyes of the Nine (the warscroll lists it last). */
+const BLUE_HORROR = 4;
+
+/** Whether the Brimstone Horror of `unit` (Eyes of the Nine) is on the battlefield. */
+export const brimstoneOn = (state: GameState, unit: UnitState): boolean =>
+  readState(state, unit.owner).brimstone?.[unit.id] === 'on';
+
+function settleBrimstone(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    const id = ev.t === 'attacks' ? ev.target : ev.t === 'damage' ? ev.unit : undefined;
+    const unit = id ? s.units[id] : undefined;
+    if (!unit || unit.owner !== player || !onWarscroll(scenario, unit, BRIMSTONE_HORROR_ID)) {
+      continue;
+    }
+    const st = stateOf(s, player);
+    const now = st.brimstone?.[unit.id];
+    if (ev.t === 'attacks' && now === 'on' && ev.dice.save.includes(1)) {
+      st.brimstone = { ...st.brimstone, [unit.id]: 'off' };
+      note(ctx, `Brimstone Horror: a save roll of 1, ${unit.name}'s Brimstone Horror is removed.`);
+    } else if (
+      ev.t === 'damage' &&
+      now === undefined &&
+      ev.slain > 0 &&
+      unit.models[BLUE_HORROR]?.alive === false &&
+      unit.status === 'battlefield'
+    ) {
+      st.brimstone = { ...st.brimstone, [unit.id]: 'on' };
+      note(ctx, `Brimstone Horror: the Blue Horror is slain, its Brimstone Horror is placed.`);
+    }
+  }
+}
+
+// ─── DT6b and DT6c: options and reactions ─────────────────────────────────────────
+
+function dt6bOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  const out: UnitOption[] = [];
+  const offer = (abilityId: string, name: string, targets: UnitState[]): void => {
+    if (targets.length === 0) return;
+    out.push({
+      t: 'ability',
+      abilityId,
+      name,
+      kind: 'activated',
+      targets: targets.map((t) => t.id),
+    });
+  };
+  if (ownMain(state, unit.owner, decision, 'hero')) {
+    offer(AVIAN_SWIFTNESS_ID, 'Avian Swiftness', avianTargets(scenario, state, unit));
+  }
+  if (ownMain(state, unit.owner, decision, 'charge')) {
+    offer(
+      WRATH_OF_THE_THAUMATURGE_ID,
+      'Wrath of the Thaumaturge',
+      wrathTargets(scenario, state, unit),
+    );
+  }
+  if (ownMain(state, unit.owner, decision, 'shooting')) {
+    offer(DESTINED_QUARRY_ID, 'Destined Quarry', quarryTargets(scenario, state, unit));
+    offer(CHOSEN_BY_THE_STONE_ID, 'Chosen by the Stone', chosenTargets(scenario, state, unit));
+  }
+  return out;
+}
+
+/** Wrath of the Thaumaturge in the enemy's charge phase, once they have finished it. */
+function dt6bReactions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.active === player || state.phase !== 'charge') return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = wrathTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: WRATH_OF_THE_THAUMATURGE_ID,
+      name: 'Wrath of the Thaumaturge',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 /** `abilityId#suffix` (an amount or a choice offered as a reaction). */
@@ -2917,6 +3969,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
   },
   turnEndChoices(ctx, player) {
     useFateSlicer(ctx, player);
+    arcaneAbsorption(ctx, player);
   },
   afterAction(ctx, player) {
     notePriority(ctx, player);
@@ -2935,10 +3988,15 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     settleFuel(ctx, player);
     wavesOfMutation(ctx, player);
     ensureWarscrollEffects(ctx, player);
+    recordAbsorbed(ctx, player);
+    recordQuarry(ctx, player);
+    settleDevotion(ctx, player);
+    settleBrimstone(ctx, player);
     twistOfFate(ctx, player);
   },
   afterActionChoices(ctx, player) {
     planningChoice(ctx, player);
+    askHunger(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return [
@@ -2948,6 +4006,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...summonerOption(scenario, state, unit, decision),
       ...heroOptions(scenario, state, unit, decision),
       ...dt6Options(scenario, state, unit, decision),
+      ...dt6bOptions(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -2955,13 +4014,19 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...smokeReactions(scenario, state, player),
       ...heroReactions(scenario, state, player),
       ...dt6Reactions(scenario, state, player),
+      ...dt6bReactions(scenario, state, player),
     ];
   },
   endOfMovementOptions(scenario, state, player) {
     return [...duplicationReactions(state, player), ...destinyReactions(scenario, state, player)];
   },
   startOfCombatOptions(scenario, state, player) {
-    return spellSwordOptions(scenario, state, player);
+    return [
+      ...spellSwordOptions(scenario, state, player),
+      ...imbuedOptions(scenario, state, player),
+      ...witOptions(scenario, state, player),
+      ...predictableOptions(scenario, state, player),
+    ];
   },
   ownChargeOptions(scenario, state, charger) {
     return battleOptions(scenario, state, charger);
@@ -3014,6 +4079,27 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       case IMPERILLING_SLASHES_ID:
         useSlashes(ctx, action.unit, action.target);
         return true;
+      case IMBUED_WITH_ARCANE_FIRE_ID:
+        useImbued(ctx, action.unit, action.target);
+        return true;
+      case AVIAN_SWIFTNESS_ID:
+        useAvian(ctx, action.unit, action.target);
+        return true;
+      case WIT_OF_BEASTS_ID:
+        useWit(ctx, action.unit, action.target);
+        return true;
+      case WRATH_OF_THE_THAUMATURGE_ID:
+        useWrath(ctx, action.unit, action.target);
+        return true;
+      case ALL_TOO_PREDICTABLE_ID:
+        usePredictable(ctx, action.unit, action.choice ?? suffix);
+        return true;
+      case DESTINED_QUARRY_ID:
+        useQuarry(ctx, action.unit, action.target);
+        return true;
+      case CHOSEN_BY_THE_STONE_ID:
+        useChosen(ctx, action.unit, action.target);
+        return true;
       default:
         return false;
     }
@@ -3043,6 +4129,11 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
         return;
       case FIERY_KEY:
         answerFiery(ctx, String(frame.data?.unit ?? ''), ids);
+        return;
+      case HUNGER_KEY:
+        if (ids[0] === 'move') {
+          useHunger(ctx, String(frame.data?.unit ?? ''), String(frame.data?.caster ?? ''));
+        }
         return;
     }
   },

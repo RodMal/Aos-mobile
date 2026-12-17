@@ -47,6 +47,9 @@ let critOnCount = 0;
 /** How many registered abilities have `shrugsOffAbility`, and the shooting hooks (Powder Gnoblars). */
 let shrugCount = 0;
 let shootHookCount = 0;
+/** How many registered abilities have `ownUnbind` (Spellmaster) and `onWardsSaved` (Soul-Deep Devotion). */
+let ownUnbindCount = 0;
+let wardsSavedCount = 0;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
@@ -64,6 +67,10 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.effectRemovesKeywords) removeKeywordCount++;
   if (had?.shrugsOffAbility) shrugCount--;
   if (def.shrugsOffAbility) shrugCount++;
+  if (had?.ownUnbind) ownUnbindCount--;
+  if (def.ownUnbind) ownUnbindCount++;
+  if (had?.onWardsSaved) wardsSavedCount--;
+  if (def.onWardsSaved) wardsSavedCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
     !!(d?.hitOneRerolls || d?.afterHitOneRerolls || d?.afterShoot);
   if (shootHooks(had)) shootHookCount--;
@@ -489,6 +496,35 @@ export function abilityShruggedOff(
     if (REGISTRY.get(a.id)?.shrugsOffAbility?.(ctx, target, source, abilityId)) return true;
   }
   return false;
+}
+
+/**
+ * The units of `caster`'s army that may unbind its spell themselves now (Spellmaster), as `pack`
+ * reaction options keyed by the ability's id.
+ */
+export function ownUnbindOptions(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+): ReactionOption[] {
+  if (ownUnbindCount === 0) return [];
+  const out: ReactionOption[] = [];
+  for (const holder of unitsOf(state, caster.owner)) {
+    for (const a of abilitiesOf(scenario, holder)) {
+      const def = REGISTRY.get(a.id);
+      if (!def?.ownUnbind?.offer(scenario, state, holder, caster)) continue;
+      out.push({ ability: 'pack', abilityId: def.id, name: def.name, unit: holder.id, cost: 0 });
+    }
+  }
+  return out;
+}
+
+/** `unit` made `saved` successful ward rolls: its abilities that count them hear of it. */
+export function wardsSaved(ctx: StepCtx, unit: UnitState, saved: number): void {
+  if (wardsSavedCount === 0 || saved <= 0) return;
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    REGISTRY.get(a.id)?.onWardsSaved?.(ctx, unit, saved);
+  }
 }
 
 /** The unmodified hit rolls of 1 `attacker` may re-roll in its current Shoot ability. */
@@ -1149,6 +1185,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   }
   if (add.ignoreNegativeHitWound) into.ignoreNegativeHitWound = true;
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
+  if (add.ignoreNegativeShootingHitWound) into.ignoreNegativeShootingHitWound = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
   if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
   if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;

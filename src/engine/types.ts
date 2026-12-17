@@ -439,6 +439,11 @@ export type Frame =
       roll: number;
       /** Celestial Conduit Bearers that reacted to the declaration (the effect waits for an unbind). */
       conduits?: UnitId[];
+      /**
+       * The caster's own army has been asked whether to unbind it (Spellmaster): set on the frame
+       * that waits under that question, so the question is asked once.
+       */
+      ownUnbindAsked?: true;
     }
   /**
    * A spell or summon declared and waiting under a `reaction` frame while Celestial Conduit and
@@ -692,7 +697,12 @@ export interface Relocation {
      * objectives; wholly within `reach` of `target` when both are set; wholly within its own
      * territory with `ownTerritory`.
      */
-    | 'terrainSetUp';
+    | 'terrainSetUp'
+    /**
+     * Wrath of the Thaumaturge: within 1" of `target` (a friendly unit) and in combat; the unit has
+     * charged once it is set up.
+     */
+    | 'wrath';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -1077,7 +1087,9 @@ export type CommandId =
   /** Silver Summoner (a Disciples of Tzeentch heroic trait), used as a pack ability. */
   | 'silverSummoner'
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
-  | 'summonDaemonsOfTzeentch';
+  | 'summonDaemonsOfTzeentch'
+  /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
+  | 'imbuedWithArcaneFire';
 
 export interface ReactionOption {
   command?: CommandId;
