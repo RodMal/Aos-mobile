@@ -8,7 +8,7 @@
  */
 import { chooseAction } from '../ai/baseline.js';
 import { isFactionTerrainUnit, unitDistance } from '../engine/index.js';
-import { BUILT_IN_LISTS, type ArmyList } from '../data/lists.js';
+import { ARMY_LISTS, type ArmyList } from '../data/lists.js';
 import { engine, playLists } from '../game.js';
 import { useGame } from './game/instance.js';
 
@@ -25,10 +25,10 @@ declare global {
   }
 }
 
-/** Switches the engine to two built-in lists (player 0 first) and returns them. */
+/** Switches the engine to two built-in or retired lists (player 0 first) and returns them. */
 function playBuiltIn(ids: [string, string]): [ArmyList, ArmyList] {
   const find = (id: string): ArmyList => {
-    const list = BUILT_IN_LISTS.find((l) => l.id === id);
+    const list = ARMY_LISTS.find((l) => l.id === id);
     if (!list) throw new Error(`no built-in list ${id}`);
     return list;
   };

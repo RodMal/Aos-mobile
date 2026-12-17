@@ -55,7 +55,8 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   const played = useGame((s) => s.session.lists);
   const playedPlan = useGame((s) => s.session.battleplan);
   const saved = useSavedLists((s) => s.lists);
-  const lists = useMemo(() => pickableLists(saved), [saved]);
+  const hidden = useSavedLists((s) => s.hidden);
+  const lists = useMemo(() => pickableLists(saved, hidden), [saved, hidden]);
   const implementedPlans = useMemo(() => BATTLEPLANS.filter((p) => p.implemented), []);
   const [battleplan, setBattleplan] = useState<BattleplanId>(() =>
     implementedPlans.some((p) => p.id === playedPlan) ? playedPlan : DEFAULT_BATTLEPLAN_ID,
@@ -66,9 +67,11 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   const [mineId, setMine] = useState(played[initialSide].id);
   const [theirsId, setTheirs] = useState(played[initialSide === 0 ? 1 : 0].id);
   const [managing, setManaging] = useState(false);
-  // A list that is gone (deleted since) falls back to the first built-in of its faction.
+  // A list that is gone (deleted since) falls back to the first list of its faction, else the first.
   const find = (id: string, fallback: ArmyList): ArmyList =>
-    lists.find((l) => l.id === id) ?? lists.find((l) => l.faction === fallback.faction)!;
+    lists.find((l) => l.id === id) ??
+    lists.find((l) => l.faction === fallback.faction) ??
+    lists[0]!;
   const mine = find(mineId, played[initialSide]);
   const theirs = find(theirsId, played[initialSide === 0 ? 1 : 0]);
   const problems = [mine, theirs].flatMap((l, k) =>
