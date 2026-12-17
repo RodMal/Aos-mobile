@@ -42,6 +42,36 @@ test.beforeEach(({ page: _page }, info) => {
   test.skip(info.project.name === 'iphone-14', 'one phone viewport is enough');
 });
 
+test('home screens', async ({ page }) => {
+  // Fonts load after first paint; wait so the shots show the display face.
+  const settle = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(250);
+  };
+  const sizes: [string, { width: number; height: number } | null][] = isDesktop()
+    ? [
+        ['', null],
+        ['tablet-', { width: 820, height: 1180 }],
+      ]
+    : [['', null]];
+  for (const [prefix, size] of sizes) {
+    if (size) await page.setViewportSize(size);
+    await page.goto('./?fast=1');
+    await expect(page.getByTestId('home-new-game')).toBeVisible();
+    await settle();
+    await shot(page, `00-${prefix}home`);
+    await page.getByTestId('home-new-game').click();
+    await expect(page.getByTestId('pick-mine')).toBeVisible();
+    await settle();
+    await shot(page, `00-${prefix}new-game`);
+    await page.getByTestId('setup-back').click();
+    await page.getByTestId('open-lists').click();
+    await expect(page.getByTestId('army-lists')).toBeVisible();
+    await settle();
+    await shot(page, `00-${prefix}army-lists`);
+  }
+});
+
 test('stages', async ({ page }) => {
   await startGame(page, 'seed=5&side=0&new=1');
   await page.waitForTimeout(400);

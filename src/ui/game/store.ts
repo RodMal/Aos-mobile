@@ -65,6 +65,8 @@ interface GameStore {
   /** The start screen says the saved game needs a private pack this install lacks (P1). */
   packNotice: string | null;
   resume(): void;
+  /** Back to the home screen; the game stays saved and Continue picks it up again. */
+  leaveToHome(): void;
   showToast(text: string, tone?: Toast['tone']): void;
   clearToast(): void;
 }
@@ -187,6 +189,9 @@ export function createGameStore(initial: Start, fast: boolean) {
     packNotice: initial.packNotice ?? null,
     resume() {
       set({ started: true });
+    },
+    leaveToHome() {
+      set({ started: false, canContinue: true, outdated: false, packNotice: null });
     },
     fast,
     toast: null,

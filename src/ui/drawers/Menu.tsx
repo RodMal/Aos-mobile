@@ -8,7 +8,6 @@ import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
 import { Drawer } from './Drawer.js';
 import { HowToPlay } from './HowToPlay.js';
-import { NewGameForm } from './NewGameForm.js';
 
 export function Menu() {
   const session = useGame((s) => s.session);
@@ -46,7 +45,20 @@ export function Menu() {
       <button className="btn wide" onClick={() => setHelp(true)} data-testid="open-how-to-play">
         How to play
       </button>
-      <NewGameForm initialSide={session.humanPlayer} />
+      <button
+        className="btn wide"
+        onClick={() => {
+          ui.openDrawer(null);
+          useGame.getState().leaveToHome();
+        }}
+        data-testid="go-home"
+      >
+        Main menu
+      </button>
+      <p className="muted small">
+        Start a new game or manage lists from the main menu. This game is saved and can be continued
+        from there.
+      </p>
       <section className="menu-section">
         <h3>Game record</h3>
         <p className="muted small">

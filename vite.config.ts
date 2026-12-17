@@ -38,8 +38,8 @@ export default defineConfig({
         description: 'Play Warhammer Age of Sigmar 4 against a computer opponent, on a phone.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#0e1114',
-        background_color: '#0e1114',
+        theme_color: '#121826',
+        background_color: '#121826',
         start_url: './',
         scope: './',
         icons: [
@@ -54,7 +54,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         // The app is one bundle with every faction's data in it; with Ogor Mawtribes and Blades

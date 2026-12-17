@@ -3,18 +3,46 @@ import { startGame } from './helpers.js';
 
 const KEY = 'aos-mobile:game';
 
-/** Loads the bare URL (no game named), which shows the start screen. */
+/** Loads the bare URL (no game named), which shows the home screen. */
 async function openStart(page: Page): Promise<void> {
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
 }
 
-test('no saved game: the start screen offers New game only', async ({ page }) => {
+/** Loads the home screen and opens the new-game screen. */
+async function openNewGame(page: Page): Promise<void> {
+  await openStart(page);
+  await page.getByTestId('home-new-game').click();
+  await expect(page.getByTestId('pick-mine')).toBeVisible();
+}
+
+test('no saved game: the home screen offers New game only', async ({ page }) => {
   await openStart(page);
   await expect(page.getByTestId('continue-game')).toHaveCount(0);
-  await expect(page.getByTestId('start-new-game')).toBeVisible();
+  await expect(page.getByTestId('home-new-game')).toBeVisible();
+  await expect(page.getByTestId('open-lists')).toBeVisible();
   await expect(page.getByTestId('board')).toHaveCount(0);
   await page.screenshot({ path: `test-results/start-${test.info().project.name}.png` });
+});
+
+test('the new-game screen opens from home and goes back', async ({ page }) => {
+  await openNewGame(page);
+  await expect(page.getByTestId('start-new-game')).toBeVisible();
+  await page.getByTestId('setup-back').click();
+  await expect(page.getByTestId('home-new-game')).toBeVisible();
+  await expect(page.getByTestId('pick-mine')).toHaveCount(0);
+});
+
+test('Main menu in a game returns home, and Continue picks the game up', async ({ page }) => {
+  await startGame(page);
+  const saved = await page.evaluate((k) => localStorage.getItem(k), KEY);
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('go-home').click();
+  await expect(page.getByTestId('start-screen')).toBeVisible();
+  await expect(page.getByTestId('board')).toHaveCount(0);
+  await page.getByTestId('continue-game').click();
+  await expect(page.getByTestId('board')).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe(saved);
 });
 
 test('a saved game: Continue resumes it exactly', async ({ page }) => {
@@ -40,6 +68,7 @@ test('a saved game from an older version shows the notice, without Continue', as
   await expect(page.getByTestId('outdated-notice')).toContainText('older version');
   await expect(page.getByTestId('continue-game')).toHaveCount(0);
   await page.screenshot({ path: `test-results/start-old-${test.info().project.name}.png` });
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('start-new-game').click();
   await expect(page.getByTestId('board')).toBeVisible();
   const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
@@ -65,7 +94,7 @@ test('a saved game that no longer replays shows the notice, without Continue', a
 for (const side of [0, 1]) {
   for (const mode of ['Quick start', 'Alternating deploy']) {
     test(`New game as side ${side}, ${mode}`, async ({ page }) => {
-      await openStart(page);
+      await openNewGame(page);
       await page.getByRole('radiogroup', { name: 'Play as' }).getByRole('radio').nth(side).click();
       if (mode === 'Quick start') {
         // Quick start skips deployment only when neither army has reserve / deep-strike units.
@@ -90,7 +119,7 @@ for (const side of [0, 1]) {
 }
 
 test('Quick start with Hidden Hunters shows the note and runs deployment', async ({ page }) => {
-  await openStart(page);
+  await openNewGame(page);
   // The Ogor list has a unit set up in reserve (the default Raptadon Hunters do not).
   await page
     .getByTestId('pick-theirs')
@@ -105,7 +134,7 @@ test('Quick start with Hidden Hunters shows the note and runs deployment', async
 });
 
 test('a built-in list can be deleted from the picker and restored', async ({ page }) => {
-  await openStart(page);
+  await openNewGame(page);
   const title = 'Disciples of Tzeentch: Malevolent Schemers';
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(1);
   // The earlier Seraphon battletome's lists are no longer offered (owner, 2026-12-16).
@@ -120,6 +149,7 @@ test('a built-in list can be deleted from the picker and restored', async ({ pag
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
   // Still deleted after a reload.
   await page.reload();
+  await page.getByTestId('home-new-game').click();
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
   await page.getByTestId('open-lists').click();
   await page.getByTestId('restore-built-in-lists').click();

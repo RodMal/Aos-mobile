@@ -20,6 +20,8 @@ const PATHS: Record<string, string> = {
   leaf: 'M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l9-9',
   ruler: 'M3 15L15 3l6 6L9 21zM7 11l3 3M10 8l2 2M13 5l2 2',
   chevron: 'M6 9l6 6 6-6',
+  back: 'M15 5l-7 7 7 7',
+  home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',
 };
 
 export function Icon({ name, size = 22 }: { name: keyof typeof PATHS | string; size?: number }) {

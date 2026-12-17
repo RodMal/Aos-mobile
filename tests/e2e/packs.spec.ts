@@ -34,6 +34,7 @@ test('the pack faction is offered beside Seraphon and plays against a core facti
   await builder.getByRole('button', { name: 'Cancel' }).click();
   await page.getByTestId('close-lists').click();
 
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('pick-mine').selectOption({ label: 'Testlings: Practice Formation' });
   await page
     .getByTestId('pick-theirs')

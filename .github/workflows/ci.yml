@@ -196,6 +196,24 @@ jobs:
       - name: E2E (${{ matrix.project }})
         run: pnpm exec playwright test --project=${{ matrix.project }}
 
+      # Pictures of the main screens on a phone, a tablet and a desktop, for looking at UI changes
+      # in a pull request. Informational: a failure here never fails the job.
+      - name: UI screenshots (${{ matrix.project }})
+        if: always() && matrix.project != 'iphone-14'
+        continue-on-error: true
+        env:
+          SHOTS: ui-shots
+        run: pnpm exec playwright test --project=${{ matrix.project }} screenshots -g "home screens|stages"
+
+      - name: Upload UI screenshots
+        if: always() && matrix.project != 'iphone-14'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-shots-${{ matrix.project }}
+          path: ui-shots
+          retention-days: 14
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
