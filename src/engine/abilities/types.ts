@@ -496,6 +496,11 @@ export interface AbilityDefinition {
     target: UnitState,
     mode: 'shoot' | 'fight',
   ) => void;
+  /**
+   * Subtracted from the power level of `unit`, a unit whose warscroll has this ability, as it
+   * stands now (Battle Damaged on the Lord of Change: 1 at 10 or more damage points).
+   */
+  powerLevelPenalty?: (unit: UnitState) => number;
   /** The Priest level this ability gives `unit` now, when its profile has the ability (Morgwaeth the Bloodied). */
   priestLevel?: (unit: UnitState, scenario: Scenario) => number;
   effectForcedFightTarget?: (
