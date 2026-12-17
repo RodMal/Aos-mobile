@@ -111,13 +111,18 @@ export function attackModifiers(
   // Dreaded Far and Wide (non-Companion attacks) and Key to the Larder (combat attacks): every
   // negative modifier to hit and wound rolls is ignored (I308, I311).
   const companion = a.weapon.abilities.some((x) => x.t === 'companion');
+  let kept = out;
   if (
     (grants.ignoreNegativeHitWound && !companion) ||
     (grants.ignoreNegativeCombatHitWound && a.mode === 'fight')
   ) {
-    return out.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
+    kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
   }
-  return out;
+  // Scorching Splash (I609): every positive modifier to hit and wound rolls is ignored.
+  if (grants.ignorePositiveHitWound) {
+    kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value > 0));
+  }
+  return kept;
 }
 
 /**

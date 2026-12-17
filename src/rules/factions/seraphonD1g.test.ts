@@ -14,7 +14,10 @@ import {
   abilitiesOf,
   abilityWeapon,
   chargeDiceCount,
+  controlScoreBonusOf,
+  controlScoreCap,
   hasEffectiveKeyword,
+  pileInTarget,
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
@@ -33,6 +36,8 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  CUNNING_SKIRMISHERS_EFFECT_ID,
+  CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
   ENFORCER_EFFECT_ID,
   ENFORCER_IDS,
@@ -43,7 +48,12 @@ import {
   SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_EFFECT_ID,
   SCALED_PROTECTORS_ID,
+  SCORCHED_ID,
+  SCORCHING_SPLASH_ID,
   SHREDDING_CHARGE_ID,
+  scorchingSplashAfterAction,
+  sunAcolytes,
+  sunAcolytesAfterAction,
   THICK_SCALES_IDS,
   VENOMITES_GONE_ID,
   hasVenomites,
@@ -595,6 +605,196 @@ describe('Aggradon Lancers (368b-40e7-fe7b-884f, e9ee-bb96-f756-7cce; I606, I607
       expect(
         r.state.effects?.some((e) => e.id === INVIGORATED_SEEN_ID && e.targetUnit === LANCERS),
       ).toBe(true);
+    });
+  });
+});
+
+describe('Cunning Skirmishers, Skinks (28a3-27b7-edaf-4be2; I608)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const SKINKS = '0:7';
+  const PWARRIORS = '0:5';
+  // The Skinks in combat with the Dryads and Belthanos (a Monster); the Warriors optionally too.
+  const field = (withWarriors: boolean) => {
+    const at: Record<string, [number, number]> = {
+      [SKINKS]: [30, 30],
+      [DRYADS]: [30, 33],
+      [BELTHANOS]: [38, 30],
+    };
+    if (withWarriors) at[PWARRIORS] = [30, 36.5];
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'charge';
+    s.stack = [];
+    s.round = 2;
+    for (const p of [0, 1] as const) {
+      s.players[p].cp = 0;
+      s.players[p].usedOncePerTurn = [];
+    }
+    return enterCombat(pEngine, s);
+  };
+  const offer = (s: GameState) =>
+    startOfCombatAbilities(pScenario, s, 0).find((o) => o.abilityId === CUNNING_SKIRMISHERS_ID);
+  const use: Action = {
+    t: 'ability',
+    unit: SKINKS,
+    abilityId: CUNNING_SKIRMISHERS_ID,
+    target: DRYADS,
+  };
+
+  it('is offered at the start of the combat phase on non-Monster enemy units in combat', () => {
+    const s = field(false);
+    expect(s.units[BELTHANOS]!.status).toBe('battlefield');
+    expect(offer(s)?.targets).toEqual([DRYADS]);
+  });
+
+  it('makes the target pile in toward the Skinks for the rest of the turn', () => {
+    const s = field(true);
+    const after = pEngine.apply(s, use).state;
+    expect(pileInTarget(pScenario, after, after.units[DRYADS]!)).toBe(SKINKS);
+    expect(pileInTarget(pScenario, after, after.units[BELTHANOS]!)).toBeUndefined();
+    expect(after.effects?.find((e) => e.id === CUNNING_SKIRMISHERS_EFFECT_ID)?.expires).toBe(
+      'turn',
+    );
+    expect(after.players[0].usedOncePerTurn).toContain(CUNNING_SKIRMISHERS_ID);
+    expect(offer(after)).toBeUndefined();
+  });
+
+  it('the computer uses it only on an enemy also in combat with another of its units', () => {
+    expect(chooseAction(pEngine, field(true))).toEqual(use);
+    expect(chooseAction(pEngine, field(false))).not.toEqual(use);
+  });
+});
+
+describe('Spawn of Chotec (9764-2d50-41d4-3c55, 5eb9-96c3-95d5-dd6e; I609, I610)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const SPAWN = '0:8';
+  const field = (phase: GameState['phase']) => {
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, [SPAWN, DRYADS, BELTHANOS]);
+    placeUnit(pScenario, s, SPAWN, 30, 30);
+    placeUnit(pScenario, s, DRYADS, 30, 42);
+    placeUnit(pScenario, s, BELTHANOS, 45, 42);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    for (const p of [0, 1] as const) s.players[p].usedOncePerTurn = [];
+    return s;
+  };
+  /** The state after `player`'s action whose attack events are `events`. */
+  const after = (
+    state: GameState,
+    run: (ctx: Ctx, player: 0 | 1) => void,
+    player: 0 | 1,
+    events: { attacker: UnitId; target: UnitId; mode: 'shoot' | 'fight'; save?: number[] }[],
+  ): GameState => {
+    const ctx = {
+      scenario: pScenario,
+      s: JSON.parse(JSON.stringify(state)) as GameState,
+      events: events.map((e) => ({
+        t: 'attacks',
+        attacker: e.attacker,
+        target: e.target,
+        weapon: 'Weapon',
+        mode: e.mode,
+        attacks: 1,
+        hits: 1,
+        crits: 0,
+        wounds: 1,
+        unsaved: 0,
+        mortal: 0,
+        damage: 0,
+        warded: 0,
+        dice: { hit: [], wound: [], save: e.save ?? [], ward: [] },
+      })),
+      rng: undefined as never,
+    } as Ctx;
+    run(ctx, player);
+    return ctx.s;
+  };
+
+  describe('Scorching Splash (I609)', () => {
+    const shot = (targets: UnitId[]) =>
+      after(
+        field('shooting'),
+        scorchingSplashAfterAction,
+        0,
+        targets.map((target) => ({ attacker: SPAWN, target, mode: 'shoot' as const })),
+      );
+    const splashOf = (s: GameState) =>
+      pEngine
+        .unitOptions(s, SPAWN)
+        .find((o) => o.t === 'ability' && o.abilityId === SCORCHING_SPLASH_ID);
+    const splash: Action = {
+      t: 'ability',
+      unit: SPAWN,
+      abilityId: SCORCHING_SPLASH_ID,
+      target: DRYADS,
+    };
+    const rolled = (r: StepResult): number[] =>
+      r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Scorching Splash' ? e.dice : []));
+    const melee = weapon({ kind: 'melee', range: 1 });
+    const hitWith = (s: GameState, allOutAttack: boolean) =>
+      weaponMods(pScenario, s, s.units[DRYADS]!, s.units[SPAWN]!, melee, 'fight', {
+        allOutAttack,
+      }).hit;
+
+    it('is offered on the one unit all of the Spawn’s shooting attacks targeted', () => {
+      expect(splashOf(field('shooting'))).toBeUndefined();
+      const o = splashOf(shot([DRYADS, DRYADS]));
+      expect(o && o.t === 'ability' ? o.targets : []).toEqual([DRYADS]);
+      expect(splashOf(shot([DRYADS, BELTHANOS]))).toBeUndefined();
+    });
+
+    it('on a 4+ (+1 for 5 or more models) the target is Scorched for the battle', () => {
+      const s = shot([DRYADS]);
+      expect(s.units[DRYADS]!.models.filter((m) => m.alive).length).toBeGreaterThanOrEqual(5);
+      const hit = applyUntil(pEngine, s, splash, (r) => rolled(r)[0] === 3);
+      const scorched = hit.state;
+      expect(hasEffectiveKeyword(pScenario, scorched, scorched.units[DRYADS]!, 'SCORCHED')).toBe(
+        true,
+      );
+      expect(scorched.effects?.find((e) => e.id === SCORCHED_ID)?.expires).toBe('battle');
+      expect(hitWith(s, true)).toBe(hitWith(s, false) + 1);
+      expect(hitWith(scorched, true)).toBe(hitWith(scorched, false));
+      expect(unitGrants(pScenario, scorched, scorched.units[DRYADS]!).ignorePositiveHitWound).toBe(
+        true,
+      );
+      const miss = applyUntil(pEngine, s, splash, (r) => rolled(r)[0] === 2);
+      expect(miss.state.effects?.some((e) => e.id === SCORCHED_ID)).toBe(false);
+      expect(miss.state.players[0].usedOncePerTurn).toContain(SCORCHING_SPLASH_ID);
+    });
+
+    it('the computer uses it once the Spawn has shot', () => {
+      expect(seraphonUnitsMain(pEngine, shot([DRYADS]), 0)).toEqual(splash);
+    });
+  });
+
+  describe('Sun Acolytes (I610)', () => {
+    const hitBy = (s: GameState, save: number[]) =>
+      after(s, sunAcolytesAfterAction, 0, [
+        { attacker: DRYADS, target: SPAWN, mode: 'fight', save },
+      ]);
+
+    it('adds 1 to the control score per Sun Acolyte, losing one per save roll of 1', () => {
+      const s = field('combat');
+      const spawn = (t: GameState) => t.units[SPAWN]!;
+      expect(controlScoreBonusOf(pScenario, s, spawn(s))).toBe(3);
+      expect(controlScoreCap(s, spawn(s), pScenario)).toBe(Infinity);
+      const one = hitBy(s, [4, 2, 6]);
+      expect(sunAcolytes(one, spawn(one))).toBe(3);
+      const two = hitBy(s, [1, 5, 1]);
+      expect(sunAcolytes(two, spawn(two))).toBe(1);
+      expect(controlScoreBonusOf(pScenario, two, spawn(two))).toBe(1);
+      expect(controlScoreCap(two, spawn(two), pScenario)).toBe(Infinity);
+      const none = hitBy(two, [1, 1]);
+      expect(sunAcolytes(none, spawn(none))).toBe(0);
+      expect(controlScoreBonusOf(pScenario, none, spawn(none))).toBe(0);
+      expect(controlScoreCap(none, spawn(none), pScenario)).toBe(1);
     });
   });
 });
