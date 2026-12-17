@@ -1,6 +1,7 @@
 /**
- * The army lists screen (L3): the built-in and saved lists, a new list for either faction, edit,
- * delete, and copy/paste export and import. Opens the builder for a new or saved list.
+ * The army lists screen (L3): the built-in and saved lists, a new list for any faction, edit,
+ * delete, and copy/paste export and import. Opens the builder for a new or saved list. Deleting a
+ * built-in list takes it out of the picker; it can be brought back here.
  */
 import { useState } from 'react';
 import {
@@ -9,12 +10,12 @@ import {
   isKnownFaction,
   type FactionSlug,
 } from '../../data/catalog.js';
-import { builtInLists, listPoints, type ArmyList } from '../../data/lists.js';
+import { listPoints, type ArmyList } from '../../data/lists.js';
 import { checkList } from '../../rules/army/legality.js';
 import { blankList } from './draft.js';
 import { ImportListModal, type ImportReport } from './ImportListModal.js';
 import { ListBuilder } from './ListBuilder.js';
-import { exportText, newListId, useSavedLists } from './savedLists.js';
+import { exportText, newListId, useSavedLists, visibleBuiltIns } from './savedLists.js';
 
 function Summary({ list }: { list: ArmyList }) {
   const legal = checkList(list).legal;
@@ -27,7 +28,9 @@ function Summary({ list }: { list: ArmyList }) {
 
 export function ArmyLists({ onClose }: { onClose(): void }) {
   const saved = useSavedLists((s) => s.lists);
-  const { save, remove, add } = useSavedLists.getState();
+  const hidden = useSavedLists((s) => s.hidden);
+  const { save, remove, add, hide, restoreHidden } = useSavedLists.getState();
+  const builtIns = visibleBuiltIns(hidden);
   const [editing, setEditing] = useState<ArmyList | null>(null);
   const [importReport, setImportReport] = useState<ImportReport | null>(null);
   const [importing, setImporting] = useState(false);
@@ -168,8 +171,9 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
           </section>
           <section className="builder-section">
             <h3>Built-in lists</h3>
-            {builtInLists().map((list) => (
-              <div className="list-row" key={list.id}>
+            {builtIns.length === 0 && <p className="muted small">All built-in lists deleted.</p>}
+            {builtIns.map((list) => (
+              <div className="list-row" key={list.id} data-testid="built-in-list">
                 <div>
                   <div>{list.title}</div>
                   <Summary list={list} />
@@ -178,9 +182,37 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
                   <button className="btn small-btn" onClick={() => copy(list)}>
                     Copy to edit
                   </button>
+                  <button
+                    className="btn small-btn"
+                    aria-label={`Delete ${list.title}`}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Delete "${list.title}"? You can restore built-in lists here.`,
+                        )
+                      ) {
+                        hide(list.id);
+                        setNote(`Deleted "${list.title}".`);
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
             ))}
+            {hidden.length > 0 && (
+              <button
+                className="btn small-btn"
+                data-testid="restore-built-in-lists"
+                onClick={() => {
+                  restoreHidden();
+                  setNote('Restored the built-in lists.');
+                }}
+              >
+                Restore deleted built-in lists ({hidden.length})
+              </button>
+            )}
           </section>
         </div>
       </div>

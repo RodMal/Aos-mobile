@@ -91,8 +91,10 @@ for (const side of [0, 1]) {
 
 test('Quick start with Hidden Hunters shows the note and runs deployment', async ({ page }) => {
   await openStart(page);
-  // The Lord Kroak list has Hunters of Huanchi (the default Raptadon Hunters do not).
-  await page.getByTestId('pick-theirs').selectOption({ label: 'Seraphon: Thunderquake Warhost' });
+  // The Ogor list has a unit set up in reserve (the default Raptadon Hunters do not).
+  await page
+    .getByTestId('pick-theirs')
+    .selectOption({ label: 'Ogor Mawtribes: Maw-Cult Fanatics' });
   await page.getByRole('radio', { name: 'Quick start' }).click();
   await expect(page.getByTestId('quick-start-deploy-note')).toBeVisible();
   await page.getByTestId('start-new-game').click();
@@ -100,4 +102,28 @@ test('Quick start with Hidden Hunters shows the note and runs deployment', async
   await expect(page.getByTestId('place-confirm')).toBeVisible();
   const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
   expect(rec.deploy).toBe(true);
+});
+
+test('a built-in list can be deleted from the picker and restored', async ({ page }) => {
+  await openStart(page);
+  const title = 'Disciples of Tzeentch: Malevolent Schemers';
+  await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(1);
+  // The earlier Seraphon battletome's lists are no longer offered (owner, 2026-12-16).
+  await expect(
+    page.getByTestId('pick-mine').locator('option', { hasText: 'Thunderquake Warhost' }),
+  ).toHaveCount(0);
+  await page.getByTestId('open-lists').click();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: `Delete ${title}` }).click();
+  await expect(page.getByTestId('built-in-list').filter({ hasText: title })).toHaveCount(0);
+  await page.getByTestId('close-lists').click();
+  await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
+  // Still deleted after a reload.
+  await page.reload();
+  await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
+  await page.getByTestId('open-lists').click();
+  await page.getByTestId('restore-built-in-lists').click();
+  await expect(page.getByTestId('built-in-list').filter({ hasText: title })).toHaveCount(1);
+  await page.getByTestId('close-lists').click();
+  await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(1);
 });
