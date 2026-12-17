@@ -184,6 +184,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'A destroyed friendly non-Warflock Arcanite unit: set up a replacement unit with half its models (rounding up) more than 9" from all enemy units and wholly within 12" of a friendly Argent Shard visible to the Hero.',
   },
+  summonDaemonsOfTzeentch: {
+    id: 'summonDaemonsOfTzeentch',
+    name: 'Summon Daemons of Tzeentch',
+    cost: 1,
+    phases: ['movement'],
+    turn: 'your',
+    implemented: true,
+    effect:
+      'Once per turn for the army, the Lord of Change: a destroyed friendly non-Hero non-Unique Disciples of Tzeentch Daemon unit comes back as a replacement unit with half its models (rounding up), wholly within 12" of the Lord of Change and more than 9" from all enemy units.',
+  },
 };
 
 /**
