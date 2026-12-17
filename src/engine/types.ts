@@ -163,6 +163,8 @@ export interface UnitState {
   powerLevelBonus?: number;
   /** The unit miscast this phase: no more spell or summon abilities this phase. */
   miscast?: boolean;
+  /** Spell abilities the unit cannot use again for the rest of the battle (Tome of Scorched Insight). */
+  barredSpells?: string[];
   /** Ritual points accumulated by a Priest across turns until a prayer is answered. */
   ritualPoints?: number;
   /** Ability IDs used by this unit in the current turn (Rule of One per unit). */
@@ -1065,7 +1067,9 @@ export type CommandId =
   /** From the Depths of the Cauldron (Redd the Maw), used as a pack ability. */
   | 'fromTheDepths'
   /** The Right Motivation (Morga the Mighty), used as a pack ability. */
-  | 'rightMotivation';
+  | 'rightMotivation'
+  /** Silver Summoner (a Disciples of Tzeentch heroic trait), used as a pack ability. */
+  | 'silverSummoner';
 
 export interface ReactionOption {
   command?: CommandId;

@@ -59,9 +59,9 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT5 to DT7 Disciples of Tzeentch abilities
+### DT6 to DT7 Disciples of Tzeentch abilities
 
-- **After DT4** (DT0 to DT4 are done: `docs/factions/disciples-of-tzeentch.md`; DT4 added the fate points, masked by illusion, the damage-pool question and the spell-focus hooks); batches as lettered in the DT2 audit
+- **After DT5** (DT0 to DT5 are done: `docs/factions/disciples-of-tzeentch.md`; DT4 added the fate points, masked by illusion, the damage-pool question and the spell-focus hooks; DT5 the formations and enhancements, with casting roll reactions that set the roll, bar unbinding or act on the casting dice); batches as lettered in the DT2 audit
 - **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
 - **Touches**: rules, engine
 - **Done when** (each batch): playbook step 4. The Lore of Fate and the Lore of Change (DT7) are what give the faction's Wizards spells to cast; until then Destined Arcana and Magical Focus have only summons to work with.
