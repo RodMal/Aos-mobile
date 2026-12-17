@@ -10,6 +10,7 @@ for (const side of [0, 1]) {
   test(`a game starts with Cities of Sigmar as side ${side}`, async ({ page }) => {
     await page.goto('./?fast=1');
     await expect(page.getByTestId('start-screen')).toBeVisible();
+    await page.getByTestId('home-new-game').click();
     await page.getByRole('radiogroup', { name: 'Play as' }).getByRole('radio').nth(0).click();
     const [first, second] = side === 0 ? [COS, SYLVANETH] : [SYLVANETH, COS];
     await page.getByTestId('pick-mine').selectOption({ label: first });

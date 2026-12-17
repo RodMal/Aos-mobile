@@ -8,6 +8,7 @@ test('picking Bloodstained Coasts in the new-game form starts on its battlefield
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
 
+  await page.getByTestId('home-new-game').click();
   const picker = page.getByTestId('pick-battleplan');
   await expect(picker).toBeVisible();
   await expect(picker).toHaveValue('into-the-fire');
@@ -44,6 +45,7 @@ test('picking Bloodstained Coasts in the new-game form starts on its battlefield
   // Reloading keeps Bloodstained Coasts selected in the new-game form.
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
+  await page.getByTestId('home-new-game').click();
   await expect(page.getByTestId('pick-battleplan')).toHaveValue('bloodstained-coasts');
 });
 
@@ -53,6 +55,7 @@ test('picking Power of the Realms reaches its battlefield with primary objective
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
 
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('pick-battleplan').selectOption('power-of-the-realms');
   await page.getByTestId('pick-mine').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
   await page.getByTestId('pick-theirs').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
@@ -71,6 +74,7 @@ test('picking Hidden Under Ash-Clouds reaches its battlefield with objectives an
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
 
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('pick-battleplan').selectOption('hidden-under-ash-clouds');
   await page.getByTestId('pick-mine').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
   await page.getByTestId('pick-theirs').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
