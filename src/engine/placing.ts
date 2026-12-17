@@ -44,7 +44,11 @@ import {
   reserveDeployDef,
 } from './reserve.js';
 import { rollAndPushCharge, useCommandOn } from './commands.js';
-import { packEnemyAttackOptions, packEnemyChargeOptions } from './extensions.js';
+import {
+  packEnemyAttackOptions,
+  packEnemyChargeOptions,
+  packOwnChargeOptions,
+} from './extensions.js';
 
 export function place(ctx: Ctx, placement: Placement): void {
   const { s } = ctx;
@@ -375,7 +379,30 @@ export function declareCharge(ctx: Ctx, unitId: UnitId): void {
     illegal('That unit cannot charge now.');
   const unit = s.units[unitId]!;
   unit.chargeDeclared = true;
-  // The opponent may react to the declared charge before it is rolled (Bristling Attitude).
+  // The charging army's own reactions come first (Destined for Battle); the opponent's are
+  // offered once they are answered (`answerReaction`).
+  const own = packOwnChargeOptions(ctx.scenario, s, unit);
+  if (own.length > 0) {
+    s.stack.push({ t: 'chargeRoll', unit: unit.id });
+    s.stack.push({
+      t: 'reaction',
+      player: unit.owner,
+      options: own,
+      trigger: `ownCharge:${unit.id}`,
+    });
+    return;
+  }
+  offerEnemyChargeReactions(ctx, unit);
+}
+
+/**
+ * The opponent's reactions to `unit`'s declared charge before it is rolled (Bristling Attitude),
+ * else the charge roll. A `chargeRoll` frame for the unit may already wait on the stack.
+ */
+export function offerEnemyChargeReactions(ctx: Ctx, unit: UnitState): void {
+  const { s } = ctx;
+  const waiting = s.stack[s.stack.length - 1];
+  if (waiting?.t === 'chargeRoll' && waiting.unit === unit.id) s.stack.pop();
   const options = packEnemyChargeOptions(ctx.scenario, s, unit);
   if (options.length > 0) {
     s.stack.push({ t: 'chargeRoll', unit: unit.id });

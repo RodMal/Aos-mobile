@@ -3,14 +3,27 @@
  * from I297. The Kroak list has a Kroxigor unit and a Saurus Scar-Veteran on Carnosaur.
  */
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_KROAK, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import {
+  SERAPHON_PLACEHOLDER,
+  SERAPHON_SUNCLAW_KROAK,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
+import { seraphonUnitsMain } from '../../ai/seraphonUnits.js';
 import { chooseAction } from '../../ai/baseline.js';
-import { abilitiesOf, abilityWeapon } from '../../engine/abilities/effects.js';
+import {
+  abilitiesOf,
+  abilityWeapon,
+  chargeDiceCount,
+  hasEffectiveKeyword,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
+import type { Ctx } from '../../engine/ctx.js';
 import { profileOf } from '../../engine/query.js';
 import { startOfCombatAbilities } from '../../engine/anyPhase.js';
 import { weaponMods } from '../../engine/combat.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
+  applyUntil,
   editable,
   enterCombat,
   keepOnly,
@@ -18,12 +31,23 @@ import {
   startGame,
   weapon,
 } from '../../engine/test-helpers.js';
-import type { Action, UnitId } from '../../engine/types.js';
+import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  DEVOUR_ID,
   ENFORCER_EFFECT_ID,
   ENFORCER_IDS,
   ENFORCER_USED,
+  ENVENOMED_ID,
+  SACRED_EDIFICE_EFFECT_ID,
+  SACRED_EDIFICE_ID,
+  SCALED_PROTECTORS_EFFECT_ID,
+  SCALED_PROTECTORS_ID,
   THICK_SCALES_IDS,
+  VENOMITES_GONE_ID,
+  hasVenomites,
+  venomitesAfterAction,
+  WINGS_OF_TEPOK_FLY_ID,
+  WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
 
 const scenario = createScenario([
@@ -138,6 +162,327 @@ describe('Enforcer of the Great Plan (4a4c-b268-8ec0-3a38, 61ac-f0b3-3667-7b0f; 
     const r = engine.apply(field(), use);
     expect(relic(r.state).attacks.plus).toBe(before.attacks.plus);
     expect(relic(r.state).abilities.some((a) => a.t === 'crit2Hits')).toBe(true);
+  });
+
+  it('the computer uses it when offered', () => {
+    expect(chooseAction(engine, field())).toEqual(use);
+  });
+});
+
+describe('Devour (5c88-899a-7a7b-c3c1; I600)', () => {
+  const REVENANTS = '1:4';
+  // The Scar-Veteran on Carnosaur in combat with Belthanos and the Dryads (and the Revenants).
+  const field = (opts: { revenants?: boolean; dryads?: boolean } = {}) => {
+    const at: Record<string, [number, number]> = { [CARNOSAUR]: [30, 37], [BELTHANOS]: [30, 30] };
+    if (opts.dryads ?? true) at[DRYADS] = [37, 37];
+    if (opts.revenants) at[REVENANTS] = [30, 43];
+    const s = arena(at, 'charge');
+    s.active = 0;
+    s.units[CARNOSAUR]!.damage = 5;
+    return enterCombat(engine, s);
+  };
+  const devour = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: CARNOSAUR,
+    abilityId: DEVOUR_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Devour' ? e.dice : []));
+  const alive = (s: GameState, id: UnitId) => s.units[id]!.models.filter((m) => m.alive).length;
+
+  it('is offered at the start of the combat phase against enemies in combat', () => {
+    const s = field();
+    expect(abilitiesOf(scenario, s.units[CARNOSAUR]!).map((a) => a.id)).toContain(DEVOUR_ID);
+    const d = engine.decision(s);
+    const o = d?.kind === 'reaction' ? d.options.find((x) => x.abilityId === DEVOUR_ID) : undefined;
+    expect([...(o?.targets ?? [])].sort()).toEqual([BELTHANOS, DRYADS].sort());
+  });
+
+  it('rolls 3 dice against a unit of 10 or more, slays a model for each above its Health, and heals', () => {
+    const s = field();
+    expect(alive(s, DRYADS)).toBeGreaterThanOrEqual(10);
+    const r = applyUntil(engine, s, devour(DRYADS), (x) => {
+      const d = rolled(x);
+      return d.length === 3 && d.filter((v) => v > 1).length === 2;
+    });
+    expect(alive(r.state, DRYADS)).toBe(alive(s, DRYADS) - 2);
+    expect(r.state.units[CARNOSAUR]!.damage).toBe(3);
+    expect(r.state.players[0].usedOncePerTurn).toContain(DEVOUR_ID);
+  });
+
+  it('rolls 1 dice against a smaller unit, and nothing is slain on a roll not above its Health', () => {
+    const s = field({ revenants: true });
+    const r = applyUntil(engine, s, devour(REVENANTS), (x) => rolled(x)[0] === 1);
+    expect(rolled(r)).toHaveLength(1);
+    expect(alive(r.state, REVENANTS)).toBe(alive(s, REVENANTS));
+    expect(r.state.units[CARNOSAUR]!.damage).toBe(5);
+  });
+
+  it('the computer devours where it slays the most points, and never a Health 6+ unit alone', () => {
+    const r = field();
+    r.players[0].usedOncePerTurn = [ENFORCER_USED];
+    expect(chooseAction(engine, r)).toEqual(devour(DRYADS));
+    const alone = field({ dryads: false });
+    alone.players[0].usedOncePerTurn = [ENFORCER_USED];
+    expect(chooseAction(engine, alone)).not.toMatchObject({ abilityId: DEVOUR_ID });
+  });
+});
+
+describe('Wings of Tepok (6ae0-72fc-04af-4b7b; I601)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const KROX = '0:2';
+  const PWARRIORS = '0:5';
+  const STARPRIEST = '0:6';
+  const field = (at: Record<string, [number, number]>) => {
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const wingsOf = (s: GameState) =>
+    pEngine
+      .unitOptions(s, STARPRIEST)
+      .find((o) => o.t === 'ability' && o.abilityId === WINGS_OF_TEPOK_ID);
+  const wings = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: STARPRIEST,
+    abilityId: WINGS_OF_TEPOK_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Wings of Tepok' ? e.dice : []));
+
+  it('is the Starpriest’s, in its own hero phase, on Seraphon units wholly within 12"', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38], [PWARRIORS]: [30, 60] });
+    const o = wingsOf(s);
+    expect(o && o.t === 'ability' ? [...o.targets].sort() : []).toEqual([KROX, STARPRIEST].sort());
+    const enemyTurn = { ...s, active: 1 as const };
+    expect(wingsOf(enemyTurn)).toBeUndefined();
+  });
+
+  it('gives Fly until the start of the next turn on a 2+, and nothing on a 1', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38] });
+    const hit = applyUntil(pEngine, s, wings(KROX), (r) => rolled(r)[0] === 2);
+    expect(hasEffectiveKeyword(pScenario, hit.state, hit.state.units[KROX]!, 'FLY')).toBe(true);
+    expect(hit.state.effects?.find((e) => e.id === WINGS_OF_TEPOK_FLY_ID)?.expires).toBe(
+      'startOfNextTurn',
+    );
+    expect(wingsOf(hit.state)).toBeUndefined();
+    const miss = applyUntil(pEngine, s, wings(KROX), (r) => rolled(r)[0] === 1);
+    expect(hasEffectiveKeyword(pScenario, miss.state, miss.state.units[KROX]!, 'FLY')).toBe(false);
+    expect(miss.state.players[0].usedOncePerTurn).toContain(WINGS_OF_TEPOK_ID);
+  });
+
+  it('the computer gives Fly to the unit worth the most that does not fly', () => {
+    const s = field({ [STARPRIEST]: [30, 30], [KROX]: [30, 38] });
+    expect(seraphonUnitsMain(pEngine, s, 0)).toEqual(wings(KROX));
+  });
+});
+
+describe('Envenomed and Entangled (dc86-41e3-0076-73f1; I602)', () => {
+  const HUNTERS = '0:1';
+  // The Hunters 8" from the Dryads, Belthanos out of their sight range, in the shooting phase.
+  const field = () => {
+    const s = arena({ [HUNTERS]: [30, 22], [DRYADS]: [30, 30], [BELTHANOS]: [60, 60] }, 'shooting');
+    s.active = 0;
+    return s;
+  };
+  const shot = () => {
+    const s = field();
+    const weaponId = engine
+      .targetOptions(s, HUNTERS, 'shoot')
+      .filter((o) => o.weaponName === 'Bolas or Dartpipe')
+      .find((o) => o.targets.some((t) => t.unit === DRYADS))!.weaponId;
+    let after = engine.apply(s, {
+      t: 'shoot',
+      unit: HUNTERS,
+      allocations: [{ weaponId, target: DRYADS }],
+    }).state;
+    // The Dryads' own reactions to the damage are passed, back to the shooting player's turn.
+    while (engine.decision(after)?.kind === 'reaction') {
+      after = engine.apply(after, { t: 'pass' }).state;
+    }
+    return after;
+  };
+  const optionOf = (s: GameState) =>
+    engine.unitOptions(s, HUNTERS).find((o) => o.t === 'ability' && o.abilityId === ENVENOMED_ID);
+  const env = (target: UnitId): Action => ({
+    t: 'ability',
+    unit: HUNTERS,
+    abilityId: ENVENOMED_ID,
+    target,
+  });
+  const rolled = (r: StepResult): number[] =>
+    r.events.flatMap((e) =>
+      e.t === 'roll' && e.label === 'Envenomed and Entangled' ? e.dice : [],
+    );
+
+  it('is offered once the Hunters’ Bolas or Dartpipe has shot, on the units it shot at', () => {
+    expect(optionOf(field())).toBeUndefined();
+    const o = optionOf(shot());
+    expect(o && o.t === 'ability' ? o.targets : []).toEqual([DRYADS]);
+  });
+
+  it('on a 3+ the target rolls 1 charge dice fewer until the next turn; nothing on a 2', () => {
+    const s = shot();
+    const hit = applyUntil(engine, s, env(DRYADS), (r) => rolled(r)[0] === 3);
+    expect(chargeDiceCount(scenario, hit.state, hit.state.units[DRYADS]!)).toBe(1);
+    expect(hit.state.effects?.find((e) => e.id === ENVENOMED_ID)?.expires).toBe('startOfNextTurn');
+    expect(optionOf(hit.state)).toBeUndefined();
+    const miss = applyUntil(engine, s, env(DRYADS), (r) => rolled(r)[0] === 2);
+    expect(chargeDiceCount(scenario, miss.state, miss.state.units[DRYADS]!)).toBe(2);
+  });
+
+  it('the computer uses it on a unit the Hunters shot', () => {
+    expect(chooseAction(engine, shot())).toEqual(env(DRYADS));
+  });
+});
+
+describe('Scaled Protectors, Sunblood Pack (0c76-2101-7a61-c56c; I603)', () => {
+  const PACK = '0:7';
+  const field = (at: Record<string, [number, number]>) => {
+    const s = arena(at, 'hero');
+    s.active = 0;
+    return s;
+  };
+  const optionOf = (s: GameState) =>
+    engine
+      .unitOptions(s, PACK)
+      .find((o) => o.t === 'ability' && o.abilityId === SCALED_PROTECTORS_ID);
+  const use: Action = { t: 'ability', unit: PACK, abilityId: SCALED_PROTECTORS_ID };
+
+  it('is offered in the pack’s own hero phase only, once a turn for the army', () => {
+    const s = field({ [PACK]: [30, 30], [DRYADS]: [30, 50] });
+    expect(optionOf(s)).toBeDefined();
+    expect(optionOf({ ...s, active: 1 })).toBeUndefined();
+    expect(optionOf({ ...s, phase: 'shooting' })).toBeUndefined();
+    const after = engine.apply(s, use).state;
+    expect(optionOf(after)).toBeUndefined();
+  });
+
+  it('makes the pack’s save rolls ignore modifiers until the start of the next turn', () => {
+    const s = field({ [PACK]: [30, 30], [DRYADS]: [30, 50] });
+    expect(unitGrants(scenario, s, s.units[PACK]!).ignoreSaveModifiers).toBeFalsy();
+    const after = engine.apply(s, use).state;
+    expect(unitGrants(scenario, after, after.units[PACK]!).ignoreSaveModifiers).toBe(true);
+    expect(unitGrants(scenario, after, after.units[DRYADS]!).ignoreSaveModifiers).toBeFalsy();
+    expect(after.effects?.find((e) => e.id === SCALED_PROTECTORS_EFFECT_ID)?.expires).toBe(
+      'startOfNextTurn',
+    );
+  });
+
+  it('the computer uses it with an enemy within 12", and not with none near', () => {
+    expect(seraphonUnitsMain(engine, field({ [PACK]: [30, 30], [DRYADS]: [30, 38] }), 0)).toEqual(
+      use,
+    );
+    expect(
+      seraphonUnitsMain(engine, field({ [PACK]: [10, 10], [DRYADS]: [50, 55] }), 0),
+    ).toBeNull();
+  });
+});
+
+describe('Venomites, Sunblood Pack (0c9a-83a3-310f-ca7b; I604)', () => {
+  const PACK = '0:7';
+  const s = arena({ [PACK]: [30, 30], [DRYADS]: [30, 32] }, 'combat');
+  const melee = weapon({ kind: 'melee', range: 1 });
+  const hitMod = (state: GameState, mode: 'fight' | 'shoot' = 'fight') =>
+    weaponMods(scenario, state, state.units[DRYADS]!, state.units[PACK]!, melee, mode).hit;
+  const attacked = (state: GameState, save: number[]): GameState => {
+    const ctx = {
+      scenario,
+      s: JSON.parse(JSON.stringify(state)) as GameState,
+      events: [
+        {
+          t: 'attacks',
+          attacker: DRYADS,
+          target: PACK,
+          weapon: 'Wracking Talons',
+          mode: 'fight',
+          attacks: save.length,
+          hits: save.length,
+          crits: 0,
+          wounds: save.length,
+          unsaved: 0,
+          mortal: 0,
+          damage: 0,
+          warded: 0,
+          dice: { hit: [], wound: [], save, ward: [] },
+        },
+      ],
+      rng: undefined as never,
+    } as Ctx;
+    venomitesAfterAction(ctx, 0);
+    return ctx.s;
+  };
+
+  it('takes 1 from hit rolls for combat attacks on the pack while it has its Venomites', () => {
+    expect(hasVenomites(scenario, s, s.units[PACK]!)).toBe(true);
+    expect(hitMod(s)).toBe(-1);
+    expect(hitMod(s, 'shoot')).toBe(0);
+  });
+
+  it('loses the Venomites for the battle on an unmodified save roll of 1, and not otherwise', () => {
+    const kept = attacked(s, [2, 6, 4]);
+    expect(hasVenomites(scenario, kept, kept.units[PACK]!)).toBe(true);
+    const gone = attacked(s, [5, 1]);
+    expect(hasVenomites(scenario, gone, gone.units[PACK]!)).toBe(false);
+    expect(gone.effects?.find((e) => e.id === VENOMITES_GONE_ID)?.expires).toBe('battle');
+    expect(hitMod(gone)).toBe(0);
+  });
+});
+
+describe('Sacred Edifice, Realmshaper Engine (a2c5-1d2c-f359-001d; I605)', () => {
+  const TERRAIN = '0:terrain';
+  // Saurus Warriors fighting the Dryads 6" from the Realmshaper; Belthanos 20" away.
+  const field = (dryadsAt: [number, number] = [36, 30]) =>
+    enterCombat(
+      engine,
+      arena(
+        {
+          [TERRAIN]: [30, 30],
+          [WARRIORS]: [dryadsAt[0], dryadsAt[1] + 2],
+          [DRYADS]: dryadsAt,
+          [BELTHANOS]: [30, 55],
+        },
+        'charge',
+      ),
+    );
+  const offered = (s: GameState) =>
+    startOfCombatAbilities(scenario, s, 0).some((o) => o.abilityId === SACRED_EDIFICE_ID);
+  const use: Action = { t: 'ability', unit: TERRAIN, abilityId: SACRED_EDIFICE_ID };
+  const hit = (s: GameState, attacker: UnitId, target: UnitId) =>
+    weaponMods(
+      scenario,
+      s,
+      s.units[attacker]!,
+      s.units[target]!,
+      weapon({ kind: 'melee', range: 1 }),
+      'fight',
+    ).hit;
+
+  it('is offered at the start of the combat phase with an enemy unit within 9"', () => {
+    expect(offered(field())).toBe(true);
+    expect(offered(field([60, 10]))).toBe(false);
+  });
+
+  it('gives Seraphon combat attacks +1 to hit against the enemy units within 9" for the turn', () => {
+    const s = field();
+    const before = hit(s, WARRIORS, DRYADS);
+    const after = engine.apply(s, use).state;
+    expect(hit(after, WARRIORS, DRYADS)).toBe(before + 1);
+    expect(hit(after, DRYADS, WARRIORS)).toBe(hit(s, DRYADS, WARRIORS));
+    expect(
+      after.effects?.some((e) => e.id === SACRED_EDIFICE_EFFECT_ID && e.targetUnit === BELTHANOS),
+    ).toBe(false);
+    expect(after.effects?.find((e) => e.id === SACRED_EDIFICE_EFFECT_ID)?.expires).toBe('turn');
+    expect(offered(after)).toBe(false);
   });
 
   it('the computer uses it when offered', () => {

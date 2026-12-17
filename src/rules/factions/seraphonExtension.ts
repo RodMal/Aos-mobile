@@ -70,7 +70,28 @@ import type {
 import { SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
 import { huanchiStartOfPhase } from './seraphonLores.js';
-import { ENFORCER_IDS, enforcerOptions, useEnforcer } from './seraphonWarscrolls.js';
+import {
+  DEVOUR_ID,
+  devourOptions,
+  ENFORCER_IDS,
+  enforcerOptions,
+  ENVENOMED_ID,
+  SACRED_EDIFICE_ID,
+  sacredEdificeOptions,
+  useSacredEdifice,
+  SCALED_PROTECTORS_ID,
+  venomitesAfterAction,
+  scaledProtectorsOptions,
+  useScaledProtectors,
+  envenomedAfterAction,
+  envenomedOptions,
+  useDevour,
+  useEnforcer,
+  useEnvenomed,
+  useWings,
+  WINGS_OF_TEPOK_ID,
+  wingsOptions,
+} from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
   askStealthyStalkers,
@@ -753,6 +774,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   afterAction(ctx, player) {
     traitsAfterAction(ctx, player);
+    envenomedAfterAction(ctx, player);
+    venomitesAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -763,6 +786,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...stegadonChargeOptions(scenario, state, unit, decision),
       ...darkOmensOptions(scenario, state, unit, decision),
       ...traitsUnitOptions(scenario, state, unit, decision),
+      ...wingsOptions(scenario, state, unit, decision),
+      ...envenomedOptions(scenario, state, unit, decision),
+      ...scaledProtectorsOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -778,6 +804,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...callOfItzlOptions(scenario, state, u),
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
+        ...devourOptions(scenario, state, u),
+        ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
   },
@@ -822,6 +850,21 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       case ENFORCER_IDS[0]:
       case ENFORCER_IDS[1]:
         useEnforcer(ctx, unit);
+        return true;
+      case DEVOUR_ID:
+        useDevour(ctx, unit, action.target);
+        return true;
+      case WINGS_OF_TEPOK_ID:
+        useWings(ctx, unit, action.target);
+        return true;
+      case ENVENOMED_ID:
+        useEnvenomed(ctx, unit, action.target);
+        return true;
+      case SCALED_PROTECTORS_ID:
+        useScaledProtectors(ctx, unit);
+        return true;
+      case SACRED_EDIFICE_ID:
+        useSacredEdifice(ctx, unit);
         return true;
       case DARK_OMENS_ID:
         useDarkOmens(ctx, unit, action.target);

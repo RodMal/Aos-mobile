@@ -440,6 +440,33 @@ export function spellRelay(state: GameState, wizard: UnitState): UnitState | nul
   return from && from.status === 'battlefield' ? from : null;
 }
 
+/**
+ * The spell focus `caster`'s next Spell ability may be measured from (Magical Focus), if any:
+ * the source of the owner's first spell-focus effect that applies to it.
+ */
+export function spellFocus(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+): UnitState | null {
+  for (const e of state.effects ?? []) {
+    if (e.owner !== caster.owner) continue;
+    const def = REGISTRY.get(e.id);
+    if (!def?.effectSpellFocus || !def.effectSpellFocus(scenario, state, caster)) continue;
+    const from = state.units[e.sourceUnit];
+    if (from && from.status === 'battlefield') return from;
+  }
+  return null;
+}
+
+/** Uses up the spell focus `focus` of `player` (Magical Focus). */
+export function spendSpellFocus(state: GameState, player: PlayerId, focus: UnitState): void {
+  const i = (state.effects ?? []).findIndex(
+    (e) => e.owner === player && e.sourceUnit === focus.id && REGISTRY.get(e.id)?.effectSpellFocus,
+  );
+  if (i >= 0) state.effects = state.effects!.filter((_, k) => k !== i);
+}
+
 /** Uses up `wizard`'s spell relay (its next non-Summon spell). */
 export function spendSpellRelay(state: GameState, wizard: UnitState): void {
   state.effects = (state.effects ?? []).filter(
@@ -674,6 +701,13 @@ function rollReactors(
   kind: RollKind,
 ): { def: AbilityDefinition; holder: UnitState }[] {
   const out: { def: AbilityDefinition; holder: UnitState }[] = [];
+  // Battle traits used by the unit making the roll (Destined Arcana).
+  for (const t of scenario.armies[actor.owner].battleTraits) {
+    const def = REGISTRY.get(t.id);
+    const r = def?.rollReaction;
+    if (!def?.traitRollReaction || !r || !r.kinds.includes(kind)) continue;
+    if (r.offer(scenario, state, actor, actor)) out.push({ def, holder: actor });
+  }
   for (const holder of Object.values(state.units)) {
     if (holder.owner !== actor.owner || holder.status !== 'battlefield') continue;
     for (const a of abilitiesOf(scenario, holder)) {
@@ -697,14 +731,37 @@ export function rollReactionOptions(
   kind: 'cast' | 'chant',
   taken: readonly { abilityId?: string }[] = [],
 ): ReactionOption[] {
-  const seen = new Set(taken.map((t) => t.abilityId));
+  const seen = new Set(taken.map((t) => baseRollReactionId(t.abilityId ?? '')));
   const out: ReactionOption[] = [];
   for (const { def, holder } of rollReactors(scenario, state, actor, kind)) {
     if (seen.has(def.id)) continue;
     seen.add(def.id);
+    const r = def.rollReaction!;
+    if (r.amounts) {
+      // One option for each amount (`abilityId#amount`), e.g. how many fate points to spend.
+      for (const n of r.amounts(scenario, state, holder, actor)) {
+        out.push({
+          ability: 'pack',
+          abilityId: `${def.id}${AMOUNT_SEP}${n}`,
+          name: r.amountLabel ? r.amountLabel(n) : `${def.name} (${n})`,
+          unit: holder.id,
+          cost: 0,
+        });
+      }
+      continue;
+    }
     out.push({ ability: 'pack', abilityId: def.id, name: def.name, unit: holder.id, cost: 0 });
   }
   return out;
+}
+
+/** Separates a roll reaction's id from the amount picked (`abilityId#amount`). */
+const AMOUNT_SEP = '#';
+
+/** The roll reaction's own id, without the amount picked. */
+function baseRollReactionId(id: string): string {
+  const i = id.indexOf(AMOUNT_SEP);
+  return i < 0 ? id : id.slice(0, i);
 }
 
 /** The roll reactions an unbinder may take with its unbind (`unit` is the unbinder). */
@@ -737,11 +794,16 @@ export function useRollReaction(
   kind: RollKind,
   holderId?: UnitId,
 ): number | null {
+  const base = baseRollReactionId(abilityId);
   const found = rollReactors(ctx.scenario, ctx.s, actor, kind).find(
-    (r) => r.def.id === abilityId && (!holderId || r.holder.id === holderId),
+    (r) => r.def.id === base && (!holderId || r.holder.id === holderId),
   );
   if (!found) return null;
-  return found.def.rollReaction!.use(ctx, found.holder, actor);
+  const r = found.def.rollReaction!;
+  if (!r.amounts) return base === abilityId ? r.use(ctx, found.holder, actor) : null;
+  const amount = Number(abilityId.slice(base.length + AMOUNT_SEP.length));
+  if (!r.amounts(ctx.scenario, ctx.s, found.holder, actor).includes(amount)) return null;
+  return r.use(ctx, found.holder, actor, amount);
 }
 
 export function effectsOnUnit(state: GameState, unitId: UnitId): ActiveEffect[] {

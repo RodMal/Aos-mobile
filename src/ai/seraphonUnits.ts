@@ -50,7 +50,16 @@ import {
   stampedeChargers,
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
-import { ENFORCER_IDS } from '../rules/factions/seraphonWarscrolls.js';
+import {
+  DEVOUR_ID,
+  devourDice,
+  ENFORCER_IDS,
+  ENVENOMED_ID,
+  SACRED_EDIFICE_ID,
+  SCALED_PROTECTORS_ID,
+  flies,
+  WINGS_OF_TEPOK_ID,
+} from '../rules/factions/seraphonWarscrolls.js';
 import { npcScryWorthUsing } from './seraphon.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
@@ -120,8 +129,24 @@ export function seraphonUnitsReaction(
         return abilityAction(o.unit, o.abilityId);
       case ENFORCER_IDS[0]:
       case ENFORCER_IDS[1]:
-        // Offered only to a unit in combat, once a turn for the army: always worth it.
+      case SACRED_EDIFICE_ID:
+        // Enforcer: offered only to a unit in combat, once a turn for the army. Sacred Edifice:
+        // offered only with an enemy unit within 9" of the Realmshaper. Both are always worth it.
         return abilityAction(o.unit, o.abilityId);
+      case DEVOUR_ID: {
+        // The target where the expected points slain are highest; none with Health 6 or more.
+        const worth = (u: UnitState): number => {
+          const { health, points } = profileOf(scenario, u);
+          const perModel = points / Math.max(1, u.models.length);
+          return (devourDice(u) * Math.max(0, 6 - health) * perModel) / 6;
+        };
+        const t = best(
+          targets.filter((u) => worth(u) > 0),
+          worth,
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
       case THUNDEROUS_CHARGE_ID: {
         // A Monster first (Strike-last), else the unit closest to being destroyed.
         const t = best(
@@ -260,6 +285,38 @@ export function seraphonUnitsMain(
         const t = best(targets, (e) => -near(e) * 1000 + profileOf(scenario, e).points);
         if (t) return abilityAction(u.id, ASTRAL_REVELATION_ID, t.id);
       }
+      const wings = opts.find((o) => o.abilityId === WINGS_OF_TEPOK_ID);
+      if (wings) {
+        // Fly for the unit worth the most that does not fly and is free to move this turn.
+        const targets = wings.targets
+          .map((id) => state.units[id]!)
+          .filter(
+            (f) => !flies(scenario, state, f) && enemiesInCombat(scenario, state, f).length === 0,
+          );
+        const t = best(targets, (f) => profileOf(scenario, f).points);
+        if (t) return abilityAction(u.id, WINGS_OF_TEPOK_ID, t.id);
+      }
+      // Scaled Protectors when an enemy unit is within 12" of the pack: the likeliest turn for it
+      // to be attacked, where Rend counts for more than the cover or buffs it gives up.
+      if (opts.some((o) => o.abilityId === SCALED_PROTECTORS_ID)) {
+        const near = enemiesOf(scenario, state, player).some(
+          (e) => unitDistance(scenario, u, e) <= 12,
+        );
+        if (near) return abilityAction(u.id, SCALED_PROTECTORS_ID);
+      }
+    }
+    return null;
+  }
+  if (state.phase === 'shooting') {
+    // Envenomed and Entangled once the Hunters have shot: on the target worth the most points.
+    for (const u of mine) {
+      const env = optionsOf(u).find((o) => o.abilityId === ENVENOMED_ID);
+      if (!env) continue;
+      const t = best(
+        env.targets.map((id) => state.units[id]!),
+        (e) => profileOf(scenario, e).points,
+      );
+      if (t) return abilityAction(u.id, ENVENOMED_ID, t.id);
     }
     return null;
   }

@@ -110,16 +110,19 @@ export class InvariantChecker {
       expect(p.vp).toBeGreaterThanOrEqual(0);
     }
     if (full) expect(JSON.parse(JSON.stringify(state))).toEqual(state);
-    // Every reaction can be answered: faction terrain is offered only Vengeful Forest Spirits (I74,
-    // M4m), and the default action (what the UI falls back to) is legal.
+    // Every reaction can be answered: faction terrain is offered only its own warscroll's
+    // abilities (I74, M4m: Vengeful Forest Spirits; DT4: Sorcerous Duplication), and the default
+    // action (what the UI falls back to) is legal.
     const d = this.engine.decision(state);
     if (d?.kind === 'reaction') {
       for (const o of d.options) {
         const u = state.units[o.unit]!;
-        expect(
-          profileOf(scenario, u).isFactionTerrain && o.ability !== 'vengefulForestSpirits',
-          `reaction for ${u.name}`,
-        ).toBe(false);
+        const profile = profileOf(scenario, u);
+        const ownAbility =
+          o.ability === 'vengefulForestSpirits' ||
+          (o.ability === 'pack' &&
+            profile.abilities.some((a) => a.id === (o.abilityId ?? '').split('#')[0]));
+        expect(profile.isFactionTerrain && !ownAbility, `reaction for ${u.name}`).toBe(false);
       }
       expect(() => this.engine.apply(state, this.engine.defaultAction(state))).not.toThrow();
     }

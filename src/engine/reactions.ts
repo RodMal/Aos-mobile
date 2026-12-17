@@ -21,6 +21,7 @@ import {
 } from './relocating.js';
 import { illegal, type Ctx } from './ctx.js';
 import { rollAndPushCharge } from './commands.js';
+import { offerEnemyChargeReactions } from './placing.js';
 import {
   endOfMovementAbilities,
   endOfPhaseAbilities,
@@ -146,7 +147,13 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     // A reaction that asks a question first (Gauntlet of Serpents) leaves the charge roll waiting
     // under it: the answer rolls it, or not.
     if (s.stack[s.stack.length - 1]?.t !== 'chargeRoll') return;
-    const frame = s.stack.pop() as Extract<Frame, { t: 'chargeRoll' }>;
+    const frame = s.stack[s.stack.length - 1] as Extract<Frame, { t: 'chargeRoll' }>;
+    // The charging army's own reactions (Destined for Battle): the opponent's come next.
+    if (reaction.trigger.startsWith('ownCharge:')) {
+      offerEnemyChargeReactions(ctx, s.units[frame.unit]!);
+      return;
+    }
+    s.stack.pop();
     rollAndPushCharge(ctx, s.units[frame.unit]!);
     return;
   }

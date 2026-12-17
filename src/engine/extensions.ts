@@ -45,6 +45,12 @@ export interface EngineExtension {
   /** The end of each turn, before end-of-turn abilities, objective control and scoring. */
   endOfTurn?(ctx: Ctx, player: PlayerId): void;
   /**
+   * The end of each battle round, once its second turn has been scored and before the next round
+   * starts or the game ends. It must not ask questions (masked by illusion: destroyed at the end
+   * of the fifth round).
+   */
+  endOfRound?(ctx: Ctx, player: PlayerId): void;
+  /**
    * The end of each turn, when the players' end-of-turn abilities go on the stack (each player's
    * once, the active player's set resolving first). Questions pushed here (`pushPackChoice`) are
    * asked before that player's other end-of-turn abilities, and before objective control and
@@ -104,6 +110,12 @@ export interface EngineExtension {
    * The answer goes to `useAbility`.
    */
   endOfMovementOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
+   * The army's reactions to its own unit's declared Charge ability, before the charge roll (and
+   * before the opponent's `enemyChargeOptions`), as `pack` reaction options (Destined for Battle).
+   * The answer goes to `useAbility`.
+   */
+  ownChargeOptions?(scenario: Scenario, state: GameState, charger: UnitState): ReactionOption[];
   /**
    * The army's reactions to an enemy unit's declared Charge ability, before its charge roll, as
    * `pack` reaction options. The answer goes to `useAbility`.
@@ -167,6 +179,7 @@ export function initPackState(scenario: Scenario, s: GameState): void {
 
 type HookName =
   | 'startOfRound'
+  | 'endOfRound'
   | 'startOfTurn'
   | 'endOfTurn'
   | 'startOfGame'
@@ -267,6 +280,17 @@ export function packEndOfMovementOptions(
     state,
     extensionFor(scenario, player)?.endOfMovementOptions?.(scenario, state, player) ?? [],
   );
+}
+
+/** The reactions of `charger`'s own pack army to its declared charge (Destined for Battle). */
+export function packOwnChargeOptions(
+  scenario: Scenario,
+  state: GameState,
+  charger: UnitState,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  const ext = extensionFor(scenario, charger.owner);
+  return rampageGate(scenario, state, ext?.ownChargeOptions?.(scenario, state, charger) ?? []);
 }
 
 /** The reactions of `charger`'s opponent's pack army to its declared charge. */

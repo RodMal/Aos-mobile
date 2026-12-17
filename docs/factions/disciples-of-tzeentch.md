@@ -36,6 +36,8 @@ Abilities that need a new engine hook get a task of their own (playbook step 4).
 - **The Burning keyword** (Capricious Wyrdflame, Lingering Burns), the **underdog** (Vision of Destined Conquest) and the **rage dice and fury level** of The Searing Eye (`src/rules/core/fury.ts`).
 - A **second Argent Shard** and moving it (Silver Simulacrum, Sorcerous Duplication); **demolished** Argent Shards give fate points.
 
+DT4 (`src/rules/factions/disciplesOfTzeentch.ts`) built the hooks the battle traits need: the fate points (I502); masked by illusion, kept in reserve past round 4 by `registerReserveKeeper` and destroyed by an `endOfRound` hook (I501); the question before damage is allocated (`src/engine/damagePool.ts`, I504); roll reactions with an amount, also from battle traits (`rollReaction.amounts`, `traitRollReaction`, I504); the charging army's own reactions to its charge (`ownChargeOptions`, I504); casting from another point (`effectSpellFocus`, I506); and setting faction terrain up (`terrainSetUp` relocation, I505).
+
 ## The list
 
 The owner's tournament list (2026-12-16), from the GW app (General's Handbook 2026-27, 3 drops): `tests/fixtures/lists/disciples-of-tzeentch-malevolent-schemers.txt` (verbatim), built in as `DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS` titled "Disciples of Tzeentch: Malevolent Schemers" (DT3) less the Regiment 1 Chaos Spawn of Tzeentch (owner's ruling, I500, below). `checkList`: legal, 1990/2000 points (1950 for the units, 40 for the enhancements), 62 models.

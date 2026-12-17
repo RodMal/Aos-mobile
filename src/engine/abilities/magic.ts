@@ -78,7 +78,9 @@ import {
   useRollReaction,
   abilityShruggedOff,
   artefactShruggedOff,
+  spellFocus,
   spellRelay,
+  spendSpellFocus,
   spendSpellRelay,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
@@ -450,6 +452,10 @@ export function magicOptionsForUnit(
         const portal = passagePortal(state, unit);
         const fromPortal =
           portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
+        // Magical Focus: range and visibility from the Argent Shard too.
+        const focus = spellFocus(scenario, state, unit);
+        const fromFocus =
+          focus && def.target ? legalTargetsForSpec(scenario, state, focus, def.target) : [];
         // Conduits of Gut Magic: range and visibility from the relaying unit instead.
         const from = spellRelay(state, unit) ?? unit;
         // The Croneseer: an enemy unit with 2+ prophecy tokens cannot be a spell's target.
@@ -458,9 +464,11 @@ export function magicOptionsForUnit(
           : def.target
             ? [
                 ...new Map(
-                  [...legalTargetsForSpec(scenario, state, from, def.target), ...fromPortal].map(
-                    (u) => [u.id, u],
-                  ),
+                  [
+                    ...legalTargetsForSpec(scenario, state, from, def.target),
+                    ...fromPortal,
+                    ...fromFocus,
+                  ].map((u) => [u.id, u]),
                 ).values(),
               ]
                 .filter(
@@ -746,6 +754,7 @@ function castSucceeded(
   targets: UnitState[] | undefined,
   portal: UnitState | null,
   relay: UnitState | null = null,
+  focus: UnitState | null = null,
 ): void {
   // Arcane Passage: the opponent can measure to either part of the Spellportal to unbind.
   // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
@@ -754,6 +763,7 @@ function castSucceeded(
       [
         ...eligibleUnbinders(ctx.scenario, ctx.s, relay ?? unit),
         ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
+        ...(focus ? eligibleUnbinders(ctx.scenario, ctx.s, focus) : []),
       ].map((u) => [u.id, u]),
     ).values(),
   ];
@@ -879,6 +889,15 @@ export function declareAbility(
     const portal = def.kind === 'spell' ? passagePortal(ctx.s, unit) : null;
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
+    // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
+    const focus = spellFocus(ctx.scenario, ctx.s, unit);
+    if (focus) {
+      spendSpellFocus(ctx.s, unit.owner, focus);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
+      });
+    }
     markAbilityAttempted(ctx.s, unit, def.id, def.unlimited);
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
     const relay = def.kind === 'spell' ? spellRelay(ctx.s, unit) : null;
@@ -909,7 +928,7 @@ export function declareAbility(
         fixed: true,
       });
       if (!ok) return;
-      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay);
+      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
       return;
     }
     let dice = castingDice(ctx, unit);
@@ -972,7 +991,7 @@ export function declareAbility(
       return;
     }
     if (!success) return;
-    castSucceeded(ctx, unit, def, target, total, targets, portal, relay);
+    castSucceeded(ctx, unit, def, target, total, targets, portal, relay, focus);
     return;
   }
 
