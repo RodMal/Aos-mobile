@@ -18,6 +18,11 @@
  *   enemy unit its Bolas or Dartpipe shot at this turn; on a 3+ the target rolls 1 dice fewer for
  *   charge rolls (to a minimum of 1) until the start of the player's next turn. Offered after the
  *   unit has shot, in the shooting phase (I602).
+ * - Invigorated by Slaughter (Aggradon Lancers), passive: once the unit's Fight ability is
+ *   resolved, Heal (D3) it (I606).
+ * - Shredding Charge (Aggradon Lancers), Once Per Turn (Army), Any Charge Phase: if the unit
+ *   charged this phase, an enemy unit within 1"; a dice for each of its models within 3" of the
+ *   target, +1 against Infantry, and 1 mortal damage for each 4+. Offered after the charge (I607).
  */
 import {
   abilitiesOf,
@@ -28,13 +33,14 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
-import { d6s, illegal } from '../../engine/ctx.js';
-import { healUnit, slayOneModel } from '../../engine/damage.js';
+import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
+import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
 import {
   aliveIndices,
   enemiesInCombat,
   hasKeyword,
   isFactionTerrainUnit,
+  modelsWithinRangeOf,
   profileOf,
   unitsOf,
   unitsWithin,
@@ -620,4 +626,159 @@ registerAbility({
     hasKeyword(scenario, sit.attacker, 'SERAPHON')
       ? [{ stat: 'hit', value: 1, source: 'Sacred Edifice' }]
       : [],
+});
+
+// ─── Invigorated by Slaughter (Aggradon Lancers) ─────────────────────────────
+
+export const INVIGORATED_ID = '368b-40e7-fe7b-884f';
+/** Marks a unit whose Fight ability this turn has already been followed by its Heal (D3). */
+export const INVIGORATED_SEEN_ID = '368b-40e7-fe7b-884f:seen';
+
+/** Stack frames that mean an ability, attack or move is still being resolved. */
+const RESOLVING: ReadonlySet<string> = new Set([
+  'resolve',
+  'allocate',
+  'targets',
+  'place',
+  'spell',
+  'prayer',
+  'castReact',
+  'chantReact',
+  'ability',
+  'sweep',
+  'vengeance',
+]);
+
+/**
+ * Once a unit with Invigorated by Slaughter has fought and its Fight ability is resolved, Heal
+ * (D3) it. Run after every action for the unit's owner.
+ */
+export function invigoratedAfterAction(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  for (const unit of unitsOf(s, player)) {
+    if (!abilitiesOf(scenario, unit).some((a) => a.id === INVIGORATED_ID)) continue;
+    const seen = effectsOnUnit(s, unit.id).some((e) => e.id === INVIGORATED_SEEN_ID);
+    if (!unit.fought) {
+      // A unit allowed to fight again this phase heals again after that fight.
+      if (seen) {
+        s.effects = (s.effects ?? []).filter(
+          (e) => !(e.id === INVIGORATED_SEEN_ID && e.targetUnit === unit.id),
+        );
+      }
+      continue;
+    }
+    if (seen || s.stack.some((f) => RESOLVING.has(f.t))) continue;
+    addEffect(s, {
+      id: INVIGORATED_SEEN_ID,
+      name: 'Invigorated by Slaughter (used this turn)',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+    if (unit.status !== 'battlefield') continue;
+    const roll = rollD3(ctx, unit.owner, `Invigorated by Slaughter: Heal (D3) ${unit.name}`);
+    if (healUnit(ctx, unit, roll, 'Invigorated by Slaughter') === 0 && unit.damage === 0) {
+      ctx.events.push({
+        t: 'note',
+        text: `Invigorated by Slaughter: ${unit.name} has no damage to heal.`,
+      });
+    }
+  }
+}
+
+registerAbility({
+  id: INVIGORATED_ID,
+  name: 'Invigorated by Slaughter',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: INVIGORATED_SEEN_ID,
+  name: 'Invigorated by Slaughter (used this turn)',
+  kind: 'passive',
+});
+
+// ─── Shredding Charge (Aggradon Lancers) ─────────────────────────────────────
+
+export const SHREDDING_CHARGE_ID = 'e9ee-bb96-f756-7cce';
+const SHREDDING_RANGE = 3;
+
+/** Enemy units within 1" of `unit` that Shredding Charge can pick. */
+export const shreddingChargeTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] =>
+  unitsOf(state, unit.owner === 0 ? 1 : 0).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      unitsWithin(scenario, unit, e, 1),
+  );
+
+/** Shredding Charge in any charge phase, once a turn for the army, by a unit that charged. */
+export function shreddingChargeOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'charge' ||
+    decision.player !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    !unit.charged ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(SHREDDING_CHARGE_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === SHREDDING_CHARGE_ID)
+  ) {
+    return [];
+  }
+  const targets = shreddingChargeTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: SHREDDING_CHARGE_ID,
+          name: 'Shredding Charge',
+          kind: 'activated',
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useShreddingCharge(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const decision: Decision = { kind: 'main', player: unit.owner, phase: ctx.s.phase };
+  const option = shreddingChargeOptions(ctx.scenario, ctx.s, unit, decision)[0];
+  if (!option || option.t !== 'ability') illegal('Shredding Charge cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !option.targets.includes(target.id)) {
+    illegal('Shredding Charge: pick an enemy unit within 1" of this unit.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SHREDDING_CHARGE_ID];
+  const models = modelsWithinRangeOf(ctx.scenario, unit, target, SHREDDING_RANGE).length;
+  const bonus = hasKeyword(ctx.scenario, target, 'INFANTRY') ? 1 : 0;
+  const dice = d6s(ctx, models);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Shredding Charge', dice });
+  const mortal = dice.filter((d) => d + bonus >= 4).length;
+  if (mortal === 0) {
+    ctx.events.push({ t: 'note', text: `Shredding Charge: no mortal damage on ${target.name}.` });
+    return;
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Shredding Charge: ${mortal} mortal damage on ${target.name}.`,
+  });
+  inflictMortalDamage(ctx, target, mortal, 'Shredding Charge');
+}
+
+registerAbility({
+  id: SHREDDING_CHARGE_ID,
+  name: 'Shredding Charge',
+  kind: 'activated',
+  bsdata: true,
 });

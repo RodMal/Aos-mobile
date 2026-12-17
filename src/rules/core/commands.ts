@@ -174,6 +174,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Morga the Mighty: a visible friendly Ogor Mawtribes Infantry unit wholly within 12" gets, for the rest of the turn: while it has had no damage points allocated this phase, 1 mortal damage on the attacking unit for each unmodified hit roll of 1 for a combat attack that targets it; once it has, +1 Attacks for its melee weapons.',
   },
+  silverSummoner: {
+    id: 'silverSummoner',
+    name: 'Silver Summoner',
+    cost: 1,
+    phases: ['movement'],
+    turn: 'your',
+    implemented: true,
+    effect:
+      'A destroyed friendly non-Warflock Arcanite unit: set up a replacement unit with half its models (rounding up) more than 9" from all enemy units and wholly within 12" of a friendly Argent Shard visible to the Hero.',
+  },
 };
 
 /**

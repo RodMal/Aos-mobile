@@ -116,6 +116,8 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Scaled Protectors (2026)      | Sunblood Pack                    | 0c76-2101-7a61-c56c | Implemented | `seraphonD1g.test.ts`; I603                                  | D1g  |
 | Venomites (2026)              | Sunblood Pack                    | 0c9a-83a3-310f-ca7b | Implemented | `seraphonD1g.test.ts`; I604                                  | D1g  |
 | Sacred Edifice                | Realmshaper Engine               | a2c5-1d2c-f359-001d | Implemented | `seraphonD1g.test.ts`; I605                                  | D1g  |
+| Invigorated by Slaughter      | Aggradon Lancers                 | 368b-40e7-fe7b-884f | Implemented | `seraphonD1g.test.ts`; I606                                  | D1g  |
+| Shredding Charge              | Aggradon Lancers                 | e9ee-bb96-f756-7cce | Implemented | `seraphonD1g.test.ts`; I607                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |
@@ -712,7 +714,7 @@ Counts: **116 implemented, 0 partly, 0 missing** (116 rows). These rows are not 
 
 Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the three fate abilities), the Argent Shard, every formation and enhancement (Heroic Traits, Artefacts of Power and Visions of Fate), every warscroll ability, the faction's two spell lores and its own manifestation lore, Manifestations of Tzeentch, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no prayer lore. DT6 is the warscrolls of the owner's list (`docs/factions/disciples-of-tzeentch.md`, The list: Lord of Change, Blue Horrors and Brimstone Horrors, Chaos Spawn of Tzeentch, Fatemaster, Tzaangors, Curseling, Kairic Acolytes, Fateskimmer, Burning Chariot of Tzeentch, Screamers of Tzeentch (Scourge of Aqshy)); the rest of the range is batched by kind. Beast (`8e01-c681-8a44-8f44`, on both Screamers warscrolls and the Chaos Spawn) is already written for Ogor Mawtribes and keyed by id, so it may apply to these units as they are; its rows stay Missing until a DT test shows it. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **9 implemented, 0 partly, 96 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (20), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (19), DT6e Daemon units (9), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **25 implemented, 0 partly, 80 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (20), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (19), DT6e Daemon units (9), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                          | Unit or group                                      | BSData id           | Status                  | Task |
 | -------------------------------- | -------------------------------------------------- | ------------------- | ----------------------- | ---- |
@@ -725,22 +727,22 @@ Counts: **9 implemented, 0 partly, 96 missing** (105 rows). These rows are not i
 | Destined for Battle              | Battle traits (fate)                               | 2f2b-6eac-02fb-0053 | Implemented (DT4, I504) | DT4  |
 | Magical Focus                    | Argent Shard (faction terrain)                     | 70b3-9ca8-4148-e08e | Implemented (DT4, I506) | DT4  |
 | Sorcerous Duplication            | Argent Shard (faction terrain)                     | f149-7071-dc56-90f9 | Implemented (DT4, I505) | DT4  |
-| Cometh the Hour                  | Fated Blades (formation)                           | c578-9f94-a67e-9f69 | Missing                 | DT5  |
-| Inevitable Ending                | Malevolent Schemers (formation)                    | 5d4e-46d1-468b-9a7e | Missing                 | DT5  |
-| Twist of Fate                    | Denizens of the Silver Tower (formation)           | 58c0-e1ca-5ae-5ff6  | Missing                 | DT5  |
-| Hideous Unpredictability         | Mutants and Mad Things (formation)                 | 51d9-272f-f541-22d1 | Missing                 | DT5  |
-| Silver Summoner                  | Heroic Traits                                      | 7ba6-cf74-8a9-c34d  | Missing                 | DT5  |
-| Grand Illusionist                | Heroic Traits                                      | fe09-e45f-e8b6-2693 | Missing                 | DT5  |
-| Devolving Aura                   | Heroic Traits                                      | e626-a0db-fca3-d781 | Missing                 | DT5  |
-| Tome of Scorched Insight         | Artefacts of Power                                 | 5211-25a8-b5cb-0952 | Missing                 | DT5  |
-| The Searing Eye                  | Artefacts of Power                                 | a146-fd5d-729e-2453 | Missing                 | DT5  |
-| The Five Verses of Volarian      | Artefacts of Power                                 | d49c-367f-ade1-d9b9 | Missing                 | DT5  |
-| Kairic Tome                      | Artefacts of Power                                 | db0a-160b-6531-3502 | Missing                 | DT5  |
-| Fate Slicer                      | Artefacts of Power                                 | 8dea-5426-44ad-d9ab | Missing                 | DT5  |
-| Cloaked in Wyrdflame             | Artefacts of Power                                 | e686-c59b-db73-2b36 | Missing                 | DT5  |
-| Vision of Defiant Supremacy      | Visions of Fate                                    | 21ee-d30b-7e0c-6852 | Missing                 | DT5  |
-| Vision of Destined Conquest      | Visions of Fate                                    | 02cf-b254-4f31-d244 | Missing                 | DT5  |
-| Vision of Arcane Sacrifice       | Visions of Fate                                    | 62d7-0f55-833e-52ad | Missing                 | DT5  |
+| Cometh the Hour                  | Fated Blades (formation)                           | c578-9f94-a67e-9f69 | Implemented (DT5, I507) | DT5  |
+| Inevitable Ending                | Malevolent Schemers (formation)                    | 5d4e-46d1-468b-9a7e | Implemented (DT5, I508) | DT5  |
+| Twist of Fate                    | Denizens of the Silver Tower (formation)           | 58c0-e1ca-5ae-5ff6  | Implemented (DT5, I509) | DT5  |
+| Hideous Unpredictability         | Mutants and Mad Things (formation)                 | 51d9-272f-f541-22d1 | Implemented (DT5, I510) | DT5  |
+| Silver Summoner                  | Heroic Traits                                      | 7ba6-cf74-8a9-c34d  | Implemented (DT5, I511) | DT5  |
+| Grand Illusionist                | Heroic Traits                                      | fe09-e45f-e8b6-2693 | Implemented (DT5, I512) | DT5  |
+| Devolving Aura                   | Heroic Traits                                      | e626-a0db-fca3-d781 | Implemented (DT5, I513) | DT5  |
+| Tome of Scorched Insight         | Artefacts of Power                                 | 5211-25a8-b5cb-0952 | Implemented (DT5, I514) | DT5  |
+| The Searing Eye                  | Artefacts of Power                                 | a146-fd5d-729e-2453 | Implemented (DT5, I515) | DT5  |
+| The Five Verses of Volarian      | Artefacts of Power                                 | d49c-367f-ade1-d9b9 | Implemented (DT5)       | DT5  |
+| Kairic Tome                      | Artefacts of Power                                 | db0a-160b-6531-3502 | Implemented (DT5, I516) | DT5  |
+| Fate Slicer                      | Artefacts of Power                                 | 8dea-5426-44ad-d9ab | Implemented (DT5, I517) | DT5  |
+| Cloaked in Wyrdflame             | Artefacts of Power                                 | e686-c59b-db73-2b36 | Implemented (DT5)       | DT5  |
+| Vision of Defiant Supremacy      | Visions of Fate                                    | 21ee-d30b-7e0c-6852 | Implemented (DT5, I518) | DT5  |
+| Vision of Destined Conquest      | Visions of Fate                                    | 02cf-b254-4f31-d244 | Implemented (DT5, I519) | DT5  |
+| Vision of Arcane Sacrifice       | Visions of Fate                                    | 62d7-0f55-833e-52ad | Implemented (DT5, I520) | DT5  |
 | Battle Damaged                   | Lord of Change                                     | b434-af4d-9572-8e93 | Missing                 | DT6  |
 | Summon Daemons of Tzeentch       | Lord of Change                                     | 54ed-e5a1-df72-8177 | Missing                 | DT6  |
 | Temporal Manipulation            | Lord of Change                                     | 2591-cb94-c62f-6a73 | Missing                 | DT6  |
