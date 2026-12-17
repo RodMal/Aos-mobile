@@ -1,6 +1,6 @@
 /**
  * M5m offline test: the NPC that learned from the scripted owner does not fall more than 5
- * points (win rate) below the champion against the plain baseline over the 20 test seeds (each
+ * points (win rate) below the champion against the plain baseline over the 40 test seeds (each
  * with both sides). CI: shard 2 of the simulations.
  */
 import { describe, expect, it } from 'vitest';
@@ -16,5 +16,5 @@ describe.runIf(inShard(2))('the learned NPC against the plain baseline (M5m)', (
     expect(withMemory.wins / withMemory.games).toBeGreaterThanOrEqual(
       without.wins / without.games - 0.05,
     );
-  }, 900_000);
+  }, 1_800_000);
 });

@@ -987,15 +987,26 @@ describe('Warscroll abilities and enhancements (DK6)', () => {
   const rolled = (label: string, pass: (d: number) => boolean) => (r: { events: GameEvent[] }) =>
     r.events.some((x) => x.t === 'roll' && x.label.startsWith(label) && pass(x.dice[0]!));
 
-  it(`Paragon of Slaughter (${PARAGON_OF_SLAUGHTER_ID}): +1 Rend for an Infantry unit's melee weapons on a 3+ out of combat`, () => {
-    const s = fresh();
-    const glad = named(s, 'High Gladiatrix');
-    const sisters = named(s, 'Blood Sisters');
-    const sq = named(s, 'The Shadow Queen');
-    placeUnit(scenario, s, glad.id, 20, 22);
-    placeUnit(scenario, s, sisters.id, 20, 28);
-    placeUnit(scenario, s, sq.id, 28, 22);
-    const option = abilityOption(s, glad, PARAGON_OF_SLAUGHTER_ID);
+  it(`Paragon of Slaughter (${PARAGON_OF_SLAUGHTER_ID}): in your combat phase, +1 Rend for an Infantry unit's melee weapons on a 3+ out of combat`, () => {
+    const base = fresh();
+    const glad = named(base, 'High Gladiatrix');
+    const sisters = named(base, 'Blood Sisters');
+    const sq = named(base, 'The Shadow Queen');
+    const hags = named(base, 'Blood Hags');
+    const kroxi = named(base, 'Kroxigor');
+    keepOnly(base, [glad.id, sisters.id, sq.id, hags.id, kroxi.id]);
+    placeUnit(scenario, base, glad.id, 20, 22);
+    placeUnit(scenario, base, sisters.id, 20, 28);
+    placeUnit(scenario, base, sq.id, 28, 22);
+    // A fight elsewhere, so the combat phase has picks.
+    placeUnit(scenario, base, hags.id, 50, 22);
+    const edge = Math.max(...named(base, hags.name).models.map((m) => m.x));
+    placeUnit(scenario, base, kroxi.id, edge + 2, 22);
+    // Not in the hero phase (December 2026: "Your Combat Phase").
+    expect(abilityOption(base, named(base, glad.name), PARAGON_OF_SLAUGHTER_ID)).toBeUndefined();
+    const s = skipWindows(engine, enterCombat(engine, base));
+    expect(engine.decision(s)).toMatchObject({ kind: 'fightPick', player: 0 });
+    const option = abilityOption(s, named(s, glad.name), PARAGON_OF_SLAUGHTER_ID);
     expect(option?.targets).toContain(sisters.id);
     // Infantry only: not the Shadow Queen.
     expect(option?.targets).not.toContain(sq.id);
@@ -1005,7 +1016,6 @@ describe('Warscroll abilities and enhancements (DK6)', () => {
       abilityId: PARAGON_OF_SLAUGHTER_ID,
       target: sisters.id,
     };
-    const kroxi = named(s, 'Kroxigor');
     const rend = (t: GameState) => {
       const b = named(t, 'Blood Sisters');
       return attackModifiers(scenario, t, {
@@ -1025,7 +1035,8 @@ describe('Warscroll abilities and enhancements (DK6)', () => {
       rolled('Paragon of Slaughter', (d) => d >= 3),
     ).state;
     expect(rend(hit)).toBe(before + 1);
-    // Once per turn for the army.
+    // The fight pick stays with the player, and it is once per turn for the army.
+    expect(engine.decision(hit)).toMatchObject({ kind: 'fightPick', player: 0 });
     expect(abilityOption(hit, named(hit, glad.name), PARAGON_OF_SLAUGHTER_ID)).toBeUndefined();
     const miss = applyUntil(
       engine,
@@ -1667,6 +1678,28 @@ describe('The NPC plays Daughters of Khaine (DK8)', () => {
       unit: sisters.id,
       abilityId: CRYSTAL_TOUCH_ID,
       target: guard.id,
+    });
+  });
+
+  it('uses Paragon of Slaughter at its fight pick, on the Infantry unit in combat', () => {
+    const s = fresh();
+    const glad = named(s, 'High Gladiatrix');
+    const sisters = named(s, 'Blood Sisters');
+    const hags = named(s, 'Blood Hags');
+    const guard = named(s, 'Saurus Guard');
+    keepOnly(s, [glad.id, sisters.id, hags.id, guard.id]);
+    placeUnit(scenario, s, glad.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    placeUnit(scenario, s, hags.id, 26, 22);
+    const edge = Math.max(...named(s, hags.name).models.map((m) => m.x));
+    placeUnit(scenario, s, guard.id, edge + 2, 22);
+    const t = skipWindows(engine, enterCombat(engine, s));
+    expect(engine.decision(t)).toMatchObject({ kind: 'fightPick', player: 0 });
+    expect(npc(t)).toEqual({
+      t: 'ability',
+      unit: glad.id,
+      abilityId: PARAGON_OF_SLAUGHTER_ID,
+      target: hags.id,
     });
   });
 

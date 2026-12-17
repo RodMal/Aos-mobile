@@ -21,6 +21,9 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
   const name = state.units[option.unit]?.name ?? option.unit;
   const target = state.units[roll.target]?.name ?? roll.target;
   const source = roll.source ?? 'Glamourweave';
+  // Glamourweave is once per turn since the December 2026 battlescroll (I96); other sources
+  // (Calculate Firing Solution) stay once per phase.
+  const period = source === 'Glamourweave' ? 'turn' : 'phase';
   return (
     <Modal title={source} testId="reaction">
       <p data-testid="reroll-text">
@@ -37,8 +40,8 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
         )}
       </p>
       <p className="muted small">
-        {source} lets this unit re-roll one {roll.kind} roll each phase. Keep it to use the re-roll
-        on a later failed {ROLL_NAMES[roll.kind]} this phase.
+        {source} lets this unit re-roll one {roll.kind} roll each {period}. Keep it to use the
+        re-roll on a later failed {ROLL_NAMES[roll.kind]} this {period}.
       </p>
       <div className="stack">
         <button className="btn wide" data-testid="reaction-see-map" onClick={() => setPeek(true)}>
