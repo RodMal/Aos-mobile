@@ -59,9 +59,9 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT6d to DT7 Disciples of Tzeentch abilities
+### DT7 Disciples of Tzeentch abilities
 
-- **After DT6c** (DT0 to DT6c are done: `docs/factions/disciples-of-tzeentch.md`; DT4 added the fate points, masked by illusion, the damage-pool question and the spell-focus hooks; DT5 the formations and enhancements, with casting roll reactions that set the roll, bar unbinding or act on the casting dice; DT6 the warscrolls of the built-in list, with a power level penalty from a warscroll, a move that must end closer to a unit and a spell cast in combat as if in the hero phase, but for Split Again and Immolation, left to DT6f; DT6b and DT6c the Arcanite heroes and units, with your own army unbinding its spell, successful ward rolls that pass damage on, a set-up in combat that counts as a charge and an aura that cuts an enemy's Move); batches as lettered in the DT2 audit
+- **After DT6e** (DT0 to DT6e are done: `docs/factions/disciples-of-tzeentch.md`; DT4 added the fate points, masked by illusion, the damage-pool question and the spell-focus hooks; DT5 the formations and enhancements, with casting roll reactions that set the roll, bar unbinding or act on the casting dice; DT6 the warscrolls of the built-in list, with a power level penalty from a warscroll, a move that must end closer to a unit and a spell cast in combat as if in the hero phase, but for Split Again and Immolation, left to DT6f; DT6b and DT6c the Arcanite heroes and units, with your own army unbinding its spell, successful ward rolls that pass damage on, a set-up in combat that counts as a charge and an aura that cuts an enemy's Move; DT6d and DT6e the Daemon heroes and units, with a casting dice matched to the highest, a re-roll of one casting dice, a spell cast on a dice roll, a free command, a charge barred from ending near a unit, ward rolls read by an ability and Redeploy after set-up, but for Master of Destiny and Arch-Deceiver, left to DT6g, and Lunatic Demise, left to DT6f); batches as lettered in the DT2 audit
 - **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
 - **Touches**: rules, engine
 - **Done when** (each batch): playbook step 4. The Lore of Fate and the Lore of Change (DT7) are what give the faction's Wizards spells to cast; until then Destined Arcana and Magical Focus have only summons to work with.
@@ -71,7 +71,14 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **After DT6**
 - **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
 - **Touches**: engine, rules
-- **Done when**: the Blue Horrors and Brimstone Horrors unit holds two kinds of model, and Brimstone Horrors can be added beyond the models it has now. The engine keeps one model slot (and base) per starting model, so Split Again (`4f6d-2336-aa0a-8434`, a Brimstone Horror added for each slain Blue Horror on a 3+, up to the starting number of Brimstone Horrors) and Immolation (`c224-674c-4a9e-5cf0`, slain Brimstone Horrors cannot be returned, and a replacement unit has none) need models of a kind to be added and counted by kind first. Both rows are Missing in `docs/ABILITIES.md` until then.
+- **Done when**: the Blue Horrors and Brimstone Horrors unit holds two kinds of model, and Brimstone Horrors can be added beyond the models it has now. The engine keeps one model slot (and base) per starting model, so Split Again (`4f6d-2336-aa0a-8434`, a Brimstone Horror added for each slain Blue Horror on a 3+, up to the starting number of Brimstone Horrors) and Immolation (`c224-674c-4a9e-5cf0`, slain Brimstone Horrors cannot be returned, and a replacement unit has none) need models of a kind to be added and counted by kind first. Both rows are Missing in `docs/ABILITIES.md` until then. The Pink Horrors' Lunatic Demise (`3d6c-2e8b-dd95-ce35`: each slain Pink Horror returns up to 2 slain Blue Horrors to a friendly Blue Horrors and Brimstone Horrors unit within 12", or Petty Vengeance, 1 mortal damage on a 5+) waits on the same work, since Split needs Blue Horror models counted by kind; it is kept whole rather than shipped with Petty Vengeance alone.
+
+### DT6g Kairos Fateweaver and the Changeling: Master of Destiny and Arch-Deceiver
+
+- **After DT6e**
+- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
+- **Touches**: engine, rules
+- **Done when**: Master of Destiny (`632c-3ca6-184a-3150`, once per battle round, a casting, unbinding, banishment, hit, wound or save roll for a friendly unit nearby is replaced by an unmodifiable 6, or 9 for a 2D6 roll) needs a hook in each of those rolls, with the player asked before rolling; and Arch-Deceiver (`1c6b-97d0-ebea-f49c`, the Changeling masked by illusion casts a spell measured from a model of another friendly unit, which counts as the caster for Unbind) needs a cast by a unit in reserve. Both rows are Missing in `docs/ABILITIES.md` until then.
 
 ### DT8 The NPC plays Disciples of Tzeentch
 

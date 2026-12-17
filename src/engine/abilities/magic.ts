@@ -66,6 +66,7 @@ import {
   baseRollReactionId,
   ritualPointsBarred,
   extraRollDieEffect,
+  diceCastEffect,
   getAbility,
   legalTargetsForSpec,
   spendEffect,
@@ -1066,6 +1067,31 @@ export function declareAbility(
       castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
       return;
     }
+    // Scrolls of Sorcery: no casting roll for the next non-Summon spell; a dice instead, and the
+    // spell is cast on that value or more and cannot be unbound.
+    const diceCast = def.kind === 'spell' ? diceCastEffect(ctx.s, unit) : undefined;
+    if (diceCast) {
+      spendEffect(ctx.s, diceCast);
+      const need = getAbility(diceCast.id)!.effectDiceCast!;
+      const die = rollD6(ctx);
+      ctx.events.push({ t: 'roll', player: unit.owner, label: diceCast.name, dice: [die] });
+      const ok = die >= need;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: cv,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+        fixedBy: `${diceCast.name}, a roll of ${die} (${need}+)`,
+      });
+      if (!ok) return;
+      castSucceeded(ctx, unit, def, target, cv, targets, portal, relay, focus, false);
+      return;
+    }
     const reactions = takenRollReactions(ctx.s, taken);
     const unbindable = !reactions.some((r) => r.def.rollReaction!.cannotBeUnbound);
     // Tome of Scorched Insight: a set casting roll that cannot be modified; no dice are rolled.
@@ -1087,6 +1113,7 @@ export function declareAbility(
         success: ok,
         miscast: false,
         fixed: true,
+        fixedBy: fixedBy.def.name,
       });
       if (!ok) return;
       castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus, unbindable);
@@ -1126,6 +1153,28 @@ export function declareAbility(
         text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${reroll}).`,
       });
       dice = roll2D6(ctx);
+    }
+    // Arcane Tome: 1 of the casting dice is re-rolled, the lowest, when the casting roll would
+    // otherwise fail or be a miscast.
+    for (const r of reactions) {
+      if (!r.def.rollReaction!.rerollOneDie || (!isMiscast(dice) && totalOf(dice) >= cv)) continue;
+      const low = dice[0] <= dice[1] ? 0 : 1;
+      const again = rollD6(ctx);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name} re-rolls a casting dice of ${dice[low]}: ${again} (${r.def.name}).`,
+      });
+      dice = low === 0 ? [again, dice[1]] : [dice[0], again];
+    }
+    // Mastery of Magic: the lowest casting dice is changed to match the highest.
+    const matchHighest = unitGrants(ctx.scenario, ctx.s, unit).castMatchHighest;
+    if (matchHighest && dice[0] !== dice[1]) {
+      const high = Math.max(dice[0], dice[1]);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name}'s casting dice of ${Math.min(dice[0], dice[1])} becomes ${high} (${matchHighest}).`,
+      });
+      dice = [high, high];
     }
     // The Searing Eye: once the dice are rolled, a miscast or a bonus to the casting roll.
     let afterBonus = 0;

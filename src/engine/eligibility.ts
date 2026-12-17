@@ -1,5 +1,6 @@
 import { arcanePredatorPrey, harbingerStruck, inTendrils } from './abilities/manifestations.js';
 import {
+  COMMANDS,
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
 } from '../rules/core/commands.js';
@@ -68,9 +69,22 @@ export function commandBlocker(
     player,
     command,
     unit,
-    creepingDreadSurcharge(scenario, state, unit),
+    creepingDreadSurcharge(scenario, state, unit) -
+      freeCommandDiscount(scenario, state, unit, command),
     destroyedUnit,
   );
+}
+
+/** The cost a unit pays no command points for (Beacon of Sorcery: Magical Intervention), or 0. */
+function freeCommandDiscount(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  command: CommandId,
+): number {
+  if (unit.status !== 'battlefield') return 0;
+  const free = unitGrants(scenario, state, unit).freeCommands;
+  return free?.includes(command) ? COMMANDS[command].cost : 0;
 }
 
 /** Pays for a command, with Creeping Dread's extra point on the first command for a target. */
@@ -81,7 +95,9 @@ export function payCommand(
   command: CommandId,
   unit: UnitState,
 ): void {
-  const extra = creepingDreadSurcharge(scenario, state, unit);
+  const extra =
+    creepingDreadSurcharge(scenario, state, unit) -
+    freeCommandDiscount(scenario, state, unit, command);
   basePayCommand(state, player, command, unit, extra);
   const dread = state.creepingDread;
   if (dread && dread.targets.includes(unit.id) && !dread.spent.includes(unit.id)) {
@@ -223,7 +239,11 @@ export function canRedeploy(scenario: Scenario, state: GameState, unit: UnitStat
   if (inCombat(scenario, state, unit) || unit.moved !== null) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
   if (profileOf(scenario, unit).move <= 0) return false;
-  return !unitGrants(scenario, state, unit).cannotMove;
+  const grants = unitGrants(scenario, state, unit);
+  // Core 24.0: a unit set up this turn cannot use MOVE abilities in the movement phase, Redeploy
+  // included, unless an ability lets it (Puckish Misdirection).
+  if (unit.setUpThisTurn && !grants.redeployAfterSetUp) return false;
+  return !grants.cannotMove;
 }
 
 /**

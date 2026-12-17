@@ -28,6 +28,7 @@ import {
   slainRetaliationDice,
   unitGrants,
   wardRollModifier,
+  wardRolled,
   wardsSaved,
 } from './abilities/effects.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
@@ -523,6 +524,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     });
     // Soul-Deep Devotion: the target's successful ward rolls.
     wardsSaved(ctx, target, roll.damage + roll.mortal - ward.taken);
+    // Treacherous Bond: the target's ward rolls themselves.
+    wardRolled(ctx, target, ward.dice);
     if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
     if (roll.hitOnes) {
       afterHitOneRerolls(ctx, attacker, roll.hitOnes.rerolled, roll.hitOnes.missed);

@@ -719,7 +719,7 @@ Counts: **116 implemented, 0 partly, 0 missing** (116 rows). These rows are not 
 
 Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the three fate abilities), the Argent Shard, every formation and enhancement (Heroic Traits, Artefacts of Power and Visions of Fate), every warscroll ability, the faction's two spell lores and its own manifestation lore, Manifestations of Tzeentch, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no prayer lore. DT6 is the warscrolls of the owner's list (`docs/factions/disciples-of-tzeentch.md`, The list: Lord of Change, Blue Horrors and Brimstone Horrors, Chaos Spawn of Tzeentch, Fatemaster, Tzaangors, Curseling, Kairic Acolytes, Fateskimmer, Burning Chariot of Tzeentch, Screamers of Tzeentch (Scourge of Aqshy)); the rest of the range is batched by kind. Beast (`8e01-c681-8a44-8f44`, on both Screamers warscrolls and the Chaos Spawn) is written for Ogor Mawtribes and keyed by id; DT6 lays it on the Disciples of Tzeentch units whose warscrolls have it. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **63 implemented, 0 partly, 42 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (19), DT6e Daemon units (9), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **88 implemented, 0 partly, 17 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (17, and DT6g Master of Destiny and Arch-Deceiver, 2), DT6e Daemon units (8, and DT6f Lunatic Demise, 1), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                          | Unit or group                                      | BSData id           | Status                   | Task |
 | -------------------------------- | -------------------------------------------------- | ------------------- | ------------------------ | ---- |
@@ -788,34 +788,34 @@ Counts: **63 implemented, 0 partly, 42 missing** (105 rows). These rows are not 
 | Idolarc                          | Jade Obelisk                                       | 4012-a5a1-b555-1e4f | Implemented (DT6c, I547) | DT6c |
 | Chosen by the Stone              | Jade Obelisk                                       | a680-da5e-b884-307d | Implemented (DT6c, I547) | DT6c |
 | Brimstone Horror                 | Eyes of the Nine                                   | d5f8-8f27-c239-f421 | Implemented (DT6c, I548) | DT6c |
-| Battle Damaged                   | Kairos Fateweaver                                  | bb64-e4a2-79c-243c  | Missing                  | DT6d |
-| Master of Destiny                | Kairos Fateweaver                                  | 632c-3ca6-184a-3150 | Missing                  | DT6d |
-| Mastery of Magic                 | Kairos Fateweaver                                  | 3190-ba6f-d691-6ee7 | Missing                  | DT6d |
-| Fateful Reverse                  | Kairos Fateweaver                                  | 4ea0-d922-2fce-abab | Missing                  | DT6d |
-| Beacon of Sorcery                | Kairos Fateweaver                                  | fd9f-effb-821e-ae2c | Missing                  | DT6d |
-| Leaden Limbs                     | Gaunt Summoner                                     | 80a-b87-549e-bb08   | Missing                  | DT6d |
-| Masters of the Silver Towers     | Gaunt Summoner                                     | 52ed-0540-9465-91c0 | Missing                  | DT6d |
-| All Belongs to Tzeentch          | Gaunt Summoner                                     | 156c-f17a-1a1d-eaea | Missing                  | DT6d |
-| Masters of the Silver Towers     | Gaunt Summoner on Disc of Tzeentch                 | 65d7-7943-73eb-eff1 | Missing                  | DT6d |
-| Arcane Imprisonment              | Gaunt Summoner on Disc of Tzeentch                 | bfd6-8c94-ffde-524c | Missing                  | DT6d |
-| All Belongs to Tzeentch          | Gaunt Summoner on Disc of Tzeentch                 | 94eb-13e1-e74-a9b6  | Missing                  | DT6d |
-| Locus of Command                 | Changecaster, Herald of Tzeentch                   | 11e7-b989-4a01-aa77 | Missing                  | DT6d |
-| Weapon Curse                     | Changecaster, Herald of Tzeentch                   | 47c4-4f07-320b-2374 | Missing                  | DT6d |
-| Arcane Tome                      | Fluxmaster, Herald of Tzeentch on Disc             | a74a-3a6a-39a9-e0f1 | Missing                  | DT6d |
-| Arch-Deceiver                    | The Changeling                                     | 1c6b-97d0-ebea-f49c | Missing                  | DT6d |
-| Puckish Misdirection             | The Changeling                                     | 2d39-8af0-b6f3-567e | Missing                  | DT6d |
-| Whispers of Treachery            | The Changeling                                     | 1b63-b0b4-f62b-d5be | Missing                  | DT6d |
-| Treacherous Bond                 | The Blue Scribes                                   | 447e-48cc-0bee-0e9c | Missing                  | DT6d |
-| Scrolls of Sorcery               | The Blue Scribes                                   | 00b1-47b7-8351-0407 | Missing                  | DT6d |
-| Lunatic Demise                   | Pink Horrors                                       | 3d6c-2e8b-dd95-ce35 | Missing                  | DT6e |
-| Capricious Wyrdflame             | Flamers of Tzeentch                                | 42b3-f56-7cfc-732c  | Missing                  | DT6e |
-| Lingering Burns                  | Flamers of Tzeentch                                | 8238-83a5-ff30-fc34 | Missing                  | DT6e |
-| Unnatural Heat                   | Exalted Flamer of Tzeentch                         | d88d-41d0-d5a6-7a7a | Missing                  | DT6e |
-| Heart of the Inferno             | Exalted Flamer of Tzeentch                         | 5a44-65da-9087-8d85 | Missing                  | DT6e |
-| Drawn to Magic                   | Screamers of Tzeentch                              | c684-62c5-67a7-5254 | Missing                  | DT6e |
-| Beast                            | Screamers of Tzeentch                              | 8e01-c681-8a44-8f44 | Missing                  | DT6e |
-| Power Leech                      | Ephilim's Pandaemonium                             | e145-3ad5-f780-3624 | Missing                  | DT6e |
-| Keeper of the Pandaemonium       | Ephilim's Pandaemonium                             | eacf-6ed8-4f05-6617 | Missing                  | DT6e |
+| Battle Damaged                   | Kairos Fateweaver                                  | bb64-e4a2-79c-243c  | Implemented (DT6d)       | DT6d |
+| Master of Destiny                | Kairos Fateweaver                                  | 632c-3ca6-184a-3150 | Missing                  | DT6g |
+| Mastery of Magic                 | Kairos Fateweaver                                  | 3190-ba6f-d691-6ee7 | Implemented (DT6d, I549) | DT6d |
+| Fateful Reverse                  | Kairos Fateweaver                                  | 4ea0-d922-2fce-abab | Implemented (DT6d, I550) | DT6d |
+| Beacon of Sorcery                | Kairos Fateweaver                                  | fd9f-effb-821e-ae2c | Implemented (DT6d, I551) | DT6d |
+| Leaden Limbs                     | Gaunt Summoner                                     | 80a-b87-549e-bb08   | Implemented (DT6d, I552) | DT6d |
+| Masters of the Silver Towers     | Gaunt Summoner                                     | 52ed-0540-9465-91c0 | Implemented (DT6d)       | DT6d |
+| All Belongs to Tzeentch          | Gaunt Summoner                                     | 156c-f17a-1a1d-eaea | Implemented (DT6d, I553) | DT6d |
+| Masters of the Silver Towers     | Gaunt Summoner on Disc of Tzeentch                 | 65d7-7943-73eb-eff1 | Implemented (DT6d)       | DT6d |
+| Arcane Imprisonment              | Gaunt Summoner on Disc of Tzeentch                 | bfd6-8c94-ffde-524c | Implemented (DT6d, I554) | DT6d |
+| All Belongs to Tzeentch          | Gaunt Summoner on Disc of Tzeentch                 | 94eb-13e1-e74-a9b6  | Implemented (DT6d, I553) | DT6d |
+| Locus of Command                 | Changecaster, Herald of Tzeentch                   | 11e7-b989-4a01-aa77 | Implemented (DT6d)       | DT6d |
+| Weapon Curse                     | Changecaster, Herald of Tzeentch                   | 47c4-4f07-320b-2374 | Implemented (DT6d)       | DT6d |
+| Arcane Tome                      | Fluxmaster, Herald of Tzeentch on Disc             | a74a-3a6a-39a9-e0f1 | Implemented (DT6d, I555) | DT6d |
+| Arch-Deceiver                    | The Changeling                                     | 1c6b-97d0-ebea-f49c | Missing                  | DT6g |
+| Puckish Misdirection             | The Changeling                                     | 2d39-8af0-b6f3-567e | Implemented (DT6d, I562) | DT6d |
+| Whispers of Treachery            | The Changeling                                     | 1b63-b0b4-f62b-d5be | Implemented (DT6d)       | DT6d |
+| Treacherous Bond                 | The Blue Scribes                                   | 447e-48cc-0bee-0e9c | Implemented (DT6d, I556) | DT6d |
+| Scrolls of Sorcery               | The Blue Scribes                                   | 00b1-47b7-8351-0407 | Implemented (DT6d)       | DT6d |
+| Lunatic Demise                   | Pink Horrors                                       | 3d6c-2e8b-dd95-ce35 | Missing                  | DT6f |
+| Capricious Wyrdflame             | Flamers of Tzeentch                                | 42b3-f56-7cfc-732c  | Implemented (DT6e, I557) | DT6e |
+| Lingering Burns                  | Flamers of Tzeentch                                | 8238-83a5-ff30-fc34 | Implemented (DT6e, I558) | DT6e |
+| Unnatural Heat                   | Exalted Flamer of Tzeentch                         | d88d-41d0-d5a6-7a7a | Implemented (DT6e, I557) | DT6e |
+| Heart of the Inferno             | Exalted Flamer of Tzeentch                         | 5a44-65da-9087-8d85 | Implemented (DT6e)       | DT6e |
+| Drawn to Magic                   | Screamers of Tzeentch                              | c684-62c5-67a7-5254 | Implemented (DT6e, I559) | DT6e |
+| Beast                            | Screamers of Tzeentch                              | 8e01-c681-8a44-8f44 | Implemented (DT6e)       | DT6e |
+| Power Leech                      | Ephilim's Pandaemonium                             | e145-3ad5-f780-3624 | Implemented (DT6e, I560) | DT6e |
+| Keeper of the Pandaemonium       | Ephilim's Pandaemonium                             | eacf-6ed8-4f05-6617 | Implemented (DT6e, I561) | DT6e |
 | Shield of Fate                   | Lore of Fate                                       | 4312-c1f4-bd9-b99f  | Missing                  | DT7  |
 | Wyrdflame Haze                   | Lore of Fate                                       | bb2c-e4ec-f732-bfe8 | Missing                  | DT7  |
 | Infernal Gateway                 | Lore of Fate                                       | 8b94-2e2f-f247-3305 | Missing                  | DT7  |

@@ -50,6 +50,10 @@ let shootHookCount = 0;
 /** How many registered abilities have `ownUnbind` (Spellmaster) and `onWardsSaved` (Soul-Deep Devotion). */
 let ownUnbindCount = 0;
 let wardsSavedCount = 0;
+/** How many registered abilities have `onWardRolls` (Treacherous Bond). */
+let wardRollsCount = 0;
+/** Abilities with `chargeEndExclusion` (Masters of the Silver Towers). */
+let chargeExclusionCache: AbilityDefinition[] | null = null;
 let traitCache: AbilityDefinition[] | null = null;
 let hideCache: AbilityDefinition[] | null = null;
 let firstDamageCache: AbilityDefinition[] | null = null;
@@ -71,6 +75,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.ownUnbind) ownUnbindCount++;
   if (had?.onWardsSaved) wardsSavedCount--;
   if (def.onWardsSaved) wardsSavedCount++;
+  if (had?.onWardRolls) wardRollsCount--;
+  if (def.onWardRolls) wardRollsCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
     !!(d?.hitOneRerolls || d?.afterHitOneRerolls || d?.afterShoot);
   if (shootHooks(had)) shootHookCount--;
@@ -85,6 +91,7 @@ export function registerAbility(def: AbilityDefinition): void {
   auraDefenceCache = null;
   saveCache = undefined;
   eruptionCache = null;
+  chargeExclusionCache = null;
 }
 
 /** Abilities whose holders change attacks that target their army's units (`auraDefenceModifiers`). */
@@ -525,6 +532,45 @@ export function wardsSaved(ctx: StepCtx, unit: UnitState, saved: number): void {
   for (const a of abilitiesOf(ctx.scenario, unit)) {
     REGISTRY.get(a.id)?.onWardsSaved?.(ctx, unit, saved);
   }
+}
+
+/** `unit` made ward rolls (`dice`, unmodified): its abilities that read them hear of it. */
+export function wardRolled(ctx: StepCtx, unit: UnitState, dice: readonly number[]): void {
+  if (wardRollsCount === 0 || dice.length === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    REGISTRY.get(a.id)?.onWardRolls?.(ctx, unit, dice);
+  }
+}
+
+/**
+ * The units `charger` cannot end a charge move within 1/2" of: those named by the
+ * `chargeEndExclusion` of enemy units on the battlefield (Masters of the Silver Towers).
+ */
+export function chargeExclusions(
+  scenario: Scenario,
+  state: GameState,
+  charger: UnitState,
+): UnitState[] {
+  chargeExclusionCache ??= [...REGISTRY.values()].filter((d) => d.chargeEndExclusion);
+  if (chargeExclusionCache.length === 0) return [];
+  const out: UnitState[] = [];
+  for (const source of unitsOf(state, charger.owner === 0 ? 1 : 0)) {
+    const abilities = profileOf(scenario, source).abilities;
+    for (const def of chargeExclusionCache) {
+      if (!abilities.some((a) => a.id === def.id)) continue;
+      for (const u of def.chargeEndExclusion!(source, charger, scenario, state)) {
+        if (!out.includes(u)) out.push(u);
+      }
+    }
+  }
+  return out;
+}
+
+/** The effect on `wizard` that replaces its next casting roll with a dice (Scrolls of Sorcery). */
+export function diceCastEffect(state: GameState, wizard: UnitState): ActiveEffect | undefined {
+  return (state.effects ?? []).find(
+    (e) => e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectDiceCast !== undefined,
+  );
 }
 
 /** The unmodified hit rolls of 1 `attacker` may re-roll in its current Shoot ability. */
@@ -1135,6 +1181,11 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.noFightThroughThePain) into.noFightThroughThePain = true;
   if (add.cannotBeSetUpElsewhere) into.cannotBeSetUpElsewhere = true;
+  if (add.castMatchHighest) into.castMatchHighest = add.castMatchHighest;
+  if (add.freeCommands) {
+    into.freeCommands = [...new Set([...(into.freeCommands ?? []), ...add.freeCommands])];
+  }
+  if (add.redeployAfterSetUp) into.redeployAfterSetUp = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;

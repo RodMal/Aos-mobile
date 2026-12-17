@@ -10,6 +10,7 @@ import {
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
+  chargeExclusions,
   hasEffectiveKeyword,
   pileInPrevented,
   pileInTarget,
@@ -399,6 +400,20 @@ export function checkMovePlacement(
         code: 'NOT_IN_CHARGE_RANGE',
         message: 'A charge must end with a model within ½" of an enemy unit.',
       });
+    }
+    // Masters of the Silver Towers: no model may end within 1/2" of these units.
+    for (const barred of chargeExclusions(scenario, state, unit)) {
+      const bfps = unitFootprints(scenario, barred);
+      const near = placement.models.filter((m) =>
+        bfps.some((b) => !footprintGapAtLeast(ends.get(m.i)!, b, CHARGE_END_RANGE + DIST_EPS)),
+      );
+      if (near.length > 0) {
+        violations.push({
+          code: 'NOT_IN_CHARGE_RANGE',
+          message: `A charge cannot end within ½" of ${barred.name}.`,
+          models: near.map((m) => m.i),
+        });
+      }
     }
   }
 

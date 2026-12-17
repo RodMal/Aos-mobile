@@ -1352,6 +1352,8 @@ export type GameEvent =
       miscast: boolean;
       /** A set value was used instead of a casting roll (Coatl Familiar's 7); `dice` is [0, 0]. */
       fixed?: boolean;
+      /** The ability that set it, when not Coatl Familiar (Tome of Scorched Insight, Scrolls of Sorcery). */
+      fixedBy?: string;
     }
   | {
       t: 'unbind';
