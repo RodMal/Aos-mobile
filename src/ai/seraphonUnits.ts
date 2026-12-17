@@ -51,6 +51,7 @@ import {
 } from '../rules/factions/seraphonExtension.js';
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import {
+  CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_ID,
   FURY_OF_THE_PACK_ID,
   SCORCHING_SPLASH_ID,
@@ -130,6 +131,9 @@ export function seraphonUnitsReaction(
     const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
     switch (o.abilityId) {
       case GAUNTLET_OF_SERPENTS_ID:
+        return abilityAction(o.unit, o.abilityId);
+      case CHARGEBREAKERS_ID:
+        // +1 Damage for the Kroxigor's melee weapons for the turn: always worth it.
         return abilityAction(o.unit, o.abilityId);
       case ENFORCER_IDS[0]:
       case ENFORCER_IDS[1]:
