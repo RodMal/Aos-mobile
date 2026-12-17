@@ -59,13 +59,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT7 Disciples of Tzeentch abilities
-
-- **After DT6e** (DT0 to DT6e are done: `docs/factions/disciples-of-tzeentch.md`; DT4 added the fate points, masked by illusion, the damage-pool question and the spell-focus hooks; DT5 the formations and enhancements, with casting roll reactions that set the roll, bar unbinding or act on the casting dice; DT6 the warscrolls of the built-in list, with a power level penalty from a warscroll, a move that must end closer to a unit and a spell cast in combat as if in the hero phase, but for Split Again and Immolation, left to DT6f; DT6b and DT6c the Arcanite heroes and units, with your own army unbinding its spell, successful ward rolls that pass damage on, a set-up in combat that counts as a charge and an aura that cuts an enemy's Move; DT6d and DT6e the Daemon heroes and units, with a casting dice matched to the highest, a re-roll of one casting dice, a spell cast on a dice roll, a free command, a charge barred from ending near a unit, ward rolls read by an ability and Redeploy after set-up, but for Master of Destiny and Arch-Deceiver, left to DT6g, and Lunatic Demise, left to DT6f); batches as lettered in the DT2 audit
-- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
-- **Touches**: rules, engine
-- **Done when** (each batch): playbook step 4. The Lore of Fate and the Lore of Change (DT7) are what give the faction's Wizards spells to cast; until then Destined Arcana and Magical Focus have only summons to work with.
-
 ### DT6f Blue Horrors and Brimstone Horrors: Split Again and Immolation
 
 - **After DT6**
@@ -82,7 +75,7 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 ### DT8 The NPC plays Disciples of Tzeentch
 
-- **After DT7**
+- **After DT7** (DT4 to DT7 are done but for DT6f and DT6g; DT7 added the Lore of Fate, the Lore of Change and the Manifestations of Tzeentch, with a spell's own hook on its declaration and a free cast, from a list of spells, that does not count toward the caster's spells. The baseline NPC already casts the summons and the targeted spells, but never Wyrdflame Haze or Fold Reality, which pick no target; it takes the default of each question, the higher Radiant Transmogrification die included)
 - **Tier**: sonnet+review
 - **Touches**: ai
 - **Done when**: playbook step 5 (plan, The NPC).

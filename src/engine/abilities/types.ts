@@ -280,6 +280,12 @@ export interface AbilityDefinition {
    */
   destroyedTargets?: (scenario: Scenario, state: GameState, caster: UnitState) => UnitState[];
   canUse?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
+  /**
+   * A Spell or Summon once it is declared with its target, before the casting roll, whatever the
+   * roll then does (Bolt of Tzeentch: a unit picked as its target cannot be picked again this
+   * turn).
+   */
+  onDeclare?: (ctx: StepCtx, caster: UnitState, target: UnitState | undefined) => void;
   resolve?: (args: AbilityResolveArgs) => void;
   /** Attack modifiers evaluated when an ActiveEffect with `effect.id === def.id` is in play. */
   effectModifiers?: (

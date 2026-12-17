@@ -491,6 +491,17 @@ export type Frame =
        * the Unlimited keyword and as if the unit had not cast any spells this turn.
        */
       free?: string;
+      /**
+       * With `free`: the only spells the unit may cast now, whether or not it knows them
+       * (Compendium of Darkness: a spell from the Lore of Change or the Lore of Fate).
+       */
+      spells?: string[];
+      /**
+       * With `free`: the spell does not count towards the spells the unit can cast this phase,
+       * but it is not cast as if Unlimited: the spells the unit and its army have already used
+       * this phase still cannot be used again (Compendium of Darkness).
+       */
+      uncounted?: true;
     }
   /**
    * Marker pushed under an end-of-phase reaction so the phase advances once the reaction finishes.

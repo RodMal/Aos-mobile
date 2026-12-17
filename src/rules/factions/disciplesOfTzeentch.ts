@@ -79,6 +79,15 @@
  * (eacf-6ed8-4f05-6617). Master of Destiny and Arch-Deceiver wait for DT6g, Lunatic Demise for
  * DT6f.
  *
+ * Lores and manifestations (task DT7), I563 to I570: the Lore of Fate's Shield of Fate
+ * (4312-c1f4-bd9-b99f), Wyrdflame Haze (bb2c-e4ec-f732-bfe8) and Infernal Gateway
+ * (8b94-2e2f-f247-3305); the Lore of Change's Bolt of Tzeentch (ccce-99b1-df36-6f2), Fold Reality
+ * (c824-1201-79f4-614c) and Transformed to Spawn (405e-94ad-65b3-c0c9); the Manifestations of
+ * Tzeentch's Summon Burning Sigil of Tzeentch (a9ac-1823-79c8-6a43), Summon Daemonic Simulacrum
+ * (9b00-03ef-247b-32c8) and Summon Tome of Eyes (fcf4-d662-34f1-e76e), with the Sigil's Radiant
+ * Transmogrification (1410-170-6d8d-9dfe), the Simulacrum's Jaws of Fate (4e71-d4c4-4db6-dd47)
+ * and the Tome's Compendium of Darkness (199-21e8-f95c-535f).
+ *
  * The faction is a core `EngineExtension` (pack id `disciples-of-tzeentch`). Readings are I501
  * onward in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the fate points are shown in the questions and options that spend them and in the log (I502).
@@ -253,6 +262,16 @@ export interface TzeentchState {
   shots?: { turn: number; hits: Record<string, number> };
   /** Drawn to Magic: the Screamers whose move is being made. */
   drawn?: string;
+  /** Bolt of Tzeentch and Infernal Gateway: the units picked as each spell's target this turn. */
+  picked?: { turn: number; ids: Record<string, string[]> };
+  /** Wyrdflame Haze: the turn it was cast in, and the units set up in that turn. */
+  haze?: { turn: number; anchors: string[] };
+  /** Fold Reality and Transformed to Spawn: the masked unit being set up. */
+  rising?: string;
+  /** Transformed to Spawn: the target whose damage is waiting to be allocated. */
+  spawn?: { turn: number; target: string; caster: string };
+  /** Radiant Transmogrification: the turn (`turnSerial`) each Burning Sigil last used it in. */
+  sigil?: Record<string, number>;
 }
 
 const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
@@ -5062,6 +5081,737 @@ function dt6dReactions(scenario: Scenario, state: GameState, player: PlayerId): 
   return out;
 }
 
+// ─── DT7: the Lore of Fate, the Lore of Change and Manifestations of Tzeentch ─────
+
+export const SHIELD_OF_FATE_ID = '4312-c1f4-bd9-b99f';
+export const WYRDFLAME_HAZE_ID = 'bb2c-e4ec-f732-bfe8';
+export const INFERNAL_GATEWAY_ID = '8b94-2e2f-f247-3305';
+export const BOLT_OF_TZEENTCH_ID = 'ccce-99b1-df36-6f2';
+export const FOLD_REALITY_ID = 'c824-1201-79f4-614c';
+export const TRANSFORMED_TO_SPAWN_ID = '405e-94ad-65b3-c0c9';
+export const SUMMON_BURNING_SIGIL_ID = 'a9ac-1823-79c8-6a43';
+export const SUMMON_DAEMONIC_SIMULACRUM_ID = '9b00-03ef-247b-32c8';
+export const SUMMON_TOME_OF_EYES_ID = 'fcf4-d662-34f1-e76e';
+export const RADIANT_TRANSMOGRIFICATION_ID = '1410-170-6d8d-9dfe';
+export const JAWS_OF_FATE_ID = '4e71-d4c4-4db6-dd47';
+export const COMPENDIUM_OF_DARKNESS_ID = '199-21e8-f95c-535f';
+/** The manifestations' warscroll ids. */
+export const BURNING_SIGIL_WARSCROLL = 'b7b4-bdb1-8453-27a0';
+export const DAEMONIC_SIMULACRUM_WARSCROLL = '18b7-6de-cb9-ddfb';
+export const TOME_OF_EYES_WARSCROLL = '19fa-7d20-3f5f-28d';
+/** The Chaos Spawn of Tzeentch's warscroll id (Transformed to Spawn). */
+export const CHAOS_SPAWN_WARSCROLL = 'd804-1f1-49e2-880';
+/** The Daemonic Simulacrum's Snapping Jaws (Jaws of Fate). */
+export const SNAPPING_JAWS_ID = '8a11-18e3-eaf1-c50f';
+
+export const LORE_OF_FATE_IDS: readonly string[] = [
+  SHIELD_OF_FATE_ID,
+  WYRDFLAME_HAZE_ID,
+  INFERNAL_GATEWAY_ID,
+];
+export const LORE_OF_CHANGE_IDS: readonly string[] = [
+  BOLT_OF_TZEENTCH_ID,
+  FOLD_REALITY_ID,
+  TRANSFORMED_TO_SPAWN_ID,
+];
+
+/** Shield of Fate: "wholly within 12\" of them", Ward (5+). */
+export const SHIELD_RANGE = 12;
+export const SHIELD_WARD = 5;
+/** Wyrdflame Haze: "more than 12\"" and "wholly within 12\"". */
+export const HAZE_RANGE = 12;
+/** Infernal Gateway, Bolt of Tzeentch and Transformed to Spawn: "within 18\" of them". */
+export const LORE_ENEMY_RANGE = 18;
+/** Infernal Gateway: "Roll either 5 dice or ...", "For each 4+". */
+export const GATEWAY_DICE = 5;
+export const GATEWAY_HIT = 4;
+/** Fold Reality: "wholly within 12\" of the caster" (the target and the unit set up). */
+export const FOLD_RANGE = 12;
+/** Radiant Transmogrification: "each unit ... within 9\"". */
+export const SIGIL_RANGE = 9;
+/** Jaws of Fate: "Add 2 to the Attacks characteristic ... for each fate point". */
+export const JAWS_PER_FATE = 2;
+/** Compendium of Darkness: "within 3\" of this Manifestation". */
+export const COMPENDIUM_RANGE = 3;
+
+const FOLD_MASK_KEY = 'fold-reality-mask';
+const FOLD_SET_KEY = 'fold-reality-set-up';
+const SPAWN_KEY = 'transformed-to-spawn';
+const SIGIL_KEY = 'radiant-transmogrification';
+
+/** "Pick a friendly Disciples of Tzeentch Wizard to cast this spell". */
+const tzeentchCaster = (scenario: Scenario, _state: GameState, unit: UnitState): boolean =>
+  isTzeentch(scenario, unit);
+
+/** Lays a lore effect on `target` until the start of the caster's next turn. */
+function loreEffect(
+  ctx: Ctx,
+  id: string,
+  name: string,
+  caster: UnitState,
+  target: UnitState,
+  data?: ActiveEffect['data'],
+): void {
+  addEffect(ctx.s, {
+    id,
+    name,
+    sourceUnit: caster.id,
+    targetUnit: target.id,
+    owner: caster.owner,
+    expires: 'startOfNextTurn',
+    ...(data ? { data } : {}),
+  });
+}
+
+/** The units picked as `spell`'s target this turn (Bolt of Tzeentch, Infernal Gateway). */
+function pickedThisTurn(state: GameState, player: PlayerId, spell: string): string[] {
+  const picked = readState(state, player).picked;
+  return picked?.turn === turnSerial(state) ? (picked.ids[spell] ?? []) : [];
+}
+
+function markPicked(ctx: Ctx, player: PlayerId, spell: string, target: UnitState | undefined) {
+  if (!target) return;
+  const st = stateOf(ctx.s, player);
+  const turn = turnSerial(ctx.s);
+  const ids = st.picked?.turn === turn ? st.picked.ids : {};
+  st.picked = { turn, ids: { ...ids, [spell]: [...(ids[spell] ?? []), target.id] } };
+}
+
+/** A visible enemy unit within 18" that has not been picked as this spell's target this turn. */
+const unpickedEnemy = (spell: string) => ({
+  side: 'enemy' as const,
+  range: LORE_ENEMY_RANGE,
+  filter: (scenario: Scenario, state: GameState, source: UnitState, t: UnitState) =>
+    isArmyUnit(scenario, t) && !pickedThisTurn(state, source.owner, spell).includes(t.id),
+});
+
+// Shield of Fate (Lore of Fate), Spell (7), Your Hero Phase: a visible friendly Disciples of
+// Tzeentch unit wholly within 12" has Ward (5+), and -1 to hit rolls for attacks that target it,
+// until the start of your next turn.
+
+registerAbility({
+  id: SHIELD_OF_FATE_ID,
+  name: 'Shield of Fate',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  canUse: tzeentchCaster,
+  target: {
+    side: 'friendly',
+    range: SHIELD_RANGE,
+    whollyWithin: true,
+    keywords: [DOT],
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    loreEffect(ctx, SHIELD_OF_FATE_ID, 'Shield of Fate', unit, target);
+    note(
+      ctx,
+      `Shield of Fate: ${target.name} has Ward (${SHIELD_WARD}+), and -1 to hit rolls for attacks that target it, until your next turn.`,
+    );
+  },
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { ward: SHIELD_WARD } : {}),
+  effectModifiers: (eff, sit) =>
+    sit.target.id === eff.targetUnit ? [{ stat: 'hit', value: -1, source: 'Shield of Fate' }] : [],
+});
+
+// Wyrdflame Haze (Lore of Fate), Spell (6), Your Hero Phase: until the start of your next turn,
+// friendly Disciples of Tzeentch units are not visible to enemy units more than 12" away while
+// they are wholly within 12" of a friendly Disciples of Tzeentch unit set up in the turn the spell
+// was cast (I567). An effect on each friendly unit, kept up as units arrive.
+
+registerAbility({
+  id: WYRDFLAME_HAZE_ID,
+  name: 'Wyrdflame Haze',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  canUse: tzeentchCaster,
+  resolve: ({ ctx, unit }) => {
+    const st = stateOf(ctx.s, unit.owner);
+    const turn = turnSerial(ctx.s);
+    st.haze = { turn, anchors: st.haze?.turn === turn ? st.haze.anchors : [] };
+    for (const u of unitsOf(ctx.s, unit.owner)) {
+      if (!isTzeentch(ctx.scenario, u) || isFactionTerrainUnit(ctx.scenario, u)) continue;
+      if (hazed(ctx.s, u)) continue;
+      loreEffect(ctx, WYRDFLAME_HAZE_ID, 'Wyrdflame Haze', unit, u);
+    }
+    keepHaze(ctx, unit.owner);
+    note(
+      ctx,
+      `Wyrdflame Haze: until your next turn, friendly Disciples of Tzeentch units wholly within ${HAZE_RANGE}" of a friendly Disciples of Tzeentch unit set up this turn are not visible to enemy units more than ${HAZE_RANGE}" away.`,
+    );
+  },
+  effectHidesUnit: (eff, attacker, target, scenario, state) => {
+    if (target.id !== eff.targetUnit || attacker.owner === eff.owner) return false;
+    if (unitDistance(scenario, attacker, target) <= HAZE_RANGE) return false;
+    const anchors = readState(state, eff.owner).haze?.anchors ?? [];
+    return anchors.some((id) => {
+      const a = state.units[id];
+      return (
+        !!a &&
+        a.status === 'battlefield' &&
+        isTzeentch(scenario, a) &&
+        unitWhollyWithin(scenario, a, target, HAZE_RANGE)
+      );
+    });
+  },
+});
+
+const hazed = (state: GameState, unit: UnitState): boolean =>
+  effectsOnUnit(state, unit.id).some((e) => e.id === WYRDFLAME_HAZE_ID);
+
+/**
+ * Wyrdflame Haze: in the turn it was cast, the units set up become anchors; while it lasts, a
+ * friendly Disciples of Tzeentch unit that arrives on the battlefield is covered too.
+ */
+function keepHaze(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const haze = (s.effects ?? []).find((e) => e.id === WYRDFLAME_HAZE_ID && e.owner === player);
+  if (!haze) return;
+  const st = readState(s, player).haze;
+  if (st && st.turn === turnSerial(s)) {
+    const arrived = unitsOf(s, player).filter(
+      (u) =>
+        u.setUpThisTurn &&
+        isTzeentch(scenario, u) &&
+        !isFactionTerrainUnit(scenario, u) &&
+        !st.anchors.includes(u.id),
+    );
+    if (arrived.length > 0) {
+      stateOf(s, player).haze = {
+        turn: st.turn,
+        anchors: [...st.anchors, ...arrived.map((u) => u.id)],
+      };
+    }
+  }
+  for (const u of unitsOf(s, player)) {
+    if (!isTzeentch(scenario, u) || isFactionTerrainUnit(scenario, u) || hazed(s, u)) continue;
+    addEffect(s, { ...haze, targetUnit: u.id });
+  }
+}
+
+// Infernal Gateway (Lore of Fate), Spell (6), Unlimited, Your Hero Phase: a visible enemy unit
+// within 18" not yet picked as its target this turn; 5 dice or as many dice as you have fate
+// points, the more of the two (I565); 1 mortal damage for each 4+.
+
+registerAbility({
+  id: INFERNAL_GATEWAY_ID,
+  name: 'Infernal Gateway',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  unlimited: true,
+  canUse: tzeentchCaster,
+  target: unpickedEnemy(INFERNAL_GATEWAY_ID),
+  onDeclare: (ctx, caster, target) => markPicked(ctx, caster.owner, INFERNAL_GATEWAY_ID, target),
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    const n = Math.max(GATEWAY_DICE, fatePoints(ctx.s, unit.owner));
+    const dice = d6s(ctx, n);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Infernal Gateway (4+)', dice });
+    const hits = dice.filter((d) => d >= GATEWAY_HIT).length;
+    note(ctx, `Infernal Gateway: ${plural(hits, 'mortal damage point')} on ${target.name}.`);
+    if (hits > 0) inflictMortalDamage(ctx, target, hits, 'Infernal Gateway');
+  },
+});
+
+// Bolt of Tzeentch (Lore of Change), Spell (7), Unlimited, Your Hero Phase: a visible enemy unit
+// within 18" not yet picked as its target this turn; D3 mortal damage, and -1 to wound rolls for
+// its attacks until the start of your next turn.
+
+registerAbility({
+  id: BOLT_OF_TZEENTCH_ID,
+  name: 'Bolt of Tzeentch',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  unlimited: true,
+  canUse: tzeentchCaster,
+  target: unpickedEnemy(BOLT_OF_TZEENTCH_ID),
+  onDeclare: (ctx, caster, target) => markPicked(ctx, caster.owner, BOLT_OF_TZEENTCH_ID, target),
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    loreEffect(ctx, BOLT_OF_TZEENTCH_ID, 'Bolt of Tzeentch', unit, target);
+    const roll = rollD3(ctx, unit.owner, 'Bolt of Tzeentch');
+    note(
+      ctx,
+      `Bolt of Tzeentch: ${plural(roll, 'mortal damage point')} on ${target.name}, and -1 to wound rolls for its attacks until your next turn.`,
+    );
+    inflictMortalDamage(ctx, target, roll, 'Bolt of Tzeentch');
+  },
+  effectModifiers: (eff, sit) =>
+    sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: -1, source: 'Bolt of Tzeentch' }]
+      : [],
+});
+
+// Fold Reality (Lore of Change), Spell (6), Your Hero Phase: a friendly non-MONSTER Disciples of
+// Tzeentch unit wholly within 12" of the caster can be set up in reserve masked by illusion; then a
+// masked unit can be set up wholly within 12" of the caster or a friendly Argent Shard and more than
+// 9" from all enemy units. Both parts are asked once the spell is cast (I566).
+
+/** Fold Reality's targets: the units it can mask (the caster too, I566). */
+export function foldTargets(scenario: Scenario, state: GameState, caster: UnitState) {
+  if (caster.status !== 'battlefield') return [];
+  return unitsOf(state, caster.owner).filter(
+    (u) => maskable(scenario, u) && unitWhollyWithin(scenario, caster, u, FOLD_RANGE),
+  );
+}
+
+/** Where Fold Reality can set a masked unit up: by the caster, or by a friendly Argent Shard. */
+function foldAnchors(state: GameState, caster: UnitState): UnitState[] {
+  return [...(caster.status === 'battlefield' ? [caster] : []), ...shardsOf(state, caster.owner)];
+}
+
+registerAbility({
+  id: FOLD_REALITY_ID,
+  name: 'Fold Reality',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  canUse: (scenario, state, unit) =>
+    isTzeentch(scenario, unit) &&
+    (foldTargets(scenario, state, unit).length > 0 || maskedUnits(state, unit.owner).length > 0),
+  resolve: ({ ctx, unit }) => askFoldMask(ctx, unit),
+});
+
+function askFoldMask(ctx: Ctx, caster: UnitState): void {
+  const targets = foldTargets(ctx.scenario, ctx.s, caster);
+  if (targets.length === 0) {
+    askFoldSetUp(ctx, caster);
+    return;
+  }
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player: caster.owner,
+    key: FOLD_MASK_KEY,
+    title: 'Fold Reality',
+    prompt: `Pick a unit wholly within ${FOLD_RANGE}" of ${caster.name} to set up in reserve masked by illusion, or none.`,
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [],
+    data: { caster: caster.id },
+  });
+}
+
+function answerFoldMask(ctx: Ctx, casterId: string, pick: string | undefined): void {
+  const caster = ctx.s.units[casterId];
+  if (!caster) return;
+  if (pick) {
+    const target = foldTargets(ctx.scenario, ctx.s, caster).find((u) => u.id === pick);
+    if (!target) illegal(`Fold Reality: pick a unit wholly within ${FOLD_RANGE}" of the caster.`);
+    mask(ctx, target);
+    note(ctx, `Fold Reality: ${target.name} is set up in reserve masked by illusion.`);
+  }
+  askFoldSetUp(ctx, caster);
+}
+
+function askFoldSetUp(ctx: Ctx, caster: UnitState): void {
+  const masked = maskedUnits(ctx.s, caster.owner);
+  const anchors = foldAnchors(ctx.s, caster);
+  if (masked.length === 0 || anchors.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player: caster.owner,
+    key: FOLD_SET_KEY,
+    title: 'Fold Reality',
+    prompt: `Set up a unit masked by illusion wholly within ${FOLD_RANGE}" of ${caster.name} or a friendly Argent Shard and more than ${SET_UP_ENEMY_GAP}" from all enemy units, or none.`,
+    options: masked.flatMap((m) =>
+      anchors.map((a) => ({ id: `${m.id}>${a.id}`, label: `${m.name} by ${a.name}` })),
+    ),
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { caster: caster.id },
+  });
+}
+
+function answerFoldSetUp(ctx: Ctx, casterId: string, pick: string | undefined): void {
+  const { s } = ctx;
+  const caster = s.units[casterId];
+  if (!pick || !caster) return;
+  const [unitId, anchorId] = pick.split('>');
+  const unit = maskedUnits(s, caster.owner).find((u) => u.id === unitId);
+  const anchor = foldAnchors(s, caster).find((u) => u.id === anchorId);
+  if (!unit || !anchor) {
+    illegal('Fold Reality: pick a masked unit, and the caster or a friendly Argent Shard.');
+  }
+  stateOf(s, caster.owner).rising = unit.id;
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: SET_UP_ENEMY_GAP,
+    relocate: { kind: 'emerge', target: anchor.id, reach: FOLD_RANGE },
+  });
+}
+
+/** A masked unit set up by Fold Reality or Transformed to Spawn is no longer masked. */
+function settleRising(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const id = readState(s, player).rising;
+  if (!id || placing(s, id)) return;
+  const st = stateOf(s, player);
+  delete st.rising;
+  const unit = s.units[id];
+  if (unit?.status !== 'battlefield') return;
+  st.masked = (st.masked ?? []).filter((m) => m !== id);
+  note(ctx, `${unit.name} is set up on the battlefield and is no longer masked by illusion.`);
+}
+
+// Transformed to Spawn (Lore of Change), Spell (6), Your Hero Phase: D3 mortal damage on a visible
+// enemy unit within 18"; if any models are slain, a masked Chaos Spawn of Tzeentch can be set up in
+// combat with the target and with no other enemy unit, asked once the damage is allocated (I568).
+
+registerAbility({
+  id: TRANSFORMED_TO_SPAWN_ID,
+  name: 'Transformed to Spawn',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  canUse: tzeentchCaster,
+  target: {
+    side: 'enemy',
+    range: LORE_ENEMY_RANGE,
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    const roll = rollD3(ctx, unit.owner, 'Transformed to Spawn');
+    stateOf(ctx.s, unit.owner).spawn = {
+      turn: turnSerial(ctx.s),
+      target: target.id,
+      caster: unit.id,
+    };
+    note(ctx, `Transformed to Spawn: ${plural(roll, 'mortal damage point')} on ${target.name}.`);
+    inflictMortalDamage(ctx, target, roll, 'Transformed to Spawn');
+  },
+});
+
+const isChaosSpawn = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit).warscrollId === CHAOS_SPAWN_WARSCROLL;
+
+/** Transformed to Spawn: once its damage is allocated, a masked Chaos Spawn if models were slain. */
+function askSpawn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const pending = readState(s, player).spawn;
+  if (!pending) return;
+  if (pending.turn !== turnSerial(s)) {
+    delete stateOf(s, player).spawn;
+    return;
+  }
+  const hit = ctx.events.find(
+    (e) => e.t === 'damage' && e.unit === pending.target && e.source === 'Transformed to Spawn',
+  );
+  if (!hit || hit.t !== 'damage') return;
+  delete stateOf(s, player).spawn;
+  const target = s.units[pending.target]!;
+  const spawns = maskedUnits(s, player).filter((u) => isChaosSpawn(scenario, u));
+  if (hit.slain === 0 || target.status !== 'battlefield' || spawns.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player,
+    key: SPAWN_KEY,
+    title: 'Transformed to Spawn',
+    prompt: `Models of ${target.name} were slain. Set up a Chaos Spawn of Tzeentch masked by illusion in combat with ${target.name} and with no other enemy unit?`,
+    options: spawns.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [spawns[0]!.id],
+    data: { target: target.id },
+  });
+}
+
+function answerSpawn(ctx: Ctx, player: PlayerId, targetId: string, pick: string | undefined) {
+  const { scenario, s } = ctx;
+  if (!pick) return;
+  const spawn = maskedUnits(s, player).find((u) => u.id === pick && isChaosSpawn(scenario, u));
+  const target = s.units[targetId];
+  if (!spawn) illegal('Transformed to Spawn: pick a Chaos Spawn of Tzeentch masked by illusion.');
+  if (target?.status !== 'battlefield') return;
+  stateOf(s, player).rising = spawn.id;
+  s.stack.push({
+    t: 'place',
+    unit: spawn.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: 0,
+    relocate: { kind: 'duel', target: target.id },
+  });
+}
+
+// Manifestations of Tzeentch: Summon Burning Sigil of Tzeentch (6), wholly within 18" and visible;
+// Summon Daemonic Simulacrum (7), wholly within 12", visible, more than 9" from all enemy units;
+// Summon Tome of Eyes (5), wholly within 18", visible, more than 9" from all enemy units. Each
+// only while there is no friendly manifestation of that warscroll on the battlefield.
+
+registerAbility({
+  id: SUMMON_BURNING_SIGIL_ID,
+  name: 'Summon Burning Sigil of Tzeentch',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 6,
+  canUse: tzeentchCaster,
+  summonWarscrollId: BURNING_SIGIL_WARSCROLL,
+  summonRange: 18,
+  summonMinEnemyGap: 0,
+});
+
+registerAbility({
+  id: SUMMON_DAEMONIC_SIMULACRUM_ID,
+  name: 'Summon Daemonic Simulacrum',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 7,
+  canUse: tzeentchCaster,
+  summonWarscrollId: DAEMONIC_SIMULACRUM_WARSCROLL,
+  summonRange: 12,
+  summonMinEnemyGap: 9,
+});
+
+registerAbility({
+  id: SUMMON_TOME_OF_EYES_ID,
+  name: 'Summon Tome of Eyes',
+  kind: 'summon',
+  bsdata: true,
+  castingValue: 5,
+  canUse: tzeentchCaster,
+  summonWarscrollId: TOME_OF_EYES_WARSCROLL,
+  summonRange: 18,
+  summonMinEnemyGap: 9,
+});
+
+// Radiant Transmogrification (Burning Sigil of Tzeentch), Any Hero Phase, used in each hero phase:
+// 2 dice, the Sigil's player picks one, and each unit within 9" takes that result's effect for the
+// rest of the turn. Used at the start of each hero phase, or as soon as the Sigil is set up in one
+// (I569).
+
+const SIGIL_RESULTS: Record<number, string> = {
+  1: 'no effect',
+  2: 'heal friendly units (D3), D3 mortal damage on enemy units',
+  3: 'heal friendly units (D3), D3 mortal damage on enemy units',
+  4: 'friendly units can charge after running, enemy units cannot run',
+  5: '+1 to hit for friendly units, -1 to hit for enemy units',
+  6: '+1 to wound for friendly units, -1 to wound for enemy units',
+};
+
+registerAbility({
+  id: RADIANT_TRANSMOGRIFICATION_ID,
+  name: 'Radiant Transmogrification',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, unit) => {
+    if (unit.id !== eff.targetUnit || eff.data?.result !== 4) return {};
+    return eff.data.foe === true ? { cannotRun: true } : { runAndCharge: true };
+  },
+  effectModifiers: (eff, sit) => {
+    if (sit.attacker.id !== eff.targetUnit) return [];
+    const result = eff.data?.result;
+    if (result !== 5 && result !== 6) return [];
+    return [
+      {
+        stat: result === 5 ? 'hit' : 'wound',
+        value: eff.data?.foe === true ? -1 : 1,
+        source: 'Radiant Transmogrification',
+      },
+    ];
+  },
+});
+
+const isBurningSigil = (scenario: Scenario, unit: UnitState): boolean =>
+  !!unit.isManifestation && profileOf(scenario, unit).warscrollId === BURNING_SIGIL_WARSCROLL;
+
+/** Radiant Transmogrification's targets: each other unit within 9" (not faction terrain). */
+export function sigilTargets(scenario: Scenario, state: GameState, sigil: UnitState): UnitState[] {
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.id !== sigil.id &&
+        u.status === 'battlefield' &&
+        !isFactionTerrainUnit(scenario, u) &&
+        unitsWithin(scenario, sigil, u, SIGIL_RANGE),
+    );
+}
+
+/** Rolls the 2 dice for each Burning Sigil of `player` that has not used the ability this turn. */
+function askSigil(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'hero') return;
+  for (const sigil of unitsOf(s, player)) {
+    if (
+      !isBurningSigil(scenario, sigil) ||
+      !onWarscroll(scenario, sigil, RADIANT_TRANSMOGRIFICATION_ID)
+    ) {
+      continue;
+    }
+    const turn = turnSerial(s);
+    if (readState(s, player).sigil?.[sigil.id] === turn) continue;
+    const st = stateOf(s, player);
+    st.sigil = { ...st.sigil, [sigil.id]: turn };
+    const dice = d6s(ctx, 2);
+    ctx.events.push({ t: 'roll', player, label: 'Radiant Transmogrification', dice });
+    const results = [...new Set(dice)].sort((a, b) => b - a);
+    pushPackChoice(ctx, {
+      packId: TZEENTCH_PACK_ID,
+      player,
+      key: SIGIL_KEY,
+      title: 'Radiant Transmogrification',
+      prompt: `${sigil.name} rolled ${dice.join(' and ')}. Pick either result for each unit within ${SIGIL_RANGE}" for the rest of the turn.`,
+      options: results.map((r) => ({ id: String(r), label: `${r}: ${SIGIL_RESULTS[r]}` })),
+      min: 1,
+      max: 1,
+      defaults: [String(results[0])],
+      data: { sigil: sigil.id, dice: dice.join(',') },
+    });
+  }
+}
+
+function answerSigil(ctx: Ctx, sigilId: string, rolled: string, pick: string | undefined): void {
+  const { scenario, s } = ctx;
+  const sigil = s.units[sigilId];
+  const result = Number(pick);
+  if (!rolled.split(',').includes(String(result))) {
+    illegal('Radiant Transmogrification: pick one of the two dice.');
+  }
+  if (!sigil || sigil.status !== 'battlefield') return;
+  const targets = sigilTargets(scenario, s, sigil);
+  const friends = targets.filter((u) => u.owner === sigil.owner && isTzeentch(scenario, u));
+  const foes = targets.filter((u) => u.owner !== sigil.owner);
+  note(ctx, `Radiant Transmogrification: ${result}, ${SIGIL_RESULTS[result]}.`);
+  if (result === 2 || result === 3) {
+    for (const u of friends) {
+      const heal = rollD3(ctx, sigil.owner, `Radiant Transmogrification: heal ${u.name}`);
+      healUnit(ctx, u, heal, 'Radiant Transmogrification');
+    }
+    for (const u of foes) {
+      const dmg = rollD3(ctx, sigil.owner, `Radiant Transmogrification on ${u.name}`);
+      inflictMortalDamage(ctx, u, dmg, 'Radiant Transmogrification');
+    }
+    return;
+  }
+  if (result < 4) return;
+  for (const u of [...friends, ...foes]) {
+    addEffect(s, {
+      id: RADIANT_TRANSMOGRIFICATION_ID,
+      name: `Radiant Transmogrification (${result})`,
+      sourceUnit: sigil.id,
+      targetUnit: u.id,
+      owner: sigil.owner,
+      expires: 'turn',
+      data: { result, foe: u.owner !== sigil.owner },
+    });
+  }
+}
+
+// Jaws of Fate (Daemonic Simulacrum), Passive: +2 Attacks to its Snapping Jaws for each fate point
+// you have.
+
+registerAbility({
+  id: JAWS_OF_FATE_ID,
+  name: 'Jaws of Fate',
+  kind: 'passive',
+  bsdata: true,
+  weaponFor: (unit, weapon, _scenario, state) => {
+    const fate = fatePoints(state, unit.owner);
+    if (weapon.id !== SNAPPING_JAWS_ID || fate === 0) return weapon;
+    return {
+      ...weapon,
+      attacks: { ...weapon.attacks, plus: weapon.attacks.plus + JAWS_PER_FATE * fate },
+    };
+  },
+});
+
+// Compendium of Darkness (Tome of Eyes), Your Hero Phase: a visible friendly Disciples of Tzeentch
+// Wizard within 3" can at once cast a spell from the Lore of Change or the Lore of Fate, which does
+// not count towards the spells it can cast this phase (I570).
+
+registerAbility({
+  id: COMPENDIUM_OF_DARKNESS_ID,
+  name: 'Compendium of Darkness',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Compendium of Darkness's targets: visible friendly Disciples of Tzeentch Wizards within 3". */
+export function compendiumTargets(scenario: Scenario, state: GameState, tome: UnitState) {
+  if (tome.status !== 'battlefield') return [];
+  return unitsOf(state, tome.owner).filter(
+    (u) =>
+      u.id !== tome.id &&
+      isTzeentch(scenario, u) &&
+      (profileOf(scenario, u).wizard ?? 0) > 0 &&
+      !u.miscast &&
+      unitsWithin(scenario, tome, u, COMPENDIUM_RANGE) &&
+      seenBy(scenario, state, tome, u),
+  );
+}
+
+function compendiumOption(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!ownMain(state, unit.owner, decision, 'hero')) return [];
+  if (!onWarscroll(scenario, unit, COMPENDIUM_OF_DARKNESS_ID)) return [];
+  if (usedThisPhase(state, unit, COMPENDIUM_OF_DARKNESS_ID)) return [];
+  const targets = compendiumTargets(scenario, state, unit).map((u) => u.id);
+  if (targets.length === 0) return [];
+  return [
+    {
+      t: 'ability',
+      abilityId: COMPENDIUM_OF_DARKNESS_ID,
+      name: 'Compendium of Darkness',
+      kind: 'activated',
+      targets,
+    },
+  ];
+}
+
+function useCompendium(ctx: Ctx, tomeId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const tome = s.units[tomeId];
+  const decision: Decision = { kind: 'main', player: s.active, phase: s.phase };
+  const option = tome ? compendiumOption(scenario, s, tome, decision)[0] : undefined;
+  if (!tome || option?.t !== 'ability') illegal('Compendium of Darkness cannot be used now.');
+  if (!targetId || !(option.targets ?? []).includes(targetId)) {
+    illegal(`Compendium of Darkness: pick a visible friendly Wizard within ${COMPENDIUM_RANGE}".`);
+  }
+  markPhaseUsed(s, tome, COMPENDIUM_OF_DARKNESS_ID);
+  const target = s.units[targetId]!;
+  note(
+    ctx,
+    `Compendium of Darkness: ${target.name} can cast a spell from the Lore of Change or the Lore of Fate now.`,
+  );
+  s.stack.push({
+    t: 'magicalIntervention',
+    unit: target.id,
+    free: 'Compendium of Darkness',
+    spells: [...LORE_OF_CHANGE_IDS, ...LORE_OF_FATE_IDS],
+    uncounted: true,
+  });
+}
+
+/** DT7: the manifestations' abilities in the hero phase. */
+function dt7Options(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (!unit.isManifestation) return [];
+  return compendiumOption(scenario, state, unit, decision);
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 /** `abilityId#suffix` (an amount or a choice offered as a reaction). */
@@ -5088,6 +5838,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
   startOfPhase(ctx, player) {
     askHideous(ctx, player);
     askRetinue(ctx, player);
+    askSigil(ctx, player);
   },
   endOfRound(ctx, player) {
     destroyMasked(ctx, player);
@@ -5125,11 +5876,16 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     settleBond(ctx, player);
     recordShots(ctx, player);
     settleDrawn(ctx, player);
+    settleRising(ctx, player);
+    keepHaze(ctx, player);
     twistOfFate(ctx, player);
   },
   afterActionChoices(ctx, player) {
     planningChoice(ctx, player);
     askHunger(ctx, player);
+    askSpawn(ctx, player);
+    // Radiant Transmogrification: a Burning Sigil set up in a hero phase uses it at once.
+    if (ctx.s.stack.length === 0) askSigil(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return [
@@ -5141,6 +5897,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...dt6Options(scenario, state, unit, decision),
       ...dt6bOptions(scenario, state, unit, decision),
       ...dt6dOptions(scenario, state, unit, decision),
+      ...dt7Options(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -5256,6 +6013,9 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       case POWER_LEECH_ID:
         useLeech(ctx, action.unit);
         return true;
+      case COMPENDIUM_OF_DARKNESS_ID:
+        useCompendium(ctx, action.unit, action.target);
+        return true;
       default:
         return false;
     }
@@ -5293,6 +6053,18 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
         if (ids[0] === 'move') {
           useHunger(ctx, String(frame.data?.unit ?? ''), String(frame.data?.caster ?? ''));
         }
+        return;
+      case FOLD_MASK_KEY:
+        answerFoldMask(ctx, String(frame.data?.caster ?? ''), ids[0]);
+        return;
+      case FOLD_SET_KEY:
+        answerFoldSetUp(ctx, String(frame.data?.caster ?? ''), ids[0]);
+        return;
+      case SPAWN_KEY:
+        answerSpawn(ctx, frame.player, String(frame.data?.target ?? ''), ids[0]);
+        return;
+      case SIGIL_KEY:
+        answerSigil(ctx, String(frame.data?.sigil ?? ''), String(frame.data?.dice ?? ''), ids[0]);
         return;
     }
   },

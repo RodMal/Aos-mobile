@@ -429,16 +429,19 @@ export function magicOptionsForUnit(
   if (!inHeroMain && !inMagicalIntervention) return [];
   // With Spell and Sword: one non-Summon Spell, as if Unlimited and as if the unit had cast none.
   const free = inMagicalIntervention && top?.t === 'magicalIntervention' && !!top.free;
+  // Compendium of Darkness: one of these spells, not counted, but the usual limits stand.
+  const only = free && top?.t === 'magicalIntervention' ? top.spells : undefined;
+  const uncounted = free && top?.t === 'magicalIntervention' && !!top.uncounted;
 
   const out: UnitOption[] = [];
-  const usedByUnit = free ? [] : (unit.abilitiesUsed ?? []);
-  const usedByArmy = free ? [] : (state.players[unit.owner].spellsAttempted ?? []);
+  const usedByUnit = free && !uncounted ? [] : (unit.abilitiesUsed ?? []);
+  const usedByArmy = free && !uncounted ? [] : (state.players[unit.owner].spellsAttempted ?? []);
   const canCast = free
     ? unit.status === 'battlefield' && (profileOf(scenario, unit).wizard ?? 0) > 0
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
-    for (const id of knownSpellAndSummonIds(scenario, unit)) {
+    for (const id of only ?? knownSpellAndSummonIds(scenario, unit)) {
       const def = getAbility(id);
       if (!def) continue;
       if (free && def.kind !== 'spell') continue;
@@ -598,8 +601,10 @@ function markAbilityAttempted(
   unit: UnitState,
   abilityId: string,
   unlimited?: boolean,
+  /** False when the spell does not count towards the unit's casts (Compendium of Darkness). */
+  counted = true,
 ): void {
-  unit.castsUsed = (unit.castsUsed ?? 0) + 1;
+  if (counted) unit.castsUsed = (unit.castsUsed ?? 0) + 1;
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), abilityId];
   if (!unlimited && abilityId !== 'banish' && abilityId !== 'unbind') {
     const p = state.players[unit.owner];
@@ -967,6 +972,8 @@ export function declareAbility(
   const wasMagicalIntervention = top?.t === 'magicalIntervention' && top.unit === unit.id;
   // With Spell and Sword: no Magical Intervention penalty, and the spell is cast as if Unlimited.
   const freeCast = wasMagicalIntervention && top?.t === 'magicalIntervention' && !!top.free;
+  // Compendium of Darkness: not counted towards the unit's spells, but not as if Unlimited.
+  const uncountedCast = freeCast && top?.t === 'magicalIntervention' && !!top.uncounted;
   if (wasMagicalIntervention) {
     ctx.s.stack.pop();
   }
@@ -1019,6 +1026,7 @@ export function declareAbility(
   if (!def) throw new IllegalActionError(`unknown ability ${action.abilityId}`);
 
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
+  if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
 
   if (def.kind === 'spell' || def.kind === 'summon') {
     // Arcane Passage (I213): the next non-Summon spell this phase, +1 to its casting value.
@@ -1034,7 +1042,13 @@ export function declareAbility(
         text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
       });
     }
-    markAbilityAttempted(ctx.s, unit, def.id, def.unlimited || freeCast);
+    markAbilityAttempted(
+      ctx.s,
+      unit,
+      def.id,
+      def.unlimited || (freeCast && !uncountedCast),
+      !uncountedCast,
+    );
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
     const relay = def.kind === 'spell' ? spellRelay(ctx.s, unit) : null;
     if (relay) {
