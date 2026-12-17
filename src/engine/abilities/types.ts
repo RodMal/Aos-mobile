@@ -4,6 +4,7 @@ import type { Ctx } from '../ctx.js';
 import type { StepCtx } from '../damage.js';
 import type {
   ActiveEffect,
+  CommandId,
   MoveKind,
   Phase,
   Scenario,
@@ -205,6 +206,15 @@ export interface UnitGrants {
    * on the battlefield or in reserve (Fetters of Blood).
    */
   cannotBeSetUpElsewhere?: boolean;
+  /**
+   * The ability (by name) that changes the lowest dice of the unit's casting rolls to match the
+   * highest once they are rolled (Mastery of Magic).
+   */
+  castMatchHighest?: string;
+  /** Commands the unit can use for no command points (Beacon of Sorcery: Magical Intervention). */
+  freeCommands?: CommandId[];
+  /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
+  redeployAfterSetUp?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -570,6 +580,11 @@ export interface AbilityDefinition {
     /** A casting roll reaction after which the spell cannot be unbound (Tome of Scorched Insight). */
     cannotBeUnbound?: boolean;
     /**
+     * A casting roll reaction that re-rolls 1 of the casting dice once they are rolled (Arcane
+     * Tome): the lowest, when the casting roll would otherwise fail or be a miscast.
+     */
+    rerollOneDie?: boolean;
+    /**
      * A casting roll reaction that acts once the casting dice are rolled (The Searing Eye): it
      * may make the spell a miscast, or add `bonus` to the casting roll.
      */
@@ -812,4 +827,25 @@ export interface AbilityDefinition {
    * (an attack's or mortal damage), before that damage is allocated (Soul-Deep Devotion).
    */
   onWardsSaved?: (ctx: StepCtx, unit: UnitState, saved: number) => void;
+  /**
+   * `unit` (a unit with this ability) has just made ward rolls (`dice`, unmodified) against damage
+   * (an attack's or mortal damage), before that damage is allocated (Treacherous Bond).
+   */
+  onWardRolls?: (ctx: StepCtx, unit: UnitState, dice: readonly number[]) => void;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), its next non-Summon spell makes
+   * no casting roll: a dice is rolled instead, and on this value or more the spell is cast and
+   * cannot be unbound; the effect is then used up (Scrolls of Sorcery).
+   */
+  effectDiceCast?: number;
+  /**
+   * The units `charger` (an enemy of `source`, a unit on the battlefield whose warscroll has this
+   * ability) cannot end a charge move within 1/2" of (Masters of the Silver Towers).
+   */
+  chargeEndExclusion?: (
+    source: UnitState,
+    charger: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState[];
 }

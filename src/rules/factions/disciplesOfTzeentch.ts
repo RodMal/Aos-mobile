@@ -62,6 +62,23 @@
  * (bcc2-dfdb-3c7b-3c71), Silver Monoliths (417c-a7e9-8173-8504), Idolarc (4012-a5a1-b555-1e4f),
  * Chosen by the Stone (a680-da5e-b884-307d) and Brimstone Horror (d5f8-8f27-c239-f421).
  *
+ * Daemon heroes (task DT6d) and units (task DT6e), I549 to I562: Kairos Fateweaver's Battle
+ * Damaged (bb64-e4a2-79c-243c), Mastery of Magic (3190-ba6f-d691-6ee7), Fateful Reverse
+ * (4ea0-d922-2fce-abab, a spell) and Beacon of Sorcery (fd9f-effb-821e-ae2c); the Gaunt
+ * Summoners' Leaden Limbs (80a-b87-549e-bb08, a spell), Masters of the Silver Towers
+ * (52ed-0540-9465-91c0, 65d7-7943-73eb-eff1), All Belongs to Tzeentch (156c-f17a-1a1d-eaea,
+ * 94eb-13e1-e74-a9b6) and Arcane Imprisonment (bfd6-8c94-ffde-524c, a spell); the Changecaster's
+ * Locus of Command (11e7-b989-4a01-aa77) and Weapon Curse (47c4-4f07-320b-2374); the Fluxmaster's
+ * Arcane Tome (a74a-3a6a-39a9-e0f1); the Changeling's Puckish Misdirection (2d39-8af0-b6f3-567e)
+ * and Whispers of Treachery (1b63-b0b4-f62b-d5be, a spell); the Blue Scribes' Treacherous Bond
+ * (447e-48cc-0bee-0e9c, a spell) and Scrolls of Sorcery (00b1-47b7-8351-0407); the Flamers'
+ * Capricious Wyrdflame (42b3-f56-7cfc-732c) and Lingering Burns (8238-83a5-ff30-fc34); the
+ * Exalted Flamer's Unnatural Heat (d88d-41d0-d5a6-7a7a) and Heart of the Inferno
+ * (5a44-65da-9087-8d85); the Screamers' Drawn to Magic (c684-62c5-67a7-5254, with Beast); the
+ * Ephilim's Pandaemonium's Power Leech (e145-3ad5-f780-3624) and Keeper of the Pandaemonium
+ * (eacf-6ed8-4f05-6617). Master of Destiny and Arch-Deceiver wait for DT6g, Lunatic Demise for
+ * DT6f.
+ *
  * The faction is a core `EngineExtension` (pack id `disciples-of-tzeentch`). Readings are I501
  * onward in docs/RULES-DECISIONS.md. The app has no place that shows a faction's own resource, so
  * the fate points are shown in the questions and options that spend them and in the log (I502).
@@ -78,7 +95,7 @@ import {
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
-import { destroyUnit, healUnit, inflictMortalDamage } from '../../engine/damage.js';
+import { destroyUnit, healUnit, inflictMortalDamage, returnPosition } from '../../engine/damage.js';
 import { magicOptionsForUnit } from '../../engine/abilities/magic.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { reduceWaitingDamage, registerDamagePoolHook } from '../../engine/damagePool.js';
@@ -89,6 +106,7 @@ import {
 } from '../../engine/extensions.js';
 import {
   aliveCount,
+  CHARGE_END_RANGE,
   COMBAT_RANGE,
   enemiesInCombat,
   enemiesWithin,
@@ -225,6 +243,16 @@ export interface TzeentchState {
   idolarcs?: Record<string, string>;
   /** Brimstone Horror: placed (`on`) or removed again (`off`), for each Eyes of the Nine. */
   brimstone?: Record<string, 'on' | 'off'>;
+  /** All Belongs to Tzeentch: the objectives the army has controlled in the battle. */
+  held?: string[];
+  /** Arcane Imprisonment: each Summoner's last unmodified casting roll for the spell. */
+  imprisonment?: Record<string, number>;
+  /** Treacherous Bond: the damage points owed to each target, waiting to be allocated. */
+  bond?: Record<string, number>;
+  /** This turn's shooting attacks (`unit>target`) by Flamers, with the damage points allocated. */
+  shots?: { turn: number; hits: Record<string, number> };
+  /** Drawn to Magic: the Screamers whose move is being made. */
+  drawn?: string;
 }
 
 const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
@@ -3938,6 +3966,1102 @@ function dt6bReactions(scenario: Scenario, state: GameState, player: PlayerId): 
   return out;
 }
 
+// ─── DT6d: the Daemon heroes ──────────────────────────────────────────────────────
+
+export const KAIROS_BATTLE_DAMAGED_ID = 'bb64-e4a2-79c-243c';
+export const MASTERY_OF_MAGIC_ID = '3190-ba6f-d691-6ee7';
+export const FATEFUL_REVERSE_ID = '4ea0-d922-2fce-abab';
+export const BEACON_OF_SORCERY_ID = 'fd9f-effb-821e-ae2c';
+export const LEADEN_LIMBS_ID = '80a-b87-549e-bb08';
+export const SILVER_TOWERS_ID = '52ed-0540-9465-91c0';
+export const SILVER_TOWERS_DISC_ID = '65d7-7943-73eb-eff1';
+export const ALL_BELONGS_ID = '156c-f17a-1a1d-eaea';
+export const ALL_BELONGS_DISC_ID = '94eb-13e1-e74-a9b6';
+export const ARCANE_IMPRISONMENT_ID = 'bfd6-8c94-ffde-524c';
+export const LOCUS_OF_COMMAND_ID = '11e7-b989-4a01-aa77';
+export const WEAPON_CURSE_ID = '47c4-4f07-320b-2374';
+export const ARCANE_TOME_ID = 'a74a-3a6a-39a9-e0f1';
+export const PUCKISH_MISDIRECTION_ID = '2d39-8af0-b6f3-567e';
+export const WHISPERS_OF_TREACHERY_ID = '1b63-b0b4-f62b-d5be';
+export const TREACHEROUS_BOND_ID = '447e-48cc-0bee-0e9c';
+export const SCROLLS_OF_SORCERY_ID = '00b1-47b7-8351-0407';
+
+/** Fateful Reverse: "within 18\"". */
+export const FATEFUL_REVERSE_RANGE = 18;
+/** Beacon of Sorcery: "wholly within 12\" of this unit". */
+export const BEACON_RANGE = 12;
+/** Leaden Limbs: "within 18\"". */
+export const LEADEN_LIMBS_RANGE = 18;
+/** Masters of the Silver Towers: "wholly within 12\" of this unit". */
+export const SILVER_TOWERS_RANGE = 12;
+/** Locus of Command: "wholly within 12\"", "3 additional rally rolls". */
+export const LOCUS_OF_COMMAND_RANGE = 12;
+export const LOCUS_OF_COMMAND_ROLLS = 3;
+/** Weapon Curse: "wholly within 12\"", "On a 3+". */
+export const WEAPON_CURSE_RANGE = 12;
+export const WEAPON_CURSE_ROLL = 3;
+/** Puckish Misdirection: "wholly within 12\" of this unit". */
+export const PUCKISH_RANGE = 12;
+/** Whispers of Treachery: "within 18\"", "For each 5+". */
+export const WHISPERS_RANGE = 18;
+export const WHISPERS_ROLL = 5;
+/** Treacherous Bond: "Ward (4+)", "an unmodified ward roll of 1-3". */
+export const BOND_WARD = 4;
+export const BOND_ROLL_MAX = 3;
+/** Scrolls of Sorcery: "On a 2+". */
+export const SCROLLS_ROLL = 2;
+
+const BEACON_FREE_ID = `${BEACON_OF_SORCERY_ID}:free`;
+const SCROLLS_EFFECT_ID = `${SCROLLS_OF_SORCERY_ID}:next`;
+const ALL_BELONGS_KEY = 'all-belongs-to-tzeentch';
+const ALL_BELONGS_USED = 'all-belongs-to-tzeentch';
+
+const isWizard = (scenario: Scenario, unit: UnitState): boolean =>
+  hasKeyword(scenario, unit, 'WIZARD');
+
+/** `unit` is a friendly Disciples of Tzeentch unit of `source`'s army, wholly within `range`. */
+const tzeentchNear = (
+  scenario: Scenario,
+  source: UnitState,
+  unit: UnitState,
+  range: number,
+): boolean =>
+  unit.owner === source.owner &&
+  unit.status === 'battlefield' &&
+  isTzeentch(scenario, unit) &&
+  isArmyUnit(scenario, unit) &&
+  unitWhollyWithin(scenario, source, unit, range);
+
+// Battle Damaged (Kairos Fateweaver), Passive: -1 to its power level at 10 or more damage points.
+
+registerAbility({
+  id: KAIROS_BATTLE_DAMAGED_ID,
+  name: 'Battle Damaged',
+  kind: 'passive',
+  bsdata: true,
+  powerLevelPenalty: (unit) => (unit.damage >= BATTLE_DAMAGED_AT ? 1 : 0),
+});
+
+// Mastery of Magic (Kairos Fateweaver), Passive: the lowest casting dice is changed to match the
+// highest, always (it never makes a casting roll worse) (I549).
+
+registerAbility({
+  id: MASTERY_OF_MAGIC_ID,
+  name: 'Mastery of Magic',
+  kind: 'passive',
+  bsdata: true,
+  passiveGrants: () => ({ castMatchHighest: 'Mastery of Magic' }),
+});
+
+// Fateful Reverse (Kairos Fateweaver), Spell (8), Your Hero Phase: a visible enemy unit within
+// 18"; until the start of your next turn, if it charged in the same turn, friendly Disciples of
+// Tzeentch units in combat with it have Strike-first, and its weapons lose Charge (+1 Damage)
+// (I550).
+
+registerAbility({
+  id: FATEFUL_REVERSE_ID,
+  name: 'Fateful Reverse',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 8,
+  target: {
+    side: 'enemy',
+    range: FATEFUL_REVERSE_RANGE,
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    addEffect(ctx.s, {
+      id: FATEFUL_REVERSE_ID,
+      name: 'Fateful Reverse',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    note(
+      ctx,
+      `Fateful Reverse: until ${unit.name}'s next turn, if ${target.name} charges, friendly Disciples of Tzeentch units in combat with it have Strike-first; its weapons lose Charge (+1 Damage).`,
+    );
+  },
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    if (unit.owner !== eff.owner || unit.status !== 'battlefield') return {};
+    const target = state.units[eff.targetUnit];
+    if (!target?.charged || target.status !== 'battlefield') return {};
+    if (!isTzeentch(scenario, unit) || !unitsWithin(scenario, unit, target, COMBAT_RANGE)) {
+      return {};
+    }
+    return { keywords: ['STRIKE-FIRST'] };
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.abilities.some((a) => a.t === 'chargeDamage')
+      ? {
+          ...weapon,
+          abilities: weapon.abilities.filter((a) => a.t !== 'chargeDamage'),
+          abilityText: weapon.abilityText.filter((t) => !/^charge/i.test(t)),
+        }
+      : weapon,
+});
+
+// Beacon of Sorcery (Kairos Fateweaver), Passive: +1 to casting and unbinding rolls for friendly
+// Disciples of Tzeentch Wizards wholly within 12", Kairos included; such a Wizard that unbinds a
+// spell uses the 'Magical Intervention' command for no command points for the rest of that phase
+// (I551).
+
+const beaconHolds = (scenario: Scenario, source: UnitState, unit: UnitState): boolean =>
+  source.status === 'battlefield' &&
+  isWizard(scenario, unit) &&
+  tzeentchNear(scenario, source, unit, BEACON_RANGE);
+
+registerAbility({
+  id: BEACON_OF_SORCERY_ID,
+  name: 'Beacon of Sorcery',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    beaconHolds(scenario, source, unit) ? { castingRollBonus: 1, unbindBonus: 1 } : {},
+});
+registerAbility({
+  id: BEACON_FREE_ID,
+  name: 'Beacon of Sorcery',
+  kind: 'passive',
+  effectGrants: (eff, unit) =>
+    unit.id === eff.targetUnit ? { freeCommands: ['magicalIntervention'] } : {},
+});
+
+/** Beacon of Sorcery: a friendly Wizard near Kairos unbound a spell in this action. */
+function settleBeacon(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const e of ctx.events) {
+    if (e.t !== 'unbind' || !e.unbound) continue;
+    const wizard = s.units[e.unit];
+    if (wizard?.owner !== player || wizard.status !== 'battlefield') continue;
+    if (effectsOnUnit(s, wizard.id).some((eff) => eff.id === BEACON_FREE_ID)) continue;
+    const kairos = unitsOf(s, player).find(
+      (u) => onWarscroll(scenario, u, BEACON_OF_SORCERY_ID) && beaconHolds(scenario, u, wizard),
+    );
+    if (!kairos) continue;
+    addEffect(s, {
+      id: BEACON_FREE_ID,
+      name: 'Beacon of Sorcery',
+      sourceUnit: kairos.id,
+      targetUnit: wizard.id,
+      owner: player,
+      expires: 'phase',
+    });
+    note(
+      ctx,
+      `Beacon of Sorcery: ${wizard.name} can use 'Magical Intervention' for no command points this phase.`,
+    );
+  }
+}
+
+// Leaden Limbs (Gaunt Summoner), Spell (7), Your Hero Phase: a visible enemy unit within 18";
+// until the start of your next turn its Move is halved (its unmodified Move) and Fly does not
+// apply to it (I552).
+
+registerAbility({
+  id: LEADEN_LIMBS_ID,
+  name: 'Leaden Limbs',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'enemy',
+    range: LEADEN_LIMBS_RANGE,
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    addEffect(ctx.s, {
+      id: LEADEN_LIMBS_ID,
+      name: 'Leaden Limbs',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    note(
+      ctx,
+      `Leaden Limbs: ${target.name}'s Move is halved and it cannot fly until ${unit.name}'s next turn.`,
+    );
+  },
+  effectGrants: (eff, unit, scenario) => {
+    if (unit.id !== eff.targetUnit) return {};
+    const move = profileOf(scenario, unit).move;
+    return move > 0 ? { moveBonus: -move / 2 } : {};
+  },
+  effectRemovesKeywords: ['FLY'],
+});
+
+// Masters of the Silver Towers (Gaunt Summoner, on foot and on Disc), Passive: enemy units cannot
+// end a charge move within 1/2" of a friendly Argent Shard wholly within 12" of the Summoner that
+// was set up in the same turn.
+
+for (const id of [SILVER_TOWERS_ID, SILVER_TOWERS_DISC_ID]) {
+  registerAbility({
+    id,
+    name: 'Masters of the Silver Towers',
+    kind: 'passive',
+    bsdata: true,
+    chargeEndExclusion: (source, _charger, scenario, state) =>
+      shardsOf(state, source.owner).filter(
+        (shard) =>
+          shard.setUpThisTurn && unitWhollyWithin(scenario, source, shard, SILVER_TOWERS_RANGE),
+      ),
+  });
+}
+
+// All Belongs to Tzeentch (Gaunt Summoner, on foot and on Disc), Once Per Battle (Army), Start of
+// Any Turn: an objective the army does not control and controlled earlier in the battle; the army
+// controls it. One use for the army, whichever Summoner uses it; asked at the start of each turn
+// while a Summoner is on the battlefield (I553).
+
+for (const id of [ALL_BELONGS_ID, ALL_BELONGS_DISC_ID]) {
+  registerAbility({ id, name: 'All Belongs to Tzeentch', kind: 'activated', bsdata: true });
+}
+
+/** The objectives `player` controls now, added to those it has controlled in the battle. */
+function recordHeld(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (!isTzeentchArmy(ctx.scenario, player)) return;
+  const st = readState(s, player);
+  const now = s.objectives.filter((o) => o.controller === player).map((o) => o.id);
+  const fresh = now.filter((id) => !(st.held ?? []).includes(id));
+  if (fresh.length > 0) stateOf(s, player).held = [...(st.held ?? []), ...fresh];
+}
+
+/** The objectives All Belongs to Tzeentch can take now. */
+export function allBelongsTargets(scenario: Scenario, state: GameState, player: PlayerId) {
+  const p = state.players[player];
+  if ((p.usedOncePerBattle ?? []).includes(ALL_BELONGS_USED)) return [];
+  const summoner = unitsOf(state, player).some(
+    (u) =>
+      onWarscroll(scenario, u, ALL_BELONGS_ID) || onWarscroll(scenario, u, ALL_BELONGS_DISC_ID),
+  );
+  if (!summoner) return [];
+  const held = readState(state, player).held ?? [];
+  return state.objectives.filter((o) => o.controller !== player && held.includes(o.id));
+}
+
+function askAllBelongs(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  recordHeld(ctx, player);
+  const targets = allBelongsTargets(scenario, s, player);
+  if (targets.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: TZEENTCH_PACK_ID,
+    player,
+    key: ALL_BELONGS_KEY,
+    title: 'All Belongs to Tzeentch',
+    prompt: 'Once per battle: take control of an objective you controlled earlier in the battle?',
+    options: targets.map((o) => ({ id: o.id, label: `Objective ${o.id}` })),
+    min: 0,
+    max: 1,
+    defaults: [targets[0]!.id],
+  });
+}
+
+function useAllBelongs(ctx: Ctx, player: PlayerId, objectiveId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const target = allBelongsTargets(scenario, s, player).find((o) => o.id === objectiveId);
+  if (!target) return;
+  const p = s.players[player];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), ALL_BELONGS_USED];
+  target.controller = player;
+  ctx.events.push({ t: 'objective', objective: target.id, controller: player });
+  note(ctx, `All Belongs to Tzeentch: you control objective ${target.id}.`);
+}
+
+// Arcane Imprisonment (Gaunt Summoner on Disc), Spell (7), Your Hero Phase: an enemy Hero in
+// combat with it; if the unmodified casting roll exceeds the target's Health, it is destroyed and
+// cannot be replaced. A casting roll set by another ability counts as unmodified (I554).
+
+/** The unmodified casting roll of `ev`: its dice, or the value set in their place. */
+const unmodifiedCast = (ev: Extract<GameEvent, { t: 'cast' }>): number =>
+  ev.fixed ? ev.total : ev.dice[0] + ev.dice[1];
+
+registerAbility({
+  id: ARCANE_IMPRISONMENT_ID,
+  name: 'Arcane Imprisonment',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'enemy',
+    range: COMBAT_RANGE,
+    keywords: ['HERO'],
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    const cast = [...ctx.events]
+      .reverse()
+      .find(
+        (e): e is Extract<GameEvent, { t: 'cast' }> =>
+          e.t === 'cast' && e.unit === unit.id && e.ability === 'Arcane Imprisonment',
+      );
+    const roll = cast
+      ? unmodifiedCast(cast)
+      : (readState(ctx.s, unit.owner).imprisonment?.[unit.id] ?? 0);
+    const health = profileOf(ctx.scenario, target).health;
+    if (roll <= health) {
+      note(
+        ctx,
+        `Arcane Imprisonment: an unmodified casting roll of ${roll} does not exceed ${target.name}'s Health of ${health}.`,
+      );
+      return;
+    }
+    note(ctx, `Arcane Imprisonment: ${target.name} is imprisoned and cannot be replaced.`);
+    destroyUnit(ctx, target, 'Arcane Imprisonment');
+    target.replaced = true;
+  },
+});
+
+/** Arcane Imprisonment: the unmodified casting roll, kept for a spell resolved after an unbind. */
+function recordImprisonment(ctx: Ctx, player: PlayerId): void {
+  for (const e of ctx.events) {
+    if (e.t !== 'cast' || e.ability !== 'Arcane Imprisonment' || !e.success) continue;
+    if (ctx.s.units[e.unit]?.owner !== player) continue;
+    const st = stateOf(ctx.s, player);
+    st.imprisonment = { ...st.imprisonment, [e.unit]: unmodifiedCast(e) };
+  }
+}
+
+// Locus of Command (Changecaster), Passive: 3 more rally rolls for a friendly Disciples of
+// Tzeentch Daemon unit wholly within 12" that uses the 'Rally' command (two Changecasters do not
+// add, I300).
+
+registerAbility({
+  id: LOCUS_OF_COMMAND_ID,
+  name: 'Locus of Command',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    hasKeyword(scenario, unit, 'DAEMON') &&
+    tzeentchNear(scenario, source, unit, LOCUS_OF_COMMAND_RANGE)
+      ? { extraRallyRolls: LOCUS_OF_COMMAND_ROLLS }
+      : {},
+});
+
+// Weapon Curse (Changecaster), Once Per Turn (Army), Your Hero Phase: a visible friendly Disciples
+// of Tzeentch Daemon unit wholly within 12"; a dice, +1 if it was set up this turn; on a 3+, until
+// the start of your next turn weapon abilities other than Companion have no effect for attacks
+// that target it.
+
+registerAbility({
+  id: WEAPON_CURSE_ID,
+  name: 'Weapon Curse',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponAgainst: (eff, sit) => {
+    if (sit.target.id !== eff.targetUnit) return undefined;
+    if (sit.weapon.abilities.every((a) => a.t === 'companion')) return undefined;
+    return {
+      ...sit.weapon,
+      abilities: sit.weapon.abilities.filter((a) => a.t === 'companion'),
+      abilityText: sit.weapon.abilityText.filter((t) => /^companion/i.test(t)),
+    };
+  },
+});
+
+export function curseTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'hero' || unit.status !== 'battlefield') return [];
+  if (!onWarscroll(scenario, unit, WEAPON_CURSE_ID)) return [];
+  if (armyUsed(state, unit.owner, WEAPON_CURSE_ID)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      hasKeyword(scenario, t, 'DAEMON') &&
+      tzeentchNear(scenario, unit, t, WEAPON_CURSE_RANGE) &&
+      seenBy(scenario, state, unit, t),
+  );
+}
+
+function useCurse(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId && s.active === unit.owner
+      ? curseTargets(scenario, s, unit).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) {
+    illegal('Weapon Curse: pick a visible friendly Disciples of Tzeentch Daemon unit within 12".');
+  }
+  markArmyUsed(s, unit.owner, WEAPON_CURSE_ID);
+  const die = rollD6(ctx);
+  const bonus = target.setUpThisTurn ? 1 : 0;
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Weapon Curse (${WEAPON_CURSE_ROLL}+${bonus ? ', +1' : ''})`,
+    dice: [die],
+  });
+  if (die + bonus < WEAPON_CURSE_ROLL) {
+    note(ctx, `Weapon Curse: ${die + bonus}, no effect.`);
+    return;
+  }
+  addEffect(s, {
+    id: WEAPON_CURSE_ID,
+    name: 'Weapon Curse',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'startOfNextTurn',
+  });
+  note(
+    ctx,
+    `Weapon Curse: weapon abilities other than Companion have no effect for attacks that target ${target.name} until ${unit.name}'s next turn.`,
+  );
+}
+
+// Arcane Tome (Fluxmaster), Once Per Turn (Army), Reaction: you declared a Spell for this unit;
+// 1 of the casting dice is re-rolled, the lowest, when the casting roll would otherwise fail or be
+// a miscast. Taken with the declaration, it is spent whether or not a re-roll is needed (I555).
+
+registerAbility({
+  id: ARCANE_TOME_ID,
+  name: 'Arcane Tome',
+  kind: 'activated',
+  bsdata: true,
+  rollReaction: {
+    kinds: ['cast'],
+    offer: (scenario, state, holder, actor) =>
+      holder.id === actor.id &&
+      onWarscroll(scenario, holder, ARCANE_TOME_ID) &&
+      !armyUsed(state, holder.owner, ARCANE_TOME_ID),
+    use: (ctx, holder) => {
+      markArmyUsed(ctx.s, holder.owner, ARCANE_TOME_ID);
+      return 0;
+    },
+    rerollOneDie: true,
+  },
+});
+
+// Puckish Misdirection (The Changeling), Passive: friendly Disciples of Tzeentch units wholly
+// within 12" can use the 'Redeploy' command even if they were set up in the same turn.
+
+registerAbility({
+  id: PUCKISH_MISDIRECTION_ID,
+  name: 'Puckish Misdirection',
+  kind: 'passive',
+  bsdata: true,
+  auraGrants: (source, unit, scenario) =>
+    unit.setUpThisTurn && tzeentchNear(scenario, source, unit, PUCKISH_RANGE)
+      ? { redeployAfterSetUp: true }
+      : {},
+});
+
+// Whispers of Treachery (The Changeling), Spell (7), Your Hero Phase: a visible enemy unit within
+// 18"; a dice for each of its models, 1 mortal damage for each 5+.
+
+registerAbility({
+  id: WHISPERS_OF_TREACHERY_ID,
+  name: 'Whispers of Treachery',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'enemy',
+    range: WHISPERS_RANGE,
+    filter: (scenario, _state, _source, t) => isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    const dice = d6s(ctx, aliveCount(target));
+    ctx.events.push({
+      t: 'roll',
+      player: unit.owner,
+      label: `Whispers of Treachery (${WHISPERS_ROLL}+)`,
+      dice,
+    });
+    const n = dice.filter((d) => d >= WHISPERS_ROLL).length;
+    if (n === 0) {
+      note(ctx, `Whispers of Treachery: no mortal damage on ${target.name}.`);
+      return;
+    }
+    inflictMortalDamage(ctx, target, n, 'Whispers of Treachery');
+  },
+});
+
+// Treacherous Bond (The Blue Scribes), Spell (5), Your Hero Phase: another friendly unit within
+// its combat range; until the start of your next turn the Scribes have Ward (4+), and each
+// unmodified ward roll of 1-3 for them puts 1 damage point on the target once the damage has been
+// allocated (no ward rolls) (I556).
+
+registerAbility({
+  id: TREACHEROUS_BOND_ID,
+  name: 'Treacherous Bond',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 5,
+  target: {
+    side: 'friendly',
+    range: COMBAT_RANGE,
+    filter: (scenario, _state, source, t) => t.id !== source.id && isArmyUnit(scenario, t),
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target || target.status !== 'battlefield') return;
+    ctx.s.effects = (ctx.s.effects ?? []).filter(
+      (e) => !(e.id === TREACHEROUS_BOND_ID && e.targetUnit === unit.id),
+    );
+    addEffect(ctx.s, {
+      id: TREACHEROUS_BOND_ID,
+      name: 'Treacherous Bond',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+      data: { target: target.id },
+    });
+    note(
+      ctx,
+      `Treacherous Bond: ${unit.name} has Ward (4+) until its next turn; each ward roll of 1-3 puts 1 damage point on ${target.name}.`,
+    );
+  },
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { ward: BOND_WARD } : {}),
+  onWardRolls: (ctx, unit, dice) => {
+    const eff = effectsOnUnit(ctx.s, unit.id).find((e) => e.id === TREACHEROUS_BOND_ID);
+    const target = typeof eff?.data?.target === 'string' ? eff.data.target : undefined;
+    if (!target) return;
+    const n = dice.filter((d) => d <= BOND_ROLL_MAX).length;
+    if (n === 0) return;
+    const st = stateOf(ctx.s, unit.owner);
+    st.bond = { ...st.bond, [target]: (st.bond?.[target] ?? 0) + n };
+  },
+});
+
+function settleBond(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const pending = readState(s, player).bond;
+  if (!pending) return;
+  delete stateOf(s, player).bond;
+  for (const [id, points] of Object.entries(pending)) {
+    const target = s.units[id];
+    if (target?.status !== 'battlefield') continue;
+    note(ctx, `Treacherous Bond: ${plural(points, 'damage point')} on ${target.name}.`);
+    inflictMortalDamage(ctx, target, points, 'Treacherous Bond', { noWard: true });
+  }
+}
+
+// Scrolls of Sorcery (The Blue Scribes), Your Hero Phase: its next non-Summon spell this phase
+// makes no casting roll; a dice instead, and on a 2+ the spell is cast and cannot be unbound.
+
+registerAbility({
+  id: SCROLLS_OF_SORCERY_ID,
+  name: 'Scrolls of Sorcery',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: SCROLLS_EFFECT_ID,
+  name: 'Scrolls of Sorcery',
+  kind: 'passive',
+  effectDiceCast: SCROLLS_ROLL,
+});
+
+export function canScrolls(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    state.phase === 'hero' &&
+    unit.status === 'battlefield' &&
+    onWarscroll(scenario, unit, SCROLLS_OF_SORCERY_ID) &&
+    !usedThisPhase(state, unit, SCROLLS_OF_SORCERY_ID)
+  );
+}
+
+function useScrolls(ctx: Ctx, unitId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || s.active !== unit.owner || !canScrolls(scenario, s, unit)) {
+    illegal('Scrolls of Sorcery cannot be used now.');
+  }
+  markPhaseUsed(s, unit, SCROLLS_OF_SORCERY_ID);
+  addEffect(s, {
+    id: SCROLLS_EFFECT_ID,
+    name: 'Scrolls of Sorcery',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'phase',
+  });
+  note(
+    ctx,
+    `Scrolls of Sorcery: ${unit.name}'s next spell this phase is cast on a ${SCROLLS_ROLL}+ and cannot be unbound.`,
+  );
+}
+
+// ─── DT6e: the Daemon units ───────────────────────────────────────────────────────
+
+export const CAPRICIOUS_WYRDFLAME_ID = '42b3-f56-7cfc-732c';
+export const LINGERING_BURNS_ID = '8238-83a5-ff30-fc34';
+export const UNNATURAL_HEAT_ID = 'd88d-41d0-d5a6-7a7a';
+export const HEART_OF_THE_INFERNO_ID = '5a44-65da-9087-8d85';
+export const DRAWN_TO_MAGIC_ID = 'c684-62c5-67a7-5254';
+export const POWER_LEECH_ID = 'e145-3ad5-f780-3624';
+export const KEEPER_OF_THE_PANDAEMONIUM_ID = 'eacf-6ed8-4f05-6617';
+/** The Flamers of Tzeentch's warscroll id (Heart of the Inferno's targets). */
+export const FLAMERS_ID = '734-1521-c440-d919';
+
+/** Unnatural Heat: "On a 5+". */
+export const HEAT_ROLL = 5;
+/** Heart of the Inferno: "up to 2", "wholly within 12\"". */
+export const HEART_TARGETS = 2;
+export const HEART_RANGE = 12;
+/** Drawn to Magic: "a charge roll of 3D6". */
+export const DRAWN_DICE = 3;
+/** Power Leech: "add 2 to the Attacks characteristic". */
+export const LEECH_ATTACKS = 2;
+export const BURNING = 'BURNING';
+
+const DRAWN_CHARGE_ID = `${DRAWN_TO_MAGIC_ID}:charge`;
+
+// Capricious Wyrdflame (Flamers), Unnatural Heat (Exalted Flamer): this turn's shooting attacks
+// by the army's units, with the damage points they allocated. Only the army's own shooting phase
+// has shooting attacks to read (I557).
+
+/** This action's shooting attacks by `player`'s units, for the shooting abilities above. */
+function recordShots(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'shooting') return;
+  const turn = turnSerial(s);
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'shoot') continue;
+    const attacker = s.units[ev.attacker];
+    if (attacker?.owner !== player || s.units[ev.target]?.owner === player) continue;
+    if (
+      !onWarscroll(scenario, attacker, CAPRICIOUS_WYRDFLAME_ID) &&
+      !onWarscroll(scenario, attacker, UNNATURAL_HEAT_ID)
+    ) {
+      continue;
+    }
+    let st = readState(s, player).shots;
+    if (st?.turn !== turn) st = { turn, hits: {} };
+    const key = `${attacker.id}>${ev.target}`;
+    stateOf(s, player).shots = {
+      turn,
+      hits: { ...st.hits, [key]: (st.hits[key] ?? 0) + ev.damage },
+    };
+  }
+}
+
+/** The enemy units `unit`'s shooting attacks targeted this turn, with their damage points. */
+function shotsBy(state: GameState, unit: UnitState): [UnitState, number][] {
+  const st = readState(state, unit.owner).shots;
+  if (st?.turn !== turnSerial(state)) return [];
+  return Object.entries(st.hits).flatMap(([key, damage]) => {
+    const [a, t] = key.split('>') as [string, string];
+    const target = state.units[t];
+    return a === unit.id && target?.status === 'battlefield' ? [[target, damage]] : [];
+  });
+}
+
+// Capricious Wyrdflame (Flamers), Once Per Turn (Army), Any Shooting Phase: an enemy unit that had
+// damage points allocated to it this turn by this unit's shooting attacks has Burning for the
+// rest of the battle.
+
+const isBurning = (state: GameState, unit: UnitState, owner: PlayerId): boolean =>
+  effectsOnUnit(state, unit.id).some((e) => e.id === CAPRICIOUS_WYRDFLAME_ID && e.owner === owner);
+
+registerAbility({
+  id: CAPRICIOUS_WYRDFLAME_ID,
+  name: 'Capricious Wyrdflame',
+  kind: 'activated',
+  bsdata: true,
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { keywords: [BURNING] } : {}),
+});
+
+export function wyrdflameTargets(scenario: Scenario, state: GameState, unit: UnitState) {
+  if (state.phase !== 'shooting' || unit.status !== 'battlefield') return [];
+  if (!onWarscroll(scenario, unit, CAPRICIOUS_WYRDFLAME_ID)) return [];
+  if (armyUsed(state, unit.owner, CAPRICIOUS_WYRDFLAME_ID)) return [];
+  return shotsBy(state, unit)
+    .filter(([t, damage]) => damage > 0 && !isBurning(state, t, unit.owner))
+    .map(([t]) => t);
+}
+
+function useWyrdflame(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId && s.active === unit.owner
+      ? wyrdflameTargets(scenario, s, unit).find((t) => t.id === targetId)
+      : undefined;
+  if (!unit || !target) {
+    illegal('Capricious Wyrdflame: pick an enemy unit its shooting attacks damaged this turn.');
+  }
+  markArmyUsed(s, unit.owner, CAPRICIOUS_WYRDFLAME_ID);
+  addEffect(s, {
+    id: CAPRICIOUS_WYRDFLAME_ID,
+    name: 'Burning',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'battle',
+  });
+  note(ctx, `Capricious Wyrdflame: ${target.name} is Burning for the rest of the battle.`);
+}
+
+// Lingering Burns (Flamers), Once Per Turn (Army), End of Any Turn, even if destroyed or in
+// reserve: each Burning enemy unit, a D3; on a 1 it is no longer Burning, on a 2+ that much mortal
+// damage. Used for every Burning enemy unit at the end of each turn (I558).
+
+registerAbility({
+  id: LINGERING_BURNS_ID,
+  name: 'Lingering Burns',
+  kind: 'activated',
+  bsdata: true,
+});
+
+function lingeringBurns(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (armyUsed(s, player, LINGERING_BURNS_ID)) return;
+  const flamers = s.unitOrder.some((id) => {
+    const u = s.units[id]!;
+    return u.owner === player && onWarscroll(scenario, u, LINGERING_BURNS_ID);
+  });
+  if (!flamers) return;
+  const targets = unitsOf(s, opponent(player)).filter((u) => isBurning(s, u, player));
+  if (targets.length === 0) return;
+  markArmyUsed(s, player, LINGERING_BURNS_ID);
+  for (const t of targets) {
+    const roll = rollD3(ctx, player, `Lingering Burns: ${t.name}`);
+    if (roll === 1) {
+      s.effects = (s.effects ?? []).filter(
+        (e) => !(e.id === CAPRICIOUS_WYRDFLAME_ID && e.targetUnit === t.id),
+      );
+      note(ctx, `Lingering Burns: ${t.name} is no longer Burning.`);
+      continue;
+    }
+    inflictMortalDamage(ctx, t, roll, 'Lingering Burns');
+  }
+}
+
+// Unnatural Heat (Exalted Flamer), Once Per Turn (Army), Any Shooting Phase: an enemy unit its
+// shooting attacks targeted this phase; a dice plus the damage points they allocated to it; on a
+// 5+, -1 to save rolls for the target for the rest of the turn.
+
+registerAbility({
+  id: UNNATURAL_HEAT_ID,
+  name: 'Unnatural Heat',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.target.id === eff.targetUnit ? [{ stat: 'save', value: -1, source: 'Unnatural Heat' }] : [],
+});
+
+export function heatTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'shooting' || unit.status !== 'battlefield') return [];
+  if (!onWarscroll(scenario, unit, UNNATURAL_HEAT_ID)) return [];
+  if (armyUsed(state, unit.owner, UNNATURAL_HEAT_ID)) return [];
+  return shotsBy(state, unit).map(([t]) => t);
+}
+
+function useHeat(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const found =
+    unit && targetId && s.active === unit.owner
+      ? shotsBy(s, unit).find(([t]) => t.id === targetId)
+      : undefined;
+  if (!unit || !found || !heatTargets(scenario, s, unit).includes(found[0])) {
+    illegal('Unnatural Heat: pick an enemy unit its shooting attacks targeted this phase.');
+  }
+  const [target, damage] = found;
+  markArmyUsed(s, unit.owner, UNNATURAL_HEAT_ID);
+  const die = rollD6(ctx);
+  ctx.events.push({
+    t: 'roll',
+    player: unit.owner,
+    label: `Unnatural Heat (${HEAT_ROLL}+, +${damage})`,
+    dice: [die],
+  });
+  if (die + damage < HEAT_ROLL) {
+    note(ctx, `Unnatural Heat: ${die + damage}, no effect.`);
+    return;
+  }
+  addEffect(s, {
+    id: UNNATURAL_HEAT_ID,
+    name: 'Unnatural Heat',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Unnatural Heat: -1 to save rolls for ${target.name} for the rest of the turn.`);
+}
+
+// Heart of the Inferno (Exalted Flamer), Once Per Turn (Army), Your Shooting Phase: up to 2
+// visible Flamers of Tzeentch units wholly within 12"; +1 to wound rolls for their shooting attacks
+// for the rest of the turn.
+
+registerAbility({
+  id: HEART_OF_THE_INFERNO_ID,
+  name: 'Heart of the Inferno',
+  kind: 'activated',
+  bsdata: true,
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'shoot' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'wound', value: 1, source: 'Heart of the Inferno' }]
+      : [],
+});
+
+export function heartTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'shooting' || unit.status !== 'battlefield') return [];
+  if (!onWarscroll(scenario, unit, HEART_OF_THE_INFERNO_ID)) return [];
+  if (armyUsed(state, unit.owner, HEART_OF_THE_INFERNO_ID)) return [];
+  return unitsOf(state, unit.owner).filter(
+    (t) =>
+      t.profileId === FLAMERS_ID &&
+      unitWhollyWithin(scenario, unit, t, HEART_RANGE) &&
+      seenBy(scenario, state, unit, t),
+  );
+}
+
+function useHeart(ctx: Ctx, unitId: string, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const legal = unit && s.active === unit.owner ? heartTargets(scenario, s, unit) : [];
+  const picked = [...new Set(ids)];
+  const targets = picked.flatMap((id) => legal.filter((t) => t.id === id));
+  if (
+    !unit ||
+    targets.length === 0 ||
+    targets.length !== picked.length ||
+    picked.length > HEART_TARGETS
+  ) {
+    illegal('Heart of the Inferno: pick up to 2 visible Flamers of Tzeentch units within 12".');
+  }
+  markArmyUsed(s, unit.owner, HEART_OF_THE_INFERNO_ID);
+  for (const t of targets) {
+    addEffect(s, {
+      id: HEART_OF_THE_INFERNO_ID,
+      name: 'Heart of the Inferno',
+      sourceUnit: unit.id,
+      targetUnit: t.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+  }
+  note(
+    ctx,
+    `Heart of the Inferno: +1 to wound rolls for ${targets.map((t) => t.name).join(' and ')}'s shooting attacks this turn.`,
+  );
+}
+
+// Drawn to Magic (Screamers), Once Per Turn (Army), Any Charge Phase, a Charge ability: not in
+// combat, an enemy Manifestation; a charge roll of 3D6 and a move up to that through combat
+// ranges, ending within 1/2" of the target (then it has charged); then, if it charged this turn,
+// D3 mortal damage on each enemy Manifestation in combat with it. The roll is not one of the
+// charge rolls other abilities read (I559).
+
+registerAbility({ id: DRAWN_TO_MAGIC_ID, name: 'Drawn to Magic', kind: 'activated', bsdata: true });
+registerAbility({ id: DRAWN_CHARGE_ID, name: 'Drawn to Magic', kind: 'passive' });
+
+export function drawnTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  if (state.phase !== 'charge' || unit.status !== 'battlefield') return [];
+  if (!onWarscroll(scenario, unit, DRAWN_TO_MAGIC_ID)) return [];
+  if (armyUsed(state, unit.owner, DRAWN_TO_MAGIC_ID)) return [];
+  if (unit.chargeDeclared || unit.charged || inCombat(scenario, state, unit)) return [];
+  const grants = unitGrants(scenario, state, unit);
+  if (grants.cannotCharge) return [];
+  if (unit.moved === 'run' && !grants.runAndCharge) return [];
+  if (unit.moved === 'retreat' && !grants.retreatAndCharge) return [];
+  return unitsOf(state, opponent(unit.owner)).filter(
+    (m) => m.isManifestation && unitsWithin(scenario, unit, m, DRAWN_DICE * 6 + CHARGE_END_RANGE),
+  );
+}
+
+function useDrawn(ctx: Ctx, unitId: string, targetId: string | undefined): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  const target =
+    unit && targetId ? drawnTargets(scenario, s, unit).find((t) => t.id === targetId) : undefined;
+  if (!unit || !target) illegal('Drawn to Magic: pick an enemy Manifestation.');
+  markArmyUsed(s, unit.owner, DRAWN_TO_MAGIC_ID);
+  unit.chargeDeclared = true;
+  const dice = d6s(ctx, DRAWN_DICE);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Drawn to Magic (3D6)', dice });
+  const roll = Math.max(
+    0,
+    dice.reduce((a, b) => a + b, 0) + unitGrants(scenario, s, unit).chargeRollModifier,
+  );
+  if (unitDistance(scenario, unit, target) > roll + CHARGE_END_RANGE) {
+    note(ctx, `Drawn to Magic: a charge roll of ${roll} does not reach ${target.name}.`);
+    return;
+  }
+  note(ctx, `Drawn to Magic: ${unit.name} can move up to ${roll}" to ${target.name}.`);
+  addEffect(s, {
+    id: DRAWN_CHARGE_ID,
+    name: 'Drawn to Magic',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+    data: { chargeOnly: target.id },
+  });
+  stateOf(s, unit.owner).drawn = unit.id;
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'charge',
+    allowance: roll,
+    dice,
+    throughCombat: true,
+  });
+}
+
+/** Drawn to Magic: once the move is over, D3 mortal damage on each Manifestation in combat. */
+function settleDrawn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const id = readState(s, player).drawn;
+  if (!id) return;
+  if (s.stack.some((f) => f.t === 'place' && f.unit === id)) return;
+  delete stateOf(s, player).drawn;
+  s.effects = (s.effects ?? []).filter((e) => !(e.id === DRAWN_CHARGE_ID && e.targetUnit === id));
+  const unit = s.units[id];
+  if (!unit?.charged || unit.status !== 'battlefield') return;
+  for (const m of enemiesInCombat(scenario, s, unit)) {
+    if (!m.isManifestation) continue;
+    const roll = rollD3(ctx, player, `Drawn to Magic: ${m.name}`);
+    inflictMortalDamage(ctx, m, roll, 'Drawn to Magic');
+  }
+}
+
+// Power Leech (Ephilim's Pandaemonium), Once Per Turn, Any Shooting Phase: D3 damage points on
+// this unit (no ward rolls), then +2 Attacks to its ranged weapons for the rest of the turn.
+// Offered in the army's own shooting phase, the only one in which it shoots (I560).
+
+registerAbility({
+  id: POWER_LEECH_ID,
+  name: 'Power Leech',
+  kind: 'activated',
+  bsdata: true,
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'ranged'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + LEECH_ATTACKS } }
+      : weapon,
+});
+
+export function canLeech(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    state.phase === 'shooting' &&
+    unit.status === 'battlefield' &&
+    onWarscroll(scenario, unit, POWER_LEECH_ID) &&
+    !usedThisPhase(state, unit, POWER_LEECH_ID)
+  );
+}
+
+function useLeech(ctx: Ctx, unitId: string): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[unitId];
+  if (!unit || s.active !== unit.owner || !canLeech(scenario, s, unit)) {
+    illegal('Power Leech cannot be used now.');
+  }
+  markPhaseUsed(s, unit, POWER_LEECH_ID);
+  const roll = rollD3(ctx, unit.owner, 'Power Leech');
+  addEffect(s, {
+    id: POWER_LEECH_ID,
+    name: 'Power Leech',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  note(ctx, `Power Leech: +${LEECH_ATTACKS} Attacks to ${unit.name}'s ranged weapons this turn.`);
+  inflictMortalDamage(ctx, unit, roll, 'Power Leech', { noWard: true });
+}
+
+// Keeper of the Pandaemonium (Ephilim's Pandaemonium), Passive: D3 slain models return to the
+// unit. The ability gives no time; it is used at the end of each turn, once, while the unit is on
+// the battlefield with slain models (I561).
+
+registerAbility({
+  id: KEEPER_OF_THE_PANDAEMONIUM_ID,
+  name: 'Keeper of the Pandaemonium',
+  kind: 'passive',
+  bsdata: true,
+});
+
+function keeperOfThePandaemonium(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const unit of unitsOf(s, player)) {
+    if (!onWarscroll(scenario, unit, KEEPER_OF_THE_PANDAEMONIUM_ID)) continue;
+    const slain = unit.models.flatMap((m, i) => (m.alive ? [] : [i]));
+    if (slain.length === 0) continue;
+    const roll = rollD3(ctx, player, 'Keeper of the Pandaemonium');
+    let back = 0;
+    for (const i of slain.slice(0, roll)) {
+      const at = returnPosition(scenario, s, unit, i);
+      if (!at) break;
+      Object.assign(unit.models[i]!, at, { alive: true });
+      back++;
+    }
+    note(ctx, `Keeper of the Pandaemonium: ${plural(back, 'slain model')} return to ${unit.name}.`);
+  }
+}
+
+// ─── DT6d and DT6e: options and reactions ─────────────────────────────────────────
+
+function dt6dOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  const out: UnitOption[] = [];
+  const offer = (abilityId: string, name: string, targets: UnitState[], max?: number): void => {
+    if (targets.length === 0) return;
+    out.push({
+      t: 'ability',
+      abilityId,
+      name,
+      kind: 'activated',
+      targets: targets.map((t) => t.id),
+      ...(max ? { maxTargets: max } : {}),
+    });
+  };
+  const plain = (abilityId: string, name: string): void => {
+    out.push({ t: 'ability', abilityId, name, kind: 'activated', targets: [] });
+  };
+  if (ownMain(state, unit.owner, decision, 'hero')) {
+    offer(WEAPON_CURSE_ID, 'Weapon Curse', curseTargets(scenario, state, unit));
+    if (canScrolls(scenario, state, unit)) plain(SCROLLS_OF_SORCERY_ID, 'Scrolls of Sorcery');
+  }
+  if (ownMain(state, unit.owner, decision, 'shooting')) {
+    offer(CAPRICIOUS_WYRDFLAME_ID, 'Capricious Wyrdflame', wyrdflameTargets(scenario, state, unit));
+    offer(UNNATURAL_HEAT_ID, 'Unnatural Heat', heatTargets(scenario, state, unit));
+    offer(
+      HEART_OF_THE_INFERNO_ID,
+      'Heart of the Inferno',
+      heartTargets(scenario, state, unit),
+      HEART_TARGETS,
+    );
+    if (canLeech(scenario, state, unit)) plain(POWER_LEECH_ID, 'Power Leech');
+  }
+  if (ownMain(state, unit.owner, decision, 'charge')) {
+    offer(DRAWN_TO_MAGIC_ID, 'Drawn to Magic', drawnTargets(scenario, state, unit));
+  }
+  return out;
+}
+
+/** Drawn to Magic in the enemy's charge phase, once they have finished it. */
+function dt6dReactions(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] {
+  if (state.active === player || state.phase !== 'charge') return [];
+  const out: ReactionOption[] = [];
+  for (const u of unitsOf(state, player)) {
+    const targets = drawnTargets(scenario, state, u);
+    if (targets.length === 0) continue;
+    out.push({
+      ability: 'pack',
+      abilityId: DRAWN_TO_MAGIC_ID,
+      name: 'Drawn to Magic',
+      unit: u.id,
+      cost: 0,
+      targets: targets.map((t) => t.id),
+    });
+  }
+  return out;
+}
+
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 /** `abilityId#suffix` (an amount or a choice offered as a reaction). */
@@ -3959,6 +5083,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     snapshotObjectives(ctx, player);
     useConquest(ctx, player);
     askEnding(ctx, player);
+    askAllBelongs(ctx, player);
   },
   startOfPhase(ctx, player) {
     askHideous(ctx, player);
@@ -3970,6 +5095,8 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     useFateSlicer(ctx, player);
     arcaneAbsorption(ctx, player);
+    lingeringBurns(ctx, player);
+    keeperOfThePandaemonium(ctx, player);
   },
   afterAction(ctx, player) {
     notePriority(ctx, player);
@@ -3992,6 +5119,12 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     recordQuarry(ctx, player);
     settleDevotion(ctx, player);
     settleBrimstone(ctx, player);
+    recordHeld(ctx, player);
+    recordImprisonment(ctx, player);
+    settleBeacon(ctx, player);
+    settleBond(ctx, player);
+    recordShots(ctx, player);
+    settleDrawn(ctx, player);
     twistOfFate(ctx, player);
   },
   afterActionChoices(ctx, player) {
@@ -4007,6 +5140,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...heroOptions(scenario, state, unit, decision),
       ...dt6Options(scenario, state, unit, decision),
       ...dt6bOptions(scenario, state, unit, decision),
+      ...dt6dOptions(scenario, state, unit, decision),
     ];
   },
   endOfPhaseOptions(scenario, state, player) {
@@ -4015,6 +5149,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       ...heroReactions(scenario, state, player),
       ...dt6Reactions(scenario, state, player),
       ...dt6bReactions(scenario, state, player),
+      ...dt6dReactions(scenario, state, player),
     ];
   },
   endOfMovementOptions(scenario, state, player) {
@@ -4100,6 +5235,27 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
       case CHOSEN_BY_THE_STONE_ID:
         useChosen(ctx, action.unit, action.target);
         return true;
+      case WEAPON_CURSE_ID:
+        useCurse(ctx, action.unit, action.target);
+        return true;
+      case SCROLLS_OF_SORCERY_ID:
+        useScrolls(ctx, action.unit);
+        return true;
+      case CAPRICIOUS_WYRDFLAME_ID:
+        useWyrdflame(ctx, action.unit, action.target);
+        return true;
+      case UNNATURAL_HEAT_ID:
+        useHeat(ctx, action.unit, action.target);
+        return true;
+      case HEART_OF_THE_INFERNO_ID:
+        useHeart(ctx, action.unit, action.targets ?? (action.target ? [action.target] : []));
+        return true;
+      case DRAWN_TO_MAGIC_ID:
+        useDrawn(ctx, action.unit, action.target);
+        return true;
+      case POWER_LEECH_ID:
+        useLeech(ctx, action.unit);
+        return true;
       default:
         return false;
     }
@@ -4129,6 +5285,9 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
         return;
       case FIERY_KEY:
         answerFiery(ctx, String(frame.data?.unit ?? ''), ids);
+        return;
+      case ALL_BELONGS_KEY:
+        useAllBelongs(ctx, frame.player, ids[0]);
         return;
       case HUNGER_KEY:
         if (ids[0] === 'move') {

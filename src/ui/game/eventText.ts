@@ -166,7 +166,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     case 'cast':
       if (ev.fixed) {
         return {
-          text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (Coatl Familiar: ${ev.total} vs ${ev.targetValue}+).`,
+          text: `${ctx.unitName(ev.unit)} ${ev.success ? 'casts' : 'fails to cast'} ${ev.ability} (${ev.fixedBy ?? 'Coatl Familiar'}: ${ev.total} vs ${ev.targetValue}+).`,
           kind: 'major',
         };
       }
