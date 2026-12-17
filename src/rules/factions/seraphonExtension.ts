@@ -77,6 +77,14 @@ import {
   enforcerOptions,
   ENVENOMED_ID,
   SHREDDING_CHARGE_ID,
+  CUNNING_SKIRMISHERS_ID,
+  SCORCHING_SPLASH_ID,
+  scorchingSplashAfterAction,
+  scorchingSplashOptions,
+  sunAcolytesAfterAction,
+  useScorchingSplash,
+  cunningSkirmishersOptions,
+  useCunningSkirmishers,
   invigoratedAfterAction,
   shreddingChargeOptions,
   useShreddingCharge,
@@ -781,6 +789,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     envenomedAfterAction(ctx, player);
     venomitesAfterAction(ctx, player);
     invigoratedAfterAction(ctx, player);
+    scorchingSplashAfterAction(ctx, player);
+    sunAcolytesAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -795,6 +805,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
       ...shreddingChargeOptions(scenario, state, unit, decision),
+      ...scorchingSplashOptions(scenario, state, unit, decision),
     ];
     if (yourPhase(state, unit, decision, 'charge')) {
       const targets = stampedeTargets(scenario, state, unit);
@@ -811,6 +822,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
+        ...cunningSkirmishersOptions(scenario, state, u),
         ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
@@ -862,6 +874,12 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case SCORCHING_SPLASH_ID:
+        useScorchingSplash(ctx, unit, action.target);
+        return true;
+      case CUNNING_SKIRMISHERS_ID:
+        useCunningSkirmishers(ctx, unit, action.target);
         return true;
       case SHREDDING_CHARGE_ID:
         useShreddingCharge(ctx, unit, action.target);
