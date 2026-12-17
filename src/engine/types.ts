@@ -360,6 +360,8 @@ export type Frame =
       stayInCombatWith?: UnitId[];
       /** Ceaseless Violence: the move must end in combat (with any enemy unit). */
       endInCombat?: true;
+      /** Chargebreakers: the move must end in combat with at least one of these enemy units. */
+      endInCombatWith?: UnitId[];
       /**
        * The Maw Opens: the move must end no further from this enemy unit (the nearest visible
        * one when the move began) than `gap`, its distance then.

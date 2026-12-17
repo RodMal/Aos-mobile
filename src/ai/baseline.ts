@@ -751,6 +751,12 @@ function placeAction(
     }
     return null;
   }
+  const top = state.stack[state.stack.length - 1];
+  if (d.reason === 'normal' && top?.t === 'place' && top.endInCombatWith) {
+    // Chargebreakers: the unit starts in combat with a unit that charged, so staying put keeps
+    // the move legal and its bonus.
+    return { t: 'place', placement: currentPlacement(unit) };
+  }
   let placement = null;
   const pin =
     d.reason === 'charge' && opts?.sacrificialPins ? pinTarget(engine, state, unit) : null;
