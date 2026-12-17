@@ -43,6 +43,8 @@ import {
   ENFORCER_IDS,
   ENFORCER_USED,
   ENVENOMED_ID,
+  FURY_OF_THE_PACK_EFFECT_ID,
+  FURY_OF_THE_PACK_ID,
   INVIGORATED_SEEN_ID,
   SACRED_EDIFICE_EFFECT_ID,
   SACRED_EDIFICE_ID,
@@ -796,5 +798,87 @@ describe('Spawn of Chotec (9764-2d50-41d4-3c55, 5eb9-96c3-95d5-dd6e; I609, I610)
       expect(controlScoreBonusOf(pScenario, none, spawn(none))).toBe(0);
       expect(controlScoreCap(none, spawn(none), pScenario)).toBe(1);
     });
+  });
+});
+
+describe('Fury of the Pack, Saurus Scar-Veteran on Aggradon (ef31-fded-f0c3-5994; I611)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const VETERAN = '0:3';
+  const LANCERS = '0:4';
+  // The Lancers in combat with the Dryads, `slain` of their models slain; the Scar-Veteran
+  // `vetY` (behind them), `cp` command points.
+  const field = (opts: { cp?: number; slain?: number; vetY?: number } = {}) => {
+    const at: Record<string, [number, number]> = {
+      [VETERAN]: [30, opts.vetY ?? 23],
+      [LANCERS]: [30, 30],
+      [DRYADS]: [30, 33.5],
+    };
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'charge';
+    s.stack = [];
+    s.round = 2;
+    for (const p of [0, 1] as const) {
+      s.players[p].cp = 0;
+      s.players[p].usedOncePerTurn = [];
+    }
+    s.players[0].cp = opts.cp ?? 1;
+    const lancers = s.units[LANCERS]!;
+    for (let i = 0; i < (opts.slain ?? 0); i++)
+      lancers.models[lancers.models.length - 1 - i]!.alive = false;
+    return enterCombat(pEngine, s);
+  };
+  const offer = (s: GameState) =>
+    startOfCombatAbilities(pScenario, s, 0).find((o) => o.abilityId === FURY_OF_THE_PACK_ID);
+  const use: Action = {
+    t: 'ability',
+    unit: VETERAN,
+    abilityId: FURY_OF_THE_PACK_ID,
+    target: LANCERS,
+  };
+  const weaponOf = (s: GameState, name: string) => {
+    const u = s.units[LANCERS]!;
+    const w = profileOf(pScenario, u).weapons.find((x) => x.name === name)!;
+    return abilityWeapon(pScenario, s, u, w);
+  };
+  const JAWS = "Aggradon's Jaws and Talons";
+  const LANCES = 'Celestite Cavalry Weapon';
+
+  it('is offered at the start of the combat phase, for 1 CP, on Lancers wholly within 12"', () => {
+    expect(offer(field())?.targets).toEqual([LANCERS]);
+    expect(offer(field())?.cost).toBe(1);
+    expect(offer(field({ cp: 0 }))).toBeUndefined();
+    expect(offer(field({ vetY: 5 }))).toBeUndefined();
+  });
+
+  it('gives the Companion weapons +1 Attacks per slain model for the turn, and no commands', () => {
+    const s = field({ slain: 2 });
+    const jaws = weaponOf(s, JAWS).attacks.plus;
+    const lances = weaponOf(s, LANCES).attacks.plus;
+    const after = pEngine.apply(s, use).state;
+    expect(after.players[0].cp).toBe(0);
+    expect(weaponOf(after, JAWS).attacks.plus).toBe(jaws + 2);
+    expect(weaponOf(after, LANCES).attacks.plus).toBe(lances);
+    expect(after.effects?.find((e) => e.id === FURY_OF_THE_PACK_EFFECT_ID)?.expires).toBe('turn');
+    expect(unitGrants(pScenario, after, after.units[LANCERS]!).cannotUseCommands).toBe(true);
+    expect(after.players[0].usedOncePerTurn).toContain(FURY_OF_THE_PACK_ID);
+    expect(offer(after)).toBeUndefined();
+  });
+
+  it('adds nothing while no model is slain, and counts models slain later', () => {
+    const s = field();
+    const jaws = weaponOf(s, JAWS).attacks.plus;
+    const after = editable(pEngine.apply(s, use).state);
+    expect(weaponOf(after, JAWS).attacks.plus).toBe(jaws);
+    after.units[LANCERS]!.models[0]!.alive = false;
+    expect(weaponOf(after, JAWS).attacks.plus).toBe(jaws + 1);
+  });
+
+  it('the computer uses it once the Lancers have lost a model, and not before', () => {
+    expect(chooseAction(pEngine, field({ slain: 1 }))).toEqual(use);
+    expect(chooseAction(pEngine, field())).not.toEqual(use);
   });
 });

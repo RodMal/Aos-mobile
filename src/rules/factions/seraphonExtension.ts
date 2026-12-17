@@ -78,6 +78,9 @@ import {
   ENVENOMED_ID,
   SHREDDING_CHARGE_ID,
   CUNNING_SKIRMISHERS_ID,
+  FURY_OF_THE_PACK_ID,
+  furyOfThePackOptions,
+  useFuryOfThePack,
   SCORCHING_SPLASH_ID,
   scorchingSplashAfterAction,
   scorchingSplashOptions,
@@ -823,6 +826,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
         ...cunningSkirmishersOptions(scenario, state, u),
+        ...furyOfThePackOptions(scenario, state, u),
         ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
@@ -874,6 +878,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case FURY_OF_THE_PACK_ID:
+        useFuryOfThePack(ctx, unit, action.target);
         return true;
       case SCORCHING_SPLASH_ID:
         useScorchingSplash(ctx, unit, action.target);

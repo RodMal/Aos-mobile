@@ -121,6 +121,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Cunning Skirmishers           | Skinks                           | 28a3-27b7-edaf-4be2 | Implemented | `seraphonD1g.test.ts`; I608                                  | D1g  |
 | Scorching Splash              | Spawn of Chotec                  | 9764-2d50-41d4-3c55 | Implemented | `seraphonD1g.test.ts`; I609                                  | D1g  |
 | Sun Acolytes                  | Spawn of Chotec                  | 5eb9-96c3-95d5-dd6e | Implemented | `seraphonD1g.test.ts`; I610                                  | D1g  |
+| Fury of the Pack              | Saurus Scar-Veteran on Aggradon  | ef31-fded-f0c3-5994 | Implemented | `seraphonD1g.test.ts`; I611                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |

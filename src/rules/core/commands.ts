@@ -194,6 +194,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Once per turn for the army, the Lord of Change: a destroyed friendly non-Hero non-Unique Disciples of Tzeentch Daemon unit comes back as a replacement unit with half its models (rounding up), wholly within 12" of the Lord of Change and more than 9" from all enemy units.',
   },
+  furyOfThePack: {
+    id: 'furyOfThePack',
+    name: 'Fury of the Pack',
+    cost: 1,
+    phases: ['combat'],
+    turn: 'any',
+    implemented: true,
+    effect:
+      'Saurus Scar-Veteran on Aggradon: a visible friendly Aggradon Lancers unit wholly within 12" gets, for the rest of the turn, +1 Attacks for its Companion weapons for each of its models that is slain; it cannot use commands for the rest of the phase.',
+  },
 };
 
 /**
