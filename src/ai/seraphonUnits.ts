@@ -52,6 +52,7 @@ import {
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import {
   CUNNING_SKIRMISHERS_ID,
+  FURY_OF_THE_PACK_ID,
   SCORCHING_SPLASH_ID,
   DEVOUR_ID,
   devourDice,
@@ -136,6 +137,17 @@ export function seraphonUnitsReaction(
         // Enforcer: offered only to a unit in combat, once a turn for the army. Sacred Edifice:
         // offered only with an enemy unit within 9" of the Realmshaper. Both are always worth it.
         return abilityAction(o.unit, o.abilityId);
+      case FURY_OF_THE_PACK_ID: {
+        // Worth its command point once the Lancers are in combat and have lost a model.
+        const t = best(
+          targets.filter(
+            (u) => enemiesInCombat(scenario, state, u).length > 0 && u.models.some((m) => !m.alive),
+          ),
+          (u) => u.models.filter((m) => !m.alive).length,
+        );
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
       case CUNNING_SKIRMISHERS_ID: {
         // Only where it matters: an enemy that is also in combat with another friendly unit
         // piles in toward the Skinks instead. The one worth the most points.
