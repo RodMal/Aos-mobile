@@ -83,6 +83,7 @@ import {
   spellRelay,
   spendSpellFocus,
   spendSpellRelay,
+  ownUnbindOptions,
 } from './effects.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -833,7 +834,87 @@ function castSucceeded(
     return;
   }
 
+  if (
+    offerOwnUnbind(
+      ctx,
+      unit,
+      def,
+      target?.id,
+      total,
+      targets?.map((u) => u.id),
+    )
+  )
+    return;
   resolveSpellOrSummon(ctx, unit, def, target, total, targets);
+}
+
+/**
+ * Spellmaster: the caster's own army may unbind a spell that met its casting value and was not
+ * unbound. When a unit can, the spell waits under that question (true), else nothing happens.
+ */
+function offerOwnUnbind(
+  ctx: StepCtx,
+  caster: UnitState,
+  def: AbilityDefinition,
+  target: UnitId | undefined,
+  roll: number,
+  targets: UnitId[] | undefined,
+): boolean {
+  const options = ownUnbindOptions(ctx.scenario, ctx.s, caster);
+  if (options.length === 0) return false;
+  ctx.s.stack.push({
+    t: 'spell',
+    unit: caster.id,
+    abilityId: def.id,
+    target,
+    ...(targets ? { targets } : {}),
+    roll,
+    ownUnbindAsked: true,
+  });
+  ctx.s.stack.push({
+    t: 'reaction',
+    player: caster.owner,
+    options,
+    trigger: `ownUnbind:${caster.id}:${def.name}`,
+  });
+  return true;
+}
+
+/**
+ * Spellmaster used (`abilityId`, by `holderId`) on the spell waiting in `frame`: an unbinding roll
+ * of 2D6 that unbinds the spell when it exceeds the casting roll or the casting value; else the
+ * spell is resolved.
+ */
+export function ownUnbind(
+  ctx: StepCtx,
+  frame: Extract<Frame, { t: 'spell' }>,
+  holderId: UnitId,
+  abilityId: string,
+): void {
+  const holder = unitById(ctx.s, holderId);
+  const caster = unitById(ctx.s, frame.unit);
+  const def = getAbility(frame.abilityId);
+  const own = getAbility(abilityId)?.ownUnbind;
+  if (!def || !own) return;
+  const dice = roll2D6(ctx);
+  const total = dice[0] + dice[1] + (unitGrants(ctx.scenario, ctx.s, holder).unbindBonus ?? 0);
+  const against = own.against === 'value' ? (def.castingValue ?? frame.roll) : frame.roll;
+  const unbound = total > against;
+  ctx.events.push({
+    t: 'unbind',
+    unit: holder.id,
+    caster: caster.id,
+    ability: def.name,
+    dice,
+    total,
+    castTotal: against,
+    unbound,
+  });
+  own.after(ctx, holder, unbound);
+  if (unbound) return;
+  const target = frame.target ? ctx.s.units[frame.target] : undefined;
+  const targets = frame.targets?.map((id) => unitById(ctx.s, id));
+  resolveSpellOrSummon(ctx, caster, def, target, frame.roll, targets);
 }
 
 /**
@@ -1458,6 +1539,12 @@ export function resolvePendingSpell(
     if (unbound) return;
   }
 
+  if (
+    !frame.ownUnbindAsked &&
+    offerOwnUnbind(ctx, caster, def, frame.target, frame.roll, frame.targets)
+  ) {
+    return;
+  }
   const target = frame.target ? ctx.s.units[frame.target] : undefined;
   const targets = frame.targets?.map((id) => unitById(ctx.s, id));
   resolveSpellOrSummon(ctx, caster, def, target, frame.roll, targets);

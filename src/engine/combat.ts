@@ -28,6 +28,7 @@ import {
   slainRetaliationDice,
   unitGrants,
   wardRollModifier,
+  wardsSaved,
 } from './abilities/effects.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
 import { RerollNeeded } from './attack.js';
@@ -520,6 +521,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       warded: roll.damage + roll.mortal - ward.taken,
       dice: { ...roll.dice, ward: ward.dice },
     });
+    // Soul-Deep Devotion: the target's successful ward rolls.
+    wardsSaved(ctx, target, roll.damage + roll.mortal - ward.taken);
     if (roll.crits > 0) onCritHits(ctx, attacker, target, frame.mode);
     if (roll.hitOnes) {
       afterHitOneRerolls(ctx, attacker, roll.hitOnes.rerolled, roll.hitOnes.missed);

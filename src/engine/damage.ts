@@ -25,6 +25,7 @@ import {
   savedFromDestruction,
   unitGrants,
   wardRollModifier,
+  wardsSaved,
 } from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
 import { rollWard } from './attack.js';
@@ -135,6 +136,8 @@ export function inflictMortalDamage(
       ctx.events.push({ t: 'roll', player: unit.owner, label: 'Ward', dice: ward.dice });
     }
     taken = ward.taken;
+    // Soul-Deep Devotion: the unit's successful ward rolls.
+    wardsSaved(ctx, unit, amount - taken);
   }
   if (taken === 0) {
     ctx.events.push({ t: 'damage', unit: unit.id, amount: 0, slain: 0, destroyed: false, source });

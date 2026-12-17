@@ -108,13 +108,15 @@ export function attackModifiers(
   if (bp.attackModifiers) {
     out.push(...bp.attackModifiers(scenario, state, a));
   }
-  // Dreaded Far and Wide (non-Companion attacks) and Key to the Larder (combat attacks): every
-  // negative modifier to hit and wound rolls is ignored (I308, I311).
+  // Dreaded Far and Wide (non-Companion attacks), Key to the Larder (combat attacks) and Guided by
+  // the Future (shooting attacks): every negative modifier to hit and wound rolls is ignored (I308,
+  // I311).
   const companion = a.weapon.abilities.some((x) => x.t === 'companion');
   let kept = out;
   if (
     (grants.ignoreNegativeHitWound && !companion) ||
-    (grants.ignoreNegativeCombatHitWound && a.mode === 'fight')
+    (grants.ignoreNegativeCombatHitWound && a.mode === 'fight') ||
+    (grants.ignoreNegativeShootingHitWound && a.mode === 'shoot')
   ) {
     kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
   }

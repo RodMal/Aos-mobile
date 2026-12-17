@@ -531,6 +531,27 @@ export function relocateViolations(
       }
       break;
     }
+    case 'wrath': {
+      // Wrath of the Thaumaturge: within 1" of the friendly target and in combat.
+      const anchor = relocate.target ? state.units[relocate.target] : undefined;
+      const anchorFps =
+        anchor && anchor.status === 'battlefield' ? unitFootprints(scenario, anchor) : [];
+      const reach = relocate.reach ?? 1;
+      if (!footprintsWithin(fps, anchorFps, reach)) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${reach}" of ${anchor?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      }
+      const enemies = state.unitOrder
+        .map((id) => state.units[id]!)
+        .filter((u) => u.owner !== unit.owner && u.status === 'battlefield');
+      if (!enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
+        out.push({ code: 'TOO_FAR', message: 'Must be set up in combat.', models: all() });
+      }
+      break;
+    }
     case 'emerge': {
       // Emerge from the Shadows: Callis and Toll wholly within 6" of Toll's Companions (I245).
       const anchor = relocate.target ? state.units[relocate.target] : undefined;
