@@ -278,7 +278,8 @@ describe('Disciples of Tzeentch battle traits and the Argent Shard (DT4)', () =>
     s = r.state;
     expect(s.units[TZAANGORS]!.status).toBe('reserve');
     expect(isMasked(s, s.units[TZAANGORS]!)).toBe(true);
-    expect(maskedUnits(s, 0).map((u) => u.id)).toEqual([TZAANGORS, ACOLYTES]);
+    // The Chaos Spawn (0:2) was masked first, by A Twisted Fate (DT6, I523).
+    expect(maskedUnits(s, 0).map((u) => u.id)).toEqual(['0:2', TZAANGORS, ACOLYTES]);
     // Asked once only.
     expect(st(s).deployAsked).toBe(true);
   });
