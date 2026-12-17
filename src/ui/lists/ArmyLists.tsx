@@ -3,7 +3,7 @@
  * delete, and copy/paste export and import. Opens the builder for a new or saved list. Deleting a
  * built-in list takes it out of the picker; it can be brought back here.
  */
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   factionLabel,
   factionSlugs,
@@ -12,6 +12,7 @@ import {
 } from '../../data/catalog.js';
 import { listPoints, type ArmyList } from '../../data/lists.js';
 import { checkList } from '../../rules/army/legality.js';
+import { factionColour } from '../factionColors.js';
 import { blankList } from './draft.js';
 import { ImportListModal, type ImportReport } from './ImportListModal.js';
 import { ListBuilder } from './ListBuilder.js';
@@ -94,11 +95,12 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
           )}
           <section className="builder-section">
             <h3>New list</h3>
-            <div className="seg">
+            <div className="faction-grid">
               {factionSlugs().map((slug) => (
                 <button
                   key={slug}
-                  className="seg-btn"
+                  className="faction-btn"
+                  style={{ '--faction': factionColour(slug) } as CSSProperties}
                   data-testid={`new-list-${slug}`}
                   onClick={() => start(slug)}
                 >
@@ -111,7 +113,12 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
             <h3>Your lists</h3>
             {saved.length === 0 && <p className="muted small">No saved lists yet.</p>}
             {saved.map((list) => (
-              <div className="list-row" key={list.id} data-testid="saved-list">
+              <div
+                className="list-row"
+                key={list.id}
+                style={{ '--faction': factionColour(list.faction) } as CSSProperties}
+                data-testid="saved-list"
+              >
                 <div>
                   <div>{list.title}</div>
                   <Summary list={list} />
@@ -173,7 +180,12 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
             <h3>Built-in lists</h3>
             {builtIns.length === 0 && <p className="muted small">All built-in lists deleted.</p>}
             {builtIns.map((list) => (
-              <div className="list-row" key={list.id} data-testid="built-in-list">
+              <div
+                className="list-row"
+                key={list.id}
+                style={{ '--faction': factionColour(list.faction) } as CSSProperties}
+                data-testid="built-in-list"
+              >
                 <div>
                   <div>{list.title}</div>
                   <Summary list={list} />

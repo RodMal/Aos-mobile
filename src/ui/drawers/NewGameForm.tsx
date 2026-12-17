@@ -1,8 +1,10 @@
 /**
  * The new-game choices (your list and the opponent's, which side you take, how to set up, an
- * optional seed), shared by the menu and the start screen. An illegal list can't be started.
+ * optional seed), shared by the in-game menu and the home screen's New game screen (`screen`:
+ * grouped into Battle, Armies and Options, the armies side by side on wide screens and the start
+ * button kept in reach at the bottom). An illegal list can't be started.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
@@ -13,6 +15,7 @@ import { randomSeed } from '../game/store.js';
 import { useUi } from '../game/uiStore.js';
 import { ArmyLists } from '../lists/ArmyLists.js';
 import { pickableLists, useSavedLists } from '../lists/savedLists.js';
+import { factionColour } from '../factionColors.js';
 
 const SIDES = ['Attacker', 'Defender'] as const;
 
@@ -29,8 +32,12 @@ function ListSelect({
   value: string;
   onChange(id: string): void;
 }) {
+  const chosen = lists.find((l) => l.id === value);
   return (
-    <label className="field">
+    <label
+      className="field army-field"
+      style={{ '--faction': chosen ? factionColour(chosen.faction) : undefined } as CSSProperties}
+    >
       <span className="muted small">{label}</span>
       <select
         className="select"
@@ -50,7 +57,13 @@ function ListSelect({
   );
 }
 
-export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
+export function NewGameForm({
+  initialSide,
+  screen = false,
+}: {
+  initialSide: PlayerId;
+  screen?: boolean;
+}) {
   const newGame = useGame((s) => s.newGame);
   const played = useGame((s) => s.session.lists);
   const playedPlan = useGame((s) => s.session.battleplan);
@@ -97,90 +110,112 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
   };
 
   return (
-    <section className="menu-section">
-      <h3>New game</h3>
-      <label className="field">
-        <span className="muted small">Battleplan</span>
-        <select
-          className="select"
-          aria-label="Battleplan"
-          data-testid="pick-battleplan"
-          value={battleplan}
-          onChange={(e) => setBattleplan(e.target.value as BattleplanId)}
-        >
-          {implementedPlans.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ListSelect
-        label="Your army"
-        testId="pick-mine"
-        lists={lists}
-        value={mine.id}
-        onChange={setMine}
-      />
-      <ListSelect
-        label="Opponent's army"
-        testId="pick-theirs"
-        lists={lists}
-        value={theirs.id}
-        onChange={setTheirs}
-      />
-      <button className="btn" onClick={() => setManaging(true)} data-testid="open-lists">
-        Build and manage lists
-      </button>
-      {managing && <ArmyLists onClose={() => setManaging(false)} />}
-      <p className="muted small">Play as</p>
-      <div className="seg" role="radiogroup" aria-label="Play as">
-        {([0, 1] as PlayerId[]).map((p) => (
-          <button
-            key={p}
-            role="radio"
-            aria-checked={side === p}
-            className={`seg-btn ${side === p ? 'on' : ''}`}
-            onClick={() => setSide(p)}
+    <section className={screen ? 'setup-form' : 'menu-section'}>
+      {!screen && <h3>New game</h3>}
+      <div className="setup-group">
+        {screen && <h2 className="setup-group-title">Battle</h2>}
+        <label className="field">
+          <span className="muted small">Battleplan</span>
+          <select
+            className="select"
+            aria-label="Battleplan"
+            data-testid="pick-battleplan"
+            value={battleplan}
+            onChange={(e) => setBattleplan(e.target.value as BattleplanId)}
           >
-            {SIDES[p]}
-          </button>
-        ))}
+            {implementedPlans.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <p className="muted small">Setup</p>
-      <div className="seg" role="radiogroup" aria-label="Setup mode">
-        <button
-          role="radio"
-          aria-checked={deploy}
-          className={`seg-btn ${deploy ? 'on' : ''}`}
-          onClick={() => setDeploy(true)}
-        >
-          Alternating deploy
+      <div className="setup-group">
+        {screen && <h2 className="setup-group-title">Armies</h2>}
+        <div className="armies">
+          <ListSelect
+            label="Your army"
+            testId="pick-mine"
+            lists={lists}
+            value={mine.id}
+            onChange={setMine}
+          />
+          {screen && (
+            <span className="armies-vs" aria-hidden="true">
+              vs
+            </span>
+          )}
+          <ListSelect
+            label="Opponent's army"
+            testId="pick-theirs"
+            lists={lists}
+            value={theirs.id}
+            onChange={setTheirs}
+          />
+        </div>
+        <button className="btn" onClick={() => setManaging(true)} data-testid="open-lists">
+          Build and manage lists
         </button>
-        <button
-          role="radio"
-          aria-checked={!deploy}
-          className={`seg-btn ${!deploy ? 'on' : ''}`}
-          onClick={() => setDeploy(false)}
-        >
-          Quick start
-        </button>
+        {managing && <ArmyLists onClose={() => setManaging(false)} />}
       </div>
-      {!deploy && reserveDeployRequired && (
-        <p className="muted small" data-testid="quick-start-deploy-note">
-          Deployment will run because an army has reserve / deep-strike abilities.
-        </p>
-      )}
-      <label className="field">
-        <span className="muted small">Seed (optional)</span>
-        <input
-          inputMode="numeric"
-          className="input"
-          placeholder="random"
-          value={seed}
-          onChange={(e) => setSeed(e.target.value)}
-        />
-      </label>
+      <div className="setup-group">
+        {screen && <h2 className="setup-group-title">Options</h2>}
+        <div className="setup-options">
+          <div>
+            <p className="muted small">Play as</p>
+            <div className="seg" role="radiogroup" aria-label="Play as">
+              {([0, 1] as PlayerId[]).map((p) => (
+                <button
+                  key={p}
+                  role="radio"
+                  aria-checked={side === p}
+                  className={`seg-btn ${side === p ? 'on' : ''}`}
+                  onClick={() => setSide(p)}
+                >
+                  {SIDES[p]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="muted small">Setup</p>
+            <div className="seg" role="radiogroup" aria-label="Setup mode">
+              <button
+                role="radio"
+                aria-checked={deploy}
+                className={`seg-btn ${deploy ? 'on' : ''}`}
+                onClick={() => setDeploy(true)}
+              >
+                Alternating deploy
+              </button>
+              <button
+                role="radio"
+                aria-checked={!deploy}
+                className={`seg-btn ${!deploy ? 'on' : ''}`}
+                onClick={() => setDeploy(false)}
+              >
+                Quick start
+              </button>
+            </div>
+          </div>
+        </div>
+        {!deploy && reserveDeployRequired && (
+          <p className="muted small" data-testid="quick-start-deploy-note">
+            Deployment will run because an army has reserve / deep-strike abilities.
+          </p>
+        )}
+        <label className="field">
+          <span className="muted small">Seed (optional)</span>
+          <input
+            inputMode="numeric"
+            className="input"
+            placeholder="random"
+            value={seed}
+            onChange={(e) => setSeed(e.target.value)}
+          />
+        </label>
+      </div>
       {problems.length > 0 && (
         <ul className="problems" data-testid="pick-problems">
           {problems.map((p, i) => (
@@ -188,14 +223,16 @@ export function NewGameForm({ initialSide }: { initialSide: PlayerId }) {
           ))}
         </ul>
       )}
-      <button
-        className="btn wide"
-        onClick={start}
-        disabled={problems.length > 0}
-        data-testid="start-new-game"
-      >
-        Start new game
-      </button>
+      <div className={screen ? 'setup-start' : undefined}>
+        <button
+          className={`btn wide ${screen ? 'primary' : ''}`}
+          onClick={start}
+          disabled={problems.length > 0}
+          data-testid="start-new-game"
+        >
+          Start new game
+        </button>
+      </div>
     </section>
   );
 }

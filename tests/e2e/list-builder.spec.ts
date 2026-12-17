@@ -33,6 +33,7 @@ test('build, save, pick and start a list; it is still there after a reload', asy
   await expect(page.getByTestId('saved-list')).toContainText(NAME);
   await page.getByTestId('close-lists').click();
 
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('pick-mine').selectOption({ label: NAME });
   await page.getByTestId('pick-theirs').selectOption({ label: 'Sylvaneth: Lords of the Clan' });
   await page.getByRole('radio', { name: 'Quick start' }).click();
@@ -51,6 +52,7 @@ test('build, save, pick and start a list; it is still there after a reload', asy
   await page.goto('./?fast=1');
   await expect(page.getByTestId('start-screen')).toBeVisible();
   await expect(page.getByTestId('continue-game')).toBeVisible();
+  await page.getByTestId('home-new-game').click();
   await expect(page.getByTestId('pick-mine')).toHaveValue(record.lists[0].id);
   const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), LISTS_KEY))!);
   expect(saved.v).toBe(1);
@@ -69,6 +71,7 @@ test('an illegal list shows why and cannot be started', async ({ page }) => {
   );
   await page.getByTestId('save-list').click();
   await page.getByTestId('close-lists').click();
+  await page.getByTestId('home-new-game').click();
   await page.getByTestId('pick-mine').selectOption({ label: 'Seraphon – e2e illegal (not legal)' });
   await expect(page.getByTestId('pick-problems')).toContainText(
     'Your list: The two battle tactic cards must differ.',
