@@ -719,7 +719,7 @@ Counts: **116 implemented, 0 partly, 0 missing** (116 rows). These rows are not 
 
 Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` at the fork commit `7dc28bc` after the Scourge of Ghyran prune: every battle trait (with the three fate abilities), the Argent Shard, every formation and enhancement (Heroic Traits, Artefacts of Power and Visions of Fate), every warscroll ability, the faction's two spell lores and its own manifestation lore, Manifestations of Tzeentch, with the abilities of its three manifestations (the owner asked for all their rules). The faction has no prayer lore. DT6 is the warscrolls of the owner's list (`docs/factions/disciples-of-tzeentch.md`, The list: Lord of Change, Blue Horrors and Brimstone Horrors, Chaos Spawn of Tzeentch, Fatemaster, Tzaangors, Curseling, Kairic Acolytes, Fateskimmer, Burning Chariot of Tzeentch, Screamers of Tzeentch (Scourge of Aqshy)); the rest of the range is batched by kind. Beast (`8e01-c681-8a44-8f44`, on both Screamers warscrolls and the Chaos Spawn) is written for Ogor Mawtribes and keyed by id; DT6 lays it on the Disciples of Tzeentch units whose warscrolls have it. The universal manifestation lores the faction can take are shared and already implemented (Summoned manifestations, below). An ability that two warscrolls share has a row on each.
 
-Counts: **88 implemented, 0 partly, 17 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (17, and DT6g Master of Destiny and Arch-Deceiver, 2), DT6e Daemon units (8, and DT6f Lunatic Demise, 1), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
+Counts: **100 implemented, 0 partly, 5 missing** (105 rows). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (17, and DT6g Master of Destiny and Arch-Deceiver, 2), DT6e Daemon units (8, and DT6f Lunatic Demise, 1), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
 
 | Ability                          | Unit or group                                      | BSData id           | Status                   | Task |
 | -------------------------------- | -------------------------------------------------- | ------------------- | ------------------------ | ---- |
@@ -816,18 +816,18 @@ Counts: **88 implemented, 0 partly, 17 missing** (105 rows). These rows are not 
 | Beast                            | Screamers of Tzeentch                              | 8e01-c681-8a44-8f44 | Implemented (DT6e)       | DT6e |
 | Power Leech                      | Ephilim's Pandaemonium                             | e145-3ad5-f780-3624 | Implemented (DT6e, I560) | DT6e |
 | Keeper of the Pandaemonium       | Ephilim's Pandaemonium                             | eacf-6ed8-4f05-6617 | Implemented (DT6e, I561) | DT6e |
-| Shield of Fate                   | Lore of Fate                                       | 4312-c1f4-bd9-b99f  | Missing                  | DT7  |
-| Wyrdflame Haze                   | Lore of Fate                                       | bb2c-e4ec-f732-bfe8 | Missing                  | DT7  |
-| Infernal Gateway                 | Lore of Fate                                       | 8b94-2e2f-f247-3305 | Missing                  | DT7  |
-| Bolt of Tzeentch                 | Lore of Change                                     | ccce-99b1-df36-6f2  | Missing                  | DT7  |
-| Fold Reality                     | Lore of Change                                     | c824-1201-79f4-614c | Missing                  | DT7  |
-| Transformed to Spawn             | Lore of Change                                     | 405e-94ad-65b3-c0c9 | Missing                  | DT7  |
-| Summon Burning Sigil of Tzeentch | Manifestations of Tzeentch                         | a9ac-1823-79c8-6a43 | Missing                  | DT7  |
-| Summon Daemonic Simulacrum       | Manifestations of Tzeentch                         | 9b00-03ef-247b-32c8 | Missing                  | DT7  |
-| Summon Tome of Eyes              | Manifestations of Tzeentch                         | fcf4-d662-34f1-e76e | Missing                  | DT7  |
-| Radiant Transmogrification       | Burning Sigil of Tzeentch (manifestation)          | 1410-170-6d8d-9dfe  | Missing                  | DT7  |
-| Jaws of Fate                     | Daemonic Simulacrum (manifestation)                | 4e71-d4c4-4db6-dd47 | Missing                  | DT7  |
-| Compendium of Darkness           | Tome of Eyes (manifestation)                       | 199-21e8-f95c-535f  | Missing                  | DT7  |
+| Shield of Fate                   | Lore of Fate                                       | 4312-c1f4-bd9-b99f  | Implemented (DT7, I563)  | DT7  |
+| Wyrdflame Haze                   | Lore of Fate                                       | bb2c-e4ec-f732-bfe8 | Implemented (DT7, I567)  | DT7  |
+| Infernal Gateway                 | Lore of Fate                                       | 8b94-2e2f-f247-3305 | Implemented (DT7, I565)  | DT7  |
+| Bolt of Tzeentch                 | Lore of Change                                     | ccce-99b1-df36-6f2  | Implemented (DT7, I564)  | DT7  |
+| Fold Reality                     | Lore of Change                                     | c824-1201-79f4-614c | Implemented (DT7, I566)  | DT7  |
+| Transformed to Spawn             | Lore of Change                                     | 405e-94ad-65b3-c0c9 | Implemented (DT7, I568)  | DT7  |
+| Summon Burning Sigil of Tzeentch | Manifestations of Tzeentch                         | a9ac-1823-79c8-6a43 | Implemented (DT7, I563)  | DT7  |
+| Summon Daemonic Simulacrum       | Manifestations of Tzeentch                         | 9b00-03ef-247b-32c8 | Implemented (DT7, I563)  | DT7  |
+| Summon Tome of Eyes              | Manifestations of Tzeentch                         | fcf4-d662-34f1-e76e | Implemented (DT7, I563)  | DT7  |
+| Radiant Transmogrification       | Burning Sigil of Tzeentch (manifestation)          | 1410-170-6d8d-9dfe  | Implemented (DT7, I569)  | DT7  |
+| Jaws of Fate                     | Daemonic Simulacrum (manifestation)                | 4e71-d4c4-4db6-dd47 | Implemented (DT7)        | DT7  |
+| Compendium of Darkness           | Tome of Eyes (manifestation)                       | 199-21e8-f95c-535f  | Implemented (DT7, I570)  | DT7  |
 
 ## Summoned manifestations
 
