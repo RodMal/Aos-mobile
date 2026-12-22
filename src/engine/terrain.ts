@@ -59,6 +59,12 @@ export const PLACE_OF_POWER_ID = 'place-of-power';
 
 export type PlaceOfPowerBoon = 'ignite_fury' | 'channelled_wrath' | 'dizzying_rage';
 
+const BOON_NAMES: Record<string, string> = {
+  ignite_fury: 'Ignite Fury',
+  channelled_wrath: 'Channelled Wrath',
+  dizzying_rage: 'Dizzying Rage',
+};
+
 // ─── 1. Terrain distance & overlap helpers ─────────────────────────────────────
 
 /**
@@ -647,7 +653,7 @@ export function resolvePlaceOfPower(
   ctx.events.push({
     t: 'roll',
     player: unit.owner,
-    label: `Place of Power (${choice})`,
+    label: `Place of Power (${BOON_NAMES[choice] ?? choice})`,
     dice: [roll],
   });
 
