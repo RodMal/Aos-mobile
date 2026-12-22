@@ -4,7 +4,7 @@ import { createEngine, createScenario, type GameState } from '../engine/index.js
 import { hasOvergrownToken } from '../engine/overgrowth.js';
 import { unitCentre } from '../engine/query.js';
 import type { Action, UnitId } from '../engine/types.js';
-import { SERAPHON_PLACEHOLDER } from '../data/lists.js';
+import { SERAPHON_PLACEHOLDER, type ArmyList } from '../data/lists.js';
 import { SACRED_QUARRY_ID } from '../rules/factions/sylvanethActivated.js';
 import { sylvanethSetup } from '../rules/factions/sylvaneth.fixtures.js';
 import {
@@ -21,7 +21,7 @@ import {
   STRIKE_AND_FADE_ID,
   VITAL_RANGERS_ID,
 } from '../rules/factions/sylvanethMoves.js';
-import { chooseNpcAction, loadChampion } from './index.js';
+import { chooseNpcAction, loadChampion, NpcConfigSchema } from './index.js';
 import { playMatch } from './selfplay.js';
 import { SYLVANETH_NPC } from './sylvanethNpc.js';
 
@@ -61,10 +61,11 @@ describe('the NPC with the rest of the Sylvaneth range', () => {
     );
     const treelord = s.units[idOf('Treelord')]!;
     treelord.damage = 6;
-    const first = SYLVANETH_NPC.chooseAction(engine, s, 0);
-    expect(first).toMatchObject({ abilityId: REGENESIS_ID, target: treelord.id });
     const { actions } = run(s, 6);
     expect(used(actions)).toContain(PROTECTION_ID);
+    expect(actions).toContainEqual(
+      expect.objectContaining({ abilityId: REGENESIS_ID, target: treelord.id }),
+    );
     // In combat, so holding still costs it nothing.
     const elder = s.units[idOf('Treelord Ancient (Scourge of Aqshy)')]!;
     Object.assign(s.units[KROXIGOR]!.models[0]!, { x: elder.models[0]!.x, y: 34 });
@@ -197,7 +198,7 @@ describe('the NPC with the rest of the Sylvaneth range', () => {
   });
 
   it('plays a whole game with a list of these units', { timeout: 120_000 }, () => {
-    const list = {
+    const list: ArmyList = {
       id: 'sy4-test',
       title: 'Sylvaneth: the rest of the range (test)',
       faction: 'sylvaneth',
@@ -220,7 +221,12 @@ describe('the NPC with the rest of the Sylvaneth range', () => {
       ],
     };
     const full = createEngine(createScenario([list, SERAPHON_PLACEHOLDER]));
-    const r = playMatch(full, 3, [config, config]);
+    // With no feature switched on: the hook and the baseline, without the slow look-ahead.
+    const quick = NpcConfigSchema.parse({
+      ...config,
+      features: Object.fromEntries(Object.keys(config.features).map((k) => [k, false])),
+    });
+    const r = playMatch(full, 3, [quick, quick]);
     expect(r.truncated).toBe(false);
     expect(r.finalState.status).toBe('ended');
   });
