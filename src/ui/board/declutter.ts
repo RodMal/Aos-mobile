@@ -95,3 +95,15 @@ export function unitCodes(
   }
   return out;
 }
+
+/** Unit names, numbered like their codes where an army has several alike: "Stegadon 3" is SG3. */
+export function unitNames(
+  units: readonly { id: string; name: string; owner: number }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const unit of units) {
+    const same = units.filter((u) => u.owner === unit.owner && u.name === unit.name);
+    out.set(unit.id, same.length > 1 ? `${unit.name} ${same.indexOf(unit) + 1}` : unit.name);
+  }
+  return out;
+}
