@@ -57,6 +57,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2,webp}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
+        // Holds a new version back while a game is on (src/ui/update.ts).
+        importScripts: ['sw-hold.js'],
         // The app is one bundle with every faction's data in it; with Ogor Mawtribes and Blades
         // of Khorne it passed Workbox's 2 MiB default, and a file over the limit is not
         // precached, so the app would not work offline.

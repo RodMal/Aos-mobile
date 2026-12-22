@@ -147,6 +147,10 @@ A saved game is its seed plus its actions, replayed on load, so a rules change c
 - **Shims** (`missingAnswer` in `replay`: Asterisms, Vengeance of Azyr, prayers) only serve saves within one version. Prefer a shim when the missing answer can be supplied exactly; otherwise bump.
 - `pnpm game-hashes` shows whether a change moves the games: a difference you intended is a bump.
 
+### New versions wait for the game (UX1)
+
+A deploy never takes over during a game. The page always holds updates (a flag in the `aos-updates` cache) and `public/sw-hold.js`, run inside the service worker, refuses to install a new version while the flag is there, so the version in use stays even when the app is closed and reopened. `src/ui/update.ts` lifts the hold only from the home screen: by itself when there is no unfinished game, or when the player presses "Update anyway". Saves of finished games carry `over: true`, so an update after the game shows no notice.
+
 ### On-device storage and reset
 
 Everything the app keeps on the player's device lives in browser `localStorage`:

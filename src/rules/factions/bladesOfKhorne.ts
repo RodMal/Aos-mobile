@@ -130,6 +130,7 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { terrainFeatures } from '../../engine/overgrowth.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -797,8 +798,8 @@ export function pacifists(scenario: Scenario, state: GameState, player: PlayerId
     .filter(
       (u) =>
         u.status === 'battlefield' &&
-        !isFactionTerrainUnit(scenario, u) &&
-        (!u.isManifestation || u.owner !== player) &&
+        // Friendly manifestations and terrain are never targets; the enemy's are (I406, I833).
+        (u.owner !== player || (!u.isManifestation && !isFactionTerrainUnit(scenario, u))) &&
         !inCombat(scenario, state, u),
     );
 }
@@ -1795,7 +1796,7 @@ export function scorpionTargets(
 ): UnitState[] {
   if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
   if (!carries(scenario, unit, SCORPION_TAILS_ID) || usedByUnit(unit, SCORPION_TAILS_ID)) return [];
-  return enemiesInCombat(scenario, state, unit).filter((e) => !isFactionTerrainUnit(scenario, e));
+  return combatTargets(scenario, state, unit);
 }
 
 export function useScorpionTails(ctx: Ctx, unitId: string, targetId: string | undefined): void {
@@ -2597,9 +2598,7 @@ function bk6CombatOptions(
   }
   if (!armyUsed(state, player, BONE_CRUSHING_STRIKES_ID)) {
     for (const g of withAbility(scenario, state, player, BONE_CRUSHING_STRIKES_ID)) {
-      const targets = enemiesInCombat(scenario, state, g).filter(
-        (e) => !isFactionTerrainUnit(scenario, e),
-      );
+      const targets = combatTargets(scenario, state, g);
       if (targets.length === 0) continue;
       out.push({
         ability: 'pack',
@@ -2820,9 +2819,7 @@ function bk6bCombatOptions(
   if (state.phase !== 'combat' || armyUsed(state, player, HORRIFIC_PREDATORS_ID)) return [];
   const out: ReactionOption[] = [];
   for (const k of withAbility(scenario, state, player, HORRIFIC_PREDATORS_ID)) {
-    const targets = enemiesInCombat(scenario, state, k).filter(
-      (e) => !isFactionTerrainUnit(scenario, e),
-    );
+    const targets = combatTargets(scenario, state, k);
     if (targets.length === 0) continue;
     out.push({
       ability: 'pack',
@@ -3647,6 +3644,7 @@ function gruesomeBombardment(ctx: Ctx, player: PlayerId): void {
     const target = s.units[ev.target];
     if (!cannon || !target || cannon.owner !== player || target.owner === player) continue;
     if (!hasAbilityId(scenario, cannon, GRUESOME_BOMBARDMENT_ID)) continue;
+    if (isFactionTerrainUnit(scenario, target)) continue;
     if (effectsOnUnit(s, target.id).some((e) => e.id === GRUESOME_EFFECT_ID)) continue;
     addEffect(s, {
       id: GRUESOME_EFFECT_ID,
@@ -4224,7 +4222,7 @@ registerAbility({
 /** Roar of Total Rage's targets: enemy units in combat with Skarbrand. */
 export function roarTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
   if (usedRampage(sc, unit)) return [];
-  return enemiesInCombat(sc, state, unit).filter((e) => !isFactionTerrainUnit(sc, e));
+  return combatTargets(sc, state, unit);
 }
 
 export function useRoar(ctx: Ctx, unitId: string, targetId: string | undefined): void {
