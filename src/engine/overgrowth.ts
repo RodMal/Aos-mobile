@@ -218,13 +218,23 @@ function whollyWithinArea(
   fp: Footprint,
   range: number,
 ): boolean {
-  if (features.some((f) => whollyWithinFeature(scenario, f, [fp], range))) return true;
-  if (features.length < 2) return false;
   const limit = range + DIST_EPS;
+  const outline = footprintPolygon(fp);
+  // The outline first, starting from the feature that covered the last corner: most bases are
+  // settled here, wholly in one reach or with a corner in none.
+  let last: OvergrowthFeature | undefined;
+  let several = false;
+  for (const p of outline) {
+    if (last && pointToFeature(scenario, last, p) <= limit) continue;
+    const next = features.find((f) => f !== last && pointToFeature(scenario, f, p) <= limit);
+    if (!next) return false;
+    several ||= last !== undefined;
+    last = next;
+  }
+  if (!several) return last !== undefined;
+  if (features.some((f) => whollyWithinFeature(scenario, f, [fp], range))) return true;
   const reach = (p: readonly [number, number]): number =>
     Math.min(...features.map((f) => pointToFeature(scenario, f, p)));
-  const outline = footprintPolygon(fp);
-  if (outline.some((p) => reach(p) > limit)) return false;
   type P = readonly [number, number];
   const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const covered = (a: P, b: P, c: P): boolean => {
