@@ -83,6 +83,8 @@ export interface GameRecord {
   packs?: PackRef[];
   /** The NPC that played and the memory it read (M5m); absent in older records. */
   npc?: NpcStamp;
+  /** The game was played to the end (on-device save only). */
+  over?: true;
   actions: Action[];
 }
 
@@ -120,6 +122,7 @@ const RecordSchema = z.object({
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
     .optional(),
   npc: z.object({ version: z.number().int().min(0), memoryHash: z.string().max(64) }).optional(),
+  over: z.literal(true).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });
 

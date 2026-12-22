@@ -1,10 +1,12 @@
 /** The result screen. */
+import { useEffect } from 'react';
 import { ExportLogButton } from '../components/ExportLogButton.js';
 import { playerName } from '../game/engine.js';
 import { useGame } from '../game/instance.js';
 import { useGameState, useHuman } from '../game/hooks.js';
 import { randomSeed } from '../game/store.js';
 import { useUi } from '../game/uiStore.js';
+import { checkForUpdate, useUpdate } from '../update.js';
 import { Modal } from './Modal.js';
 import { ShareQuestion } from './ShareQuestion.js';
 
@@ -12,7 +14,12 @@ export function GameEnd() {
   const state = useGameState();
   const human = useHuman();
   const newGame = useGame((s) => s.newGame);
-  if (state.status !== 'ended') return null;
+  const ended = state.status === 'ended';
+  const updateReady = useUpdate((s) => s.status === 'ready');
+  useEffect(() => {
+    if (ended) void checkForUpdate();
+  }, [ended]);
+  if (!ended) return null;
   const enemy = human === 0 ? 1 : 0;
   const title = state.winner === 'draw' ? 'A draw' : state.winner === human ? 'Victory' : 'Defeat';
   return (
@@ -41,6 +48,11 @@ export function GameEnd() {
         </tbody>
       </table>
       <ShareQuestion />
+      {updateReady && (
+        <p role="status" data-testid="end-update">
+          A new version is ready. Go to the main menu to get it.
+        </p>
+      )}
       <div className="stack">
         <button
           className="btn primary wide"
