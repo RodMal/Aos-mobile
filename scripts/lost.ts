@@ -1,0 +1,148 @@
+/**
+ * Compares configs on lost positions (RG7, `src/ai/train/lost.ts`): the champion plays itself, and
+ * from the turns where the loser's game fell apart each config plays on in the loser's seat, on
+ * the same dice.
+ *
+ *   pnpm lost A=/tmp/challenger.json                       # one lost game per matchup (42)
+ *   pnpm lost A=/tmp/a.json,/tmp/b.json N=84 FROM=43       # several challengers, other games
+ *   pnpm lost A=/tmp/a.json LISTS=ogor-mawtribes,seraphon  # these armies only
+ *   pnpm lost A=/tmp/a.json GAMES=games.json               # games players won against the NPC
+ *
+ * `A` is one or more NpcConfig files (or `champion`), `B` the config they are compared with
+ * (default `champion`). `N` self-play games rotate over every ordered pair of `LISTS` (default all
+ * built-in armies), every other round of matchups with the deployment phase. `SAMPLES` (2) is the
+ * playouts from each position, `JOBS` (4) the processes. Both sides play at the gate's search
+ * budget. `OUT=<file>` writes every game's comparison as JSON.
+ *
+ * With `GAMES` only the players' games that training may use are played (`isHeldOutGame`);
+ * `HELD_OUT=1` plays the held-out third instead, for one last check before a challenger ships.
+ * Self-play seeds never fall in the gate's range.
+ *
+ * The result is deterministic. VP is the mean margin gained over `B`, give or take two standard
+ * errors over games. Picking the best of many configs here flatters it: check the winner again on
+ * other games (`FROM`).
+ */
+import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { withCiBudget } from '../src/ai/gate.js';
+import { loadChampion, NpcConfigSchema, type NpcConfig } from '../src/ai/index.js';
+import {
+  compareGame,
+  everyMatchup,
+  isHeldOutGame,
+  lostGame,
+  lostSelfPlayGame,
+  matchupEngine,
+  parseOwnerGames,
+  replayGames,
+  summariseLost,
+  trainingGameSeed,
+  type LostComparison,
+} from '../src/ai/train/index.js';
+import { BUILT_IN_LISTS, SIM_LISTS } from '../src/data/lists.js';
+import { opponent } from '../src/engine/index.js';
+import { RULES_VERSION } from '../src/ui/game/rulesVersion.js';
+
+const args = Object.fromEntries(
+  process.argv.slice(2).map((a) => {
+    const i = a.indexOf('=');
+    return i < 0 ? [a, ''] : [a.slice(0, i), a.slice(i + 1)];
+  }),
+);
+/** The self-play games' seeds: `trainingGameSeed(LOST_SEED, n)`, never the gate's. */
+const LOST_SEED = 7001;
+
+const config = (name: string): NpcConfig =>
+  withCiBudget(
+    name === 'champion'
+      ? loadChampion()
+      : NpcConfigSchema.parse(JSON.parse(readFileSync(name, 'utf8'))),
+  );
+if (!args.A) throw new Error('pnpm lost: A=<config file>[,<config file>...] is required');
+const names = args.A.split(',');
+const challengers = names.map(config);
+const champion = config(args.B ?? 'champion');
+const SAMPLES = Number(args.SAMPLES ?? 2);
+const FROM = Number(args.FROM ?? 1);
+const JOBS = Number(args.JOBS ?? 4);
+
+/** One comparison per challenger for each lost game. */
+type Row = LostComparison[];
+
+function selfPlayRows(shard: number): Row[] {
+  const lists = args.LISTS
+    ? args.LISTS.split(',').map((f) => {
+        const list = BUILT_IN_LISTS.find((l) => l.faction === f);
+        if (!list) throw new Error(`LISTS: unknown army ${f}`);
+        return list;
+      })
+    : BUILT_IN_LISTS;
+  const pairs = everyMatchup(lists);
+  const N = Number(args.N ?? pairs.length);
+  const rows: Row[] = [];
+  for (let n = FROM; n < FROM + N; n++) {
+    if (n % JOBS !== shard) continue;
+    const i = n - 1;
+    const engine = matchupEngine(pairs[i % pairs.length]!);
+    const deploy = Math.floor(i / pairs.length) % 2 === 1;
+    const game = lostSelfPlayGame(engine, trainingGameSeed(LOST_SEED, n), champion, { deploy });
+    if (game) rows.push(compareGame(game, challengers, champion, SAMPLES));
+  }
+  return rows;
+}
+
+function playerRows(file: string, shard: number): Row[] {
+  const records = parseOwnerGames(JSON.parse(readFileSync(file, 'utf8')));
+  const { games, reasons } = replayGames(matchupEngine(SIM_LISTS), records, RULES_VERSION);
+  const lost = games.filter((g) => g.end.winner === g.record.humanPlayer);
+  const mine = lost.filter((g) => isHeldOutGame(g.record) === (args.HELD_OUT === '1'));
+  if (shard === 0) {
+    console.error(
+      `players' games: ${games.length} replayed (left out: ${JSON.stringify(reasons)}), ${lost.length} lost by the NPC, ${mine.length} of them in this part (${args.HELD_OUT === '1' ? 'held out' : 'training'})`,
+    );
+  }
+  return mine
+    .filter((_, i) => i % JOBS === shard)
+    .map((g) => {
+      const npc = opponent(g.record.humanPlayer);
+      const game = lostGame(g.engine, champion.weights, g.states, g.end, npc);
+      return compareGame(game, challengers, champion, SAMPLES);
+    });
+}
+
+if (args.SHARD !== undefined) {
+  const shard = Number(args.SHARD);
+  const rows = args.GAMES ? playerRows(args.GAMES, shard) : selfPlayRows(shard);
+  process.stdout.write(JSON.stringify(rows.filter((r) => r.length > 0)));
+} else {
+  const shards = await Promise.all(
+    Array.from(
+      { length: JOBS },
+      (_, shard) =>
+        new Promise<Row[]>((resolve, reject) => {
+          const child = spawn(
+            process.execPath,
+            [...process.execArgv, process.argv[1]!, ...process.argv.slice(2), `SHARD=${shard}`],
+            { stdio: ['ignore', 'pipe', 'inherit'] },
+          );
+          let out = '';
+          child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+          child.on('error', reject);
+          child.on('close', (code) =>
+            code === 0
+              ? resolve(JSON.parse(out) as Row[])
+              : reject(new Error(`job ${shard} failed`)),
+          );
+        }),
+    ),
+  );
+  const rows = shards.flat();
+  if (args.OUT) writeFileSync(args.OUT, JSON.stringify({ names, rows }));
+  const pct = (x: number) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)}`;
+  names.forEach((name, i) => {
+    const s = summariseLost(rows.map((r) => r[i]!));
+    console.log(
+      `${name}: ${s.verdict}, ${s.margin >= 0 ? '+' : ''}${s.margin.toFixed(2)} VP (give or take ${(2 * s.marginSe).toFixed(2)}), ${pct(s.wins)} points of wins (${(200 * s.winsSe).toFixed(1)}), ${s.games} lost games`,
+    );
+  });
+}

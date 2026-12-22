@@ -2,13 +2,19 @@
  * The champion-versus-challenger gate (M5f). Pure: it counts finished games and judges the
  * counts. The games are played by `tests/strength/gate.test.ts`, sharded across CI runners.
  */
+import { BUILT_IN_LISTS } from '../data/lists.js';
 import type { NpcConfig } from './params/schema.js';
+import { heldOutSeed } from './seeds.js';
+import { everyMatchup, type ListPair } from './train/engines.js';
+import { summariseLost, type LostComparison } from './train/lost.js';
 
 /**
  * Seeds per matchup (`heldOutSeed(1..GATE_SEEDS)`, never used by training or selfplay); each is
  * played twice with the sides swapped, so 400 games. See HANDOVER for the count and margin.
  */
 export const GATE_SEEDS = 200;
+/** Playouts of each lost position by each champion (`src/ai/train/lost.ts`). */
+export const LOST_SAMPLES = 2;
 /** Champion-versus-champion games under `InvariantChecker`. */
 export const INVARIANT_SEEDS = 4;
 /** A new champion version must win at least this share of its games against main's champion. */
@@ -110,6 +116,32 @@ export function tally(results: readonly GameResult[]): Tally {
   };
 }
 
+/** One lost-position job of the gate (RG7): main's champion plays itself on these lists. */
+export interface LostJob {
+  lists: ListPair;
+  seed: number;
+  deploy: boolean;
+}
+
+/**
+ * The lost-position jobs: every built-in army against every other from both seats, once in quick
+ * start and once with the deployment phase. Their seeds follow the ordinary games' in the
+ * held-out range, so neither training nor the gate's other matchups ever play them.
+ */
+export function lostJobs(): LostJob[] {
+  const pairs = everyMatchup(BUILT_IN_LISTS);
+  return [false, true].flatMap((deploy, k) =>
+    pairs.map((lists, i) => ({
+      lists,
+      deploy,
+      seed: heldOutSeed(GATE_SEEDS + k * pairs.length + i + 1),
+    })),
+  );
+}
+
+/** A lost-position job's result: null when its game was a draw or had no turning point. */
+export type LostResult = LostComparison | null;
+
 /** Optional per-version ship rule recorded on a `ladder.json` entry. */
 export type ShipRule = 'noWorse';
 
@@ -135,9 +167,11 @@ export function judge(input: {
   branchVersion: number;
   bumped: boolean;
   results: readonly GameResult[];
+  /** The lost-position results, one per `lostJobs` job; needed only for a version bump. */
+  lost?: readonly LostResult[];
   ladder: readonly LadderEntry[];
 }): Verdict {
-  const { branchVersion, bumped, results, ladder } = input;
+  const { branchVersion, bumped, results, lost = [], ladder } = input;
   const problems: string[] = [];
   const of = (m: Matchup) => tally(results.filter((r) => r.matchup === m));
 
@@ -192,6 +226,18 @@ export function judge(input: {
     if (!(mainDeploy.meanVpMargin > 0)) {
       problems.push(
         `mean VP margin against main's champion (deploy) is ${mainDeploy.meanVpMargin.toFixed(2)}`,
+      );
+    }
+
+    // Lost positions (RG7): better than main's champion, or under `noWorse` not clearly worse.
+    const wanted = lostJobs().length;
+    if (lost.length !== wanted) {
+      problems.push(`lost positions: ${lost.length} games played, expected ${wanted}`);
+    }
+    const s = summariseLost(lost.filter((r) => r !== null));
+    if (s.verdict === 'worse' || (rule === 'default' && !(s.margin > 0))) {
+      problems.push(
+        `from lost positions the new champion scores ${s.margin.toFixed(2)} VP against main's (standard error ${s.marginSe.toFixed(2)}, ${s.games} games)`,
       );
     }
   }
