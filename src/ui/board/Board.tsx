@@ -157,7 +157,8 @@ export function Board() {
     }
     const t0 = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / 280);
+      // A late frame can carry a time before t0: never run backwards, it throws the table away.
+      const t = Math.max(0, Math.min(1, (now - t0) / 280));
       const e = 1 - (1 - t) ** 3;
       viewRef.current = lerpView(from, target, e);
       refs.schedule();
