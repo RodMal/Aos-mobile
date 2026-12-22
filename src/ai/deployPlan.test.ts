@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import {
+  BLADES_OF_KHORNE_KHORNATE_LEGION,
+  SERAPHON_RAPTADON_HUNTERS,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../data/lists.js';
 import { HIDDEN_HUNTERS_ID } from '../engine/abilities/seraphon.js';
 import {
   createEngine,
   createScenario,
   profileOf,
+  unitCentre,
   unitDistance,
   unitGrants,
   unitsOf,
@@ -263,6 +269,29 @@ describe('deployment planning and first-turn choice (M5k)', () => {
     const fallback = chooseNpcWithBudget(engine, s, deployOnly, tiny);
     expect(fallback.nodes).toBeLessThanOrEqual(1);
     expect(fallback.action).toEqual(chooseAction(engine, s));
+  });
+
+  it('deployTerrainBack: faction terrain goes behind the army instead of in front of it (GH227b)', () => {
+    const e = createEngine(
+      createScenario([BLADES_OF_KHORNE_KHORNATE_LEGION, SERAPHON_RAPTADON_HUNTERS]),
+    );
+    const s = deployStateAt(e, 1, (st) => {
+      const d = e.decision(st);
+      return (
+        d?.kind === 'place' &&
+        d.reason === 'deploy' &&
+        d.player === 0 &&
+        profileOf(e.scenario, st.units[d.unit]!).isFactionTerrain
+      );
+    });
+    const altar = (s.stack[s.stack.length - 1] as { unit: UnitId }).unit;
+    const toCentre = (features: Record<string, boolean>): number => {
+      const action = championAction(e, s, { ...deployOnly, features });
+      const c = unitCentre(e.apply(s, action).state.units[altar]!);
+      return Math.hypot(c.x - 30, c.y - 22);
+    };
+    expect(toCentre({ deployment: true })).toBeLessThan(10);
+    expect(toCentre({ deployment: true, deployTerrainBack: true })).toBeGreaterThan(20);
   });
 
   it('with the deployment switch off, deploy and priority choices match baseline exactly', () => {
