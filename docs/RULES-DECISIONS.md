@@ -602,4 +602,4 @@ Where the engine had to interpret or simplify a rule, it is written down here so
 - **I197 to I199**: Krethusa (Scourge of Ghyran) as read (Gift of Foresight is not a core command; Blood Ritual's prophecies hit enemy units in combat with the target; D3 ritual points each enemy hero phase).
 - **I191 to I194**: the DK13b abilities as read (one Avatar at a time; Murder Manifested offered as a Place of Power choice; set-up zones cover summons and units set up again; magic damage matched by ability name).
 - **I185 to I190**: the DK13 warscrolls as read (Lord of Murder Incarnate adds nothing; Wrath of Khaine counts blessings used this battle; Agonising Spasms used at once).
-- **I169**: how the NPC plays Daughters of Khaine (DK8), and that Daughters of Khaine games are uploaded but left out of training until training plays a third army.
+- **I169**: how the NPC plays Daughters of Khaine (DK8) (training has used Daughters of Khaine games like any other since RG2).

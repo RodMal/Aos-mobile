@@ -6,7 +6,8 @@
  *    theirs.
  * 2. Each position is labelled with its game's outcome and final VP margin.
  * 3. `fitLogistic` fits the outcome on the features (`FEATURE_NAMES`, then the CP difference,
- *    then a side column that soaks up player 0's (the army's) advantage and is dropped). The logit
+ *    then a side column for each matchup that soaks up player 0's (the army's) advantage in it and
+ *    is dropped, so an army's win rate is never taken for the value of a feature). The logit
  *    weights are then scaled by one factor, fitted by least squares to the final VP margin, so
  *    the weights are in VP as the search's margins (`switchMargin`) and `cpValue` expect.
  *
@@ -23,7 +24,8 @@ import type { NpcConfig } from '../params/schema.js';
 import { fitLogistic, scaleTo } from './fit.js';
 import { selfPlay, type OrderCounts, type Position, type SelfPlayOptions } from './positions.js';
 
-export { ownerGamePositions, parseOwnerGames, type OwnerRecord } from './games.js';
+export { everyMatchup, matchupEngine, matchupOf, type ListPair } from './engines.js';
+export { ownerGamePositions, parseOwnerGames, type OwnerRecord, type SkipReason } from './games.js';
 export {
   selfPlay,
   selfPlayPositions,
@@ -56,13 +58,27 @@ export interface TrainReport {
 /** Four significant digits: keeps the config readable and the file stable. */
 const round = (v: number): number => (v === 0 ? 0 : Number(v.toPrecision(4)));
 
+/** `values` less player 0's mean in each matchup (player 1's is its negation). */
+function withoutArmies(positions: readonly Position[], values: readonly number[]): number[] {
+  const sums = new Map<string | undefined, { sum: number; n: number }>();
+  positions.forEach((p, i) => {
+    const m = sums.get(p.matchup) ?? { sum: 0, n: 0 };
+    sums.set(p.matchup, { sum: m.sum + p.side * values[i]!, n: m.n + 1 });
+  });
+  return positions.map((p, i) => {
+    const { sum, n } = sums.get(p.matchup)!;
+    return values[i]! - (p.side * sum) / n;
+  });
+}
+
 /** Fits weights and cpValue (in VP) from labelled positions. */
 export function fitWeights(
   positions: readonly Position[],
   l2 = 0.01,
 ): { weights: Record<string, number>; cpValue: number; report: TrainReport } {
   if (positions.length === 0) throw new Error('train: no positions');
-  const xs = positions.map((p) => [...p.x, p.side]);
+  const matchups = [...new Set(positions.map((p) => p.matchup))];
+  const xs = positions.map((p) => [...p.x, ...matchups.map((m) => (m === p.matchup ? p.side : 0))]);
   const ys = positions.map((p) => p.outcome);
   const w = fitLogistic(xs, ys, { l2 });
   const score = (x: readonly number[]) => x.reduce((s, v, j) => s + w[j]! * v, 0);
@@ -71,12 +87,14 @@ export function fitWeights(
     const p = Math.min(1 - 1e-12, Math.max(1e-12, 1 / (1 + Math.exp(-score(xs[i]!)))));
     logLoss -= ys[i]! * Math.log(p) + (1 - ys[i]!) * Math.log(1 - p);
   }
-  // The margin scale ignores the side column: the search compares one player's options.
+  // The margin scale ignores the side columns: the search compares one player's options. With
+  // several matchups each one's mean goes first, or an army's usual margin would set the scale.
   const scores = positions.map((p) => p.x.reduce((s, v, j) => s + w[j]! * v, 0));
-  const c = scaleTo(
-    scores,
-    positions.map((p) => p.margin),
-  );
+  const margins = positions.map((p) => p.margin);
+  const c =
+    matchups.length > 1
+      ? scaleTo(withoutArmies(positions, scores), withoutArmies(positions, margins))
+      : scaleTo(scores, margins);
   const weights: Record<string, number> = {};
   FEATURE_NAMES.forEach((name, j) => (weights[name] = round(c * w[j]!)));
   return {
