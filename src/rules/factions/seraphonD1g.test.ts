@@ -23,7 +23,8 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
-import { rollReactionOptions } from '../../engine/abilities/effects.js';
+import { abilityShruggedOff, rollReactionOptions } from '../../engine/abilities/effects.js';
+import { RngCursor } from '../../engine/rng.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
 import { allocateDamage } from '../../engine/damage.js';
@@ -43,6 +44,7 @@ import {
   CHARGEBREAKERS_EFFECT_ID,
   CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
+  CUPPED_HANDS_ID,
   DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
   CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
@@ -1235,5 +1237,34 @@ describe('Guided by the Stars, Slann Starmaster (52b7-c6ec-1f31-ff0b; I616)', ()
     const d = sEngine.decision(r.state);
     expect(d?.kind === 'place' && d.reason === 'normal' && d.unit === SAURUS).toBe(true);
     expect(question(asked({ ...r.state, stack: [] }))).toBeUndefined();
+  });
+});
+
+describe('Cupped Hands of the Old Ones, Saurus Astrolith Bearer (2cad-29f2-e37d-1135; I617)', () => {
+  const ASTRO = '0:8';
+  const field = (asterisms: number, warriorsAt: [number, number] = [30, 28]): GameState =>
+    arena(
+      // Lord Kroak's Astral Meditations counts 1 more asterism.
+      { [ASTRO]: [30, 20], [WARRIORS]: warriorsAt, [BELTHANOS]: [60, 60], '0:0': [10, 60] },
+      'hero',
+      ASTERISMS.slice(0, asterisms),
+    );
+  const shrug = (s: GameState, source: string, target = WARRIORS): boolean => {
+    const ctx = { scenario, s, events: [], rng: new RngCursor(7) } as Ctx;
+    return abilityShruggedOff(ctx, s.units[source]!, s.units[target]!, 'test-spell');
+  };
+
+  it('an enemy ability has no effect on a unit wholly within 12" on a 6+ with asterisms added', () => {
+    // 4 asterisms and Astral Meditations: any roll is a 6+.
+    const s = field(4);
+    expect(shrug(s, BELTHANOS)).toBe(true);
+    expect(s.players[0].usedOncePerTurn).toContain(CUPPED_HANDS_ID);
+    // Once per turn for the army.
+    expect(shrug(s, BELTHANOS)).toBe(false);
+  });
+
+  it('not for a friendly ability, and not for a unit more than 12" away', () => {
+    expect(shrug(field(4), ASTRO)).toBe(false);
+    expect(shrug(field(4, [30, 50]), BELTHANOS)).toBe(false);
   });
 });
