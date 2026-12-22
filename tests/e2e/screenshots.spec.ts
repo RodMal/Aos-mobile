@@ -19,6 +19,7 @@ import {
   startDeploy,
   startGame,
 } from './helpers.js';
+import { KROAK_MATCHUP, openPosition } from './positions.js';
 
 const dir = process.env.SHOTS;
 test.skip(!dir, 'set SHOTS=<dir> to take screenshots');
@@ -154,12 +155,16 @@ test('attack panel', async ({ page }) => {
 
 test('stages: a spell to unbind', async ({ page }) => {
   test.setTimeout(120_000);
-  await startGame(page, 'seed=3&side=0&fast=1&new=1');
+  await openPosition(
+    page,
+    3,
+    (_engine, _state, d) =>
+      d.kind === 'reaction' && d.player === 0 && d.options.some((o) => o.ability === 'unbind')
+        ? 'unbind'
+        : null,
+    { lists: KROAK_MATCHUP },
+  );
   const reaction = page.getByTestId('reaction');
-  const unbind = reaction.locator('.react-btn, .react-only', { hasText: /^Unbind/ }).first();
-  for (let i = 0; i < 600 && !(await unbind.isVisible()); i++) {
-    if (!(await minimalPlayerStep(page))) await page.waitForTimeout(100);
-  }
   await expect(reaction).toBeVisible();
   await shot(page, '16-reaction-prompt');
 });
