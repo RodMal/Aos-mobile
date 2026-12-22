@@ -283,7 +283,10 @@ export const usable = async (l: Locator): Promise<boolean> =>
  * One step of a minimal player: ends its own phases, answers the priority roll, the fugitive
  * pick, the Seraphon pack questions, skips reactions (taking the damage instead of Fight Through the Pain), and fights back when it must. Returns what it clicked, or null if nothing applied.
  */
-export async function minimalPlayerStep(page: Page): Promise<string | null> {
+export async function minimalPlayerStep(
+  page: Page,
+  { keepSummary = false }: { keepSummary?: boolean } = {},
+): Promise<string | null> {
   if (await answerPackChoice(page)) return 'pack question';
   const controls: [string, Locator][] = [
     ['dismiss turn summary', page.getByTestId('turn-summary-close')],
@@ -318,6 +321,8 @@ export async function minimalPlayerStep(page: Page): Promise<string | null> {
     ['close card', page.getByTestId('unit-panel').getByRole('button', { name: 'Close' })],
   ];
   for (const [name, control] of controls) {
+    // A test that looks at the turn summary dismisses it itself.
+    if (keepSummary && name === 'dismiss turn summary') continue;
     if (await usable(control)) {
       if (name === 'pick unit' && (await usable(page.getByTestId('end-phase')))) continue;
       // A prompt can open between the check and the click and cover the control (its scrim takes

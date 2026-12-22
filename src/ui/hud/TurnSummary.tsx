@@ -57,16 +57,23 @@ export function turnTitle(turn: TurnScore, human: PlayerId): string {
   return `Round ${turn.round} · ${turn.player === human ? 'your' : `${playerName(turn.player)}`} turn`;
 }
 
-/** Shows the latest finished turn once; `?fast=1` (tests) hides it unless `summary=1`. */
-export function TurnSummary() {
+/**
+ * The latest finished turn until it is dismissed, else null; `?fast=1` (tests) hides it unless
+ * `summary=1`. Prompts wait for it, so a turn's scores never share the screen with the next
+ * round's choices.
+ */
+export function useTurnSummary(): { latest: TurnScore | null; dismiss: () => void } {
   const turns = useTurnScores();
-  const human = useHuman();
   const fast = useGame((s) => s.fast);
   const enabled = !fast || new URLSearchParams(window.location.search).get('summary') === '1';
   // Turns finished before this screen opened (a resumed game) are not shown again.
   const [seen, setSeen] = useState(turns.length);
-  const latest = turns[turns.length - 1];
-  if (!enabled || !latest || turns.length <= seen) return null;
+  const latest = enabled && turns.length > seen ? (turns[turns.length - 1] ?? null) : null;
+  return { latest, dismiss: () => setSeen(turns.length) };
+}
+
+export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: () => void }) {
+  const human = useHuman();
   return (
     <section
       className="turn-summary"
@@ -78,11 +85,7 @@ export function TurnSummary() {
         <h2>{turnTitle(latest, human)} scored</h2>
       </header>
       <TurnScoreView turn={latest} human={human} />
-      <button
-        className="btn primary wide"
-        data-testid="turn-summary-close"
-        onClick={() => setSeen(turns.length)}
-      >
+      <button className="btn primary wide" data-testid="turn-summary-close" onClick={dismiss}>
         OK
       </button>
     </section>

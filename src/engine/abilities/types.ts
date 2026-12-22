@@ -138,6 +138,16 @@ export interface UnitGrants {
   unmodifiedHitsFailUpTo?: number;
   /** The unit cannot use commands. */
   cannotUseCommands?: boolean;
+  /**
+   * The unit cannot use abilities other than Spell, Unbind and Banish abilities: no moves,
+   * charges, shooting, fighting or other activated abilities (Dead for Innumerable Ages).
+   */
+  onlyMagicAbilities?: boolean;
+  /**
+   * Enemy units can ignore the unit's combat range for movement and charging, and ignore the
+   * unit when they are set up (they still cannot be set up on it) (Dead for Innumerable Ages).
+   */
+  ignorableByEnemies?: boolean;
   /** Other than Companion, the unit's weapon abilities have no effect. */
   weaponAbilitiesOff?: boolean;
   /** Subtract this from ward rolls for damage from attacks made with the named weapons (Nullshot). */
