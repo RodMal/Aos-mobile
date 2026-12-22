@@ -10,7 +10,7 @@ export function MuteButton({ d }: { d: Extract<Decision, { kind: 'reaction' }> }
   if (!mayRepeat(d.trigger)) return null;
   return (
     <button
-      className="btn ghost-btn wide"
+      className="btn ghost-btn mute-btn"
       data-testid="reaction-mute"
       onClick={() => {
         const ui = useUi.getState();

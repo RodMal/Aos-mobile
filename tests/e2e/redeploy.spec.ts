@@ -8,7 +8,7 @@ test('the player is offered Redeploy when the enemy ends its movement phase and 
   test.setTimeout(120_000);
   await startGame(page);
   const reaction = page.getByTestId('reaction');
-  const redeploy = reaction.getByRole('button', { name: /^Redeploy · / });
+  const redeploy = reaction.locator('[data-open]', { hasText: /^Redeploy · / });
   let offered = false;
   for (let i = 0; i < 600 && !offered; i++) {
     if (await usable(redeploy.first())) {

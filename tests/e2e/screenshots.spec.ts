@@ -156,7 +156,7 @@ test('stages: a spell to unbind', async ({ page }) => {
   test.setTimeout(120_000);
   await startGame(page, 'seed=3&side=0&fast=1&new=1');
   const reaction = page.getByTestId('reaction');
-  const unbind = reaction.getByRole('button', { name: /^Unbind/ }).first();
+  const unbind = reaction.locator('.react-btn, .react-only', { hasText: /^Unbind/ }).first();
   for (let i = 0; i < 600 && !(await unbind.isVisible()); i++) {
     if (!(await minimalPlayerStep(page))) await page.waitForTimeout(100);
   }
@@ -175,7 +175,8 @@ test('stages: an enemy attack and the end of its movement', async ({ page }) => 
   for (let i = 0; i < 2000 && wanted.length > 0; i++) {
     const at = [];
     for (const w of wanted)
-      if (await reaction.getByRole('button', { name: w[1] }).first().isVisible()) at.push(w);
+      if (await reaction.locator('.react-btn, .react-only', { hasText: w[1] }).first().isVisible())
+        at.push(w);
     for (const w of at) {
       await shot(page, w[0]);
       const unit = reaction.locator('[data-reaction-unit]').first();
