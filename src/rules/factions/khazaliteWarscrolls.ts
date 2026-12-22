@@ -58,6 +58,7 @@ import {
   HERO,
   HERO_AURA,
   HOOKS,
+  INDIFFERENT_ID,
   INFANTRY,
   isArmyUnit,
   isCompanion,
@@ -90,7 +91,7 @@ import {
 // ─── Shared ───────────────────────────────────────────────────────────────────────
 
 /** An effect of an ability that has more than one: `<ability id>:<part>`. */
-const part = (
+export const part = (
   id: string,
   suffix: string,
   name: string,
@@ -113,16 +114,16 @@ const attacksWith = (sit: AttackSituation, unit: UnitState, mode?: 'fight' | 'sh
   sit.attacker.id === unit.id && (!mode || sit.mode === mode);
 
 /** Enemy units on the battlefield that this unit's shooting damaged this turn. */
-const shotThisTurn = (_scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+export const shotThisTurn = (_scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
   (thisTurn(state, unit.owner)?.shot[unit.id] ?? []).flatMap((id) =>
     state.units[id]?.status === 'battlefield' ? [state.units[id]!] : [],
   );
 
-const foesInCombat = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+export const foesInCombat = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
   enemiesInCombat(scenario, state, unit);
 
 /** +`value` to a roll of the unit's own attacks while it has any grudge marks. */
-const whileGrudging = (
+export const whileGrudging = (
   id: string,
   name: string,
   stat: 'hit' | 'wound',
@@ -141,7 +142,7 @@ const withWeaponAbility = (weapon: Weapon, ability: WeaponAbility): Weapon =>
     : { ...weapon, abilities: [...weapon.abilities, ability] };
 
 /** Asks the player to pick one of an ability's effects. */
-function askEffect(
+export function askEffect(
   ctx: Ctx,
   player: PlayerId,
   key: string,
@@ -489,7 +490,7 @@ const DAMAGED_AT = 10;
 const DAMAGED_ATTACKS = 4;
 
 /** Battle Damaged: `weaponName` has 4 Attacks while the unit has 10 or more damage points. */
-const battleDamaged = (id: string, weaponName: string): void =>
+export const battleDamaged = (id: string, weaponName: string): void =>
   passive(id, 'Battle Damaged', {
     weaponFor: (unit, weapon) =>
       unit.damage >= DAMAGED_AT && weapon.name === weaponName
@@ -498,7 +499,7 @@ const battleDamaged = (id: string, weaponName: string): void =>
   });
 
 /** Adds an effect that reaches units near `source` for as long as it lasts. */
-const nearSource = (
+export const nearSource = (
   eff: ActiveEffect,
   unit: UnitState,
   scenario: Scenario,
@@ -510,7 +511,7 @@ const nearSource = (
 };
 
 /** Visible enemy units within `range`. */
-const foesNear = (
+export const foesNear = (
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
@@ -556,7 +557,7 @@ export function shoulderPartners(
   );
 }
 
-function shoulderToShoulder(sh: Shoulder): void {
+export function shoulderToShoulder(sh: Shoulder): void {
   passive(sh.id, sh.name, { kind: 'activated' });
   SHOULDERS.push(sh);
 }
@@ -644,7 +645,7 @@ const CARRIES: Carry[] = [];
 const CARRY_KEY = 'khCarry';
 const CARRY_RANGE = 6;
 
-function carries(def: Carry): void {
+export function carries(def: Carry): void {
   passive(def.id, def.name, { kind: 'activated' });
   CARRIES.push(def);
 }
@@ -1529,7 +1530,7 @@ ANSWERS.set(CRUSHING_KEY, (ctx, _player, ids, data) => {
 });
 
 /** Called for each friendly unit destroyed by an action, before anything else about it. */
-const WHEN_DESTROYED = new Map<string, (ctx: Ctx, unit: UnitState) => void>();
+export const WHEN_DESTROYED = new Map<string, (ctx: Ctx, unit: UnitState) => void>();
 
 HOOKS.afterAction.push((ctx, player) => {
   for (const ev of ctx.events) {
@@ -1635,3 +1636,5 @@ activated(
   },
   { effectGrants: () => ({ moveBonus: 2 }) },
 );
+
+passive(INDIFFERENT_ID, 'Indifferent and Pragmatic');

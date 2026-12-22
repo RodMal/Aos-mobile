@@ -288,7 +288,7 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
   return best;
 }
 
-/** Whether an effect on `target` hides it from the enemy unit `attacker` (The Iron Heart of Khaine). */
+/** Whether an effect hides `target` from `attacker` (The Iron Heart of Khaine, Smoke and Ash). */
 export function effectHidesUnit(
   scenario: Scenario,
   state: GameState,
@@ -300,7 +300,7 @@ export function effectHidesUnit(
   for (const eff of effects) {
     const def = REGISTRY.get(eff.id);
     if (def?.effectAuraHidesUnit?.(eff, attacker, target, scenario, state)) return true;
-    if (eff.targetUnit !== target.id) continue;
+    if (eff.targetUnit !== target.id || target.owner === attacker.owner) continue;
     if (def?.effectHidesUnit?.(eff, attacker, target, scenario, state)) return true;
   }
   return false;
@@ -758,17 +758,22 @@ export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
-/** The dice the effects on `target` roll for each of its models slain by a combat attack. */
+/** The dice `target` rolls for each of its models slain by a combat attack, each hurting on `on`+. */
 export function slainRetaliationDice(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
-): { dice: number; source: string }[] {
-  const out: { dice: number; source: string }[] = [];
+): { dice: number; on: number; source: string }[] {
+  const out: { dice: number; on: number; source: string }[] = [];
   for (const eff of effectsOnUnit(state, target.id)) {
     const def = REGISTRY.get(eff.id);
     const n = def?.effectSlainDice?.(eff, target, scenario, state) ?? 0;
-    if (def && n > 0) out.push({ dice: n, source: def.name });
+    if (def && n > 0) out.push({ dice: n, on: 5, source: def.name });
+  }
+  for (const a of abilitiesOf(scenario, target)) {
+    const def = REGISTRY.get(a.id);
+    const own = def?.slainDice?.(target, scenario, state);
+    if (def && own && own.dice > 0) out.push({ ...own, source: def.name });
   }
   return out;
 }

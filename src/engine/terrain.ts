@@ -364,7 +364,7 @@ export function isModelVisibleToModel(
   ) {
     return false;
   }
-  if (target.owner !== attacker.owner && effectHidesUnit(scenario, state, attacker, target)) {
+  if (effectHidesUnit(scenario, state, attacker, target)) {
     return false;
   }
 

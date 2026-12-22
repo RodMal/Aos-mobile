@@ -101,6 +101,7 @@ import {
 export * from './khazaliteCore.js';
 export * from './khazaliteWarscrolls.js';
 export * from './khazaliteLores.js';
+export * from './khazaliteLodge.js';
 
 // ─── KH4: Thorgrim's Beard! ───────────────────────────────────────────────────────
 

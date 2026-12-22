@@ -107,6 +107,8 @@ export interface KhazaliteState {
   tide?: { unit: string; before: string[] };
   /** Recitation to Grimnir: enemy units part-way through a Core ability, and which. */
   cursed?: { unit: string; what: 'move' | 'charge' | 'shoot' | 'fight' }[];
+  /** Grimwrath Oaths: the units near a Grimmdron unit as it was destroyed, this turn. */
+  oaths?: { turn: string; ids: string[] };
   /** Spending the Forge has been used: no Molten Blessing for the rest of the battle. */
   forgeSpent?: boolean;
 }

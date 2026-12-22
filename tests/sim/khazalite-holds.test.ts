@@ -42,6 +42,65 @@ function playToEnd(lists: [ArmyList, ArmyList], seed: number) {
 }
 
 const KH = KHAZALITE_HOLDS_BOATS_AND_HOES;
+/** Every unit the owner's list leaves out, so that all of the faction plays (KH6c to KH6e). */
+const lodge = (units: string[]): ArmyList => ({
+  id: 'khazalite-holds-sim',
+  title: `Khazalite Holds sim: ${units[0]}`,
+  faction: 'khazalite-holds',
+  formation: 'War Callers',
+  spellLore: 'Reverberations of the Runes',
+  prayerLore: 'Vulkyn Gifts',
+  manifestationLore: 'Magmic Invocations',
+  tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
+  units: units.map((name, i) => ({ name, regiment: 0, ...(i === 0 ? { general: true } : {}) })),
+  factionTerrain: 'Magmic Battleforge',
+});
+const LODGE_MATCHUPS: [ArmyList, ArmyList][] = [
+  [
+    lodge([
+      'Auric Runefather on Magmadroth',
+      'Auric Runesmiter on Magmadroth',
+      'Auric Runeson on Magmadroth',
+      'Auric Runeson on Magmadroth (Scourge of Aqshy)',
+      'Vulkyn Flameseekers (Scourge of Aqshy)',
+      'Hearthguard Berzerkers',
+    ]),
+    SERAPHON_RAPTADON_HUNTERS,
+  ],
+  [
+    DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
+    lodge([
+      'Auric Runefather',
+      'Auric Runeson',
+      'Auric Runemaster',
+      'Auric Flamekeeper',
+      'Battlesmith',
+      'Grimwrath Berzerker',
+      'Doomseeker',
+      'Grimhold Exile',
+      'Vulkite Berzerkers with Bladed Slingshields',
+      'Vulkite Berzerkers with Fyresteel Weapons',
+      'Hearthguard Berzerkers',
+      'Auric Hearthguard',
+    ]),
+  ],
+  [
+    lodge([
+      'Hjulda Drakkblud',
+      'Thrynn',
+      'Runewright',
+      'Ormyr and Ashtongue',
+      'The Chosen Axes',
+      'Vulkyn Flameseekers',
+      'Clangunners with Thrundok Rifles',
+      'Clangunners with Thrundrin Shotcannons',
+      'Oathkeeper Cannon',
+      'Gholems of Gazul',
+      'Gholems of Valaya',
+    ]),
+    BLADES_OF_KHORNE_KHORNATE_LEGION,
+  ],
+];
 const KH3_MATCHUPS: [ArmyList, ArmyList][] = [
   [KH, SYLVANETH_LORDS_OF_THE_CLAN],
   [SERAPHON_RAPTADON_HUNTERS, KH],
@@ -52,8 +111,8 @@ const KH3_MATCHUPS: [ArmyList, ArmyList][] = [
   [KH, DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS],
 ];
 
-describe('The Khazalite Holds list plays each other faction (KH3)', () => {
-  KH3_MATCHUPS.forEach((lists, i) => {
+describe('Khazalite Holds plays whole games (KH3, KH6)', () => {
+  [...KH3_MATCHUPS, ...LODGE_MATCHUPS].forEach((lists, i) => {
     it.runIf(i % SHARDS === SHARD - 1)(`${lists[0].title} against ${lists[1].title}`, () => {
       const state = playToEnd(lists, 41 + i);
       expect(state.status).toBe('ended');

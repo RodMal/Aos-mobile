@@ -618,6 +618,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number;
+  /**
+   * A unit whose warscroll has this ability: the dice rolled for each of its models slain by a
+   * combat attack, and the roll from which each is 1 mortal damage on the attacking unit
+   * (Berserk Fury).
+   */
+  slainDice?: (
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => { dice: number; on: number };
   rollReaction?: {
     kinds: readonly ('cast' | 'chant' | 'unbind')[];
     /** `abilityId` is the Spell or Prayer ability declared, when the roll is a casting or chanting roll. */
