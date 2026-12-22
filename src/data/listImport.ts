@@ -170,6 +170,7 @@ function isBoilerplate(clean: string): boolean {
   if (/^created with\b/i.test(h)) return true;
   if (/^exported (?:from|with|by)\b/i.test(h)) return true;
   if (/^app\s*:\s*[\d.]+/i.test(h)) return true;
+  if (/^(?:app|server|data)\s+version\s*:/i.test(h)) return true;
   if (/^https?:\/\//i.test(h)) return true;
   if (/^general'?s?\s+handbook\b/i.test(h)) return true;
   if (/^grand\s+alliance\s*[:-]/i.test(h)) return true;

@@ -140,6 +140,16 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
       { id: 'e069-3a9b-743d-d98d', name: 'Ancestor God Recitations', was: 10, points: 0 },
     ],
   },
+  // From the owner's list as their list builder prints it (data v44, 2026-12-22): two units have
+  // moved, by the same amount each way (I901). The faction's other December prices are not known.
+  nighthaunt: {
+    warscrolls: [
+      { id: 'd5e7-8080-3243-6c22', name: 'Krulghast Cruciator', was: 150, points: 160 },
+      { id: '4b64-f4ae-a675-d024', name: 'Bladegheist Revenants', was: 200, points: 190 },
+    ],
+    enhancements: [],
+    formations: [],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(
