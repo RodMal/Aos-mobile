@@ -5,8 +5,8 @@
  *   and banishment rolls; Kroak may unbind a Spell of an enemy Wizard anywhere and banish a
  *   manifestation anywhere. (The old battletome's text; the 2026 battletome changed it, D1a.)
  *
- * Arcane Vassal, Dead for Innumerable Ages and the Sunclaw Starhost's Vengeance of Azyr are gone
- * with the 2026 battletome (D1a). Readings are in docs/RULES-DECISIONS.md (I82 to I88).
+ * Arcane Vassal and the Sunclaw Starhost's Vengeance of Azyr are gone with the 2026 battletome
+ * (D1a); its Dead for Innumerable Ages is in seraphonWarscrolls.ts (D1g, I614). Readings are in docs/RULES-DECISIONS.md (I82 to I88).
  */
 import { profileOf } from '../../engine/query.js';
 import type { Scenario, UnitState } from '../../engine/types.js';

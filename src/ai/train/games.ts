@@ -1,18 +1,22 @@
 /**
- * The owner's finished games as training input (M5h). `pnpm train GAMES=<file>` reads a JSON
- * file holding a list of games, each either a saved `GameRecord` (`{ v, rules, seed,
- * humanPlayer, deploy?, actions }`) or the game store's upload envelope (`{ schemaVersion,
- * rulesVersion, npcVersion, deviceId, record }`, M5o) around one. `GAMES=remote` (fetching from
- * the store) arrives with M5o.
+ * Players' finished games as training input (M5h). `pnpm train GAMES=<file>` reads a JSON file
+ * holding a list of games, each either a saved `GameRecord` (`{ v, rules, seed, humanPlayer,
+ * deploy?, battleplan?, lists?, actions }`) or the app's upload envelope (`UploadBody` in
+ * `src/ui/game/upload.ts`) around one.
  *
- * Only games played under the current rules version are used: older actions may replay into a
- * different game. Only games of the training engine's two armies are used (DK8): a game with
- * another faction, such as Daughters of Khaine, would replay as a different game. A game that does not replay legally, or does not finish, is skipped.
+ * Each game replays on the lists and the battleplan it was played with, whichever factions those
+ * are. A game is skipped, and counted by reason (`SkipReason`), when it was played under other
+ * rules (its actions may replay into a different game), played a private pack, names lists or a
+ * battleplan the app does not allow, or does not replay legally to its end.
  *
  * Pure: the caller reads the file and passes the parsed JSON.
  */
 import { z } from 'zod';
+import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../data/battlefield.js';
+import { ArmyListSchema } from '../../data/listSchema.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
+import { checkList } from '../../rules/army/legality.js';
+import { engineCache, type ListPair } from './engines.js';
 import { isSampled, labelPositions, type Position } from './positions.js';
 
 const RecordSchema = z.object({
@@ -21,12 +25,15 @@ const RecordSchema = z.object({
   seed: z.number().int(),
   humanPlayer: z.union([z.literal(0), z.literal(1)]),
   deploy: z.literal(true).optional(),
+  battleplan: z.string().max(100).optional(),
+  lists: z.tuple([ArmyListSchema, ArmyListSchema]).optional(),
+  packs: z.array(z.looseObject({ id: z.string() })).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
-  lists: z.array(z.looseObject({ faction: z.string() })).optional(),
 });
 
 const EnvelopeSchema = z.object({
-  schemaVersion: z.number().int(),
+  /** The data schema's version, as the app sends it (`SCHEMA_VERSION`, a string). */
+  schemaVersion: z.union([z.string(), z.number().int()]),
   rulesVersion: z.number().int(),
   npcVersion: z.number().int(),
   deviceId: z.string(),
@@ -67,31 +74,70 @@ export function replayRecord(
   return { states, end: state };
 }
 
+/**
+ * Why a game was left out: another rules version (`rules`), a private pack (`pack`), a list or
+ * battleplan the app does not allow (`setup`), or a replay that is illegal or stops before the
+ * end (`replay`).
+ */
+export type SkipReason = 'rules' | 'pack' | 'setup' | 'replay';
+
 export interface OwnerGamesResult {
   positions: Position[];
   used: number;
   skipped: number;
+  /** The skipped games by reason. */
+  reasons: Record<SkipReason, number>;
 }
 
-/** Labelled positions from the owner's games played under `rulesVersion`. */
+/**
+ * Labelled positions from the players' games played under `rulesVersion`. `engine` is the default
+ * matchup: a record without lists (saved before they could be picked) replays on its lists.
+ */
 export function ownerGamePositions(
   engine: Engine,
   records: readonly OwnerRecord[],
   rulesVersion: number,
 ): OwnerGamesResult {
   const positions: Position[] = [];
+  const reasons: Record<SkipReason, number> = { rules: 0, pack: 0, setup: 0, replay: 0 };
   let used = 0;
-  let skipped = 0;
+  const engineOf = engineCache();
   for (const r of records) {
-    const sameArmies =
-      !r.lists || r.lists.every((l, i) => l.faction === engine.scenario.armies[i]?.faction);
-    const game = r.rules === rulesVersion && sameArmies ? replayRecord(engine, r) : null;
+    if (r.rules !== rulesVersion) {
+      reasons.rules++;
+      continue;
+    }
+    if (r.packs?.length) {
+      reasons.pack++;
+      continue;
+    }
+    const setup = setupOf(engine, r);
+    if (!setup) {
+      reasons.setup++;
+      continue;
+    }
+    const on = engineOf(setup.lists, setup.battleplan);
+    const game = replayRecord(on, r);
     if (!game) {
-      skipped++;
+      reasons.replay++;
       continue;
     }
     used++;
-    positions.push(...labelPositions(engine, game.states, game.end));
+    positions.push(...labelPositions(on, game.states, game.end));
   }
-  return { positions, used, skipped };
+  return { positions, used, skipped: records.length - used, reasons };
+}
+
+/** The lists and battleplan `record` was played with; null when the app would not allow them. */
+function setupOf(
+  engine: Engine,
+  record: OwnerRecord,
+): { lists: ListPair; battleplan: BattleplanId } | null {
+  const plan = record.battleplan ?? DEFAULT_BATTLEPLAN_ID;
+  const known = BATTLEPLANS.find((b) => b.id === plan && b.implemented);
+  if (!known) return null;
+  const [a, b] = engine.scenario.armies;
+  if (!record.lists) return { lists: [a.list, b.list], battleplan: known.id };
+  const lists = record.lists as ListPair;
+  return lists.every((l) => checkList(l).legal) ? { lists, battleplan: known.id } : null;
 }
