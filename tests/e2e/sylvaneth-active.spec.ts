@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
-import { selectFromRoster } from './helpers.js';
+import { selectFromRoster, takeReaction } from './helpers.js';
 
 interface Found {
   seed: number;
@@ -111,7 +111,7 @@ test('Wyldwood Revenants is offered on a chanting roll of 1 and re-rolls it', as
   const reroll = page.getByTestId('wyldwood-revenants');
   await expect(reroll).toBeVisible();
   await page.screenshot({ path: info.outputPath(`revenants-${info.project.name}.png`) });
-  await reroll.click();
+  await takeReaction(page, reroll);
   await expect(page.getByTestId('reaction')).toBeHidden();
   // When the re-rolled chant is answered, the player is asked to use or bank it, as in play.
   // The prompt can appear a moment after the reaction closes, so poll until no modal is left.

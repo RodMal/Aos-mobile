@@ -4,7 +4,7 @@ import type { ReactionOption } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
 import { useUi } from '../game/uiStore.js';
-import { Modal, PeekBar } from './Modal.js';
+import { SheetPrompt } from './Modal.js';
 
 /** Fight Through the Pain: the incoming damage, how many rage dice to spend, or take it all. */
 export function PainPrompt({ option, fury }: { option: ReactionOption; fury: number }) {
@@ -13,15 +13,18 @@ export function PainPrompt({ option, fury }: { option: ReactionOption; fury: num
   const damage = option.damage ?? 0;
   const [dice, setDice] = useState(Math.min(max, damage));
   const name = state.units[option.unit]?.name ?? option.unit;
-  const [peek, setPeek] = useState(false);
   const setFlagged = useUi((s) => s.setFlagged);
+  const setPromptPick = useUi((s) => s.setPromptPick);
   useEffect(() => {
     setFlagged([option.unit]);
-    return () => setFlagged([]);
-  }, [option.unit, setFlagged]);
-  if (peek) return <PeekBar onReopen={() => setPeek(false)} />;
+    setPromptPick({ candidates: [], onPick: () => {} });
+    return () => {
+      setFlagged([]);
+      setPromptPick(null);
+    };
+  }, [option.unit, setFlagged, setPromptPick]);
   return (
-    <Modal title="Fight Through the Pain" testId="reaction">
+    <SheetPrompt title="Fight Through the Pain" testId="reaction">
       <p data-testid="pain-damage">
         <strong>{name}</strong> is about to take <strong>{damage} damage</strong>.
       </p>
@@ -52,9 +55,6 @@ export function PainPrompt({ option, fury }: { option: ReactionOption; fury: num
         <span className="muted small">of {max}</span>
       </div>
       <div className="stack">
-        <button className="btn wide" data-testid="reaction-see-map" onClick={() => setPeek(true)}>
-          See the map
-        </button>
         <button
           className="btn wide"
           data-testid="pain-spend"
@@ -77,6 +77,6 @@ export function PainPrompt({ option, fury }: { option: ReactionOption; fury: num
           Take the damage
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

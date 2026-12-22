@@ -1,5 +1,7 @@
-/** Shared prompt chrome: the modal frame, a die face and the collapsed peek bar. */
-import { type ReactNode } from 'react';
+/** Shared prompt chrome: the modal frame, the sheet prompt, a die face and the peek bar. */
+import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from '../components/Icon.js';
 import { useUi } from '../game/uiStore.js';
 
 export function Modal({
@@ -19,6 +21,68 @@ export function Modal({
         {children}
       </section>
     </div>
+  );
+}
+
+/**
+ * A prompt about what is on the board (a reaction): it takes the place of the sheet's content, so
+ * the board stays in view and can be moved and tapped. It can be put away for the whole board; a
+ * bar then brings it back, as it does when a drawer is opened over it.
+ */
+export function SheetPrompt({
+  title,
+  titleTestId,
+  children,
+  testId,
+}: {
+  title: string;
+  titleTestId?: string;
+  children: ReactNode;
+  testId: string;
+}) {
+  const slot = useUi((s) => s.promptSlot);
+  const hidden = useUi((s) => s.promptHidden);
+  const drawer = useUi((s) => s.drawer);
+  const before = useRef<string | null>(null);
+  useEffect(() => {
+    // It is due now: whatever drawer is open (the log, say) closes so it cannot hide it.
+    const ui = useUi.getState();
+    before.current = ui.selected;
+    ui.openDrawer(null);
+    ui.setSheetExpanded(false);
+    return () => useUi.getState().setPromptHidden(false);
+  }, []);
+  const reopen = () => {
+    const ui = useUi.getState();
+    // The unit card opened meanwhile closes again.
+    if (hidden && ui.selected !== before.current) ui.select(before.current);
+    ui.setPromptHidden(false);
+  };
+  return (
+    <>
+      {(hidden || drawer !== null) && <PeekBar onReopen={reopen} />}
+      {slot &&
+        !hidden &&
+        createPortal(
+          <section className="panel prompt-panel" aria-label={title} data-testid={testId}>
+            <header className="prompt-head">
+              <h2 className="panel-title" data-testid={titleTestId}>
+                {title}
+              </h2>
+              <button
+                className="btn small-btn"
+                data-testid="reaction-see-map"
+                onClick={() => useUi.getState().setPromptHidden(true)}
+              >
+                <Icon name="chevron" size={16} />
+                Hide
+              </button>
+            </header>
+            {children}
+          </section>,
+          slot,
+        )}
+    </>
   );
 }
 

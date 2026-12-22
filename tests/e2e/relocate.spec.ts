@@ -1,6 +1,7 @@
 /** Sylvaneth: Huntmaster's Strike is offered at the end of a turn and starts a set-up (M4g). */
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
+import { takeReaction } from './helpers.js';
 
 test("Huntmaster's Strike: offered at the end of the turn, then the unit is set up again", async ({
   page,
@@ -20,7 +21,7 @@ test("Huntmaster's Strike: offered at the end of the turn, then the unit is set 
   const use = page.getByTestId('huntmasters-strike');
   await expect(use).toBeVisible();
   await page.screenshot({ path: `test-results/huntmaster-${info.project.name}.png` });
-  await use.click();
+  await takeReaction(page, use);
   // The unit is now being set up again; skipping leaves it where it stands.
   const panel = page.getByTestId('place-panel');
   await expect(panel).toBeVisible();

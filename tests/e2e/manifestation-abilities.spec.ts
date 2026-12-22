@@ -6,7 +6,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
-import { selectFromRoster, startGame } from './helpers.js';
+import { selectFromRoster, startGame, takeReaction } from './helpers.js';
 
 const E2E = 'e2e=1&seed=5&side=0&fast=1&new=1';
 const COGS = 'm:0:1aba-bc38-e988-d79f';
@@ -252,13 +252,8 @@ test.describe('Soulsnare Shackles: Bound for the Great Oubliette', () => {
     const prompt = page.getByTestId('bound-oubliette');
     await expect(prompt).toBeVisible();
     await page.screenshot({ path: info.outputPath(`oubliette-reaction-${info.project.name}.png`) });
-    const use = page.getByTestId('bound-oubliette-use');
-    await expect(use).toBeDisabled();
     // One target for each part that can reach one: both units are picked.
-    await prompt.locator('button.chip').first().click();
-    await prompt.locator('button.chip').nth(1).click();
-    await expect(use).toBeEnabled();
-    await use.click();
+    await takeReaction(page, prompt, 2);
     // Both units are picked for this turn (the window stays open for the other reactions).
     await expect(prompt).toHaveCount(0);
     const picked = await page.evaluate(

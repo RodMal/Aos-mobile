@@ -1,8 +1,8 @@
-/** The reaction prompt can be collapsed to a bar to look at the map, and flags units. */
+/** A reaction is a panel beside the board; it can be put away, and points out units. */
 import { expect, test } from '@playwright/test';
-import { minimalPlayerStep, startGame, usable } from './helpers.js';
+import { isDesktop, minimalPlayerStep, startGame, usable } from './helpers.js';
 
-test('a reaction can be collapsed to see the map, and a tapped unit is highlighted', async ({
+test('a reaction leaves the board in view, can be put away, and highlights the picked unit', async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
@@ -25,10 +25,18 @@ test('a reaction can be collapsed to see the map, and a tapped unit is highlight
   }
   // The text names units, never bare ids.
   await expect(page.getByTestId('reaction-text')).not.toHaveText(/^\d+ /);
+  // The panel leaves the board free: it does not lie over the middle of the table.
+  const board = (await page.getByTestId('board').boundingBox())!;
+  const panel = (await reaction.boundingBox())!;
+  if (isDesktop()) expect(panel.x).toBeGreaterThanOrEqual(board.x + board.width - 1);
+  else expect(panel.y).toBeGreaterThan(board.y + board.height * 0.3);
+  // A unit picked in the panel is pointed out on the board.
   const chip = reaction.locator('[data-reaction-unit]').last();
   const id = (await chip.getAttribute('data-reaction-unit'))!;
   await chip.click();
   await expect(page.locator(`[data-unit-id="${id}"].flagged`)).toHaveCount(1);
+  await expect(page.getByTestId('reaction-use')).toBeVisible();
+  await page.screenshot({ path: `test-results/reaction-panel-${info.project.name}.png` });
   await reaction.getByTestId('reaction-see-map').click();
   await expect(reaction).toBeHidden();
   await expect(page.getByTestId('reaction-bar')).toBeVisible();

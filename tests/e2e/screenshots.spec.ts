@@ -152,16 +152,43 @@ test('attack panel', async ({ page }) => {
   await shot(page, '15-attack-panel');
 });
 
-test('reaction prompt', async ({ page }) => {
+test('stages: a spell to unbind', async ({ page }) => {
   test.setTimeout(120_000);
   await startGame(page, 'seed=3&side=0&fast=1&new=1');
   const reaction = page.getByTestId('reaction');
-  const unbind = reaction.getByRole('button', { name: /^Unbind/ }).first();
+  const unbind = reaction.locator('.react-btn, .react-only', { hasText: /^Unbind/ }).first();
   for (let i = 0; i < 600 && !(await unbind.isVisible()); i++) {
     if (!(await minimalPlayerStep(page))) await page.waitForTimeout(100);
   }
   await expect(reaction).toBeVisible();
   await shot(page, '16-reaction-prompt');
+});
+
+test('stages: an enemy attack and the end of its movement', async ({ page }) => {
+  test.setTimeout(180_000);
+  await startGame(page, 'seed=3&side=0&fast=1&new=1');
+  const reaction = page.getByTestId('reaction');
+  const wanted: [string, RegExp][] = [
+    ['18-reaction-redeploy', /^Redeploy/],
+    ['19-reaction-attack', /^All-out Defence/],
+  ];
+  for (let i = 0; i < 2000 && wanted.length > 0; i++) {
+    const at = [];
+    for (const w of wanted)
+      if (await reaction.locator('.react-btn, .react-only', { hasText: w[1] }).first().isVisible())
+        at.push(w);
+    for (const w of at) {
+      await shot(page, w[0]);
+      const unit = reaction.locator('[data-reaction-unit]').first();
+      if (await unit.isVisible()) {
+        await unit.click();
+        await shot(page, `${w[0]}-picked`);
+      }
+      wanted.splice(wanted.indexOf(w), 1);
+    }
+    if (!(await minimalPlayerStep(page))) await page.waitForTimeout(100);
+  }
+  expect(wanted).toEqual([]);
 });
 
 test('deployment flow', async ({ page }) => {

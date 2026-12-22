@@ -2169,6 +2169,7 @@ button {
   }
 
   .sheet-body,
+  .sheet-body:has(.prompt-panel),
   .sheet.expanded .sheet-body {
     flex: 1;
     max-height: none;
@@ -2180,6 +2181,9 @@ button {
 
   .sheet-body::before {
     display: none;
+  }
+  .react-units .row-chips {
+    max-height: none;
   }
 }
 
@@ -2352,11 +2356,131 @@ button {
     animation: none;
   }
 }
-.modal .row-chips {
+.modal .row-chips,
+.prompt-panel .row-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 8px 0;
+}
+
+/* A prompt about the board (a reaction) takes the sheet's place while it waits. */
+.sheet-prompt:not(:empty) + .sheet-own {
+  display: none;
+}
+.prompt-panel p {
+  margin: 0;
+}
+.prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prompt-head .btn {
+  gap: 4px;
+  flex: none;
+}
+.prompt-head .panel-title {
+  font-size: 19px;
+}
+/* On a phone the board keeps more than half of the screen: a long list scrolls in the panel. */
+.sheet-body:has(.prompt-panel) {
+  max-height: 46dvh;
+}
+/* The answers stay in view while a long list scrolls. */
+.prompt-foot {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  gap: 8px;
+  margin: 0 -14px -12px;
+  padding: 8px 14px 12px;
+  background: #15231e;
+}
+.prompt-foot .btn {
+  padding: 0 10px;
+}
+.prompt-text {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.react-row.open {
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.react-btn {
+  justify-content: space-between;
+  padding: 6px 14px;
+  text-align: left;
+  line-height: 1.25;
+}
+.react-who {
+  font-weight: 500;
+  color: var(--muted);
+}
+.react-cost {
+  flex: none;
+  font-size: 13.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.prompt-panel .react-effect {
+  margin: 4px 2px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.prompt-panel .react-hint {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.prompt-panel .react-units .row-chips {
+  margin-bottom: 0;
+}
+.prompt-panel .react-only {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.react-units .row-chips {
+  max-height: 94px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.react-units .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Who acts on whom while a reaction waits: a line with a dark edge, so it reads on any ground. */
+.arrow,
+.arrow-edge {
+  stroke-width: calc(var(--k) * 4px);
+}
+.arrow-edge {
+  stroke: rgba(8, 14, 11, 0.75);
+  stroke-width: calc(var(--k) * 7px);
+}
+.arrow.friendly {
+  stroke: var(--friendly);
+}
+.arrow.enemy {
+  stroke: var(--enemy);
+}
+.arrow-head {
+  stroke: rgba(8, 14, 11, 0.75);
+  stroke-width: 1px;
+}
+.arrow-head.friendly {
+  fill: var(--friendly);
+}
+.arrow-head.enemy {
+  fill: var(--enemy);
 }
 
 /* The Burgeoning's tap-to-pick bar: the board stays free for the tap. */

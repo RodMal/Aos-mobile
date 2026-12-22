@@ -1,6 +1,7 @@
 /** Scything Blade in the enemy's movement phase (M4o): offered to its owner like Redeploy. */
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
+import { takeReaction } from './helpers.js';
 
 test('the Pendulum owner is offered Scything Blade when the enemy ends its movement phase, and moves it', async ({
   page,
@@ -23,7 +24,7 @@ test('the Pendulum owner is offered Scything Blade when the enemy ends its movem
   const blade = prompt.getByTestId('scything-blade');
   await expect(blade).toContainText('Scything Blade');
   await page.screenshot({ path: `test-results/scything-blade-${info.project.name}.png` });
-  await blade.click();
+  await takeReaction(page, blade);
   // The move is placed through the place panel like any other move.
   await expect(page.getByTestId('place-panel')).toBeVisible();
   await expect(page.getByTestId('place-panel')).toContainText('Move');
