@@ -90,7 +90,7 @@ import {
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
-import { PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { pileInDistance } from '../../engine/movement.js';
 import { isUnitVisible, PLACE_OF_POWER_RANGE, unitWithinTerrain } from '../../engine/terrain.js';
 import type {
   Action,
@@ -2677,7 +2677,7 @@ registerAbility({
         t: 'place',
         unit: target.id,
         reason: 'pileIn',
-        allowance: PILE_IN_DISTANCE,
+        allowance: pileInDistance(ctx.scenario, ctx.s, target),
         dice: [],
       });
       return;
@@ -3762,7 +3762,7 @@ function worshippersFight(ctx: Ctx, unit: UnitState): void {
     t: 'place',
     unit: target.id,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, ctx.s, target),
     dice: [],
   });
 }

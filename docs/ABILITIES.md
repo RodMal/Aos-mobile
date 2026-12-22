@@ -833,7 +833,7 @@ Counts: **100 implemented, 0 partly, 5 missing** (105 rows). These rows are not 
 
 Audit of 2026-12-22 (task KH2), from `data/factions/khazalite-holds.json` at the fork commit `7dc28bc`: every battle trait (with the five Ancestral Vows), the Magmic Battleforge, every formation and enhancement (Heroic Traits, Artefacts of Power and Marks of Vulcatrix), every warscroll ability, the faction's two spell lores, two prayer lores and its own manifestation lore, Magmic Invocations, with the abilities of its three manifestations (the owner asked for the faction "fully implemented"). The four Armies of Renown are out of scope (`docs/factions/khazalite-holds.md`). An ability that two warscrolls share has a row on each. The universal manifestation lores are shared and already implemented (Summoned manifestations, below).
 
-Counts: **11 implemented, 0 partly, 118 missing** (129 rows). These rows are not in the Counts line at the top. Batches: KH4 battle traits and the Magmic Battleforge (11), KH5 formations and enhancements (13), KH6a Kromdron infantry and artillery (13), KH6b Kromdron heroes and the Gholems (21), KH6c Grimmdron infantry, the Grimhold Exile and Gotrek (17), KH6d Grimmdron heroes on foot (20), KH6e the Magmadroths (16), KH7 lores and manifestations (18). Batches over about 8 rows may be split into lettered PRs as they are built.
+Counts: **24 implemented, 0 partly, 105 missing** (129 rows). These rows are not in the Counts line at the top. Batches: KH4 battle traits and the Magmic Battleforge (11), KH5 formations and enhancements (13), KH6a Kromdron infantry and artillery (13), KH6b Kromdron heroes and the Gholems (21), KH6c Grimmdron infantry, the Grimhold Exile and Gotrek (17), KH6d Grimmdron heroes on foot (20), KH6e the Magmadroths (16), KH7 lores and manifestations (18). Batches over about 8 rows may be split into lettered PRs as they are built.
 
 | Ability                                            | Unit or group                                  | BSData id           | Status                  | Task |
 | -------------------------------------------------- | ---------------------------------------------- | ------------------- | ----------------------- | ---- |
@@ -848,19 +848,19 @@ Counts: **11 implemented, 0 partly, 118 missing** (129 rows). These rows are not
 | Enlighten Us with Your Wisdom, Grombrindal!        | Battle traits                                  | b976-01d8-5b6e-a613 | Implemented (KH4, I704) | KH4  |
 | Spending the Forge                                 | Magmic Battleforge (faction terrain)           | 1942-0170-ec96-0dfa | Implemented (KH4)       | KH4  |
 | Molten Blessing                                    | Magmic Battleforge (faction terrain)           | 0358-d77b-3beb-2f85 | Implemented (KH4, I707) | KH4  |
-| Bellicose Belligerents                             | War Callers (formation)                        | a497-c98b-8b55-25ec | Missing                 | KH5  |
-| Lock Shields!                                      | Hearthsworn Defenders (formation)              | 45b1-a9bd-3c27-6dfb | Missing                 | KH5  |
-| Stalwart Resolve                                   | Unyielding Anvil (formation)                   | 3617-7d31-0b4d-1cd2 | Missing                 | KH5  |
-| Well-travelled Roamers                             | Wayfarer Nomads (formation)                    | 9b46-b6ab-5dc9-379a | Missing                 | KH5  |
-| Long of Beard or Braid                             | Heroic Traits                                  | b449-d615-518a-afb7 | Missing                 | KH5  |
-| Innate Resonance                                   | Heroic Traits                                  | 98bd-6af7-c6e7-6157 | Missing                 | KH5  |
-| Sworn to Vengeance                                 | Heroic Traits                                  | baad-d0fc-fc6a-e941 | Missing                 | KH5  |
-| Hearthflares                                       | Artefacts of Power                             | b0bd-6160-aabc-d2c2 | Missing                 | KH5  |
-| Flamescale Rune Cloak                              | Artefacts of Power                             | e8ad-3ee8-2a8c-0ec8 | Missing                 | KH5  |
-| Deep-earth Runic Weapon                            | Artefacts of Power                             | b336-d97a-5a82-2331 | Missing                 | KH5  |
-| Aureate Hide                                       | Marks of Vulcatrix                             | e9ae-32e3-46e3-fd7e | Missing                 | KH5  |
-| Intense Fyrestream                                 | Marks of Vulcatrix                             | 834a-01c7-424b-410d | Missing                 | KH5  |
-| Thickened Scales                                   | Marks of Vulcatrix                             | a44d-d063-1c51-9e6c | Missing                 | KH5  |
+| Bellicose Belligerents                             | War Callers (formation)                        | a497-c98b-8b55-25ec | Implemented (KH5)       | KH5  |
+| Lock Shields!                                      | Hearthsworn Defenders (formation)              | 45b1-a9bd-3c27-6dfb | Implemented (KH5, I708) | KH5  |
+| Stalwart Resolve                                   | Unyielding Anvil (formation)                   | 3617-7d31-0b4d-1cd2 | Implemented (KH5)       | KH5  |
+| Well-travelled Roamers                             | Wayfarer Nomads (formation)                    | 9b46-b6ab-5dc9-379a | Implemented (KH5, I709) | KH5  |
+| Long of Beard or Braid                             | Heroic Traits                                  | b449-d615-518a-afb7 | Implemented (KH5, I708) | KH5  |
+| Innate Resonance                                   | Heroic Traits                                  | 98bd-6af7-c6e7-6157 | Implemented (KH5, I710) | KH5  |
+| Sworn to Vengeance                                 | Heroic Traits                                  | baad-d0fc-fc6a-e941 | Implemented (KH5, I711) | KH5  |
+| Hearthflares                                       | Artefacts of Power                             | b0bd-6160-aabc-d2c2 | Implemented (KH5)       | KH5  |
+| Flamescale Rune Cloak                              | Artefacts of Power                             | e8ad-3ee8-2a8c-0ec8 | Implemented (KH5)       | KH5  |
+| Deep-earth Runic Weapon                            | Artefacts of Power                             | b336-d97a-5a82-2331 | Implemented (KH5, I712) | KH5  |
+| Aureate Hide                                       | Marks of Vulcatrix                             | e9ae-32e3-46e3-fd7e | Implemented (KH5)       | KH5  |
+| Intense Fyrestream                                 | Marks of Vulcatrix                             | 834a-01c7-424b-410d | Implemented (KH5, I713) | KH5  |
+| Thickened Scales                                   | Marks of Vulcatrix                             | a44d-d063-1c51-9e6c | Implemented (KH5)       | KH5  |
 | Tough as Stone                                     | Clanshields                                    | 457e-868f-8215-30f1 | Missing                 | KH6a |
 | Remember Their Names                               | Clanshields                                    | 384d-37d2-5abc-3959 | Missing                 | KH6a |
 | Warriors of the Hearth                             | Valayan Guardians with Runic Halberds          | bcd3-995f-748b-539d | Missing                 | KH6a |

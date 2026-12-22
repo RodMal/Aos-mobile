@@ -1,44 +1,32 @@
 /**
  * Khazalite Holds, from data/factions/khazalite-holds.json (tasks KH4 to KH8 in
- * docs/factions/khazalite-holds.md). Readings are I700 onward in docs/RULES-DECISIONS.md.
- *
- * Grudge marks are kept on each unit (`unit.ext['khazalite-holds'].grudge`); `grudgeMarks()` is
- * the one place that counts them, with the temporary marks of Let It Be Known! and Defend the
- * High Throne!.
- *
- * Most activated abilities are entries of one table (`activated`): who may use it, when, how
- * often, on which targets and what it does. The extension offers every entry of the table in the
- * window its timing names, so an ability is written in one place.
+ * docs/factions/khazalite-holds.md): the battle traits, the Magmic Battleforge, the battle
+ * formations and the enhancements. Readings are I700 onward in docs/RULES-DECISIONS.md.
  *
  * KH4: the battle traits (Thorgrim's Beard!, Reclaim the Karaks, Let It Be Known!, Gazul,
  * Remember the Fallen! and the five Ancestral Vows) and the Magmic Battleforge.
+ *
+ * KH5: War Callers, Hearthsworn Defenders, Unyielding Anvil and Wayfarer Nomads; the heroic
+ * traits, artefacts of power and Marks of Vulcatrix.
  */
 import {
   abilitiesOf,
-  addEffect,
   effectsOnUnit,
-  healingPrevented,
   registerAbility,
+  ritualPointsBarred,
 } from '../../engine/abilities/effects.js';
-import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { AbilityDefinition } from '../../engine/abilities/types.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { illegal, rollD3 } from '../../engine/ctx.js';
-import { healUnit, inflictMortalDamage, modelRoom, returnPosition } from '../../engine/damage.js';
-import {
-  pushPackChoice,
-  registerExtension,
-  unitPackState,
-  type EngineExtension,
-} from '../../engine/extensions.js';
+import { rollD3, rollD6 } from '../../engine/ctx.js';
+import { healUnit, inflictMortalDamage, modelRoom } from '../../engine/damage.js';
 import { terrainFeatures, whollyWithinFeature } from '../../engine/overgrowth.js';
 import {
   aliveCount,
+  aliveIndices,
   COMBAT_RANGE,
+  DIST_EPS,
   enemiesInCombat,
-  hasKeyword,
   inCombat,
-  isFactionTerrainUnit,
   opponent,
   profileOf,
   unitFootprints,
@@ -47,465 +35,70 @@ import {
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { relocateGap } from '../../engine/relocate.js';
-import { isUnitVisible } from '../../engine/terrain.js';
-import type {
-  ActiveEffect,
-  Decision,
-  GameState,
-  PackChoiceFrame,
-  Phase,
-  PlayerId,
-  ReactionOption,
-  Scenario,
-  UnitOption,
-  UnitState,
-} from '../../engine/types.js';
+import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { pointInPolygon } from '../../geom/index.js';
-import type { Weapon } from '../../data/profile.js';
-import { activeObjectives } from '../core/objectives.js';
-import { friendlyTerritories, unitContestsObjective } from '../core/tactics/shared.js';
-
-export const KHAZALITE_PACK_ID = 'khazalite-holds';
-export const KHAZALITE_FACTION = 'khazalite-holds';
-
-const KHAZALITE = 'KHAZALITE HOLDS';
-const KROMDRON = 'KROMDRON';
-const GRIMMDRON = 'GRIMMDRON';
-const DUARDIN = 'DUARDIN';
-const VALAYAN = 'VALAYAN';
-const INFANTRY = 'INFANTRY';
-const HERO = 'HERO';
-
-// ─── State ────────────────────────────────────────────────────────────────────────
-
-/** What this army's units did to enemy units in one turn. */
-interface TurnRecord {
-  turn: string;
-  /** Per attacking unit, the enemy units its shooting attacks allocated damage to. */
-  shot: Record<string, string[]>;
-  /** The same for its combat attacks. */
-  fought: Record<string, string[]>;
-  /** The unit whose attacks last hit each enemy unit, to know which one destroyed it. */
-  last: Record<string, string>;
-  /** Units whose attacks destroyed an enemy unit. */
-  destroyers: string[];
-}
-
-interface KhazaliteState {
-  turn?: TurnRecord;
-  /** The units that have used a Charge ability this battle round. */
-  charged?: { round: number; ids: string[] };
-  /** The battle round in which an Ancestral Vow was last used. */
-  vowRound?: number;
-  /** Spending the Forge has been used: no Molten Blessing for the rest of the battle. */
-  forgeSpent?: boolean;
-}
-
-const stateOf = (s: GameState, player: PlayerId): KhazaliteState => {
-  const p = s.players[player];
-  p.ext ??= {};
-  return (p.ext[KHAZALITE_PACK_ID] ??= {}) as KhazaliteState;
-};
-
-const readState = (s: GameState, player: PlayerId): KhazaliteState =>
-  (s.players[player].ext?.[KHAZALITE_PACK_ID] ?? {}) as KhazaliteState;
-
-const turnKey = (s: GameState): string => `${s.round}:${s.active}`;
-
-const note = (ctx: Ctx, text: string): void => {
-  ctx.events.push({ t: 'note', text });
-};
-
-// ─── Who is who ───────────────────────────────────────────────────────────────────
-
-/** A unit of an army: not faction terrain and not a manifestation. */
-const isArmyUnit = (scenario: Scenario, unit: UnitState): boolean =>
-  !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
-
-/** A Khazalite Holds unit of the army (I702: not the Battleforge, not a manifestation). */
-const isKhazalite = (scenario: Scenario, unit: UnitState): boolean =>
-  isArmyUnit(scenario, unit) && hasKeyword(scenario, unit, KHAZALITE);
-
-const has = (scenario: Scenario, unit: UnitState, ...keywords: string[]): boolean =>
-  keywords.every((k) => hasKeyword(scenario, unit, k));
-
-const isCompanion = (weapon: Weapon): boolean => weapon.abilities.some((a) => a.t === 'companion');
-
-const withAbility = (
-  scenario: Scenario,
-  state: GameState,
-  player: PlayerId,
-  id: string,
-): UnitState[] =>
-  unitsOf(state, player).filter((u) => abilitiesOf(scenario, u).some((a) => a.id === id));
-
-const isGeneral = (scenario: Scenario, unit: UnitState): boolean =>
-  scenario.armies[unit.owner].units[unit.armyIndex]?.general === true;
-
-/** Friendly Khazalite Holds units on the battlefield. */
-export const khazaliteUnits = (
-  scenario: Scenario,
-  state: GameState,
-  player: PlayerId,
-): UnitState[] => unitsOf(state, player).filter((u) => isKhazalite(scenario, u));
-
-/**
- * The unit that uses the army's own abilities (the Ancestral Vows): the general, else the first
- * Khazalite Holds unit on the battlefield (as I406).
- */
-export function armyUser(
-  scenario: Scenario,
-  state: GameState,
-  player: PlayerId,
-): UnitState | undefined {
-  const units = khazaliteUnits(scenario, state, player);
-  return units.find((u) => isGeneral(scenario, u)) ?? units[0];
-}
-
-const isWizard = (scenario: Scenario, unit: UnitState): boolean =>
-  (profileOf(scenario, unit).wizard ?? 0) > 0;
-
-const isPriest = (scenario: Scenario, unit: UnitState): boolean =>
-  priestLevelOf(scenario, unit) > 0;
-
-/** `weapon` with `n` more Attacks. */
-const plusAttacks = (weapon: Weapon, n: number): Weapon =>
-  n === 0 ? weapon : { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + n } };
-
-// ─── Grudge marks ─────────────────────────────────────────────────────────────────
-
-export const LET_IT_BE_KNOWN_ID = '2e31-ed33-32fe-6155';
-export const INDIFFERENT_ID = '86e3-0ff1-3da8-7602';
-
-/** Gotrek (Indifferent and Pragmatic) cannot have grudge marks. */
-const canBeMarked = (scenario: Scenario, unit: UnitState): boolean =>
-  isKhazalite(scenario, unit) && !abilitiesOf(scenario, unit).some((a) => a.id === INDIFFERENT_ID);
-
-/** The marks a unit holds, without the temporary ones. */
-export function heldMarks(unit: UnitState): number {
-  const n = unit.ext?.[KHAZALITE_PACK_ID]?.['grudge'];
-  return typeof n === 'number' ? n : 0;
-}
-
-/** Effects that change how many marks a unit counts as having, given those it already has. */
-type MarkEffect = (
-  effect: ActiveEffect,
-  unit: UnitState,
-  marks: number,
-  scenario: Scenario,
-  state: GameState,
-) => number;
-const MARK_EFFECTS = new Map<string, MarkEffect>();
-
-/** How many grudge marks `unit` has now, with the temporary ones. */
-export function grudgeMarks(scenario: Scenario, state: GameState, unit: UnitState): number {
-  if (!canBeMarked(scenario, unit)) return 0;
-  let marks = heldMarks(unit);
-  for (const eff of effectsOnUnit(state, unit.id)) {
-    const change = MARK_EFFECTS.get(eff.id);
-    if (change) marks = change(eff, unit, marks, scenario, state);
-  }
-  return marks;
-}
-
-/** "While this unit has any grudge marks". */
-export const isGrudging = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
-  grudgeMarks(scenario, state, unit) > 0;
-
-export function giveMark(ctx: Ctx, unit: UnitState, source: string): boolean {
-  if (unit.status !== 'battlefield' || !canBeMarked(ctx.scenario, unit)) return false;
-  const st = unitPackState(unit, KHAZALITE_PACK_ID);
-  const n = heldMarks(unit) + 1;
-  st['grudge'] = n;
-  note(ctx, `${source}: ${unit.name} is given a grudge mark (${n}).`);
-  return true;
-}
-
-/** Removes 1 held mark; false when the unit holds none (a temporary mark cannot be removed). */
-export function removeMark(ctx: Ctx, unit: UnitState, source: string): boolean {
-  const n = heldMarks(unit);
-  if (n <= 0) return false;
-  unitPackState(unit, KHAZALITE_PACK_ID)['grudge'] = n - 1;
-  note(ctx, `${source}: a grudge mark is removed from ${unit.name} (${n - 1} left).`);
-  return true;
-}
-
-/** The units that can be given a mark, those with the fewest first. */
-function markable(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
-  return khazaliteUnits(scenario, state, player)
-    .filter((u) => canBeMarked(scenario, u))
-    .sort((a, b) => heldMarks(a) - heldMarks(b));
-}
-
-// ─── Questions ────────────────────────────────────────────────────────────────────
-
-type Answer = (
-  ctx: Ctx,
-  player: PlayerId,
-  ids: string[],
-  data: Readonly<Record<string, unknown>>,
-) => void;
-const ANSWERS = new Map<string, Answer>();
-
-type Question = Omit<PackChoiceFrame, 't' | 'packId' | 'player' | 'key'>;
-
-const ask = (ctx: Ctx, player: PlayerId, key: string, question: Question): void =>
-  pushPackChoice(ctx, { packId: KHAZALITE_PACK_ID, player, key, ...question });
-
-const unitChoices = (units: readonly UnitState[]): { id: string; label: string }[] =>
-  units.map((u) => ({ id: u.id, label: u.name }));
-
-const strings = (value: unknown): string[] =>
-  Array.isArray(value) ? value.map((v) => String(v)) : [];
-
-// ─── The table of activated abilities ─────────────────────────────────────────────
-
-interface Activated {
-  id: string;
-  name: string;
-  phase: Phase;
-  /** Whose turn: "Your", "Any" or "Enemy". */
-  turn: 'your' | 'any' | 'enemy';
-  /** Once per turn or battle for the army, or once per turn for each unit. */
-  limit: 'armyTurn' | 'armyBattle' | 'unitTurn';
-  /** Who may use it; the units whose warscroll or enhancement has the ability when unset. */
-  users?: (scenario: Scenario, state: GameState, player: PlayerId) => UnitState[];
-  can?: (scenario: Scenario, state: GameState, unit: UnitState) => boolean;
-  /** Set when the ability picks 1 target as it is declared. */
-  targets?: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[];
-  use: (ctx: Ctx, unit: UnitState, target: UnitState) => void;
-}
-
-const ACTIVATED: Activated[] = [];
-
-/** Registers an activated ability and offers it in the window its timing names. */
-function activated(def: Activated, extra: Partial<AbilityDefinition> = {}): void {
-  registerAbility({ id: def.id, name: def.name, kind: 'activated', bsdata: true, ...extra });
-  ACTIVATED.push(def);
-}
-
-const passive = (id: string, name: string, extra: Partial<AbilityDefinition> = {}): void =>
-  registerAbility({ id, name, kind: 'passive', bsdata: true, ...extra });
-
-const battleKey = (id: string): string => `army:${id}`;
-
-const usedThisBattle = (state: GameState, player: PlayerId, id: string): boolean =>
-  (state.players[player].usedOncePerBattle ?? []).includes(battleKey(id));
-
-function markUsedThisBattle(state: GameState, player: PlayerId, id: string): void {
-  const p = state.players[player];
-  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), battleKey(id)];
-}
-
-function limitReached(state: GameState, def: Activated, unit: UnitState): boolean {
-  switch (def.limit) {
-    case 'armyTurn':
-      return (state.players[unit.owner].usedOncePerTurn ?? []).includes(def.id);
-    case 'armyBattle':
-      return usedThisBattle(state, unit.owner, def.id);
-    case 'unitTurn':
-      return (unit.abilitiesUsed ?? []).includes(def.id);
-  }
-}
-
-function markLimit(state: GameState, def: Activated, unit: UnitState): void {
-  const p = state.players[unit.owner];
-  if (def.limit === 'armyTurn') p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), def.id];
-  else if (def.limit === 'armyBattle') markUsedThisBattle(state, unit.owner, def.id);
-  else unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), def.id];
-}
-
-/** The abilities `player` can use in the current phase, each with its unit and its targets. */
-function usableNow(
-  scenario: Scenario,
-  state: GameState,
-  player: PlayerId,
-): { def: Activated; unit: UnitState; targets: UnitState[] }[] {
-  const mine = state.active === player;
-  const out: { def: Activated; unit: UnitState; targets: UnitState[] }[] = [];
-  for (const def of ACTIVATED) {
-    if (def.phase !== state.phase) continue;
-    if (def.turn === 'your' ? !mine : def.turn === 'enemy' ? mine : false) continue;
-    const users =
-      def.users?.(scenario, state, player) ?? withAbility(scenario, state, player, def.id);
-    for (const unit of users) {
-      if (limitReached(state, def, unit)) continue;
-      if (def.can && !def.can(scenario, state, unit)) continue;
-      const targets = def.targets?.(scenario, state, unit) ?? [];
-      if (def.targets && targets.length === 0) continue;
-      out.push({ def, unit, targets });
-    }
-  }
-  return out;
-}
-
-const packOptions = (scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[] =>
-  usableNow(scenario, state, player).map(({ def, unit, targets }) => ({
-    ability: 'pack',
-    abilityId: def.id,
-    name: def.name,
-    unit: unit.id,
-    cost: 0,
-    ...(def.targets ? { targets: targets.map((t) => t.id) } : {}),
-  }));
-
-/** The options of one unit in its own phases (its combat abilities come before fighting starts). */
-function mainOptions(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  decision: Decision,
-): UnitOption[] {
-  if (decision.kind !== 'main' || state.active !== unit.owner || state.stack.length > 0) return [];
-  if (state.phase === 'combat') return [];
-  return usableNow(scenario, state, unit.owner)
-    .filter((o) => o.unit.id === unit.id)
-    .map(({ def, targets }) => ({
-      t: 'ability',
-      abilityId: def.id,
-      name: def.name,
-      kind: 'activated',
-      targets: targets.map((t) => t.id),
-    }));
-}
-
-/** Uses an ability of the table: false when `abilityId` is not one of them. */
-export function useActivated(
-  ctx: Ctx,
-  unitId: string,
-  abilityId: string,
-  targetId?: string,
-): boolean {
-  if (!ACTIVATED.some((d) => d.id === abilityId)) return false;
-  const unit = ctx.s.units[unitId];
-  const option =
-    unit &&
-    usableNow(ctx.scenario, ctx.s, unit.owner).find(
-      (o) => o.def.id === abilityId && o.unit.id === unitId,
-    );
-  if (!unit || !option) illegal('That ability cannot be used now.');
-  const { def, targets } = option;
-  const target = def.targets ? targets.find((t) => t.id === targetId) : unit;
-  if (!target) illegal(`${def.name}: pick one of its targets.`);
-  markLimit(ctx.s, def, unit);
-  def.use(ctx, unit, target);
-  return true;
-}
-
-// ─── Effects ──────────────────────────────────────────────────────────────────────
-
-const lay = (
-  ctx: Ctx,
-  source: UnitState,
-  target: string,
-  id: string,
-  name: string,
-  expires: ActiveEffect['expires'],
-  data?: ActiveEffect['data'],
-): void =>
-  addEffect(ctx.s, {
-    id,
-    name,
-    sourceUnit: source.id,
-    targetUnit: target,
-    owner: source.owner,
-    expires,
-    ...(data ? { data } : {}),
-  });
-
-/** "For the rest of the battle round": the engine has no such expiry, so the round is kept. */
-const layForRound = (ctx: Ctx, source: UnitState, target: string, id: string, name: string): void =>
-  lay(ctx, source, target, id, name, 'battle', { round: ctx.s.round });
-
-/** Ends the effects laid for an earlier battle round. */
-function endRoundEffects(ctx: Ctx, player: PlayerId): void {
-  if (!ctx.s.effects) return;
-  ctx.s.effects = ctx.s.effects.filter(
-    (e) =>
-      e.owner !== player ||
-      !ROUND_EFFECTS.has(e.id) ||
-      Number(e.data?.['round'] ?? 0) === ctx.s.round,
-  );
-}
-const ROUND_EFFECTS = new Set<string>();
-
-/** Returns slain models worth up to `health` in all to `unit`; how many came back. */
-export function returnModels(ctx: Ctx, unit: UnitState, health: number): number {
-  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
-  const n = Math.floor(health / profileOf(ctx.scenario, unit).health);
-  const slain = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
-  let back = 0;
-  for (const i of slain.slice(0, n)) {
-    const at = returnPosition(ctx.scenario, ctx.s, unit, i);
-    if (!at) break;
-    Object.assign(unit.models[i]!, at, { alive: true });
-    back++;
-  }
-  return back;
-}
-
-// ─── What happened this turn ──────────────────────────────────────────────────────
-
-/** The index of the first event of the current turn in `ctx.events` (0 if it began earlier). */
-function turnEventsFrom(ctx: Ctx): number {
-  for (let i = ctx.events.length - 1; i >= 0; i--) {
-    if (ctx.events[i]!.t === 'turnStart') return i + 1;
-  }
-  return 0;
-}
-
-const addTo = (list: string[] | undefined, id: string): string[] =>
-  list?.includes(id) ? list : [...(list ?? []), id];
-
-/**
- * Records whom the army's attacks damaged and destroyed. Run after each action and at the end of
- * the turn, on the events of the current turn only (running it twice changes nothing).
- */
-function recordTurn(ctx: Ctx, player: PlayerId): void {
-  const { s } = ctx;
-  const key = turnKey(s);
-  const st = stateOf(s, player);
-  const rec: TurnRecord =
-    st.turn?.turn === key ? st.turn : { turn: key, shot: {}, fought: {}, last: {}, destroyers: [] };
-  st.turn = rec;
-  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
-    if (ev.t === 'attacks' && s.units[ev.attacker]?.owner === player) {
-      if (s.units[ev.target]?.owner === player) continue;
-      rec.last[ev.target] = ev.attacker;
-      if (ev.damage <= 0) continue;
-      const by = ev.mode === 'shoot' ? rec.shot : rec.fought;
-      by[ev.attacker] = addTo(by[ev.attacker], ev.target);
-    } else if (ev.t === 'damage' && ev.destroyed && s.units[ev.unit]?.owner !== player) {
-      const by = rec.last[ev.unit];
-      const name = by ? s.units[by]?.name : undefined;
-      if (by && name && (ev.source === `${name} (fight)` || ev.source === `${name} (shoot)`)) {
-        rec.destroyers = addTo(rec.destroyers, by);
-      }
-    }
-  }
-}
-
-const thisTurn = (state: GameState, player: PlayerId): TurnRecord | undefined => {
-  const rec = readState(state, player).turn;
-  return rec?.turn === turnKey(state) ? rec : undefined;
-};
-
-/** Records the units that have used a Charge ability this battle round. */
-function recordCharges(ctx: Ctx, player: PlayerId): void {
-  const { s } = ctx;
-  const units = unitsOf(s, player).filter((u) => u.charged || u.chargeDeclared);
-  if (units.length === 0) return;
-  const st = stateOf(s, player);
-  let ids = st.charged?.round === s.round ? st.charged.ids : [];
-  for (const u of units) ids = addTo(ids, u.id);
-  st.charged = { round: s.round, ids };
-}
-
-const chargedThisRound = (state: GameState, unit: UnitState): boolean => {
-  if (unit.charged || unit.chargeDeclared) return true;
-  const charged = readState(state, unit.owner).charged;
-  return charged?.round === state.round && charged.ids.includes(unit.id);
-};
+import type { ObjectiveSpec } from '../../data/battlefield.js';
+import { OBJECTIVE_MARKER_RADIUS } from '../../engine/wyldwood.js';
+import { activeObjectives, contestedObjective, footprintToPoint } from '../core/objectives.js';
+import {
+  friendlyTerritories,
+  unitContestsObjective,
+  unitWhollyWithinPolygons,
+} from '../core/tactics/shared.js';
+import {
+  activated,
+  ACTIVATED,
+  ANSWERS,
+  armyHas,
+  armyTarget,
+  armyUser,
+  ask,
+  canBeMarked,
+  chargedThisRound,
+  DUARDIN,
+  FIGHT_DONE,
+  friendsNear,
+  giveMark,
+  GRIMMDRON,
+  has,
+  hasRage,
+  HERO,
+  HERO_AURA,
+  HOOKS,
+  INFANTRY,
+  isAlone,
+  isCompanion,
+  isGeneral,
+  isKhazalite,
+  isPriest,
+  isWizard,
+  khazaliteUnits,
+  KROMDRON,
+  lay,
+  layForRound,
+  LET_IT_BE_KNOWN_ID,
+  MARK_EFFECTS,
+  markable,
+  note,
+  passive,
+  plusAttacks,
+  plusDamage,
+  readState,
+  removeMark,
+  returnModels,
+  ROUND_EFFECTS,
+  spendRage,
+  standing,
+  stateOf,
+  strings,
+  thisTurn,
+  turnKey,
+  underAura,
+  unitChoices,
+  VALAYAN,
+  withAbility,
+} from './khazaliteCore.js';
+export * from './khazaliteCore.js';
 
 // ─── KH4: Thorgrim's Beard! ───────────────────────────────────────────────────────
 
@@ -664,25 +257,6 @@ function shameRetreats(ctx: Ctx, player: PlayerId): void {
 }
 
 // ─── KH4: Let It Be Known! ────────────────────────────────────────────────────────
-
-const HERO_AURA = 12;
-
-/** Visible friendly units wholly within `range` of `source`, itself not included. */
-function friendsNear(
-  scenario: Scenario,
-  state: GameState,
-  source: UnitState,
-  range: number,
-  filter: (unit: UnitState) => boolean,
-): UnitState[] {
-  return khazaliteUnits(scenario, state, source.owner).filter(
-    (u) =>
-      u.id !== source.id &&
-      filter(u) &&
-      unitWhollyWithin(scenario, source, u, range) &&
-      isUnitVisible(scenario, state, source, u),
-  );
-}
 
 activated({
   id: LET_IT_BE_KNOWN_ID,
@@ -1066,7 +640,7 @@ vow(
     layForRound(
       ctx,
       unit,
-      `${unit.owner}:khazalite-army`,
+      armyTarget(unit.owner),
       GROMBRINDAL_ID,
       'Enlighten Us with Your Wisdom, Grombrindal!',
     );
@@ -1158,41 +732,379 @@ ANSWERS.set(MOLTEN_KEY, (ctx, _player, ids, data) => {
   note(ctx, `Molten Blessing: ${ctx.s.units[ids[0]]!.name} is blessed this turn.`);
 });
 
-// ─── The extension ────────────────────────────────────────────────────────────────
+// ─── KH5: battle formations ───────────────────────────────────────────────────────
 
-export const KHAZALITE_HOLDS_EXTENSION: EngineExtension = {
-  packId: KHAZALITE_PACK_ID,
-  factions: [KHAZALITE_FACTION],
-  initArmy() {
-    return {};
-  },
-  startOfRound(ctx, player) {
-    endRoundEffects(ctx, player);
-  },
-  startOfTurn(ctx, player) {
-    askMolten(ctx, player);
-  },
-  afterAction(ctx, player) {
-    recordTurn(ctx, player);
-    recordCharges(ctx, player);
-    shameRetreats(ctx, player);
-  },
-  afterActionChoices(ctx, player) {
-    askReclaim(ctx, player);
-  },
-  turnEndChoices(ctx, player) {
-    recordTurn(ctx, player);
-    settleGrudges(ctx, player);
-  },
-  unitOptions: mainOptions,
-  startOfCombatOptions: packOptions,
-  endOfPhaseOptions: packOptions,
-  endOfMovementOptions: packOptions,
-  useAbility: (ctx, action) =>
-    useActivated(ctx, action.unit, action.abilityId, action.target ?? action.targets?.[0]),
-  onChoice(ctx, frame, ids) {
-    ANSWERS.get(frame.key)?.(ctx, frame.player, ids, frame.data ?? {});
-  },
+export const BELLICOSE_ID = 'a497-c98b-8b55-25ec';
+export const LOCK_SHIELDS_ID = '45b1-a9bd-3c27-6dfb';
+export const STALWART_ID = '3617-7d31-0b4d-1cd2';
+export const ROAMERS_ID = '9b46-b6ab-5dc9-379a';
+
+/** An enemy unit of `player`'s in combat with a friendly Khazalite Holds unit. */
+const foeInCombat = (
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  unit: UnitState,
+): boolean =>
+  unit.owner !== player &&
+  unit.status === 'battlefield' &&
+  enemiesInCombat(scenario, state, unit).some((u) => isKhazalite(scenario, u));
+
+standing(BELLICOSE_ID, 'Bellicose Belligerents', {
+  effectAuraControlScoreBonus: (eff, unit, scenario, state) =>
+    foeInCombat(scenario, state, eff.owner, unit) ? -3 : 0,
+});
+
+/** Every model of `unit` contests an objective its army controls. */
+const holdsObjective = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  aliveIndices(unit).every((i) => {
+    const o = contestedObjective(scenario, unit, i, state);
+    return !!o && state.objectives.find((x) => x.id === o.id)?.controller === unit.owner;
+  });
+
+standing(LOCK_SHIELDS_ID, 'Lock Shields!', {
+  effectModifiers: (eff, sit, scenario, state) =>
+    sit.mode === 'shoot' &&
+    sit.target.owner === eff.owner &&
+    isKhazalite(scenario, sit.target) &&
+    (unitWhollyWithinPolygons(scenario, sit.target, friendlyTerritories(scenario, eff.owner)) ||
+      holdsObjective(scenario, state, sit.target))
+      ? [{ stat: 'hit', value: -1, source: 'Lock Shields!' }]
+      : [],
+});
+
+standing(STALWART_ID, 'Stalwart Resolve', {
+  effectAuraGrants: (eff, unit, scenario, state) =>
+    foeInCombat(scenario, state, eff.owner, unit) ? { pileInPenalty: 1 } : {},
+});
+
+// Well-travelled Roamers: a failed charge roll is re-rolled for the player; a run roll is asked
+// about once it is rolled (I709).
+
+const ROAMERS = 'Well-travelled Roamers';
+const ROAMERS_RANGE = 6;
+const ROAMERS_KEY = 'khRoamers';
+
+const canRoam = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  isKhazalite(scenario, unit) &&
+  !(state.players[unit.owner].usedOncePerTurn ?? []).includes(ROAMERS_ID) &&
+  isAlone(scenario, state, unit, ROAMERS_RANGE);
+
+standing(ROAMERS_ID, ROAMERS, {
+  kind: 'activated',
+  effectAuraGrants: (eff, unit, scenario, state) =>
+    unit.owner === eff.owner && state.phase === 'charge' && canRoam(scenario, state, unit)
+      ? { chargeReroll: ROAMERS }
+      : {},
+});
+
+const spendRoamers = (s: GameState, player: PlayerId): void => {
+  s.players[player].usedOncePerTurn = [...(s.players[player].usedOncePerTurn ?? []), ROAMERS_ID];
 };
 
-registerExtension(KHAZALITE_HOLDS_EXTENSION);
+/** A charge roll re-rolled with Well-travelled Roamers uses it up. */
+function countRoamers(ctx: Ctx, player: PlayerId): void {
+  if (
+    ctx.s.active === player &&
+    ctx.events.some((e) => e.t === 'note' && e.text.endsWith(`(${ROAMERS}).`))
+  ) {
+    spendRoamers(ctx.s, player);
+  }
+}
+
+function askRoamers(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (!armyHas(scenario, player, ROAMERS_ID)) return;
+  const top = s.stack[s.stack.length - 1];
+  if (top?.t !== 'place' || top.reason !== 'run' || top.dice.length === 0) return;
+  const unit = s.units[top.unit]!;
+  if (unit.owner !== player || !canRoam(scenario, s, unit)) return;
+  const st = stateOf(s, player);
+  const key = `${turnKey(s)}:${unit.id}`;
+  if (st.roamAsked === key) return;
+  st.roamAsked = key;
+  const roll = top.dice[0]!;
+  ask(ctx, player, ROAMERS_KEY, {
+    title: ROAMERS,
+    prompt: `${unit.name} rolled a ${roll} for its run. Re-roll it (once per turn)?`,
+    options: [
+      { id: 'reroll', label: 'Re-roll' },
+      { id: 'keep', label: `Keep the ${roll}` },
+    ],
+    min: 1,
+    max: 1,
+    defaults: [roll <= 3 ? 'reroll' : 'keep'],
+  });
+}
+
+ANSWERS.set(ROAMERS_KEY, (ctx, player, ids) => {
+  const top = ctx.s.stack[ctx.s.stack.length - 1];
+  if (ids[0] !== 'reroll' || top?.t !== 'place') return;
+  spendRoamers(ctx.s, player);
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player, label: ROAMERS, dice: [die] });
+  top.allowance += die - top.dice[0]!;
+  top.dice = [die, ...top.dice.slice(1)];
+});
+
+HOOKS.afterAction.push(countRoamers);
+HOOKS.afterActionChoices.push(askRoamers);
+
+// ─── KH5: heroic traits ───────────────────────────────────────────────────────────
+
+export const LONG_OF_BEARD_ID = 'b449-d615-518a-afb7';
+export const INNATE_RESONANCE_ID = '98bd-6af7-c6e7-6157';
+export const SWORN_ID = 'baad-d0fc-fc6a-e941';
+const RALLY_ROLLS = 3;
+const MAX_TOKENS = 3;
+
+passive(LONG_OF_BEARD_ID, 'Long of Beard or Braid', {
+  auraGrants: (source, unit, scenario) =>
+    underAura(scenario, source, unit, HERO_AURA) ? { extraRallyRolls: RALLY_ROLLS } : {},
+});
+
+passive(INNATE_RESONANCE_ID, 'Innate Resonance', {
+  // A Priest gains no Wizard level; any other unit gains 1 (I710).
+  enhancesProfile: (profile) =>
+    profile.priest > 0
+      ? profile
+      : {
+          ...profile,
+          wizard: profile.wizard + 1,
+          keywords: [...new Set([...profile.keywords, 'WIZARD'])],
+        },
+  auraGrants: (source, unit, scenario) =>
+    unit.isManifestation && unit.owner !== source.owner && unitsWithin(scenario, source, unit, 12)
+      ? { keywords: ['STRIKE-LAST'] }
+      : {},
+});
+
+passive(SWORN_ID, 'Sworn to Vengeance', {
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee' && !isCompanion(weapon)
+      ? plusAttacks(weapon, Number(eff.data?.['tokens'] ?? 0))
+      : weapon,
+});
+
+/** The vengeance tokens `unit` has. */
+export const vengeanceTokens = (state: GameState, unit: UnitState): number =>
+  Number(effectsOnUnit(state, unit.id).find((e) => e.id === SWORN_ID)?.data?.['tokens'] ?? 0);
+
+/** Sworn to Vengeance, End of Any Turn: used for the player whenever it gives a token (I711). */
+function gainVengeance(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const unit of withAbility(scenario, s, player, SWORN_ID)) {
+    const hurt = thisTurn(s, player)?.own[unit.id] ?? [];
+    if (!hurt.some((id) => s.units[id]?.status === 'destroyed')) continue;
+    const tokens = Math.min(MAX_TOKENS, vengeanceTokens(s, unit) + 1);
+    s.effects = (s.effects ?? []).filter((e) => e.id !== SWORN_ID || e.targetUnit !== unit.id);
+    lay(ctx, unit, unit.id, SWORN_ID, 'Sworn to Vengeance', 'battle', { tokens });
+    note(ctx, `Sworn to Vengeance: ${unit.name} has ${tokens} vengeance token(s).`);
+  }
+}
+HOOKS.turnEndChoices.push(gainVengeance);
+
+// ─── KH5: artefacts of power ──────────────────────────────────────────────────────
+
+export const HEARTHFLARES_ID = 'b0bd-6160-aabc-d2c2';
+export const FLAMESCALE_ID = 'e8ad-3ee8-2a8c-0ec8';
+export const RUNIC_WEAPON_ID = 'b336-d97a-5a82-2331';
+const HEARTHFLARES_RANGE = 12;
+const HEARTHFLARES_CONTROL = 5;
+const HEARTHFLARES_KEY = 'khHearthflares';
+const RUNIC_KEY = 'khRunicWeapon';
+
+const objectivesNear = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+): ObjectiveSpec[] =>
+  activeObjectives(scenario, state).filter((o) =>
+    unitFootprints(scenario, unit).some(
+      (fp) => footprintToPoint(fp, o.x, o.y) <= range + OBJECTIVE_MARKER_RADIUS + DIST_EPS,
+    ),
+  );
+
+/** "north-east-hills-2" as "North East Hills 2", like the rest of the app. */
+const objectiveName = (id: string): string =>
+  id
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+activated(
+  {
+    id: HEARTHFLARES_ID,
+    name: 'Hearthflares',
+    phase: 'hero',
+    turn: 'your',
+    limit: 'unitTurn',
+    can: (sc, s, unit) => objectivesNear(sc, s, unit, HEARTHFLARES_RANGE).length > 0,
+    use: (ctx, unit) => {
+      const near = objectivesNear(ctx.scenario, ctx.s, unit, HEARTHFLARES_RANGE);
+      ask(ctx, unit.owner, HEARTHFLARES_KEY, {
+        title: 'Hearthflares',
+        prompt:
+          'Pick an objective: until the start of your next turn, add 5 to the control scores of your units while they contest it.',
+        options: near.map((o) => ({ id: o.id, label: objectiveName(o.id) })),
+        min: 1,
+        max: 1,
+        defaults: [near[0]!.id],
+        data: { unit: unit.id },
+      });
+    },
+  },
+  {
+    effectAuraControlScoreBonus: (eff, unit, scenario) => {
+      if (unit.owner !== eff.owner || !isKhazalite(scenario, unit)) return 0;
+      const o = scenario.battlefield.objectives.find((x) => x.id === eff.data?.['objective']);
+      return o && unitContestsObjective(scenario, unit, o) ? HEARTHFLARES_CONTROL : 0;
+    },
+  },
+);
+
+ANSWERS.set(HEARTHFLARES_KEY, (ctx, player, ids, data) => {
+  const unit = ctx.s.units[String(data['unit'])]!;
+  lay(ctx, unit, armyTarget(player), HEARTHFLARES_ID, 'Hearthflares', 'startOfNextTurn', {
+    objective: ids[0]!,
+  });
+  note(ctx, `Hearthflares: +5 control score at ${objectiveName(ids[0]!)}.`);
+});
+
+passive(FLAMESCALE_ID, 'Flamescale Rune Cloak', {
+  defenceModifiers: (self) =>
+    self.charged ? [] : [{ stat: 'hit', value: -1, source: 'Flamescale Rune Cloak' }],
+});
+
+passive(RUNIC_WEAPON_ID, 'Deep-earth Runic Weapon', {
+  kind: 'activated',
+  effectWeaponFor: (eff, unit, weapon) => {
+    if (unit.id !== eff.targetUnit || weapon.id !== eff.data?.['weapon']) return weapon;
+    const rended = { ...weapon, rend: weapon.rend + 1 };
+    return plusDamage(plusAttacks(rended, Number(eff.data['attacks'])), Number(eff.data['damage']));
+  },
+});
+
+/** Deep-earth Runic Weapon, Deployment Phase: asked as the first battle round starts (I712). */
+function askRunicWeapon(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.round !== 1) return;
+  for (const id of s.unitOrder) {
+    const unit = s.units[id]!;
+    if (unit.owner !== player || unit.status === 'destroyed') continue;
+    if (!abilitiesOf(scenario, unit).some((a) => a.id === RUNIC_WEAPON_ID)) continue;
+    const weapons = profileOf(scenario, unit).weapons.filter(
+      (w) => w.kind === 'melee' && !isCompanion(w),
+    );
+    if (weapons.length === 0) continue;
+    ask(ctx, player, RUNIC_KEY, {
+      title: 'Deep-earth Runic Weapon',
+      prompt: `${unit.name}'s runic weapon has +1 Rend for the battle. Strike a Rune: on a 3+, +1 Attacks too. Repeatedly Strike a Rune: on a 5+, +1 Attacks and +1 Damage.`,
+      options: weapons.flatMap((w) => [
+        { id: `${w.id}/once`, label: `${w.name}: Strike a Rune` },
+        { id: `${w.id}/often`, label: `${w.name}: Repeatedly Strike a Rune` },
+      ]),
+      min: 1,
+      max: 1,
+      defaults: [`${weapons[0]!.id}/once`],
+      data: { unit: unit.id },
+    });
+  }
+}
+HOOKS.startOfRound.push(askRunicWeapon);
+
+ANSWERS.set(RUNIC_KEY, (ctx, player, ids, data) => {
+  const unit = ctx.s.units[String(data['unit'])]!;
+  const [weapon, how] = ids[0]!.split('/') as [string, string];
+  const die = rollD6(ctx);
+  ctx.events.push({ t: 'roll', player, label: 'Deep-earth Runic Weapon', dice: [die] });
+  const struck = die >= (how === 'often' ? 5 : 3);
+  lay(ctx, unit, unit.id, RUNIC_WEAPON_ID, 'Deep-earth Runic Weapon', 'battle', {
+    weapon,
+    attacks: struck ? 1 : 0,
+    damage: struck && how === 'often' ? 1 : 0,
+  });
+  note(
+    ctx,
+    `Deep-earth Runic Weapon: +1 Rend${struck ? `, +1 Attacks${how === 'often' ? ' and +1 Damage' : ''}` : ''}.`,
+  );
+});
+
+// ─── KH5: Marks of Vulcatrix ──────────────────────────────────────────────────────
+
+export const AUREATE_HIDE_ID = 'e9ae-32e3-46e3-fd7e';
+export const FYRESTREAM_ID = '834a-01c7-424b-410d';
+export const THICKENED_SCALES_ID = 'a44d-d063-1c51-9e6c';
+const AUREATE_KEY = 'khAureate';
+
+passive(AUREATE_HIDE_ID, 'Aureate Hide', { kind: 'activated' });
+
+/** Aureate Hide, once a Fight ability of its bearer that slew enemy models is resolved. */
+FIGHT_DONE.push((ctx, player, unit, slew) => {
+  const { scenario, s } = ctx;
+  if (slew === 0 || unit.status !== 'battlefield') return;
+  if (!abilitiesOf(scenario, unit).some((a) => a.id === AUREATE_HIDE_ID)) return;
+  const priests = khazaliteUnits(scenario, s, player).filter(
+    (u) =>
+      isPriest(scenario, u) && !ritualPointsBarred(s, u) && underAura(scenario, unit, u, HERO_AURA),
+  );
+  if (priests.length === 0) return;
+  ask(ctx, player, AUREATE_KEY, {
+    title: 'Aureate Hide',
+    prompt: 'Pick a friendly Priest to be given D3 ritual points.',
+    options: unitChoices(priests),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [priests[0]!.id],
+  });
+});
+
+ANSWERS.set(AUREATE_KEY, (ctx, player, ids) => {
+  const priest = ids[0] ? ctx.s.units[ids[0]] : undefined;
+  if (!priest) return;
+  const n = rollD3(ctx, player, 'Aureate Hide');
+  priest.ritualPoints = (priest.ritualPoints ?? 0) + n;
+  note(ctx, `Aureate Hide: ${priest.name} is given ${n} ritual point(s) (${priest.ritualPoints}).`);
+});
+
+activated(
+  {
+    id: FYRESTREAM_ID,
+    name: 'Intense Fyrestream',
+    phase: 'shooting',
+    turn: 'any',
+    limit: 'unitTurn',
+    can: (_sc, s, unit) => hasRage(s, unit.owner) && !unit.shot,
+    use: (ctx, unit) => {
+      spendRage(ctx, unit.owner, 'Intense Fyrestream');
+      const x = ctx.s.players[unit.owner].furyLevel ?? 0;
+      lay(ctx, unit, unit.id, FYRESTREAM_ID, 'Intense Fyrestream', 'turn', { x });
+      note(ctx, `Intense Fyrestream: +${x}" Range and +${x} Attacks to ${unit.name}'s fyrestream.`);
+    },
+  },
+  {
+    effectWeaponFor: (eff, unit, weapon) => {
+      if (unit.id !== eff.targetUnit || weapon.kind !== 'ranged' || !isCompanion(weapon)) {
+        return weapon;
+      }
+      const x = Number(eff.data?.['x'] ?? 0);
+      return {
+        ...plusAttacks(weapon, x),
+        range: weapon.range + x,
+        abilities: [...weapon.abilities, { t: 'shootInCombat' }],
+      };
+    },
+  },
+);
+
+passive(THICKENED_SCALES_ID, 'Thickened Scales', {
+  defenceModifiers: () => [{ stat: 'rend', value: -1, source: 'Thickened Scales' }],
+});
+
+HOOKS.startOfTurn.push(askMolten);
+HOOKS.afterAction.push(shameRetreats);
+HOOKS.afterActionChoices.push(askReclaim);
+HOOKS.turnEndChoices.push(settleGrudges);

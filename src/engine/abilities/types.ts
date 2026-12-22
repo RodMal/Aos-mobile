@@ -1,4 +1,4 @@
-import type { Weapon } from '../../data/profile.js';
+import type { UnitProfile, Weapon } from '../../data/profile.js';
 import type { AttackSituation, Modifier } from '../../rules/core/modifiers.js';
 import type { Ctx } from '../ctx.js';
 import type { StepCtx } from '../damage.js';
@@ -43,6 +43,8 @@ export interface UnitGrants {
   cannotMove?: boolean;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
+  /** Subtracted from the unit's pile-in moves, to a minimum of 1" (Stalwart Resolve). */
+  pileInPenalty?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -423,6 +425,11 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => Weapon;
+  /**
+   * An enhancement: the profile of the unit that carries it, given its warscroll's (Innate
+   * Resonance: Wizard (1)). Worked out once, when the game is set up.
+   */
+  enhancesProfile?: (profile: UnitProfile) => UnitProfile;
   /**
    * While an ActiveEffect of this id is on a unit, it can use the 'Unbind' ability as if it had
    * Wizard (1), even with no power level of its own (Molten Blessing).

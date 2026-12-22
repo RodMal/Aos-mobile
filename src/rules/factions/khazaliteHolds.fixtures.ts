@@ -18,6 +18,7 @@ import { attackModifiers } from '../core/modifiers.js';
 import {
   KHAZALITE_HOLDS_EXTENSION as EXT,
   KHAZALITE_PACK_ID,
+  layStanding,
   useActivated,
 } from './khazaliteHolds.js';
 
@@ -107,6 +108,7 @@ export function khazaliteKit(
         delete u.ext;
       }
       for (const o of s.objectives) o.controller = null;
+      layStanding(kit.ctx(s), 0);
       return s;
     },
     ctx: (s, dice = [], events = []) => ({
