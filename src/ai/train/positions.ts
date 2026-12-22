@@ -21,6 +21,7 @@ import { chooseNpcAction, type NpcConfig } from '../index.js';
 import { mixSeed } from '../search.js';
 import { isHeldOutSeed } from '../seeds.js';
 import { matchupOf } from './engines.js';
+import { withNewDice, type LostGame } from './lost.js';
 
 /** One labelled position from one player's side. */
 export interface Position {
@@ -50,6 +51,11 @@ export interface SelfPlayOptions {
   maxSteps?: number;
   /** The matchups the games rotate over, game by game (default: only the engine passed in). */
   engines?: readonly Engine[];
+  /**
+   * Extra exploring games that start where a game was lost (`src/ai/train/lost.ts`), so the
+   * positions the champion loses from weigh more. Each is played once from each position.
+   */
+  lost?: readonly LostGame[];
 }
 
 /** Salt for re-mixing a training seed that landed in the held-out range. */
@@ -57,6 +63,9 @@ const HELD_OUT_SALT = 0x4e1d;
 
 /** Salt for the exploration generator, so it never shares a stream with the game dice. */
 const EXPLORE_SALT = 0x7a41;
+
+/** Salt for the exploration generator of the games that start from a lost position. */
+const LOST_SALT = 0x10c7;
 
 /** Candidates come from every M5e switch, whatever the champion has switched on. */
 const ALL_SWITCHES = { targets: true, fightOrder: true, charges: true };
@@ -75,7 +84,7 @@ export function labelPositions(engine: Engine, states: readonly GameState[], end
   for (const s of states) {
     for (const p of [0, 1] as const) {
       const them = (1 - p) as PlayerId;
-      const outcome = end.winner === null ? 0.5 : end.winner === p ? 1 : 0;
+      const outcome = end.winner === null || end.winner === 'draw' ? 0.5 : end.winner === p ? 1 : 0;
       out.push({
         x: [...features(engine, s, p), s.players[p].cp - s.players[them].cp],
         side: p === 0 ? 1 : -1,
@@ -93,10 +102,13 @@ export function isSampled(engine: Engine, state: GameState): boolean {
   return engine.decision(state)?.kind === 'main';
 }
 
-/** Plays one exploring champion-vs-champion game; returns its sampled states and final state. */
+/**
+ * Plays one exploring champion-vs-champion game from `start` (a new game's first state, or a lost
+ * position); returns its sampled states and final state.
+ */
 export function playExploringGame(
   engine: Engine,
-  gameSeed: number,
+  start: GameState,
   rng: RngCursor,
   opts: SelfPlayOptions,
 ): { states: GameState[]; end: GameState; truncated: boolean } {
@@ -105,7 +117,7 @@ export function playExploringGame(
   const maxSteps = opts.maxSteps ?? 20_000;
   const probe: NpcConfig = { ...opts.champion, features: ALL_SWITCHES };
   const states: GameState[] = [];
-  let state = engine.newGame(gameSeed); // the NPC answers the pre-battle choices too (I119)
+  let state = start;
   let steps = 0;
   for (; steps < maxSteps; steps++) {
     if (!engine.decision(state)) break;
@@ -158,10 +170,20 @@ export function selfPlay(
     for (let g = 0; g < opts.games; g++) {
       const rng = new RngCursor(mixSeed(opts.seed, g, EXPLORE_SALT));
       const on = engines[g % engines.length]!;
-      const game = playExploringGame(on, trainingGameSeed(opts.seed, g), rng, opts);
+      // The NPC answers the pre-battle choices too (I119).
+      const start = on.newGame(trainingGameSeed(opts.seed, g));
+      const game = playExploringGame(on, start, rng, opts);
       if (game.truncated) continue;
       out.push(...labelPositions(on, game.states, game.end));
     }
+    opts.lost?.forEach((lost, g) => {
+      lost.positions.forEach((p, i) => {
+        const rng = new RngCursor(mixSeed(opts.seed, g, i, EXPLORE_SALT, LOST_SALT));
+        const start = withNewDice(p.state, mixSeed(opts.seed, i));
+        const game = playExploringGame(lost.engine, start, rng, opts);
+        if (!game.truncated) out.push(...labelPositions(lost.engine, game.states, game.end));
+      });
+    });
   } finally {
     observeSearch(null);
   }

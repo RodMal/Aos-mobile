@@ -136,3 +136,21 @@ Khorne's gain is within the noise on wins; its margin is better. Khorne and the 
 Tried and left out: weighing the enemy's threat for every unit (helped the Daughters a little alone, no better than the tuning above with it), `fightOrder` (two of these games ended in a crash that was not looked into), `safeHeroes`, `protectHammer`, more search steps and charge candidates for Khorne (10.0%), `moveDenyWeight` 1, `aliveShare` 30. Disciples of Tzeentch went from 6.3% to 12.5% over 40 games with a worse margin (-21.5 to -24.4), so they have no tuning yet; DT8 gives them their own plan.
 
 Time (Node, 4 other jobs running, three deploy games each): the worst decision stays about 1.3 s, always the first-turn choice or a charge as before; the worst turn went from 2.5 s to 4.5 s (Khorne), inside the 10 s Node budget.
+
+## Lost positions and whole games with every army (RG7, 2026-12-22)
+
+`pnpm lost` (`src/ai/train/lost.ts`) at the CI budget, every built-in army against every other from both seats (56 matchups, quick start), 1 playout for each position and whole game, each config against champion v4. VP and points of wins gained over v4, give or take two standard errors:
+
+| Config                 | From lost positions (52 games) | Whole games (55)                |
+| ---------------------- | ------------------------------ | ------------------------------- |
+| v0, the baseline       | -1.66 (3.34), -4.8 (9.5)       | **-20.42 (6.34), -35.5 (15.7)** |
+| v3                     | -0.29 (2.47), +0.5 (6.5)       | -3.65 (4.93), -7.3 (13.6)       |
+| v4 with `targets` on   | -0.01 (2.00), -1.9 (7.2)       | -2.00 (3.76), -3.6 (12.7)       |
+| v4 with `aliveShare` 8 | +0.13 (1.85), -3.8 (5.4)       | -1.16 (4.51), +0.9 (11.5)       |
+
+- **What it can tell.** The baseline is clearly worse than v4 over all the armies, so the champion's gain is not only Sylvaneth against Seraphon. v3 is not told apart from v4: the difference, if there is one, is smaller than these runs show. v4 against itself is exactly 0 by construction.
+- **Where v4 is better.** Clearly so only in whole games. From the middle of a game no difference from the baseline shows, in lost positions or from turns picked at random (35 turns of Sylvaneth against Seraphon, +0.99 VP for the baseline, give or take 4.15). So most of its gain seems to come from the choices before the battle and the first turns, and the later turns are where to look for more.
+- **A trap avoided.** With the searches' old look-ahead dice the baseline looked _better_ than v4 from lost positions (+4.78 VP, give or take 4.69, 32 positions): v4 repeated the very choice that had lost. With new ones it did not (-1.14, 2.52, 64 positions).
+- **No new champion.** Neither variant gains anything, so v4 stays. This is the same lesson as M5h: other numbers in the same search change little.
+- **`reply` must stay off.** With it on, a unit can declare a move, refuse to place it and declare it again for ever (Sylvaneth against Ogor Mawtribes, game 4 of `pnpm lost`, round 5). It is off in v4.
+- **Bugs found.** Two waiting questions could stop a game with an error: Form Up (Cities of Sigmar) and Inevitable Ending (Disciples of Tzeentch), both fixed.

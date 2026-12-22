@@ -10,9 +10,11 @@ import {
   MIN_WIN_RATE_VS_MAIN,
   NO_WORSE_MIN_WIN_RATE,
   judge,
+  summariseJobs,
   tally,
   type GameResult,
   type LadderEntry,
+  type LostResult,
 } from '../src/ai/gate.js';
 import ladder from '../src/ai/params/ladder.json';
 
@@ -29,6 +31,7 @@ const shards = files.map(
       branchVersion: number;
       bumped: boolean;
       results: GameResult[];
+      lost: LostResult[];
     },
 );
 const { branchVersion, bumped } = shards[0]!;
@@ -36,6 +39,7 @@ if (shards.some((s) => s.branchVersion !== branchVersion || s.bumped !== bumped)
   throw new Error('shards disagree about the champion version');
 }
 const results = shards.flatMap((s) => s.results);
+const lost = shards.flatMap((s) => s.lost);
 const fmtArmy = (sub: readonly GameResult[]) => {
   const t = tally(sub);
   const sign = t.meanVpMargin >= 0 ? '+' : '';
@@ -51,7 +55,16 @@ for (const m of ALL_MATCHUPS) {
     );
   }
 }
-const verdict = judge({ branchVersion, bumped, results, ladder: ladder.entries as LadderEntry[] });
+if (lost.length) {
+  console.log(`every army: ${JSON.stringify(summariseJobs(lost))}`);
+}
+const verdict = judge({
+  branchVersion,
+  bumped,
+  results,
+  lost,
+  ladder: ladder.entries as LadderEntry[],
+});
 const minRate = verdict.rule === 'noWorse' ? NO_WORSE_MIN_WIN_RATE : MIN_WIN_RATE_VS_MAIN;
 const ruleInfo = `rule: ${verdict.rule} (>=${(100 * minRate).toFixed(0)}%, meanVpMargin > 0)`;
 if (!verdict.ok) {
