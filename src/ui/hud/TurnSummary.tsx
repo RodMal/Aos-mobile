@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import type { PlayerId } from '../../engine/index.js';
 import { playerName } from '../game/engine.js';
+import { recap } from '../game/follow.js';
 import { useHuman } from '../game/hooks.js';
 import { useGame } from '../game/instance.js';
 import { sessionEvents, turnScores, type TurnScore } from '../game/turnScores.js';
@@ -84,6 +85,11 @@ export function useTurnSummary(): { latest: TurnScore | null; dismiss: () => voi
 
 export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: () => void }) {
   const human = useHuman();
+  const history = useGame((s) => s.session.history);
+  const did = useMemo(
+    () => (latest.player === human ? [] : recap(history, latest.round, latest.player)),
+    [history, latest, human],
+  );
   return (
     <section
       className="turn-summary"
@@ -92,8 +98,16 @@ export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: (
       data-testid="turn-summary"
     >
       <header>
-        <h2>{turnTitle(latest, human)} scored</h2>
+        <h2>{turnTitle(latest, human)}</h2>
       </header>
+      {did.length > 0 && (
+        <div className="turn-recap" data-testid="turn-recap">
+          <h3>What they did</h3>
+          {did.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </div>
+      )}
       <TurnScoreView turn={latest} human={human} />
       <button className="btn primary wide" data-testid="turn-summary-close" onClick={dismiss}>
         OK

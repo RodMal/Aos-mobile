@@ -145,10 +145,21 @@ button {
 
 .round {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   flex: 1;
   min-width: 0;
+}
+.round-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.1;
+}
+/* On a phone there is room for one chip: whose choice it is matters more than whose turn. */
+.round.deciding .turn-chip:not(.decider) {
+  display: none;
 }
 
 .round-label {
@@ -165,6 +176,7 @@ button {
 }
 
 .turn-chip {
+  max-width: 100%;
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 999px;
@@ -191,36 +203,96 @@ button {
   display: none;
 }
 
-/* Battle tactics: a pip per tier, grouped by card, one row per side; opens the tracker. */
-.tactics-btn {
-  display: grid;
-  grid-auto-flow: row;
-  gap: 3px;
-  align-items: center;
-  min-height: 40px;
-  padding: 4px 6px;
-  border-radius: 8px;
-  border: 1px solid #2b3e37;
-  background: #181d23;
+/* Both sides: points, tactics (a dot per tier, a row per card) and pools; opens the tracker. */
+.sides {
+  display: flex;
+  gap: 5px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   cursor: pointer;
 }
-.tactics-btn-label {
-  display: none;
+.side-card {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid #2b3e37;
+  background: #16211d;
+  text-align: left;
+}
+.side-card.friendly.active {
+  border-color: var(--friendly);
+}
+.side-card.enemy.active {
+  border-color: var(--enemy);
+}
+.side-points,
+.side-tactics,
+.side-pools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.side-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.side-name .side-mark {
+  width: 8px;
+  height: 8px;
+}
+.side-card.friendly .side-name {
+  color: var(--friendly);
+}
+.side-card.enemy .side-name {
+  color: var(--enemy);
+}
+.side-card .vp {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.side-tactics {
+  gap: 4px;
+}
+.side-caption {
+  font-family: var(--display);
   font-size: 12px;
+  line-height: 1;
   color: var(--muted);
+}
+.side-pools {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.side-pools > span > span {
+  display: block;
 }
 .tactics-pips {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 3px;
 }
 .pip-group {
   display: flex;
-  gap: 1px;
+  gap: 3px;
 }
 .pip {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   border: 1px solid #56606b;
 }
@@ -326,35 +398,6 @@ button {
   padding-left: 8px;
 }
 
-.score {
-  display: flex;
-  gap: 10px;
-}
-
-.score-side {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  column-gap: 5px;
-  align-items: center;
-  line-height: 1;
-}
-
-.score-side .side-mark {
-  grid-row: 1 / 3;
-}
-
-.score-side .vp {
-  font-family: var(--display);
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.score-side .cp {
-  font-size: 11px;
-  color: var(--muted);
-}
-
 /* Friendly is a round blue mark, enemy a diamond orange mark: never colour alone. */
 .side-mark {
   display: inline-block;
@@ -409,7 +452,7 @@ button {
 }
 
 .phases li.current {
-  flex: 3.2;
+  flex: 1.7;
   font-weight: 700;
   color: var(--accent-ink);
   background: linear-gradient(#ffd84a, #e6b212);
@@ -854,6 +897,22 @@ button {
 .glyph.hero {
   fill: #ffe27a;
 }
+/* A lone model's code, in place of its mark until the board is zoomed in. */
+.base-code {
+  pointer-events: none;
+}
+.base-code text {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: #fff;
+  stroke: rgba(10, 14, 20, 0.85);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.base-code.hero text {
+  fill: #ffe27a;
+}
 /* The Awakened Wyldwood's tree trunk, which models cannot stand on: a dark bark mark. */
 .trunk {
   fill: #3b2a1a;
@@ -872,7 +931,8 @@ button {
 }
 .unit.drafting .base-shade,
 .unit.drafting .base-shadow,
-.unit.drafting .glyph {
+.unit.drafting .glyph,
+.unit.drafting .base-code {
   opacity: 0.2;
 }
 .halo {
@@ -894,6 +954,7 @@ button {
 }
 .unit.fought .model,
 .unit.fought .glyph,
+.unit.fought .base-code,
 .unit.fought .trunk {
   opacity: 0.4;
 }
@@ -927,6 +988,30 @@ button {
   stroke-width: calc(var(--k) * 3.2px);
   stroke-linejoin: round;
   pointer-events: none;
+}
+/* Undoes the zoom, so what is inside is drawn in screen pixels. */
+.px {
+  transform: scale(var(--k));
+}
+.pill {
+  fill: rgba(10, 20, 16, 0.9);
+  stroke-width: 1.5px;
+}
+.label-group.friendly .pill {
+  stroke: var(--friendly);
+}
+.label-group.enemy .pill {
+  stroke: var(--enemy);
+}
+.pill-text {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #f4efe4;
+}
+.pill-text .badge {
+  font-weight: 500;
+  fill: #ffc9a8;
 }
 .label .badge {
   font-weight: 500;
@@ -1255,30 +1340,50 @@ button {
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 .stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 6px 2px 5px;
-  background: #182521;
-  border: 1px solid #2a3d36;
-  border-radius: 6px;
+  white-space: nowrap;
 }
 .stat-value {
-  font-family: var(--display);
-  font-size: 20px;
   font-weight: 700;
-  line-height: 1.1;
 }
 .stat-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
+}
+.unit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Spells, abilities and commands: about three rows, then it scrolls. */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.btn.option-row {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 4px 12px;
+  text-align: left;
+  font-size: 14.5px;
+}
+.tags {
+  padding: 0;
+}
+.tags .chip {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
 }
 
 .actions {
@@ -1363,9 +1468,11 @@ button {
   color: var(--muted);
 }
 
-.details-toggle {
-  justify-content: space-between;
-  padding: 0 4px;
+.btn.details-toggle {
+  gap: 4px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
 }
 .chev {
   display: inline-grid;
@@ -2072,6 +2179,14 @@ button {
   .phase-long {
     display: inline;
   }
+  .round.deciding .turn-chip:not(.decider) {
+    display: inline-block;
+  }
+  .round {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
 
   .desktop-tactics {
     display: block;
@@ -2080,17 +2195,21 @@ button {
     padding-top: 8px;
   }
 
-  .tactics-btn {
-    grid-template-columns: auto auto auto;
-    grid-auto-flow: column;
+  .side-card {
+    gap: 12px;
+    padding: 4px 12px;
+  }
+  .tactics-pips {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .side-pools {
+    flex-direction: row;
     gap: 10px;
   }
-  .tactics-btn-label {
+  .side-pools > span > span {
     display: inline;
-  }
-  .pip {
-    width: 9px;
-    height: 9px;
+    margin-right: 6px;
   }
 
   /* Chips wrap instead of scrolling sideways; there is room, and a mouse cannot swipe. */
@@ -2101,6 +2220,10 @@ button {
   }
   .ready-label {
     flex-basis: 100%;
+  }
+
+  .option-list {
+    max-height: none;
   }
 
   /* The printed ability text gets the sheet's height instead of a small scroll box. */
@@ -2246,6 +2369,37 @@ button {
   margin: 0 0 8px;
   font-size: 16px;
 }
+.turn-recap {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.turn-recap h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-recap p {
+  margin: 3px 0;
+}
+.choice-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.choice-row > span {
+  flex: 1 0 auto;
+}
+.btn.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .turn-score-lines {
   list-style: none;
   margin: 0 0 8px;
@@ -2356,6 +2510,14 @@ button {
     animation: none;
   }
 }
+/* Over a drawer it sits at the bottom, clear of the drawer's own buttons. */
+.peek-bar.low {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+.app:has(.peek-bar.low) .drawer-body {
+  padding-bottom: 84px;
+}
 .modal .row-chips,
 .prompt-panel .row-chips {
   display: flex;
@@ -2459,6 +2621,12 @@ button {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Beside the board there is room for the whole list. */
+@media (min-width: 820px) {
+  .react-units .row-chips {
+    max-height: none;
+  }
+}
 .react-units .chip {
   max-width: 100%;
   overflow: hidden;
@@ -2487,6 +2655,34 @@ button {
 }
 .arrow.enemy {
   stroke: var(--enemy);
+}
+/* The opponent's moves this phase: faint, the last one bright. */
+.trail {
+  opacity: 0.4;
+}
+.trail.latest {
+  opacity: 1;
+}
+.trail-line {
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-dasharray: calc(var(--k) * 7px) calc(var(--k) * 5px);
+}
+.trail-start {
+  r: calc(var(--k) * 4px);
+  fill: none;
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 2px);
+}
+.arrow.strike {
+  stroke: var(--bad);
+}
+.arrow-head.strike {
+  fill: var(--bad);
+}
+.label.strike-label {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 700;
 }
 .arrow-head {
   stroke: rgba(8, 14, 11, 0.75);

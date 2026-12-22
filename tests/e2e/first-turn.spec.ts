@@ -16,5 +16,5 @@ test('the attacker chooses who takes the first turn of round 1', async ({ page }
   await expect(page.getByTestId('first-turn-reason')).toHaveText('You are the attacker.');
   await page.screenshot({ path: info.outputPath(`first-turn-${info.project.name}.png`) });
   await prompt.getByRole('button', { name: 'Take second turn' }).click();
-  await expect(page.getByTestId('turn')).toContainText('Seraphon');
+  await expect(page.getByTestId('turn')).toHaveText('Their turn');
 });

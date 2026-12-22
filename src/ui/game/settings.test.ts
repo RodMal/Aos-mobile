@@ -13,5 +13,7 @@ describe('readSettings', () => {
   it('falls back when the saved text is damaged', () => {
     expect(readSettings('{')).toEqual(DEFAULT_SETTINGS);
     expect(readSettings('{"askEvery":"yes"}')).toEqual(DEFAULT_SETTINGS);
+    expect(readSettings('{"pace":"warp"}')).toEqual(DEFAULT_SETTINGS);
+    expect(readSettings('{"pace":"slow"}').pace).toBe('slow');
   });
 });
