@@ -7,7 +7,9 @@
  * 2. Each position is played on to the end many times with new dice. A challenger and the
  *    champion take the loser's seat in turn, on the same dice seeds and against the same
  *    opponent (`comparePosition`), so one lost game gives several paired comparisons.
- * 3. The games, not the playouts, are what vary independently: the mean difference and its
+ * 3. Whole games with every army are the control (`compareWholeGames`): a config can mend the
+ *    positions the champion lost from and still play worse from the start.
+ * 4. The games, not the playouts, are what vary independently: the mean difference and its
  *    standard error are taken over games (`compareLost`).
  *
  * Training and the gate never share a game. Self-play games are split by their seed: training
@@ -144,9 +146,15 @@ export function lostGame(
   };
 }
 
-/** The same position with the dice of playout number `sample`. */
+/**
+ * The same position for playout number `sample`: new dice, and a new seed for the searches' own
+ * look-ahead dice (`forkChance` reads `state.seed`). A lost position is partly one where the
+ * champion's look-ahead happened to mislead it. With the old seed it would make that same choice
+ * in every playout, and any other config would look better for not making it.
+ */
 export function withNewDice(state: GameState, sample: number): GameState {
-  return { ...state, rng: mixSeed(state.seed, state.round, state.turnIndex, PLAY_ON_SALT, sample) };
+  const seed = mixSeed(state.seed, state.round, state.turnIndex, PLAY_ON_SALT, sample);
+  return { ...state, seed, rng: mixSeed(seed, PLAY_ON_SALT) };
 }
 
 /** How one config did from a position: its mean final VP margin and its share of wins. */
@@ -156,29 +164,29 @@ export interface PlayOn {
   wins: number;
 }
 
-/** Plays `position` on `samples` times with `config` in the loser's seat. */
+/** Plays `state` on `samples` times with `config` in `seat`. */
 export function playOn(
   engine: Engine,
-  position: LostPosition,
+  state: GameState,
+  seat: PlayerId,
   config: NpcConfig,
   rival: NpcConfig,
   samples: number,
 ): PlayOn {
-  const { state, loser } = position;
   const [me, them] = [policyOf(config), policyOf(rival)];
-  const policies: [Policy, Policy] = loser === 0 ? [me, them] : [them, me];
+  const policies: [Policy, Policy] = seat === 0 ? [me, them] : [them, me];
   let margin = 0;
   let wins = 0;
   for (let i = 0; i < samples; i++) {
     const end = playToEnd(engine, withNewDice(state, i), policies);
     if (!end) throw new Error('lost position: a playout did not end');
-    margin += end.players[loser].vp - end.players[opponent(loser)].vp;
-    wins += end.winner === loser ? 1 : end.winner === 'draw' ? 0.5 : 0;
+    margin += end.players[seat].vp - end.players[opponent(seat)].vp;
+    wins += end.winner === seat ? 1 : end.winner === 'draw' ? 0.5 : 0;
   }
   return { margin: margin / samples, wins: wins / samples };
 }
 
-/** One lost game's comparison: a challenger's results less the champion's, over its positions. */
+/** One game's comparison: a challenger's results less the champion's. */
 export interface LostComparison {
   matchup: string;
   /** Mean VP margin, challenger less champion. */
@@ -201,11 +209,40 @@ export function compareGame(
   const { engine } = game;
   const n = game.positions.length;
   if (n === 0) return [];
-  const own = game.positions.map((p) => playOn(engine, p, champion, champion, samples));
+  const own = game.positions.map((p) =>
+    playOn(engine, p.state, p.loser, champion, champion, samples),
+  );
   return challengers.map((c) => {
-    const theirs = game.positions.map((p) => playOn(engine, p, c, champion, samples));
+    const theirs = game.positions.map((p) =>
+      playOn(engine, p.state, p.loser, c, champion, samples),
+    );
     const gain = (k: keyof PlayOn) => theirs.reduce((s, r, i) => s + r[k] - own[i]![k], 0) / n;
     return { matchup: game.matchup, margin: gain('margin'), wins: gain('wins') };
+  });
+}
+
+/**
+ * Whole games from `seed` with each challenger and with `champion` as player 0, against
+ * `champion`. Lost positions show whether a config mends the champion's failures; these show what
+ * it costs elsewhere, the choices before the battle included, with every army. `samples` games.
+ */
+export function compareWholeGames(
+  engine: Engine,
+  seed: number,
+  challengers: readonly NpcConfig[],
+  champion: NpcConfig,
+  samples: number,
+  opts: { deploy?: boolean } = {},
+): LostComparison[] {
+  const start = opts.deploy ? engine.newGame(seed, { deploy: true }) : engine.newGame(seed);
+  const own = playOn(engine, start, 0, champion, champion, samples);
+  return challengers.map((c) => {
+    const r = playOn(engine, start, 0, c, champion, samples);
+    return {
+      matchup: matchupOf(engine),
+      margin: r.margin - own.margin,
+      wins: r.wins - own.wins,
+    };
   });
 }
 

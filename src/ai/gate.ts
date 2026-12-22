@@ -13,7 +13,7 @@ import { summariseLost, type LostComparison } from './train/lost.js';
  * played twice with the sides swapped, so 400 games. See HANDOVER for the count and margin.
  */
 export const GATE_SEEDS = 200;
-/** Playouts of each lost position by each champion (`src/ai/train/lost.ts`). */
+/** Playouts of each lost position, and whole games, by each champion (`src/ai/train/lost.ts`). */
 export const LOST_SAMPLES = 2;
 /** Champion-versus-champion games under `InvariantChecker`. */
 export const INVARIANT_SEEDS = 4;
@@ -139,8 +139,22 @@ export function lostJobs(): LostJob[] {
   );
 }
 
-/** A lost-position job's result: null when its game was a draw or had no turning point. */
-export type LostResult = LostComparison | null;
+/**
+ * A lost-position job's results: from the lost positions (null when its game was a draw or had no
+ * turning point), and in whole games on the same lists.
+ */
+export interface LostResult {
+  lost: LostComparison | null;
+  whole: LostComparison;
+}
+
+/** Pools the jobs' results: from lost positions, and in whole games. */
+export function summariseJobs(results: readonly LostResult[]) {
+  return {
+    lost: summariseLost(results.map((r) => r.lost).filter((r) => r !== null)),
+    whole: summariseLost(results.map((r) => r.whole)),
+  };
+}
 
 /** Optional per-version ship rule recorded on a `ladder.json` entry. */
 export type ShipRule = 'noWorse';
@@ -229,15 +243,21 @@ export function judge(input: {
       );
     }
 
-    // Lost positions (RG7): better than main's champion, or under `noWorse` not clearly worse.
+    // Lost positions (RG7): better than main's champion, or under `noWorse` not clearly worse;
+    // and in whole games with every army never clearly worse.
     const wanted = lostJobs().length;
     if (lost.length !== wanted) {
       problems.push(`lost positions: ${lost.length} games played, expected ${wanted}`);
     }
-    const s = summariseLost(lost.filter((r) => r !== null));
-    if (s.verdict === 'worse' || (rule === 'default' && !(s.margin > 0))) {
+    const { lost: from, whole } = summariseJobs(lost);
+    if (from.verdict === 'worse' || (rule === 'default' && !(from.margin > 0))) {
       problems.push(
-        `from lost positions the new champion scores ${s.margin.toFixed(2)} VP against main's (standard error ${s.marginSe.toFixed(2)}, ${s.games} games)`,
+        `from lost positions the new champion scores ${from.margin.toFixed(2)} VP against main's (standard error ${from.marginSe.toFixed(2)}, ${from.games} games)`,
+      );
+    }
+    if (whole.verdict === 'worse') {
+      problems.push(
+        `over all armies the new champion is clearly worse: ${whole.margin.toFixed(2)} VP a game (standard error ${whole.marginSe.toFixed(2)}, ${whole.games} games)`,
       );
     }
   }

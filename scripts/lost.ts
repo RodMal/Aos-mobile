@@ -1,7 +1,8 @@
 /**
  * Compares configs on lost positions (RG7, `src/ai/train/lost.ts`): the champion plays itself, and
  * from the turns where the loser's game fell apart each config plays on in the loser's seat, on
- * the same dice.
+ * the same dice. Whole games on the same lists are the control: what a config gains from lost
+ * positions must not cost it the rest of the game.
  *
  *   pnpm lost A=/tmp/challenger.json                       # one lost game per matchup (42)
  *   pnpm lost A=/tmp/a.json,/tmp/b.json N=84 FROM=43       # several challengers, other games
@@ -11,7 +12,7 @@
  * `A` is one or more NpcConfig files (or `champion`), `B` the config they are compared with
  * (default `champion`). `N` self-play games rotate over every ordered pair of `LISTS` (default all
  * built-in armies), every other round of matchups with the deployment phase. `SAMPLES` (2) is the
- * playouts from each position, `JOBS` (4) the processes. Both sides play at the gate's search
+ * playouts from each position and the whole games on each matchup, `JOBS` (4) the processes. Both sides play at the gate's search
  * budget. `OUT=<file>` writes every game's comparison as JSON.
  *
  * With `GAMES` only the players' games that training may use are played (`isHeldOutGame`);
@@ -28,6 +29,7 @@ import { withCiBudget } from '../src/ai/gate.js';
 import { loadChampion, NpcConfigSchema, type NpcConfig } from '../src/ai/index.js';
 import {
   compareGame,
+  compareWholeGames,
   everyMatchup,
   isHeldOutGame,
   lostGame,
@@ -51,6 +53,8 @@ const args = Object.fromEntries(
 );
 /** The self-play games' seeds: `trainingGameSeed(LOST_SEED, n)`, never the gate's. */
 const LOST_SEED = 7001;
+/** The same for the whole games. */
+const WHOLE_SEED = 7002;
 
 const config = (name: string): NpcConfig =>
   withCiBudget(
@@ -66,8 +70,11 @@ const SAMPLES = Number(args.SAMPLES ?? 2);
 const FROM = Number(args.FROM ?? 1);
 const JOBS = Number(args.JOBS ?? 4);
 
-/** One comparison per challenger for each lost game. */
-type Row = LostComparison[];
+/** One comparison per challenger for each game: from its lost positions, or whole games. */
+interface Row {
+  kind: 'lost' | 'whole';
+  results: LostComparison[];
+}
 
 function selfPlayRows(shard: number): Row[] {
   const lists = args.LISTS
@@ -86,7 +93,15 @@ function selfPlayRows(shard: number): Row[] {
     const engine = matchupEngine(pairs[i % pairs.length]!);
     const deploy = Math.floor(i / pairs.length) % 2 === 1;
     const game = lostSelfPlayGame(engine, trainingGameSeed(LOST_SEED, n), champion, { deploy });
-    if (game) rows.push(compareGame(game, challengers, champion, SAMPLES));
+    if (game) {
+      rows.push({ kind: 'lost', results: compareGame(game, challengers, champion, SAMPLES) });
+    }
+    // Other seeds than the lost games': no game is judged from the seed it was picked by.
+    const seed = trainingGameSeed(WHOLE_SEED, n);
+    rows.push({
+      kind: 'whole',
+      results: compareWholeGames(engine, seed, challengers, champion, SAMPLES, { deploy }),
+    });
   }
   return rows;
 }
@@ -106,14 +121,14 @@ function playerRows(file: string, shard: number): Row[] {
     .map((g) => {
       const npc = opponent(g.record.humanPlayer);
       const game = lostGame(g.engine, champion.weights, g.states, g.end, npc);
-      return compareGame(game, challengers, champion, SAMPLES);
+      return { kind: 'lost', results: compareGame(game, challengers, champion, SAMPLES) };
     });
 }
 
 if (args.SHARD !== undefined) {
   const shard = Number(args.SHARD);
   const rows = args.GAMES ? playerRows(args.GAMES, shard) : selfPlayRows(shard);
-  process.stdout.write(JSON.stringify(rows.filter((r) => r.length > 0)));
+  process.stdout.write(JSON.stringify(rows.filter((r) => r.results.length > 0)));
 } else {
   const shards = await Promise.all(
     Array.from(
@@ -139,10 +154,15 @@ if (args.SHARD !== undefined) {
   const rows = shards.flat();
   if (args.OUT) writeFileSync(args.OUT, JSON.stringify({ names, rows }));
   const pct = (x: number) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(1)}`;
-  names.forEach((name, i) => {
-    const s = summariseLost(rows.map((r) => r[i]!));
-    console.log(
-      `${name}: ${s.verdict}, ${s.margin >= 0 ? '+' : ''}${s.margin.toFixed(2)} VP (give or take ${(2 * s.marginSe).toFixed(2)}), ${pct(s.wins)} points of wins (${(200 * s.winsSe).toFixed(1)}), ${s.games} lost games`,
-    );
-  });
+  for (const kind of ['lost', 'whole'] as const) {
+    const of = rows.filter((r) => r.kind === kind);
+    if (of.length === 0) continue;
+    console.log(kind === 'lost' ? 'from lost positions' : 'whole games, every army in LISTS');
+    names.forEach((name, i) => {
+      const s = summariseLost(of.map((r) => r.results[i]!));
+      console.log(
+        `  ${name}: ${s.verdict}, ${s.margin >= 0 ? '+' : ''}${s.margin.toFixed(2)} VP (give or take ${(2 * s.marginSe).toFixed(2)}), ${pct(s.wins)} points of wins (${(200 * s.winsSe).toFixed(1)}), ${s.games} games`,
+      );
+    });
+  }
 }

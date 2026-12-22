@@ -10,12 +10,12 @@ import {
   MIN_WIN_RATE_VS_MAIN,
   NO_WORSE_MIN_WIN_RATE,
   judge,
+  summariseJobs,
   tally,
   type GameResult,
   type LadderEntry,
   type LostResult,
 } from '../src/ai/gate.js';
-import { summariseLost } from '../src/ai/train/lost.js';
 import ladder from '../src/ai/params/ladder.json';
 
 const dir = process.argv[2];
@@ -56,7 +56,7 @@ for (const m of ALL_MATCHUPS) {
   }
 }
 if (lost.length) {
-  console.log(`lost positions: ${JSON.stringify(summariseLost(lost.filter((r) => r !== null)))}`);
+  console.log(`every army: ${JSON.stringify(summariseJobs(lost))}`);
 }
 const verdict = judge({
   branchVersion,

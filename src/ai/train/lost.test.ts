@@ -8,6 +8,7 @@ import { matchupEngine } from './engines.js';
 import { labelPositions, selfPlay } from './positions.js';
 import {
   compareGame,
+  compareWholeGames,
   isHeldOutGame,
   lostSelfPlayGame,
   MIN_FALL,
@@ -64,12 +65,15 @@ describe('lost positions', () => {
     expect(withNewDice(state, 0)).toEqual(withNewDice(state, 0));
     expect(withNewDice(state, 0).rng).not.toEqual(withNewDice(state, 1).rng);
     expect(withNewDice(state, 0).rng).not.toEqual(state.rng);
+    // The searches' look-ahead dice are new too: they come from the seed.
+    expect(withNewDice(state, 0).seed).not.toEqual(withNewDice(state, 1).seed);
     expect(JSON.stringify(state)).toBe(before);
   });
 
   it('finds no difference between a config and itself', () => {
     const [same] = compareGame(game, [baseline], baseline, 1);
     expect(same).toEqual({ matchup: game.matchup, margin: 0, wins: 0 });
+    expect(compareWholeGames(engine, 4, [baseline], baseline, 1)).toEqual([same]);
   }, 60_000);
 
   it('judges by the spread over games', () => {

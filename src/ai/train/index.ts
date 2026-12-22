@@ -35,6 +35,7 @@ export {
 } from './games.js';
 export {
   compareGame,
+  compareWholeGames,
   isHeldOutGame,
   lostGame,
   lostSelfPlayGame,

@@ -12,6 +12,7 @@ import {
   withCiBudget,
   type GameResult,
   type LadderEntry,
+  type LostResult,
   type Matchup,
 } from './gate.js';
 import { loadChampion } from './index.js';
@@ -25,9 +26,12 @@ const games = (matchup: Matchup, wins: number, margin: number): GameResult[] =>
     margin,
   }));
 
-/** Every lost-position job, the new champion better by `margin` give or take a little. */
-const lostBy = (margin: number) =>
-  lostJobs().map((_, i) => ({ matchup: 'a:b', margin: margin + (i % 2 ? 0.5 : -0.5), wins: 0 }));
+/** Every lost-position job: `margin` gained from lost positions and `whole` in whole games. */
+const lostBy = (margin: number, whole = 0): LostResult[] =>
+  lostJobs().map((_, i) => {
+    const row = (m: number) => ({ matchup: 'a:b', margin: m + (i % 2 ? 0.5 : -0.5), wins: 0 });
+    return { lost: row(margin), whole: row(whole) };
+  });
 
 /** `judge` with lost positions that pass, unless the test gives its own. */
 const judge = (input: Parameters<typeof judgeGate>[0]) => judgeGate({ lost: lostBy(1), ...input });
@@ -212,11 +216,8 @@ describe('lost positions in the gate (RG7)', () => {
   )
     .map((m) => games(m, 230, 1))
     .flat();
-  const verdict = (
-    branchVersion: number,
-    lost: ReturnType<typeof lostBy> | null[],
-    bumped = true,
-  ) => judgeGate({ branchVersion, bumped, results, lost, ladder }).ok;
+  const verdict = (branchVersion: number, lost: LostResult[], bumped = true) =>
+    judgeGate({ branchVersion, bumped, results, lost, ladder }).ok;
 
   it('a new champion must do better than main from them', () => {
     expect(verdict(1, lostBy(1))).toBe(true);
@@ -230,12 +231,18 @@ describe('lost positions in the gate (RG7)', () => {
     expect(verdict(2, lostBy(-1))).toBe(false);
   });
 
+  it('never lets a champion through that is clearly worse in whole games', () => {
+    expect(verdict(1, lostBy(5, -1))).toBe(false);
+    expect(verdict(2, lostBy(5, -1))).toBe(false);
+    expect(verdict(1, lostBy(5, -0.01))).toBe(true);
+  });
+
   it('needs every job, counts one without a turning point, and asks nothing without a bump', () => {
     expect(verdict(1, lostBy(1).slice(1))).toBe(false);
     expect(
       verdict(
         2,
-        lostJobs().map(() => null),
+        lostBy(0).map((r) => ({ ...r, lost: null })),
       ),
     ).toBe(true);
     expect(verdict(1, [], false)).toBe(true);

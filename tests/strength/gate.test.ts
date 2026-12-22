@@ -5,7 +5,8 @@
  * - when `version` in champion.json differs from origin/main's: main's champion against the
  *   baseline, and the branch's champion against main's (also 200 held-out seeds x 2 sides); and
  *   from positions where main's champion lost to itself, every built-in army against every other,
- *   the branch's champion against main's in the loser's seat (`lostJobs`, RG7);
+ *   the branch's champion against main's in the loser's seat, and both in whole games
+ *   on the same lists (`lostJobs`, RG7);
  * - 4 seeds of champion against champion under `InvariantChecker`.
  *
  * Games depend only on seeds, never on the clock. `STRENGTH_SHARD=i/n` plays every n-th game and,
@@ -30,6 +31,7 @@ import {
   LOST_SAMPLES,
   lostJobs,
   resolveMainChampion,
+  summariseJobs,
   tally,
   versionBumped,
   withCiBudget,
@@ -42,7 +44,7 @@ import {
 import { heldOutSeed } from '../../src/ai/seeds.js';
 import { playMatch } from '../../src/ai/selfplay.js';
 import { matchupEngine } from '../../src/ai/train/engines.js';
-import { compareGame, lostSelfPlayGame, summariseLost } from '../../src/ai/train/lost.js';
+import { compareGame, compareWholeGames, lostSelfPlayGame } from '../../src/ai/train/lost.js';
 import ladderJson from '../../src/ai/params/ladder.json';
 import { SIM_LISTS } from '../../src/data/lists.js';
 import { createEngine, createScenario } from '../../src/engine/index.js';
@@ -145,7 +147,10 @@ describe('champion gate', () => {
     const [b, m] = [withCiBudget(branch), withCiBudget(main!)];
     const on = matchupEngine(job.lists);
     const game = lostSelfPlayGame(on, job.seed, m, { deploy: job.deploy });
-    return (game && compareGame(game, [b], m, LOST_SAMPLES)[0]) ?? null;
+    return {
+      lost: (game && compareGame(game, [b], m, LOST_SAMPLES)[0]) ?? null,
+      whole: compareWholeGames(on, job.seed, [b], m, LOST_SAMPLES, { deploy: job.deploy })[0]!,
+    };
   }
 
   it(`plays shard ${SHARD}/${SHARDS} (${mine.length} of ${jobs.length} games)`, () => {
@@ -156,9 +161,7 @@ describe('champion gate', () => {
     }
     const lost = lostMine.map(playLost);
     if (lost.length) {
-      console.log(
-        `lost positions: ${JSON.stringify(summariseLost(lost.filter((r) => r !== null)))}`,
-      );
+      console.log(`every army: ${JSON.stringify(summariseJobs(lost))}`);
     }
     if (OUT) {
       mkdirSync(OUT, { recursive: true });
