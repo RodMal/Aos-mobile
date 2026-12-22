@@ -3597,7 +3597,7 @@ const carriersOf = (scenario: Scenario, state: GameState, player: PlayerId, id: 
 
 /** Returns up to `n` slain models to `unit`; the number returned. */
 function returnSlain(ctx: Ctx, unit: UnitState, n: number): number {
-  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
+  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit, ctx.scenario)) return 0;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
   let back = 0;
   for (const i of dead.slice(0, n)) {

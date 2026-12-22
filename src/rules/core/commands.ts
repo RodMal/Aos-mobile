@@ -194,6 +194,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Once per turn for the army, the Lord of Change: a destroyed friendly non-Hero non-Unique Disciples of Tzeentch Daemon unit comes back as a replacement unit with half its models (rounding up), wholly within 12" of the Lord of Change and more than 9" from all enemy units.',
   },
+  etherealTranslocation: {
+    id: 'etherealTranslocation',
+    name: 'Ethereal Translocation',
+    cost: 1,
+    phases: ['movement'],
+    turn: 'your',
+    implemented: true,
+    effect:
+      'Once per turn for the army, a friendly Nighthaunt unit that is not in combat is removed from the battlefield and set up again more than 9" from all enemy units.',
+  },
   imbuedWithArcaneFire: {
     id: 'imbuedWithArcaneFire',
     name: 'Imbued with Arcane Fire',

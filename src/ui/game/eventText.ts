@@ -51,6 +51,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   rightMotivation: 'The Right Motivation',
   silverSummoner: 'Silver Summoner',
   summonDaemonsOfTzeentch: 'Summon Daemons of Tzeentch',
+  etherealTranslocation: 'Ethereal Translocation',
   imbuedWithArcaneFire: 'Imbued with Arcane Fire',
   furyOfThePack: 'Fury of the Pack',
 };

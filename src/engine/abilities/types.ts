@@ -144,6 +144,16 @@ export interface UnitGrants {
   chantRerollOnes?: string;
   /** An unmodified hit roll up to this value for an attack that targets the unit fails (The Croneseer). */
   unmodifiedHitsFailUpTo?: number;
+  /** An unmodified wound roll up to this value for an attack that targets the unit fails (Mortarch of Grief). */
+  unmodifiedWoundsFailUpTo?: number;
+  /** Positive modifiers to the unit's control score are ignored (Cacophony of Sorrow, Grief-stricken). */
+  ignorePositiveControlScore?: boolean;
+  /** The unit cannot be healed or have slain models returned to it (Harrowing Shrieks). */
+  cannotBeHealed?: boolean;
+  /** Added to the rally points of each 'Rally' the unit uses (Spectral Attendants: Unholy Grail). */
+  extraRallyPoints?: number;
+  /** A miscast does not stop the unit from casting more spells this turn (The Staff of Power). */
+  castsAfterMiscast?: boolean;
   /** The unit cannot use commands. */
   cannotUseCommands?: boolean;
   /**
@@ -171,6 +181,8 @@ export interface UnitGrants {
   ignoreNegativeShootingHitWound?: boolean;
   /** Positive modifiers to hit and wound rolls for the unit's attacks are ignored (Scorching Splash). */
   ignorePositiveHitWound?: boolean;
+  /** Positive modifiers to hit rolls for the unit's attacks are ignored (Terrifying Spectres). */
+  ignorePositiveHit?: boolean;
   /**
    * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
    * are ignored (Dreaded Far and Wide).
@@ -925,6 +937,37 @@ export interface AbilityDefinition {
   afterHitOneRerolls?: (ctx: StepCtx, self: UnitState, rerolled: number, missed: number) => void;
   /** Once a unit with this ability has resolved a Shoot ability's attacks (Powder Gnoblars). */
   afterShoot?: (ctx: StepCtx, self: UnitState) => void;
+  /**
+   * Like `effectNegatesCommand`, for a command used by any unit, not only the effect's target: the
+   * definition decides which (If I Cannot Rule, None Shall Rule!).
+   */
+  effectAuraNegatesCommand?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    unit: UnitState,
+    command?: CommandId,
+  ) => boolean;
+  /**
+   * `holder`, a unit whose abilities (warscroll or enhancement) include this one: an enemy unit
+   * (`caster`) has declared a Spell, Summon or Prayer ability, before its roll (Mirror of Echoing
+   * Failures). It must not ask questions.
+   */
+  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => void;
+  /**
+   * Whether `unit`, a unit whose warscroll has this ability, can use 'Unbind' as if it had Wizard
+   * (1) against the enemy spell just cast at `targets`, and what it then adds to the roll
+   * (Spell-eaters). `after` runs when that attempt unbound the spell.
+   */
+  unbindsSpellAt?: {
+    can: (
+      scenario: Scenario,
+      state: GameState,
+      unit: UnitState,
+      targets: readonly UnitState[],
+    ) => boolean;
+    bonus: number;
+    after: (ctx: StepCtx, unit: UnitState, caster: UnitState) => void;
+  };
   /**
    * While an ActiveEffect of this id is on a unit, each time that unit uses a command: true when
    * the command has no effect (it is still paid for and counts as used; Mantle of Entrails).

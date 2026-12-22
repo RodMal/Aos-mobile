@@ -106,6 +106,12 @@ export interface EngineExtension {
    */
   endOfPhaseOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
   /**
+   * The army's "Any Shooting Phase" abilities in the opponent's turn, offered once the active player
+   * has finished the phase and Covering Fire has been answered, as `pack` reaction options
+   * (recomputed each time). The answer goes to `useAbility`.
+   */
+  endOfShootingOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
    * The army's "Any Movement Phase" abilities in the opponent's turn, offered with Redeploy once
    * the active player has finished the phase, as `pack` reaction options (recomputed each time).
    * The answer goes to `useAbility`.
@@ -282,6 +288,20 @@ export function packEndOfMovementOptions(
     scenario,
     state,
     extensionFor(scenario, player)?.endOfMovementOptions?.(scenario, state, player) ?? [],
+  );
+}
+
+/** The end-of-shooting-phase options of `player`'s pack army in the opponent's turn. */
+export function packEndOfShootingOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  return rampageGate(
+    scenario,
+    state,
+    extensionFor(scenario, player)?.endOfShootingOptions?.(scenario, state, player) ?? [],
   );
 }
 
