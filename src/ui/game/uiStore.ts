@@ -11,7 +11,7 @@ import { oublietteAssignable } from '../../engine/index.js';
 import type { AttackPlan } from './attackPlan.js';
 import type { PlacementDraft } from './placementEdit.js';
 
-export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | null;
+export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | 'battleplan' | null;
 
 export type CameraRequest =
   | { kind: 'unit'; unit: UnitId; zoom: boolean; onlyIfHidden: boolean }

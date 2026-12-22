@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Board } from './board/Board.js';
 import { ArmyRules } from './drawers/ArmyRules.js';
+import { BattleplanDrawer } from './drawers/BattleplanDrawer.js';
 import { LogDrawer } from './drawers/LogDrawer.js';
 import { Menu } from './drawers/Menu.js';
 import { Roster } from './drawers/Roster.js';
@@ -130,6 +131,7 @@ function Game() {
       {drawer === 'army' && <ArmyRules />}
       {drawer === 'menu' && <Menu />}
       {drawer === 'tactics' && <TacticsDrawer />}
+      {drawer === 'battleplan' && <BattleplanDrawer />}
     </main>
   );
 }

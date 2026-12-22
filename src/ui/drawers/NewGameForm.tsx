@@ -9,6 +9,7 @@ import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../dat
 import type { ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
 import { checkList } from '../../rules/army/legality.js';
+import { BattleplanRules } from '../battleplans/BattleplanRules.js';
 import { effectiveDeployMode, listHasDeployReserve } from '../game/deployMode.js';
 import { useGame } from '../game/instance.js';
 import { randomSeed } from '../game/store.js';
@@ -130,6 +131,10 @@ export function NewGameForm({
             ))}
           </select>
         </label>
+        <details className="battleplan-details" data-testid="battleplan-details">
+          <summary>How this battleplan works</summary>
+          <BattleplanRules id={battleplan} />
+        </details>
       </div>
       <div className="setup-group">
         {screen && <h2 className="setup-group-title">Armies</h2>}
