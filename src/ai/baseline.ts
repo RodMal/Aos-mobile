@@ -61,6 +61,10 @@ import {
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
+import {
+  WILL_OF_THE_SLANN_ID,
+  willOfTheSlannProxies,
+} from '../rules/factions/seraphonWarscrolls.js';
 import { huanchiHelps, seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
   DEFAULT_MIN_BANISH_CHANCE,
@@ -1065,7 +1069,10 @@ function chooseHeroAbilityAction(
           (opt.abilityId !== TEACHINGS_OF_TEPOK_ID ||
             contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner)) &&
           (opt.abilityId !== SPEED_OF_HUANCHI_ID ||
-            huanchiHelps(engine.scenario, state, state.units[tid]!)),
+            huanchiHelps(engine.scenario, state, state.units[tid]!)) &&
+          // Will of the Slann only once the Slann contests an objective with friends nearby (I615).
+          (opt.abilityId !== WILL_OF_THE_SLANN_ID ||
+            willOfTheSlannProxies(engine.scenario, state, state.units[tid]!).length > 0),
       );
       if (useful.length === 0) continue;
       const unbuffedTargets = useful.filter(
@@ -1149,7 +1156,10 @@ function mainAction(
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'shoot')) continue;
         const { allocations, value } = bestAllocations(engine, state, unit, 'shoot', opts);
         if (allocations.length === 0) continue;
-        const allOutAttack = value >= 2 && canAllOutAttack(state, unit);
+        const allOutAttack =
+          value >= 2 &&
+          canAllOutAttack(state, unit) &&
+          !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit);
         return {
           t: 'shoot',
           unit: unit.id,

@@ -6,7 +6,7 @@ import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
 import { checkMovePlacement } from './movement.js';
 import { inCombat, isFactionTerrainUnit, opponent, profileOf, unitById } from './query.js';
-import { checkDeployPlacement } from './deployment.js';
+import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
   canUseEruptionOfFury,
   eruptionOfFuryTargets,
@@ -87,6 +87,11 @@ export function fightPickerFor(
   return theirs.length > 0 ? { player: other, units: theirs } : null;
 }
 
+function withDeployChoices(scenario: Scenario, state: GameState) {
+  const choices = deployChoices(scenario, state);
+  return choices.length > 0 ? { deployChoices: choices } : {};
+}
+
 export function decision(scenario: Scenario, state: GameState): Decision | null {
   if (state.status === 'ended') return null;
   const top = state.stack[state.stack.length - 1];
@@ -115,6 +120,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
                 ambushAbilityId: reserveDeployAbility(scenario, unitById(state, top.unit), state),
               }
             : {}),
+          ...(top.reason === 'deploy' ? withDeployChoices(scenario, state) : {}),
           ...(top.reason === 'pileIn' && !inCombat(scenario, state, unitById(state, top.unit))
             ? { free: true }
             : {}),
@@ -202,6 +208,8 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           points: top.points,
           banked: unitById(state, top.unit).ritualPoints ?? 0,
           targetValue: getAbility(top.abilityId)?.chantingValue ?? 4,
+          ...(top.secondTargets ? { secondTargets: top.secondTargets } : {}),
+          ...(top.secondTargets && top.secondTarget ? { secondTarget: top.secondTarget } : {}),
         };
       case 'fugitive':
         return { kind: 'fugitive', player: top.player, units: top.units };

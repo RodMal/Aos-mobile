@@ -25,7 +25,10 @@ import { RngCursor, rngFromSeed } from './rng.js';
 import { deployArmies } from './setup.js';
 import {
   buildDeploymentFrames,
+  chooseDeploy,
   createReserveUnits,
+  DEPLOY_CHOICE,
+  noteDeployed,
   npcDeployPlacement,
   placeFactionTerrain,
 } from './deployment.js';
@@ -340,6 +343,7 @@ export function createEngine(scenario: Scenario): Engine {
               t: 'note',
               text: `${s.units[d.unit]!.name} has no legal place to deploy and stays in reserve.`,
             });
+            noteDeployed(scenario, s, s.units[d.unit]!);
             if (s.stack.length === 0) startRound(ctx);
             break;
           }
@@ -375,6 +379,14 @@ export function createEngine(scenario: Scenario): Engine {
           action.unit === d.unit
         ) {
           hiddenHunters(ctx, action.unit);
+        } else if (
+          action.t === 'choose' &&
+          d.reason === 'deploy' &&
+          action.value.startsWith(DEPLOY_CHOICE)
+        ) {
+          if (!chooseDeploy(scenario, s, action.value.slice(DEPLOY_CHOICE.length))) {
+            illegal('That unit cannot be deployed now: finish the regiment you have begun.');
+          }
         } else illegal('Place the unit or leave it where it is.');
         break;
       case 'fightPick':

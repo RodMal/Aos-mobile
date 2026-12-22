@@ -23,10 +23,11 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 5. F5 About screen with versions.
 6. The owner plays one game on a phone; each issue becomes a backlog task.
 7. D1 Seraphon data refresh, after the book's official release (owner, 2026-12-10; see D1 in `docs/BACKLOG.md`).
-8. M5o game store, once the owner's Cloudflare account and secrets exist.
+8. Learning from real players' games: store them on Vercel and Neon, find what beats the NPC and train against it (owner, 2026-12-21). Plan in `docs/NPC-LEARNING.md`, tasks RG2 to RG8.
 9. M6 third faction: data, ability audit, abilities in batches of about 8 per PR, built-in list, NPC plan and gate. The owner picks the faction. The owner picked Daughters of Khaine (2026-12-13): plan in `docs/factions/daughters-of-khaine.md`, tasks DK1 to DK9. **Done 2026-12-13**: all 39 abilities implemented, the NPC plays it (DK8). The owner picked Cities of Sigmar as the fourth faction (CS0).
 10. Cities of Sigmar, the fourth faction: plan in `docs/factions/cities-of-sigmar.md`, tasks CS1 to CS13 (CS0 done 2026-12-13). **Done 2026-12-14**: the full range (every warscroll, formation, enhancement and lore, 128 audited abilities) implemented, the NPC plays it (CS12).
 11. New factions with all their rules (owner, 2026-12-16): Ogor Mawtribes, then Blades of Khorne, then Disciples of Tzeentch, by the `aos-faction` agent (`docs/factions/ADDING-A-FACTION.md`). Ogor plan in `docs/factions/ogor-mawtribes.md`, tasks OM1 to OM9.
+12. Khazalite Holds, the eighth faction (owner, 2026-12-22: "needs to be priority and fully implemented"): plan in `docs/factions/khazalite-holds.md`, tasks KH1 to KH9, ahead of the other faction work. **Done 2026-12-22**: all 129 audited abilities implemented, the owner's Boats and Hoes list built in, the NPC plays it (KH8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 
 ## Army lists
 
@@ -34,3 +35,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Seraphon:** the owner's Sunclaw Starhost list (2000 points, 43 models). In `src/data/lists.ts`.
 - **Daughters of Khaine:** Coven of Blood (2000 points, DK3). In `src/data/lists.ts`.
 - **Cities of Sigmar:** Collegiate Exemplars (CS3). In `src/data/lists.ts`.
+- **Khazalite Holds:** the owner's Boats and Hoes list (1990 points, 46 models). In `src/data/lists.ts`.

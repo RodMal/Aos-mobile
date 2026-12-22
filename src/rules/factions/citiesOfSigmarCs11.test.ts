@@ -1213,7 +1213,7 @@ describe('Cities of Sigmar Hauled to War (CS11u)', () => {
     const enemy = foes(s)[0]!;
     keepOnly(s, [wagon.id, flag.id, enemy.id]);
     placeUnit(scenario, s, wagon.id, 20, 20);
-    placeUnit(scenario, s, flag.id, 20 + gapFor(wagon, flag) + 1, 20);
+    placeUnit(scenario, s, flag.id, 20 + gapFor(wagon, flag) + 2, 20);
     placeUnit(scenario, s, enemy.id, 55, 40);
     s.phase = 'movement';
     let t = engine.apply(s, { t: 'move', unit: flag.id, kind: 'normal' }).state;
