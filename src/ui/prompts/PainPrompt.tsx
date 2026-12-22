@@ -112,19 +112,19 @@ export function PainPrompt({
         Each rage die spent lowers your fury level by 1 (now {fury}) and removes 1 damage on a 3+.
         {hits.length > 1 && ` You have ${max} to share out.`}
       </p>
-      <div className="stack">
+      <MuteButton d={d} />
+      <div className="prompt-foot">
+        <button className="btn primary grow" data-testid="pain-skip" onClick={() => answer(false)}>
+          Take the damage
+        </button>
         <button
-          className="btn wide"
+          className="btn grow"
           data-testid="pain-spend"
           disabled={spent === 0}
           onClick={() => answer(true)}
         >
           Spend {spent} rage {spent === 1 ? 'die' : 'dice'}
         </button>
-        <button className="btn primary wide" data-testid="pain-skip" onClick={() => answer(false)}>
-          Take the damage
-        </button>
-        <MuteButton d={d} />
       </div>
     </SheetPrompt>
   );

@@ -31,10 +31,12 @@ export function Modal({
  */
 export function SheetPrompt({
   title,
+  titleTestId,
   children,
   testId,
 }: {
   title: string;
+  titleTestId?: string;
   children: ReactNode;
   testId: string;
 }) {
@@ -64,7 +66,9 @@ export function SheetPrompt({
         createPortal(
           <section className="panel prompt-panel" aria-label={title} data-testid={testId}>
             <header className="prompt-head">
-              <h2 className="panel-title">{title}</h2>
+              <h2 className="panel-title" data-testid={titleTestId}>
+                {title}
+              </h2>
               <button
                 className="btn small-btn"
                 data-testid="reaction-see-map"

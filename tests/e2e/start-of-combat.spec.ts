@@ -23,9 +23,11 @@ test('the start-of-combat window offers Groundshaker or Armour Cruncher before a
   await expect(prompt).toBeVisible();
   await expect(prompt).toContainText('before any unit fights');
   await page.screenshot({ path: `test-results/start-of-combat-${info.project.name}.png` });
-  const clicked = prompt.locator('button', { hasText: /Free$/ }).first();
+  const clicked = prompt.locator('.react-btn, .react-only', { hasText: /Free$/ }).first();
   const label = (await clicked.textContent()) ?? '';
   await takeReaction(page, clicked);
   // Resolved before any fighter is picked: that row is no longer in the window as it was.
-  await expect(page.getByTestId('reaction').locator('button', { hasText: label })).toHaveCount(0);
+  await expect(
+    page.getByTestId('reaction').locator('.react-btn, .react-only', { hasText: label }),
+  ).toHaveCount(0);
 });

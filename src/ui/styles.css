@@ -2297,6 +2297,7 @@ button {
   }
 
   .sheet-body,
+  .sheet-body:has(.prompt-panel),
   .sheet.expanded .sheet-body {
     flex: 1;
     max-height: none;
@@ -2308,6 +2309,9 @@ button {
 
   .sheet-body::before {
     display: none;
+  }
+  .react-units .row-chips {
+    max-height: none;
   }
 }
 
@@ -2536,6 +2540,34 @@ button {
   gap: 4px;
   flex: none;
 }
+.prompt-head .panel-title {
+  font-size: 19px;
+}
+/* On a phone the board keeps more than half of the screen: a long list scrolls in the panel. */
+.sheet-body:has(.prompt-panel) {
+  max-height: 46dvh;
+}
+.btn.mute-btn {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The answers stay in view while a long list scrolls. */
+.prompt-foot {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  gap: 8px;
+  margin: 0 -14px -12px;
+  padding: 8px 14px 12px;
+  background: #15231e;
+}
+.prompt-foot .btn {
+  padding: 0 10px;
+}
 .prompt-text {
   font-size: 15px;
   line-height: 1.4;
@@ -2574,6 +2606,17 @@ button {
 }
 .prompt-panel .react-units .row-chips {
   margin-bottom: 0;
+}
+.prompt-panel .react-only {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.react-units .row-chips {
+  max-height: 94px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .react-units .chip {
   max-width: 100%;

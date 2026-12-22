@@ -158,7 +158,10 @@ test('the opponent casting offers an Unbind reaction that can be answered', asyn
   const reaction = page.getByTestId('reaction');
   await expect(reaction).toBeVisible();
   await expect(reaction).toContainText('Unbind?');
-  await takeReaction(page, reaction.getByRole('button', { name: /^Unbind/ }).first());
+  await takeReaction(
+    page,
+    reaction.locator('.react-btn, .react-only', { hasText: /^Unbind/ }).first(),
+  );
   // The unbind roll is made at once; any further prompt (a second wizard may try, another
   // spell, end of phase) is skipped before the log is read.
   for (let i = 0; i < 40; i++) {
