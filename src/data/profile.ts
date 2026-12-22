@@ -230,7 +230,9 @@ function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
 /**
  * Footprint of a faction terrain piece (owner's figures, 2026-11-11, approximate): the
  * Awakened Wyldwood is the first crescent traced from the owner's template, the Realmshaper
- * Engine a 6" square. Other faction terrain uses its curated `terrainFootprint`.
+ * Engine a 6" square. A piece whose data gives a base size (the Shrine of Dark Tribute's 130mm,
+ * Dawner's Triumph's 100mm, the Argent Shard's 80mm) uses it (issue 226, I653). The rest, whose
+ * data says "Use model", have the data's approximate 6" x 4" `terrainFootprint`.
  */
 function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProfile[] | null {
   if (!keywords.includes('FACTION TERRAIN')) return null;
@@ -239,7 +241,7 @@ function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProf
     base = WYLDWOOD_PIECES[0]!;
   } else if (warscroll.name === 'Realmshaper Engine') {
     base = { kind: 'rect', lengthMm: 152.4, widthMm: 152.4 };
-  } else {
+  } else if (warscroll.models.some((m) => m.base.parts.some((b) => b.shape.kind === 'useModel'))) {
     base = warscroll.terrainFootprint?.shape;
   }
   return base ? [{ base, champion: false }] : null;

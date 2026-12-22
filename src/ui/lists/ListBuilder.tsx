@@ -22,7 +22,7 @@ import {
 import {
   checkList,
   enhancementChoices,
-  factionTerrainOf,
+  factionTerrainsOf,
   leaderChoices,
   regimentUnitChoices,
   warscrollNamed,
@@ -68,7 +68,7 @@ export function ListBuilder({
   const faction = factionOf(list.faction);
   const lores = (kind: 'spell' | 'prayer' | 'manifestation') =>
     faction.lores.filter((l) => l.kind === kind);
-  const terrain = factionTerrainOf(list.faction);
+  const terrains = factionTerrainsOf(list.faction);
 
   const loreField = (
     kind: 'spell' | 'prayer' | 'manifestation',
@@ -226,17 +226,26 @@ export function ListBuilder({
               </label>
             ))}
           </div>
-          {terrain && (
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={!!list.factionTerrain}
+          {terrains.length > 0 && (
+            <label className="field">
+              <span className="muted small">Faction terrain</span>
+              <select
+                className="select"
+                aria-label="Faction terrain"
+                value={list.factionTerrain ?? ''}
                 onChange={(e) => {
                   const { factionTerrain: _t, ...rest } = list;
-                  setList(e.target.checked ? { ...rest, factionTerrain: terrain.name } : rest);
+                  setList(e.target.value ? { ...rest, factionTerrain: e.target.value } : rest);
                 }}
-              />
-              {terrain.name} (faction terrain)
+              >
+                <option value="">None</option>
+                {terrains.map((t) => (
+                  <option key={t.id} value={t.name}>
+                    {t.name}
+                    {pts(t.points ?? 0)}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
         </section>

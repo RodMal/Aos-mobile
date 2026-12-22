@@ -396,6 +396,8 @@ function hurlOption(scenario: Scenario, state: GameState, unit: UnitState): Reac
   if (state.phase !== 'combat' || unit.status !== 'battlefield' || !underOrders(state, unit)) {
     return [];
   }
+  // Faction terrain can be under orders (it is a Cities of Sigmar unit) but has no melee weapons.
+  if (profileOf(scenario, unit).isFactionTerrain) return [];
   if (armyUsed(state, unit.owner, HURL_THEM_BACK_ID)) return [];
   if (!enemiesInCombat(scenario, state, unit).some((e) => e.charged)) return [];
   return [
