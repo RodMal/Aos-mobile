@@ -10,6 +10,7 @@ import {
   type UnitId,
 } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
+import { useUnitNames } from '../board/layers.js';
 import { reactionText, triggerUnit } from '../game/eventText.js';
 import { logContext } from '../game/engine.js';
 import { useGameState, useHuman } from '../game/hooks.js';
@@ -44,9 +45,10 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
 
   const trigger = triggerUnit(d.trigger);
   const aimedAt = useMemo(() => reactionTargets(state), [state]);
-  const name = (id: UnitId) => state.units[id]?.name ?? id;
+  const names = useUnitNames(state);
+  const name = (id: UnitId) => names.get(id) ?? id;
   // Who does what to whom is the heading; a phase that ends or begins has a heading of its own.
-  const text = reactionText(d.trigger, logContext(state.units), aimedAt);
+  const text = reactionText(d.trigger, { ...logContext(state.units), unitName: name }, aimedAt);
 
   const { setFlagged, setArrows, setPromptPick, moveCamera } = useUi.getState();
   // On the board: who acts and at whom, and where the open row could be used.
@@ -253,7 +255,10 @@ function RowLabel({ name, who, cost }: { name: string; who: string; cost: number
         {name}
         {who && <span className="react-who"> · {who}</span>}
       </span>
-      <span className="react-cost"> · {price(cost)}</span>
+      <span className="react-cost">
+        <span className="sr-only"> · </span>
+        {price(cost)}
+      </span>
     </>
   );
 }

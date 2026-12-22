@@ -23,11 +23,18 @@ import { OBJECTIVE_KINDS } from '../battleplans/battleplanText.js';
 import { ObjectiveGlyph } from '../battleplans/ObjectiveGlyph.js';
 import { fightWord } from '../game/fightStatus.js';
 import { rotate, unrotate, type Rot } from './view.js';
-import { declutter, estimateTextWidth } from './declutter.js';
+import {
+  estimateTextWidth,
+  placeLabels,
+  unitCodes,
+  unitNames,
+  type Box,
+  type LabelRequest,
+} from './declutter.js';
 import { Shape } from './Shape.js';
 import groundUrl from './art/ground.webp';
 import { TerrainArt } from './art/TerrainArt.js';
-import { glyphFor, UnitGlyph } from './art/UnitGlyph.js';
+import { glyphFor, markRoom, UnitGlyph } from './art/UnitGlyph.js';
 
 function points(poly: readonly (readonly [number, number])[]): string {
   return poly.map((p) => `${p[0]},${p[1]}`).join(' ');
@@ -63,7 +70,7 @@ export function Defs() {
         <stop offset="1" className="coin-stop-1" />
       </radialGradient>
       {/* Arrowheads: as wide as the line they end, so they keep their size on the screen. */}
-      {(['friendly', 'enemy'] as const).map((side) => (
+      {(['friendly', 'enemy', 'strike'] as const).map((side) => (
         <marker
           key={side}
           id={`arrow-${side}`}
@@ -149,8 +156,8 @@ export const TableLayer = memo(function TableLayer({
 });
 
 /**
- * The objectives, each with the mark, the colour and the name of its type (some battleplans score
- * a type, such as the Golden Lions); the ring shows who controls it.
+ * The objectives, each with the mark and the colour of its type (some battleplans score a type,
+ * such as the Golden Lions); the ring shows who controls it. The names are in `LabelsLayer`.
  */
 export function ObjectivesLayer({ rot }: { rot: Rot }) {
   const { battlefield } = scenario;
@@ -181,10 +188,6 @@ export function ObjectivesLayer({ rot }: { rot: Rot }) {
                 <g transform="scale(0.56)">
                   <ObjectiveGlyph kind={o.kind} />
                 </g>
-                <text className="label objective-label" y={0.95} dy="0.85em" textAnchor="middle">
-                  {OBJECTIVE_KINDS[o.kind] ?? objectiveLabel(o.id)}
-                  {primary ? ' (primary)' : unstable ? ' (unstable)' : ''}
-                </text>
               </g>
             </g>
           );
@@ -350,6 +353,8 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
   const selected = useUi((s) => s.selected);
   const draftUnit = useUi((s) => s.draft?.unit ?? null);
   const flagged = useUi((s) => s.flagged);
+  const bucket = useUi((s) => s.zoomBucket);
+  const codes = useUnitCodes(state);
   const { canAct, targets, assigned, aimed } = useHighlights(state);
   // Every base casts its shadow down and right on the screen, however the table is turned.
   const shadow = unrotate(rot, { x: 0.09, y: 0.13 });
@@ -364,6 +369,7 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
         const keywords = profile.isFactionTerrain ? [] : (profile.keywords ?? []);
         const glyph = glyphFor(keywords);
         const alive = unit.models.flatMap((m, i) => (m.alive ? [i] : []));
+        const code = codeOnBase(unit, fps, bucket) ? codes.get(id) : undefined;
         const cls = [
           unitClasses(unit, human),
           id === selected ? 'selected' : '',
@@ -376,6 +382,7 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
         ].join(' ');
         return (
           <g key={id} data-unit-id={id} className={cls}>
+            <title>{unit.name}</title>
             <g className="base-shadow" transform={`translate(${shadow.x} ${shadow.y})`}>
               {fps.map((fp, k) => (
                 <Shape key={k} fp={fp} />
@@ -401,7 +408,22 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
                   />
                 ))
               : fps.map((fp, k) => <Shape key={`s${k}`} fp={fp} className="base-shade" />)}
+            {code && (
+              <g
+                transform={`translate(${fps[0]!.cx} ${fps[0]!.cy}) rotate(${-rot})`}
+                className={`base-code${keywords.includes('HERO') ? ' hero' : ''}`}
+              >
+                <text
+                  textAnchor="middle"
+                  dy="0.36em"
+                  fontSize={(markRoom(fps[0]!) * 1.9) / Math.max(2, code.length)}
+                >
+                  {code}
+                </text>
+              </g>
+            )}
             {glyph &&
+              !code &&
               fps.map((fp, k) => (
                 <UnitGlyph
                   key={`g${k}`}
@@ -422,9 +444,13 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
   );
 }
 
-/** Where a label sits: just past the unit's edge towards the top of the screen. */
-export function labelAnchor(fps: readonly Footprint[], rot: Rot): { x: number; y: number } {
-  const up = unrotate(rot, { x: 0, y: -1 });
+/** Where a label sits: at the unit's edge towards the top of the screen, or (`side` -1) the bottom. */
+export function labelAnchor(
+  fps: readonly Footprint[],
+  rot: Rot,
+  side: 1 | -1 = 1,
+): { x: number; y: number } {
+  const up = unrotate(rot, { x: 0, y: -side });
   let cx = 0;
   let cy = 0;
   for (const f of fps) {
@@ -439,93 +465,247 @@ export function labelAnchor(fps: readonly Footprint[], rot: Rot): { x: number; y
   return { x: cx + up.x * reach, y: cy + up.y * reach };
 }
 
+/** From this zoom (pixels per inch) on, units show their full names and what kind they are. */
+const NAMES_FROM = 24;
+/** The smallest letters that can be read on a base, in pixels. */
+const READABLE_PX = 9.5;
+
+/** Short codes for every unit of the game, destroyed ones included, so they never change. */
+function useUnitCodes(state: GameState): Map<string, string> {
+  const { unitOrder, units } = state;
+  return useMemo(() => unitCodes(unitOrder.map((id) => units[id]!)), [unitOrder, units]);
+}
+
+/** Every unit's name, with its number where the army has several alike. */
+export function useUnitNames(state: GameState): Map<string, string> {
+  const { unitOrder, units } = state;
+  return useMemo(() => unitNames(unitOrder.map((id) => units[id]!)), [unitOrder, units]);
+}
+
+/** True when a unit's code is written on its base: a lone model big enough to read it on. */
+function codeOnBase(unit: UnitState, fps: readonly Footprint[], bucket: number): boolean {
+  return (
+    bucket < NAMES_FROM &&
+    unit.models.length === 1 &&
+    fps.length === 1 &&
+    markRoom(fps[0]!) * 0.95 * bucket >= READABLE_PX
+  );
+}
+
 interface LabelSpec {
   id: string;
-  anchor: { x: number; y: number };
+  fps: Footprint[];
   name: string;
+  /** Its code, unless the base shows it. */
+  code: string;
+  /** Models left. */
+  count: string;
+  /** Damage, and whether it has fought. */
   badge: string;
   owner: 0 | 1;
 }
 
+interface Placed {
+  x: number;
+  y: number;
+  text: string;
+  badge: string;
+  pill: boolean;
+}
+
+const NAME_PX = 12;
+const PILL_PX = 11.5;
+const PILL_H = 17;
+
+function pillWidth(text: string, badge: string): number {
+  return estimateTextWidth(badge ? `${text} ${badge}` : text, PILL_PX) + 14;
+}
+
+/**
+ * The names of objectives and units, over everything else. An objective's name is always there and
+ * the unit labels keep clear of it. A unit has a tag with its code and the models left ("SR 5"),
+ * and its full name when it is selected, pointed out or the board is zoomed in.
+ */
 export function LabelsLayer({ rot }: { rot: Rot }) {
   const state = useGameState();
   const human = useHuman();
   const selected = useUi((s) => s.selected);
   const attack = useUi((s) => s.attack);
+  const flagged = useUi((s) => s.flagged);
   const bucket = useUi((s) => s.zoomBucket);
+  const codes = useUnitCodes(state);
+  const names = useUnitNames(state);
   const targets = useMemo(() => (attack ? targetSummary(attack.options) : null), [attack]);
+  const { battlefield } = scenario;
+  const objectives = useMemo(
+    () =>
+      battlefield.objectives
+        .filter((o) => !state.removedObjectives?.includes(o.id))
+        .map((o) => {
+          const now = state.objectives.find((s) => s.id === o.id);
+          const note = now?.primary ? ' (primary)' : now?.stable === false ? ' (unstable)' : '';
+          return { o, text: (OBJECTIVE_KINDS[o.kind] ?? objectiveLabel(o.id)) + note };
+        }),
+    [battlefield, state.removedObjectives, state.objectives],
+  );
   const specs = useMemo<LabelSpec[]>(
     () =>
       state.unitOrder.flatMap((id) => {
         const unit = state.units[id]!;
         if (unit.status !== 'battlefield') return [];
-        const total = unit.models.length;
-        const alive = aliveCount(unit);
-        const badge = [
-          total > 1 ? `${alive}/${total}` : '',
-          unit.damage > 0 ? `${unit.damage} dmg` : '',
-          state.phase === 'combat' && unit.fought ? fightWord(state, unit) : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        const fps = unitFootprints(scenario, unit);
         return [
           {
             id,
-            anchor: labelAnchor(unitFootprints(scenario, unit), rot),
-            name: unit.name,
-            badge,
+            fps,
+            name: names.get(id)!,
+            code: codeOnBase(unit, fps, bucket) ? '' : codes.get(id)!,
+            count: unit.models.length > 1 ? String(aliveCount(unit)) : '',
+            badge: [
+              unit.damage > 0 ? `${unit.damage} dmg` : '',
+              state.phase === 'combat' && unit.fought ? fightWord(state, unit) : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
             owner: unit.owner,
           },
         ];
       }),
-    [state, rot],
+    [state, bucket, codes, names],
   );
-  const visible = useMemo(() => {
-    const boxes = specs.map((l) => {
-      const s = rotate(rot, l.anchor);
-      const text = l.badge ? `${l.name}  ${l.badge}` : l.name;
+  const placed = useMemo(() => {
+    const px = (p: { x: number; y: number }) => {
+      const s = rotate(rot, p);
+      return { x: s.x * bucket, y: s.y * bucket };
+    };
+    const taken: Box[] = objectives.flatMap(({ o, text }) => {
+      const c = px(o);
+      return [
+        { ...c, w: 1.4 * bucket, h: 1.4 * bucket },
+        { x: c.x, y: c.y + 0.95 * bucket + 6, w: estimateTextWidth(text, 10.5), h: 12 },
+      ];
+    });
+    const labels: LabelRequest<Placed>[] = specs.map((l) => {
+      const top = labelAnchor(l.fps, rot);
+      const bottom = labelAnchor(l.fps, rot, -1);
+      const middle = { x: (top.x + bottom.x) / 2, y: (top.y + bottom.y) / 2 };
+      const named = bucket >= NAMES_FROM || l.id === selected || flagged.includes(l.id);
+      const options: LabelRequest<Placed>['options'][number][] = [];
+      if (named) {
+        const badge = [l.count && `${l.count}/${state.units[l.id]!.models.length}`, l.badge]
+          .filter(Boolean)
+          .join(' · ');
+        const w = estimateTextWidth(badge ? `${l.name}  ${badge}` : l.name, NAME_PX);
+        for (const [spot, dy] of [
+          [top, -11],
+          [bottom, 13],
+        ] as const) {
+          const c = px(spot);
+          const as = { ...spot, text: l.name, badge, pill: false };
+          options.push({ x: c.x, y: c.y + dy, w, h: 15, as: { ...as, y: spot.y } });
+        }
+      }
+      const text = [l.code, l.count].filter(Boolean).join(' ');
+      if (text || l.badge) {
+        const w = pillWidth(text, l.badge);
+        for (const [spot, dy] of [
+          [bottom, PILL_H / 2],
+          [top, -PILL_H / 2],
+          [middle, 0],
+        ] as const) {
+          const c = px(spot);
+          const as = { ...spot, text, badge: l.badge, pill: true };
+          options.push({ x: c.x, y: c.y + dy, w, h: PILL_H, as });
+        }
+      }
       const priority =
         (l.id === selected ? 1000 : 0) +
         (targets?.has(l.id) ? 500 : 0) +
-        (l.owner === human ? 50 : 0) +
+        (flagged.includes(l.id) ? 400 : 0) +
         (/fought|fighting/.test(l.badge) ? 300 : 0) +
+        (l.owner === human ? 50 : 0) +
         (state.units[l.id]?.models.length ?? 0);
-      return {
-        key: l.id,
-        x: s.x * bucket,
-        y: s.y * bucket - 11,
-        w: estimateTextWidth(text, 12),
-        h: 15,
-        priority,
-      };
+      return { key: l.id, priority, options };
     });
-    return declutter(boxes);
-  }, [specs, rot, bucket, selected, targets, human, state]);
+    return placeLabels(labels, taken);
+  }, [specs, objectives, rot, bucket, selected, flagged, targets, human, state]);
   return (
     <g className="layer-labels">
+      {objectives.map(({ o, text }) => (
+        <g
+          key={o.id}
+          className={`kind-${o.kind}`}
+          data-objective-name={o.id}
+          transform={`translate(${o.x} ${o.y}) rotate(${-rot})`}
+        >
+          <text className="label objective-label" y={0.95} dy="0.85em" textAnchor="middle">
+            {text}
+          </text>
+        </g>
+      ))}
       {specs.map((l) => {
-        if (!visible.has(l.id)) return null;
-        const a = l.anchor;
+        const p = placed.get(l.id);
         const dmg = targets?.get(l.id);
+        const top = labelAnchor(l.fps, rot);
+        const cls = `label-group ${l.owner === human ? 'friendly' : 'enemy'} ${l.id === selected ? 'selected' : ''}`;
         return (
-          <g
-            key={l.id}
-            transform={`rotate(${-rot} ${a.x} ${a.y})`}
-            className={`label-group ${l.owner === human ? 'friendly' : 'enemy'} ${l.id === selected ? 'selected' : ''}`}
-            data-label-for={l.id}
-          >
-            <text x={a.x} y={a.y} className="label" textAnchor="middle" dy="-0.45em">
-              {l.name}
-              {l.badge && <tspan className="badge">{`  ${l.badge}`}</tspan>}
-            </text>
+          <g key={l.id} className={cls} data-label-for={l.id}>
+            {p && <LabelMark p={p} rot={rot} fps={l.fps} />}
             {dmg !== undefined && (
-              <text x={a.x} y={a.y} className="label dmg" textAnchor="middle" dy="-1.7em">
-                {`≈${dmg.toFixed(1)} dmg`}
-              </text>
+              <g transform={`translate(${top.x} ${top.y}) rotate(${-rot})`}>
+                <text
+                  className="label dmg"
+                  textAnchor="middle"
+                  dy={p && !p.pill ? '-1.7em' : '-0.5em'}
+                >
+                  {`≈${dmg.toFixed(1)} dmg`}
+                </text>
+              </g>
             )}
           </g>
         );
       })}
+    </g>
+  );
+}
+
+/** A unit's name, or its tag, at the place `placeLabels` found. */
+function LabelMark({ p, rot, fps }: { p: Placed; rot: Rot; fps: readonly Footprint[] }) {
+  const same = (a: { x: number; y: number }) => a.x === p.x && a.y === p.y;
+  const side = same(labelAnchor(fps, rot)) ? -1 : same(labelAnchor(fps, rot, -1)) ? 1 : 0;
+  const place = `translate(${p.x} ${p.y}) rotate(${-rot})`;
+  if (!p.pill)
+    return (
+      <text
+        transform={place}
+        className="label"
+        textAnchor="middle"
+        dy={side < 0 ? '-0.45em' : '1.2em'}
+      >
+        {p.text}
+        {p.badge && <tspan className="badge">{`  ${p.badge}`}</tspan>}
+      </text>
+    );
+  const w = pillWidth(p.text, p.badge);
+  return (
+    <g transform={place}>
+      {/* Drawn in screen pixels: the class undoes the zoom. */}
+      <g className="px">
+        <g transform={`translate(0 ${(side * PILL_H) / 2})`}>
+          <rect
+            x={-w / 2}
+            y={-PILL_H / 2}
+            width={w}
+            height={PILL_H}
+            rx={PILL_H / 2}
+            className="pill"
+          />
+          <text className="pill-text" textAnchor="middle" dy="0.35em">
+            {p.text}
+            {p.badge && <tspan className="badge">{`${p.text ? ' ' : ''}${p.badge}`}</tspan>}
+          </text>
+        </g>
+      </g>
     </g>
   );
 }

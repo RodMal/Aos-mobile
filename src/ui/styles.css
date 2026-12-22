@@ -854,6 +854,22 @@ button {
 .glyph.hero {
   fill: #ffe27a;
 }
+/* A lone model's code, in place of its mark until the board is zoomed in. */
+.base-code {
+  pointer-events: none;
+}
+.base-code text {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: #fff;
+  stroke: rgba(10, 14, 20, 0.85);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.base-code.hero text {
+  fill: #ffe27a;
+}
 /* The Awakened Wyldwood's tree trunk, which models cannot stand on: a dark bark mark. */
 .trunk {
   fill: #3b2a1a;
@@ -872,7 +888,8 @@ button {
 }
 .unit.drafting .base-shade,
 .unit.drafting .base-shadow,
-.unit.drafting .glyph {
+.unit.drafting .glyph,
+.unit.drafting .base-code {
   opacity: 0.2;
 }
 .halo {
@@ -894,6 +911,7 @@ button {
 }
 .unit.fought .model,
 .unit.fought .glyph,
+.unit.fought .base-code,
 .unit.fought .trunk {
   opacity: 0.4;
 }
@@ -927,6 +945,30 @@ button {
   stroke-width: calc(var(--k) * 3.2px);
   stroke-linejoin: round;
   pointer-events: none;
+}
+/* Undoes the zoom, so what is inside is drawn in screen pixels. */
+.px {
+  transform: scale(var(--k));
+}
+.pill {
+  fill: rgba(10, 20, 16, 0.9);
+  stroke-width: 1.5px;
+}
+.label-group.friendly .pill {
+  stroke: var(--friendly);
+}
+.label-group.enemy .pill {
+  stroke: var(--enemy);
+}
+.pill-text {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #f4efe4;
+}
+.pill-text .badge {
+  font-weight: 500;
+  fill: #ffc9a8;
 }
 .label .badge {
   font-weight: 500;
@@ -2246,6 +2288,37 @@ button {
   margin: 0 0 8px;
   font-size: 16px;
 }
+.turn-recap {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.turn-recap h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-recap p {
+  margin: 3px 0;
+}
+.choice-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.choice-row > span {
+  flex: 1 0 auto;
+}
+.btn.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .turn-score-lines {
   list-style: none;
   margin: 0 0 8px;
@@ -2356,6 +2429,14 @@ button {
     animation: none;
   }
 }
+/* Over a drawer it sits at the bottom, clear of the drawer's own buttons. */
+.peek-bar.low {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+.app:has(.peek-bar.low) .drawer-body {
+  padding-bottom: 84px;
+}
 .modal .row-chips,
 .prompt-panel .row-chips {
   display: flex;
@@ -2459,6 +2540,12 @@ button {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Beside the board there is room for the whole list. */
+@media (min-width: 820px) {
+  .react-units .row-chips {
+    max-height: none;
+  }
+}
 .react-units .chip {
   max-width: 100%;
   overflow: hidden;
@@ -2487,6 +2574,34 @@ button {
 }
 .arrow.enemy {
   stroke: var(--enemy);
+}
+/* The opponent's moves this phase: faint, the last one bright. */
+.trail {
+  opacity: 0.4;
+}
+.trail.latest {
+  opacity: 1;
+}
+.trail-line {
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-dasharray: calc(var(--k) * 7px) calc(var(--k) * 5px);
+}
+.trail-start {
+  r: calc(var(--k) * 4px);
+  fill: none;
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 2px);
+}
+.arrow.strike {
+  stroke: var(--bad);
+}
+.arrow-head.strike {
+  fill: var(--bad);
+}
+.label.strike-label {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 700;
 }
 .arrow-head {
   stroke: rgba(8, 14, 11, 0.75);
