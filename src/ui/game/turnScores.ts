@@ -48,6 +48,11 @@ export function turnScores(events: Iterable<GameEvent>): TurnScore[] {
       }
     } else if (e.t === 'gameEnd') {
       close();
+    } else if (e.t === 'roundStart') {
+      // A new round ends the last turn of the round before it: its scores are shown before the
+      // start-of-round choices (Seasons Of War, priority), not after them.
+      const c = current as TurnScore | null;
+      if (c && c.round < e.round) close();
     }
   }
   return out;

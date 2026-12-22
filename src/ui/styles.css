@@ -961,6 +961,9 @@ button {
 .fab:active {
   background: #2a3d36;
 }
+.fab:disabled {
+  opacity: 0.4;
+}
 
 .toast-slot {
   flex: 1;
@@ -1286,7 +1289,11 @@ button {
   background: #182521;
   border: 1px solid #2a3d36;
   font-size: 14px;
-  min-height: 40px;
+  line-height: 1.35;
+  /* Three lines, whatever it says: the buttons below must not move under the player's thumb. */
+  height: 77px;
+  box-sizing: border-box;
+  overflow-y: auto;
 }
 .place-status.bad {
   border-color: var(--bad);
@@ -1313,6 +1320,9 @@ button {
 }
 .setup-limits .panel-hint {
   margin: 4px 0 0;
+  /* Two lines: a longer unit name does not push the buttons down. */
+  height: 2.7em;
+  overflow: hidden;
 }
 .setup-limits .panel-hint.bad {
   color: var(--bad);
@@ -1369,6 +1379,10 @@ button {
 .weapon-name {
   font-weight: 600;
   font-size: 14px;
+  /* One line for any target, so the lists below stay put when the target changes. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .select,
 .input {
@@ -1935,19 +1949,18 @@ button {
     gap: 6px;
   }
 
+  /* Room for a two-line message, kept while there is none: the sheet below never jumps. */
   .toast-slot {
     order: 3;
     flex: 1 0 100%;
     justify-content: stretch;
-  }
-
-  .toast-slot:empty {
-    display: none;
+    height: 58px;
   }
 
   .toast {
     width: 100%;
-    margin-top: 6px;
+    max-height: 100%;
+    overflow: hidden;
   }
 
   .sheet-body,
