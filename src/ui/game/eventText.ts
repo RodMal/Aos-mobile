@@ -17,8 +17,10 @@ export interface LogLine {
   player?: PlayerId;
   /** Extra lines shown when the entry is expanded (attack dice). */
   detail?: string[];
-  /** How much the line deserves the toast: higher wins (default 1 for major lines). */
-  weight?: number;
+  /** A shorter form for the latest-actions strip, with what matters first. */
+  short?: string;
+  /** Left out of the latest-actions strip: the top bar already shows it. */
+  quiet?: true;
 }
 
 export const PHASE_NAMES: Record<string, string> = {
@@ -103,12 +105,14 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
       return {
         text: `${PHASE_NAMES[ev.phase] ?? ev.phase} phase`,
         kind: 'minor',
+        quiet: true,
         player: ev.player,
       };
     case 'commandPoints':
       return {
         text: `${ctx.playerName(ev.player)}: ${ev.cp} CP`,
         kind: 'minor',
+        quiet: true,
         player: ev.player,
       };
     case 'moved': {
@@ -139,7 +143,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
       return {
         text: `${ctx.weaponName(ev.attacker, ev.weapon)} → ${ctx.unitName(ev.target)}: ${parts.join(', ')}`,
         kind: 'major',
-        weight: 2,
+        short: `${ctx.weaponName(ev.attacker, ev.weapon)} → ${ctx.unitName(ev.target)}: ${ev.damage} damage (${ev.attacks} attacks, ${ev.hits} hit, ${ev.wounds} wound, ${saved} saved${ev.warded > 0 ? `, ${ev.warded} warded` : ''})`,
         detail: [
           `Attacker: ${ctx.unitName(ev.attacker)}${ev.crits > 0 ? ` · ${plural(ev.crits, 'critical hit')}` : ''}`,
           `Hit rolls: ${diceList(ev.dice.hit)}`,
@@ -152,10 +156,10 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     case 'damage': {
       const name = ctx.unitName(ev.unit);
       const detail = [`Source: ${ev.source}`];
-      if (ev.destroyed) return { text: `${name} destroyed`, kind: 'major', weight: 3, detail };
+      if (ev.destroyed) return { text: `${name} destroyed`, kind: 'major', detail };
       if (ev.slain > 0)
         return { text: `${name} lost ${plural(ev.slain, 'model')}`, kind: 'major', detail };
-      return { text: `${name} took ${ev.amount} damage`, kind: 'major', weight: 0.5, detail };
+      return { text: `${name} took ${ev.amount} damage`, kind: 'major', detail };
     }
     case 'command':
       return {
@@ -229,25 +233,10 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
             ? `Game over: a draw, ${ev.vp[0]}–${ev.vp[1]}`
             : `Game over: ${ctx.playerName(ev.winner)} win ${ev.vp[0]}–${ev.vp[1]}`,
         kind: 'heading',
-        weight: 4,
       };
     case 'note':
       return { text: ev.text, kind: 'minor' };
   }
-}
-
-/** The line worth a toast from one batch of events: the last major one, else the last one. */
-export function toastLine(lines: readonly LogLine[]): LogLine | null {
-  let best: LogLine | null = null;
-  let bestWeight = -Infinity;
-  for (const line of lines) {
-    const w = line.weight ?? (line.kind === 'minor' ? 0 : 1);
-    if (w >= bestWeight) {
-      best = line;
-      bestWeight = w;
-    }
-  }
-  return best;
 }
 
 /** `declare:` or `spell:<unit id>:<spell name>`; unit ids hold colons ("1:6", "m:1:...") so they are matched whole. */

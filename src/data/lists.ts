@@ -416,6 +416,8 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
     { name: 'Ironweld Great Cannon', regiment: 2 },
     { name: 'Battlemage', regiment: 3 },
   ],
+  // Free, and missing from the list as it came (issue 226).
+  factionTerrain: "Dawner's Triumph",
 };
 
 /**

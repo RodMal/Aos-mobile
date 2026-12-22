@@ -358,7 +358,13 @@ export function checkList(list: ArmyList): ListCheck {
   return { points, limit, legal: problems.length === 0, problems };
 }
 
-/** The faction's terrain piece, if it has one. */
+/** The faction's terrain pieces: a list takes one of them (Ogor Mawtribes have two). */
+export function factionTerrainsOf(faction: FactionSlug): Warscroll[] {
+  return factionOf(faction).warscrolls.filter(isFactionTerrain);
+}
+
+/** The piece a new list starts with, if the faction has one: a free one before one with points. */
 export function factionTerrainOf(faction: FactionSlug): Warscroll | null {
-  return factionOf(faction).warscrolls.find(isFactionTerrain) ?? null;
+  const pieces = factionTerrainsOf(faction);
+  return pieces.find((w) => !w.points) ?? pieces[0] ?? null;
 }
