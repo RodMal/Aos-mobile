@@ -57,6 +57,7 @@ import {
   FURY_OF_THE_PACK_ID,
   SCORCHING_SPLASH_ID,
   DEVOUR_ID,
+  CRIMSON_FRENZY_ID,
   devourDice,
   ENFORCER_IDS,
   ENVENOMED_ID,
@@ -191,6 +192,9 @@ export function seraphonUnitsReaction(
         if (t) return abilityAction(o.unit, o.abilityId, t.id);
         break;
       }
+      case CRIMSON_FRENZY_ID:
+        // Free and once a turn: always worth it, since it only helps once an enemy unit is gone.
+        return abilityAction(o.unit, o.abilityId);
       case THUNDEROUS_CHARGE_ID: {
         // A Monster first (Strike-last), else the unit closest to being destroyed.
         const t = best(

@@ -21,7 +21,7 @@ import {
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { currentPlacement, profileOf } from '../../engine/query.js';
+import { currentPlacement, enemiesInCombat, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
 import {
   abilityShruggedOff,
@@ -47,6 +47,9 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  BLOODROAR_EFFECT_ID,
+  bloodroarAfterAction,
+  CRIMSON_FRENZY_ID,
   CHARGEBREAKERS_EFFECT_ID,
   CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
@@ -1425,5 +1428,93 @@ describe('Focused Realmshaping and Leaping Horror (83f4-174c-3046-e642, 26bd-f1e
         .checkPlacement(r.state, currentPlacement(r.state.units[SCARVET]!))
         .some((v) => v.code === 'STILL_IN_COMBAT'),
     ).toBe(true);
+  });
+});
+
+describe('Bloodroar and Crimson Frenzy, Saurus Oldblood on Carnosaur (ced0-83f5-fd69-0717, 2fba-6486-7873-86a9; I621, I622)', () => {
+  // A test army with an Oldblood on Carnosaur: no list of the app's has one.
+  const oScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-oldblood-test',
+      title: 'Seraphon: Oldblood test',
+      units: [
+        { name: 'Saurus Oldblood on Carnosaur', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const oEngine = createEngine(oScenario);
+  const OLDBLOOD = '0:0';
+  const DURTHU = '1:2';
+  const DRYADS_O = '1:6';
+  const field = (phase: GameState['phase']): GameState => {
+    const s = editable(startGame(oEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [OLDBLOOD]: [30, 30],
+      [DRYADS_O]: [30, 36],
+      [DURTHU]: [35, 30],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(oScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    s.unitsDestroyedThisTurn = [];
+    return s;
+  };
+  const ctxOf = (s: GameState): Ctx =>
+    ({ scenario: oScenario, s, events: [], rng: new RngCursor(1) }) as Ctx;
+
+  it('Bloodroar: once the Oldblood has charged, -5 to enemy non-Monster units in combat with it', () => {
+    const s = field('charge');
+    const dryads = s.units[DRYADS_O]!;
+    const durthu = s.units[DURTHU]!;
+    const before = controlScoreBonusOf(oScenario, s, dryads);
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).some((e) => e.id === BLOODROAR_EFFECT_ID)).toBe(false);
+    s.units[OLDBLOOD]!.charged = true;
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).filter((e) => e.id === BLOODROAR_EFFECT_ID)).toHaveLength(1);
+    expect(controlScoreBonusOf(oScenario, s, dryads)).toBe(before - 5);
+    // Not Durthu, a Monster, though it is in combat with the Oldblood too.
+    expect(enemiesInCombat(oScenario, s, s.units[OLDBLOOD]!).map((e) => e.id)).toContain(DURTHU);
+    expect(controlScoreBonusOf(oScenario, s, durthu)).toBe(
+      controlScoreBonusOf(oScenario, field('charge'), durthu),
+    );
+    // Only once a turn.
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).filter((e) => e.id === BLOODROAR_EFFECT_ID)).toHaveLength(1);
+  });
+
+  it('Crimson Frenzy: +1 to hit for the Companion weapons once an enemy unit is destroyed this turn', () => {
+    const s = field('combat');
+    const offer = startOfCombatAbilities(oScenario, s, 0).find(
+      (o) => o.abilityId === CRIMSON_FRENZY_ID,
+    );
+    expect(offer?.unit).toBe(OLDBLOOD);
+    s.stack = [{ t: 'reaction', player: 0, options: [offer!], trigger: 'phase:combat' }];
+    const r = oEngine.apply(s, { t: 'ability', unit: OLDBLOOD, abilityId: CRIMSON_FRENZY_ID });
+    const after = editable(r.state);
+    const oldblood = after.units[OLDBLOOD]!;
+    const weapons = profileOf(oScenario, oldblood).weapons;
+    const jaws = weapons.find((w) => w.abilities.some((a) => a.t === 'companion'))!;
+    const spear = weapons.find((w) => !w.abilities.some((a) => a.t === 'companion'))!;
+    const hit = (st: GameState, w: typeof jaws) =>
+      weaponMods(oScenario, st, st.units[OLDBLOOD]!, st.units[DRYADS_O]!, w, 'fight').hit;
+    const none = hit(after, jaws);
+    after.unitsDestroyedThisTurn = [{ id: '1:0', owner: 1, isHero: true }];
+    expect(hit(after, jaws)).toBe(none + 1);
+    expect(hit(after, spear)).toBe(hit(field('combat'), spear));
+    // A friendly unit destroyed does not count.
+    after.unitsDestroyedThisTurn = [{ id: '0:1', owner: 0, isHero: false }];
+    expect(hit(after, jaws)).toBe(none);
+    // Once per turn.
+    expect(
+      startOfCombatAbilities(oScenario, after, 0).some((o) => o.abilityId === CRIMSON_FRENZY_ID),
+    ).toBe(false);
   });
 });

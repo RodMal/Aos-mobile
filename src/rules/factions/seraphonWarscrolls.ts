@@ -67,6 +67,11 @@
  * - Leaping Horror (Saurus Scar-Veteran on Aggradon), Once Per Turn (Army), Any Combat Phase: if
  *   the unit charged this turn, a visible enemy Hero within 12"; roll 2D6 and move up to that
  *   far, ending in combat with the target. Offered at the start of the combat phase (I620).
+ * - Bloodroar (Saurus Oldblood on Carnosaur), passive: once the unit has charged this turn, -5 to
+ *   the control scores of enemy non-Monster units in combat with it, checked after each action (I621).
+ * - Crimson Frenzy (Saurus Oldblood on Carnosaur), Once Per Turn (Army), Any Combat Phase: +1 to
+ *   hit for its Companion weapons for the rest of the turn while any enemy unit has been destroyed
+ *   this turn. Offered at the start of the combat phase (I622).
  */
 import {
   abilitiesOf,
@@ -1837,3 +1842,121 @@ export function useLeapingHorror(ctx: Ctx, unit: UnitState, targetId: UnitId | u
 }
 
 registerAbility({ id: LEAPING_HORROR_ID, name: 'Leaping Horror', kind: 'activated', bsdata: true });
+
+// ─── Saurus Oldblood on Carnosaur ─────────────────────────────────────────────
+
+export const BLOODROAR_ID = 'ced0-83f5-fd69-0717';
+/** Bloodroar's aura for the rest of the turn once the bearer has charged. */
+export const BLOODROAR_EFFECT_ID = 'ced0-83f5-fd69-0717:roar';
+const BLOODROAR_CONTROL = 5;
+
+registerAbility({ id: BLOODROAR_ID, name: 'Bloodroar', kind: 'passive', bsdata: true });
+registerAbility({
+  id: BLOODROAR_EFFECT_ID,
+  name: 'Bloodroar',
+  kind: 'passive',
+  // -5 to the control scores of enemy non-Monster units in combat with the bearer (I621).
+  effectAuraControlScoreBonus: (eff, unit, scenario, state) => {
+    const k = state.units[eff.sourceUnit];
+    return k &&
+      k.status === 'battlefield' &&
+      k.charged &&
+      unit.owner !== eff.owner &&
+      !hasKeyword(scenario, unit, 'MONSTER') &&
+      enemiesInCombat(scenario, state, k).some((e) => e.id === unit.id)
+      ? -BLOODROAR_CONTROL
+      : 0;
+  },
+});
+
+/** After each action: a Bloodroar bearer that has charged this turn roars for the rest of it. */
+export function bloodroarAfterAction(ctx: Ctx, player: PlayerId): void {
+  for (const unit of unitsOf(ctx.s, player)) {
+    if (!unit.charged || unit.status !== 'battlefield') continue;
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === BLOODROAR_ID)) continue;
+    if (effectsOnUnit(ctx.s, unit.id).some((e) => e.id === BLOODROAR_EFFECT_ID)) continue;
+    addEffect(ctx.s, {
+      id: BLOODROAR_EFFECT_ID,
+      name: 'Bloodroar',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'turn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Bloodroar: enemy non-Monster units in combat with ${unit.name} have -${BLOODROAR_CONTROL} to their control scores this turn.`,
+    });
+  }
+}
+
+export const CRIMSON_FRENZY_ID = '2fba-6486-7873-86a9';
+/** Crimson Frenzy's +1 to hit for the bearer's Companion weapons, for the rest of the turn. */
+export const CRIMSON_FRENZY_EFFECT_ID = '2fba-6486-7873-86a9:frenzy';
+
+const hasCompanionWeapon = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit).weapons.some((w) => w.abilities.some((a) => a.t === 'companion'));
+
+/** Crimson Frenzy, offered at the start of any combat phase to a bearer on the battlefield. */
+export function crimsonFrenzyOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(CRIMSON_FRENZY_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === CRIMSON_FRENZY_ID) ||
+    !hasCompanionWeapon(scenario, unit)
+  ) {
+    return [];
+  }
+  return [
+    {
+      ability: 'pack',
+      abilityId: CRIMSON_FRENZY_ID,
+      name: 'Crimson Frenzy',
+      unit: unit.id,
+      cost: 0,
+    },
+  ];
+}
+
+export function useCrimsonFrenzy(ctx: Ctx, unit: UnitState): void {
+  if (crimsonFrenzyOptions(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Crimson Frenzy cannot be used now.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CRIMSON_FRENZY_ID];
+  addEffect(ctx.s, {
+    id: CRIMSON_FRENZY_EFFECT_ID,
+    name: 'Crimson Frenzy',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Crimson Frenzy: +1 to hit this turn for ${unit.name}'s Companion weapons while any enemy unit has been destroyed this turn.`,
+  });
+}
+
+/** Whether a unit of `player`'s opponent has been destroyed this turn. */
+const enemyDestroyedThisTurn = (state: GameState, player: PlayerId): boolean =>
+  (state.unitsDestroyedThisTurn ?? []).some((d) => d.owner !== player);
+
+registerAbility({ id: CRIMSON_FRENZY_ID, name: 'Crimson Frenzy', kind: 'activated', bsdata: true });
+registerAbility({
+  id: CRIMSON_FRENZY_EFFECT_ID,
+  name: 'Crimson Frenzy',
+  kind: 'passive',
+  // The ability names Companion weapons, so the Companion rule does not cancel it (I622).
+  effectModifiers: (eff, sit, _scenario, state) =>
+    sit.attacker.id === eff.targetUnit &&
+    sit.weapon.abilities.some((a) => a.t === 'companion') &&
+    enemyDestroyedThisTurn(state, eff.owner)
+      ? [{ stat: 'hit', value: 1, source: 'Crimson Frenzy', appliesToCompanion: true }]
+      : [],
+});
