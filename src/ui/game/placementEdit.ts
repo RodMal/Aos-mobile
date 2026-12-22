@@ -234,8 +234,29 @@ export function setUpLimits(
     limits.push(`Wholly within ${fmt(range)} of ${name ?? 'the terrain feature'}`);
   } else if (top.replacement?.edge !== undefined) {
     limits.push(`Wholly within ${fmt(top.replacement.edge)} of a battlefield edge`);
+  } else if (top.replacement?.near) {
+    const { units, range, wholly } = top.replacement.near;
+    const names = units.map((id) => state.units[id]?.name ?? 'the unit').join(' or ');
+    limits.push(`${wholly ? 'Wholly within' : 'Within'} ${fmt(range)} of ${names}`);
+    const only = top.replacement.combatOnlyWith;
+    if (only) {
+      const foes = only.map((id) => state.units[id]?.name ?? 'the enemy').join(' or ');
+      limits.push(foes ? `In combat with ${foes} only, or with none` : 'Not in combat');
+    }
   } else {
     switch (rel?.kind) {
+      case 'emerge':
+        limits.push(
+          `Wholly within ${fmt(rel.reach ?? 6)} of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
+        );
+        break;
+      case 'terrainSetUp':
+        if (rel.outsideEnemyTerritory) limits.push('Wholly outside enemy territory');
+        if (rel.nearAny) limits.push(`Within ${fmt(rel.nearAny.range)} of one of your units`);
+        if (rel.objectiveGap) limits.push(`More than ${fmt(rel.objectiveGap)} from all objectives`);
+        if (rel.terrainGap) limits.push(`More than ${fmt(rel.terrainGap)} from all terrain`);
+        if (rel.apart) limits.push(`More than ${fmt(rel.apart.range)} from your others`);
+        break;
       case 'shadowcreep':
         limits.push('Wholly within 3" of a terrain feature');
         break;
