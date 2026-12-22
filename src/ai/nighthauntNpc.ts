@@ -9,9 +9,11 @@ import { registerNpcHook } from '../engine/extensions.js';
 import type { NpcHook } from '../engine/extensions.js';
 import {
   aliveCount,
+  formPlacement,
   inCombat,
   opponent,
   profileOf,
+  unitCentre,
   unitDistance,
   unitsOf,
   unitsWithin,
@@ -21,6 +23,7 @@ import type {
   Engine,
   GameState,
   PackChoiceFrame,
+  Placement,
   PlayerId,
   Scenario,
   UnitOption,
@@ -42,6 +45,7 @@ import {
   inAura,
   isNighthaunt,
   isWizard,
+  nexusesOf,
   nighthauntUnits,
   NIGHTHAUNT_EXTENSION,
   NIGHTHAUNT_FACTION,
@@ -75,7 +79,7 @@ import {
   UNERRING_HUNTERS_ID,
 } from '../rules/factions/nighthauntUnits.js';
 import { contesting } from './baseline.js';
-import { replacementPlacement, wantedObjectives } from './replacement.js';
+import { nearPointPlacement, replacementPlacement, wantedObjectives } from './replacement.js';
 
 const NEAR = 12;
 
@@ -180,6 +184,49 @@ export function npcTranslocates(
   );
 }
 
+/** How far from the middle of a unit a Nexus is tried: past its base, and near enough to help. */
+const NEXUS_REACH = 8;
+
+/** The army's units that no Nexus but `except` is near, those that fight soonest first. */
+const withoutNexus = (scenario: Scenario, state: GameState, except: UnitState): UnitState[] => {
+  const others = nexusesOf(scenario, state, except.owner).filter((n) => n.id !== except.id);
+  return soonest(scenario, state, nighthauntUnits(scenario, state, except.owner)).filter(
+    (u) => !others.some((n) => unitsWithin(scenario, n, u, AURA)),
+  );
+};
+
+/** Steps between the spots tried over the whole battlefield for a Nexus no unit has room for. */
+const NEXUS_STEP = 4;
+
+/**
+ * Where a Nexus of Grief goes: near the units that fight soonest and have none; else, for a new
+ * one, as near as it can to an objective the army wants. Null with no legal spot.
+ */
+export function npcNexusSpot(engine: Engine, state: GameState, nexus: UnitState): Placement | null {
+  const { scenario } = engine;
+  const needy = withoutNexus(scenario, state, nexus);
+  const rest = soonest(scenario, state, nighthauntUnits(scenario, state, nexus.owner));
+  for (const u of [...needy, ...rest.filter((r) => !needy.includes(r))]) {
+    const spot = nearPointPlacement(engine, state, nexus, unitCentre(u), NEXUS_REACH);
+    if (spot) return spot;
+  }
+  const top = state.stack[state.stack.length - 1];
+  if (top?.t !== 'place' || top.relocate?.nearAny) return null;
+  const goal = wantedObjectives(engine, state, nexus.owner, nexus)[0];
+  if (!goal) return null;
+  const { width, height } = scenario.battlefield;
+  const spots: { x: number; y: number }[] = [];
+  for (let x = NEXUS_STEP; x < width; x += NEXUS_STEP) {
+    for (let y = NEXUS_STEP; y < height; y += NEXUS_STEP) spots.push({ x, y });
+  }
+  const far = (p: { x: number; y: number }): number => Math.hypot(p.x - goal.x, p.y - goal.y);
+  for (const p of spots.sort((a, b) => far(a) - far(b))) {
+    const spot = formPlacement(scenario, nexus, p, 0);
+    if (engine.checkPlacement(state, spot).length === 0) return spot;
+  }
+  return null;
+}
+
 // ─── Abilities of its units ───────────────────────────────────────────────────────
 
 /** Abilities the hook never picks: they need a plan for a move, which is the search's to make. */
@@ -205,9 +252,15 @@ function npcTarget(
   const nearby = friends.filter((u) => inAura(scenario, user, u));
   const units = unitsAt(state, targets ?? []);
   switch (id) {
-    case HUNGRY_CRYPTS_ID:
-      // Only a Nexus that nobody is near is worth moving.
-      return friends.some((u) => unitsWithin(scenario, user, u, AURA)) ? null : undefined;
+    case HUNGRY_CRYPTS_ID: {
+      // From units that are not fighting to one that is, or soon will be, and has no Nexus.
+      const close = (u: UnitState): boolean => enemyGap(scenario, state, u) <= NEAR;
+      const needy = withoutNexus(scenario, state, user).filter(close);
+      if (needy.length === 0 || needy.some((u) => unitsWithin(scenario, user, u, AURA)))
+        return null;
+      const up = engine.apply(state, useOf(user.id, id)).state;
+      return npcNexusSpot(engine, up, up.units[user.id]!) ? undefined : null;
+    }
     case TOME_ID:
       return enemyGap(scenario, state, user) > AURA ? undefined : null;
     case LIGHTSHARD_ID: {
@@ -372,6 +425,11 @@ export const NIGHTHAUNT_NPC: NpcHook = {
     const top = state.stack[state.stack.length - 1];
     if (top?.t === 'packChoice' && top.packId === NIGHTHAUNT_PACK_ID && top.player === player) {
       return npcAnswer(engine, state, top);
+    }
+    if (d.kind === 'place' && top?.t === 'place' && top.relocate?.kind === 'terrainSetUp') {
+      const nexus = state.units[d.unit]!;
+      const placement = nexus.owner === player ? npcNexusSpot(engine, state, nexus) : null;
+      return placement && { t: 'place', placement };
     }
     if (d.kind === 'reaction' && d.player === player) {
       for (const o of d.options) {
