@@ -72,7 +72,7 @@ describe('the movement plan of a tuned army (GH227)', () => {
     s.active = 0;
     const advances = (c: NpcConfig) =>
       movementCandidates(engine, s, c, 0).filter((m) => m.why === 'advance');
-    expect(advances(loadChampion())).toEqual([]);
+    expect(advances(tuned({ objectiveAdvance: false }))).toEqual([]);
     expect(advances(tuned({ objectiveAdvance: true })).length).toBeGreaterThan(0);
   });
   it('moves the unit nearest the enemy first', () => {
@@ -90,7 +90,7 @@ describe('the movement plan of a tuned army (GH227)', () => {
     s.active = 0;
     const first = (c: NpcConfig) =>
       plannedMovementAction(engine, s, c, 0, { t: 'move', unit: back!.id, kind: 'normal' });
-    expect(first(loadChampion())).toMatchObject({ t: 'move', unit: back!.id });
+    expect(first(tuned({ frontFirst: false }))).toMatchObject({ t: 'move', unit: back!.id });
     expect(first(tuned({ frontFirst: true }))).toMatchObject({ t: 'move', unit: front!.id });
   });
 });
@@ -103,7 +103,8 @@ describe('tuning by army (GH227)', () => {
     }
     const khorne = configForArmy(c, 'blades-of-khorne');
     expect(khorne.features).toMatchObject({ ...c.features, ...khorne.features });
-    expect(khorne.features.flowMoves).toBe(true);
+    expect(khorne.features.targets).toBe(true);
+    expect(c.features.targets).toBe(false);
     expect(khorne.priors.nodes).toBe(c.priors.nodes);
     expect(configForArmy(c, 'blades-of-khorne')).toBe(khorne);
   });

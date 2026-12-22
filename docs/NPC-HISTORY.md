@@ -154,3 +154,32 @@ Time (Node, 4 other jobs running, three deploy games each): the worst decision s
 - **No new champion.** Neither variant gains anything, so v4 stays. This is the same lesson as M5h: other numbers in the same search change little.
 - **`reply` must stay off.** With it on, a unit can declare a move, refuse to place it and declare it again for ever (Sylvaneth against Ogor Mawtribes, game 4 of `pnpm lost`, round 5). It is off in v4.
 - **Bugs found.** Two waiting questions could stop a game with an error: Form Up (Cities of Sigmar) and Inevitable Ending (Disciples of Tzeentch), both fixed.
+
+## The first real games, and champion v5 (RG8, 2026-12-22)
+
+Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
+
+**What beats it.** Points alive stay about level until round 3 in most games; the score does not. A game, on average: the person scores 17 VP from Battle Tactics and the NPC 3; "more objectives than the opponent" gives 16 against 3. After round 1 the NPC usually holds one objective, sometimes two, to the person's two to four, and it seldom takes one back. In the real position looked at first (game 2, which later turned out to be held out) it passed by objectives nobody stood on to declare charges, two of which failed: damage outweighed VP in its movement plan, and Monsters were never offered an objective.
+
+**v5** is v4 with, for every army:
+
+- `moveMonsterObjectives` 1: Monsters may go for an objective too.
+- `moveVpPoints` 60 (was 30) and `moveDenyWeight` 1 (was 0.5): VP, the opponent's included, count for more against damage.
+- `flowMoves`, `frontFirst` and `objectiveAdvance` (`moveAdvanceWeight` 0.5): what GH227 gave the newer armies.
+
+Measured against v4 at the CI budget, rules 106, give or take one standard error. The settings were picked on the training games' positions (6 games, before the charge fix), where they gained 10.9 VP (3.0).
+
+| Test                                                                   | Games | v5's result                                    |
+| ---------------------------------------------------------------------- | ----- | ---------------------------------------------- |
+| Sylvaneth against Seraphon, with deployment, both ways round           | 60    | 60.0% (5.6), +9.1 VP (2.8)                     |
+| The same, quick start                                                  | 60    | 69.2% (5.5), +7.8 VP (2.4)                     |
+| Every army against every other, with deployment, both ways round       | 112   | 54.0% (3.9), +2.3 VP (1.4)                     |
+| The same, quick start                                                  | 112   | 52.7% (3.4), +2.9 VP (1.4)                     |
+| Whole games against v4 with the person's list, deployment, no Tzeentch | 40    | wins 65% where v4 wins 45%, +7.7 VP (3.7)      |
+| Real positions in training, new dice                                   | 36    | wins 42% where v4 wins 28%, +6.3 VP (3.3)      |
+| **Real positions held out** (5 games), looked at once                  | 60    | wins 13% where v4 wins 10%, **+0.25 VP (2.1)** |
+
+- **What it shows.** v5 beats v4 in whole games. From positions a person had already won, in games it was not tuned on, it does no better. So it is stronger against the computer; that it is stronger against a person is not shown. The standard errors on real positions count positions, not games, and so are too small.
+- **Twelve games cannot settle it.** They come from one list and two devices. Telling a 10-point gain against people takes about 390 games with each version (`docs/NPC-LEARNING.md`).
+- **Tried on the training positions or whole games and left out:** a higher weight for tactics, `targets` for every army, no bonus for the baseline's move, `moveAdvanceWeight` 1, other evaluation weights, sending several units together at an objective none could take alone, counting the VP of later rounds, and setting off for a Battle Tactic spot several turns away (-1.9 VP, 3.0, in 24 games).
+- **Next.** Battle Tactics are the widest gap and nothing here closes it. The first round decides most of these games, so deployment (GH227b) matters as much.

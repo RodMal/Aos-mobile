@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "weights": {
     "vpDiff": 1,
     "objectiveVpToCome": 0.8,
@@ -23,7 +23,11 @@
     "prioritySecondBias": 3,
     "deployKeepBonus": 3,
     "moveTacticVpWeight": 3,
-    "interventionMinBanishChance": 0.65
+    "interventionMinBanishChance": 0.65,
+    "moveVpPoints": 60,
+    "moveDenyWeight": 1,
+    "moveMonsterObjectives": 1,
+    "moveAdvanceWeight": 0.5
   },
   "features": {
     "targets": false,
@@ -38,51 +42,30 @@
     "smartAmbush": true,
     "smartIntervention": true,
     "tacticSpots": true,
-    "seraphonPlanner": true
+    "seraphonPlanner": true,
+    "flowMoves": true,
+    "frontFirst": true,
+    "objectiveAdvance": true
   },
   "armies": {
     "blades-of-khorne": {
-      "priors": { "moveAdvanceWeight": 0.5 },
       "features": {
-        "flowMoves": true,
-        "frontFirst": true,
-        "objectiveAdvance": true,
         "targets": true
       }
     },
     "cities-of-sigmar": {
-      "priors": { "moveAdvanceWeight": 0.5 },
       "features": {
-        "flowMoves": true,
-        "frontFirst": true,
-        "objectiveAdvance": true,
         "targets": true
       }
     },
     "daughters-of-khaine": {
-      "priors": { "moveAdvanceWeight": 0.5 },
       "features": {
-        "flowMoves": true,
-        "frontFirst": true,
-        "objectiveAdvance": true,
         "targets": true
       }
     },
     "khazalite-holds": {
-      "priors": { "moveAdvanceWeight": 0.5 },
       "features": {
-        "flowMoves": true,
-        "frontFirst": true,
-        "objectiveAdvance": true,
         "targets": true
-      }
-    },
-    "ogor-mawtribes": {
-      "priors": { "moveAdvanceWeight": 0.5 },
-      "features": {
-        "flowMoves": true,
-        "frontFirst": true,
-        "objectiveAdvance": true
       }
     }
   }
