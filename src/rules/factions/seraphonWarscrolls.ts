@@ -41,6 +41,15 @@
  *   charged and is in combat with an enemy unit that charged this turn, it can move up to 3"
  *   ending in combat with such a unit; then +1 Damage for its melee weapons for the turn. Offered
  *   once the opponent has finished its charge phase (I612).
+ * - Priestly Attendants (Slann Starmaster), Reaction: you declared a Spell for this unit in your
+ *   turn: remove ritual points from a visible friendly Seraphon Priest within 12", +1 to the
+ *   casting roll for each. A roll reaction, one option per number of points; the points come
+ *   from the eligible Priest that has the most (I613).
+ * - Dead for Innumerable Ages (Lord Kroak), passive: the first time the unit would be destroyed
+ *   by damage points, it is not destroyed, the rest of the damage has no effect and it heals 12
+ *   (it is destroyed if it cannot be healed). For the rest of the battle it can use only Spell,
+ *   Unbind and Banish abilities, and enemy units can ignore its combat range for their moves and
+ *   ignore it when they are set up (I614).
  */
 import {
   abilitiesOf,
@@ -55,6 +64,7 @@ import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
+import { healingPrevented } from '../../engine/abilities/effects.js';
 import {
   aliveIndices,
   enemiesInCombat,
@@ -63,10 +73,12 @@ import {
   modelsWithinRangeOf,
   profileOf,
   unitsOf,
+  unitDistance,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
+import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
 import type {
   Decision,
@@ -1278,4 +1290,114 @@ registerAbility({
     unit.id === eff.targetUnit && weapon.kind === 'melee'
       ? { ...weapon, damage: { ...weapon.damage, plus: weapon.damage.plus + 1 } }
       : weapon,
+});
+
+// ─── Priestly Attendants (Slann Starmaster) ─────────────────────────────────────
+
+export const PRIESTLY_ATTENDANTS_ID = 'c2fa-66b5-490a-2a7c';
+const PRIESTLY_ATTENDANTS_RANGE = 12;
+
+/** The visible friendly Seraphon Priests within 12" of `slann` that have ritual points, most first. */
+export function priestlyAttendants(
+  scenario: Scenario,
+  state: GameState,
+  slann: UnitState,
+): UnitState[] {
+  return Object.values(state.units)
+    .filter(
+      (u) =>
+        u.id !== slann.id &&
+        u.owner === slann.owner &&
+        u.status === 'battlefield' &&
+        (u.ritualPoints ?? 0) > 0 &&
+        hasKeyword(scenario, u, 'SERAPHON') &&
+        priestLevelOf(scenario, u) > 0 &&
+        unitDistance(scenario, slann, u) <= PRIESTLY_ATTENDANTS_RANGE &&
+        isUnitVisible(scenario, state, slann, u),
+    )
+    .sort((a, b) => (b.ritualPoints ?? 0) - (a.ritualPoints ?? 0) || (a.id < b.id ? -1 : 1));
+}
+
+registerAbility({
+  id: PRIESTLY_ATTENDANTS_ID,
+  name: 'Priestly Attendants',
+  kind: 'activated',
+  bsdata: true,
+  rollReaction: {
+    kinds: ['cast'],
+    offer: (scenario, state, holder, actor) =>
+      holder.id === actor.id &&
+      state.active === actor.owner &&
+      priestlyAttendants(scenario, state, holder).length > 0,
+    amounts: (scenario, state, holder) => {
+      const most = priestlyAttendants(scenario, state, holder)[0]?.ritualPoints ?? 0;
+      return Array.from({ length: most }, (_, i) => i + 1);
+    },
+    amountLabel: (n) =>
+      `Priestly Attendants: +${n} to the casting roll (${n} ritual point${n === 1 ? '' : 's'})`,
+    use: (ctx, holder, actor, amount) => {
+      const n = amount ?? 0;
+      const priest = priestlyAttendants(ctx.scenario, ctx.s, holder)[0];
+      if (!priest || (priest.ritualPoints ?? 0) < n)
+        illegal('Priestly Attendants cannot be used now.');
+      priest.ritualPoints = (priest.ritualPoints ?? 0) - n;
+      ctx.events.push({
+        t: 'note',
+        text: `Priestly Attendants: ${priest.name} gives up ${n} ritual point${n === 1 ? '' : 's'}, +${n} to ${actor.name}'s casting roll.`,
+      });
+      return n;
+    },
+  },
+});
+
+// ─── Dead for Innumerable Ages (Lord Kroak) ────────────────────────────────────
+
+export const DEAD_FOR_INNUMERABLE_AGES_ID = 'ce8a-f543-15c0-eea4';
+/** The effect for the rest of the battle once Dead for Innumerable Ages has saved the unit. */
+export const DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID = 'ce8a-f543-15c0-eea4:risen';
+const DEAD_FOR_INNUMERABLE_AGES_HEAL = 12;
+
+registerAbility({
+  id: DEAD_FOR_INNUMERABLE_AGES_ID,
+  name: 'Dead for Innumerable Ages',
+  kind: 'passive',
+  bsdata: true,
+  saveFromDestruction: (ctx, unit) => {
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === DEAD_FOR_INNUMERABLE_AGES_ID)) {
+      return false;
+    }
+    if (effectsOnUnit(ctx.s, unit.id).some((e) => e.id === DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID)) {
+      return false;
+    }
+    // Designer's Note: a unit that cannot be healed is destroyed instead.
+    if (healingPrevented(ctx.s, unit)) return false;
+    const health = profileOf(ctx.scenario, unit).health;
+    unit.damage = health;
+    addEffect(ctx.s, {
+      id: DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
+      name: 'Dead for Innumerable Ages',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Dead for Innumerable Ages: ${unit.name} is not destroyed. For the rest of the battle it can use only Spell, Unbind and Banish abilities, and enemy units can ignore it as they move and set up.`,
+    });
+    healUnit(ctx, unit, DEAD_FOR_INNUMERABLE_AGES_HEAL, 'Dead for Innumerable Ages');
+    return true;
+  },
+});
+registerAbility({
+  id: DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
+  name: 'Dead for Innumerable Ages',
+  kind: 'passive',
+  effectGrants: () => ({
+    onlyMagicAbilities: true,
+    cannotUseCommands: true,
+    cannotMove: true,
+    cannotCharge: true,
+    ignorableByEnemies: true,
+  }),
 });
