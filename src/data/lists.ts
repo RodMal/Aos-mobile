@@ -573,6 +573,48 @@ export const SIM_LISTS: [ArmyList, ArmyList] = [
   SERAPHON_RAPTADON_HUNTERS,
 ];
 
+/**
+ * The owner's default Nighthaunt list (2026-12-22), as their list builder exports it: 1960 points,
+ * 1930 for the units, 20 for the formation and 10 for Cowards and Deserters. The list as sent names
+ * no faction terrain; it takes the free Nexus of Grief (as I720). Its second tactic card, Scorched
+ * Earth, is not in the game data: Blazing Onslaught stands in (as in an import) until the owner picks one (I902).
+ */
+export const NIGHTHAUNT_QUICKSILVER_GHEISTS: ArmyList = {
+  id: 'nighthaunt-quicksilver-gheists',
+  title: 'Nighthaunt: Quicksilver Gheists',
+  faction: 'nighthaunt',
+  formation: 'Quicksilver Gheists',
+  spellLore: 'Lore of the Underworlds',
+  manifestationLore: 'Krondspine Incarnate',
+  tacticCards: ['Siege of Ashes', 'Blazing Onslaught'],
+  units: [
+    {
+      name: 'Krulghast Cruciator',
+      regiment: 0,
+      general: true,
+      enhancements: ['Lightshard of the Harvest Moon', 'Ruler of the Spectral Hosts'],
+    },
+    { name: 'Chainrasps', regiment: 0, reinforced: true },
+    { name: 'Chainrasps', regiment: 0 },
+    { name: 'Chainrasps', regiment: 0 },
+    { name: 'Awlrach the Drowner', regiment: 1 },
+    { name: 'Bladegheist Revenants', regiment: 1 },
+    { name: 'Reikenor the Grimhailer', regiment: 2 },
+    {
+      name: 'Dreadscythe Harridans',
+      regiment: 2,
+      reinforced: true,
+      enhancements: ['Cowards and Deserters'],
+    },
+    { name: 'Guardian of Souls', regiment: 2 },
+    { name: 'Scriptor Mortis', regiment: 3 },
+    { name: 'Spirit Hosts (Scourge of Aqshy)', regiment: 3 },
+    { name: 'Spirit Hosts (Scourge of Aqshy)', regiment: 3 },
+    { name: 'Lord Vitriolic', regiment: 4 },
+  ],
+  factionTerrain: 'Nexus of Grief',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -583,6 +625,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
+  NIGHTHAUNT_QUICKSILVER_GHEISTS,
 ];
 
 /**
