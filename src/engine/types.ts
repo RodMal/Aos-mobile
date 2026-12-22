@@ -880,6 +880,8 @@ export interface GameState {
   covetedPairOverride?: { round: number; kind: 'golden-lions' | 'sun-seekers' } | null;
   /** Objective IDs removed from the battlefield for the rest of the game (e.g. Escape from the Coast, Avalanche of Ash). */
   removedObjectives?: string[];
+  /** Terrain features given the Obscuring ability for the rest of the battle (Focused Realmshaping). */
+  obscuringAdded?: string[];
   /** Curse of the Gnaw: instability level (1..6), raised by Activate Place of Power and reset to 1 by Echoes of Blight City. */
   instabilityLevel?: number;
   /** Caverns of Slaughter: non-Faction-Terrain feature IDs currently bearing a hidden passage token. */

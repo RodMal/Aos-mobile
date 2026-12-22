@@ -61,6 +61,12 @@
  *   Seraphon unit wholly within 12"; for each asterism witnessed, pick 1 of 4 effects until the
  *   start of your next turn (Terrifying Presence, Supreme Fortitude, Relentless Pursuit,
  *   Unwavering Vigilance). The effects are picked once the spell is cast (I618).
+ * - Focused Realmshaping (Realmshaper Engine), Your Hero Phase: with a friendly Seraphon Wizard
+ *   within 3" of the engine, another terrain feature within 24": on a 3+ it has the Obscuring
+ *   terrain ability for the rest of the battle. One option per terrain feature (I619).
+ * - Leaping Horror (Saurus Scar-Veteran on Aggradon), Once Per Turn (Army), Any Combat Phase: if
+ *   the unit charged this turn, a visible enemy Hero within 12"; roll 2D6 and move up to that
+ *   far, ending in combat with the target. Offered at the start of the combat phase (I620).
  */
 import {
   abilitiesOf,
@@ -88,7 +94,7 @@ import {
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
-import { isUnitVisible } from '../../engine/terrain.js';
+import { isUnitVisible, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
 import type {
@@ -1666,3 +1672,168 @@ registerAbility({
       ? { pileInBonus: 3 }
       : {},
 });
+
+// ─── Focused Realmshaping (Realmshaper Engine) ──────────────────────────────────
+
+export const FOCUSED_REALMSHAPING_ID = '83f4-174c-3046-e642';
+const REALMSHAPING_WIZARD_RANGE = 3;
+const REALMSHAPING_RANGE = 24;
+
+/** The terrain features Focused Realmshaping can target from `engine` now, or none. */
+export function realmshapingTargets(
+  scenario: Scenario,
+  state: GameState,
+  engine: UnitState,
+): { id: string; name: string }[] {
+  const wizardNear = unitsOf(state, engine.owner).some(
+    (u) =>
+      u.id !== engine.id &&
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      (profileOf(scenario, u).wizard ?? 0) > 0 &&
+      unitsWithin(scenario, u, engine, REALMSHAPING_WIZARD_RANGE),
+  );
+  if (!wizardNear) return [];
+  return scenario.battlefield.terrain
+    .filter(
+      (t) =>
+        !t.traits.includes('obscuring') &&
+        !(state.obscuringAdded ?? []).includes(t.id) &&
+        unitWithinTerrain(scenario, engine, t, REALMSHAPING_RANGE),
+    )
+    .map((t) => ({ id: t.id, name: t.name }));
+}
+
+/** Focused Realmshaping's options: one for each terrain feature it can target. */
+export function realmshapingOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'hero' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (unit.abilitiesUsed ?? []).includes(FOCUSED_REALMSHAPING_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === FOCUSED_REALMSHAPING_ID)
+  ) {
+    return [];
+  }
+  return realmshapingTargets(scenario, state, unit).map((t) => ({
+    t: 'ability',
+    abilityId: FOCUSED_REALMSHAPING_ID,
+    name: `Focused Realmshaping: ${t.name}`,
+    kind: 'activated',
+    choice: t.id,
+    targets: [],
+  }));
+}
+
+export function useRealmshaping(ctx: Ctx, unit: UnitState, terrainId: string | undefined): void {
+  const target = realmshapingTargets(ctx.scenario, ctx.s, unit).find((t) => t.id === terrainId);
+  if ((unit.abilitiesUsed ?? []).includes(FOCUSED_REALMSHAPING_ID) || !target) {
+    illegal('Focused Realmshaping cannot be used now.');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), FOCUSED_REALMSHAPING_ID];
+  const roll = d6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Focused Realmshaping', dice: [roll] });
+  if (roll < 3) {
+    ctx.events.push({ t: 'note', text: `Focused Realmshaping: ${target.name} is unchanged.` });
+    return;
+  }
+  ctx.s.obscuringAdded = [...(ctx.s.obscuringAdded ?? []), target.id];
+  ctx.events.push({
+    t: 'note',
+    text: `Focused Realmshaping: ${target.name} has the Obscuring ability for the rest of the battle.`,
+  });
+}
+
+registerAbility({
+  id: FOCUSED_REALMSHAPING_ID,
+  name: 'Focused Realmshaping',
+  kind: 'activated',
+  bsdata: true,
+});
+
+// ─── Leaping Horror (Saurus Scar-Veteran on Aggradon) ───────────────────────────
+
+export const LEAPING_HORROR_ID = '26bd-f1e8-795f-dabf';
+const LEAPING_HORROR_RANGE = 12;
+
+/** The visible enemy Heroes within 12" of `unit`, which charged this turn. */
+export function leapingHorrorTargets(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): UnitState[] {
+  if (!unit.charged) return [];
+  return unitsOf(state, unit.owner === 0 ? 1 : 0).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      hasKeyword(scenario, e, 'HERO') &&
+      unitsWithin(scenario, unit, e, LEAPING_HORROR_RANGE) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+}
+
+export function leapingHorrorOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(LEAPING_HORROR_ID) ||
+    !abilitiesOf(scenario, unit).some((a) => a.id === LEAPING_HORROR_ID)
+  ) {
+    return [];
+  }
+  const targets = leapingHorrorTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: LEAPING_HORROR_ID,
+          name: 'Leaping Horror',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useLeapingHorror(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const target = leapingHorrorOptions(ctx.scenario, ctx.s, unit)[0]?.targets?.includes(
+    targetId ?? '',
+  )
+    ? ctx.s.units[targetId!]
+    : undefined;
+  if (!target) illegal('Leaping Horror cannot be used now.');
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), LEAPING_HORROR_ID];
+  const dice = d6s(ctx, 2);
+  const total = dice[0]! + dice[1]!;
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Leaping Horror', dice });
+  ctx.events.push({
+    t: 'note',
+    text: `Leaping Horror: ${unit.name} can move up to ${total}", ending in combat with ${target.name}.`,
+  });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'normal',
+    allowance: total,
+    dice: [],
+    extraMove: true,
+    throughCombat: true,
+    endInCombatWith: [target.id],
+  });
+}
+
+registerAbility({ id: LEAPING_HORROR_ID, name: 'Leaping Horror', kind: 'activated', bsdata: true });

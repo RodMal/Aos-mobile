@@ -110,7 +110,13 @@ import {
   WINGS_OF_TEPOK_ID,
   wingsOptions,
   answerMight,
+  FOCUSED_REALMSHAPING_ID,
+  LEAPING_HORROR_ID,
+  leapingHorrorOptions,
   MIGHT_KEY,
+  useLeapingHorror,
+  realmshapingOptions,
+  useRealmshaping,
 } from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
@@ -900,6 +906,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...darkOmensOptions(scenario, state, unit, decision),
       ...traitsUnitOptions(scenario, state, unit, decision),
       ...wingsOptions(scenario, state, unit, decision),
+      ...realmshapingOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
       ...shreddingChargeOptions(scenario, state, unit, decision),
@@ -922,6 +929,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...devourOptions(scenario, state, u),
         ...cunningSkirmishersOptions(scenario, state, u),
         ...furyOfThePackOptions(scenario, state, u),
+        ...leapingHorrorOptions(scenario, state, u),
         ...sacredEdificeOptions(scenario, state, u),
       ])
       .concat(traitsStartOfCombat(scenario, state, player));
@@ -975,6 +983,12 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
+        return true;
+      case FOCUSED_REALMSHAPING_ID:
+        useRealmshaping(ctx, unit, action.choice);
+        return true;
+      case LEAPING_HORROR_ID:
+        useLeapingHorror(ctx, unit, action.target);
         return true;
       case FURY_OF_THE_PACK_ID:
         useFuryOfThePack(ctx, unit, action.target);
