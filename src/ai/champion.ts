@@ -382,7 +382,8 @@ function wholeUnitTargets(
   }
   const rank = (id: string, dmg: number): number => {
     const u = state.units[id]!;
-    if (opts?.deprioritiseTerrain && isFactionTerrainUnit(engine.scenario, u)) return dmg * 0.01;
+    const last = opts?.deprioritiseTerrain || mode === 'shoot';
+    if (last && isFactionTerrainUnit(engine.scenario, u)) return dmg * 0.01;
     if (opts?.focusTeleporters) return dmg * teleportFocusMultiplier(engine.scenario, u);
     return dmg;
   };

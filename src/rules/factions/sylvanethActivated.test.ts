@@ -245,6 +245,29 @@ describe('Tanglethorn Thicket and Crashing Impact (Kurnoth Hunters)', () => {
     });
     expect(notesOf(r.events)).toContain('Crashing Impact');
   });
+
+  it('Crashing Impact can target enemy faction terrain, Tanglethorn Thicket cannot (owner, I831)', () => {
+    const terrain = '1:terrain';
+    const name: SylvanethName = 'Kurnoth Hunters with Kurnoth Greatswords';
+    const s = base.arena(
+      [
+        [name, 28, 20],
+        [terrain, 34, 20],
+      ],
+      'charge',
+    );
+    s.units[idOf(name)]!.charged = true;
+    const open = enterCombat(engine, s);
+    expect(combat(base, open, CRASHING_IMPACT_ID)[0]?.targets).toEqual([terrain]);
+    expect(combat(base, open, TANGLETHORN_ID)).toHaveLength(0);
+    const r = useInCombat(
+      base,
+      open,
+      { unit: idOf(name), abilityId: CRASHING_IMPACT_ID, target: terrain },
+      (x) => x.state.units[terrain]!.damage > 0,
+    );
+    expect(notesOf(r.events)).toContain('mortal damage to');
+  });
 });
 
 describe('Eldest Of Elders (Treelord Ancient, e098-e999-62c9-9fdb)', () => {
