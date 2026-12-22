@@ -23,6 +23,8 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
+import { rollReactionOptions } from '../../engine/abilities/effects.js';
+import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
@@ -48,6 +50,7 @@ import {
   FURY_OF_THE_PACK_EFFECT_ID,
   FURY_OF_THE_PACK_ID,
   INVIGORATED_SEEN_ID,
+  PRIESTLY_ATTENDANTS_ID,
   SACRED_EDIFICE_EFFECT_ID,
   SACRED_EDIFICE_ID,
   SCALED_PROTECTORS_EFFECT_ID,
@@ -948,5 +951,96 @@ describe('Chargebreakers, Kroxigor (ec7a-f8c3-9283-3c03; I612)', () => {
     const a = chooseAction(engine, r.state);
     expect(a.t).toBe('place');
     if (a.t === 'place') expect(engine.checkPlacement(r.state, a.placement)).toEqual([]);
+  });
+});
+
+describe('Priestly Attendants, Slann Starmaster (c2fa-66b5-490a-2a7c; I613)', () => {
+  // A test army with a Slann Starmaster: no list of the app's has one.
+  const slannScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-slann-test',
+      title: 'Seraphon: Slann test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Skink Starpriest', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(slannScenario);
+  const SLANN = '0:0';
+  const PRIEST = '0:1';
+  const SAURUS = '0:2';
+  const field = (priestAt: [number, number], points: number): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    keepOnly(s, [SLANN, PRIEST, SAURUS]);
+    placeUnit(slannScenario, s, SLANN, 30, 20);
+    placeUnit(slannScenario, s, PRIEST, priestAt[0], priestAt[1]);
+    placeUnit(slannScenario, s, SAURUS, 30, 26);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    s.units[PRIEST]!.ritualPoints = points;
+    return s;
+  };
+  const offers = (s: GameState, caster = SLANN): string[] =>
+    rollReactionOptions(slannScenario, s, s.units[caster]!, 'cast').map((o) => o.abilityId ?? '');
+  const declare = (s: GameState): GameState =>
+    sEngine.apply(s, {
+      t: 'ability',
+      unit: SLANN,
+      abilityId: EMPOWER_CELESTITE_ID,
+      target: SAURUS,
+    }).state;
+
+  it('is offered for the Slann’s own spell in its turn, one option per ritual point', () => {
+    const s = field([30, 30], 3);
+    expect(offers(s).filter((id) => id.startsWith(PRIESTLY_ATTENDANTS_ID))).toEqual(
+      [1, 2, 3].map((n) => `${PRIESTLY_ATTENDANTS_ID}#${n}`),
+    );
+    // Not with no ritual points, not with the Priest more than 12" away, not in the enemy turn.
+    expect(offers(field([30, 30], 0)).some((id) => id.startsWith(PRIESTLY_ATTENDANTS_ID))).toBe(
+      false,
+    );
+    expect(offers(field([30, 50], 3)).some((id) => id.startsWith(PRIESTLY_ATTENDANTS_ID))).toBe(
+      false,
+    );
+    expect(offers({ ...s, active: 1 }).some((id) => id.startsWith(PRIESTLY_ATTENDANTS_ID))).toBe(
+      false,
+    );
+    // Taken once: not offered again for the same spell.
+    expect(
+      rollReactionOptions(slannScenario, s, s.units[SLANN]!, 'cast', [
+        { abilityId: `${PRIESTLY_ATTENDANTS_ID}#1` },
+      ]).some((o) => o.abilityId?.startsWith(PRIESTLY_ATTENDANTS_ID)),
+    ).toBe(false);
+  });
+
+  it('removes the ritual points from the Priest and adds them to the casting roll', () => {
+    const declared = declare(field([30, 30], 3));
+    expect(declared.stack[declared.stack.length - 1]).toMatchObject({ t: 'reaction', player: 0 });
+    const r = sEngine.apply(declared, {
+      t: 'ability',
+      unit: SLANN,
+      abilityId: `${PRIESTLY_ATTENDANTS_ID}#2`,
+    });
+    const cast = r.events.find((e) => e.t === 'cast');
+    expect(cast).toBeDefined();
+    if (cast?.t === 'cast') expect(cast.total).toBe(cast.dice[0] + cast.dice[1] + 2);
+    expect(r.state.units[PRIEST]!.ritualPoints).toBe(1);
+  });
+
+  it('the computer spends just enough for an average roll to beat the casting value', () => {
+    // Empower Celestite is cast on a 7: 1 ritual point of the 3.
+    const declared = declare(field([30, 30], 3));
+    expect(chooseAction(sEngine, declared)).toEqual({
+      t: 'ability',
+      unit: SLANN,
+      abilityId: `${PRIESTLY_ATTENDANTS_ID}#1`,
+    });
   });
 });
