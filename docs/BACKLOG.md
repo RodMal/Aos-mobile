@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
-- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614), Will of the Slann (I615). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
+- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614), Will of the Slann (I615), Guided by the Stars (I616), Cupped Hands of the Old Ones (I617), Might of the Old Ones (I618). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
 
 ### M5m2 The NPC that learns the owner wins more than the champion again
 
@@ -36,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Ogor Mawtribes (OM), then Blades of Khorne (BK), then Disciples of Tzeentch (DT).
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done. Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 
@@ -82,24 +82,10 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. RG2 (training uses every faction) is its own PR.
-
-### RG3 Game store service on Vercel and Neon
-
-- **Tier**: opus
-- **Touches**: infra
-- **Done when**: `services/games/` stores a valid game once, answers a repeat with 409, refuses a malformed, oversize or over-limit upload, returns games only with the read secret and deletes a device's games; tests run it against a local Postgres and never call the live service; `pnpm games:fetch` writes a file `pnpm train GAMES=<file>` reads. Going live waits for the owner (see "Waiting on the owner") and for RG4.
-
-### RG4 Ask before sending a game
-
-- **Tier**: sonnet+review
-- **Touches**: ui/drawers, ui/prompts
-- **Read**: `src/ui/game/upload.ts`, `src/ui/drawers/Menu.tsx`, `src/ui/prompts/GameEnd.tsx`
-- **Done when**: nothing is sent unless the player turned sharing on; the question comes once, after the first finished game; the menu has the switch, what is sent, "Delete my shared games" and "Save my games to a file"; games finished before agreeing are sent only with the extra tick; list titles are replaced before sending; the menu no longer says games are sent when they are not. e2e on phone and desktop.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel) and RG4 (players are asked first).
 
 ### RG5 Replay old games with their own rules
 
-- **After RG3**
 - **Tier**: sonnet+review
 - **Touches**: ai, scripts
 - **Done when**: `pnpm games:digest <file>` replays each game at the last commit of `main` with its `RULES_VERSION` and writes digests that later versions can read; a test takes a game from an older version, which today's engine refuses, and gets its result right.
@@ -129,7 +115,6 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- The game store (RG3) runs on Vercel and Neon (owner, 2026-12-21: "Use Vercel and Neon", replacing the Cloudflare plan M5o). Before it can go live the owner adds Neon to the Vercel account and accepts its terms.
 
 ## Later
 

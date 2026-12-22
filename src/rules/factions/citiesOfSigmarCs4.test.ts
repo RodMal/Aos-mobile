@@ -209,6 +209,22 @@ describe('Cities of Sigmar battle traits, formations and enhancements (CS4)', ()
     expect(EXT.startOfCombatOptions!(scenario, s, 0)).toHaveLength(0);
   });
 
+  it('Hurl Them Back! is not offered to faction terrain, which has no melee weapons', () => {
+    const { fresh, named, order, meet, enemyOf, scenario } = exemplars;
+    const s = fresh();
+    const triumph = named(s, "Dawner's Triumph");
+    const enemy = enemyOf(s);
+    keepOnly(s, [triumph.id, enemy.id]);
+    meet(s, triumph, enemy);
+    s.phase = 'combat';
+    s.stack = [];
+    order(s, triumph);
+    enemy.charged = true;
+    expect(EXT.startOfCombatOptions!(scenario, s, 0).map((o) => o.abilityId)).not.toContain(
+      HURL_THEM_BACK_ID,
+    );
+  });
+
   it(`To the Last (${TO_THE_LAST_ID}, Stalwart Guardians): 3 more rally rolls under orders`, () => {
     const { fresh, named, order, scenario } = setup(list('Stalwart Guardians'));
     const s = fresh();

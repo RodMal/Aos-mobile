@@ -1,0 +1,9 @@
+#!/bin/sh
+# Rules and tests: scripts/hooks/. Only exit code 10 refuses: without Node, or if the script itself
+# breaks, git carries on.
+command -v node >/dev/null 2>&1 || { echo "pre-commit hook skipped: node is not on PATH" >&2; exit 0; }
+node "$(git rev-parse --show-toplevel)/scripts/hooks/pre-commit.mjs"
+code=$?
+[ $code -eq 10 ] && exit 1
+[ $code -eq 0 ] || echo "pre-commit hook broke (exit $code): nothing was checked" >&2
+exit 0

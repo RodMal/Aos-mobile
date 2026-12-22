@@ -38,6 +38,7 @@ import {
   type PlayerId,
   type UnitState,
 } from '../engine/index.js';
+import { commandBlocker } from '../engine/eligibility.js';
 import {
   bestAllocations,
   canAllOutAttack,
@@ -412,7 +413,10 @@ function attackCandidates(
     (baseline.t === 'shoot' || baseline.t === 'targets') && baseline.allOutAttack === true;
   const out: Action[] = [baseline];
   const kinds = ['base'];
-  if (canAllOutAttack(state, unit)) {
+  if (
+    canAllOutAttack(state, unit) &&
+    !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit)
+  ) {
     out.push(make(base.allocations, !baseAoa));
     kinds.push('aoa');
   }

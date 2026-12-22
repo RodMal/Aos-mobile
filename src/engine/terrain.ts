@@ -27,6 +27,7 @@ import {
   getAbility,
   hasAnyEffectiveKeyword,
   hasEffectiveKeyword,
+  ignoresGuardedHero,
   passesThroughEnemyModels,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
@@ -216,6 +217,8 @@ export function pathBlockedModels(
   state: GameState,
   unit: UnitState,
   placement: Placement,
+  /** The move can pass through models in enemy units, whatever effects are in play (Graceful Leaps). */
+  passEnemies = false,
 ): number[] {
   if (hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit)) {
     return [];
@@ -231,7 +234,7 @@ export function pathBlockedModels(
   }
 
   // Crushing Onslaught: the unit can pass through models in enemy units.
-  const throughEnemies = passesThroughEnemyModels(state, unit);
+  const throughEnemies = passEnemies || passesThroughEnemyModels(state, unit);
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;
@@ -363,7 +366,7 @@ export function isModelVisibleToModel(
   ) {
     return false;
   }
-  if (target.owner !== attacker.owner && effectHidesUnit(scenario, state, attacker, target)) {
+  if (effectHidesUnit(scenario, state, attacker, target)) {
     return false;
   }
 
@@ -484,8 +487,13 @@ export function isGuardedHero(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
+  /** The unit picking its targets, when an ability lets it ignore this (Grudgebearer's Accusation). */
+  attacker?: UnitState,
 ): { guarded: boolean; infantry: boolean } {
   if (target.status !== 'battlefield') return { guarded: false, infantry: false };
+  if (attacker && ignoresGuardedHero(scenario, state, attacker, target)) {
+    return { guarded: false, infantry: false };
+  }
   if (!hasEffectiveKeyword(scenario, state, target, 'HERO')) {
     return { guarded: false, infantry: false };
   }

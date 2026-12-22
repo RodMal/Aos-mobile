@@ -4,7 +4,12 @@ import {
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
 } from '../rules/core/commands.js';
-import { effectOnlyGrants, strikeOrder, unitGrants } from './abilities/effects.js';
+import {
+  commandSurcharge,
+  effectOnlyGrants,
+  strikeOrder,
+  unitGrants,
+} from './abilities/effects.js';
 import { hasMagicOption } from './abilities/magic.js';
 import { weaponTargets } from './combat.js';
 import {
@@ -69,7 +74,8 @@ export function commandBlocker(
     player,
     command,
     unit,
-    creepingDreadSurcharge(scenario, state, unit) -
+    creepingDreadSurcharge(scenario, state, unit) +
+      commandSurcharge(scenario, state, unit) -
       freeCommandDiscount(scenario, state, unit, command),
     destroyedUnit,
   );
@@ -96,7 +102,8 @@ export function payCommand(
   unit: UnitState,
 ): void {
   const extra =
-    creepingDreadSurcharge(scenario, state, unit) -
+    creepingDreadSurcharge(scenario, state, unit) +
+    commandSurcharge(scenario, state, unit) -
     freeCommandDiscount(scenario, state, unit, command);
   basePayCommand(state, player, command, unit, extra);
   const dread = state.creepingDread;
@@ -114,12 +121,15 @@ export function moveOptions(scenario: Scenario, state: GameState, unit: UnitStat
   const grants = unitGrants(scenario, state, unit);
   // An Invoker on a Skull Altar cannot use Move abilities (Words of Hate).
   if (grants.cannotMove) return [];
+  const cap = grants.maxMove ?? Infinity;
   if (inCombat(scenario, state, unit)) {
     // Manifestations cannot use their move from combat (owner, 2026-11-27, I115).
     if (unit.isManifestation || grants.cannotRetreat) return [];
-    return [{ t: 'move', kind: 'retreat', allowance: moveOf(scenario, state, unit) }];
+    return [
+      { t: 'move', kind: 'retreat', allowance: Math.min(cap, moveOf(scenario, state, unit)) },
+    ];
   }
-  const move = moveOf(scenario, state, unit);
+  const move = Math.min(cap, moveOf(scenario, state, unit));
   const out: UnitOption[] = [{ t: 'move', kind: 'normal', allowance: move }];
   if (!grants.cannotRun && !unit.isManifestation) {
     out.push({ t: 'move', kind: 'run', allowance: move });

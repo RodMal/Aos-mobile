@@ -62,7 +62,7 @@ import {
 } from '../../engine/extensions.js';
 import { commandBlocker, rawEligibleFighters } from '../../engine/eligibility.js';
 import { registerModelWeapons } from '../../engine/modelWeapons.js';
-import { edgeStrips, PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { edgeStrips, pileInDistance } from '../../engine/movement.js';
 import { terrainFeatures, type OvergrowthFeature } from '../../engine/overgrowth.js';
 import {
   COMBAT_RANGE,
@@ -678,7 +678,7 @@ function useBullCharge(ctx: Ctx, unitId: string, targetId: string | undefined): 
       t: 'place',
       unit: unit.id,
       reason: 'pileIn',
-      allowance: PILE_IN_DISTANCE,
+      allowance: pileInDistance(ctx.scenario, ctx.s, unit),
       dice: [],
     });
   }
@@ -2999,7 +2999,7 @@ function resolveBrawlerguts(ctx: Ctx, player: PlayerId): void {
     t: 'place',
     unit: target.id,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, ctx.s, target),
     dice: [],
   });
 }
@@ -6794,6 +6794,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: HAILSTORM_HIGH,
+  highChantSecondTarget: true,
   target: ENEMY_IN_RANGE,
   resolve: ({ ctx, target, secondTarget, roll }) => {
     if (target) inflictMortalDamage(ctx, target, HAILSTORM_DAMAGE, 'Pulverising Hailstorm');

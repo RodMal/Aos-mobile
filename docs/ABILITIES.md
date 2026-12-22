@@ -73,6 +73,73 @@ The "Task" column names the backlog task that closes each gap.
 | Summon Chronomantic Cogs   | Aetherwrought Machineries | c402-d205-c59f-e84b | Implemented | `magic.test.ts`, `summon-setup.test.ts`        |      |
 | Summon Quicksilver Swords  | Aetherwrought Machineries | d4da-e543-192d-84ae | Implemented | `magic.test.ts`                                |      |
 
+### Sylvaneth: the rest of the range
+
+Audit of 2026-12-22 (tasks SY1 to SY4), from `data/factions/sylvaneth.json` at the fork commit `7dc28bc` and the Manifestations of the Deepwood in `data/lores.json`: every ability outside the built-in list. With the rows above, no Sylvaneth ability is left without code. The plan is `docs/factions/sylvaneth.md`.
+
+Counts: **58 implemented, 0 partly, 0 missing** (58 rows, not in the Counts line at the top). SY1 are the always-on ones (22), SY2 those used in the hero, shooting and combat phases (19), SY3 the moves, set-ups, spells, prayers and summons (17). SY4 is the computer opponent.
+
+| Ability                     | Unit or group                                               | BSData id           | Status                  | Task |
+| --------------------------- | ----------------------------------------------------------- | ------------------- | ----------------------- | ---- |
+| Fear of The Deepwoods       | Outcasts (formation)                                        | f18a-6e1-a8c9-c743  | Implemented (SY1)       | SY1  |
+| Spellsinger                 | Heroic Traits                                               | 8895-1649-9758-bb80 | Implemented (SY1)       | SY1  |
+| Aspect of Harvestboon       | Aspects of the Deepwoods                                    | dde3-2eee-c142-a925 | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Scythes                        | ed9e-7392-f36e-3260 | Implemented (SY1, I800) | SY1  |
+| Ylthari                     | Ylthari's Guardians                                         | 101e-5567-db50-0559 | Implemented (SY1, I801) | SY1  |
+| Bitterness of the Soul      | Ylthari's Guardians                                         | a840-8d30-6631-0323 | Implemented (SY1)       | SY1  |
+| Graceful Leaps              | Kurnoth's Heralds                                           | 66e3-fc63-291a-5e1b | Implemented (SY1)       | SY1  |
+| Pain-Induced Frenzy         | The Twistweald                                              | 3fa7-6b88-bc43-4613 | Implemented (SY1)       | SY1  |
+| Battle Damaged              | Treelord Ancient                                            | 5146-6142-ca4d-8e   | Implemented (SY1)       | SY1  |
+| Forest Fighters             | Gossamid Archers                                            | cef9-71fd-e86b-d0cc | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatswords                    | 2f9d-273b-980e-b172 | Implemented (SY1, I800) | SY1  |
+| Forest Fighters             | Revenant Seekers                                            | c2a3-ddfb-c07e-afc8 | Implemented (SY1)       | SY1  |
+| Vengeful Terrors            | Vengeful Skullroot (manifestation)                          | 5bcb-ab51-54de-ea16 | Implemented (SY1)       | SY1  |
+| Forest Fighters             | Spiterider Lancers                                          | 68bd-9bd4-adf8-d92b | Implemented (SY1)       | SY1  |
+| Battle Damaged              | Treelord Ancient (Scourge of Aqshy)                         | 7976-8eb8-5085-9928 | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatbows                      | 9219-635f-351c-f331 | Implemented (SY1, I800) | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatswords (Scourge of Aqshy) | 1758-fc91-da9f-235d | Implemented (SY1, I800) | SY1  |
+| Battle Damaged              | Treelord                                                    | 72ad-d57-fafa-aacb  | Implemented (SY1)       | SY1  |
+| Karthaen                    | Skaeth's Wild Hunt                                          | e2b7-4be7-f3aa-66ed | Implemented (SY1, I801) | SY1  |
+| Fleet of Foot               | Skaeth's Wild Hunt                                          | 6701-0849-f9de-e747 | Implemented (SY1)       | SY1  |
+| Waypiper's Dance            | Tree-Revenants                                              | cfe2-4d56-64ae-1b9a | Implemented (SY1)       | SY1  |
+| Feed on Eldritch Energy     | Gladewyrm (manifestation)                                   | 53a0-e0ae-79f3-a625 | Implemented (SY1)       | SY1  |
+| Sacred Quarry               | Followers Of Kurnoth (formation)                            | c880-7052-a9f5-e4dd | Implemented (SY2, I802) | SY2  |
+| Memories Of The Fallen      | Glade Defenders (formation)                                 | 5e1f-17c8-15aa-6e7f | Implemented (SY2, I803) | SY2  |
+| Spirit of The Dark Forest   | Heroic Traits                                               | 36d8-51ba-515f-9e13 | Implemented (SY2, I804) | SY2  |
+| Seed of Rebirth             | Artefacts of Power                                          | 903-c2e1-8982-3ae6  | Implemented (SY2, I809) | SY2  |
+| Amberglade Nectar           | Artefacts of Power                                          | 95a9-63d1-425c-7b7e | Implemented (SY2, I804) | SY2  |
+| Wychwood Glaive             | Artefacts of Power                                          | f04-8155-a9be-9320  | Implemented (SY2, I807) | SY2  |
+| Amulet of Resonance         | Artefacts of Power                                          | 36b2-9890-eb18-e9a1 | Implemented (SY2, I808) | SY2  |
+| Aspect of Ironbark          | Aspects of the Deepwoods                                    | d760-0fd5-6026-bdfe | Implemented (SY2, I808) | SY2  |
+| Soulshriek                  | Grove Guardian                                              | 59a8-f26c-1cfe-79dc | Implemented (SY2)       | SY2  |
+| Tanglethorn Thicket         | Kurnoth Hunters with Kurnoth Scythes                        | f8bc-87ef-48a3-3228 | Implemented (SY2)       | SY2  |
+| Latching Paraspites         | The Twistweald                                              | 2d25-2464-ce12-1c8a | Implemented (SY2, I806) | SY2  |
+| Eldest Of Elders            | Treelord Ancient                                            | e098-e999-62c9-9fdb | Implemented (SY2)       | SY2  |
+| Crashing Impact             | Kurnoth Hunters with Kurnoth Greatswords                    | e345-a493-20a8-a099 | Implemented (SY2)       | SY2  |
+| Deafening Drone             | Revenant Seekers                                            | 5619-8dcb-deb0-fc9  | Implemented (SY2)       | SY2  |
+| Steady Aim                  | Kurnoth Hunters with Kurnoth Greatbows                      | ff9f-8de9-ac4b-806f | Implemented (SY2)       | SY2  |
+| Strangling Grasp            | Treelord                                                    | 8fb-4487-5931-ee4   | Implemented (SY2)       | SY2  |
+| Lash And Tangle             | Treelord                                                    | 34c7-4f3e-b37f-8155 | Implemented (SY2, I805) | SY2  |
+| Anger The Hive              | Spiteswarm Hive (manifestation)                             | 78bc-c21d-2d75-b7e7 | Implemented (SY2)       | SY2  |
+| Slay The Trespassers!       | Branchwych                                                  | b66d-c010-9494-b5b4 | Implemented (SY2)       | SY2  |
+| Dancing Mystiflies          | Artefacts of Power                                          | 5a9b-9618-4c4a-ffde | Implemented (SY3, I823) | SY3  |
+| Regenesis                   | Grove Guardian                                              | 4b21-6a1c-2faf-d1a3 | Implemented (SY3, I817) | SY3  |
+| Awaken Slumbering Spirits   | Treelord Ancient                                            | 3cca-f963-57d-c0a8  | Implemented (SY3, I815) | SY3  |
+| Verdian Crown               | The Lady of Vines                                           | 43d-79ea-b852-4898  | Implemented (SY3, I819) | SY3  |
+| Protection Of The Everqueen | The Lady of Vines                                           | b3f2-fbf6-5483-7d40 | Implemented (SY3, I818) | SY3  |
+| Hands Of The Everqueen      | The Lady of Vines                                           | 95a7-7f72-7aee-d38c | Implemented (SY3, I820) | SY3  |
+| Zephyrspites                | Gossamid Archers                                            | 6a6c-3a09-92e2-5df3 | Implemented (SY3, I810) | SY3  |
+| Strike And Fade             | Spiterider Lancers                                          | c97f-e7c2-ff91-af51 | Implemented (SY3, I813) | SY3  |
+| Jade Abjuration             | Treelord Ancient (Scourge of Aqshy)                         | 785b-fba3-5f14-325b | Implemented (SY3, I821) | SY3  |
+| Arcane Osmosis              | Treelord Ancient (Scourge of Aqshy)                         | 36d9-3025-a8eb-ff1f | Implemented (SY3, I822) | SY3  |
+| Vital Rangers               | Kurnoth Hunters with Kurnoth Greatswords (Scourge of Aqshy) | 6d8e-c7a1-5544-d5f4 | Implemented (SY3, I814) | SY3  |
+| Fight And Fly               | Arch-Revenant                                               | 465e-7bf0-f33a-e29  | Implemented (SY3, I811) | SY3  |
+| Gossamid Commander          | Arch-Revenant                                               | 6dfc-e0b8-16a-f3bb  | Implemented (SY3, I812) | SY3  |
+| Eldritch Hunters            | Gladewyrm (manifestation)                                   | c76b-8e54-c8b2-6081 | Implemented (SY3, I816) | SY3  |
+| Summon Gladewyrm            | Manifestations of the Deepwood                              | 1c26-1011-7945-e83b | Implemented (SY3, I824) | SY3  |
+| Summon Spiteswarm Hive      | Manifestations of the Deepwood                              | d13f-a446-86b8-7e66 | Implemented (SY3, I824) | SY3  |
+| Summon Vengeful Skullroot   | Manifestations of the Deepwood                              | 7395-d2db-354b-7576 | Implemented (SY3, I824) | SY3  |
+
 ## Seraphon: Sunclaw Starhost
 
 ### Battle traits, formation and faction terrain
@@ -103,6 +170,9 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Supreme Master of Order       | Lord Kroak                       | 244b-f6f2-322d-5345 | Implemented | `kroak.test.ts`; I82                                         |      |
 | Dead for Innumerable Ages     | Lord Kroak                       | c5a7-920c-9ff8-652  | Implemented | `kroak.test.ts`; I84                                         |      |
 | Will of the Slann             | Slann Starmaster                 | 3a3d-394c-07e9-3488 | Implemented | `seraphonD1g.test.ts`; I615                                  | D1g  |
+| Guided by the Stars           | Slann Starmaster                 | 52b7-c6ec-1f31-ff0b | Implemented | `seraphonD1g.test.ts`; I616                                  | D1g  |
+| Cupped Hands of the Old Ones  | Saurus Astrolith Bearer          | 2cad-29f2-e37d-1135 | Implemented | `seraphonD1g.test.ts`; I617                                  | D1g  |
+| Might of the Old Ones         | Lord Kroak                       | 00d9-68ba-7b3f-cf5d | Implemented | `seraphonD1g.test.ts`; I618                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
@@ -831,6 +901,144 @@ Counts: **100 implemented, 0 partly, 5 missing** (105 rows). These rows are not 
 | Radiant Transmogrification       | Burning Sigil of Tzeentch (manifestation)          | 1410-170-6d8d-9dfe  | Implemented (DT7, I569)  | DT7  |
 | Jaws of Fate                     | Daemonic Simulacrum (manifestation)                | 4e71-d4c4-4db6-dd47 | Implemented (DT7)        | DT7  |
 | Compendium of Darkness           | Tome of Eyes (manifestation)                       | 199-21e8-f95c-535f  | Implemented (DT7, I570)  | DT7  |
+
+## Khazalite Holds: the full range
+
+Audit of 2026-12-22 (task KH2), from `data/factions/khazalite-holds.json` at the fork commit `7dc28bc`: every battle trait (with the five Ancestral Vows), the Magmic Battleforge, every formation and enhancement (Heroic Traits, Artefacts of Power and Marks of Vulcatrix), every warscroll ability, the faction's two spell lores, two prayer lores and its own manifestation lore, Magmic Invocations, with the abilities of its three manifestations (the owner asked for the faction "fully implemented"). The four Armies of Renown are out of scope (`docs/factions/khazalite-holds.md`). An ability that two warscrolls share has a row on each. The universal manifestation lores are shared and already implemented (Summoned manifestations, below).
+
+Counts: **129 implemented, 0 partly, 0 missing** (129 rows). These rows are not in the Counts line at the top. Batches: KH4 battle traits and the Magmic Battleforge (11), KH5 formations and enhancements (13), KH6a Kromdron infantry and artillery (13), KH6b Kromdron heroes and the Gholems (21), KH6c Grimmdron infantry, the Grimhold Exile and Gotrek (17), KH6d Grimmdron heroes on foot (20), KH6e the Magmadroths (16), KH7 lores and manifestations (18). Batches over about 8 rows may be split into lettered PRs as they are built.
+
+| Ability                                            | Unit or group                                  | BSData id           | Status                         | Task |
+| -------------------------------------------------- | ---------------------------------------------- | ------------------- | ------------------------------ | ---- |
+| Thorgrim's Beard! There Are Grudges to Be Settled! | Battle traits                                  | 4c4e-8d84-3e9a-b039 | Implemented (KH4, I703)        | KH4  |
+| Reclaim the Karaks                                 | Battle traits                                  | eca0-ee4f-0567-6047 | Implemented (KH4, I703)        | KH4  |
+| Let It Be Known!                                   | Battle traits                                  | 2e31-ed33-32fe-6155 | Implemented (KH4)              | KH4  |
+| Gazul, Remember the Fallen!                        | Battle traits                                  | 7cb1-188a-3fcf-6773 | Implemented (KH4, I9)          | KH4  |
+| We Honour Valaya!                                  | Battle traits                                  | 817a-ee17-bcf0-5b1f | Implemented (KH4, I705)        | KH4  |
+| Inghilde, Our Light in the Darkness                | Battle traits                                  | b00a-6300-1e23-37b6 | Implemented (KH4, I706)        | KH4  |
+| By Grungni, Stand Firm!                            | Battle traits                                  | 436b-d392-63ba-fc0a | Implemented (KH4, I704)        | KH4  |
+| Grimnir's Wrath Will Burn Bright!                  | Battle traits                                  | 0142-f4f3-fe72-1c97 | Implemented (KH4, I704)        | KH4  |
+| Enlighten Us with Your Wisdom, Grombrindal!        | Battle traits                                  | b976-01d8-5b6e-a613 | Implemented (KH4, I704)        | KH4  |
+| Spending the Forge                                 | Magmic Battleforge (faction terrain)           | 1942-0170-ec96-0dfa | Implemented (KH4)              | KH4  |
+| Molten Blessing                                    | Magmic Battleforge (faction terrain)           | 0358-d77b-3beb-2f85 | Implemented (KH4, I707)        | KH4  |
+| Bellicose Belligerents                             | War Callers (formation)                        | a497-c98b-8b55-25ec | Implemented (KH5)              | KH5  |
+| Lock Shields!                                      | Hearthsworn Defenders (formation)              | 45b1-a9bd-3c27-6dfb | Implemented (KH5, I708)        | KH5  |
+| Stalwart Resolve                                   | Unyielding Anvil (formation)                   | 3617-7d31-0b4d-1cd2 | Implemented (KH5)              | KH5  |
+| Well-travelled Roamers                             | Wayfarer Nomads (formation)                    | 9b46-b6ab-5dc9-379a | Implemented (KH5, I709)        | KH5  |
+| Long of Beard or Braid                             | Heroic Traits                                  | b449-d615-518a-afb7 | Implemented (KH5, I708)        | KH5  |
+| Innate Resonance                                   | Heroic Traits                                  | 98bd-6af7-c6e7-6157 | Implemented (KH5, I710)        | KH5  |
+| Sworn to Vengeance                                 | Heroic Traits                                  | baad-d0fc-fc6a-e941 | Implemented (KH5, I711)        | KH5  |
+| Hearthflares                                       | Artefacts of Power                             | b0bd-6160-aabc-d2c2 | Implemented (KH5)              | KH5  |
+| Flamescale Rune Cloak                              | Artefacts of Power                             | e8ad-3ee8-2a8c-0ec8 | Implemented (KH5)              | KH5  |
+| Deep-earth Runic Weapon                            | Artefacts of Power                             | b336-d97a-5a82-2331 | Implemented (KH5, I712)        | KH5  |
+| Aureate Hide                                       | Marks of Vulcatrix                             | e9ae-32e3-46e3-fd7e | Implemented (KH5)              | KH5  |
+| Intense Fyrestream                                 | Marks of Vulcatrix                             | 834a-01c7-424b-410d | Implemented (KH5, I713)        | KH5  |
+| Thickened Scales                                   | Marks of Vulcatrix                             | a44d-d063-1c51-9e6c | Implemented (KH5)              | KH5  |
+| Tough as Stone                                     | Clanshields                                    | 457e-868f-8215-30f1 | Implemented (KH6a)             | KH6a |
+| Remember Their Names                               | Clanshields                                    | 384d-37d2-5abc-3959 | Implemented (KH6a)             | KH6a |
+| Warriors of the Hearth                             | Valayan Guardians with Runic Halberds          | bcd3-995f-748b-539d | Implemented (KH6a, I714)       | KH6a |
+| Shield Maidens                                     | Valayan Guardians with Rune Axes and Shields   | 3f38-2449-8bcc-9daf | Implemented (KH6a)             | KH6a |
+| Protection of Valaya                               | Valayan Guardians with Rune Axes and Shields   | 0c6d-db7e-db7b-296a | Implemented (KH6a)             | KH6a |
+| Thrundok Hail                                      | Clangunners with Thrundok Rifles               | f01f-989b-4d87-de67 | Implemented (KH6a)             | KH6a |
+| Settled with a Bullet                              | Clangunners with Thrundok Rifles               | 9c4c-5d16-a033-a830 | Implemented (KH6a)             | KH6a |
+| Blasted and Dazed                                  | Clangunners with Thrundrin Shotcannons         | 9ab6-cc38-9e46-96bf | Implemented (KH6a)             | KH6a |
+| Grim Retaliation                                   | Clangunners with Thrundrin Shotcannons         | 2bb3-a98a-9ba2-cf61 | Implemented (KH6a)             | KH6a |
+| Artillerist's Revenge                              | Stonebreaker Mortar                            | 88fa-d0dc-be16-97f4 | Implemented (KH6a)             | KH6a |
+| Stonebreaker Apprentice Runestriker                | Stonebreaker Mortar                            | 5566-a867-41a4-8baf | Implemented (KH6a)             | KH6a |
+| Artillerist's Revenge                              | Oathkeeper Cannon                              | 1a35-662d-cd6d-ccff | Implemented (KH6a)             | KH6a |
+| Oathkeeper Apprentice Runestriker                  | Oathkeeper Cannon                              | 2e59-2ef3-4818-bc06 | Implemented (KH6a)             | KH6a |
+| Steadfast Retribution                              | Thrynn                                         | 79e1-a049-280e-a34e | Implemented (KH6b)             | KH6b |
+| Fight Shoulder to Shoulder                         | Thrynn                                         | 49c0-f310-4b87-fe31 | Implemented (KH6b, I715)       | KH6b |
+| Grudgement of the Forge                            | Runewright                                     | 97e1-b905-4bd8-7852 | Implemented (KH6b)             | KH6b |
+| Rhythmic Hammering                                 | Runewright                                     | 521b-7c6e-e8bb-e666 | Implemented (KH6b, I717)       | KH6b |
+| Book of Fallen Holds                               | Hjulda Drakkblud                               | 8670-ada2-59da-a8f6 | Implemented (KH6b)             | KH6b |
+| Talisman of the Lost Karak                         | Hjulda Drakkblud                               | ba60-9726-bbaa-be97 | Implemented (KH6b)             | KH6b |
+| Last of Her Clan                                   | Hjulda Drakkblud                               | beba-290b-51b8-197d | Implemented (KH6b)             | KH6b |
+| Battle Damaged                                     | Thrynn on War Throne                           | 51c5-7b2c-4b7b-e84c | Implemented (KH6b)             | KH6b |
+| Defend the Throne!                                 | Thrynn on War Throne                           | 7821-32c9-2f83-45fb | Implemented (KH6b)             | KH6b |
+| Karak War Council                                  | Thrynn on War Throne                           | 303f-3bcb-43a4-8913 | Implemented (KH6b)             | KH6b |
+| Forge a Path                                       | Thrynn on War Throne                           | 2995-2839-d984-3db1 | Implemented (KH6b, I716)       | KH6b |
+| Tectonic Impact                                    | Thrynn on War Throne                           | 6b88-9234-796e-c088 | Implemented (KH6b)             | KH6b |
+| Battle Damaged                                     | High Kyng Valankrom                            | 7a09-7da1-3ddf-2577 | Implemented (KH6b)             | KH6b |
+| Defend the High Throne!                            | High Kyng Valankrom                            | 4f9a-5a71-db8a-07c2 | Implemented (KH6b)             | KH6b |
+| High Kyng's War Council                            | High Kyng Valankrom                            | f9e6-6ec4-f558-f944 | Implemented (KH6b)             | KH6b |
+| Stirring the High Kyng's Ire                       | High Kyng Valankrom                            | cc0c-d7b6-0035-1c10 | Implemented (KH6b, I718)       | KH6b |
+| Tide of Stone                                      | High Kyng Valankrom                            | 8be3-1e86-f39c-f737 | Implemented (KH6b, I719)       | KH6b |
+| Runes of Gazul                                     | Gholems of Gazul                               | 772f-2164-abae-36db | Implemented (KH6b)             | KH6b |
+| Armour-crushing Swings                             | Gholems of Gazul                               | 568e-10bc-8519-05ce | Implemented (KH6b)             | KH6b |
+| Icons of Valaya                                    | Gholems of Valaya                              | 3e50-7d40-08d0-ad42 | Implemented (KH6b)             | KH6b |
+| Shield Strike                                      | Gholems of Valaya                              | e96d-7bc9-bd95-8872 | Implemented (KH6b)             | KH6b |
+| Berserk Fury                                       | Vulkite Berzerkers with Bladed Slingshields    | dd46-fa2b-4e2a-425f | Implemented (KH6c, I725)       | KH6c |
+| Whirlwind of Destruction                           | Vulkite Berzerkers with Fyresteel Weapons      | 49a4-b378-9c61-e300 | Implemented (KH6c)             | KH6c |
+| Duty unto Death                                    | Hearthguard Berzerkers                         | c981-8fcb-77ce-0175 | Implemented (KH6c)             | KH6c |
+| Fury of Grimnir                                    | Hearthguard Berzerkers                         | b0d8-35e5-f3c0-0eb2 | Implemented (KH6c, I726)       | KH6c |
+| Focused Ire                                        | Auric Hearthguard                              | bf8f-2a48-d2da-1503 | Implemented (KH6c)             | KH6c |
+| Molten Rockbolts                                   | Auric Hearthguard                              | 9fac-26e2-72a9-3f4f | Implemented (KH6c)             | KH6c |
+| Blunt Their Horns and Fangs!                       | Vulkyn Flameseekers                            | c016-87b7-3d05-74b2 | Implemented (KH6c, I727)       | KH6c |
+| Drothmasters                                       | Vulkyn Flameseekers                            | 4179-503c-2141-c5e9 | Implemented (KH6c)             | KH6c |
+| Fiery Disposition                                  | Vulkyn Flameseekers (Scourge of Aqshy)         | 570a-bade-ba41-75b0 | Implemented (KH6c)             | KH6c |
+| Wrathful Wanderer                                  | Grimhold Exile                                 | ee4a-bbf7-9d7b-1b9b | Implemented (KH6c, I712)       | KH6c |
+| Alone but Never Outnumbered                        | Grimhold Exile                                 | edfb-ab7b-4dbc-0df4 | Implemented (KH6c)             | KH6c |
+| Relentless Wrath                                   | Grimhold Exile                                 | a529-fec1-3b51-c121 | Implemented (KH6c, I726)       | KH6c |
+| Indifferent and Pragmatic                          | Gotrek Gurnisson                               | 86e3-0ff1-3da8-7602 | Implemented (KH6c)             | KH6c |
+| Too Stubborn to Die                                | Gotrek Gurnisson                               | 9495-7a6c-bd13-3c1d | Implemented (KH7, I724)        | KH6c |
+| A Glorious Doom                                    | Gotrek Gurnisson                               | ec75-89b8-4e9b-beed | Implemented (KH7, I724)        | KH6c |
+| Berserk Fury                                       | The Chosen Axes (Legends)                      | 293d-b182-cd03-b142 | Implemented (KH6c, I725)       | KH6c |
+| Fjul's Retinue                                     | The Chosen Axes (Legends)                      | 92cf-c84d-383f-a7bb | Implemented (KH6c)             | KH6c |
+| Righteous Wrath                                    | Auric Runesmiter                               | ec48-f123-ba58-612a | Implemented (KH7)              | KH6d |
+| Magmic Passage                                     | Auric Runesmiter                               | 7c29-1e80-83a3-e3de | Implemented (KH7)              | KH6d |
+| Fire-fuelled Anger                                 | Auric Flamekeeper                              | 0277-ee19-a0d2-d50c | Implemented (KH6d, I729)       | KH6d |
+| Relight the Fire                                   | Auric Flamekeeper                              | 62a4-251c-e11e-bbcb | Implemented (KH6d, I728)       | KH6d |
+| Masterflame Rune                                   | Auric Flamekeeper                              | 248c-6c85-a8b3-f3f0 | Implemented (KH6d, I729)       | KH6d |
+| Fearless Charge                                    | Auric Runeson                                  | bdff-c0b5-9b20-d84f | Implemented (KH6d, I708)       | KH6d |
+| Dauntless Assault                                  | Auric Runeson                                  | e94f-9e58-3cf5-bc5e | Implemented (KH6d, I715)       | KH6d |
+| Royal Retinue                                      | Auric Runefather                               | bd10-4cd6-0321-9e06 | Implemented (KH6d, I712)       | KH6d |
+| Commanding Presence                                | Auric Runefather                               | 3db7-8f95-1912-ac91 | Implemented (KH6d)             | KH6d |
+| High Priest of the Zharrgrim                       | Auric Runemaster                               | c6dd-9538-6a32-6caf | Implemented (KH6d)             | KH6d |
+| Master of the Runes                                | Auric Runemaster                               | 76ea-5105-5f92-b035 | Implemented (KH6d)             | KH6d |
+| Icon of Grimnir                                    | Battlesmith                                    | 584c-239c-7827-9917 | Implemented (KH6d)             | KH6d |
+| Bard of the Lodge                                  | Battlesmith                                    | 6ede-4330-7744-88e4 | Implemented (KH6d)             | KH6d |
+| Runic Power                                        | Doomseeker                                     | bcaf-b5e9-a0ed-7029 | Implemented (KH6d)             | KH6d |
+| Oathbound                                          | Doomseeker                                     | 9ee5-34c9-0bd9-056a | Implemented (KH6d, I712, I728) | KH6d |
+| Grimwrath Oaths                                    | Grimwrath Berzerker                            | 1f53-016c-e39e-d3ed | Implemented (KH6d, I728)       | KH6d |
+| Battle-fury                                        | Grimwrath Berzerker                            | 3dda-c01e-4b62-5887 | Implemented (KH6d)             | KH6d |
+| Vulcatrix's Fury                                   | Ormyr and Ashtongue                            | 5009-7584-9a6e-acc3 | Implemented (KH6d)             | KH6d |
+| Drothmaster at Heart                               | Ormyr and Ashtongue                            | 07ea-1de9-417a-3f48 | Implemented (KH6d)             | KH6d |
+| Smoke and Ash                                      | Ormyr and Ashtongue                            | 5999-0c49-ca4c-f481 | Implemented (KH6d, I727)       | KH6d |
+| Battle Damaged                                     | Auric Runefather on Magmadroth                 | a639-ae9a-e13c-8aa8 | Implemented (KH6e)             | KH6e |
+| Warrior-kings                                      | Auric Runefather on Magmadroth                 | cf4c-fa5b-4de6-d7b8 | Implemented (KH6e)             | KH6e |
+| Raging Inferno                                     | Auric Runefather on Magmadroth                 | 1f23-5a5f-4eb0-4dd6 | Implemented (KH6e)             | KH6e |
+| Volcanic Blood                                     | Auric Runefather on Magmadroth                 | ba56-25f9-f400-8bd2 | Implemented (KH6e)             | KH6e |
+| Battle Damaged                                     | Auric Runesmiter on Magmadroth                 | 6894-a125-ad09-3624 | Implemented (KH6e)             | KH6e |
+| Volcanic Blood                                     | Auric Runesmiter on Magmadroth                 | 35be-f798-d2ec-5021 | Implemented (KH6e)             | KH6e |
+| Runic Empowerment                                  | Auric Runesmiter on Magmadroth                 | e89b-36e7-1f65-8ff1 | Implemented (KH6e)             | KH6e |
+| Lashing Tail                                       | Auric Runesmiter on Magmadroth                 | 76df-fcd7-4867-63c8 | Implemented (KH6e)             | KH6e |
+| Battle Damaged                                     | Auric Runeson on Magmadroth                    | 15b2-1dd7-ab77-9885 | Implemented (KH6e)             | KH6e |
+| Volcanic Blood                                     | Auric Runeson on Magmadroth                    | d310-571d-ec8e-0554 | Implemented (KH6e)             | KH6e |
+| Packdroth                                          | Auric Runeson on Magmadroth                    | 0d0b-192c-89fe-15d9 | Implemented (KH6e, I716)       | KH6e |
+| Calamitous Crash                                   | Auric Runeson on Magmadroth                    | c348-537a-2eae-f904 | Implemented (KH6e)             | KH6e |
+| Volcanic Blood                                     | Auric Runeson on Magmadroth (Scourge of Aqshy) | 29fd-d9d1-fbb5-4777 | Implemented (KH6e)             | KH6e |
+| Battle Damaged                                     | Auric Runeson on Magmadroth (Scourge of Aqshy) | f9ef-6906-3fe8-27d8 | Implemented (KH6e)             | KH6e |
+| Fire, Blood and Vengeance                          | Auric Runeson on Magmadroth (Scourge of Aqshy) | 00ad-f195-2c54-6f8a | Implemented (KH6e, I712)       | KH6e |
+| Seeing Red                                         | Auric Runeson on Magmadroth (Scourge of Aqshy) | 84f8-3464-54eb-80ef | Implemented (KH6e)             | KH6e |
+| Rune of Dismay                                     | Reverberations of the Runes                    | 24b1-ff27-f0f4-14cd | Implemented (KH7)              | KH7  |
+| Rune of Courage                                    | Reverberations of the Runes                    | f4bf-03c0-aa4f-64ca | Implemented (KH7)              | KH7  |
+| Rune of the Furnace                                | Reverberations of the Runes                    | 2292-2f84-362a-679f | Implemented (KH7)              | KH7  |
+| Rune of Might                                      | Resonance of the Runes                         | ee0a-63f2-e4e5-2da9 | Implemented (KH7)              | KH7  |
+| Rune of Sanctuary                                  | Resonance of the Runes                         | a445-bf6d-6d8a-9666 | Implemented (KH7)              | KH7  |
+| Rune of Warding                                    | Resonance of the Runes                         | 200d-563d-8d04-f390 | Implemented (KH7)              | KH7  |
+| Recitation to Valaya                               | Ancestor God Recitations                       | 5420-f97f-7e56-71e1 | Implemented (KH7)              | KH7  |
+| Recitation to Gazul                                | Ancestor God Recitations                       | 6dfb-c535-0213-7da7 | Implemented (KH7)              | KH7  |
+| Recitation to Grimnir                              | Ancestor God Recitations                       | 0841-2f14-ea7c-0310 | Implemented (KH7, I721)        | KH7  |
+| Fury of Vulcatrix                                  | Vulkyn Gifts                                   | c658-f8c4-2b8b-80cf | Implemented (KH7)              | KH7  |
+| Ichor of the Ur-Salamander                         | Vulkyn Gifts                                   | 55c3-be96-fd2d-d801 | Implemented (KH7)              | KH7  |
+| Blazing Impetus                                    | Vulkyn Gifts                                   | 53d6-9419-fff1-4e76 | Implemented (KH7, I722)        | KH7  |
+| Summon Molten Infernoth                            | Magmic Invocations                             | 72b6-bec1-46fa-a02d | Implemented (KH7, I468)        | KH7  |
+| Summon Runic Fyrewall                              | Magmic Invocations                             | aa6f-7670-c51c-2cf  | Implemented (KH7, I468)        | KH7  |
+| Summon Zharrgron Flame-spitter                     | Magmic Invocations                             | 77-e88f-355b-645f   | Implemented (KH7, I468)        | KH7  |
+| Flamescarred                                       | Molten Infernoth (manifestation)               | 6786-1165-b1e6-b28f | Implemented (KH7, I723)        | KH7  |
+| Roaring Rune-fire                                  | Runic Fyrewall (manifestation)                 | ceca-c01c-a505-e490 | Implemented (KH7, I723)        | KH7  |
+| Magma Blast                                        | Zharrgron Flame-spitter (manifestation)        | 97c7-796b-448b-db56 | Implemented (KH7)              | KH7  |
 
 ## Summoned manifestations
 

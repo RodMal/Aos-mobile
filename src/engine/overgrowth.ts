@@ -82,8 +82,10 @@ export function overgrownTokenIds(
 ): string[] {
   const features = terrainFeatures(scenario, state);
   const ids = new Set<string>();
+  const bare = state.bareWyldwoods ?? [];
   for (const f of features) {
-    if (f.unit && f.unit.owner === player && isAwakenedWyldwood(scenario, f.unit)) ids.add(f.id);
+    if (!f.unit || f.unit.owner !== player || bare.includes(f.id)) continue;
+    if (isAwakenedWyldwood(scenario, f.unit)) ids.add(f.id);
   }
   const stored = state.overgrown?.[player] ?? [];
   for (const id of stored) if (features.some((f) => f.id === id)) ids.add(id);
@@ -108,6 +110,25 @@ export function giveOvergrownToken(state: GameState, player: PlayerId, featureId
   ];
   if (!both[player].includes(featureId)) both[player].push(featureId);
   state.overgrown = both;
+}
+
+/** Removes `player`'s overgrown token from `featureId`, an Awakened Wyldwood's own included. */
+export function removeOvergrownToken(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  featureId: string,
+): void {
+  const both: [string[], string[]] = [
+    [...(state.overgrown?.[0] ?? [])],
+    [...(state.overgrown?.[1] ?? [])],
+  ];
+  both[player] = both[player].filter((id) => id !== featureId);
+  state.overgrown = both;
+  const unit = state.units[featureId];
+  if (unit && isAwakenedWyldwood(scenario, unit) && !state.bareWyldwoods?.includes(featureId)) {
+    state.bareWyldwoods = [...(state.bareWyldwoods ?? []), featureId];
+  }
 }
 
 /** Creeping overgrowth range for a number of friendly tokens (Infinity: whole battlefield). */
@@ -208,6 +229,24 @@ export function inCreepingOvergrowth(
     }
   }
   return false;
+}
+
+/** True when a unit standing on `fps` would be within `player`'s creeping overgrowth. */
+export function footprintsInOvergrowth(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  fps: readonly Footprint[],
+): boolean {
+  const ids = overgrownTokenIds(scenario, state, player);
+  if (ids.length === 0) return false;
+  const range = creepingOvergrowthRange(ids.length);
+  return (
+    range === Infinity ||
+    terrainFeatures(scenario, state).some(
+      (f) => ids.includes(f.id) && featureDistance(scenario, f, fps) <= range + DIST_EPS,
+    )
+  );
 }
 
 /**

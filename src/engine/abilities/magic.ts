@@ -81,8 +81,8 @@ import {
   abilityShruggedOff,
   artefactShruggedOff,
   spellFocus,
+  spellFocusOf,
   spellRelay,
-  spendSpellFocus,
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
@@ -102,10 +102,21 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
   return level;
 }
 
-export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
+/** The unit's Wizard level: its warscroll's, or more while an ability gives it one (Ylthari). */
+export function wizardLevelOf(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
+  let level = p.wizard ?? 0;
+  for (const a of p.abilities) {
+    const given = getAbility(a.id)?.wizardLevel?.(unit, scenario) ?? 0;
+    if (given > level) level = given;
+  }
+  return level;
+}
+
+export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const power =
-    Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit)) + (unit.powerLevelBonus ?? 0);
+    Math.max(wizardLevelOf(scenario, unit), priestLevelOf(scenario, unit)) +
+    (unit.powerLevelBonus ?? 0);
   return Math.max(
     0,
     power -
@@ -141,8 +152,17 @@ function channelledWrathBonus(state: GameState, unit: UnitState): number {
 }
 
 /** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
-function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
+function unbindsAsWizard(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
+  // Molten Blessing: an effect gives it Wizard (1) for this ability.
+  if (
+    (unit.castsUsed ?? 0) < 1 &&
+    (state.effects ?? []).some(
+      (e) => e.targetUnit === unit.id && getAbility(e.id)?.effectUnbindsAsWizard,
+    )
+  ) {
+    return true;
+  }
   const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
   if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
   // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
@@ -166,8 +186,7 @@ function spendDizzyingRage(state: GameState, unit: UnitState): void {
 
 export function canCastSpells(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
-  return (p.wizard ?? 0) > 0 && remainingPowerLevel(scenario, unit) > 0;
+  return wizardLevelOf(scenario, unit) > 0 && remainingPowerLevel(scenario, unit) > 0;
 }
 
 export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
@@ -177,9 +196,8 @@ export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
 
 export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
   return (
-    ((p.wizard ?? 0) > 0 || priestLevelOf(scenario, unit) > 0) &&
+    (wizardLevelOf(scenario, unit) > 0 || priestLevelOf(scenario, unit) > 0) &&
     remainingPowerLevel(scenario, unit) > 0
   );
 }
@@ -437,7 +455,7 @@ export function magicOptionsForUnit(
   const usedByUnit = free && !uncounted ? [] : (unit.abilitiesUsed ?? []);
   const usedByArmy = free && !uncounted ? [] : (state.players[unit.owner].spellsAttempted ?? []);
   const canCast = free
-    ? unit.status === 'battlefield' && (profileOf(scenario, unit).wizard ?? 0) > 0
+    ? unit.status === 'battlefield' && wizardLevelOf(scenario, unit) > 0
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
@@ -589,7 +607,9 @@ export function eligibleUnbinders(
 ): UnitState[] {
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
-      (canCastSpells(scenario, u) || hasDizzyingRage(state, u) || unbindsAsWizard(scenario, u)) &&
+      (canCastSpells(scenario, u) ||
+        hasDizzyingRage(state, u) ||
+        unbindsAsWizard(scenario, state, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
         unitsWithin(scenario, caster, u, UNBIND_RANGE)),
@@ -1034,12 +1054,13 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
-    const focus = spellFocus(ctx.scenario, ctx.s, unit);
-    if (focus) {
-      spendSpellFocus(ctx.s, unit.owner, focus);
+    const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
+    const focus = focused?.from ?? null;
+    if (focused) {
+      spendEffect(ctx.s, focused.effect);
       ctx.events.push({
         t: 'note',
-        text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
+        text: `${unit.name}'s spell may be measured from ${focused.from.name} (${focused.effect.name}).`,
       });
     }
     markAbilityAttempted(
@@ -1138,9 +1159,13 @@ export function declareAbility(
     if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
       penalty += def.enemyTurnCastingModifier;
     }
+    // Arcane Osmosis: a D3 is added to each casting roll.
+    const osmosis = unitGrants(ctx.scenario, ctx.s, unit).castingRollD3;
     const bonus =
       takenBonus(taken) +
       penalty +
+      (osmosis ? rollD3(ctx, unit.owner, `${osmosis} (D3)`) : 0) +
+      (def.castingRollBonus?.(unit, ctx.scenario, ctx.s) ?? 0) +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +
@@ -1498,12 +1523,18 @@ function resolveChant(
     const otherId = legalTargets.find((id) => id !== target?.id);
     if (otherId) secondTarget = unitById(ctx.s, otherId);
   }
+  // A high chant that takes a second target: the player picks it with the answer (I651).
+  const others =
+    def.highChantSecondTarget && target && currentPoints >= (def.highChantThreshold ?? Infinity)
+      ? legalTargets.filter((id) => id !== target.id)
+      : [];
   ctx.s.stack.push({
     t: 'prayer',
     unit: unit.id,
     abilityId: def.id,
     ...(target ? { target: target.id } : {}),
     ...(secondTarget ? { secondTarget: secondTarget.id } : {}),
+    ...(others.length > 0 ? { secondTargets: others } : {}),
     ...(action.choice ? { choice: action.choice } : {}),
     die,
     points: currentPoints,
@@ -1511,11 +1542,22 @@ function resolveChant(
   return;
 }
 
-/** The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. */
+/**
+ * The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. A high
+ * chant with a second target also takes `use:<unit ID>` (that second target) and `use:none`.
+ */
 export function choosePrayer(ctx: StepCtx, action: Action): void {
   const frame = ctx.s.stack[ctx.s.stack.length - 1];
   if (frame?.t !== 'prayer') throw new IllegalActionError('There is no prayer to answer.');
-  if (action.t !== 'choose' || (action.value !== 'use' && action.value !== 'bank')) {
+  const value = action.t === 'choose' ? action.value : '';
+  let second = frame.secondTarget;
+  if (value.startsWith('use:') && frame.secondTargets) {
+    const id = value.slice('use:'.length);
+    if (id !== 'none' && !frame.secondTargets.includes(id)) {
+      throw new IllegalActionError('That unit cannot be the second target of this prayer.');
+    }
+    second = id === 'none' ? undefined : id;
+  } else if (value !== 'use' && value !== 'bank') {
     throw new IllegalActionError('Use the prayer now, or bank the ritual points.');
   }
   ctx.s.stack.pop();
@@ -1523,7 +1565,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
   const def = getAbility(frame.abilityId);
   if (!def) return;
   const cv = def.chantingValue ?? 4;
-  if (action.value === 'bank') {
+  if (value === 'bank') {
     if (!ritualPointsBarred(ctx.s, unit)) unit.ritualPoints = frame.points;
     ctx.events.push({
       t: 'chant',
@@ -1554,7 +1596,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
     return u && abilityShruggedOff(ctx, unit, u, def.id) ? undefined : u;
   };
   const prayerTarget = kept(frame.target);
-  const prayerSecond = kept(frame.secondTarget);
+  const prayerSecond = kept(second);
   if (frame.target && !prayerTarget) return;
   def.resolve?.({
     ctx,

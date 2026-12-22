@@ -3,6 +3,7 @@ import { HIDDEN_HUNTERS_ID } from '../../engine/abilities/seraphon.js';
 import { reserveDeployDef } from '../../engine/reserve.js';
 import { commandBlocker } from '../../rules/core/commands.js';
 import { TIME_FLOW_REROLL_ID, timeFlowReroll } from '../../engine/index.js';
+import { DEPLOY_CHOICE } from '../../engine/deployment.js';
 import { dispatch } from '../game/actions.js';
 import { beginDraft, editDraft, engageDraft, isChameleon } from '../game/draftActions.js';
 import { scenario } from '../game/engine.js';
@@ -78,6 +79,7 @@ export function PlacePanel() {
     ? `${inches(Math.round(reach.dist * 10) / 10)} from ${reach.caster.name} (max ${inches(reach.range)})`
     : null;
   const setUp = setUpLimits(scenario, state, draft.placement);
+  const top = state.stack[state.stack.length - 1];
   const n = draft.placement.models.length;
   const diceText =
     d.dice.length > 0
@@ -93,28 +95,30 @@ export function PlacePanel() {
           : 'Cancel';
   const note =
     d.reason === 'deploy'
-      ? 'Drag or rotate to set up wholly within your territory (>= 9" from enemy territory).'
+      ? 'Drag or rotate to set up wholly within the green area: your territory, at least 9" from the enemy\'s.'
       : d.reason === 'charge'
         ? 'Placed in contact with the nearest enemy. Drag to choose another spot within ½" of an enemy unit.'
         : d.reason === 'pileIn' && d.free
-          ? 'Free pile-in: you are no longer in combat, so each model may move up to 3" in any direction.'
+          ? `Free pile-in: you are no longer in combat, so each model may move up to ${inches(d.allowance)} in any direction.`
           : d.reason === 'pileIn'
-            ? 'Piled in towards the nearest enemy. Each model may move up to 3" and must not end further from it.'
+            ? `Piled in towards the nearest enemy. Each model may move up to ${inches(d.allowance)} and must not end further from it.`
             : d.reason === 'summon'
               ? 'Drag to set up wholly within range of the caster, then confirm.'
               : d.reason === 'relocate'
                 ? 'Drag to set up again where the ability allows, then confirm. Skip leaves the unit where it stands.'
                 : d.reason === 'replacement'
-                  ? 'Drag to set up wholly within your creeping overgrowth and more than 9" from all enemy units. Cancel takes the command back.'
+                  ? 'Drag to set up within the limits below, then confirm. Cancel takes it back.'
                   : d.reason === 'setUp'
                     ? 'Drag or rotate: more than 3" from objectives and enemy units, 12" from your other Wyldwoods, 1" from other terrain.'
                     : d.reason === 'powerThrough'
                       ? 'Move up to your allowance. You may stay in combat with the units you were fighting, or leave, but not enter combat with any other unit.'
-                      : draft.adjust
-                        ? `${tapWord()} a model, then drag anywhere to move it.`
-                        : finePointer()
-                          ? 'Drag anywhere to move the unit. The wheel zooms; Enter confirms.'
-                          : 'Drag anywhere to move the unit. Two fingers pan and zoom.';
+                      : top?.t === 'place' && top.endInOvergrowth
+                        ? 'The move must end within your creeping overgrowth and not in combat.'
+                        : draft.adjust
+                          ? `${tapWord()} a model, then drag anywhere to move it.`
+                          : finePointer()
+                            ? 'Drag anywhere to move the unit. The wheel zooms; Enter confirms.'
+                            : 'Drag anywhere to move the unit. Two fingers pan and zoom.';
   const canForwardToVictory =
     d.reason === 'charge' &&
     !unit.chargeRerolled &&
@@ -148,6 +152,35 @@ export function PlacePanel() {
           {diceText}
         </p>
       </header>
+      {d.deployChoices && (
+        <label className="deploy-next">
+          <span>Deploy next</span>
+          <select
+            className="select"
+            data-testid="deploy-next"
+            value={d.unit}
+            onChange={(e) => {
+              if (dispatch({ t: 'choose', value: `${DEPLOY_CHOICE}${e.target.value}` })) {
+                setDraft(null);
+              }
+            }}
+          >
+            {d.deployChoices.map((r) => (
+              <optgroup
+                key={r.regiment}
+                label={r.regiment === 0 ? "General's regiment" : `Regiment ${r.regiment}`}
+              >
+                {r.units.map((id) => (
+                  <option key={id} value={id}>
+                    {state.units[id]!.name}
+                    {state.units[id]!.models.length > 1 && ` (${state.units[id]!.models.length})`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
       {/* A fixed height (styles.css): a warning coming or going never moves the buttons below. */}
       <p
         className={`place-status ${first ? 'bad' : dist > 0 ? 'ok' : ''}`}

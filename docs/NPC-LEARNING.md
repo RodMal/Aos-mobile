@@ -1,6 +1,6 @@
 # Learning from real players' games
 
-**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`.
+**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is live since 2026-12-22; the rest is to be built.
 
 ## In short
 
@@ -13,8 +13,8 @@ Refitting the evaluation's five weights on more games is the last step, not the 
 
 ## What exists today
 
-- **The app already keeps finished games.** `src/ui/game/upload.ts` queues each one on the device since M5p (2026-11-29), up to 200 games or about 2 MB, and sends nothing because no service address is set. At 40 to 60 KB a game that is the last 35 to 50 games. The owner's own phone may hold real games today (RG4 lets them be saved to a file).
-- **The menu says games "are sent anonymously".** They are not sent, and nobody was asked. RG4 fixes both before any address is set.
+- **The app keeps finished games on the device** (`src/ui/game/upload.ts`, since M5p, 2026-11-29), up to 200 games or about 2 MB: at 40 to 60 KB a game, the last 35 to 50. The menu saves them to a file that training reads.
+- **Players who agree send theirs** to the game store (RG3, RG4). Nobody is asked, and nothing is sent, in a build without the store's address.
 - **Each player's NPC learns on their device** (`src/ai/memory.ts`, M5m). It never leaves the device and is unchanged by this plan.
 - **Training reads games from any faction** since RG2.
 
@@ -92,4 +92,4 @@ So a few hundred games fed into the weights would very likely change nothing a p
 - Settings live in Vercel, never in the repository: `DATABASE_URL` (set by the Neon integration), `GAMES_READ_SECRET`, `RATE_SALT`.
 - `pnpm games:fetch` downloads the games into a file for training. The file is never committed.
 
-Turning it on, in order: (1) the owner adds Neon to Vercel and accepts its terms; (2) the project, its two secrets and the table are set up; (3) a test game is sent, read back and deleted; (4) `VITE_GAMES_URL` is set for the GitHub Pages build, only after RG4 is merged.
+It is live since 2026-12-22 (project `aos-games`): a test game was sent, read back and deleted. `services/games/README.md` says how it is set up and deployed.

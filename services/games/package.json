@@ -2,11 +2,17 @@
   "name": "aos-games",
   "private": true,
   "type": "module",
+  "scripts": {
+    "build": "node migrate.mjs"
+  },
   "engines": {
     "node": "22.x"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
   }
 }

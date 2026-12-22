@@ -67,7 +67,7 @@ import type {
   UnitOption,
   UnitState,
 } from '../../engine/types.js';
-import { SERAPHON_PACK_ID } from './seraphon.js';
+import { asterismCount, moveOf, SERAPHON_PACK_ID } from './seraphon.js';
 import { titanicSlamOptions, TITANIC_SLAM_ID, useTitanicSlam } from './seraphonEnhancements.js';
 import { huanchiStartOfPhase } from './seraphonLores.js';
 import {
@@ -109,6 +109,8 @@ import {
   useWings,
   WINGS_OF_TEPOK_ID,
   wingsOptions,
+  answerMight,
+  MIGHT_KEY,
 } from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
@@ -147,6 +149,10 @@ export const THUNDEROUS_STRIKE_LAST_ID = 'e937-bbba-e679-ab18:strike-last';
 export const GAUNTLET_KEY = 'gauntletOfSerpents';
 /** The question of Tepok's Will at the end of the player's turn. */
 export const TEPOKS_WILL_KEY = 'tepoksWill';
+export const GUIDED_BY_THE_STARS_KEY = 'guidedByTheStars';
+export const GUIDED_BY_THE_STARS_ID = '52b7-c6ec-1f31-ff0b';
+const GUIDED_BY_THE_STARS_ASTERISMS = 4;
+const GUIDED_BY_THE_STARS_MAX = 3;
 
 const GUARDIAN_RANGE = 12;
 const DARK_OMENS_RANGE = 12;
@@ -626,6 +632,90 @@ function answerTepoksWill(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void
 
 registerAbility({ id: TEPOKS_WILL_ID, name: "Tepok's Will", kind: 'activated', bsdata: true });
 
+// ─── Guided by the Stars (Slann Starmaster) ────────────────────────────────────
+
+/** The units Guided by the Stars could move: friendly Seraphon units not in combat. */
+export function guidedByTheStarsTargets(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): UnitState[] {
+  return unitsOf(state, player).filter(
+    (u) =>
+      usable(scenario, u) &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      moveOf(scenario, state, u) > 0 &&
+      enemiesInCombat(scenario, state, u).length === 0,
+  );
+}
+
+/** The Slann that can use Guided by the Stars now, if any. */
+function guidedByTheStarsSlann(scenario: Scenario, state: GameState, player: PlayerId) {
+  if (armyUsedBattle(state, player, GUIDED_BY_THE_STARS_ID)) return undefined;
+  if (asterismCount(scenario, state, player) < GUIDED_BY_THE_STARS_ASTERISMS) return undefined;
+  return unitsOf(state, player).find(
+    (u) => usable(scenario, u) && carries(scenario, u, GUIDED_BY_THE_STARS_ID),
+  );
+}
+
+/**
+ * Guided by the Stars, at the start of the battle round: pick up to 3 units for a Normal Move
+ * (min 0, so it can be kept for a later round). The computer keeps it (I616).
+ */
+function askGuidedByTheStars(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  const slann = guidedByTheStarsSlann(scenario, s, player);
+  if (!slann) return;
+  const targets = guidedByTheStarsTargets(scenario, s, player);
+  if (targets.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    key: GUIDED_BY_THE_STARS_KEY,
+    player,
+    title: 'Guided by the Stars',
+    prompt: `${slann.name} can use Guided by the Stars (once per battle): pick up to 3 Seraphon units that are not in combat. Each can make a Normal Move as if it were your movement phase.`,
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: Math.min(GUIDED_BY_THE_STARS_MAX, targets.length),
+    units: true,
+    defaults: [],
+    data: { unit: slann.id },
+  });
+}
+
+function answerGuidedByTheStars(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { s, scenario } = ctx;
+  if (ids.length === 0) return;
+  const slann = guidedByTheStarsSlann(scenario, s, frame.player);
+  if (!slann) return;
+  const allowed = new Set(guidedByTheStarsTargets(scenario, s, frame.player).map((u) => u.id));
+  const picked = ids.filter((id) => allowed.has(id)).slice(0, GUIDED_BY_THE_STARS_MAX);
+  if (picked.length === 0) return;
+  markArmyBattle(s, frame.player, GUIDED_BY_THE_STARS_ID);
+  ctx.events.push({
+    t: 'note',
+    text: `Guided by the Stars: ${picked.map((id) => s.units[id]!.name).join(', ')} can make a Normal Move.`,
+  });
+  // The first picked unit moves first: its frame goes on top.
+  for (const id of [...picked].reverse()) {
+    s.stack.push({
+      t: 'place',
+      unit: id,
+      reason: 'normal',
+      allowance: moveOf(scenario, s, s.units[id]!),
+      dice: [],
+      extraMove: true,
+    });
+  }
+}
+
+registerAbility({
+  id: GUIDED_BY_THE_STARS_ID,
+  name: 'Guided by the Stars',
+  kind: 'activated',
+  bsdata: true,
+});
+
 // ─── Gauntlet of Serpents (Bastiladon with Ark of Sotek) ──────────────────────
 
 function gauntletOptions(
@@ -735,6 +825,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 3,
   highChantThreshold: 6,
+  highChantSecondTarget: true,
   target: { side: 'enemy', range: 12 },
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {
     if (!target) return;
@@ -782,6 +873,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   startOfRound(ctx, player) {
     traitsStartOfRound(ctx, player);
+    askGuidedByTheStars(ctx, player);
   },
   startOfPhase(ctx, player) {
     askStealthyStalkers(ctx, player);
@@ -929,6 +1021,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   onChoice(ctx, frame, ids) {
     if (frame.key === GAUNTLET_KEY) answerGauntlet(ctx, frame, ids);
     else if (frame.key === TEPOKS_WILL_KEY) answerTepoksWill(ctx, frame, ids);
+    else if (frame.key === GUIDED_BY_THE_STARS_KEY) answerGuidedByTheStars(ctx, frame, ids);
+    else if (frame.key === MIGHT_KEY) answerMight(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };

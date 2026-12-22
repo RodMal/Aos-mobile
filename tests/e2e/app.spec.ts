@@ -66,10 +66,14 @@ test('a full move: select, Move, drag the ghost, confirm', async ({ page }) => {
   await expect(page.getByTestId('measure')).toContainText('3');
   await page.getByTestId('place-confirm').click();
   await expect(page.getByTestId('place-panel')).toHaveCount(0);
+  // The strip under the top bar keeps the latest actions, at a fixed size (issue 225).
+  const strip = page.getByTestId('latest-actions');
+  await expect(strip.locator('.latest-line').first()).not.toBeEmpty();
+  const box = await strip.boundingBox();
+  expect(box!.height).toBeLessThanOrEqual(76);
   const after = await modelTablePos(page, '[data-unit-id="0:6"] [data-model="0"]');
   expect(after.x - before.x).toBeGreaterThan(2.5);
   expect(after.x - before.x).toBeLessThan(3.5);
-  // (The toast may already show the opponent's answer, such as a declined Redeploy.)
   await page.getByRole('button', { name: 'Log' }).click();
   await expect(page.getByTestId('log-list')).toContainText(/Dryads moved 3(\.\d)?"/);
 });

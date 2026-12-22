@@ -11,11 +11,15 @@ import {
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
   chargeExclusions,
+  coherencyRangeOf,
   effectOnlyGrants,
   hasEffectiveKeyword,
+  pileInBonusOf,
   pileInPrevented,
   pileInTarget,
+  pilesInThroughEnemyModels,
   setUpExclusionTest,
+  unitGrants,
 } from './abilities/effects.js';
 import {
   aliveIndices,
@@ -35,7 +39,12 @@ import {
   unitsOf,
   unitsWithin,
 } from './query.js';
-import { modelsOutsideOvergrowth } from './overgrowth.js';
+import {
+  footprintsInOvergrowth,
+  modelsOutsideOvergrowth,
+  terrainFeatures,
+  whollyWithinFeature,
+} from './overgrowth.js';
 import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
 import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
@@ -127,6 +136,8 @@ export interface PlaceRules {
     near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
     edge?: number;
     anywhere?: boolean;
+    /** Awaken Slumbering Spirits: wholly within `range` of this terrain feature. */
+    feature?: { id: string; range: number };
   };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
@@ -155,6 +166,8 @@ export interface PlaceRules {
    * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
    */
   noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
+  /** Vital Rangers: the move must end within the creeping overgrowth. */
+  endInOvergrowth?: boolean;
 }
 
 /**
@@ -229,6 +242,19 @@ export function checkMovePlacement(
         code: 'TOO_FAR',
         message: `Must be set up wholly within ${formatInches(rules.replacement.edge)} of a battlefield edge.`,
         models: placement.models.map((m) => m.i),
+      });
+    }
+  } else if (rules.reason === 'replacement' && rules.replacement?.feature) {
+    const { id, range } = rules.replacement.feature;
+    const feature = terrainFeatures(scenario, state).find((f) => f.id === id);
+    const away = placement.models
+      .filter((m) => !feature || !whollyWithinFeature(scenario, feature, [ends.get(m.i)!], range))
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `Must be set up wholly within ${formatInches(range)} of ${feature?.name ?? 'the terrain feature'}.`,
+        models: away,
       });
     }
   } else if (rules.reason === 'replacement' && !rules.replacement?.anywhere) {
@@ -373,20 +399,19 @@ export function checkMovePlacement(
   // Multiple Parts: each part within 3" (Soulsnare Shackles) or 9" (the two-part manifestations)
   // of at least 1 other part, not the unit's ½".
   const parts = partsOf(scenario, unit);
-  const coherency = parts
-    ? checkCoherencyFootprints(
-        alive.map((i) => ends.get(i)!),
-        parts.range,
-      )
-    : checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
+  const range = parts ? parts.range : coherencyRangeOf(scenario, unit);
+  const coherency = checkCoherencyFootprints(
+    alive.map((i) => ends.get(i)!),
+    range,
+  );
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message: parts
         ? `Each part must be within ${parts.range}" of at least 1 other part.`
         : coherency.required === 2
-          ? 'Each model must be within ½" of two others in its unit.'
-          : 'Each model must be within ½" of another model in its unit.',
+          ? `Each model must be within ${formatCoherency(range)} of two others in its unit.`
+          : `Each model must be within ${formatCoherency(range)} of another model in its unit.`,
       models: coherency.lacking.map((k) => alive[k]!),
     });
   }
@@ -495,6 +520,17 @@ export function checkMovePlacement(
     }
   }
 
+  // Vital Rangers: the move must end within the creeping overgrowth.
+  if (
+    rules.endInOvergrowth &&
+    !footprintsInOvergrowth(scenario, state, unit.owner, [...ends.values()])
+  ) {
+    violations.push({
+      code: 'OUTSIDE_TERRITORY',
+      message: 'This move must end within your creeping overgrowth.',
+    });
+  }
+
   // The Maw Opens: the move cannot end further from the nearest visible enemy unit.
   if (rules.noFurtherFrom) {
     const e = state.units[rules.noFurtherFrom.unit];
@@ -528,7 +564,12 @@ export function checkMovePlacement(
     const enemies =
       toward && toward.status === 'battlefield' && unitsWithin(scenario, unit, toward, COMBAT_RANGE)
         ? unitFootprints(scenario, toward)
-        : nearbyEnemyFootprints(scenario, state, unit, PILE_IN_DISTANCE + COMBAT_RANGE * 4);
+        : nearbyEnemyFootprints(
+            scenario,
+            state,
+            unit,
+            pileInDistance(scenario, state, unit) + COMBAT_RANGE * 4,
+          );
     const further: number[] = [];
     for (const m of placement.models) {
       const before = minGap(modelFootprint(scenario, unit, m.i), enemies);
@@ -631,7 +672,13 @@ export function checkMovePlacement(
   }
 
   if (!setUp) {
-    const blocked = pathBlockedModels(scenario, state, unit, placement);
+    const blocked = pathBlockedModels(
+      scenario,
+      state,
+      unit,
+      placement,
+      rules.reason === 'pileIn' && pilesInThroughEnemyModels(scenario, unit),
+    );
     if (blocked.length > 0) {
       violations.push({
         code: 'BLOCKED',
@@ -667,8 +714,21 @@ export function trunkViolations(
     .sort((a, b) => a - b);
 }
 
+/** A coherency range as printed: ½" or 2". */
+export const formatCoherency = (range: number): string => (range === 0.5 ? '½"' : `${range}"`);
+
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
+
+/**
+ * How far `unit` can pile in now: 3", more with an ability that says so (Graceful Leaps,
+ * Unwavering Vigilance), less what an ability takes off, to a minimum of 1".
+ */
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number => {
+  const g = unitGrants(scenario, state, unit);
+  const bonus = pileInBonusOf(scenario, unit) + (g.pileInBonus ?? 0);
+  return Math.max(1, PILE_IN_DISTANCE + bonus - (g.pileInPenalty ?? 0));
+};
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

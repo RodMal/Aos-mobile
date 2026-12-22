@@ -390,7 +390,7 @@ export function Board() {
         <OvergrowthReachLayer />
         <OvergrowthLayer />
         <RangeLayer />
-        <UnitsLayer />
+        <UnitsLayer rot={rot} />
         <OvergrowthLayer onUnits />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />

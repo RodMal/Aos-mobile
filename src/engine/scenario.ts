@@ -5,6 +5,7 @@ import type { Side } from '../data/map-schema.js';
 import { buildProfile, type UnitProfile } from '../data/profile.js';
 import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import { MULTIPLE_PARTS } from './abilities/manifestations.js';
+import { getAbility } from './abilities/effects.js';
 import type { Scenario } from './types.js';
 
 /** Manifestations a faction's units set up outside its manifestation lore (the Avatar of Khaine). */
@@ -19,6 +20,39 @@ export interface ScenarioOptions {
   rounds?: number;
 }
 
+const HANDS_OF_THE_EVERQUEEN_ID = '95a7-7f72-7aee-d38c';
+
+/** The profile a battlefield terrain feature has while a spell is measured from it. */
+export const terrainFocusProfileId = (featureId: string): string => `terrain:${featureId}`;
+
+/** `like`'s profile with nothing but the outline of terrain feature `t` as its base. */
+const terrainFocusProfile = (
+  like: UnitProfile,
+  t: Battlefield['terrain'][number],
+): UnitProfile => ({
+  ...like,
+  id: terrainFocusProfileId(t.id),
+  warscrollId: terrainFocusProfileId(t.id),
+  name: t.name,
+  keywords: [],
+  weapons: [],
+  abilities: [],
+  wizard: 0,
+  priest: 0,
+  ward: null,
+  points: 0,
+  isHero: false,
+  models: [
+    {
+      ...like.models[0]!,
+      base: {
+        kind: 'outline',
+        points: t.polygon.map(([x, y]) => [x - t.centre[0], y - t.centre[1]] as const),
+      },
+    },
+  ],
+});
+
 /** Builds the static description of a game from two army lists. */
 export function createScenario(
   lists: [ArmyList, ArmyList],
@@ -28,6 +62,13 @@ export function createScenario(
   const armies: Scenario['armies'] = [resolveArmy(lists[0]), resolveArmy(lists[1])];
   const profiles: Record<string, UnitProfile> = {};
   for (const army of armies) {
+    for (const unit of army.units) {
+      // Innate Resonance: an enhancement that changes the profile gives the unit one of its own.
+      for (const e of unit.enhancements) {
+        const enhance = getAbility(e.ability.id)?.enhancesProfile;
+        if (enhance) unit.profile = { ...enhance(unit.profile), id: `${unit.profile.id}:enhanced` };
+      }
+    }
     for (const unit of army.units) profiles[unit.profile.id] = unit.profile;
     if (army.factionTerrain) {
       const ft = army.factionTerrain;
@@ -77,6 +118,16 @@ export function createScenario(
         profile.models = Array.from({ length: parts.parts }, () => profile.models[0]!);
       }
       profiles[ws.id] = profile;
+    }
+  }
+  // Hands Of The Everqueen: a spell measured from a terrain feature, standing in as a unit.
+  for (const army of armies) {
+    const lady = army.units.find((u) =>
+      u.profile.abilities.some((a) => a.id === HANDS_OF_THE_EVERQUEEN_ID),
+    );
+    if (!lady) continue;
+    for (const t of battlefield.terrain) {
+      profiles[terrainFocusProfileId(t.id)] = terrainFocusProfile(lady.profile, t);
     }
   }
   const attackerSide = battlefield.attackerSide;
