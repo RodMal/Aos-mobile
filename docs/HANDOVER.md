@@ -201,7 +201,7 @@ A saved game is its seed plus its actions, replayed on load, so a rules change c
 Everything the app keeps on the player's device lives in browser `localStorage`:
 
 - `aos-mobile:game` (`SAVE_KEY` in `src/ui/game/store.ts`): the current game's `GameRecord`, written on every action and on `newGame`, and replayed on load to offer Continue on `StartScreen.tsx`.
-- `aos.games.outbox`, `aos.games.deviceId`, `aos.games.last` (`src/ui/game/upload.ts`): anonymous finished-game upload queue (capped at 200 games / ~2 MB, core-faction games only; sent when `VITE_GAMES_URL` is configured, drained on HTTP 2xx or 409) and a random UUID.
+- `aos.games.outbox`, `aos.games.deviceId`, `aos.games.last` (`src/ui/game/upload.ts`): finished games on this device (capped at 200 games / ~2 MB, core-faction games only) and a random UUID. A game is sent only when `VITE_GAMES_URL` is configured **and** the player agreed (`share` on the queued game); it leaves the queue on HTTP 2xx or 409. List titles are replaced before sending (`outgoing`). `aos.games.share` (`src/ui/game/sharing.ts`, RG4): the player's answer, `on` or `off`, absent until they are asked. The menu saves the queued games to a file that `pnpm train GAMES=<file>` reads.
 - `aos.lists` (`LISTS_KEY` in `src/ui/lists/savedLists.ts`): player-saved custom army lists (editable, deletable, and importable from GW app share text, New Recruit plain text or JSON via `src/data/listImport.ts` and `src/ui/lists/ImportListModal.tsx`).
 - `aos.npc.memory` (`MEMORY_KEY` in `src/ui/npc/memory.ts`): the NPC's learned memory of the owner's games (M5m, below); `aos.npc.gameMemory` (`GAME_MEMORY_KEY`): the memory the current game started with.
 

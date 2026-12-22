@@ -26,7 +26,8 @@
     "data:extract": "node scripts/extract-data.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",
-    "game-hashes": "tsx scripts/game-hashes.ts"
+    "game-hashes": "tsx scripts/game-hashes.ts",
+    "games:fetch": "tsx scripts/games-fetch.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -35,7 +36,9 @@
     "zustand": "5.0.16"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "^10.0.1",
+    "@neondatabase/serverless": "1.2.2",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

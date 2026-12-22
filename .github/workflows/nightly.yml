@@ -1,0 +1,37 @@
+name: Nightly
+
+# The learning tests on main, every night, because pull requests that do not change the computer
+# opponent skip them. A failure opens an issue, or adds to the one that is open.
+on:
+  schedule:
+    - cron: '23 10 * * *' # 2:23 or 3:23 AM in Los Angeles
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+
+jobs:
+  learning:
+    uses: ./.github/workflows/learning.yml
+
+  report:
+    needs: learning
+    if: ${{ !cancelled() && needs.learning.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: 'Nightly learning tests fail on main'
+      BODY: 'Failed at ${{ github.sha }}: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. One of the changes merged since the last good night made the opponent that learns from the player too weak.'
+    steps:
+      - name: Report the failure
+        run: |
+          open="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$BODY"
+          else gh issue create --title "$TITLE" --body "$BODY"; fi

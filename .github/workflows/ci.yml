@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +15,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which jobs this change can do without (scripts/ci/scope.mjs). Main runs all of them.
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          node --test scripts/ci/scope.test.mjs
+          # A pull request is checked out as its merge into main, so HEAD^1 is main.
+          files=""
+          [ "$EVENT" != "pull_request" ] || files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "$files" | node scripts/ci/scope.mjs | tee -a "$GITHUB_OUTPUT"
+
   static:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -43,6 +66,8 @@ jobs:
         run: pnpm test
 
   sim:
+    needs: scope
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'sim') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -67,10 +92,20 @@ jobs:
         env:
           SIM_SEEDS: '20'
           SIM_SHARD: ${{ matrix.shard }}/4
+          SIM_WITHOUT_LEARNING: '1'
+
+  # The two tests of how the opponent learns (M5m), about 12 minutes each. On a pull request only
+  # when it changes the opponent; nightly.yml runs them on main every night.
+  learning:
+    needs: scope
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'learning') }}
+    uses: ./.github/workflows/learning.yml
 
   # The champion gate (M5f): see tests/strength/gate.test.ts. Each shard plays every 12th game and
   # uploads its results; `strength-verdict` judges them all.
   strength:
+    needs: scope
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'strength') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -108,7 +143,8 @@ jobs:
           if-no-files-found: error
 
   strength-verdict:
-    needs: strength
+    needs: [scope, strength]
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'strength-verdict') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -134,6 +170,8 @@ jobs:
         run: pnpm strength:verdict strength-out
 
   build:
+    needs: scope
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'build') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -160,7 +198,8 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    needs: build
+    needs: [scope, build]
+    if: ${{ !contains(fromJSON(needs.scope.outputs.skip), 'e2e') }}
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
@@ -222,12 +261,24 @@ jobs:
           path: playwright-report
           retention-days: 7
 
-  # One stable check name for branch protection: fails unless every job above succeeded.
+  # One stable check name for branch protection: fails unless every job above succeeded, or was
+  # skipped because `scope` said so. On a draft it has another name, so that nobody takes the short
+  # checks for the full ones: marking the draft ready runs those.
   ci-ok:
+    name: ${{ github.event.pull_request.draft && 'draft-ok (mark ready for the full checks)' || 'ci-ok' }}
     if: always()
-    needs: [static, sim, strength, strength-verdict, build, e2e]
+    needs: [scope, static, sim, learning, strength, strength-verdict, build, e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false" ]
+          jq -e '
+            (.scope.outputs.skip // "[]" | fromjson) as $skip
+            | to_entries
+            | map(select(.value.result != "success"))
+            | map(select(.value.result != "skipped" or (.key | IN($skip[]) | not)))
+            | map("\(.key): \(.value.result)")
+            | if length == 0 then "all succeeded; not needed: \($skip | join(", "))"
+              else (join("\n") | halt_error(1)) end' <<< "$NEEDS"
