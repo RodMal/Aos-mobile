@@ -2515,6 +2515,14 @@ button {
     animation: none;
   }
 }
+/* Over a drawer it sits at the bottom, clear of the drawer's own buttons. */
+.peek-bar.low {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+.app:has(.peek-bar.low) .drawer-body {
+  padding-bottom: 84px;
+}
 .modal .row-chips,
 .prompt-panel .row-chips {
   display: flex;
