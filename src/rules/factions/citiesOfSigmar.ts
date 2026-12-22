@@ -65,7 +65,7 @@ import {
   footprintOuterRadius,
   polygonDistance,
 } from '../../geom/index.js';
-import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
+import { pileInDistance, cornerRegions } from '../../engine/movement.js';
 import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
@@ -396,6 +396,8 @@ function hurlOption(scenario: Scenario, state: GameState, unit: UnitState): Reac
   if (state.phase !== 'combat' || unit.status !== 'battlefield' || !underOrders(state, unit)) {
     return [];
   }
+  // Faction terrain can be under orders (it is a Cities of Sigmar unit) but has no melee weapons.
+  if (profileOf(scenario, unit).isFactionTerrain) return [];
   if (armyUsed(state, unit.owner, HURL_THEM_BACK_ID)) return [];
   if (!enemiesInCombat(scenario, state, unit).some((e) => e.charged)) return [];
   return [
@@ -2259,6 +2261,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 3,
   highChantThreshold: 7,
+  highChantSecondTarget: true,
   unlimited: true,
   target: FRIENDLY_COS,
   resolve: ({ ctx, unit, target, secondTarget }) => {
@@ -2308,6 +2311,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 5,
   highChantThreshold: 10,
+  highChantSecondTarget: true,
   target: FRIENDLY_COS,
   resolve: ({ ctx, unit, target, secondTarget }) => {
     for (const t of withPious(ctx, unit, [target, secondTarget])) {
@@ -4688,6 +4692,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 5,
   highChantThreshold: 10,
+  highChantSecondTarget: true,
   target: { ...FRIENDLY_COS, keywords: [COS, DUARDIN] },
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {
     for (const t of [target, (roll ?? 0) >= 10 ? secondTarget : undefined]) {
@@ -5024,7 +5029,7 @@ CS8_ACTIVATED.push(
           t: 'place',
           unit: t.id,
           reason: 'pileIn',
-          allowance: PILE_IN_DISTANCE,
+          allowance: pileInDistance(ctx.scenario, ctx.s, t),
           dice: [],
         });
       }

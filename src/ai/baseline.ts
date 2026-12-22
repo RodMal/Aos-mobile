@@ -1156,7 +1156,10 @@ function mainAction(
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'shoot')) continue;
         const { allocations, value } = bestAllocations(engine, state, unit, 'shoot', opts);
         if (allocations.length === 0) continue;
-        const allOutAttack = value >= 2 && canAllOutAttack(state, unit);
+        const allOutAttack =
+          value >= 2 &&
+          canAllOutAttack(state, unit) &&
+          !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit);
         return {
           t: 'shoot',
           unit: unit.id,

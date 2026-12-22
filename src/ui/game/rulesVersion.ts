@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 95;
+export const RULES_VERSION = 97;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -35,6 +35,9 @@ export const RULES_VERSION = 95;
 // 93 — D1g: Priestly Attendants (Slann Starmaster), 2026.
 // 94 — D1g: Dead for Innumerable Ages (Lord Kroak), 2026.
 // 95 — D1g: Will of the Slann (Slann Starmaster), 2026.
+// 96 — Faction terrain has its own base sizes (the Shrine of Dark Tribute, Dawner's Triumph, the
+//      Argent Shard, the Skull Altar, the Mawpit and the Great Mawpot).
+// 97 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

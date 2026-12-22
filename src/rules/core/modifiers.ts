@@ -15,6 +15,8 @@ import '../factions/citiesOfSigmar.js';
 import '../factions/ogorMawtribes.js';
 import '../factions/bladesOfKhorne.js';
 import '../factions/disciplesOfTzeentch.js';
+import '../factions/khazaliteHolds.js';
+import '../factions/khazaliteNpc.js';
 import '../factions/seraphonExtension.js';
 import type { AttackMods } from '../../engine/expected.js';
 import { hasKeyword } from '../../engine/query.js';

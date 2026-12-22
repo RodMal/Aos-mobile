@@ -105,6 +105,12 @@ function optionMatches(option: RegimentOption, unit: Warscroll): boolean {
   return option.warscrollIds?.includes(unit.id) ?? false;
 }
 
+/**
+ * An option without a cap. The data prints "any number" of a hero group (Kromdron Nobles,
+ * Bloodbound Warmongers) as a cap of 0 that the leader lifts, and the parser keeps the 0 (I701).
+ */
+const isUncapped = (o: RegimentOption): boolean => !o.max;
+
 /** The units (heroes and others) this leader's regiment options allow. */
 export function regimentUnitChoices(faction: FactionSlug, leader: Warscroll): Warscroll[] {
   return factionOf(faction).warscrolls.filter(
@@ -124,11 +130,11 @@ function regimentFits(leader: Warscroll, units: Warscroll[]): number[] {
   units.forEach((u, i) => {
     const any = options.filter((o) => optionMatches(o, u));
     if (any.length === 0) unmatched.push(i);
-    else if (!any.some((o) => o.max === undefined)) capped.push(i);
+    else if (!any.some(isUncapped)) capped.push(i);
   });
   const slots: number[] = [];
   options.forEach((o, k) => {
-    for (let n = 0; n < (o.max ?? 0); n++) slots.push(k);
+    for (let n = 0; n < (isUncapped(o) ? 0 : o.max!); n++) slots.push(k);
   });
   const owner = new Array<number>(slots.length).fill(-1);
   const assign = (i: number, seen: boolean[]): boolean => {
@@ -358,7 +364,13 @@ export function checkList(list: ArmyList): ListCheck {
   return { points, limit, legal: problems.length === 0, problems };
 }
 
-/** The faction's terrain piece, if it has one. */
+/** The faction's terrain pieces: a list takes one of them (Ogor Mawtribes have two). */
+export function factionTerrainsOf(faction: FactionSlug): Warscroll[] {
+  return factionOf(faction).warscrolls.filter(isFactionTerrain);
+}
+
+/** The piece a new list starts with, if the faction has one: a free one before one with points. */
 export function factionTerrainOf(faction: FactionSlug): Warscroll | null {
-  return factionOf(faction).warscrolls.find(isFactionTerrain) ?? null;
+  const pieces = factionTerrainsOf(faction);
+  return pieces.find((w) => !w.points) ?? pieces[0] ?? null;
 }

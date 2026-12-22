@@ -140,6 +140,8 @@ function stripTrailingPoints(s: string): { text: string; points: number | null }
       /\s*(?:[-–—]\s*)?\[\s*(\d+)\s*(?:pts?|points?)?\s*\]$/i,
       // "(410 pts)" or "(410)"
       /\s*(?:[-–—]\s*)?\(\s*(\d+)\s*(?:pts?|points?)?\s*\)$/i,
+      // "(10) Points", as the app writes an enhancement's price
+      /\s*(?:[-–—]\s*)?\(\s*(\d+)\s*\)\s*(?:pts?|points?)$/i,
       // "- 410 pts" or "410 pts"
       /\s+(?:[-–—]\s*)?(\d+)\s*(?:pts?|points?)$/i,
     ];

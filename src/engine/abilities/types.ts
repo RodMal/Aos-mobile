@@ -1,4 +1,4 @@
-import type { Weapon } from '../../data/profile.js';
+import type { UnitProfile, Weapon } from '../../data/profile.js';
 import type { AttackSituation, Modifier } from '../../rules/core/modifiers.js';
 import type { Ctx } from '../ctx.js';
 import type { StepCtx } from '../damage.js';
@@ -43,6 +43,10 @@ export interface UnitGrants {
   cannotMove?: boolean;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
+  /** Negative modifiers to the unit's control score are ignored (Icon of Grimnir). */
+  ignoreNegativeControlScore?: boolean;
+  /** Subtracted from the unit's pile-in moves, to a minimum of 1" (Stalwart Resolve). */
+  pileInPenalty?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -267,6 +271,8 @@ export interface AbilityDefinition {
   enemyTurnCastingModifier?: number;
   chantingValue?: number;
   highChantThreshold?: number;
+  /** The high chant's bonus is "you can pick another eligible unit to be a second target". */
+  highChantSecondTarget?: true;
   summonWarscrollId?: string;
   summonRange?: number;
   summonMinEnemyGap?: number;
@@ -424,6 +430,35 @@ export interface AbilityDefinition {
     state: GameState,
   ) => Weapon;
   /**
+   * A battle trait: the weapon as `unit`, any unit of an army that has the trait, uses it
+   * (Gazul, Remember the Fallen!: +1 Attacks while half its models are slain).
+   */
+  battleTraitWeaponFor?: (
+    unit: UnitState,
+    weapon: Weapon,
+    scenario: Scenario,
+    state: GameState,
+  ) => Weapon;
+  /**
+   * While an ActiveEffect of this id is on a Hero: true when `attacker` ignores 'Guarded Hero' on
+   * it when picking targets for its shooting attacks (Grudgebearer's Accusation).
+   */
+  effectIgnoresGuardedHero?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    scenario: Scenario,
+  ) => boolean;
+  /**
+   * An enhancement: the profile of the unit that carries it, given its warscroll's (Innate
+   * Resonance: Wizard (1)). Worked out once, when the game is set up.
+   */
+  enhancesProfile?: (profile: UnitProfile) => UnitProfile;
+  /**
+   * While an ActiveEffect of this id is on a unit, it can use the 'Unbind' ability as if it had
+   * Wizard (1), even with no power level of its own (Molten Blessing).
+   */
+  effectUnbindsAsWizard?: boolean;
+  /**
    * While an ActiveEffect with `effect.id === def.id` is on a unit (`targetUnit`), the next
    * casting or chanting roll it makes rolls one extra dice and keeps the highest (2 of 3 for a
    * casting roll, 1 of 2 for a chanting roll); the effect is then used up.
@@ -512,6 +547,22 @@ export interface AbilityDefinition {
     state: GameState,
   ) => boolean;
   /**
+   * Like `effectHidesUnit`, for an effect that hides units other than its target: the definition
+   * decides which (Rune of Sanctuary: friendly units near the caster).
+   */
+  effectAuraHidesUnit?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    target: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * The enemy units a unit with this ability can pick as targets of its combat attacks, given
+   * those it could pick without it (A Glorious Doom: Heroes and Monsters first).
+   */
+  fightTargets?: (scenario: Scenario, state: GameState, targets: UnitState[]) => UnitState[];
+  /**
    * While an ActiveEffect of this id is on `attacker`, the unit its melee attacks must all target
    * when that unit is in combat with it (Murderous Duellist), else undefined.
    */
@@ -552,6 +603,18 @@ export interface AbilityDefinition {
    */
   saveRetaliation?: (mode: 'shoot' | 'fight', saveDice: readonly number[]) => number;
   /**
+   * The same for an ability that needs the game to answer (Volcanic Blood: D3 for each save roll
+   * of 1 while its prayer is on the unit), on a unit whose warscroll has it.
+   */
+  saveRollsHurt?: (ctx: StepCtx, unit: UnitState, saveDice: readonly number[]) => number;
+  /** The same for an effect on the target of the combat attacks (Ichor of the Ur-Salamander). */
+  effectSaveRollsHurt?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    unit: UnitState,
+    saveDice: readonly number[],
+  ) => number;
+  /**
    * A reaction to a casting, chanting or unbinding roll declared by a friendly `actor`: who may
    * use it (`holder`, a unit with this ability) and what it does. `use` pays for it and returns
    * the bonus to that roll (Talismans of Shadow).
@@ -567,6 +630,16 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number;
+  /**
+   * A unit whose warscroll has this ability: the dice rolled for each of its models slain by a
+   * combat attack, and the roll from which each is 1 mortal damage on the attacking unit
+   * (Berserk Fury).
+   */
+  slainDice?: (
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => { dice: number; on: number };
   rollReaction?: {
     kinds: readonly ('cast' | 'chant' | 'unbind')[];
     /** `abilityId` is the Spell or Prayer ability declared, when the roll is a casting or chanting roll. */

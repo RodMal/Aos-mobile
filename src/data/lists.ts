@@ -416,6 +416,8 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
     { name: 'Ironweld Great Cannon', regiment: 2 },
     { name: 'Battlemage', regiment: 3 },
   ],
+  // Free, and missing from the list as it came (issue 226).
+  factionTerrain: "Dawner's Triumph",
 };
 
 /**
@@ -528,6 +530,40 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
 };
 
 /**
+ * The owner's default Khazalite Holds list (2026-12-22): 1980 points of units and enhancements
+ * (Thrynn's 350 includes Innate Resonance) and 10 for Primal Energy. As sent, it named no
+ * faction terrain; it takes the free Magmic Battleforge (issue 226, I720).
+ */
+export const KHAZALITE_HOLDS_BOATS_AND_HOES: ArmyList = {
+  id: 'khazalite-holds-boats-and-hoes',
+  title: 'Khazalite Holds: Boats and Hoes',
+  faction: 'khazalite-holds',
+  formation: 'War Callers',
+  spellLore: 'Resonance of the Runes',
+  prayerLore: 'Ancestor God Recitations',
+  manifestationLore: 'Primal Energy',
+  tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
+  units: [
+    { name: 'High Kyng Valankrom', regiment: 0, general: true },
+    { name: 'Clanshields', regiment: 0, reinforced: true },
+    { name: 'Stonebreaker Mortar', regiment: 0 },
+    { name: 'Valayan Guardians with Rune Axes and Shields', regiment: 0 },
+    { name: 'Valayan Guardians with Runic Halberds', regiment: 0, reinforced: true },
+    { name: 'Gotrek Gurnisson', regiment: 1 },
+    {
+      name: 'Thrynn on War Throne',
+      regiment: 2,
+      enhancements: ['Flamescale Rune Cloak', 'Innate Resonance'],
+    },
+    { name: 'Valayan Guardians with Rune Axes and Shields', regiment: 2 },
+    { name: 'Auric Runesmiter', regiment: 3 },
+    { name: 'Runewright', regiment: 4 },
+  ],
+  // Free, and missing from the list as it came (issue 226).
+  factionTerrain: 'Magmic Battleforge',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -546,6 +582,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   OGOR_MAWTRIBES_LVO_2026,
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
 ];
 
 /**

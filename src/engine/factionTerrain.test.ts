@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import { findWarscroll, type FactionSlug } from '../data/catalog.js';
+import {
+  builtInLists,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../data/lists.js';
+import { buildProfile } from '../data/profile.js';
+import { factionTerrainOf } from '../rules/army/legality.js';
 import { coveringFireAllocations } from './eligibility.js';
 import {
   createEngine,
@@ -57,6 +64,30 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     expect(profileOf(scenario, units[REALMSHAPER]!).models).toEqual([
       { base: { kind: 'rect', lengthMm: 152.4, widthMm: 152.4 }, champion: false },
     ]);
+  });
+
+  it("uses the base size the data gives, and the owner's approximate size where it gives none (I653)", () => {
+    const base = (faction: FactionSlug, name: string) =>
+      buildProfile(findWarscroll(faction, name)).models.map((m) => m.base);
+    const round = (diameterMm: number) => [{ kind: 'round', diameterMm }];
+    expect(base('daughters-of-khaine', 'Shrine of Dark Tribute')).toEqual(round(130));
+    expect(base('cities-of-sigmar', "Dawner's Triumph")).toEqual(round(100));
+    expect(base('disciples-of-tzeentch', 'Argent Shard')).toEqual(round(80));
+    // "Use model" in the data: the owner's approximate sizes (2026-12-22).
+    expect(base('blades-of-khorne', 'Skull Altar')).toEqual([
+      { kind: 'rect', lengthMm: 135, widthMm: 80 },
+    ]);
+    const oval = (lengthMm: number, widthMm: number) => [{ kind: 'oval', lengthMm, widthMm }];
+    expect(base('ogor-mawtribes', 'Mawpit')).toEqual(oval(240, 145));
+    expect(base('ogor-mawtribes', 'Great Mawpot')).toEqual(oval(175, 100));
+  });
+
+  it('every built-in list with room for its faction terrain takes it (issue 226)', () => {
+    const without = builtInLists().filter((l) => !l.factionTerrain);
+    // Raptadon Hunters is 2000 points and the Realmshaper Engine costs 20: the owner's call.
+    expect(without.map((l) => l.id)).toEqual(['seraphon-raptadon-hunters']);
+    // A new list starts with the free piece where a faction has two.
+    expect(factionTerrainOf('ogor-mawtribes')?.name).toBe('Mawpit');
   });
 
   it('treats the crescent as concave: a base in its hollow is close but does not overlap', () => {

@@ -4,6 +4,7 @@ import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import bladesOfKhorneJson from '../../data/factions/blades-of-khorne.json';
 import disciplesOfTzeentchJson from '../../data/factions/disciples-of-tzeentch.json';
+import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
@@ -22,7 +23,8 @@ export type CoreFactionSlug =
   | 'cities-of-sigmar'
   | 'ogor-mawtribes'
   | 'blades-of-khorne'
-  | 'disciples-of-tzeentch';
+  | 'disciples-of-tzeentch'
+  | 'khazalite-holds';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -39,6 +41,7 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'ogor-mawtribes',
   'blades-of-khorne',
   'disciples-of-tzeentch',
+  'khazalite-holds',
 ];
 
 export interface Lore {
@@ -71,6 +74,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
   'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
+  'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */
@@ -199,11 +203,19 @@ export function matchFaction(name: string): FactionSlug | null {
   return null;
 }
 
+/** A normalised name with the plural "s" of each word dropped. */
+const singular = (name: string): string => name.replace(/s\b/g, '');
+
 /** Finds a warscroll in one faction by name, or null when not present. */
 export function matchWarscroll(faction: FactionSlug, name: string): Warscroll | null {
   const want = normalizeName(name);
   if (!want) return null;
-  return factionOf(faction).warscrolls.find((w) => normalizeName(w.name) === want) ?? null;
+  const { warscrolls } = factionOf(faction);
+  const exact = warscrolls.find((w) => normalizeName(w.name) === want);
+  if (exact) return exact;
+  // The app and the data can differ by a plural ("Rune Axe and Shields", "Rune Axes and Shields").
+  const loose = warscrolls.filter((w) => singular(normalizeName(w.name)) === singular(want));
+  return loose.length === 1 ? loose[0]! : null;
 }
 
 /** Finds a battle formation in one faction by name, or null when not present. */

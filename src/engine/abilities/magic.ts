@@ -141,8 +141,17 @@ function channelledWrathBonus(state: GameState, unit: UnitState): number {
 }
 
 /** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
-function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
+function unbindsAsWizard(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
+  // Molten Blessing: an effect gives it Wizard (1) for this ability.
+  if (
+    (unit.castsUsed ?? 0) < 1 &&
+    (state.effects ?? []).some(
+      (e) => e.targetUnit === unit.id && getAbility(e.id)?.effectUnbindsAsWizard,
+    )
+  ) {
+    return true;
+  }
   const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
   if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
   // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
@@ -589,7 +598,9 @@ export function eligibleUnbinders(
 ): UnitState[] {
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
-      (canCastSpells(scenario, u) || hasDizzyingRage(state, u) || unbindsAsWizard(scenario, u)) &&
+      (canCastSpells(scenario, u) ||
+        hasDizzyingRage(state, u) ||
+        unbindsAsWizard(scenario, state, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
         unitsWithin(scenario, caster, u, UNBIND_RANGE)),
@@ -1498,12 +1509,18 @@ function resolveChant(
     const otherId = legalTargets.find((id) => id !== target?.id);
     if (otherId) secondTarget = unitById(ctx.s, otherId);
   }
+  // A high chant that takes a second target: the player picks it with the answer (I651).
+  const others =
+    def.highChantSecondTarget && target && currentPoints >= (def.highChantThreshold ?? Infinity)
+      ? legalTargets.filter((id) => id !== target.id)
+      : [];
   ctx.s.stack.push({
     t: 'prayer',
     unit: unit.id,
     abilityId: def.id,
     ...(target ? { target: target.id } : {}),
     ...(secondTarget ? { secondTarget: secondTarget.id } : {}),
+    ...(others.length > 0 ? { secondTargets: others } : {}),
     ...(action.choice ? { choice: action.choice } : {}),
     die,
     points: currentPoints,
@@ -1511,11 +1528,22 @@ function resolveChant(
   return;
 }
 
-/** The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. */
+/**
+ * The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. A high
+ * chant with a second target also takes `use:<unit ID>` (that second target) and `use:none`.
+ */
 export function choosePrayer(ctx: StepCtx, action: Action): void {
   const frame = ctx.s.stack[ctx.s.stack.length - 1];
   if (frame?.t !== 'prayer') throw new IllegalActionError('There is no prayer to answer.');
-  if (action.t !== 'choose' || (action.value !== 'use' && action.value !== 'bank')) {
+  const value = action.t === 'choose' ? action.value : '';
+  let second = frame.secondTarget;
+  if (value.startsWith('use:') && frame.secondTargets) {
+    const id = value.slice('use:'.length);
+    if (id !== 'none' && !frame.secondTargets.includes(id)) {
+      throw new IllegalActionError('That unit cannot be the second target of this prayer.');
+    }
+    second = id === 'none' ? undefined : id;
+  } else if (value !== 'use' && value !== 'bank') {
     throw new IllegalActionError('Use the prayer now, or bank the ritual points.');
   }
   ctx.s.stack.pop();
@@ -1523,7 +1551,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
   const def = getAbility(frame.abilityId);
   if (!def) return;
   const cv = def.chantingValue ?? 4;
-  if (action.value === 'bank') {
+  if (value === 'bank') {
     if (!ritualPointsBarred(ctx.s, unit)) unit.ritualPoints = frame.points;
     ctx.events.push({
       t: 'chant',
@@ -1554,7 +1582,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
     return u && abilityShruggedOff(ctx, unit, u, def.id) ? undefined : u;
   };
   const prayerTarget = kept(frame.target);
-  const prayerSecond = kept(frame.secondTarget);
+  const prayerSecond = kept(second);
   if (frame.target && !prayerTarget) return;
   def.resolve?.({
     ctx,
