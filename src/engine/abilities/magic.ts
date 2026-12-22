@@ -141,8 +141,17 @@ function channelledWrathBonus(state: GameState, unit: UnitState): number {
 }
 
 /** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
-function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
+function unbindsAsWizard(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
+  // Molten Blessing: an effect gives it Wizard (1) for this ability.
+  if (
+    (unit.castsUsed ?? 0) < 1 &&
+    (state.effects ?? []).some(
+      (e) => e.targetUnit === unit.id && getAbility(e.id)?.effectUnbindsAsWizard,
+    )
+  ) {
+    return true;
+  }
   const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
   if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
   // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
@@ -589,7 +598,9 @@ export function eligibleUnbinders(
 ): UnitState[] {
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
-      (canCastSpells(scenario, u) || hasDizzyingRage(state, u) || unbindsAsWizard(scenario, u)) &&
+      (canCastSpells(scenario, u) ||
+        hasDizzyingRage(state, u) ||
+        unbindsAsWizard(scenario, state, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
         unitsWithin(scenario, caster, u, UNBIND_RANGE)),

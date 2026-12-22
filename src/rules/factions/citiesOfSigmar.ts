@@ -65,7 +65,7 @@ import {
   footprintOuterRadius,
   polygonDistance,
 } from '../../geom/index.js';
-import { PILE_IN_DISTANCE, cornerRegions } from '../../engine/movement.js';
+import { pileInDistance, cornerRegions } from '../../engine/movement.js';
 import { mayShoot, weaponTargets } from '../../engine/combat.js';
 import {
   pushPackChoice,
@@ -5029,7 +5029,7 @@ CS8_ACTIVATED.push(
           t: 'place',
           unit: t.id,
           reason: 'pileIn',
-          allowance: PILE_IN_DISTANCE,
+          allowance: pileInDistance(ctx.scenario, ctx.s, t),
           dice: [],
         });
       }
