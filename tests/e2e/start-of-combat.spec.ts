@@ -4,6 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
+import { takeReaction } from './helpers.js';
 
 test('the start-of-combat window offers Groundshaker or Armour Cruncher before any fighter is picked', async ({
   page,
@@ -23,7 +24,7 @@ test('the start-of-combat window offers Groundshaker or Armour Cruncher before a
   await page.screenshot({ path: `test-results/start-of-combat-${info.project.name}.png` });
   const clicked = prompt.locator('button', { hasText: /Free$/ }).first();
   const label = (await clicked.textContent()) ?? '';
-  await clicked.click();
-  // Resolved before any fighter is picked: that button is no longer in the window.
+  await takeReaction(page, clicked);
+  // Resolved before any fighter is picked: that row is no longer in the window as it was.
   await expect(page.getByTestId('reaction').locator('button', { hasText: label })).toHaveCount(0);
 });

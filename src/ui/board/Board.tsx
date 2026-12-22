@@ -14,6 +14,7 @@ import { useHuman } from '../game/hooks.js';
 import { assignAll } from '../game/attackPlan.js';
 import { moveModel, translateDraft } from '../game/placementEdit.js';
 import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game/uiStore.js';
+import { ArrowLayer } from './ArrowLayer.js';
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
@@ -248,6 +249,25 @@ export function Board() {
           if (hit) ui.terrainPick.onPick(hit.key);
           return;
         }
+        if (ui.promptPick && !ui.promptHidden) {
+          // A reaction waits in the sheet: a unit it offers is picked, any other one is shown.
+          const wanted = new Set(ui.promptPick.candidates);
+          const hit = hitTest(
+            units.filter((u) => wanted.has(u.key)),
+            at,
+            slop,
+          )[0];
+          if (hit) {
+            ui.promptPick.onPick(hit.key);
+            return;
+          }
+          const other = hitTest(units, at, slop)[0];
+          if (other) {
+            ui.select(other.key);
+            ui.setPromptHidden(true);
+          }
+          return;
+        }
         if (ui.attack) {
           const attack = ui.attack;
           const legal = new Set(attack.options.flatMap((o) => o.targets.map((t) => t.unit)));
@@ -366,6 +386,7 @@ export function Board() {
         return u && u.status === 'battlefield' ? u.models.filter((m) => m.alive) : [];
       });
       if (points.length === 0) return;
+      if (camera.onlyIfHidden && points.every((p) => isVisible(v, p, vp))) return;
       userMoved.current = true;
       const framed = frameView(v, points, vp, FOCUS_SCALE);
       const scale = clampScale(framed.scale, vp, table, rot);
@@ -407,6 +428,7 @@ export function Board() {
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
+        <ArrowLayer />
         <LabelsLayer rot={rot} />
         <MeasureLayer rot={rot} />
       </g>

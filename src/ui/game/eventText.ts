@@ -269,11 +269,23 @@ export function triggerUnit(trigger: string): string | null {
   return UNIT_TRIGGER.exec(trigger)?.[2] ?? null;
 }
 
-/** A reaction trigger such as "shoot:1:5" in words. */
-export function reactionText(trigger: string, ctx: LogContext): string {
+/** "A", "A and B" or "A, B and C". */
+function listed(names: string[]): string {
+  return names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** A reaction trigger such as "shoot:1:5" in words, with the units it aims at when known. */
+export function reactionText(
+  trigger: string,
+  ctx: LogContext,
+  targets: readonly string[] = [],
+): string {
+  const at = listed(targets.map((id) => ctx.unitName(id)));
   if (trigger.startsWith('spell:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
-    return `${casterId ? ctx.unitName(casterId) : 'Enemy Wizard'} cast ${abilityName ?? 'a spell'}. Unbind?`;
+    return `${casterId ? ctx.unitName(casterId) : 'Enemy Wizard'} cast ${abilityName ?? 'a spell'}${at ? ` on ${at}` : ''}. Unbind?`;
   }
   if (trigger.startsWith('ownUnbind:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
@@ -316,8 +328,8 @@ export function reactionText(trigger: string, ctx: LogContext): string {
   const m = /^(shoot|fight|charge):(.+)$/.exec(trigger);
   if (!m) return trigger;
   const verb = {
-    shoot: 'is about to shoot',
-    fight: 'is about to fight',
+    shoot: at ? `is about to shoot ${at}` : 'is about to shoot',
+    fight: at ? `is about to attack ${at}` : 'is about to fight',
     charge: 'is charging',
   }[m[1] as 'shoot' | 'fight' | 'charge'];
   return `${ctx.unitName(m[2]!)} ${verb}.`;

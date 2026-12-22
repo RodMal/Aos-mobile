@@ -1,356 +1,249 @@
-/** A generic reaction. */
-import { useEffect, useState } from 'react';
-import type { Decision } from '../../engine/index.js';
+/**
+ * A generic reaction, in the sheet below (or beside) the board: what is happening, one row for each
+ * command or ability, then a tap on the unit, here or on the board. Arrows show who acts on whom.
+ */
+import { useEffect, useMemo, useState, type PointerEvent } from 'react';
 import {
-  ARMOUR_CRUNCHER_ID,
-  ARMOUR_CRUNCHER_ROLL_ID,
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
-  COATL_FAMILIAR_ID,
-  GROUNDSHAKER_ID,
-  HUNTMASTERS_STRIKE_ID,
-  LIFEBLOOM_ID,
-  LIVING_BATTERING_RAM_ID,
-  MERCILESS_AMBUSH_ID,
-  RHYTHM_OF_THE_CHASE_ID,
-  SCYTHING_BLADE_ID,
-  VENGEFUL_FOREST_SPIRITS_ID,
-  WYLDWOOD_REVENANTS_ID,
+  type Decision,
+  type ReactionOption,
+  type UnitId,
 } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
-import { COMMAND_NAMES, reactionText, triggerUnit } from '../game/eventText.js';
+import { reactionText, triggerUnit } from '../game/eventText.js';
 import { logContext } from '../game/engine.js';
 import { useGameState, useHuman } from '../game/hooks.js';
+import {
+  choiceUnit,
+  reactionGroups,
+  reactionTargets,
+  reactionTitle,
+  type ReactionChoice,
+  type ReactionGroup,
+} from '../game/reactionGroups.js';
 import { canAddAbilityTarget, useUi } from '../game/uiStore.js';
-import { EndOfTurnNote, Modal, PeekBar } from './Modal.js';
+import { EndOfTurnNote, SheetPrompt } from './Modal.js';
 
-/** A reaction: the choices, plus a way to look at the board (and the units named) first. */
+const price = (cost: number) => (cost > 0 ? `${cost} CP` : 'Free');
+
 export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' }> }) {
   const state = useGameState();
   const human = useHuman();
-  const [peek, setPeek] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [hot, setHot] = useState<string | null>(null);
-  const [picks, setPicks] = useState<string[]>([]);
   const cp = state.players[human].cp;
+  const groups = useMemo(() => reactionGroups(d.options), [d.options]);
+  // A lone row that needs a unit is open from the start: there is nothing else to choose first.
+  const [openName, setOpenName] = useState<string | null>(null);
+  const open =
+    groups.find((g) => g.name === openName) ??
+    (groups.length === 1 && needsUnit(groups[0]!) ? groups[0]! : null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [hot, setHot] = useState<UnitId | null>(null);
+  const [picks, setPicks] = useState<UnitId[]>([]);
+  const choice = open && picked !== null ? (open.choices[picked] ?? null) : null;
+
   const trigger = triggerUnit(d.trigger);
-  const listed = [...new Set(d.options.map((o) => o.unit))];
-  const setFlagged = useUi((s) => s.setFlagged);
+  const aimedAt = useMemo(() => reactionTargets(state), [state]);
+  const name = (id: UnitId) => state.units[id]?.name ?? id;
+
+  const { setFlagged, setArrows, setPromptPick, moveCamera } = useUi.getState();
+  // On the board: who acts and at whom, and where the open row could be used.
   useEffect(() => {
-    setFlagged([trigger, picked, hot].filter((x): x is string => !!x && !!state.units[x]));
-    return () => setFlagged([]);
-  }, [trigger, picked, hot, state, setFlagged]);
-  // A reaction is due: whatever drawer is open (the log, say) closes so it cannot hide it.
+    const offered = open ? candidates(open) : [];
+    const shown = choice ? [choice.unit, choice.target] : hot ? [hot] : offered;
+    setFlagged([
+      ...new Set(
+        [trigger, ...aimedAt, ...shown].filter((x): x is string => !!x && !!state.units[x]),
+      ),
+    ]);
+    setArrows([
+      ...(trigger && state.units[trigger] ? aimedAt.map((to) => ({ from: trigger, to })) : []),
+      ...(choice?.target ? [{ from: choice.unit, to: choice.target }] : []),
+    ]);
+  }, [trigger, aimedAt, open, choice, hot, state, setFlagged, setArrows]);
   useEffect(() => {
-    useUi.getState().openDrawer(null);
-  }, []);
-  const show = (id: string) => {
-    setPicked(id);
-    useUi.getState().moveCamera({ kind: 'unit', unit: id, zoom: false, onlyIfHidden: true });
+    setPromptPick({
+      candidates: open ? candidates(open) : [],
+      onPick: (id) => {
+        if (!open) return;
+        if (open.multi) setPicks((now) => toggle(open.multi!, now, id));
+        else setPicked(open.choices.findIndex((c) => choiceUnit(c) === id));
+      },
+    });
+  }, [open, setPromptPick]);
+  useEffect(
+    () => () => {
+      setFlagged([]);
+      setArrows([]);
+      setPromptPick(null);
+    },
+    [setFlagged, setArrows, setPromptPick],
+  );
+  // Bring the attack into view, once the panel has its height (the board keeps clear of it).
+  const frame = [trigger, ...aimedAt].filter((x): x is string => !!x).join(' ');
+  useEffect(() => {
+    if (!frame) return;
+    const t = setTimeout(
+      () => moveCamera({ kind: 'frame', units: frame.split(' '), onlyIfHidden: true }),
+      60,
+    );
+    return () => clearTimeout(t);
+  }, [frame, moveCamera]);
+
+  const openRow = (g: ReactionGroup) => {
+    setPicked(null);
+    setPicks([]);
+    setOpenName(open === g && groups.length > 1 ? null : g.name);
   };
-  if (peek) {
-    return <PeekBar onReopen={() => setPeek(false)} />;
-  }
+  const show = (id: UnitId) =>
+    moveCamera({ kind: 'unit', unit: id, zoom: false, onlyIfHidden: true });
+  const hover = (id: UnitId) => ({
+    onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && setHot(id),
+    onPointerLeave: (e: PointerEvent) => e.pointerType === 'mouse' && setHot(null),
+  });
+  const chipLabel = (g: ReactionGroup, c: ReactionChoice) => {
+    if (!c.target) return name(c.unit);
+    const oneUser = g.choices.every((x) => x.unit === c.unit);
+    return oneUser ? name(c.target) : `${name(c.unit)} on ${name(c.target)}`;
+  };
+
   return (
-    <Modal title="Reaction" testId="reaction">
-      <p data-testid="reaction-text">{reactionText(d.trigger, logContext(state.units))}</p>
+    <SheetPrompt title={reactionTitle(d.trigger)} testId="reaction">
+      <p className="prompt-text" data-testid="reaction-text">
+        {reactionText(d.trigger, logContext(state.units), aimedAt)}
+      </p>
       {d.trigger === 'end:turn' && <EndOfTurnNote />}
-      <div className="row-chips" role="group" aria-label="Units">
-        {[...(trigger ? [trigger] : []), ...listed.filter((id) => id !== trigger)].map((id) => (
-          <button
-            key={id}
-            className={`chip ${state.units[id]?.owner === human ? '' : 'enemy'} ${picked === id ? 'chosen' : ''}`}
-            data-reaction-unit={id}
-            aria-pressed={picked === id}
-            onClick={() => show(id)}
-            onPointerEnter={(e) => e.pointerType === 'mouse' && setHot(id)}
-            onPointerLeave={(e) => e.pointerType === 'mouse' && setHot(null)}
-          >
-            {state.units[id]?.name ?? id}
-          </button>
-        ))}
-      </div>
       <div className="stack">
-        <button className="btn wide" data-testid="reaction-see-map" onClick={() => setPeek(true)}>
-          See the map
-        </button>
-        {d.options.map((o, i) => {
-          const unitName = state.units[o.unit]?.name ?? o.unit;
-          const hover = {
-            onPointerEnter: () => setHot(o.unit),
-            onPointerLeave: () => setHot(null),
-          };
-          if (o.ability === 'unbind') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                {...hover}
-                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId: 'unbind' })}
-              >
-                Unbind · {unitName} · Free
-              </button>
-            );
-          }
-          if (o.ability === 'huntmastersStrike') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="huntmasters-strike"
-                {...hover}
-                onClick={() =>
-                  dispatch({
-                    t: 'ability',
-                    unit: o.unit,
-                    abilityId: HUNTMASTERS_STRIKE_ID,
-                  })
-                }
-              >
-                Huntmaster&apos;s Strike · {unitName} · Free
-              </button>
-            );
-          }
-          if (o.ability === 'rhythmOfTheChase') {
-            return (o.targets ?? []).map((target) => (
-              <button
-                key={`${i}-${target}`}
-                className="btn wide"
-                data-testid="rhythm-of-the-chase"
-                {...hover}
-                onClick={() =>
-                  dispatch({
-                    t: 'ability',
-                    unit: o.unit,
-                    abilityId: RHYTHM_OF_THE_CHASE_ID,
-                    target,
-                  })
-                }
-              >
-                Rhythm of the Chase · {unitName} on {state.units[target]?.name ?? target} · Free
-              </button>
-            ));
-          }
-          if (o.ability === 'scythingBlade') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="scything-blade"
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: SCYTHING_BLADE_ID })
-                }
-              >
-                Scything Blade (move in a straight line, D6 mortal damage on 2+) · {unitName} · Free
-              </button>
-            );
-          }
-          if (o.ability === 'lifebloom') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="lifebloom"
-                {...hover}
-                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId: LIFEBLOOM_ID })}
-              >
-                Lifebloom (heal 2D6) · {unitName} · Free
-              </button>
-            );
-          }
-          if (o.ability === 'vengefulForestSpirits') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="vengeful-forest-spirits"
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: VENGEFUL_FOREST_SPIRITS_ID })
-                }
-              >
-                Vengeful Forest Spirits (D3 mortal damage on 2+ to {(o.targets ?? []).length} enemy{' '}
-                {(o.targets ?? []).length === 1 ? 'unit' : 'units'} within 3&quot;) · Free
-              </button>
-            );
-          }
-          if (o.ability === 'oubliette') {
-            const max = o.maxTargets ?? 1;
-            const mine = picks.filter((t) => o.targets?.includes(t));
-            return (
-              <div key={i} className="stack" data-testid="bound-oubliette">
-                <div
-                  className="row-chips"
-                  role="group"
-                  aria-label={`Bound for the Great Oubliette targets, up to ${max}`}
-                >
-                  {(o.targets ?? []).map((t) => (
-                    <button
-                      key={t}
-                      className={`chip enemy ${mine.includes(t) ? 'chosen' : ''}`}
-                      aria-pressed={mine.includes(t)}
-                      disabled={
-                        !mine.includes(t) &&
-                        (mine.length >= max ||
-                          !canAddAbilityTarget({ option: o, targets: mine }, t))
-                      }
-                      onClick={() =>
-                        setPicks(mine.includes(t) ? mine.filter((x) => x !== t) : [...mine, t])
-                      }
-                    >
-                      {state.units[t]?.name ?? t}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  className="btn wide"
-                  data-testid="bound-oubliette-use"
-                  disabled={mine.length === 0}
-                  {...hover}
-                  onClick={() => {
-                    dispatch({
-                      t: 'ability',
-                      unit: o.unit,
-                      abilityId: BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
-                      targets: mine,
-                    });
-                    setPicks([]);
-                  }}
-                >
-                  Bound for the Great Oubliette · {unitName} · {mine.length} of up to {max} targets
-                  · Free
-                </button>
-              </div>
-            );
-          }
-          if (
-            o.ability === 'livingBatteringRam' ||
-            o.ability === 'groundshaker' ||
-            o.ability === 'armourCruncher' ||
-            o.ability === 'armourCruncherRoll'
-          ) {
-            const [name, abilityId, testId] = {
-              livingBatteringRam: [
-                'Living Battering Ram',
-                LIVING_BATTERING_RAM_ID,
-                'living-battering-ram',
-              ],
-              groundshaker: ['Groundshaker', GROUNDSHAKER_ID, 'groundshaker'],
-              armourCruncher: [
-                'Armour Cruncher (spend a rage dice)',
-                ARMOUR_CRUNCHER_ID,
-                'armour-cruncher',
-              ],
-              armourCruncherRoll: [
-                'Armour Cruncher (roll a dice)',
-                ARMOUR_CRUNCHER_ROLL_ID,
-                'armour-cruncher-roll',
-              ],
-            }[o.ability] as [string, string, string];
-            return (o.targets ?? []).map((target) => (
-              <button
-                key={`${i}-${target}`}
-                className="btn wide"
-                data-testid={testId}
-                {...hover}
-                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId, target })}
-              >
-                {name} · {unitName} on {state.units[target]?.name ?? target} · Free
-              </button>
-            ));
-          }
-          if (o.ability === 'pack' && o.abilityId) {
-            const abilityId = o.abilityId;
-            const targets = o.targets ?? [];
-            if (targets.length === 0) {
-              return (
-                <button
-                  key={i}
-                  className="btn wide"
-                  data-testid="pack-ability"
-                  {...hover}
-                  onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId })}
-                >
-                  {o.name ?? abilityId} · {unitName} · Free
-                </button>
-              );
-            }
-            return targets.map((target) => (
-              <button
-                key={`${i}-${target}`}
-                className="btn wide"
-                data-testid="pack-ability"
-                {...hover}
-                onClick={() => dispatch({ t: 'ability', unit: o.unit, abilityId, target })}
-              >
-                {o.name ?? abilityId} · {unitName} on {state.units[target]?.name ?? target} · Free
-              </button>
-            ));
-          }
-          if (o.ability === 'mercilessAmbush') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="merciless-ambush-confirm"
-                disabled={o.cost > cp}
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: MERCILESS_AMBUSH_ID })
-                }
-              >
-                Merciless Ambush · {unitName} · {o.cost} CP · roll the charge
-              </button>
-            );
-          }
-          if (o.ability === 'wyldwoodRevenants') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="wyldwood-revenants"
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: WYLDWOOD_REVENANTS_ID })
-                }
-              >
-                Wyldwood Revenants (re-roll the 1) · {unitName} · Free
-              </button>
-            );
-          }
-          if (o.ability === 'coatlFamiliar') {
-            return (
-              <button
-                key={i}
-                className="btn wide"
-                data-testid="coatl-familiar"
-                {...hover}
-                onClick={() =>
-                  dispatch({ t: 'ability', unit: o.unit, abilityId: COATL_FAMILIAR_ID })
-                }
-              >
-                Coatl Familiar (use a 7) · {unitName} · Free
-              </button>
-            );
-          }
-          if (!o.command) return null;
-          const command = o.command;
+        {groups.map((g) => {
+          const only = needsUnit(g) ? null : g.choices[0]!;
+          const isOpen = open === g;
           return (
-            <button
-              key={i}
-              className="btn wide"
-              disabled={o.cost > cp}
-              {...hover}
-              onClick={() => dispatch({ t: 'command', command, unit: o.unit })}
-            >
-              {COMMAND_NAMES[command]} · {unitName} · {o.cost} CP
-            </button>
+            <div key={`${g.name}:${g.cost}`} className={`react-row ${isOpen ? 'open' : ''}`}>
+              <button
+                className="btn wide react-btn"
+                data-testid={g.testId}
+                disabled={g.cost > cp}
+                aria-expanded={only ? undefined : isOpen}
+                {...(only ? hover(only.unit) : {})}
+                onClick={() => (only ? dispatch(only.action) : openRow(g))}
+              >
+                <span className="react-name">
+                  {g.name}
+                  <span className="react-who">
+                    {' · '}
+                    {only
+                      ? only.target
+                        ? `${name(only.unit)} on ${name(only.target)}`
+                        : name(only.unit)
+                      : `${candidates(g).length} units`}
+                  </span>
+                </span>
+                <span className="react-cost">
+                  {' · '}
+                  {price(g.cost)}
+                </span>
+              </button>
+              {g.effect && <p className="react-effect">{g.effect}</p>}
+              {isOpen && !only && (
+                <div className="react-units">
+                  <p className="react-hint">
+                    {g.multi
+                      ? `Tap up to ${g.multi.maxTargets ?? 1} targets, here or on the board.`
+                      : `Tap a ${g.choices[0]?.target ? 'target' : 'unit'}, here or on the board.`}
+                  </p>
+                  <div className="row-chips" role="group" aria-label={`Units for ${g.name}`}>
+                    {g.multi
+                      ? (g.multi.targets ?? []).map((t) => (
+                          <button
+                            key={t}
+                            className={`chip enemy ${picks.includes(t) ? 'chosen' : ''}`}
+                            data-reaction-unit={t}
+                            aria-pressed={picks.includes(t)}
+                            disabled={!picks.includes(t) && !canTake(g.multi!, picks, t)}
+                            {...hover(t)}
+                            onClick={() => {
+                              setPicks(toggle(g.multi!, picks, t));
+                              show(t);
+                            }}
+                          >
+                            {name(t)}
+                          </button>
+                        ))
+                      : g.choices.map((c, i) => (
+                          <button
+                            key={i}
+                            className={`chip ${state.units[choiceUnit(c)]?.owner === human ? '' : 'enemy'} ${picked === i ? 'chosen' : ''}`}
+                            data-reaction-unit={choiceUnit(c)}
+                            aria-pressed={picked === i}
+                            {...hover(choiceUnit(c))}
+                            onClick={() => {
+                              setPicked(i);
+                              show(choiceUnit(c));
+                            }}
+                          >
+                            {chipLabel(g, c)}
+                          </button>
+                        ))}
+                  </div>
+                </div>
+              )}
+            </div>
           );
         })}
-        <button className="btn primary wide" onClick={() => dispatch({ t: 'pass' })}>
+        {open?.multi && picks.length > 0 && (
+          <button
+            className="btn primary wide"
+            data-testid="reaction-use"
+            onClick={() => {
+              dispatch({
+                t: 'ability',
+                unit: open.multi!.unit,
+                abilityId: BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
+                targets: picks,
+              });
+              setPicks([]);
+            }}
+          >
+            {open.name} on {picks.length} {picks.length === 1 ? 'target' : 'targets'}
+          </button>
+        )}
+        {open && choice && (
+          <button
+            className="btn primary wide"
+            data-testid="reaction-use"
+            disabled={open.cost > cp}
+            onClick={() => {
+              setPicked(null);
+              dispatch(choice.action);
+            }}
+          >
+            {open.name} · {chipLabel(open, choice)} · {price(open.cost)}
+          </button>
+        )}
+        <button
+          className={`btn wide ${choice || picks.length > 0 ? '' : 'primary'}`}
+          onClick={() => dispatch({ t: 'pass' })}
+        >
           Skip
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
+}
+
+/** False for a row that one tap can use: it has a single unit, and at most one target. */
+function needsUnit(g: ReactionGroup): boolean {
+  return !!g.multi || g.choices.length > 1;
+}
+
+function candidates(g: ReactionGroup): UnitId[] {
+  return g.multi ? (g.multi.targets ?? []) : [...new Set(g.choices.map(choiceUnit))];
+}
+
+function canTake(o: ReactionOption, now: UnitId[], id: UnitId): boolean {
+  return now.length < (o.maxTargets ?? 1) && canAddAbilityTarget({ option: o, targets: now }, id);
+}
+
+function toggle(o: ReactionOption, now: UnitId[], id: UnitId): UnitId[] {
+  if (now.includes(id)) return now.filter((x) => x !== id);
+  return canTake(o, now, id) ? [...now, id] : now;
 }

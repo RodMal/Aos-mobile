@@ -1,6 +1,6 @@
 /** Redeploy: offered once, when the enemy ends its movement phase, and can be used. */
 import { expect, test } from '@playwright/test';
-import { minimalPlayerStep, startGame, usable } from './helpers.js';
+import { minimalPlayerStep, startGame, takeReaction, usable } from './helpers.js';
 
 test('the player is offered Redeploy when the enemy ends its movement phase and can use it', async ({
   page,
@@ -19,7 +19,7 @@ test('the player is offered Redeploy when the enemy ends its movement phase and 
   }
   expect(offered).toBe(true);
   await page.screenshot({ path: `test-results/redeploy-${info.project.name}.png` });
-  await redeploy.first().click();
+  await takeReaction(page, redeploy.first());
   // The D6" move is placed through the place panel like any other move.
   await expect(page.getByTestId('place-panel')).toBeVisible();
   await expect(page.getByTestId('place-panel')).toContainText('Move');

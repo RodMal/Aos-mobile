@@ -1,7 +1,14 @@
 /** The ability panel: spells, summons, prayers and reactions through the touch UI. */
 import { expect, test, type Page } from '@playwright/test';
 import { KROAK_MATCHUP, openPosition } from './positions.js';
-import { isDesktop, modelCentre, selectFromRoster, startGame, tapAt } from './helpers.js';
+import {
+  isDesktop,
+  modelCentre,
+  selectFromRoster,
+  startGame,
+  takeReaction,
+  tapAt,
+} from './helpers.js';
 
 const JADE_THORNS = '97df-e136-9fb4-5aca';
 const PENDULUM = '678b-96e1-66bb-1de8';
@@ -151,10 +158,7 @@ test('the opponent casting offers an Unbind reaction that can be answered', asyn
   const reaction = page.getByTestId('reaction');
   await expect(reaction).toBeVisible();
   await expect(reaction).toContainText('Unbind?');
-  await reaction
-    .getByRole('button', { name: /^Unbind/ })
-    .first()
-    .click();
+  await takeReaction(page, reaction.getByRole('button', { name: /^Unbind/ }).first());
   // The unbind roll is made at once; any further prompt (a second wizard may try, another
   // spell, end of phase) is skipped before the log is read.
   for (let i = 0; i < 40; i++) {
