@@ -16,7 +16,7 @@ export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | 'battlepla
 export type CameraRequest =
   | { kind: 'unit'; unit: UnitId; zoom: boolean; onlyIfHidden: boolean }
   /** Show all of these units at once, e.g. an attacker and its targets. */
-  | { kind: 'frame'; units: UnitId[] }
+  | { kind: 'frame'; units: UnitId[]; onlyIfHidden?: boolean }
   | { kind: 'zoom'; factor: number }
   | { kind: 'fit' };
 
@@ -76,6 +76,12 @@ export interface ChooserState {
   y: number;
 }
 
+/** An arrow on the board, from one unit to another. */
+export interface BoardArrow {
+  from: UnitId;
+  to: UnitId;
+}
+
 /** One end of a measurement: a unit (measured base edge to base edge) or a free point. */
 export type MeasureEnd = { kind: 'unit'; id: UnitId } | { kind: 'point'; x: number; y: number };
 
@@ -124,6 +130,18 @@ interface UiStore {
    */
   terrainPick: { candidates: string[]; onPick(id: string): void } | null;
   setTerrainPick(p: { candidates: string[]; onPick(id: string): void } | null): void;
+  /** Where the sheet shows a prompt about the board (a reaction), in place of its own content. */
+  promptSlot: HTMLElement | null;
+  setPromptSlot(el: HTMLElement | null): void;
+  /** True while the player has put such a prompt away to use the board; a bar brings it back. */
+  promptHidden: boolean;
+  setPromptHidden(v: boolean): void;
+  /** Such a prompt is showing: a tap on one of `candidates` picks it, on another unit shows it. */
+  promptPick: { candidates: UnitId[]; onPick(id: UnitId): void } | null;
+  setPromptPick(p: { candidates: UnitId[]; onPick(id: UnitId): void } | null): void;
+  /** Who acts on whom, drawn on the board while a prompt asks about it. */
+  arrows: BoardArrow[];
+  setArrows(a: BoardArrow[]): void;
   select(id: UnitId | null): void;
   setSheetExpanded(v: boolean): void;
   /** True while the NPC is choosing an action (shown as "Thinking…"). */
@@ -165,6 +183,14 @@ export const useUi = create<UiStore>((set) => ({
   setFlaggedTerrain: (ids) => set({ flaggedTerrain: ids }),
   terrainPick: null,
   setTerrainPick: (p) => set({ terrainPick: p }),
+  promptSlot: null,
+  setPromptSlot: (el) => set({ promptSlot: el }),
+  promptHidden: false,
+  setPromptHidden: (v) => set({ promptHidden: v }),
+  promptPick: null,
+  setPromptPick: (p) => set({ promptPick: p }),
+  arrows: [],
+  setArrows: (a) => set({ arrows: a }),
   select: (id) => set({ selected: id, chooser: null, sheetExpanded: false, abilityPick: null }),
   setSheetExpanded: (v) => set({ sheetExpanded: v }),
   npcThinking: false,

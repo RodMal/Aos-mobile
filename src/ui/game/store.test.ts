@@ -48,6 +48,15 @@ describe('initialSession and saved game versions', () => {
     });
   });
 
+  it('a finished game of an older version is not missed: no notice, no Continue', () => {
+    stubStorage({ v: 1, rules: 2, seed: 5, humanPlayer: 0, over: true, actions: [] });
+    expect(initialSession(bare)).toMatchObject({
+      started: false,
+      canContinue: false,
+      outdated: false,
+    });
+  });
+
   it('no save: no notice', () => {
     stubStorage(undefined);
     expect(initialSession(bare).outdated).toBeFalsy();

@@ -62,6 +62,22 @@ export function Defs() {
         <stop offset="0" className="coin-stop-0" />
         <stop offset="1" className="coin-stop-1" />
       </radialGradient>
+      {/* Arrowheads: as wide as the line they end, so they keep their size on the screen. */}
+      {(['friendly', 'enemy'] as const).map((side) => (
+        <marker
+          key={side}
+          id={`arrow-${side}`}
+          className={`arrow-head ${side}`}
+          viewBox="0 0 10 10"
+          refX="7"
+          refY="5"
+          markerWidth="4.5"
+          markerHeight="4.5"
+          orient="auto"
+        >
+          <path d="M0 0L10 5L0 10Z" />
+        </marker>
+      ))}
       {/* Light from the top left over any base: a shine, then a darker rim (GH225). */}
       <radialGradient id="base-shade" cx="0.5" cy="0.5" r="0.62" fx="0.32" fy="0.28">
         <stop offset="0" className="shade-stop-0" />

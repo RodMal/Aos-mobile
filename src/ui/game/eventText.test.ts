@@ -24,6 +24,25 @@ describe('eventLine', () => {
     ).toBe('Dryads ran 9" (rolled 4)');
   });
 
+  it('gives no distance for a set-up: nothing moved', () => {
+    for (const [kind, text] of [
+      ['deploy', 'Dryads deployed'],
+      ['summon', 'Dryads is summoned'],
+      ['relocate', 'Dryads is set up again'],
+    ] as const)
+      expect(eventLine({ t: 'moved', unit: 'a', kind, dice: [], distance: 0 }, ctx)?.text).toBe(
+        text,
+      );
+  });
+
+  it('calls the sides by their army in notes', () => {
+    const note = (text: string) => eventLine({ t: 'note', text }, ctx)?.text;
+    expect(note('Player 1 picks Kroak as the fugitive.')).toBe(
+      'Sylvaneth picks Kroak as the fugitive.',
+    );
+    expect(note('Player 2 seizes the initiative.')).toBe('Seraphon seizes the initiative.');
+  });
+
   it('summarises attacks and keeps the dice for the detail view', () => {
     const line = eventLine(
       {
@@ -212,6 +231,9 @@ describe('eventLine', () => {
     );
     expect(reactionText('start:combat', ctx)).toMatch(/Combat phase is starting/);
     expect(reactionText('move:a', ctx)).toBe('Dryads finished a move nearby.');
+    expect(reactionText('move:0:3', ctx)).toBe('0:3 finished a move nearby.');
+    expect(reactionText('pain:0:3:2', ctx)).toMatch(/^0:3 is about to take 2 damage/);
+    expect(reactionText('ownCharge:0:3', ctx)).toMatch(/^0:3 is about to charge/);
     expect(reactionText('phase:movement', ctx)).toContain('Movement phase');
   });
 
@@ -224,6 +246,10 @@ describe('eventLine', () => {
     expect(triggerUnit('declare:m:0:abc-1:Pendulum')).toBe('m:0:abc-1');
     expect(triggerUnit('chant:0:5:Song Of War')).toBe('0:5');
     expect(triggerUnit('pain:b:3')).toBe('b');
+    for (const kind of ['shoot', 'fight', 'charge', 'ownCharge', 'move', 'ambush'])
+      expect(triggerUnit(`${kind}:1:5`), kind).toBe('1:5');
+    expect(triggerUnit('pain:1:5:3')).toBe('1:5');
+    expect(triggerUnit('shoot:m:0:abc-1')).toBe('m:0:abc-1');
     expect(triggerUnit('phase:hero')).toBeNull();
   });
 });

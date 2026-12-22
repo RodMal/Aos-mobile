@@ -174,6 +174,19 @@ export async function answerOpponentTurnPrompt(page: Page): Promise<boolean> {
 }
 
 /**
+ * Uses a row of the reaction panel. A row for several units opens first (it may be open already):
+ * then `picks` units are tapped and the choice confirmed.
+ */
+export async function takeReaction(page: Page, row: Locator, picks = 1): Promise<void> {
+  const open = await row.getAttribute('data-open');
+  if (open !== 'true') await row.click();
+  if (open === null) return;
+  const units = page.getByTestId('reaction').locator('[data-reaction-unit]');
+  for (let i = 0; i < picks; i++) await units.nth(i).click();
+  await page.getByTestId('reaction-use').click();
+}
+
+/**
  * Answers a pack question if one is showing (the Seraphon Great Plan and asterisms, D1c): an
  * optional one is passed; otherwise the first options are picked until it can be confirmed.
  * True when it answered one.
