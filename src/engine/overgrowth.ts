@@ -203,9 +203,50 @@ export function whollyWithinFeature(
   );
 }
 
+/** Pieces of a base smaller than this (inches) are judged by their centre alone. */
+const AREA_STEP = 0.02;
+
+/**
+ * True when every part of the base `fp` is within `range` of at least one of the features, which
+ * need not be the same one for every part (owner ruling I829: the reaches are one joined area).
+ * The base is cut into triangles around its centre. A triangle is covered when its middle is at
+ * least its own radius inside a reach, and is cut in four when that cannot be told yet.
+ */
+function whollyWithinArea(
+  scenario: Scenario,
+  features: readonly OvergrowthFeature[],
+  fp: Footprint,
+  range: number,
+): boolean {
+  if (features.some((f) => whollyWithinFeature(scenario, f, [fp], range))) return true;
+  if (features.length < 2) return false;
+  const limit = range + DIST_EPS;
+  const reach = (p: readonly [number, number]): number =>
+    Math.min(...features.map((f) => pointToFeature(scenario, f, p)));
+  const outline = footprintPolygon(fp);
+  if (outline.some((p) => reach(p) > limit)) return false;
+  type P = readonly [number, number];
+  const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const covered = (a: P, b: P, c: P): boolean => {
+    const m: P = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+    const radius = Math.max(...[a, b, c].map((p) => Math.hypot(p[0] - m[0], p[1] - m[1])));
+    const d = reach(m);
+    if (d > limit) return false;
+    if (d + radius <= limit || radius < AREA_STEP) return true;
+    const [ab, bc, ca] = [mid(a, b), mid(b, c), mid(c, a)];
+    return covered(a, ab, ca) && covered(ab, b, bc) && covered(ca, bc, c) && covered(ab, bc, ca);
+  };
+  const n = outline.length;
+  const centre: P = [
+    outline.reduce((sum, p) => sum + p[0], 0) / n,
+    outline.reduce((sum, p) => sum + p[1], 0) / n,
+  ];
+  return outline.every((p, i) => covered(centre, p, outline[(i + 1) % n]!));
+}
+
 /**
  * True when `unit` is within (or, with `wholly`, wholly within) `player`'s creeping
- * overgrowth.
+ * overgrowth: the reaches of all the features with a friendly token, as one area (I829).
  */
 export function inCreepingOvergrowth(
   scenario: Scenario,
@@ -220,15 +261,13 @@ export function inCreepingOvergrowth(
   const range = creepingOvergrowthRange(ids.length);
   if (range === Infinity) return true;
   const fps = unitFootprints(scenario, unit);
-  for (const f of terrainFeatures(scenario, state)) {
-    if (!ids.includes(f.id) || f.unit?.id === unit.id) continue;
-    if (wholly) {
-      if (whollyWithinFeature(scenario, f, fps, range)) return true;
-    } else if (featureDistance(scenario, f, fps) <= range + DIST_EPS) {
-      return true;
-    }
+  const features = terrainFeatures(scenario, state).filter(
+    (f) => ids.includes(f.id) && f.unit?.id !== unit.id,
+  );
+  if (wholly) {
+    return fps.length > 0 && fps.every((fp) => whollyWithinArea(scenario, features, fp, range));
   }
-  return false;
+  return features.some((f) => featureDistance(scenario, f, fps) <= range + DIST_EPS);
 }
 
 /** True when a unit standing on `fps` would be within `player`'s creeping overgrowth. */
@@ -251,8 +290,8 @@ export function footprintsInOvergrowth(
 
 /**
  * The models of a placement that are not wholly within `player`'s creeping overgrowth: every
- * model if there is no token, none under a whole-battlefield range, otherwise the failures
- * measured from the one feature that fits the most models (as `inCreepingOvergrowth` does).
+ * model if there is no token, none under a whole-battlefield range, otherwise those with a part of
+ * their base outside every reach (as `inCreepingOvergrowth` does).
  */
 export function modelsOutsideOvergrowth(
   scenario: Scenario,
@@ -264,15 +303,8 @@ export function modelsOutsideOvergrowth(
   if (ids.length === 0) return models.map((m) => m.i);
   const range = creepingOvergrowthRange(ids.length);
   if (range === Infinity) return [];
-  let best: number[] | null = null;
-  for (const f of terrainFeatures(scenario, state)) {
-    if (!ids.includes(f.id)) continue;
-    const failing = models
-      .filter((m) => !whollyWithinFeature(scenario, f, [m.fp], range))
-      .map((m) => m.i);
-    if (best === null || failing.length < best.length) best = failing;
-  }
-  return best ?? models.map((m) => m.i);
+  const features = terrainFeatures(scenario, state).filter((f) => ids.includes(f.id));
+  return models.filter((m) => !whollyWithinArea(scenario, features, m.fp, range)).map((m) => m.i);
 }
 
 /**
