@@ -19,8 +19,12 @@ jobs:
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       skip: ${{ steps.scope.outputs.skip }}
+      draft: ${{ steps.scope.outputs.draft }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,13 +33,21 @@ jobs:
       - id: scope
         env:
           EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft }}
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.url }}
         run: |
           node --test scripts/ci/scope.test.mjs
           # A pull request is checked out as its merge into main, so HEAD^1 is main.
           files=""
-          [ "$EVENT" != "pull_request" ] || files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
-          echo "$files" | node scripts/ci/scope.mjs | tee -a "$GITHUB_OUTPUT"
+          DRAFT=false
+          if [ "$EVENT" = "pull_request" ]; then
+            files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+            # Asked now, not read from the event: a push followed at once by "ready" starts two
+            # runs in either order, and the one that survives must see the PR as it is.
+            DRAFT="$(gh api "$PULL" --jq .draft)"
+          fi
+          export DRAFT
+          { echo "draft=$DRAFT"; echo "$files" | node scripts/ci/scope.mjs; } | tee -a "$GITHUB_OUTPUT"
 
   static:
     runs-on: ubuntu-24.04
@@ -265,7 +277,7 @@ jobs:
   # skipped because `scope` said so. On a draft it has another name, so that nobody takes the short
   # checks for the full ones: marking the draft ready runs those.
   ci-ok:
-    name: ${{ github.event.pull_request.draft && 'draft-ok (mark ready for the full checks)' || 'ci-ok' }}
+    name: ${{ needs.scope.outputs.draft == 'true' && 'draft-ok (mark ready for the full checks)' || 'ci-ok' }}
     if: always()
     needs: [scope, static, sim, learning, strength, strength-verdict, build, e2e]
     runs-on: ubuntu-24.04

@@ -332,6 +332,11 @@ export type Frame =
         edge?: number;
         /** The Slaughterborn: anywhere on the battlefield, in place of the creeping overgrowth. */
         anywhere?: true;
+        /**
+         * Awaken Slumbering Spirits: wholly within `range` of this terrain feature, in place of the
+         * creeping overgrowth; the feature then loses its friendly overgrown token.
+         */
+        feature?: { id: string; range: number };
       };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
@@ -367,6 +372,8 @@ export type Frame =
        * one when the move began) than `gap`, its distance then.
        */
       noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
+      /** Vital Rangers: the move must end within the unit's side's creeping overgrowth. */
+      endInOvergrowth?: true;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -717,7 +724,14 @@ export interface Relocation {
      * Wrath of the Thaumaturge: within 1" of `target` (a friendly unit) and in combat; the unit has
      * charged once it is set up.
      */
-    | 'wrath';
+    | 'wrath'
+    /** Strike And Fade: wholly within the creeping overgrowth, more than 9" from all enemy units. */
+    | 'fade'
+    /**
+     * Eldritch Hunters (Gladewyrm): more than 3" from enemy Wizards and Priests and more than 9"
+     * from every other enemy unit.
+     */
+    | 'eldritch';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -821,6 +835,11 @@ export interface GameState {
    * implicitly and are not listed.
    */
   overgrown?: [string[], string[]];
+  /**
+   * Awakened Wyldwoods whose implicit token was removed (Awaken Slumbering Spirits), by unit ID. One
+   * given a token again is listed in `overgrown`.
+   */
+  bareWyldwoods?: UnitId[];
   /** Terrain feature IDs whose Place of Power ability has been used in the current turn. */
   usedPlacesOfPower?: string[];
   /** Players who have activated a Place of Power this turn (once per turn per army). */

@@ -81,8 +81,8 @@ import {
   abilityShruggedOff,
   artefactShruggedOff,
   spellFocus,
+  spellFocusOf,
   spellRelay,
-  spendSpellFocus,
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
@@ -102,10 +102,21 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
   return level;
 }
 
-export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
+/** The unit's Wizard level: its warscroll's, or more while an ability gives it one (Ylthari). */
+export function wizardLevelOf(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
+  let level = p.wizard ?? 0;
+  for (const a of p.abilities) {
+    const given = getAbility(a.id)?.wizardLevel?.(unit, scenario) ?? 0;
+    if (given > level) level = given;
+  }
+  return level;
+}
+
+export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const power =
-    Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit)) + (unit.powerLevelBonus ?? 0);
+    Math.max(wizardLevelOf(scenario, unit), priestLevelOf(scenario, unit)) +
+    (unit.powerLevelBonus ?? 0);
   return Math.max(
     0,
     power -
@@ -175,8 +186,7 @@ function spendDizzyingRage(state: GameState, unit: UnitState): void {
 
 export function canCastSpells(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
-  return (p.wizard ?? 0) > 0 && remainingPowerLevel(scenario, unit) > 0;
+  return wizardLevelOf(scenario, unit) > 0 && remainingPowerLevel(scenario, unit) > 0;
 }
 
 export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
@@ -186,9 +196,8 @@ export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
 
 export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
   return (
-    ((p.wizard ?? 0) > 0 || priestLevelOf(scenario, unit) > 0) &&
+    (wizardLevelOf(scenario, unit) > 0 || priestLevelOf(scenario, unit) > 0) &&
     remainingPowerLevel(scenario, unit) > 0
   );
 }
@@ -446,7 +455,7 @@ export function magicOptionsForUnit(
   const usedByUnit = free && !uncounted ? [] : (unit.abilitiesUsed ?? []);
   const usedByArmy = free && !uncounted ? [] : (state.players[unit.owner].spellsAttempted ?? []);
   const canCast = free
-    ? unit.status === 'battlefield' && (profileOf(scenario, unit).wizard ?? 0) > 0
+    ? unit.status === 'battlefield' && wizardLevelOf(scenario, unit) > 0
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
@@ -1045,12 +1054,13 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
-    const focus = spellFocus(ctx.scenario, ctx.s, unit);
-    if (focus) {
-      spendSpellFocus(ctx.s, unit.owner, focus);
+    const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
+    const focus = focused?.from ?? null;
+    if (focused) {
+      spendEffect(ctx.s, focused.effect);
       ctx.events.push({
         t: 'note',
-        text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
+        text: `${unit.name}'s spell may be measured from ${focused.from.name} (${focused.effect.name}).`,
       });
     }
     markAbilityAttempted(
@@ -1149,9 +1159,13 @@ export function declareAbility(
     if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
       penalty += def.enemyTurnCastingModifier;
     }
+    // Arcane Osmosis: a D3 is added to each casting roll.
+    const osmosis = unitGrants(ctx.scenario, ctx.s, unit).castingRollD3;
     const bonus =
       takenBonus(taken) +
       penalty +
+      (osmosis ? rollD3(ctx, unit.owner, `${osmosis} (D3)`) : 0) +
+      (def.castingRollBonus?.(unit, ctx.scenario, ctx.s) ?? 0) +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +
