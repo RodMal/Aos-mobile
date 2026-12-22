@@ -4,6 +4,7 @@ import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import bladesOfKhorneJson from '../../data/factions/blades-of-khorne.json';
 import disciplesOfTzeentchJson from '../../data/factions/disciples-of-tzeentch.json';
+import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
@@ -22,7 +23,8 @@ export type CoreFactionSlug =
   | 'cities-of-sigmar'
   | 'ogor-mawtribes'
   | 'blades-of-khorne'
-  | 'disciples-of-tzeentch';
+  | 'disciples-of-tzeentch'
+  | 'khazalite-holds';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -39,6 +41,7 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'ogor-mawtribes',
   'blades-of-khorne',
   'disciples-of-tzeentch',
+  'khazalite-holds',
 ];
 
 export interface Lore {
@@ -71,6 +74,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
   'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
+  'khazalite-holds': khazaliteHoldsJson as unknown as Faction,
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

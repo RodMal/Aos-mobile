@@ -38,13 +38,6 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Khazalite Holds (KH) first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), then what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
-### KH1 Khazalite Holds data
-
-- **Tier**: sonnet+review (agent `aos-faction`)
-- **Touches**: data
-- **Read**: `docs/factions/khazalite-holds.md`, `docs/factions/ADDING-A-FACTION.md` (step 1)
-- **Done when**: playbook step 1 for `khazalite-holds` at the pinned commit, with no other faction file changed; the unresolved Khazalite Holds link in the fork is named in the plan with what it affects; Vulkyn Gifts, Magmic Invocations and Marks of Vulcatrix are in the extracted data.
-
 ### KH2 Khazalite Holds audit and list
 
 - **After KH1**

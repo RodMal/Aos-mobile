@@ -167,6 +167,16 @@ export interface ChampionCounts {
 }
 
 /**
+ * An oval the data parser left unparsed because it is printed with spaces, "120 x 92mm" (the
+ * Khazalite Holds Magmadroths and War Thrones, KH1). The data is never edited by hand, so the
+ * app reads it here.
+ */
+function spacedOval(raw: string): BaseShape | null {
+  const m = /^(\d+(?:\.\d+)?) x (\d+(?:\.\d+)?)mm$/.exec(raw.trim());
+  return m ? { kind: 'oval', lengthMm: Number(m[1]), widthMm: Number(m[2]) } : null;
+}
+
+/**
  * Resolve a BaseSizeSpec to one base per model (ADR 0009 "Per-model resolution", ADR 0033).
  *
  * 1. A single part without a fraction applies to every model.
@@ -217,6 +227,14 @@ export function resolveModelBases(
 
   const { parts } = spec;
   if (parts.length === 0) {
+    const oval = spacedOval(spec.raw);
+    if (oval) {
+      return {
+        bases: Array.from({ length: modelCount }, () => ({ ...oval })),
+        fallback: false,
+        warnings,
+      };
+    }
     if (modelCount > 0) {
       warnings.push(
         `${BASE_SIZE_CODES.fallback}: no usable base size in "${spec.raw}"; using a ${FALLBACK_BASE.diameterMm}mm round base`,
