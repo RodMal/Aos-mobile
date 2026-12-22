@@ -95,14 +95,20 @@ describe('full games, baseline NPC against itself', () => {
     // first game (which is much slower on CI). Seed 0 is never one of the seeds above.
     let warm = startGame(engine, 0);
     while (engine.decision(warm)) warm = engine.apply(warm, chooseAction(engine, warm)).state;
-    const t0 = performance.now();
-    let state = startGame(engine, SEEDS + 1);
-    while (engine.decision(state)) state = engine.apply(state, chooseAction(engine, state)).state;
-    expect(state.status).toBe('ended');
+    // The best of three plays of the same game: a busy CI machine slows one play, a slower engine
+    // slows them all.
+    let best = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      let state = startGame(engine, SEEDS + 1);
+      while (engine.decision(state)) state = engine.apply(state, chooseAction(engine, state)).state;
+      best = Math.min(best, performance.now() - t0);
+      expect(state.status).toBe('ended');
+    }
     // A game takes about 0.4 s on a development machine. This budget leaves room for slower
     // CI runners and still fails on a slowdown like the one that came with the first ability
     // framework (1.6 s per game), which is what a phone would feel most.
-    expect(performance.now() - t0).toBeLessThan(1200);
+    expect(best).toBeLessThan(1200);
   });
 });
 
