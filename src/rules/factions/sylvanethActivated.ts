@@ -26,6 +26,7 @@ import { inCreepingOvergrowth, isAwakenedWyldwood } from '../../engine/overgrowt
 import {
   COMBAT_RANGE,
   enemiesInCombat,
+  enemiesOrTerrainWithin,
   hasKeyword,
   isFactionTerrainUnit,
   modelsWithinRangeOf,
@@ -319,7 +320,9 @@ export const POWERS: Power[] = [
     name: 'Crashing Impact',
     window: 'combat',
     once: 'unit',
-    targets: (scenario, state, unit) => (unit.charged ? engaged(scenario, state, unit) : []),
+    // Enemy faction terrain within combat range is a target too (owner, I831).
+    targets: (scenario, state, unit) =>
+      unit.charged ? enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE) : [],
     use: impact('Crashing Impact'),
   },
   {

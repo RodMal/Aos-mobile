@@ -4,13 +4,15 @@ import {
   GATE_SEEDS,
   MIN_WIN_RATE_VS_MAIN,
   NO_WORSE_MIN_WIN_RATE,
-  judge,
+  judge as judgeGate,
+  lostJobs,
   resolveMainChampion,
   tally,
   versionBumped,
   withCiBudget,
   type GameResult,
   type LadderEntry,
+  type LostResult,
   type Matchup,
 } from './gate.js';
 import { loadChampion } from './index.js';
@@ -23,6 +25,16 @@ const games = (matchup: Matchup, wins: number, margin: number): GameResult[] =>
     winner: i < wins ? 'A' : 'B',
     margin,
   }));
+
+/** Every lost-position job: `margin` gained from lost positions and `whole` in whole games. */
+const lostBy = (margin: number, whole = 0): LostResult[] =>
+  lostJobs().map((_, i) => {
+    const row = (m: number) => ({ matchup: 'a:b', margin: m + (i % 2 ? 0.5 : -0.5), wins: 0 });
+    return { lost: row(margin), whole: row(whole) };
+  });
+
+/** `judge` with lost positions that pass, unless the test gives its own. */
+const judge = (input: Parameters<typeof judgeGate>[0]) => judgeGate({ lost: lostBy(1), ...input });
 
 describe('versionBumped', () => {
   it('detects a different champion version', () => {
@@ -191,6 +203,49 @@ describe('tally and judge', () => {
     const v5 = judge({ branchVersion: 5, bumped: true, results: v5At52, ladder: mixedLadder });
     expect(v5.ok).toBe(false);
     expect(v5.rule).toBe('default');
+  });
+});
+
+describe('lost positions in the gate (RG7)', () => {
+  const ladder: LadderEntry[] = [
+    { version: 1, ...tally(games('branchVsBaseline', 220, 1)) },
+    { version: 2, ...tally(games('branchVsBaseline', 220, 1)), shipRule: 'noWorse' },
+  ];
+  const results = (
+    ['branchVsBaseline', 'branchVsBaselineDeploy', 'vsMain', 'vsMainDeploy'] as const
+  )
+    .map((m) => games(m, 230, 1))
+    .flat();
+  const verdict = (branchVersion: number, lost: LostResult[], bumped = true) =>
+    judgeGate({ branchVersion, bumped, results, lost, ladder }).ok;
+
+  it('a new champion must do better than main from them', () => {
+    expect(verdict(1, lostBy(1))).toBe(true);
+    expect(verdict(1, lostBy(0))).toBe(false);
+    expect(verdict(1, lostBy(-1))).toBe(false);
+  });
+
+  it('under noWorse it only must not be clearly worse', () => {
+    expect(verdict(2, lostBy(0))).toBe(true);
+    expect(verdict(2, lostBy(-0.01))).toBe(true);
+    expect(verdict(2, lostBy(-1))).toBe(false);
+  });
+
+  it('never lets a champion through that is clearly worse in whole games', () => {
+    expect(verdict(1, lostBy(5, -1))).toBe(false);
+    expect(verdict(2, lostBy(5, -1))).toBe(false);
+    expect(verdict(1, lostBy(5, -0.01))).toBe(true);
+  });
+
+  it('needs every job, counts one without a turning point, and asks nothing without a bump', () => {
+    expect(verdict(1, lostBy(1).slice(1))).toBe(false);
+    expect(
+      verdict(
+        2,
+        lostBy(0).map((r) => ({ ...r, lost: null })),
+      ),
+    ).toBe(true);
+    expect(verdict(1, [], false)).toBe(true);
   });
 });
 

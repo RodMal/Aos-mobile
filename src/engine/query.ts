@@ -251,6 +251,21 @@ export function enemiesWithin(
   return out;
 }
 
+/**
+ * Enemy units within `range` of `unit`, enemy faction terrain included and listed last: for the
+ * abilities the owner ruled may pick it (I827, I831).
+ */
+export function enemiesOrTerrainWithin(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  range: number,
+): UnitState[] {
+  const near = enemiesWithin(scenario, state, unit, range, true);
+  const isTerrain = (e: UnitState) => isFactionTerrainUnit(scenario, e);
+  return [...near.filter((e) => !isTerrain(e)), ...near.filter(isTerrain)];
+}
+
 /** True when `unit` is within 3" of enemy faction terrain, so it may attack it. */
 export function nearEnemyFactionTerrain(
   scenario: Scenario,

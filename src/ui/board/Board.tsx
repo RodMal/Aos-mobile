@@ -1,6 +1,12 @@
 /** The battlefield: one SVG, one view transform, touch gestures and the camera. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { modelFootprint, unitCentre, unitFootprints, type GameState } from '../../engine/index.js';
+import {
+  isFactionTerrainUnit,
+  modelFootprint,
+  unitCentre,
+  unitFootprints,
+  type GameState,
+} from '../../engine/index.js';
 import { scenario, engine } from '../game/engine.js';
 import { editDraft } from '../game/draftActions.js';
 import { useGame } from '../game/instance.js';
@@ -66,12 +72,21 @@ function terrainFootprint(polygon: readonly (readonly [number, number])[]): Foot
   return { kind: 'polygon', cx, cy, rotation: 0, outline: polygon };
 }
 
-/** What a measuring tap picks: a unit under it, else an objective or corner nearby, else the point. */
-function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
-  const units: HitTarget<string>[] = state.unitOrder
+/** Every unit on the board as a hit-test target; faction terrain lies under the models. */
+function unitTargets(state: GameState): HitTarget<string>[] {
+  return state.unitOrder
     .map((id) => state.units[id]!)
     .filter((u) => u.status === 'battlefield')
-    .map((u) => ({ key: u.id, footprints: unitFootprints(scenario, u) }));
+    .map((u) => ({
+      key: u.id,
+      footprints: unitFootprints(scenario, u),
+      under: isFactionTerrainUnit(scenario, u),
+    }));
+}
+
+/** What a measuring tap picks: a unit under it, else an objective or corner nearby, else the point. */
+function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
+  const units = unitTargets(state);
   const hit = hitTest(units, at, slop)[0];
   if (hit) return { kind: 'unit', id: hit.key };
   const activeObjs = state.removedObjectives?.length
@@ -219,10 +234,7 @@ export function Board() {
           if (hits.length > 0) ui.setDraft({ ...draft, activeModel: hits[0]!.key });
           return;
         }
-        const units: HitTarget<string>[] = state.unitOrder
-          .map((id) => state.units[id]!)
-          .filter((u) => u.status === 'battlefield')
-          .map((u) => ({ key: u.id, footprints: unitFootprints(scenario, u) }));
+        const units = unitTargets(state);
         if (ui.terrainPick) {
           // Tap-to-pick terrain (The Burgeoning): faction terrain is a unit, the rest is authored.
           const wanted = new Set(ui.terrainPick.candidates);
@@ -390,8 +402,9 @@ export function Board() {
         <OvergrowthReachLayer />
         <OvergrowthLayer />
         <RangeLayer />
-        <UnitsLayer rot={rot} />
+        <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
+        <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
         <LabelsLayer rot={rot} />

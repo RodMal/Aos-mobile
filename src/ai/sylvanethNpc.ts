@@ -101,14 +101,20 @@ function concerns(scenario: Scenario, player: PlayerId): boolean {
 const pointsOf = (scenario: Scenario, state: GameState, id: UnitId): number =>
   profileOf(scenario, state.units[id]!).points;
 
+/** The target worth the most points; faction terrain only when there is nothing else. */
 const dearest = (
   scenario: Scenario,
   state: GameState,
   ids: readonly UnitId[],
-): UnitId | undefined =>
-  [...ids].sort(
-    (a, b) => pointsOf(scenario, state, b) - pointsOf(scenario, state, a) || (a < b ? -1 : 1),
+): UnitId | undefined => {
+  const terrain = (id: UnitId) => Number(isFactionTerrainUnit(scenario, state.units[id]!));
+  return [...ids].sort(
+    (a, b) =>
+      terrain(a) - terrain(b) ||
+      pointsOf(scenario, state, b) - pointsOf(scenario, state, a) ||
+      (a < b ? -1 : 1),
   )[0];
+};
 
 const ability = (unit: UnitId, abilityId: string, target?: UnitId): Action => ({
   t: 'ability',
