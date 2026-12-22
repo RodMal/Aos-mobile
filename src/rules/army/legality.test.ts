@@ -7,6 +7,7 @@ import {
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  NIGHTHAUNT_QUICKSILVER_GHEISTS,
   listPoints,
   LORE_POINTS_COUNTED,
   resolveArmy,
@@ -150,6 +151,16 @@ describe('built-in lists (I121)', () => {
       ['Fateskimmer, Herald of Tzeentch on Burning Chariot', ['Silver Summoner']],
       ['Burning Chariot of Tzeentch', ['Vision of Arcane Sacrifice']],
     ]);
+  });
+
+  it("the owner's Nighthaunt list (NH3) is 1960 points and 82 models from the data", () => {
+    const list = NIGHTHAUNT_QUICKSILVER_GHEISTS;
+    expect(checkList(list)).toEqual({ points: 1960, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1930, 10, 0, 20, 0, 1960,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(82);
   });
 
   it("the owner's Khazalite Holds list is legal, and resolves to 46 models from the data", () => {
