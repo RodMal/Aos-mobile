@@ -81,8 +81,8 @@ import {
   abilityShruggedOff,
   artefactShruggedOff,
   spellFocus,
+  spellFocusOf,
   spellRelay,
-  spendSpellFocus,
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
@@ -1043,12 +1043,13 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
-    const focus = spellFocus(ctx.scenario, ctx.s, unit);
-    if (focus) {
-      spendSpellFocus(ctx.s, unit.owner, focus);
+    const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
+    const focus = focused?.from ?? null;
+    if (focused) {
+      spendEffect(ctx.s, focused.effect);
       ctx.events.push({
         t: 'note',
-        text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
+        text: `${unit.name}'s spell may be measured from ${focused.from.name} (${focused.effect.name}).`,
       });
     }
     markAbilityAttempted(
@@ -1147,9 +1148,13 @@ export function declareAbility(
     if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
       penalty += def.enemyTurnCastingModifier;
     }
+    // Arcane Osmosis: a D3 is added to each casting roll.
+    const osmosis = unitGrants(ctx.scenario, ctx.s, unit).castingRollD3;
     const bonus =
       takenBonus(taken) +
       penalty +
+      (osmosis ? rollD3(ctx, unit.owner, `${osmosis} (D3)`) : 0) +
+      (def.castingRollBonus?.(unit, ctx.scenario, ctx.s) ?? 0) +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +

@@ -24,6 +24,7 @@ import {
   isSpellDamageSource,
   keptModelsOf,
   savedFromDestruction,
+  spellDamageIgnored,
   unitGrants,
   wardRollModifier,
   wardRolled,
@@ -120,6 +121,11 @@ export function inflictMortalDamage(
   source: string,
   opts: { immediate?: boolean; noWard?: boolean; followUp?: MortalFollowUp } = {},
 ): DamageResult {
+  // Jade Abjuration: damage from an enemy spell is ignored near its target.
+  if (spellDamageIgnored(ctx.scenario, ctx.s, unit, source)) {
+    ctx.events.push({ t: 'note', text: `${unit.name} ignores the damage from ${source}.` });
+    return { taken: 0, slain: 0, destroyed: false };
+  }
   let taken = amount;
   if (!opts.noWard) {
     let wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;

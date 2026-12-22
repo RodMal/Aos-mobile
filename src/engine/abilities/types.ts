@@ -223,6 +223,8 @@ export interface UnitGrants {
    * highest once they are rolled (Mastery of Magic).
    */
   castMatchHighest?: string;
+  /** The ability (by name) that adds a D3 to each of the unit's casting rolls (Arcane Osmosis). */
+  castingRollD3?: string;
   /** Commands the unit can use for no command points (Beacon of Sorcery: Magical Intervention). */
   freeCommands?: CommandId[];
   /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
@@ -239,6 +241,8 @@ export interface AbilityTargetSpec {
   allowCreepingOvergrowth?: boolean;
   /** Whether the creeping overgrowth alternative needs "wholly within" (default: `whollyWithin`). */
   creepingOvergrowthWholly?: boolean;
+  /** Faction terrain can be picked too (Jade Abjuration: an Awakened Wyldwood). */
+  allowFactionTerrain?: boolean;
   filter?: (scenario: Scenario, state: GameState, source: UnitState, target: UnitState) => boolean;
 }
 
@@ -265,6 +269,8 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Added to the casting roll of this spell now (Protection Of The Everqueen: in the overgrowth). */
+  castingRollBonus?: (caster: UnitState, scenario: Scenario, state: GameState) => number;
   /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */
   enemyTurnCastingModifier?: number;
   chantingValue?: number;
@@ -770,7 +776,27 @@ export interface AbilityDefinition {
    * well as from the caster, and the opponent may measure to it for unbinding. The effect is then
    * used up.
    */
-  effectSpellFocus?: (scenario: Scenario, state: GameState, caster: UnitState) => boolean;
+  effectSpellFocus?: (
+    scenario: Scenario,
+    state: GameState,
+    caster: UnitState,
+    effect: ActiveEffect,
+  ) => boolean;
+  /** The spell focus is another place than the effect's `sourceUnit` (Hands Of The Everqueen). */
+  effectSpellFocusFrom?: (
+    effect: ActiveEffect,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState | null;
+  /** The spell focus is for a non-Summon spell: a summon neither uses it nor uses it up. */
+  effectSpellFocusNotSummons?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: within this range of its `targetUnit`, units
+   * ignore the effects of the Spell abilities of the enemies of the effect's owner, and the
+   * weapons of those enemies' manifestations have an Attacks characteristic of 1 at most (Jade
+   * Abjuration).
+   */
+  effectSpellShield?: number;
   /**
    * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
    * used by `source`: true when that ability has no effect on it (Been There, Done That). The

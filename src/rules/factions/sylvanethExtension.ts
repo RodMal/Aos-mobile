@@ -17,6 +17,7 @@ import {
   SYLVANETH_PACK_ID,
   useActivated,
 } from './sylvanethActivated.js';
+import { magicOnChoice, mystifliesUnbind } from './sylvanethMagic.js';
 import { moveAfterAttacks, movesOnChoice, movesTurnEnd, recordShots } from './sylvanethMoves.js';
 
 export const SYLVANETH_EXTENSION: EngineExtension = {
@@ -29,6 +30,7 @@ export const SYLVANETH_EXTENSION: EngineExtension = {
     recordDamage(ctx, player);
     recordFallen(ctx, player);
     recordShots(ctx, player);
+    mystifliesUnbind(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askLashAfterCoveringFire(ctx, player);
@@ -51,7 +53,8 @@ export const SYLVANETH_EXTENSION: EngineExtension = {
     return useActivated(ctx, action);
   },
   onChoice(ctx, frame, ids) {
-    if (!activatedOnChoice(ctx, frame, ids)) movesOnChoice(ctx, frame, ids);
+    if (activatedOnChoice(ctx, frame, ids) || movesOnChoice(ctx, frame, ids)) return;
+    magicOnChoice(ctx, frame, ids);
   },
 };
 
