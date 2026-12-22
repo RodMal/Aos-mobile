@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { version as appVersion } from '../../../package.json';
 import { useGame } from '../game/instance.js';
 import { toRecord } from '../game/session.js';
+import { changeSettings, useSettings } from '../game/settings.js';
 import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
@@ -67,6 +68,7 @@ export function Menu() {
         Start a new game or manage lists from the main menu. This game is saved and can be continued
         from there.
       </p>
+      <SettingsSection />
       <section className="menu-section">
         <h3>Game record</h3>
         <p className="muted small">
@@ -103,5 +105,27 @@ export function Menu() {
       {help && <HowToPlay onClose={() => setHelp(false)} />}
       {about && <About onClose={() => setAbout(false)} />}
     </Drawer>
+  );
+}
+
+function SettingsSection() {
+  const settings = useSettings();
+  return (
+    <section className="menu-section" data-testid="settings">
+      <h3>Settings</h3>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={settings.askEvery}
+          data-testid="ask-every"
+          onChange={(e) => changeSettings({ askEvery: e.target.checked })}
+        />
+        Ask about every reaction
+      </label>
+      <p className="muted small">
+        Off, the game asks only when a reaction could change something, and skips All-out Defence
+        when it would save almost nothing.
+      </p>
+    </section>
   );
 }

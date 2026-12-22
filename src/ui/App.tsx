@@ -127,6 +127,8 @@ function Game() {
   useKeyboard();
   const drawer = useUi((s) => s.drawer);
   const gameId = useGame((s) => s.gameId);
+  // "Don't ask again this phase" is about one game's phase.
+  useEffect(() => useUi.setState({ muted: null, painPlan: null }), [gameId]);
   return (
     <main className="app" key={gameId}>
       <TopBar />

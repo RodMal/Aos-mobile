@@ -2388,6 +2388,14 @@ button {
 .sheet-body:has(.prompt-panel) {
   max-height: 46dvh;
 }
+.btn.mute-btn {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* The answers stay in view while a long list scrolls. */
 .prompt-foot {
   position: sticky;
@@ -2455,6 +2463,14 @@ button {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pain-unit + .pain-unit {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.pain-unit .stepper {
+  margin-top: 6px;
 }
 
 /* Who acts on whom while a reaction waits: a line with a dark edge, so it reads on any ground. */
