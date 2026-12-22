@@ -148,6 +148,9 @@ describe('the NPC with the rest of the Sylvaneth range', () => {
     const c = unitCentre(state.units[wyrm.id]!);
     const g = unitCentre(state.units[GUARD]!);
     expect(Math.hypot(c.x - g.x, c.y - g.y)).toBeLessThan(15);
+    // So is one summoned this turn (I816).
+    s.units[wyrm.id]!.setUpThisTurn = true;
+    expect(used(run(s).actions)).toEqual([ELDRITCH_HUNTERS_ID]);
   });
 
   it('start of combat: the Gossamid Archers shoot for the Arch-Revenant', () => {

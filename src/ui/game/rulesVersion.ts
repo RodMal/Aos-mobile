@@ -40,6 +40,7 @@ export const RULES_VERSION = 102;
 // 97 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
 // 99 — D1g: Guided by the Stars (Slann Starmaster), 2026.
 // 100 — D1g: Cupped Hands of the Old Ones (Saurus Astrolith Bearer), 2026.
+// 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
 // 102 — SY1 to SY4: the Sylvaneth abilities outside the built-in list.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */

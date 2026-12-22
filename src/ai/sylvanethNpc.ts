@@ -35,6 +35,7 @@ import {
   opponent,
   unitWhollyWithin,
 } from '../engine/query.js';
+import { ELDRITCH_FAR_GAP } from '../engine/relocate.js';
 import {
   POWERS,
   quarryOf,
@@ -250,8 +251,11 @@ function useOption(
     case HANDS_ID:
       return handsAnswer(engine, engine.apply(state, plain).state, unit.id) ? plain : null;
     case ELDRITCH_HUNTERS_ID: {
-      // Only when no enemy is near enough to move into combat with.
-      const reach = COMBAT_RANGE + profileOf(scenario, unit).move;
+      // Only when no enemy is near enough to move into combat with; on the turn it was summoned it
+      // cannot move, so when none is as near as this ability would set it up.
+      const reach = unit.setUpThisTurn
+        ? ELDRITCH_FAR_GAP
+        : COMBAT_RANGE + profileOf(scenario, unit).move;
       const near = unitsOf(state, opponent(unit.owner)).some(
         (e) =>
           e.status === 'battlefield' &&

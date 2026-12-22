@@ -327,6 +327,29 @@ describe('Eldritch Hunters (Gladewyrm, c76b-8e54-c8b2-6081; I816)', () => {
     // Passing leaves it where it was, free to move.
     const passed = engine.apply(r, { t: 'pass' }).state;
     expect(engine.unitOptions(passed, wyrm.id).some((o) => o.t === 'move')).toBe(true);
+    expect(options(passed, wyrm.id, ELDRITCH_HUNTERS_ID)).toHaveLength(1);
     expect(endOfPhaseAbilities(scenario, s, 1)).toEqual([]);
+  });
+
+  it('works on the turn the Gladewyrm was summoned, once, and not after it moved', () => {
+    const s = x.arena(
+      [
+        ['Dryads', 10, 40],
+        [KROAK, 45, 12],
+      ],
+      'movement',
+    );
+    const wyrm = x.summon(s, GLADEWYRM, 20, 40);
+    wyrm.setUpThisTurn = true;
+    expect(options(s, wyrm.id, ELDRITCH_HUNTERS_ID)).toHaveLength(1);
+    expect(engine.unitOptions(s, wyrm.id).some((o) => o.t === 'move')).toBe(false);
+    const use: Action = { t: 'ability', unit: wyrm.id, abilityId: ELDRITCH_HUNTERS_ID };
+    const after = place(engine.apply(s, use).state, wyrm.id, 45, 19);
+    expect(options(after, wyrm.id, ELDRITCH_HUNTERS_ID)).toHaveLength(0);
+    expect(engine.unitOptions(after, wyrm.id).some((o) => o.t === 'move')).toBe(false);
+    // A move this turn still stops it.
+    wyrm.setUpThisTurn = false;
+    wyrm.moved = 'normal';
+    expect(options(s, wyrm.id, ELDRITCH_HUNTERS_ID)).toHaveLength(0);
   });
 });

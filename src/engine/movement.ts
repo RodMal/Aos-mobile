@@ -721,16 +721,14 @@ export const formatCoherency = (range: number): string => (range === 0.5 ? '½"'
 export const PILE_IN_DISTANCE = 3;
 
 /**
- * How far `unit` can pile in now: 3", more with an ability that says so (Graceful Leaps), less
- * what an ability takes off, to a minimum of 1".
+ * How far `unit` can pile in now: 3", more with an ability that says so (Graceful Leaps,
+ * Unwavering Vigilance), less what an ability takes off, to a minimum of 1".
  */
-export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number =>
-  Math.max(
-    1,
-    PILE_IN_DISTANCE +
-      pileInBonusOf(scenario, unit) -
-      (unitGrants(scenario, state, unit).pileInPenalty ?? 0),
-  );
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number => {
+  const g = unitGrants(scenario, state, unit);
+  const bonus = pileInBonusOf(scenario, unit) + (g.pileInBonus ?? 0);
+  return Math.max(1, PILE_IN_DISTANCE + bonus - (g.pileInPenalty ?? 0));
+};
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

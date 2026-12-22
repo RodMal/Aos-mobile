@@ -24,7 +24,7 @@ import {
   unitsOf,
   unitWhollyWithin,
 } from '../../engine/query.js';
-import { hasMovedThisPhase, relocateGap } from '../../engine/relocate.js';
+import { relocateGap } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import type {
   Frame,
@@ -400,17 +400,22 @@ addPowers([
     id: ELDRITCH_HUNTERS_ID,
     name: 'Eldritch Hunters',
     window: 'yourMovement',
-    once: 'unit',
+    once: 'turn',
     noTarget: true,
     asksFirst: true,
+    // The turn it was summoned does not stop it (owner, 2026-12-22, I816); a move does.
     targets: (scenario, state, unit) =>
-      !hasMovedThisPhase(unit) &&
+      unit.moved === null &&
       !inCombat(scenario, state, unit) &&
       maySetUpAgain(scenario, state, unit)
         ? [unit]
         : [],
-    // Set up again counts as moving (R20), so a second use is not offered; passing costs nothing.
-    use: (ctx, unit) => pushSetUpAgain(ctx, unit, 'eldritch', copy(ctx.s.players[unit.owner])),
+    // Used once a turn, and it cannot move after it (R20); passing costs nothing.
+    use: (ctx, unit) => {
+      const undo = copy(ctx.s.players[unit.owner]);
+      markTurn(ctx.s, unit.owner, ELDRITCH_HUNTERS_ID);
+      pushSetUpAgain(ctx, unit, 'eldritch', undo);
+    },
   },
 ]);
 

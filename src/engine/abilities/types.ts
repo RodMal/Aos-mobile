@@ -49,6 +49,8 @@ export interface UnitGrants {
   ignoreNegativeControlScore?: boolean;
   /** Subtracted from the unit's pile-in moves, to a minimum of 1" (Stalwart Resolve). */
   pileInPenalty?: number;
+  /** Inches added to the unit's pile-in moves (Might of the Old Ones: Unwavering Vigilance). */
+  pileInBonus?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -731,6 +733,16 @@ export interface AbilityDefinition {
    * An effect of this definition makes other units count as contesting an objective (Will of
    * the Slann): each pair's unit adds the control of all its models to that objective.
    */
+  /**
+   * An effect of this definition makes `unit` pay this many more command points to use a command
+   * (Might of the Old Ones: Terrifying Presence), 0 for none.
+   */
+  effectCommandSurcharge?: (
+    eff: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
   effectContestProxies?: (
     eff: ActiveEffect,
     scenario: Scenario,
