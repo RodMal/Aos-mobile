@@ -81,6 +81,8 @@ export async function openPosition(
           if (!d) break;
           const note = stopFn(engine, state, d);
           if (note !== null) {
+            // Tests reach a position for its question: never answer that question for them.
+            localStorage.setItem('aos.settings', JSON.stringify({ askEvery: true }));
             localStorage.setItem(
               'aos-mobile:game',
               JSON.stringify({

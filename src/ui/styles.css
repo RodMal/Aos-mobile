@@ -2422,6 +2422,14 @@ button {
   text-overflow: ellipsis;
 }
 
+.pain-unit + .pain-unit {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.pain-unit .stepper {
+  margin-top: 6px;
+}
+
 /* Who acts on whom while a reaction waits: a line with a dark edge, so it reads on any ground. */
 .arrow,
 .arrow-edge {

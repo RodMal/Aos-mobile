@@ -23,6 +23,7 @@ import {
 } from '../game/reactionGroups.js';
 import { canAddAbilityTarget, useUi } from '../game/uiStore.js';
 import { EndOfTurnNote, SheetPrompt } from './Modal.js';
+import { MuteButton } from './MuteButton.js';
 
 const price = (cost: number) => (cost > 0 ? `${cost} CP` : 'Free');
 
@@ -225,6 +226,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
         >
           Skip
         </button>
+        <MuteButton d={d} />
       </div>
     </SheetPrompt>
   );
