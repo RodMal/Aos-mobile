@@ -17,6 +17,9 @@ import { useDecision, useGameState, useHuman } from '../game/hooks.js';
 import { moveOf } from '../../rules/factions/seraphon.js';
 import { targetSummary } from '../game/attackPlan.js';
 import { useUi } from '../game/uiStore.js';
+import { objectiveLabel } from '../game/eventText.js';
+import { OBJECTIVE_KINDS } from '../battleplans/battleplanText.js';
+import { ObjectiveGlyph } from '../battleplans/ObjectiveGlyph.js';
 import { fightWord } from '../game/fightStatus.js';
 import { rotate, unrotate, type Rot } from './view.js';
 import { declutter, estimateTextWidth } from './declutter.js';
@@ -114,7 +117,11 @@ export const TableLayer = memo(function TableLayer({
   );
 });
 
-export function ObjectivesLayer() {
+/**
+ * The objectives, each with the mark, the colour and the name of its type (some battleplans score
+ * a type, such as the Golden Lions); the ring shows who controls it.
+ */
+export function ObjectivesLayer({ rot }: { rot: Rot }) {
   const { battlefield } = scenario;
   const state = useGameState();
   const { objectives, removedObjectives } = state;
@@ -132,13 +139,22 @@ export function ObjectivesLayer() {
           return (
             <g
               key={o.id}
-              className={`objective ${cls}${unstable ? ' unstable' : ''}${primary ? ' primary' : ''}`}
+              className={`objective kind-${o.kind} ${cls}${unstable ? ' unstable' : ''}${primary ? ' primary' : ''}`}
               data-objective={o.id}
               data-stable={objState?.stable !== undefined ? String(objState.stable) : undefined}
               data-primary={objState?.primary !== undefined ? String(objState.primary) : undefined}
             >
               <circle cx={o.x} cy={o.y} r={o.radius} className="objective-range" />
               <circle cx={o.x} cy={o.y} r={0.787} className="objective-marker" />
+              <g transform={`translate(${o.x} ${o.y}) rotate(${-rot})`}>
+                <g transform="scale(0.56)">
+                  <ObjectiveGlyph kind={o.kind} />
+                </g>
+                <text className="label objective-label" y={0.95} dy="0.85em" textAnchor="middle">
+                  {OBJECTIVE_KINDS[o.kind] ?? objectiveLabel(o.id)}
+                  {primary ? ' (primary)' : unstable ? ' (unstable)' : ''}
+                </text>
+              </g>
             </g>
           );
         })}

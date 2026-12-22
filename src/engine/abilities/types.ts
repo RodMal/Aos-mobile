@@ -704,6 +704,15 @@ export interface AbilityDefinition {
    * each objective it contests (Twin-tailed Comet of Honour).
    */
   controlScoreBonus?: (unit: UnitState, scenario: Scenario, state: GameState) => number;
+  /**
+   * An effect of this definition makes other units count as contesting an objective (Will of
+   * the Slann): each pair's unit adds the control of all its models to that objective.
+   */
+  effectContestProxies?: (
+    eff: ActiveEffect,
+    scenario: Scenario,
+    state: GameState,
+  ) => readonly { objective: string; unit: UnitId }[];
   /** The Control characteristic the effect sets for `unit`, or undefined to leave it. */
   effectControl?: (effect: ActiveEffect, unit: UnitState) => number | undefined;
   /** The unit's moves record the enemy units they pass across this turn (Guild Bombs). */

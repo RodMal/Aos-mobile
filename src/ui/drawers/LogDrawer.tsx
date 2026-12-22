@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGame } from '../game/instance.js';
 import { useHuman } from '../game/hooks.js';
 import { buildLog, type LogEntry } from '../game/store.js';
+import { ExportLogButton } from '../components/ExportLogButton.js';
 import { Drawer } from './Drawer.js';
 import { TurnScoreView, turnTitle, useTurnScores } from '../hud/TurnSummary.js';
 
@@ -58,6 +59,7 @@ export function LogDrawer() {
           <Line key={e.id} e={e} human={human} />
         ))}
       </ol>
+      <ExportLogButton />
     </Drawer>
   );
 }
