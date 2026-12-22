@@ -172,3 +172,5 @@ Both are in the `armies` settings of `champion.json` for Khorne, Cities, Daughte
 | Daughters of Khaine | 5.0% (-32.9)  | 11.3% (-21.8) |
 
 Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the back alone took them from 40.0% to 25.0% on the same seeds, and setting up further forward hurt them too (34% to 17%, seeds 401-408). Dropping `deployKeepBonus` was no better for any of the four armies it was tried on. Quick-start games have no deployment phase, so nothing changes there, and Sylvaneth and Seraphon have no settings of their own.
+
+**Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
