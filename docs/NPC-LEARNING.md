@@ -1,6 +1,6 @@
 # Learning from real players' games
 
-**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is live since 2026-12-22; the rest is to be built.
+**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is merged since 2026-12-22, and lost positions (RG7) are in training and in the gate; the rest is to be built.
 
 ## In short
 
@@ -57,6 +57,12 @@ Replaying at training time, not in the service, also means the service never has
 
 1. **The report (RG6).** The NPC's results by its army, the player's army and list, battleplan, side and champion version, with the uncertainty of each; the round and phase where its evaluation fell most in the games it lost; what the winners did there more often than the losers. It is written for the owner to read, and it picks what to train on.
 2. **The lost positions (RG7).** From each lost game, the NPC's own decisions just before the evaluation fell. Each position is played on many times with new dice, with the old and the new champion making the NPC's choices, so one lost game gives dozens of comparisons. Games are split once, by hash: two thirds to train on, one third only for the gate.
+   Built (`src/ai/train/lost.ts`), with self-play losses until real ones exist:
+   - A lost position is the start of one of the loser's own turns, before anything in it was decided. The two turns after which its evaluation fell most (by 1 VP or more) are kept.
+   - Each is played on twice by each champion, on the same dice seeds, against main's champion. The result is the VP and wins gained, averaged over games, with a standard error over games.
+   - `pnpm lost A=<config>` compares any configs this way; `pnpm train --lost N` adds training games that start there.
+   - The gate plays 84 lost games it alone may play, every built-in army against every other, so it now sees all the armies and not only Sylvaneth against Seraphon. A new champion must gain VP over main's; under `noWorse` it must not be clearly worse (two standard errors).
+   - Players' games are never committed, so CI cannot play them: `pnpm lost ... GAMES=<file> HELD_OUT=1` checks the held-out third by hand before a champion ships.
 3. **Sparring partners (RG8).** Real lists join the lists training rotates over. Real habits become policies for the other side: `modelPolicy` (`src/ai/opponent.ts`) already turns counts of charges, targets and commands into a player. Group the winners by habit and army, and train against each group and against older champions, so the NPC does not trade one weakness for another.
 4. **The gate.** Everything it checks today, plus: over the held-out lost positions the new champion does better than the old one, and against no sparring partner does it do worse by more than the ladder's 5 points.
 5. **New behaviour, not only new numbers.** The report will show plays the search never tries. Those need a new candidate or a plan in `src/ai`, written by hand and switched on only through the gate, as the Seraphon plan was.
