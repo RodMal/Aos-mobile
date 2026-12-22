@@ -2,7 +2,7 @@ import { pileInPrevented } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { allocatePending, checkAllocations, weaponTargets } from './combat.js';
 import { illegal, type Ctx } from './ctx.js';
-import { PILE_IN_DISTANCE } from './movement.js';
+import { pileInDistance } from './movement.js';
 import { opponent } from './query.js';
 import { canUsePlaceOfPower } from './terrain.js';
 import { type Action, type PlayerId, type UnitId } from './types.js';
@@ -41,7 +41,7 @@ export function declareFight(ctx: Ctx, player: PlayerId, unitId: UnitId): void {
     t: 'place',
     unit: unitId,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, s, s.units[unitId]!),
     dice: [],
   });
 }

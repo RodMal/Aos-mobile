@@ -8,6 +8,7 @@ import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
 import { Drawer } from './Drawer.js';
 import { HowToPlay } from './HowToPlay.js';
+import { SharedGames } from './SharedGames.js';
 
 export function Menu() {
   const session = useGame((s) => s.session);
@@ -41,6 +42,13 @@ export function Menu() {
         data-testid="open-army-rules"
       >
         Army rules
+      </button>
+      <button
+        className="btn wide"
+        onClick={() => ui.openDrawer('battleplan')}
+        data-testid="open-battleplan"
+      >
+        Battleplan rules
       </button>
       <button className="btn wide" onClick={() => setHelp(true)} data-testid="open-how-to-play">
         How to play
@@ -77,6 +85,7 @@ export function Menu() {
           />
         )}
       </section>
+      <SharedGames />
       <button className="btn wide" onClick={() => setAbout(true)} data-testid="open-about">
         About
       </button>
@@ -85,10 +94,6 @@ export function Menu() {
         <br />
         Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
         Unofficial fan project.
-        <br />
-        <span data-testid="upload-note">
-          Finished games are sent anonymously to improve the computer opponent.
-        </span>
         <br />
         <span data-testid="npc-memory-note">
           The computer opponent learns from your games on this device

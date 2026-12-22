@@ -50,6 +50,9 @@
  *   (it is destroyed if it cannot be healed). For the rest of the battle it can use only Spell,
  *   Unbind and Banish abilities, and enemy units can ignore its combat range for their moves and
  *   ignore it when they are set up (I614).
+ * - Will of the Slann (Slann Starmaster), Spell, Your Hero Phase, casting value 6: until the start
+ *   of your next turn, while the Slann contests an objective, other visible friendly Seraphon
+ *   units wholly within 9" of it also count as contesting that objective (I615).
  */
 import {
   abilitiesOf,
@@ -90,6 +93,7 @@ import type {
   UnitState,
 } from '../../engine/types.js';
 import { asterismCount } from './seraphon.js';
+import { contestedObjective } from '../core/objectives.js';
 
 export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
 /** Enforcer of the Great Plan: the Saurus Scar-Veteran's, then the one on Carnosaur. */
@@ -1400,4 +1404,76 @@ registerAbility({
     cannotCharge: true,
     ignorableByEnemies: true,
   }),
+});
+
+// ─── Will of the Slann (Slann Starmaster) ───────────────────────────────────────
+
+export const WILL_OF_THE_SLANN_ID = '3a3d-394c-07e9-3488';
+const WILL_OF_THE_SLANN_RANGE = 9;
+
+/** The objective the Slann contests (the nearest of those it contests), or null. */
+export function slannObjective(
+  scenario: Scenario,
+  state: GameState,
+  slann: UnitState,
+): string | null {
+  if (slann.status !== 'battlefield') return null;
+  for (const i of aliveIndices(slann)) {
+    const o = contestedObjective(scenario, slann, i, state);
+    if (o) return o.id;
+  }
+  return null;
+}
+
+/** The units Will of the Slann lets count as contesting the Slann's objective, with it. */
+export function willOfTheSlannProxies(
+  scenario: Scenario,
+  state: GameState,
+  slann: UnitState,
+): { objective: string; unit: UnitId }[] {
+  const objective = slannObjective(scenario, state, slann);
+  if (!objective) return [];
+  return unitsOf(state, slann.owner)
+    .filter(
+      (u) =>
+        u.id !== slann.id &&
+        u.status === 'battlefield' &&
+        hasKeyword(scenario, u, 'SERAPHON') &&
+        !isFactionTerrainUnit(scenario, u) &&
+        unitWhollyWithin(scenario, slann, u, WILL_OF_THE_SLANN_RANGE) &&
+        isUnitVisible(scenario, state, slann, u),
+    )
+    .map((u) => ({ objective, unit: u.id }));
+}
+
+registerAbility({
+  id: WILL_OF_THE_SLANN_ID,
+  name: 'Will of the Slann',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 6,
+  // The Slann itself: the spell has no other target.
+  target: {
+    side: 'friendly',
+    range: 0,
+    filter: (_scenario, _state, source, t) => t.id === source.id,
+  },
+  resolve: ({ ctx, unit }) => {
+    addEffect(ctx.s, {
+      id: WILL_OF_THE_SLANN_ID,
+      name: 'Will of the Slann',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Will of the Slann: while ${unit.name} contests an objective, friendly Seraphon units wholly within 9" of it also contest it.`,
+    });
+  },
+  effectContestProxies: (eff, scenario, state) => {
+    const slann = state.units[eff.targetUnit];
+    return slann ? willOfTheSlannProxies(scenario, state, slann) : [];
+  },
 });

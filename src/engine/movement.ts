@@ -16,6 +16,7 @@ import {
   pileInPrevented,
   pileInTarget,
   setUpExclusionTest,
+  unitGrants,
 } from './abilities/effects.js';
 import {
   aliveIndices,
@@ -669,6 +670,10 @@ export function trunkViolations(
 
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
+
+/** How far `unit` can pile in now: 3", less what an ability takes off, to a minimum of 1". */
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number =>
+  Math.max(1, PILE_IN_DISTANCE - (unitGrants(scenario, state, unit).pileInPenalty ?? 0));
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

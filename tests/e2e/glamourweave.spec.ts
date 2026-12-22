@@ -2,18 +2,20 @@
 import { expect, test } from '@playwright/test';
 import { openPosition } from './positions.js';
 
-test('a failed roll offers the Glamourweave re-roll; keeping it asks again later', async ({
+test('a failed roll offers the Glamourweave re-roll; keeping it is asked once per kind of roll', async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
-  // A position where keeping the first failed roll leads to a second question.
+  // A position where the engine asks about the same kind of roll again after the first is kept.
   await openPosition(page, 1, (engine, s, d) => {
     const asks = (st: typeof s) => {
       const x = engine.decision(st);
-      return x?.kind === 'reaction' && x.options.some((o) => o.ability === 'glamourweave');
+      const o =
+        x?.kind === 'reaction' ? x.options.find((y) => y.ability === 'glamourweave') : undefined;
+      return o?.reroll ? `${o.unit} ${o.reroll.kind}` : null;
     };
     if (d.kind !== 'reaction' || d.player !== 0 || !asks(s)) return null;
-    return asks(engine.apply(s, { t: 'pass' }).state) ? 'twice' : null;
+    return asks(engine.apply(s, { t: 'pass' }).state) === asks(s) ? 'twice' : null;
   });
   const prompt = page.getByTestId('reaction');
   await expect(prompt).toBeVisible();
@@ -24,11 +26,11 @@ test('a failed roll offers the Glamourweave re-roll; keeping it asks again later
   await page.screenshot({ path: info.outputPath('reroll.png') });
   await page.screenshot({ path: `test-results/reroll-${info.project.name}.png` });
 
-  // Keep it: the next failed roll is asked about (the prompt stays, with its two answers).
+  // Keep it: the next failed roll of that kind is kept too, without a question (issue 225).
+  const text = (await page.getByTestId('reroll-text').textContent()) ?? '';
+  const kind = /failed a (hit|wound|save) roll/.exec(text)![0];
   await page.getByTestId('reroll-keep').click();
-  await expect(page.getByTestId('reroll-use')).toBeVisible();
-  await expect(page.getByTestId('reroll-keep')).toBeVisible();
-  await page.getByTestId('reroll-use').click();
+  await expect(page.getByTestId('reroll-text').filter({ hasText: kind })).toHaveCount(0);
 });
 
 test('re-rolling is noted in the log', async ({ page }) => {

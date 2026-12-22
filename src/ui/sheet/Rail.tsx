@@ -51,11 +51,10 @@ export function Rail() {
         <button className="fab" aria-label="Log" onClick={() => openDrawer('log')}>
           <Icon name="log" />
         </button>
-        {undoable && (
-          <button className="fab" aria-label="Undo" onClick={undo}>
-            <Icon name="undo" />
-          </button>
-        )}
+        {/* Always there, greyed out when nothing can be undone, so the other buttons stay put. */}
+        <button className="fab" aria-label="Undo" onClick={undo} disabled={!undoable}>
+          <Icon name="undo" />
+        </button>
       </div>
       <Toast />
       <div className="rail-col">

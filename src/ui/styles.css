@@ -56,6 +56,11 @@
   --enemy-ink: #3a1d05;
   --bad: #ff4f7b;
   --ok: #7fd99a;
+  /* Depth (GH225): a lit top edge, a face that falls away, and a shadow under it. */
+  --lit: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --raised: var(--lit), inset 0 -2px 0 rgba(0, 0, 0, 0.22), 0 2px 5px rgba(0, 0, 0, 0.38);
+  --card: var(--lit), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --face: linear-gradient(rgba(255, 255, 255, 0.055), rgba(0, 0, 0, 0.12));
   --felt: #243026;
   --felt-edge: #18201a;
   --radius: 8px;
@@ -124,7 +129,10 @@ button {
   position: relative;
   padding: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 8px) 6px
     calc(env(safe-area-inset-left) + 4px);
-  background: linear-gradient(#14201c, #101317);
+  background: linear-gradient(#1d2f29, #0f1815);
+  box-shadow:
+    var(--lit),
+    0 3px 10px rgba(0, 0, 0, 0.45);
   border-bottom: 1px solid var(--line-soft);
   z-index: 5;
 }
@@ -261,7 +269,8 @@ button {
   border: 1px solid #2b3e37;
   border-radius: 6px;
   padding: 10px 12px;
-  background: #16231e;
+  background: var(--face) #182722;
+  box-shadow: var(--card);
 }
 .tactic-head {
   display: flex;
@@ -364,7 +373,7 @@ button {
 
 .phases {
   display: flex;
-  gap: 3px;
+  gap: 0;
   margin: 6px 0 0;
   padding: 0 0 0 4px;
   list-style: none;
@@ -377,29 +386,37 @@ button {
   line-height: 20px;
   height: 20px;
   border-radius: 4px;
-  background: #1c2228;
-  color: #6f7881;
+  background: #1c2823;
+  color: #7f8c84;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  /* Each phase points at the next. */
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%, 6px 50%);
+}
+.phases li:first-child {
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%);
+}
+.phases li:last-child {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 6px 50%);
 }
 
 .phase-long {
   display: none;
 }
 .phases li.done {
-  background: #232a31;
-  color: #8b949c;
+  background: #2c3d36;
+  color: #9aa8a0;
 }
 
 .phases li.current {
   flex: 3.2;
   font-weight: 700;
   color: var(--accent-ink);
-  background: var(--accent);
+  background: linear-gradient(#ffd84a, #e6b212);
 }
 
 .phases.enemy li.current {
-  background: var(--enemy);
+  background: linear-gradient(#ffb56e, #ee8326);
   color: var(--enemy-ink);
 }
 
@@ -410,7 +427,8 @@ button {
   padding: 0 16px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: var(--panel-2);
+  background: var(--face) var(--panel-2);
+  box-shadow: var(--raised);
   font-weight: 600;
   font-size: 15px;
   display: inline-flex;
@@ -422,14 +440,18 @@ button {
     transform 0.08s;
 }
 .btn:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4);
 }
 .btn.primary {
-  background: var(--accent);
+  background: linear-gradient(#ffd84a, var(--accent) 45%, #dba90d);
   border-color: var(--accent-edge);
   color: var(--accent-ink);
   /* The slight curve of a tape-measure blade. */
-  box-shadow: inset 0 -2px 0 rgba(27, 26, 18, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(27, 26, 18, 0.2),
+    0 2px 6px rgba(0, 0, 0, 0.4);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -444,6 +466,7 @@ button {
 }
 .ghost-btn {
   background: transparent;
+  box-shadow: none;
   border-color: transparent;
   color: var(--muted);
   min-height: 44px;
@@ -474,16 +497,22 @@ button {
   height: 100%;
   touch-action: none;
   display: block;
-  background: radial-gradient(ellipse at 50% 40%, #1a2019 0%, #0d1814 70%), var(--bg);
+  background: radial-gradient(ellipse at 50% 40%, #232019 0%, #0c0b0a 75%), var(--bg);
   --k: 0.1;
 }
 
 .table {
   fill: var(--felt);
 }
+.table-frame {
+  fill: #2c2218;
+  stroke: #0a0806;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
 .table-edge {
   fill: none;
-  stroke: #5b5444;
+  stroke: #8a744d;
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
@@ -508,46 +537,104 @@ button {
   stroke-dasharray: 6 4;
 }
 
-.terrain polygon {
-  vector-effect: non-scaling-stroke;
+.terrain-outline {
+  fill: none;
   stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
 }
-.terrain-ruin polygon {
-  fill: url(#ruin-tex);
-  stroke: #a08d6d;
+.art-shadow {
+  fill: #000;
+  fill-opacity: 0.38;
+}
+
+.terrain-ruin .terrain-outline {
+  stroke: #c4ad85;
   stroke-dasharray: 5 3;
 }
-.ruin-bg {
-  fill: #4a4236;
+.slab {
+  fill: #57503f;
 }
-.ruin-line {
-  stroke: #5a5142;
-  stroke-width: 0.25;
+.slab-joint {
+  fill: none;
+  stroke: #443e31;
+  stroke-width: 0.06;
 }
-.terrain-outcrop polygon {
-  fill: #575b5e;
-  stroke: #8d9296;
+.ruin-floor {
+  fill: url(#slabs);
 }
-.terrain-spire polygon {
-  fill: #3e3456;
+.ruin-stone {
+  fill: #8d8269;
+}
+.ruin-wall-shade,
+.ruin-wall-side,
+.ruin-wall-top {
+  fill: none;
+  stroke-linecap: square;
+}
+.ruin-wall-shade {
+  stroke: rgba(0, 0, 0, 0.45);
+  stroke-width: 0.4;
+}
+.ruin-wall-side {
+  stroke: #6d6350;
+  stroke-width: 0.36;
+}
+.ruin-wall-top {
+  stroke: #b3a587;
+  stroke-width: 0.24;
+}
+
+.terrain-outcrop .terrain-outline {
+  stroke: #a4abb0;
+  stroke-opacity: 0.75;
+}
+.outcrop-ground {
+  fill: #3b3a36;
+  fill-opacity: 0.7;
+}
+.rock-lit {
+  fill: #9aa0a2;
+}
+.rock-mid {
+  fill: #6f7577;
+}
+.rock-dark {
+  fill: #474b4e;
+}
+.rock-top {
+  fill: #848a8c;
+}
+
+.terrain-spire .terrain-outline {
   stroke: #b49cf0;
+}
+.crystal-lit {
+  fill: #a78fe6;
+}
+.crystal-mid {
+  fill: #6d57ac;
+}
+.crystal-dark {
+  fill: #3d2f6b;
+}
+.crystal-top {
+  fill: #d6c8ff;
+}
+.spire-heart {
+  fill: #f3edff;
+  fill-opacity: 0.85;
 }
 .spire-aura {
   fill: url(#spire-glow);
 }
 .spire-stop-0 {
   stop-color: #a98bff;
-  stop-opacity: 0.22;
+  stop-opacity: 0.4;
 }
 .spire-stop-1 {
   stop-color: #a98bff;
   stop-opacity: 0;
 }
-.spire-mark {
-  fill: #d9c9ff;
-  opacity: 0.85;
-}
-
 .overgrowth-reach {
   opacity: 0.14;
   fill: #7ccf6e;
@@ -594,11 +681,86 @@ button {
   stroke-dasharray: 5 4;
   vector-effect: non-scaling-stroke;
 }
+.coin-stop-0 {
+  stop-color: #6a5a2c;
+}
+.coin-stop-1 {
+  stop-color: #1e1a10;
+}
 .objective-marker {
-  fill: #2a2416;
+  fill: url(#coin);
   stroke: var(--accent);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
+}
+/* The type of an objective, by colour as well as mark and name. */
+.kind-golden-lions {
+  --kind: #ffcf4d;
+}
+.kind-sun-seekers {
+  --kind: #ff8a5c;
+}
+.kind-scions-of-the-comet {
+  --kind: #8fd0ff;
+}
+.kind-heldenhain {
+  --kind: #8fdc8a;
+}
+.objective-glyph {
+  fill: var(--kind, var(--accent));
+}
+.objective.primary .objective-glyph {
+  fill: #2a2416;
+}
+.objective-label {
+  fill: var(--kind, var(--accent));
+  font-size: calc(var(--k) * 10.5px);
+  stroke-width: calc(var(--k) * 2.6px);
+}
+.objective-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.objective-key {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.objective-key .friendly {
+  color: var(--friendly);
+}
+.objective-key .enemy {
+  color: var(--enemy);
+}
+.battleplan-rules h3,
+.drawer-body > h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.battleplan-rules ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.battleplan-rules p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.battleplan-now {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  border-radius: 6px;
+  background: rgba(242, 194, 27, 0.12);
+}
+.battleplan-details {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.battleplan-details summary {
+  cursor: pointer;
+  padding: 8px 0;
 }
 .objective.friendly .objective-range {
   stroke: var(--friendly);
@@ -645,6 +807,53 @@ button {
 .hatch-bg {
   fill: var(--enemy);
 }
+.base-shadow {
+  fill: #000;
+  fill-opacity: 0.42;
+  pointer-events: none;
+}
+.base-shade {
+  fill: url(#base-shade);
+  pointer-events: none;
+}
+/* Faction terrain: a stone platform, or a grove of leaves for an Awakened Wyldwood. */
+.plinth {
+  fill: url(#slabs);
+  stroke: #1d1a14;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.grove {
+  fill: #2f5a34;
+  fill-opacity: 0.78;
+  pointer-events: none;
+}
+.shade-stop-0 {
+  stop-color: #fff;
+  stop-opacity: 0.42;
+}
+.shade-stop-1 {
+  stop-color: #fff;
+  stop-opacity: 0;
+}
+.shade-stop-2 {
+  stop-color: #000;
+  stop-opacity: 0.5;
+}
+/* What the base carries (UnitGlyph): pale for a unit, gold for a Hero. */
+.glyph {
+  fill: #fff;
+  fill-rule: evenodd;
+  stroke: rgba(10, 14, 20, 0.8);
+  stroke-width: 1.5px;
+  paint-order: stroke;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.glyph.hero {
+  fill: #ffe27a;
+}
 /* The Awakened Wyldwood's tree trunk, which models cannot stand on: a dark bark mark. */
 .trunk {
   fill: #3b2a1a;
@@ -660,6 +869,11 @@ button {
 }
 .unit.drafting .model {
   opacity: 0.35;
+}
+.unit.drafting .base-shade,
+.unit.drafting .base-shadow,
+.unit.drafting .glyph {
+  opacity: 0.2;
 }
 .halo {
   fill: none;
@@ -679,6 +893,7 @@ button {
   animation: pulse 1.2s ease-in-out infinite;
 }
 .unit.fought .model,
+.unit.fought .glyph,
 .unit.fought .trunk {
   opacity: 0.4;
 }
@@ -760,6 +975,11 @@ button {
   opacity: 0.16;
   pointer-events: none;
 }
+.deploy-zone rect {
+  fill: #7fe0a0;
+  opacity: 0.26;
+  pointer-events: none;
+}
 .allowance-ring {
   fill: none;
   stroke: #cfe8ff;
@@ -815,10 +1035,12 @@ button {
 
 .sheet-body {
   pointer-events: auto;
-  background: var(--panel);
-  border-top: 1px solid #333b44;
-  border-radius: 10px 10px 0 0;
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(rgba(38, 58, 50, 0.98), rgba(18, 30, 26, 0.98) 120px);
+  border-top: 1px solid #4a6458;
+  border-radius: 14px 14px 0 0;
+  box-shadow:
+    var(--lit),
+    0 -10px 30px rgba(0, 0, 0, 0.5);
   padding: 14px calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 12px)
     calc(env(safe-area-inset-left) + 14px);
   max-height: 62dvh;
@@ -859,12 +1081,14 @@ button {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  border: 1px solid #3c574d;
-  background: rgba(24, 29, 34, 0.92);
+  border: 1px solid #4a6a5e;
+  background: radial-gradient(circle at 35% 25%, #3a554b, #1b2925 75%);
   color: var(--text);
   display: grid;
   place-items: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    var(--lit),
+    0 3px 10px rgba(0, 0, 0, 0.5);
 }
 .fab.on {
   background: #f2c21b;
@@ -891,6 +1115,47 @@ button {
 }
 .fab:active {
   background: #2a3d36;
+}
+.fab:disabled {
+  opacity: 0.4;
+}
+
+/* The latest rolls and actions: a fixed height, so the board and the buttons never move. */
+.latest {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: 76px;
+  padding: 5px calc(env(safe-area-inset-right) + 12px) 5px calc(env(safe-area-inset-left) + 12px);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: #14201c;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+}
+.latest-line {
+  display: block;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.latest-line:first-child {
+  /* The newest may take two lines. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: normal;
+}
+@media (max-height: 700px) {
+  .latest {
+    height: 43px;
+  }
 }
 
 .toast-slot {
@@ -1210,6 +1475,15 @@ button {
 }
 
 /* Place panel */
+.deploy-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.deploy-next span {
+  flex: none;
+}
 .place-status {
   margin: 0;
   padding: 9px 12px;
@@ -1217,7 +1491,11 @@ button {
   background: #182521;
   border: 1px solid #2a3d36;
   font-size: 14px;
-  min-height: 40px;
+  line-height: 1.35;
+  /* Three lines, whatever it says: the buttons below must not move under the player's thumb. */
+  height: 77px;
+  box-sizing: border-box;
+  overflow-y: auto;
 }
 .place-status.bad {
   border-color: var(--bad);
@@ -1244,6 +1522,9 @@ button {
 }
 .setup-limits .panel-hint {
   margin: 4px 0 0;
+  /* Two lines: a longer unit name does not push the buttons down. */
+  height: 2.7em;
+  overflow: hidden;
 }
 .setup-limits .panel-hint.bad {
   color: var(--bad);
@@ -1300,6 +1581,10 @@ button {
 .weapon-name {
   font-weight: 600;
   font-size: 14px;
+  /* One line for any target, so the lists below stay put when the target changes. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .select,
 .input {
@@ -1418,7 +1703,8 @@ button {
   padding: 6px 12px;
   border-radius: 6px;
   border: 1px solid var(--line-soft);
-  background: #182521;
+  background: var(--face) #1b2a25;
+  box-shadow: var(--card);
   text-align: left;
 }
 .roster-item:active {
@@ -1497,11 +1783,13 @@ button {
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
-  background: #16231e;
-  border: 1px solid #343c45;
-  border-radius: 10px;
+  background: linear-gradient(#22362f, #14211c 160px);
+  border: 1px solid #4a6458;
+  border-radius: 12px;
   padding: 18px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  box-shadow:
+    var(--lit),
+    0 20px 60px rgba(0, 0, 0, 0.65);
 }
 .modal h2 {
   margin: 0 0 10px;
@@ -1730,11 +2018,11 @@ button {
 /* Hover states only where a hover exists, so a touch screen never sticks on one. */
 @media (hover: hover) {
   .btn:hover:not(:disabled) {
-    background: #2a323a;
+    background: var(--face) #2d4139;
     border-color: #4c6b60;
   }
   .btn.primary:hover:not(:disabled) {
-    background: #f2c21b;
+    background: linear-gradient(#ffe06a, #f8cb2c 45%, #e3b114);
   }
   .icon-btn:hover {
     background: var(--line-soft);
@@ -1866,19 +2154,18 @@ button {
     gap: 6px;
   }
 
+  /* Room for a two-line message, kept while there is none: the sheet below never jumps. */
   .toast-slot {
     order: 3;
     flex: 1 0 100%;
     justify-content: stretch;
-  }
-
-  .toast-slot:empty {
-    display: none;
+    height: 58px;
   }
 
   .toast {
     width: 100%;
-    margin-top: 6px;
+    max-height: 100%;
+    overflow: hidden;
   }
 
   .sheet-body,
@@ -2575,6 +2862,28 @@ button {
   border-top: 1px solid var(--line-soft);
   padding: 8px 0 0 24px;
   position: relative;
+}
+.list-contents {
+  flex: 1 0 100%;
+  font-size: 14px;
+}
+.list-contents h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-contents ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.list-contents dl {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.list-contents dd {
+  margin: 0;
 }
 .list-row::before {
   /* The faction's colour, as a model's round base beside the list's name. */

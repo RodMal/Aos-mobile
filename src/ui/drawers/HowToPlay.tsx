@@ -43,8 +43,9 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         </p>
         <h3>The log</h3>
         <p>
-          The Log button lists every roll and result so far. Undo takes back your last action when
-          the game allows it.
+          The strip under the top bar shows the latest rolls and actions. Tap it, or the Log button,
+          for every roll and result so far. Undo takes back your last action when the game allows
+          it.
         </p>
         <h3>The computer&apos;s turn</h3>
         <p>
