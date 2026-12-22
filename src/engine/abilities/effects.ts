@@ -69,8 +69,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.critOn) critOnCount++;
   if (had?.effectRemovesKeywords) removeKeywordCount--;
   if (def.effectRemovesKeywords) removeKeywordCount++;
-  if (had?.shrugsOffAbility) shrugCount--;
-  if (def.shrugsOffAbility) shrugCount++;
+  if (had?.shrugsOffAbility || had?.shrugsOffForFriend) shrugCount--;
+  if (def.shrugsOffAbility || def.shrugsOffForFriend) shrugCount++;
   if (had?.ownUnbind) ownUnbindCount--;
   if (def.ownUnbind) ownUnbindCount++;
   if (had?.onWardsSaved) wardsSavedCount--;
@@ -521,6 +521,15 @@ export function abilityShruggedOff(
   if (shrugCount === 0) return false;
   for (const a of abilitiesOf(ctx.scenario, target)) {
     if (REGISTRY.get(a.id)?.shrugsOffAbility?.(ctx, target, source, abilityId)) return true;
+  }
+  // A friendly unit's ability can make it have no effect on the target (Cupped Hands).
+  for (const holder of unitsOf(ctx.s, target.owner)) {
+    if (holder.status !== 'battlefield') continue;
+    for (const a of abilitiesOf(ctx.scenario, holder)) {
+      if (REGISTRY.get(a.id)?.shrugsOffForFriend?.(ctx, holder, target, source, abilityId)) {
+        return true;
+      }
+    }
   }
   return false;
 }
