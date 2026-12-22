@@ -178,7 +178,7 @@ export async function answerOpponentTurnPrompt(page: Page): Promise<boolean> {
  * then `picks` units are tapped and the choice confirmed.
  */
 export async function takeReaction(page: Page, row: Locator, picks = 1): Promise<void> {
-  const open = await row.getAttribute('aria-expanded');
+  const open = await row.getAttribute('data-open');
   if (open !== 'true') await row.click();
   if (open === null) return;
   const units = page.getByTestId('reaction').locator('[data-reaction-unit]');
