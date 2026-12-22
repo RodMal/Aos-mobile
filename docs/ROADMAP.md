@@ -28,6 +28,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 10. Cities of Sigmar, the fourth faction: plan in `docs/factions/cities-of-sigmar.md`, tasks CS1 to CS13 (CS0 done 2026-12-13). **Done 2026-12-14**: the full range (every warscroll, formation, enhancement and lore, 128 audited abilities) implemented, the NPC plays it (CS12).
 11. New factions with all their rules (owner, 2026-12-16): Ogor Mawtribes, then Blades of Khorne, then Disciples of Tzeentch, by the `aos-faction` agent (`docs/factions/ADDING-A-FACTION.md`). Ogor plan in `docs/factions/ogor-mawtribes.md`, tasks OM1 to OM9.
 12. Khazalite Holds, the eighth faction (owner, 2026-12-22: "needs to be priority and fully implemented"): plan in `docs/factions/khazalite-holds.md`, tasks KH1 to KH9, ahead of the other faction work. **Done 2026-12-22**: all 129 audited abilities implemented, the owner's Boats and Hoes list built in, the NPC plays it (KH8). The owner plays one game with it on a phone; each issue becomes a backlog task.
+13. Nighthaunt, the ninth faction (owner, 2026-12-22: "Add nighthaunt as the next faction"): plan in `docs/factions/nighthaunt.md`, tasks NH1 to NH9, beside Seraphon.
 
 ## Army lists
 
@@ -36,3 +37,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Daughters of Khaine:** Coven of Blood (2000 points, DK3). In `src/data/lists.ts`.
 - **Cities of Sigmar:** Collegiate Exemplars (CS3). In `src/data/lists.ts`.
 - **Khazalite Holds:** the owner's Boats and Hoes list (1990 points, 46 models). In `src/data/lists.ts`.
+- **Nighthaunt:** the owner's Quicksilver Gheists list (1960 points, 82 models). In `src/data/lists.ts`.

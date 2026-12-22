@@ -24,6 +24,7 @@ const FACTIONS = [
   'blades-of-khorne',
   'disciples-of-tzeentch',
   'khazalite-holds',
+  'nighthaunt',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';
