@@ -248,6 +248,82 @@ export function OvergrowthLayer({ onUnits = false }: { onUnits?: boolean }) {
   );
 }
 
+/** Where a mark goes for a terrain feature or an objective (just above its token), by id. */
+function burnableSpot(
+  battlefield: typeof scenario.battlefield,
+  id: string,
+): { x: number; y: number; pts: string | null } | null {
+  const t = battlefield.terrain.find((f) => f.id === id);
+  if (t) return { x: t.centre[0], y: t.centre[1], pts: points(t.polygon) };
+  const o = battlefield.objectives.find((f) => f.id === id);
+  return o ? { x: o.x, y: o.y - 1.7, pts: null } : null;
+}
+
+/** The numbers of a question's options on the board (Set Ablaze), the picked ones filled. */
+export function OptionMarksLayer() {
+  const marks = useUi((s) => s.optionMarks);
+  if (marks.length === 0) return null;
+  return (
+    <g className="layer-option-marks" pointerEvents="none">
+      {marks.map((m) => {
+        const at = burnableSpot(scenario.battlefield, m.id);
+        return (
+          at && (
+            <g
+              key={m.id}
+              className={`option-mark ${m.picked ? 'picked' : ''}`}
+              data-testid="option-mark"
+              data-option={m.id}
+            >
+              {at.pts && <polygon points={at.pts} className="terrain-flag" />}
+              <circle cx={at.x} cy={at.y} r={1.3} />
+              <text x={at.x} y={at.y} textAnchor="middle" dominantBaseline="central">
+                {m.n}
+              </text>
+            </g>
+          )
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * A flame on everything set ablaze (Scorched Earth): in the colour of the player who did it, side
+ * by side where both have.
+ */
+export function AblazeLayer() {
+  const state = useGameState();
+  const human = useHuman();
+  const { battlefield } = scenario;
+  const marks = ([0, 1] as const).flatMap((owner) =>
+    (state.players[owner].ablaze ?? []).flatMap((id) => {
+      const at = state.removedObjectives?.includes(id) ? null : burnableSpot(battlefield, id);
+      return at ? [{ id, owner, ...at, x: at.x + (owner === human ? -0.9 : 0.9) }] : [];
+    }),
+  );
+  if (marks.length === 0) return null;
+  return (
+    <g className="layer-ablaze" pointerEvents="none">
+      {marks.map((m) => (
+        <g
+          key={`${m.owner}-${m.id}`}
+          className={`ablaze ${m.owner === human ? 'friendly' : 'enemy'}`}
+          data-testid="ablaze-mark"
+          data-ablaze={m.id}
+        >
+          {m.pts && <polygon points={m.pts} className="ablaze-outline" />}
+          <circle cx={m.x} cy={m.y} r={0.85} className="ablaze-badge" />
+          <path
+            d={`M${m.x} ${m.y - 0.65} Q${m.x + 0.6} ${m.y - 0.05} ${m.x + 0.38} ${m.y + 0.3} Q${m.x} ${m.y + 0.75} ${m.x - 0.38} ${m.y + 0.3} Q${m.x - 0.5} ${m.y - 0.1} ${m.x - 0.15} ${m.y - 0.15} Z`}
+            className="ablaze-flame"
+          />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 /** Outlines the battlefield terrain a prompt points out (The Burgeoning's candidates). */
 export function FlaggedTerrainLayer() {
   const { battlefield } = scenario;

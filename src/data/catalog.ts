@@ -1,3 +1,4 @@
+import { EXTRA_TACTIC_CARDS } from './extraTactics.js';
 import loresJson from '../../data/lores.json';
 import rulesetJson from '../../data/ruleset.json';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
@@ -97,9 +98,13 @@ export const UNIVERSAL = universalJson as unknown as Faction;
 
 export const LORES: Lore[] = (loresJson as unknown as { lores: Lore[] }).lores;
 
-export const TACTIC_CARDS: BattleTacticCard[] = (
-  rulesetJson as unknown as { battleTacticCards: { pool: BattleTacticCard[] } }
-).battleTacticCards.pool;
+const POOL = (rulesetJson as unknown as { battleTacticCards: { pool: BattleTacticCard[] } })
+  .battleTacticCards.pool;
+/** The season's cards: the pinned data's, then those printed since (`extraTactics.ts`). */
+export const TACTIC_CARDS: BattleTacticCard[] = [
+  ...POOL,
+  ...EXTRA_TACTIC_CARDS.filter((x) => !POOL.some((c) => c.name === x.name)),
+];
 
 /** The BSData commit the data was generated from. */
 export const DATA_VERSION: string = (sylvanethJson as { dataVersion: string }).dataVersion;
