@@ -118,6 +118,35 @@ describe('Cities of Sigmar battle traits, formations and enhancements (CS4)', ()
     expect(underOrders(next, general)).toBe(false);
   });
 
+  it('Form Up asks again when the picked unit lost its partners while the question waited', () => {
+    const { engine, fresh, ctxOf, named, scenario } = exemplars;
+    const s = fresh();
+    const general = named(s, 'Fusil-Major');
+    const cavaliers = named(s, 'Freeguild Cavaliers');
+    const mage = named(s, 'Battlemage');
+    const cannon = named(s, 'Ironweld Great Cannon');
+    keepOnly(s, [general.id, cavaliers.id, mage.id, cannon.id]);
+    placeUnit(scenario, s, general.id, 20, 26);
+    placeUnit(scenario, s, mage.id, 20, 20);
+    placeUnit(scenario, s, cavaliers.id, 26, 20);
+    placeUnit(scenario, s, cannon.id, 14, 20);
+    s.stack = [];
+    EXT.startOfRound!(ctxOf(s), 0);
+    const leads = (state: GameState) => {
+      const d = engine.decision(state);
+      return d?.kind === 'packChoice' && d.key === 'formUpLead' ? d.options.map((o) => o.id) : null;
+    };
+    expect(leads(s)).toContain(general.id);
+    // Another start-of-round ability moves the general away: the other three can still form up.
+    placeUnit(scenario, s, general.id, 50, 40);
+    const again = editable(engine.apply(s, { t: 'choose', value: general.id }).state);
+    expect(leads(again)).toContain(mage.id);
+    expect(leads(again)).not.toContain(general.id);
+    // The mage leaves too: nobody can, and the question goes away.
+    placeUnit(scenario, again, mage.id, 50, 4);
+    expect(leads(engine.apply(again, { t: 'choose', value: mage.id }).state)).toBeNull();
+  });
+
   it(`Take Aim (${TAKE_AIM_ID}): +1 to hit with 1 ranged weapon of a unit under orders, once per turn`, () => {
     const { engine, fresh, named, order, enemyOf, scenario } = exemplars;
     const s = fresh();
