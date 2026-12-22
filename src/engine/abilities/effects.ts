@@ -146,6 +146,23 @@ export function formationHidesModel(
 const armyHasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
   scenario.armies[player].battleTraits.some((t) => t.id === id);
 
+/** Each army's own battle traits among `traitDefinitions()`, in registration order. */
+const armyTraits = new WeakMap<
+  readonly { id: string }[],
+  { all: AbilityDefinition[]; own: AbilityDefinition[] }
+>();
+
+function traitsOfArmy(scenario: Scenario, player: PlayerId): AbilityDefinition[] {
+  const all = traitDefinitions();
+  const { battleTraits } = scenario.armies[player];
+  let known = armyTraits.get(battleTraits);
+  if (known?.all !== all) {
+    known = { all, own: all.filter((d) => armyHasTrait(scenario, player, d.id)) };
+    armyTraits.set(battleTraits, known);
+  }
+  return known.own;
+}
+
 function auraDefinitions(): AbilityDefinition[] {
   auraCache ??= [...REGISTRY.values()].filter((d) => d.auraGrants);
   return auraCache;
@@ -158,6 +175,11 @@ function lateAuraDefinitions(): AbilityDefinition[] {
 
 /** Each aura (or late aura) definition's place in its list, by ability id. */
 const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
+/** The answers of `aurasCarried`: ability lists are never changed once made. */
+const aurasKnown = new WeakMap<
+  AbilityDefinition[],
+  WeakMap<readonly { id: string }[], AbilityDefinition[]>
+>();
 
 /**
  * The aura definitions `abilities` carries, in registration order, each once. The same as
@@ -165,6 +187,17 @@ const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
  * registered aura.
  */
 function aurasCarried(
+  defs: AbilityDefinition[],
+  abilities: readonly { id: string }[],
+): AbilityDefinition[] {
+  let known = aurasKnown.get(defs);
+  if (!known) aurasKnown.set(defs, (known = new WeakMap()));
+  let carried = known.get(abilities);
+  if (!carried) known.set(abilities, (carried = findAuras(defs, abilities)));
+  return carried;
+}
+
+function findAuras(
   defs: AbilityDefinition[],
   abilities: readonly { id: string }[],
 ): AbilityDefinition[] {
@@ -438,8 +471,10 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const eff of state.effects ?? []) {
     add(REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state));
   }
-  if (penalty < 0 && unitGrants(scenario, state, unit).ignoreNegativeControlScore) return bonus;
-  if (bonus > 0 && unitGrants(scenario, state, unit).ignorePositiveControlScore) return penalty;
+  if (penalty === 0 && bonus === 0) return 0;
+  const grants = unitGrants(scenario, state, unit);
+  if (penalty < 0 && grants.ignoreNegativeControlScore) return bonus;
+  if (bonus > 0 && grants.ignorePositiveControlScore) return penalty;
   return bonus + penalty;
 }
 
@@ -1210,12 +1245,25 @@ export function reachedThroughOvergrowth(
   );
 }
 
+/** `abilitiesOf` a unit with enhancements: one list for as long as its profile's is the same. */
+const enhancedAbilities = new WeakMap<
+  readonly object[],
+  { own: readonly { id: string }[]; count: number; all: readonly { id: string }[] }
+>();
+
 /** Every ability of `unit`: its warscroll's and those of the enhancements it carries. */
 export function abilitiesOf(scenario: Scenario, unit: UnitState): readonly { id: string }[] {
   const profile = profileOf(scenario, unit);
   const army = scenario.armies[unit.owner].units[unit.armyIndex];
   if (!army || unit.enhancementsLost || army.enhancements.length === 0) return profile.abilities;
-  return [...profile.abilities, ...army.enhancements.map((e) => e.ability)];
+  const { enhancements } = army;
+  const known = enhancedAbilities.get(enhancements);
+  if (known && known.own === profile.abilities && known.count === enhancements.length) {
+    return known.all;
+  }
+  const all = [...profile.abilities, ...enhancements.map((e) => e.ability)];
+  enhancedAbilities.set(enhancements, { own: profile.abilities, count: enhancements.length, all });
+  return all;
 }
 
 /**
@@ -1253,8 +1301,8 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     }
   }
 
-  for (const def of traitDefinitions()) {
-    if (def.battleTraitGrants && armyHasTrait(scenario, unit.owner, def.id)) {
+  for (const def of traitsOfArmy(scenario, unit.owner)) {
+    if (def.battleTraitGrants) {
       mergeGrants(grants, def.battleTraitGrants(unit, scenario, state));
     }
   }
@@ -1417,7 +1465,14 @@ export function wardRollModifier(scenario: Scenario, state: GameState, unit: Uni
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
 }
 
+const hasAny = (o: object): boolean => {
+  for (const _ in o) return true;
+  return false;
+};
+
 function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
+  // Most grants say no by returning nothing.
+  if (!hasAny(add)) return;
   if (add.maxMove !== undefined) into.maxMove = Math.min(into.maxMove ?? Infinity, add.maxMove);
   if (add.ward !== undefined) {
     into.ward = into.ward === undefined ? add.ward : Math.min(into.ward, add.ward);
