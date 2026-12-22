@@ -6,9 +6,17 @@ export const SETTINGS_KEY = 'aos.settings';
 export interface Settings {
   /** Ask about every reaction, also one that could not change anything. */
   askEvery: boolean;
+  /** How fast the computer plays. */
+  pace: Pace;
 }
 
-export const DEFAULT_SETTINGS: Settings = { askEvery: false };
+export const PACES = ['slow', 'normal', 'fast'] as const;
+export type Pace = (typeof PACES)[number];
+
+/** The wait before each of the computer's actions, in milliseconds. */
+export const PACE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 250 };
+
+export const DEFAULT_SETTINGS: Settings = { askEvery: false, pace: 'normal' };
 
 /** The saved settings, with the default for anything missing or of the wrong type. */
 export function readSettings(raw: string | null): Settings {
@@ -19,12 +27,13 @@ export function readSettings(raw: string | null): Settings {
   } catch {
     // Not ours, or damaged: the defaults.
   }
-  return Object.fromEntries(
+  const kept = Object.fromEntries(
     Object.entries(DEFAULT_SETTINGS).map(([key, value]) => [
       key,
       typeof saved[key] === typeof value ? saved[key] : value,
     ]),
   ) as unknown as Settings;
+  return PACES.includes(kept.pace) ? kept : { ...kept, pace: DEFAULT_SETTINGS.pace };
 }
 
 function load(): Settings {

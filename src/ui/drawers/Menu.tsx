@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { version as appVersion } from '../../../package.json';
 import { useGame } from '../game/instance.js';
 import { toRecord } from '../game/session.js';
-import { changeSettings, useSettings } from '../game/settings.js';
+import { changeSettings, PACES, useSettings } from '../game/settings.js';
 import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
@@ -113,6 +113,21 @@ function SettingsSection() {
   return (
     <section className="menu-section" data-testid="settings">
       <h3>Settings</h3>
+      <div className="choice-row" role="radiogroup" aria-label="Opponent's speed">
+        <span>Opponent&apos;s speed</span>
+        {PACES.map((p) => (
+          <button
+            key={p}
+            role="radio"
+            aria-checked={settings.pace === p}
+            className={`btn small-btn ${settings.pace === p ? 'chosen' : ''}`}
+            data-testid={`pace-${p}`}
+            onClick={() => changeSettings({ pace: p })}
+          >
+            {p[0]!.toUpperCase() + p.slice(1)}
+          </button>
+        ))}
+      </div>
       <label className="toggle">
         <input
           type="checkbox"

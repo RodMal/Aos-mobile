@@ -27,6 +27,7 @@ import {
   estimateTextWidth,
   placeLabels,
   unitCodes,
+  unitNames,
   type Box,
   type LabelRequest,
 } from './declutter.js';
@@ -69,7 +70,7 @@ export function Defs() {
         <stop offset="1" className="coin-stop-1" />
       </radialGradient>
       {/* Arrowheads: as wide as the line they end, so they keep their size on the screen. */}
-      {(['friendly', 'enemy'] as const).map((side) => (
+      {(['friendly', 'enemy', 'strike'] as const).map((side) => (
         <marker
           key={side}
           id={`arrow-${side}`}
@@ -475,6 +476,12 @@ function useUnitCodes(state: GameState): Map<string, string> {
   return useMemo(() => unitCodes(unitOrder.map((id) => units[id]!)), [unitOrder, units]);
 }
 
+/** Every unit's name, with its number where the army has several alike. */
+export function useUnitNames(state: GameState): Map<string, string> {
+  const { unitOrder, units } = state;
+  return useMemo(() => unitNames(unitOrder.map((id) => units[id]!)), [unitOrder, units]);
+}
+
 /** True when a unit's code is written on its base: a lone model big enough to read it on. */
 function codeOnBase(unit: UnitState, fps: readonly Footprint[], bucket: number): boolean {
   return (
@@ -527,6 +534,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
   const flagged = useUi((s) => s.flagged);
   const bucket = useUi((s) => s.zoomBucket);
   const codes = useUnitCodes(state);
+  const names = useUnitNames(state);
   const targets = useMemo(() => (attack ? targetSummary(attack.options) : null), [attack]);
   const { battlefield } = scenario;
   const objectives = useMemo(
@@ -550,7 +558,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
           {
             id,
             fps,
-            name: unit.name,
+            name: names.get(id)!,
             code: codeOnBase(unit, fps, bucket) ? '' : codes.get(id)!,
             count: unit.models.length > 1 ? String(aliveCount(unit)) : '',
             badge: [
@@ -563,7 +571,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
           },
         ];
       }),
-    [state, bucket, codes],
+    [state, bucket, codes, names],
   );
   const placed = useMemo(() => {
     const px = (p: { x: number; y: number }) => {

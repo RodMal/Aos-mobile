@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateTextWidth, placeLabels, unitCodes, zoomBucket } from './declutter.js';
+import { estimateTextWidth, placeLabels, unitCodes, unitNames, zoomBucket } from './declutter.js';
 
 const at = (x: number, y: number, as: string) => ({ x, y, w: 60, h: 14, as });
 
@@ -63,5 +63,23 @@ describe('zoom', () => {
     expect(zoomBucket(10)).toBeLessThanOrEqual(10);
     expect(zoomBucket(10)).toBeGreaterThan(8);
     expect(zoomBucket(10.1)).toBe(zoomBucket(10.2));
+  });
+});
+
+describe('unitNames', () => {
+  it('numbers like units the way their codes do', () => {
+    const units = [
+      { id: 'a', name: 'Stegadon', owner: 0 },
+      { id: 'b', name: 'Skink Starseer', owner: 0 },
+      { id: 'c', name: 'Stegadon', owner: 0 },
+      { id: 'd', name: 'Stegadon', owner: 1 },
+    ];
+    expect([...unitNames(units).values()]).toEqual([
+      'Stegadon 1',
+      'Skink Starseer',
+      'Stegadon 2',
+      'Stegadon',
+    ]);
+    expect(unitCodes(units).get('c')).toMatch(/2$/);
   });
 });

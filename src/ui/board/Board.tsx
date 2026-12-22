@@ -15,6 +15,7 @@ import { assignAll } from '../game/attackPlan.js';
 import { moveModel, translateDraft } from '../game/placementEdit.js';
 import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game/uiStore.js';
 import { ArrowLayer } from './ArrowLayer.js';
+import { FollowLayer } from './FollowLayer.js';
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
@@ -428,6 +429,7 @@ export function Board() {
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
+        <FollowLayer rot={rot} />
         <ArrowLayer />
         <LabelsLayer rot={rot} />
         <MeasureLayer rot={rot} />
