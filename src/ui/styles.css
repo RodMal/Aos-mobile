@@ -2605,6 +2605,13 @@ button {
   border: 1px solid currentColor;
   border-radius: 6px;
 }
+.start-notice p {
+  margin: 0 0 10px;
+}
+.updating {
+  display: grid;
+  place-items: center;
+}
 
 .home-grid {
   /* Sits low on a phone, under the thumb; scrolls from the top when it does not fit. */

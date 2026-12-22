@@ -46,6 +46,7 @@ import {
   COMBAT_RANGE,
   DIST_EPS,
   enemiesInCombat,
+  enemiesOrTerrainWithin,
   enemiesWithin,
   footprintsWithin,
   footprintWhollyWithin,
@@ -134,9 +135,7 @@ export function rhythmTargets(scenario: Scenario, state: GameState, unit: UnitSt
   if (state.phase !== 'combat' || !usable(scenario, unit)) return [];
   if (!hasSylvanethAbility(scenario, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
   if (usedThisTurn(state, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
-  const near = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true);
-  const isTerrain = (e: UnitState) => isFactionTerrainUnit(scenario, e);
-  return [...near.filter((e) => !isTerrain(e)), ...near.filter(isTerrain)].map((e) => e.id);
+  return enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE).map((e) => e.id);
 }
 
 /**
