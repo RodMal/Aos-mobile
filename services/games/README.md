@@ -21,6 +21,6 @@ The versions in `package.json` here are what Vercel installs; keep them equal to
 
 Project `aos-games`, connected to the Neon database for production only. It is not linked to the GitHub repository, so pushes here do not deploy: after a change to this folder is merged, deploy these files again (with the Vercel connector, or `vercel deploy --prod` in this folder). Each deploy first runs `schema.sql` (`migrate.mjs`), so the tables are always up to date.
 
-`VITE_GAMES_URL` makes the app send games. It is set to `https://<the project's domain>/api/games` for the GitHub Pages build only once players are asked before anything is sent (RG4).
+The live app sends games because `.github/workflows/deploy.yml` builds it with `VITE_GAMES_URL` (owner, 2026-12-22: "Turn it on"). Without it, as in local builds and tests, nothing is sent and players are not asked.
 
 Behind a proxy (a Claude Code cloud session), run `pnpm games:fetch` with `NODE_USE_ENV_PROXY=1`, or Node does not find the service.
