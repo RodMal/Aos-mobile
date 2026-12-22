@@ -109,6 +109,8 @@ import {
   useWings,
   WINGS_OF_TEPOK_ID,
   wingsOptions,
+  answerMight,
+  MIGHT_KEY,
 } from './seraphonWarscrolls.js';
 import {
   askAgileSkirmishers,
@@ -1020,6 +1022,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     if (frame.key === GAUNTLET_KEY) answerGauntlet(ctx, frame, ids);
     else if (frame.key === TEPOKS_WILL_KEY) answerTepoksWill(ctx, frame, ids);
     else if (frame.key === GUIDED_BY_THE_STARS_KEY) answerGuidedByTheStars(ctx, frame, ids);
+    else if (frame.key === MIGHT_KEY) answerMight(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
