@@ -2576,6 +2576,28 @@ button {
   padding: 8px 0 0 24px;
   position: relative;
 }
+.list-contents {
+  flex: 1 0 100%;
+  font-size: 14px;
+}
+.list-contents h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-contents ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.list-contents dl {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.list-contents dd {
+  margin: 0;
+}
 .list-row::before {
   /* The faction's colour, as a model's round base beside the list's name. */
   content: '';

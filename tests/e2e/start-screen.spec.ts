@@ -142,9 +142,15 @@ test('a built-in list can be deleted from the picker and restored', async ({ pag
     page.getByTestId('pick-mine').locator('option', { hasText: 'Thunderquake Warhost' }),
   ).toHaveCount(0);
   await page.getByTestId('open-lists').click();
+  // The built-in lists are in a dropdown; picking one shows what is in it (issue 230).
+  const builtIns = page.getByTestId('built-in-lists');
+  await expect(page.getByTestId('built-in-list')).toHaveCount(0);
+  await builtIns.selectOption({ label: title });
+  await expect(page.getByTestId('list-contents')).toContainText("General's regiment");
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: `Delete ${title}` }).click();
-  await expect(page.getByTestId('built-in-list').filter({ hasText: title })).toHaveCount(0);
+  await expect(page.getByTestId('built-in-list')).toHaveCount(0);
+  await expect(builtIns.locator('option', { hasText: title })).toHaveCount(0);
   await page.getByTestId('close-lists').click();
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
   // Still deleted after a reload.
@@ -153,7 +159,7 @@ test('a built-in list can be deleted from the picker and restored', async ({ pag
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(0);
   await page.getByTestId('open-lists').click();
   await page.getByTestId('restore-built-in-lists').click();
-  await expect(page.getByTestId('built-in-list').filter({ hasText: title })).toHaveCount(1);
+  await expect(builtIns.locator('option', { hasText: title })).toHaveCount(1);
   await page.getByTestId('close-lists').click();
   await expect(page.getByTestId('pick-mine').locator('option', { hasText: title })).toHaveCount(1);
 });
