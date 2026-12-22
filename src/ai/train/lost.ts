@@ -48,6 +48,8 @@ export const POSITIONS_PER_GAME = 2;
 export const MIN_FALL = 1;
 /** One players' game in this many is held out for the gate. */
 const HOLD_OUT_ONE_IN = 3;
+/** Actions after which a playout is given up: a game takes about 1,000, so this is a loop. */
+const MAX_STEPS = 5_000;
 /** Salt for the dice of a playout, so they are neither the game's own nor a search's. */
 const PLAY_ON_SALT = 0x6c05;
 
@@ -95,7 +97,7 @@ function playToEnd(
   state: GameState,
   policies: readonly [Policy, Policy],
   see?: (state: GameState) => void,
-  maxSteps = 20_000,
+  maxSteps = MAX_STEPS,
 ): GameState | null {
   let s = state;
   for (let i = 0; i < maxSteps; i++) {

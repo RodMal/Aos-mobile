@@ -104,6 +104,7 @@ function selfPlayRows(shard: number): Row[] {
         kind: 'whole',
         results: compareWholeGames(engine, seeds[1], challengers, champion, SAMPLES, { deploy }),
       });
+      process.stderr.write('.'); // one dot a game: a run takes many minutes
     } catch (e) {
       // An NPC action the engine refuses: a bug to fix, but no reason to lose the other games.
       const armies = lists.map((l) => l.faction).join(' against ');
