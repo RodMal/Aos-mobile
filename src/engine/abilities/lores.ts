@@ -174,6 +174,7 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     bsdata: true,
     chantingValue: 4,
     highChantThreshold: 8,
+    highChantSecondTarget: true,
     target: {
       side: 'enemy',
       range: 18,
@@ -224,6 +225,7 @@ export const LORE_ABILITIES: AbilityDefinition[] = [
     bsdata: true,
     chantingValue: 5,
     highChantThreshold: 10,
+    highChantSecondTarget: true,
     target: {
       side: 'friendly',
       range: 12,

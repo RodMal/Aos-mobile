@@ -735,6 +735,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 3,
   highChantThreshold: 6,
+  highChantSecondTarget: true,
   target: { side: 'enemy', range: 12 },
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {
     if (!target) return;

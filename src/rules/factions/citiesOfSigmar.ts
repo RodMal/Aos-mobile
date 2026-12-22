@@ -2261,6 +2261,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 3,
   highChantThreshold: 7,
+  highChantSecondTarget: true,
   unlimited: true,
   target: FRIENDLY_COS,
   resolve: ({ ctx, unit, target, secondTarget }) => {
@@ -2310,6 +2311,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 5,
   highChantThreshold: 10,
+  highChantSecondTarget: true,
   target: FRIENDLY_COS,
   resolve: ({ ctx, unit, target, secondTarget }) => {
     for (const t of withPious(ctx, unit, [target, secondTarget])) {
@@ -4690,6 +4692,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 5,
   highChantThreshold: 10,
+  highChantSecondTarget: true,
   target: { ...FRIENDLY_COS, keywords: [COS, DUARDIN] },
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {
     for (const t of [target, (roll ?? 0) >= 10 ? secondTarget : undefined]) {

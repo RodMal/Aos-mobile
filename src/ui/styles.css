@@ -600,6 +600,75 @@ button {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
+/* The type of an objective, by colour as well as mark and name. */
+.kind-golden-lions {
+  --kind: #ffcf4d;
+}
+.kind-sun-seekers {
+  --kind: #ff8a5c;
+}
+.kind-scions-of-the-comet {
+  --kind: #8fd0ff;
+}
+.kind-heldenhain {
+  --kind: #8fdc8a;
+}
+.objective-glyph {
+  fill: var(--kind, var(--accent));
+}
+.objective.primary .objective-glyph {
+  fill: #2a2416;
+}
+.objective-label {
+  fill: var(--kind, var(--accent));
+  font-size: calc(var(--k) * 10.5px);
+  stroke-width: calc(var(--k) * 2.6px);
+}
+.objective-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.objective-key {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.objective-key .friendly {
+  color: var(--friendly);
+}
+.objective-key .enemy {
+  color: var(--enemy);
+}
+.battleplan-rules h3,
+.drawer-body > h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.battleplan-rules ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.battleplan-rules p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.battleplan-now {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  border-radius: 6px;
+  background: rgba(242, 194, 27, 0.12);
+}
+.battleplan-details {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.battleplan-details summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
 .objective.friendly .objective-range {
   stroke: var(--friendly);
   fill: rgba(90, 169, 255, 0.1);
@@ -760,6 +829,11 @@ button {
   opacity: 0.16;
   pointer-events: none;
 }
+.deploy-zone rect {
+  fill: #7fe0a0;
+  opacity: 0.26;
+  pointer-events: none;
+}
 .allowance-ring {
   fill: none;
   stroke: #cfe8ff;
@@ -891,6 +965,47 @@ button {
 }
 .fab:active {
   background: #2a3d36;
+}
+.fab:disabled {
+  opacity: 0.4;
+}
+
+/* The latest rolls and actions: a fixed height, so the board and the buttons never move. */
+.latest {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: 76px;
+  padding: 5px calc(env(safe-area-inset-right) + 12px) 5px calc(env(safe-area-inset-left) + 12px);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: #14201c;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+}
+.latest-line {
+  display: block;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.latest-line:first-child {
+  /* The newest may take two lines. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: normal;
+}
+@media (max-height: 700px) {
+  .latest {
+    height: 43px;
+  }
 }
 
 .toast-slot {
@@ -1210,6 +1325,15 @@ button {
 }
 
 /* Place panel */
+.deploy-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.deploy-next span {
+  flex: none;
+}
 .place-status {
   margin: 0;
   padding: 9px 12px;
@@ -1217,7 +1341,11 @@ button {
   background: #182521;
   border: 1px solid #2a3d36;
   font-size: 14px;
-  min-height: 40px;
+  line-height: 1.35;
+  /* Three lines, whatever it says: the buttons below must not move under the player's thumb. */
+  height: 77px;
+  box-sizing: border-box;
+  overflow-y: auto;
 }
 .place-status.bad {
   border-color: var(--bad);
@@ -1244,6 +1372,9 @@ button {
 }
 .setup-limits .panel-hint {
   margin: 4px 0 0;
+  /* Two lines: a longer unit name does not push the buttons down. */
+  height: 2.7em;
+  overflow: hidden;
 }
 .setup-limits .panel-hint.bad {
   color: var(--bad);
@@ -1300,6 +1431,10 @@ button {
 .weapon-name {
   font-weight: 600;
   font-size: 14px;
+  /* One line for any target, so the lists below stay put when the target changes. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .select,
 .input {
@@ -1866,19 +2001,18 @@ button {
     gap: 6px;
   }
 
+  /* Room for a two-line message, kept while there is none: the sheet below never jumps. */
   .toast-slot {
     order: 3;
     flex: 1 0 100%;
     justify-content: stretch;
-  }
-
-  .toast-slot:empty {
-    display: none;
+    height: 58px;
   }
 
   .toast {
     width: 100%;
-    margin-top: 6px;
+    max-height: 100%;
+    overflow: hidden;
   }
 
   .sheet-body,
@@ -2575,6 +2709,28 @@ button {
   border-top: 1px solid var(--line-soft);
   padding: 8px 0 0 24px;
   position: relative;
+}
+.list-contents {
+  flex: 1 0 100%;
+  font-size: 14px;
+}
+.list-contents h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.list-contents ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.list-contents dl {
+  margin: 12px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.list-contents dd {
+  margin: 0;
 }
 .list-row::before {
   /* The faction's colour, as a model's round base beside the list's name. */

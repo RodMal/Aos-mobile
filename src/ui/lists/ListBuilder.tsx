@@ -38,7 +38,9 @@ import {
   setLeader,
   setReinforced,
 } from './draft.js';
+import { BuiltInSelect } from './BuiltInSelect.js';
 import type { ImportReport } from './ImportListModal.js';
+import { useSavedLists, visibleBuiltIns } from './savedLists.js';
 
 const pts = (n: number): string => (n > 0 ? ` (${n} pts)` : '');
 
@@ -69,6 +71,8 @@ export function ListBuilder({
   const lores = (kind: 'spell' | 'prayer' | 'manifestation') =>
     faction.lores.filter((l) => l.kind === kind);
   const terrains = factionTerrainsOf(list.faction);
+  const hidden = useSavedLists((s) => s.hidden);
+  const starts = visibleBuiltIns(hidden).filter((l) => l.faction === list.faction);
 
   const loreField = (
     kind: 'spell' | 'prayer' | 'manifestation',
@@ -184,6 +188,27 @@ export function ListBuilder({
               </button>
             ))}
           </div>
+          {starts.length > 0 && (
+            <label className="field">
+              <span className="muted small">Start from a built-in list</span>
+              <BuiltInSelect
+                lists={starts}
+                value=""
+                label="Start from a built-in list"
+                placeholder="Keep this list…"
+                testId="start-from-built-in"
+                onPick={(from) => {
+                  if (!from) return;
+                  if (
+                    list.units.length > 0 &&
+                    !window.confirm(`Replace this list's units with "${from.title}"?`)
+                  )
+                    return;
+                  setList({ ...from, id: list.id, title: list.title });
+                }}
+              />
+            </label>
+          )}
           <div className="builder-grid">
             <label className="field">
               <span className="muted small">Battle formation</span>
