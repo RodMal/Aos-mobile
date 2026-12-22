@@ -3,6 +3,7 @@ import { HIDDEN_HUNTERS_ID } from '../../engine/abilities/seraphon.js';
 import { reserveDeployDef } from '../../engine/reserve.js';
 import { commandBlocker } from '../../rules/core/commands.js';
 import { TIME_FLOW_REROLL_ID, timeFlowReroll } from '../../engine/index.js';
+import { DEPLOY_CHOICE } from '../../engine/deployment.js';
 import { dispatch } from '../game/actions.js';
 import { beginDraft, editDraft, engageDraft, isChameleon } from '../game/draftActions.js';
 import { scenario } from '../game/engine.js';
@@ -93,7 +94,7 @@ export function PlacePanel() {
           : 'Cancel';
   const note =
     d.reason === 'deploy'
-      ? 'Drag or rotate to set up wholly within your territory (>= 9" from enemy territory).'
+      ? 'Drag or rotate to set up wholly within the green area: your territory, at least 9" from the enemy\'s.'
       : d.reason === 'charge'
         ? 'Placed in contact with the nearest enemy. Drag to choose another spot within ½" of an enemy unit.'
         : d.reason === 'pileIn' && d.free
@@ -148,6 +149,35 @@ export function PlacePanel() {
           {diceText}
         </p>
       </header>
+      {d.deployChoices && (
+        <label className="deploy-next">
+          <span>Deploy next</span>
+          <select
+            className="select"
+            data-testid="deploy-next"
+            value={d.unit}
+            onChange={(e) => {
+              if (dispatch({ t: 'choose', value: `${DEPLOY_CHOICE}${e.target.value}` })) {
+                setDraft(null);
+              }
+            }}
+          >
+            {d.deployChoices.map((r) => (
+              <optgroup
+                key={r.regiment}
+                label={r.regiment === 0 ? "General's regiment" : `Regiment ${r.regiment}`}
+              >
+                {r.units.map((id) => (
+                  <option key={id} value={id}>
+                    {state.units[id]!.name}
+                    {state.units[id]!.models.length > 1 && ` (${state.units[id]!.models.length})`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
       {/* A fixed height (styles.css): a warning coming or going never moves the buttons below. */}
       <p
         className={`place-status ${first ? 'bad' : dist > 0 ? 'ok' : ''}`}

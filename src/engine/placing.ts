@@ -9,6 +9,7 @@ import { SHADOWCREEP_ID } from './abilities/sylvaneth.js';
 import { resolveAttacks } from './combat.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { allocateDamage, doomedByQueuedDamage, inflictMortalDamage } from './damage.js';
+import { noteDeployed } from './deployment.js';
 import { placementDistance } from './movement.js';
 import {
   aliveIndices,
@@ -190,6 +191,7 @@ export function place(ctx: Ctx, placement: Placement): void {
     );
     if (!more) s.deploymentFinishedFirst = unit.owner;
   }
+  if (frame.reason === 'deploy') noteDeployed(ctx.scenario, s, unit);
   ctx.events.push({ t: 'moved', unit: unit.id, kind: frame.reason, dice: frame.dice, distance });
   if (frame.reason === 'deploy' && s.stack.length === 0) {
     startRound(ctx);
@@ -364,6 +366,7 @@ export function hiddenHunters(ctx: Ctx, unitId: UnitId): void {
     );
     if (!more) s.deploymentFinishedFirst = unit.owner;
   }
+  noteDeployed(ctx.scenario, s, unit);
   ctx.events.push({
     t: 'note',
     text: def

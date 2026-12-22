@@ -386,11 +386,11 @@ export function Board() {
       <Defs />
       <g ref={gRef}>
         <TableLayer human={human} battlefieldId={battlefieldId} />
-        <ObjectivesLayer />
+        <ObjectivesLayer rot={rot} />
         <OvergrowthReachLayer />
         <OvergrowthLayer />
         <RangeLayer />
-        <UnitsLayer />
+        <UnitsLayer rot={rot} />
         <OvergrowthLayer onUnits />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />

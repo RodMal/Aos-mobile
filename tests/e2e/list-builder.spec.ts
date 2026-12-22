@@ -79,3 +79,17 @@ test('an illegal list shows why and cannot be started', async ({ page }) => {
   );
   await expect(page.getByTestId('start-new-game')).toBeDisabled();
 });
+
+test('a new list can start from a built-in list of its faction', async ({ page }) => {
+  await page.goto('./?fast=1');
+  await page.getByTestId('open-lists').click();
+  await page.getByTestId('new-list-sylvaneth').click();
+  await page.getByTestId('list-name').fill('My Clan');
+  const start = page.getByTestId('start-from-built-in');
+  await expect(start.locator('option', { hasText: 'Seraphon' })).toHaveCount(0);
+  await start.selectOption({ label: 'Sylvaneth: Lords of the Clan' });
+  await expect(page.getByTestId('list-name')).toHaveValue('My Clan');
+  await expect(page.getByTestId('list-problems')).toContainText('The list is legal');
+  await page.getByTestId('save-list').click();
+  await expect(page.getByTestId('saved-list')).toContainText('My Clan');
+});

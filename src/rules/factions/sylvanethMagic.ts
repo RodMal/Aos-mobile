@@ -85,6 +85,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: 6,
+  highChantSecondTarget: true,
   target: {
     side: 'friendly',
     range: 12,

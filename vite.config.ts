@@ -54,7 +54,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2,webp}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         // The app is one bundle with every faction's data in it; with Ogor Mawtribes and Blades
@@ -69,7 +69,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     // A private pack's own tests run with the rest when the pack is present (P1).
-    include: ['src/**/*.test.{ts,tsx}', 'private/packs/*/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'private/packs/*/**/*.test.ts', 'services/**/*.test.ts'],
     fsModuleCachePath: `node_modules/.vitest-cache/packs-${packsKey}`,
   },
 });

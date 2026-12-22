@@ -55,3 +55,29 @@ test('each turn ends with a scoring summary that can be dismissed and reviewed i
   );
   await page.screenshot({ path: `test-results/turn-scores-log-${info.project.name}.png` });
 });
+
+test("a round's last scores come before Alarielle's season for the next round", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await startGame(page, 'seed=5&side=0&fast=1&new=1&summary=1');
+  const summary = page.getByTestId('turn-summary');
+  const round = page.getByTestId('round');
+  // Play until round 1 is over: the summary of its second turn then waits for a tap.
+  for (let i = 0; i < 1500; i++) {
+    if (await summary.isVisible()) {
+      if (/Round 2/.test((await round.textContent()) ?? '')) break;
+      await page.getByTestId('turn-summary-close').click();
+      continue;
+    }
+    if ((await minimalPlayerStep(page, { keepSummary: true })) === null) {
+      await page.waitForTimeout(100);
+    }
+  }
+  await expect(round).toContainText('Round 2');
+  await expect(summary).toContainText('Round 1');
+  // The season prompt is held back until the scores are dismissed (issue 229).
+  await expect(page.locator('.modal')).toHaveCount(0);
+  await page.getByTestId('turn-summary-close').click();
+  await expect(page.locator('.modal')).toContainText(/Season/);
+});

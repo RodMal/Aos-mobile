@@ -61,9 +61,15 @@ const castFrom = (events: GameEvent[], lore: string[], player: string): string[]
       : [],
   );
 
-const GAMES: { lists: [ArmyList, ArmyList]; lore: string[]; player: string }[] = [
-  { lists: [FATE, SYLVANETH_LORDS_OF_THE_CLAN], lore: LORE_OF_FATE, player: '0' },
-  { lists: [BLADES_OF_KHORNE_KHORNATE_LEGION, CHANGE], lore: LORE_OF_CHANGE, player: '1' },
+const GAMES: { lists: [ArmyList, ArmyList]; lore: string[]; player: string; seed: number }[] = [
+  { lists: [FATE, SYLVANETH_LORDS_OF_THE_CLAN], lore: LORE_OF_FATE, player: '0', seed: 970 },
+  // Seed 971 tries its lore once and fails the roll; 970 and 972 to 975 all cast from it.
+  {
+    lists: [BLADES_OF_KHORNE_KHORNATE_LEGION, CHANGE],
+    lore: LORE_OF_CHANGE,
+    player: '1',
+    seed: 972,
+  },
 ];
 
 describe('Disciples of Tzeentch lores and manifestations play whole games (DT7)', () => {
@@ -74,11 +80,11 @@ describe('Disciples of Tzeentch lores and manifestations play whole games (DT7)'
     expect(check.points).toBeLessThanOrEqual(2000);
   });
 
-  GAMES.forEach(({ lists, lore, player }, i) => {
+  GAMES.forEach(({ lists, lore, player, seed }, i) => {
     it.runIf(i % SHARDS === SHARD - 1)(
       `${lists[0].title} against ${lists[1].title}, casting its lore`,
       () => {
-        const { state, events } = playToEnd(lists, 970 + i);
+        const { state, events } = playToEnd(lists, seed);
         expect(state.status).toBe('ended');
         expect(castFrom(events, lore, player).length).toBeGreaterThan(0);
       },
