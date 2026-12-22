@@ -891,6 +891,17 @@ export interface AbilityDefinition {
     abilityId: string,
   ) => boolean;
   /**
+   * As `shrugsOffAbility`, for another unit of the holder's army picked as the target (Cupped
+   * Hands of the Old Ones): true when that ability has no effect on `target`.
+   */
+  shrugsOffForFriend?: (
+    ctx: StepCtx,
+    holder: UnitState,
+    target: UnitState,
+    source: UnitState,
+    abilityId: string,
+  ) => boolean;
+  /**
    * Shooting attacks by a unit with this ability: how many unmodified hit rolls of 1 it may
    * re-roll in its current Shoot ability (Powder Gnoblars), 0 for none.
    */

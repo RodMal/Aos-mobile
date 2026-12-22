@@ -9,7 +9,7 @@ You implement exactly one task from `docs/BACKLOG.md` in this repository (a web 
 
 ## Start
 
-1. Read `CLAUDE.md`, then the task's section in `docs/BACKLOG.md`. Read only the files the task lists under **Read**, plus what they import that you actually need. Do not survey the repo. `docs/HANDOVER.md` has the code map if you are lost.
+1. Read `CLAUDE.md`, then the task's section in `docs/BACKLOG.md`. Read only the files the task lists under **Read**, plus what they import that you actually need. Do not survey the repo. If you are lost, read "How the code is organised" in `docs/HANDOVER.md`, not the whole file.
 2. You are on branch `task/<id>`, created off `origin/main`, in your own worktree. Run `pnpm install --frozen-lockfile` once.
 
 ## Work

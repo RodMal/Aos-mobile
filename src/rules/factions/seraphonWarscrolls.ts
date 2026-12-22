@@ -53,6 +53,10 @@
  * - Will of the Slann (Slann Starmaster), Spell, Your Hero Phase, casting value 6: until the start
  *   of your next turn, while the Slann contests an objective, other visible friendly Seraphon
  *   units wholly within 9" of it also count as contesting that objective (I615).
+ * - Cupped Hands of the Old Ones (Saurus Astrolith Bearer), Once Per Turn (Army), Reaction: a
+ *   visible friendly Seraphon unit wholly within 12" was picked as the target of a non-Core
+ *   ability: roll a dice, +1 per asterism witnessed, on a 6+ that ability has no effect on it.
+ *   Used on the first enemy Spell or Prayer that picks such a unit in a turn (I617).
  */
 import {
   abilitiesOf,
@@ -63,7 +67,7 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
-import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
+import { d6, d6s, illegal, rollD3 } from '../../engine/ctx.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
@@ -1475,5 +1479,59 @@ registerAbility({
   effectContestProxies: (eff, scenario, state) => {
     const slann = state.units[eff.targetUnit];
     return slann ? willOfTheSlannProxies(scenario, state, slann) : [];
+  },
+});
+
+// ─── Cupped Hands of the Old Ones (Saurus Astrolith Bearer) ─────────────────────
+
+export const CUPPED_HANDS_ID = '2cad-29f2-e37d-1135';
+const CUPPED_HANDS_RANGE = 12;
+
+/** Whether Cupped Hands can answer `source`'s ability on `target` now (the bearer is `holder`). */
+export function cuppedHandsApplies(
+  scenario: Scenario,
+  state: GameState,
+  holder: UnitState,
+  target: UnitState,
+  source: UnitState,
+): boolean {
+  return (
+    source.owner !== holder.owner &&
+    target.owner === holder.owner &&
+    target.status === 'battlefield' &&
+    !(state.players[holder.owner].usedOncePerTurn ?? []).includes(CUPPED_HANDS_ID) &&
+    hasKeyword(scenario, target, 'SERAPHON') &&
+    (target.id === holder.id ||
+      (unitWhollyWithin(scenario, holder, target, CUPPED_HANDS_RANGE) &&
+        isUnitVisible(scenario, state, holder, target)))
+  );
+}
+
+registerAbility({
+  id: CUPPED_HANDS_ID,
+  name: 'Cupped Hands of the Old Ones',
+  kind: 'activated',
+  bsdata: true,
+  shrugsOffForFriend: (ctx, holder, target, source) => {
+    if (!abilitiesOf(ctx.scenario, holder).some((a) => a.id === CUPPED_HANDS_ID)) return false;
+    if (!cuppedHandsApplies(ctx.scenario, ctx.s, holder, target, source)) return false;
+    const p = ctx.s.players[holder.owner];
+    p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CUPPED_HANDS_ID];
+    const roll = d6(ctx);
+    const bonus = asterismCount(ctx.scenario, ctx.s, holder.owner);
+    ctx.events.push({
+      t: 'roll',
+      player: holder.owner,
+      label: `Cupped Hands of the Old Ones (${holder.name})`,
+      dice: [roll],
+    });
+    const saved = roll + bonus >= 6;
+    ctx.events.push({
+      t: 'note',
+      text: saved
+        ? `Cupped Hands of the Old Ones: ${roll} + ${bonus} asterisms, the ability has no effect on ${target.name}.`
+        : `Cupped Hands of the Old Ones: ${roll} + ${bonus} asterisms, not enough.`,
+    });
+    return saved;
   },
 });
