@@ -758,17 +758,20 @@ export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
-/** The dice `target` rolls for each of its models slain by a combat attack, each hurting on `on`+. */
+/**
+ * The dice `target` rolls for each of its models slain by a combat attack, each hurting on 5+, or
+ * on `on`+ when given.
+ */
 export function slainRetaliationDice(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
-): { dice: number; on: number; source: string }[] {
-  const out: { dice: number; on: number; source: string }[] = [];
+): { dice: number; on?: number; source: string }[] {
+  const out: { dice: number; on?: number; source: string }[] = [];
   for (const eff of effectsOnUnit(state, target.id)) {
     const def = REGISTRY.get(eff.id);
     const n = def?.effectSlainDice?.(eff, target, scenario, state) ?? 0;
-    if (def && n > 0) out.push({ dice: n, on: 5, source: def.name });
+    if (def && n > 0) out.push({ dice: n, source: def.name });
   }
   for (const a of abilitiesOf(scenario, target)) {
     const def = REGISTRY.get(a.id);

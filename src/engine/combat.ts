@@ -695,7 +695,7 @@ function slainRetaliation(ctx: Ctx, targetId: UnitId, attacker: UnitState, slain
     if (attacker.status !== 'battlefield') return;
     const dice = d6s(ctx, r.dice * slain);
     ctx.events.push({ t: 'roll', player: target.owner, label: r.source, dice });
-    const amount = dice.filter((d) => d >= r.on).length;
+    const amount = dice.filter((d) => d >= (r.on ?? 5)).length;
     if (amount === 0) continue;
     ctx.events.push({
       t: 'note',
