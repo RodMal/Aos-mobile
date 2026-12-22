@@ -10,6 +10,7 @@ import type {
 import { oublietteAssignable } from '../../engine/index.js';
 import type { AttackPlan } from './attackPlan.js';
 import type { PlacementDraft } from './placementEdit.js';
+import type { Muted, PainPlan } from './reactionSkip.js';
 
 export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | 'battleplan' | null;
 
@@ -139,6 +140,12 @@ interface UiStore {
   /** Such a prompt is showing: a tap on one of `candidates` picks it, on another unit shows it. */
   promptPick: { candidates: UnitId[]; onPick(id: UnitId): void } | null;
   setPromptPick(p: { candidates: UnitId[]; onPick(id: UnitId): void } | null): void;
+  /** What the player asked not to be asked about again this phase. */
+  muted: Muted | null;
+  setMuted(m: Muted | null): void;
+  /** Rage dice already chosen for the units whose damage is still to come. */
+  painPlan: PainPlan | null;
+  setPainPlan(p: PainPlan | null): void;
   /** Who acts on whom, drawn on the board while a prompt asks about it. */
   arrows: BoardArrow[];
   setArrows(a: BoardArrow[]): void;
@@ -189,6 +196,10 @@ export const useUi = create<UiStore>((set) => ({
   setPromptHidden: (v) => set({ promptHidden: v }),
   promptPick: null,
   setPromptPick: (p) => set({ promptPick: p }),
+  muted: null,
+  setMuted: (m) => set({ muted: m }),
+  painPlan: null,
+  setPainPlan: (p) => set({ painPlan: p }),
   arrows: [],
   setArrows: (a) => set({ arrows: a }),
   select: (id) => set({ selected: id, chooser: null, sheetExpanded: false, abilityPick: null }),
@@ -215,6 +226,8 @@ export const useUi = create<UiStore>((set) => ({
       attack: null,
       abilityPick: null,
       terrainPick: null,
+      muted: null,
+      painPlan: null,
       confirm: null,
       measure: { on: false, a: null, b: null },
     }),

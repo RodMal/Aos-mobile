@@ -129,7 +129,7 @@ Measured as the tuned army against the champion playing Sylvaneth and Seraphon, 
 | Daughters of Khaine | 8.1% (-20.3)  | 18.1% (-16.4) |
 | Blades of Khorne    | 11.9% (-20.9) | 14.4% (-16.6) |
 
-**Games with a deployment phase are much worse for these armies**, before and after: 24 games a line (seeds 301-306) went from 16% to 20% over the five armies (Khazalite 33% to 42%, Ogors 42% to 46%, Khorne 0% to 8%, Cities 6% to 4%, Daughters 0% to 0%). The deployment planner (M5k) keeps every unit out of the enemy's first-turn charge range, which packs a slow army at the back of its territory, two turns from the objectives. Switching the planner off did not settle it (Khazalite 12.5%, Khorne 10.4%, Cities 12.5%, Daughters 6.3%). Setting up further forward (`deployChargeThreatFloor` 3, `deployPosWeight` 0.4, `deployThreatWeight` 0.5; 32 games each on seeds 401-408) helped the Ogors (50% to 59%), did nothing for Cities (9% both) and hurt Khazalite Holds (34% to 17%), so nothing about deployment changed here. This is the next thing to work on (GH227b in `docs/BACKLOG.md`).
+**Games with a deployment phase are much worse for these armies**, before and after: 24 games a line (seeds 301-306) went from 16% to 20% over the five armies (Khazalite 33% to 42%, Ogors 42% to 46%, Khorne 0% to 8%, Cities 6% to 4%, Daughters 0% to 0%). The deployment planner (M5k) keeps every unit out of the enemy's first-turn charge range, which packs a slow army at the back of its territory, two turns from the objectives. Switching the planner off did not settle it (Khazalite 12.5%, Khorne 10.4%, Cities 12.5%, Daughters 6.3%). Setting up further forward (`deployChargeThreatFloor` 3, `deployPosWeight` 0.4, `deployThreatWeight` 0.5; 32 games each on seeds 401-408) helped the Ogors (50% to 59%), did nothing for Cities (9% both) and hurt Khazalite Holds (34% to 17%), so nothing about deployment changed here. GH227b, below, is what helped.
 
 Khorne's gain is within the noise on wins; its margin is better. Khorne and the Daughters still lose most games: they lose the fights over the middle and are thinned out by round 3, which is not a movement problem.
 
@@ -154,6 +154,26 @@ Time (Node, 4 other jobs running, three deploy games each): the worst decision s
 - **No new champion.** Neither variant gains anything, so v4 stays. This is the same lesson as M5h: other numbers in the same search change little.
 - **`reply` must stay off.** With it on, a unit can declare a move, refuse to place it and declare it again for ever (Sylvaneth against Ogor Mawtribes, game 4 of `pnpm lost`, round 5). It is off in v4.
 - **Bugs found.** Two waiting questions could stop a game with an error: Form Up (Cities of Sigmar) and Inevitable Ending (Disciples of Tzeentch), both fixed.
+
+## GH227b result (2026-12-22): four of the newer armies deploy better
+
+Owner, 2026-12-22, asked whether to work on how the opponent deploys the newer armies: "Start on deployment". Two causes, found by reading whole deployments:
+
+- **The faction terrain stood in the army's way.** The planner put it forward and central, which suits an Awakened Wyldwood (models may stand on it) and blocks an army behind a Skull Altar or Dawner's Triumph. The switch `deployTerrainBack` (`src/ai/deployPlan.ts`) puts it at the spot furthest from the centre, as the quick start does.
+- **Slow units hid from first-turn charges.** Being in reach of a charge cost 50 VP, more than anything else in the score, so slow armies packed the back of their territory. `deployChargeThreatFloor` 3 (was 50), `deployThreatWeight` 0.5 (was 1) and `deployPosWeight` 0.4 (was 0.08) let them stand nearer the centre.
+
+Both are in the `armies` settings of `champion.json` for Khorne, Cities, Daughters and Ogors. Fresh games with a deployment phase, seeds 501-510 with sides swapped, the tuned army against the champion's Sylvaneth and Seraphon (40 games a line, standard error about 7 points; settings picked on seeds 401-408):
+
+| Army                | Before        | After         |
+| ------------------- | ------------- | ------------- |
+| Ogor Mawtribes      | 58.8% (-0.1)  | 71.3% (+12.6) |
+| Cities of Sigmar    | 12.5% (-18.0) | 26.3% (-13.3) |
+| Blades of Khorne    | 5.0% (-26.4)  | 22.5% (-10.8) |
+| Daughters of Khaine | 5.0% (-32.9)  | 11.3% (-21.8) |
+
+Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the back alone took them from 40.0% to 25.0% on the same seeds, and setting up further forward hurt them too (34% to 17%, seeds 401-408). Dropping `deployKeepBonus` was no better for any of the four armies it was tried on. Quick-start games have no deployment phase, so nothing changes there, and Sylvaneth and Seraphon have no settings of their own.
+
+**Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
 
 ## The first real games, and champion v5 (RG8, 2026-12-22)
 
