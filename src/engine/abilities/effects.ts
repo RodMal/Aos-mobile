@@ -5,6 +5,7 @@ import { inCreepingOvergrowth } from '../overgrowth.js';
 import { isUnitVisible } from '../terrain.js';
 import type { Footprint } from '../../geom/footprint.js';
 import { footprintGap } from '../../geom/geometry.js';
+import { COHERENCY_RANGE_IN } from '../../geom/units.js';
 import {
   DIST_EPS,
   enemiesWithin,
@@ -371,6 +372,36 @@ export function passesThroughEnemyModels(state: GameState, unit: UnitState): boo
   return effectsOnUnit(state, unit.id).some(
     (e) => REGISTRY.get(e.id)?.effectPassesThroughEnemyModels,
   );
+}
+
+/** The coherency range of `unit`: 1/2", or more with an ability that says so (Forest Fighters). */
+export function coherencyRangeOf(scenario: Scenario, unit: UnitState): number {
+  let range = COHERENCY_RANGE_IN;
+  for (const a of profileOf(scenario, unit).abilities) {
+    range = Math.max(range, REGISTRY.get(a.id)?.coherencyRange ?? 0);
+  }
+  return range;
+}
+
+/** What `unit`'s warscroll adds to the distance of its pile-in moves (Graceful Leaps). */
+export function pileInBonusOf(scenario: Scenario, unit: UnitState): number {
+  let bonus = 0;
+  for (const a of profileOf(scenario, unit).abilities) {
+    bonus += REGISTRY.get(a.id)?.pileInBonus ?? 0;
+  }
+  return bonus;
+}
+
+/** Whether `unit`'s pile-in moves can pass through models in enemy units (Graceful Leaps). */
+export function pilesInThroughEnemyModels(scenario: Scenario, unit: UnitState): boolean {
+  return profileOf(scenario, unit).abilities.some(
+    (a) => REGISTRY.get(a.id)?.pilesInThroughEnemyModels,
+  );
+}
+
+/** The models of `unit` its abilities need on the battlefield, removed last (Karthaen). */
+export function keptModelsOf(scenario: Scenario, unit: UnitState): number[] {
+  return profileOf(scenario, unit).abilities.flatMap((a) => REGISTRY.get(a.id)?.keepsModel ?? []);
 }
 
 /** The enemy unit `unit`'s pile-in moves must be made toward now, if any (Ensnaring Lash). */

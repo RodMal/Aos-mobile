@@ -216,6 +216,8 @@ export function pathBlockedModels(
   state: GameState,
   unit: UnitState,
   placement: Placement,
+  /** The move can pass through models in enemy units, whatever effects are in play (Graceful Leaps). */
+  passEnemies = false,
 ): number[] {
   if (hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit)) {
     return [];
@@ -231,7 +233,7 @@ export function pathBlockedModels(
   }
 
   // Crushing Onslaught: the unit can pass through models in enemy units.
-  const throughEnemies = passesThroughEnemyModels(state, unit);
+  const throughEnemies = passEnemies || passesThroughEnemyModels(state, unit);
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;

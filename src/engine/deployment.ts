@@ -18,7 +18,8 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { boardPolygon, trunkViolations } from './movement.js';
+import { boardPolygon, formatCoherency, trunkViolations } from './movement.js';
+import { coherencyRangeOf } from './abilities/effects.js';
 import { canStandOn } from '../data/battlefield.js';
 import {
   aliveIndices,
@@ -346,14 +347,18 @@ export function checkDeployPlacement(
     });
   }
 
-  const coherency = checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
+  const range = coherencyRangeOf(scenario, unit);
+  const coherency = checkCoherencyFootprints(
+    alive.map((i) => ends.get(i)!),
+    range,
+  );
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message:
         coherency.required === 2
-          ? 'Each model must be within ½" of two others in its unit.'
-          : 'Each model must be within ½" of another model in its unit.',
+          ? `Each model must be within ${formatCoherency(range)} of two others in its unit.`
+          : `Each model must be within ${formatCoherency(range)} of another model in its unit.`,
       models: coherency.lacking.map((k) => alive[k]!),
     });
   }

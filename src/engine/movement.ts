@@ -11,10 +11,13 @@ import {
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
   chargeExclusions,
+  coherencyRangeOf,
   effectOnlyGrants,
   hasEffectiveKeyword,
+  pileInBonusOf,
   pileInPrevented,
   pileInTarget,
+  pilesInThroughEnemyModels,
   setUpExclusionTest,
 } from './abilities/effects.js';
 import {
@@ -373,20 +376,19 @@ export function checkMovePlacement(
   // Multiple Parts: each part within 3" (Soulsnare Shackles) or 9" (the two-part manifestations)
   // of at least 1 other part, not the unit's ½".
   const parts = partsOf(scenario, unit);
-  const coherency = parts
-    ? checkCoherencyFootprints(
-        alive.map((i) => ends.get(i)!),
-        parts.range,
-      )
-    : checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
+  const range = parts ? parts.range : coherencyRangeOf(scenario, unit);
+  const coherency = checkCoherencyFootprints(
+    alive.map((i) => ends.get(i)!),
+    range,
+  );
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message: parts
         ? `Each part must be within ${parts.range}" of at least 1 other part.`
         : coherency.required === 2
-          ? 'Each model must be within ½" of two others in its unit.'
-          : 'Each model must be within ½" of another model in its unit.',
+          ? `Each model must be within ${formatCoherency(range)} of two others in its unit.`
+          : `Each model must be within ${formatCoherency(range)} of another model in its unit.`,
       models: coherency.lacking.map((k) => alive[k]!),
     });
   }
@@ -528,7 +530,12 @@ export function checkMovePlacement(
     const enemies =
       toward && toward.status === 'battlefield' && unitsWithin(scenario, unit, toward, COMBAT_RANGE)
         ? unitFootprints(scenario, toward)
-        : nearbyEnemyFootprints(scenario, state, unit, PILE_IN_DISTANCE + COMBAT_RANGE * 4);
+        : nearbyEnemyFootprints(
+            scenario,
+            state,
+            unit,
+            pileInDistance(scenario, unit) + COMBAT_RANGE * 4,
+          );
     const further: number[] = [];
     for (const m of placement.models) {
       const before = minGap(modelFootprint(scenario, unit, m.i), enemies);
@@ -631,7 +638,13 @@ export function checkMovePlacement(
   }
 
   if (!setUp) {
-    const blocked = pathBlockedModels(scenario, state, unit, placement);
+    const blocked = pathBlockedModels(
+      scenario,
+      state,
+      unit,
+      placement,
+      rules.reason === 'pileIn' && pilesInThroughEnemyModels(scenario, unit),
+    );
     if (blocked.length > 0) {
       violations.push({
         code: 'BLOCKED',
@@ -667,8 +680,16 @@ export function trunkViolations(
     .sort((a, b) => a - b);
 }
 
+/** A coherency range as printed: ½" or 2". */
+export const formatCoherency = (range: number): string => (range === 0.5 ? '½"' : `${range}"`);
+
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
+
+/** How far `unit` can pile in: 3", and more with an ability that says so (Graceful Leaps). */
+export function pileInDistance(scenario: Scenario, unit: UnitState): number {
+  return PILE_IN_DISTANCE + pileInBonusOf(scenario, unit);
+}
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

@@ -533,6 +533,19 @@ export interface AbilityDefinition {
   powerLevelPenalty?: (unit: UnitState) => number;
   /** The Priest level this ability gives `unit` now, when its profile has the ability (Morgwaeth the Bloodied). */
   priestLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The Wizard level this ability gives `unit` now, when its profile has the ability (Ylthari). */
+  wizardLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The coherency range of a unit whose warscroll has this ability, in place of 1/2" (Forest Fighters). */
+  coherencyRange?: number;
+  /** Added to the distance a unit whose warscroll has this ability can pile in (Graceful Leaps). */
+  pileInBonus?: number;
+  /** A unit whose warscroll has this ability pile-in moves through models in enemy units (Graceful Leaps). */
+  pilesInThroughEnemyModels?: boolean;
+  /**
+   * The model of a unit whose warscroll has this ability that the engine removes last, by its
+   * index, because the ability needs it on the battlefield (Karthaen, Huntcaller).
+   */
+  keepsModel?: number;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,

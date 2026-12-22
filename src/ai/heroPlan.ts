@@ -53,7 +53,7 @@ import {
 } from '../engine/index.js';
 import { getAbility, unitGrants } from '../engine/abilities/effects.js';
 import { FURY_OF_THE_FOREST_ID } from '../engine/abilities/commands.js';
-import { fitTargets, priestLevelOf, remainingPowerLevel } from '../engine/abilities/magic.js';
+import { fitTargets, priestLevelOf, remainingPowerLevel, wizardLevelOf } from '../engine/abilities/magic.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
@@ -877,8 +877,7 @@ function magicCandidates(
 
   for (const unit of unitsOf(state, player)) {
     if (unit.status !== 'battlefield') continue;
-    const p = profileOf(scenario, unit);
-    if ((p.wizard ?? 0) === 0 && priestLevelOf(scenario, unit) === 0) continue;
+    if (wizardLevelOf(scenario, unit) === 0 && priestLevelOf(scenario, unit) === 0) continue;
     if (remainingPowerLevel(scenario, unit) <= 0) continue;
     const avoidSpells = nearOwnMaelstrom(scenario, state, unit);
     const opts = engine
