@@ -278,6 +278,15 @@ export function nearEnemyFactionTerrain(
 }
 
 /** Enemy units in combat with `unit` (within 3"). */
+/**
+ * The enemies an ability used in the combat phase can pick "in combat with this unit": the enemy
+ * units in combat with it, then enemy faction terrain within its combat range, which is a unit in
+ * that phase (owner ruling I833). The ability's own limits (a keyword, "charged this turn", more
+ * than 1 model) still apply on top.
+ */
+export const combatTargets = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+  enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE);
+
 export function enemiesInCombat(
   scenario: Scenario,
   state: GameState,

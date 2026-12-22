@@ -52,6 +52,8 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
+  enemiesOrTerrainWithin,
 } from '../../engine/query.js';
 import { scryTheStars, scryUsable } from '../../engine/seraphonActive.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -384,7 +386,9 @@ function thunderousOptions(
   ) {
     return [];
   }
-  const targets = visibleEnemies(scenario, state, unit, 1);
+  const targets = enemiesOrTerrainWithin(scenario, state, unit, 1).filter((e) =>
+    isUnitVisible(scenario, state, unit, e),
+  );
   return targets.length === 0
     ? []
     : [reaction(THUNDEROUS_CHARGE_ID, 'Thunderous Charge', unit, targets)];
@@ -445,7 +449,7 @@ function callOfItzlOptions(
   ) {
     return [];
   }
-  const targets = enemiesInCombat(scenario, state, unit).filter((e) => usableTarget(scenario, e));
+  const targets = combatTargets(scenario, state, unit);
   return targets.length === 0 ? [] : [reaction(CALL_OF_ITZL_ID, 'Call of Itzl', unit, targets)];
 }
 

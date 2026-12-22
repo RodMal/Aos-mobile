@@ -14,6 +14,7 @@ The owner's first faction. The built-in list (Lords of the Clan) had all its rul
 | SY6  | Rhythm of the Chase can target enemy faction terrain (owner ruling, I827)                                                                   | `src/engine/relocate.ts`                                    |
 | SY7  | The reaches of all overgrown features are one area (I829); Crashing Impact and Living Battering Ram can target enemy faction terrain (I831) | `src/engine/overgrowth.ts`                                  |
 | SY8  | Enemy faction terrain can be shot at, for every army (I832)                                                                                 | `src/engine/combat.ts`                                      |
+| SY9  | Combat phase abilities can pick enemy faction terrain where it is a valid target, for every army (I833)                                     | `combatTargets` in `src/engine/query.ts`                    |
 
 `src/rules/factions/sylvanethExtension.ts` hooks them into the engine (pack id `sylvaneth`). The built-in list's own abilities stay core code. The rows are in `docs/ABILITIES.md` ("Sylvaneth: the rest of the range"), the readings are I800 to I825 in `docs/RULES-DECISIONS.md`.
 

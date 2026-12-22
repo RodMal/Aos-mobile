@@ -87,6 +87,7 @@ import {
   unitDistance,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
@@ -218,9 +219,7 @@ export const DEVOUR_ID = '5c88-899a-7a7b-c3c1';
 
 /** Enemy units in combat with `unit` that Devour can pick. */
 export const devourTargets = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
-  enemiesInCombat(scenario, state, unit).filter(
-    (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e),
-  );
+  combatTargets(scenario, state, unit);
 
 /** Devour's dice against `target`: 3 if it has 10 or more models, else 1. */
 export const devourDice = (target: UnitState): number =>
@@ -607,7 +606,6 @@ export const sacredEdificeTargets = (
     (e) =>
       e.owner !== terrain.owner &&
       e.status === 'battlefield' &&
-      !isFactionTerrainUnit(scenario, e) &&
       unitsWithin(scenario, terrain, e, SACRED_EDIFICE_RANGE),
   );
 
@@ -843,10 +841,9 @@ export const cunningSkirmishersTargets = (
   state: GameState,
   unit: UnitState,
 ): UnitState[] =>
-  enemiesInCombat(scenario, state, unit).filter(
+  combatTargets(scenario, state, unit).filter(
     (e) =>
       e.status === 'battlefield' &&
-      !isFactionTerrainUnit(scenario, e) &&
       !hasKeyword(scenario, e, 'MONSTER') &&
       !hasKeyword(scenario, e, 'WAR MACHINE'),
   );

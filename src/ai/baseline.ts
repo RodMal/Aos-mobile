@@ -411,8 +411,14 @@ function anyPhaseReaction(
         : base;
     };
     const mortal = o.ability !== 'groundshaker';
+    // Enemy faction terrain (I831, I833) only when it is the only target.
+    const terrain = (id: string) => Number(isFactionTerrainUnit(engine.scenario, state.units[id]!));
     const ranked = [...(o.targets ?? [])].sort(
-      (a, b) => (mortal ? left(a) - left(b) : 0) || pts(b) - pts(a) || (a < b ? -1 : 1),
+      (a, b) =>
+        terrain(a) - terrain(b) ||
+        (mortal ? left(a) - left(b) : 0) ||
+        pts(b) - pts(a) ||
+        (a < b ? -1 : 1),
     );
     // Free, and Vengeful Forest Spirits hits every enemy within 3 inches (no choice).
     if (o.ability === 'lifebloom' || o.ability === 'vengefulForestSpirits') {

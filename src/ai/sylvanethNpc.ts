@@ -37,6 +37,7 @@ import {
 } from '../engine/query.js';
 import { ELDRITCH_FAR_GAP } from '../engine/relocate.js';
 import {
+  CRASHING_IMPACT_ID,
   POWERS,
   quarryOf,
   SACRED_QUARRY_ID,
@@ -381,6 +382,7 @@ function answer(
 export const SYLVANETH_NPC: NpcHook = {
   packId: SYLVANETH_PACK_ID,
   factions: ['sylvaneth'],
+  usesOnTerrain: [CRASHING_IMPACT_ID],
   chooseAction(engine, state, player) {
     if (!concerns(engine.scenario, player)) return null;
     const d = engine.decision(state);
