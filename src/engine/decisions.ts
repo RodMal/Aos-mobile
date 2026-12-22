@@ -1,6 +1,6 @@
 import { hasExtensions, packUnitOptions } from './extensions.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
-import { getAbility, unitGrants } from './abilities/effects.js';
+import { effectOnlyGrants, getAbility, unitGrants } from './abilities/effects.js';
 import { placeOfPowerReplacements } from './terrain.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
@@ -281,12 +281,31 @@ export function unitOptions(scenario: Scenario, state: GameState, unitId: UnitId
   const unit = state.units[unitId];
   if (!d || !unit || unit.owner !== d.player) return [];
   const core = coreUnitOptions(scenario, state, unit, d);
-  if (d.kind !== 'main' && d.kind !== 'fightPick') return core;
+  if (d.kind !== 'main' && d.kind !== 'fightPick') return onlyMagic(scenario, state, unit, core);
   const bpOptions =
     battleplanRules(scenario.battlefield.id).unitOptions?.(scenario, state, unit, d) ?? [];
   const packOptions = hasExtensions() ? packUnitOptions(scenario, state, unit, d) : [];
-  if (bpOptions.length === 0 && packOptions.length === 0) return core;
-  return [...core, ...bpOptions, ...packOptions];
+  if (bpOptions.length === 0 && packOptions.length === 0) {
+    return onlyMagic(scenario, state, unit, core);
+  }
+  return onlyMagic(scenario, state, unit, [...core, ...bpOptions, ...packOptions]);
+}
+
+/**
+ * A unit that can use only Spell, Unbind and Banish abilities (Dead for Innumerable Ages) keeps
+ * its spells (summoning ones included) and banishments, and nothing else.
+ */
+function onlyMagic(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  options: UnitOption[],
+): UnitOption[] {
+  if (options.length === 0 || !effectOnlyGrants(scenario, state, unit).onlyMagicAbilities)
+    return options;
+  return options.filter(
+    (o) => o.t === 'ability' && (o.kind === 'spell' || o.kind === 'summon' || o.kind === 'banish'),
+  );
 }
 
 function coreUnitOptions(

@@ -294,10 +294,14 @@ export function gapToEnemies(
   owner: PlayerId,
   fp: Footprint,
   skip?: UnitId,
+  /** Further enemy units to leave out (Dead for Innumerable Ages). */
+  skipAll: readonly UnitId[] = [],
 ): number {
   let best = Infinity;
   for (const enemy of unitsOf(state, opponent(owner))) {
-    if (isFactionTerrainUnit(scenario, enemy) || enemy.id === skip) continue;
+    if (isFactionTerrainUnit(scenario, enemy) || enemy.id === skip || skipAll.includes(enemy.id)) {
+      continue;
+    }
     for (const efp of unitFootprints(scenario, enemy)) {
       const d = footprintGap(fp, efp);
       if (d < best) best = d;

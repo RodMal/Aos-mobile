@@ -26,6 +26,8 @@ import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPha
 import { rollReactionOptions } from '../../engine/abilities/effects.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
+import { allocateDamage } from '../../engine/damage.js';
+import { eligibleFighters } from '../../engine/eligibility.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import {
   applyUntil,
@@ -41,6 +43,7 @@ import {
   CHARGEBREAKERS_EFFECT_ID,
   CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
+  DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
   CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
   ENFORCER_EFFECT_ID,
@@ -1042,5 +1045,56 @@ describe('Priestly Attendants, Slann Starmaster (c2fa-66b5-490a-2a7c; I613)', ()
       unit: SLANN,
       abilityId: `${PRIESTLY_ATTENDANTS_ID}#1`,
     });
+  });
+});
+
+describe('Dead for Innumerable Ages, Lord Kroak (ce8a-f543-15c0-eea4; I614)', () => {
+  const KROAK = '0:0';
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario, s: state, events: [], rng: undefined as never }) as Ctx;
+  const field = (): GameState =>
+    arena({ [KROAK]: [30, 20], [DRYADS]: [30, 26.5], [BELTHANOS]: [60, 60] }, 'movement');
+  const kill = (state: GameState): GameState => {
+    const ctx = ctxOf(state);
+    allocateDamage(ctx, state.units[KROAK]!, 15, 'test');
+    return ctx.s;
+  };
+  const dryadsMove = (state: GameState, dy: number) => {
+    const s = JSON.parse(JSON.stringify(state)) as GameState;
+    s.active = 1;
+    s.stack = [{ t: 'place', unit: DRYADS, reason: 'normal', allowance: 7, dice: [] }];
+    const p = currentPlacement(s.units[DRYADS]!);
+    return engine.checkPlacement(s, { ...p, models: p.models.map((m) => ({ ...m, y: m.y + dy })) });
+  };
+
+  it('the first time Kroak would be destroyed, he is not, and heals 12', () => {
+    const s = kill(field());
+    expect(s.units[KROAK]!.status).toBe('battlefield');
+    expect(s.units[KROAK]!.damage).toBe(0);
+    expect(s.effects?.find((e) => e.id === DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID)?.expires).toBe(
+      'battle',
+    );
+    // The second time he is destroyed.
+    expect(kill(s).units[KROAK]!.status).toBe('destroyed');
+  });
+
+  it('afterwards he can use only Spell, Unbind and Banish abilities', () => {
+    const before = field();
+    before.active = 0;
+    expect(engine.unitOptions(before, KROAK).some((o) => o.t === 'move')).toBe(true);
+    const risen = kill(field());
+    risen.active = 0;
+    expect(engine.unitOptions(risen, KROAK)).toEqual([]);
+    // In combat, he is not a unit that can fight.
+    const combat = kill(arena({ [KROAK]: [30, 20], [DRYADS]: [30, 23.5] }, 'combat'));
+    expect(eligibleFighters(scenario, combat, 0).map((u) => u.id)).not.toContain(KROAK);
+  });
+
+  it('enemy units can ignore his combat range as they move', () => {
+    // The Dryads move 2" toward Kroak, ending within 3" of him.
+    const close = (st: GameState) =>
+      dryadsMove(st, -2).some((v) => v.code === 'ENEMY_COMBAT_RANGE');
+    expect(close(field())).toBe(true);
+    expect(close(kill(field()))).toBe(false);
   });
 });
