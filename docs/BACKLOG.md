@@ -96,17 +96,10 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first) and RG7 (lost positions in training and in the gate, `pnpm lost`).
-
-### RG5 Replay old games with their own rules
-
-- **Tier**: sonnet+review
-- **Touches**: ai, scripts
-- **Done when**: `pnpm games:digest <file>` replays each game at the last commit of `main` with its `RULES_VERSION` and writes digests that later versions can read; a test takes a game from an older version, which today's engine refuses, and gets its result right.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
 ### RG6 The report on what beats the NPC
 
-- **After RG5**
 - **Tier**: sonnet
 - **Touches**: ai, scripts, docs
 - **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
