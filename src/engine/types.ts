@@ -1438,7 +1438,8 @@ export type GameEvent =
   | { t: 'objective'; objective: string; controller: PlayerId | null }
   | { t: 'score'; player: PlayerId; vp: number; reason: string }
   | { t: 'gameEnd'; winner: PlayerId | 'draw'; vp: [number, number] }
-  | { t: 'note'; text: string };
+  /** `turnEnd`: also listed in the turn's summary, as something that happened to that player's army. */
+  | { t: 'note'; text: string; turnEnd?: PlayerId };
 
 // ─── Engine ─────────────────────────────────────────────────────────────────────
 

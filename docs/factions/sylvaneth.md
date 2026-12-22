@@ -10,6 +10,7 @@ The owner's first faction. The built-in list (Lords of the Clan) had all its rul
 | SY2  | 19 abilities used in the hero, shooting and combat phases and at the end of a turn                     | `src/rules/factions/sylvanethActivated.ts`                  |
 | SY3  | 17: moves, set-ups and units brought back; spells, a prayer, summons and the overgrown-token abilities | `src/rules/factions/sylvanethMoves.ts`, `sylvanethMagic.ts` |
 | SY4  | The computer opponent uses them                                                                        | `src/ai/sylvanethNpc.ts`                                    |
+| SY5  | Endless Growth shows in the turn's summary and the log, and says when a hurt unit is passed over       | `src/rules/factions/sylvaneth.ts`, `src/ui/hud`             |
 
 `src/rules/factions/sylvanethExtension.ts` hooks them into the engine (pack id `sylvaneth`). The built-in list's own abilities stay core code. The rows are in `docs/ABILITIES.md` ("Sylvaneth: the rest of the range"), the readings are I800 to I825 in `docs/RULES-DECISIONS.md`.
 

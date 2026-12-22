@@ -2265,6 +2265,19 @@ button {
   font-weight: 700;
   white-space: nowrap;
 }
+.turn-score-notes {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+.turn-score-notes p {
+  margin: 4px 0;
+}
+.turn-score-notes .friendly {
+  color: var(--friendly);
+}
+.turn-score-notes .enemy {
+  color: var(--enemy);
+}
 .turn-score-total,
 .turn-score-running {
   margin: 4px 0;
