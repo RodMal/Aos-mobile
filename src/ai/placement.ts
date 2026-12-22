@@ -6,6 +6,7 @@
  */
 import {
   aliveIndices,
+  blockingFootprints,
   currentPlacement,
   defaultFrontage,
   facingTowards,
@@ -25,7 +26,13 @@ import {
   type UnitId,
   type UnitState,
 } from '../engine/index.js';
-import { footprintGap, footprintOuterRadius } from '../geom/index.js';
+import {
+  checkCoherencyFootprints,
+  footprintGap,
+  footprintOuterRadius,
+  footprintsOverlap,
+  type Footprint,
+} from '../geom/index.js';
 import { mustMoveAlongBlade, passedAcross, SCYTHING_REACH, sweepKind } from '../engine/sweep.js';
 import { chargeRestriction } from '../engine/relocate.js';
 import type { BehaviourOpts } from './heuristics.js';
@@ -494,10 +501,127 @@ function smartChargePlacement(
   return null;
 }
 
+/** A model already this close to an enemy model stays where it is. */
+const CLOSE_ENOUGH = 0.5;
+/** A model only moves again if that brings it at least this much closer. */
+const WORTH_MOVING = 0.25;
+/** Full legality checks spent on one model before it stays where it is. */
+const CLOSE_UP_CHECKS = 4;
+
+/**
+ * Brings each model of a legal charge or pile-in as close to the enemy as its own move allows,
+ * front models first: into contact, else against its own unit's models already there. Each model
+ * spends what the move of the whole block left it, going round what is in the way. Every step
+ * is checked by the engine, so the result is as legal as `start`.
+ */
+function closeUp(
+  engine: Engine,
+  state: GameState,
+  unitId: UnitId,
+  start: Placement,
+  allowance: number,
+  only?: readonly UnitId[],
+): Placement {
+  const { scenario } = engine;
+  const unit = state.units[unitId]!;
+  const reach = allowance + 3;
+  const own = start.models.map((m) => modelFootprint(scenario, unit, m.i, m));
+  const near = (fp: Footprint, d: number): boolean =>
+    own.some((o) => Math.hypot(o.cx - fp.cx, o.cy - fp.cy) <= d + 2 * footprintOuterRadius(fp));
+  const enemies = unitsOf(state, opponent(unit.owner))
+    .filter((e) => !isFactionTerrainUnit(scenario, e) && (!only || only.includes(e.id)))
+    .flatMap((e) => unitFootprints(scenario, e))
+    .filter((fp) => near(fp, reach + 3));
+  if (enemies.length === 0) return start;
+  const others = Object.values(state.units)
+    .filter((u) => u.id !== unitId && u.status === 'battlefield')
+    .flatMap((u) => blockingFootprints(scenario, u))
+    .filter((fp) => near(fp, reach + 3));
+
+  let current = start;
+  const gapOf = (fp: Footprint): number => {
+    let best = Infinity;
+    for (const e of enemies) best = Math.min(best, footprintGap(fp, e));
+    return best;
+  };
+  const gaps = own.map(gapOf);
+  const order = own.map((_, k) => k).sort((a, b) => gaps[a]! - gaps[b]! || a - b);
+  // Again while models move: one that has moved may leave room, or a neighbour, for the next.
+  let moved = true;
+  for (let pass = 0; moved && pass < 3; pass++) {
+    moved = false;
+    for (const k of order) {
+      const gap = gaps[k]!;
+      if (gap <= CLOSE_ENOUGH) continue;
+      const { i, rot } = current.models[k]!;
+      const from = unit.models[i]!;
+      const at = (x: number, y: number): Footprint =>
+        modelFootprint(scenario, unit, i, { x, y, rot });
+      const spots: { fp: Footprint; gap: number; travel: number }[] = [];
+      const offer = (fp: Footprint): void => {
+        const travel = Math.hypot(fp.cx - from.x, fp.cy - from.y);
+        if (travel > allowance) return;
+        const g = gapOf(fp);
+        if (g <= gap - WORTH_MOVING) spots.push({ fp, gap: g, travel });
+      };
+      /** Spots against `target`, all the way round it. */
+      const around = (target: Footprint, clear: number): void => {
+        const toward = Math.atan2(from.y - target.cy, from.x - target.cx);
+        const r = footprintOuterRadius(target) + footprintOuterRadius(own[k]!);
+        if (Math.hypot(from.x - target.cx, from.y - target.cy) - r > allowance) return;
+        for (let step = 0; step < 24; step++) {
+          const a = toward + (step * Math.PI) / 12;
+          const ux = Math.cos(a);
+          const uy = Math.sin(a);
+          let d = r;
+          for (let pass = 0; pass < 3; pass++) {
+            const over = footprintGap(at(target.cx + ux * d, target.cy + uy * d), target) - clear;
+            if (Math.abs(over) < 0.01) break;
+            d -= over;
+          }
+          offer(at(target.cx + ux * d, target.cy + uy * d));
+        }
+      };
+      const distance = (fp: Footprint): number => Math.hypot(fp.cx - from.x, fp.cy - from.y);
+      for (const e of [...enemies].sort((a, b) => distance(a) - distance(b)).slice(0, 5)) {
+        around(e, 0.05);
+        // Part of the way, when the enemy is out of reach.
+        const d = distance(e);
+        if (d > allowance && allowance > 0) {
+          const f = (allowance - 0.01) / d;
+          offer(at(from.x + (e.cx - from.x) * f, from.y + (e.cy - from.y) * f));
+        }
+      }
+      for (let j = 0; j < own.length; j++) if (j !== k && gaps[j]! < gap) around(own[j]!, 0.05);
+      spots.sort((a, b) => a.gap - b.gap || a.travel - b.travel);
+      let checks = 0;
+      for (const spot of spots) {
+        if (own.some((o, j) => j !== k && footprintsOverlap(spot.fp, o))) continue;
+        if (others.some((o) => footprintsOverlap(spot.fp, o))) continue;
+        const fps = own.map((o, j) => (j === k ? spot.fp : o));
+        if (!checkCoherencyFootprints(fps).coherent) continue;
+        if (++checks > CLOSE_UP_CHECKS) break;
+        const models = current.models.map((m, j) =>
+          j === k ? { ...m, x: spot.fp.cx, y: spot.fp.cy } : m,
+        );
+        const next: Placement = { unit: current.unit, models };
+        if (!legal(engine, state, next)) continue;
+        current = next;
+        own[k] = spot.fp;
+        gaps[k] = spot.gap;
+        moved = true;
+        break;
+      }
+    }
+  }
+  return current;
+}
+
 /**
  * A charge placement: the whole unit slides towards one of the nearest enemy models until
  * that pair is within 1/2", trying the nearest few enemy models in turn. When `smartCharge` is
- * enabled, also re-forms the block and routes around blocking models and terrain.
+ * enabled, also re-forms the block and routes around blocking models and terrain. Each model
+ * then closes up with what is left of the charge roll (`closeUp`).
  */
 export function chargePlacement(
   engine: Engine,
@@ -514,9 +638,23 @@ export function chargePlacement(
   const chargeOnly = only
     ? only.filter((id) => !restricted || restricted.includes(id))
     : restricted;
-  if (opts?.smartCharge) {
-    return smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly);
-  }
+  const whole = opts?.smartCharge
+    ? smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly)
+    : slideIntoCharge(engine, state, unitId, info.allowance, chargeOnly, only, opts);
+  return whole && closeUp(engine, state, unitId, whole, info.allowance, chargeOnly);
+}
+
+/** The whole unit slid, without re-forming, until it is within 1/2" of an enemy model. */
+function slideIntoCharge(
+  engine: Engine,
+  state: GameState,
+  unitId: UnitId,
+  allowance: number,
+  chargeOnly: readonly UnitId[] | undefined,
+  only: readonly UnitId[] | undefined,
+  opts: BehaviourOpts | undefined,
+): Placement | null {
+  const unit = state.units[unitId]!;
   const base = currentPlacement(unit);
   const pairs = closestPairs(
     engine,
@@ -528,7 +666,7 @@ export function chargePlacement(
         ? { onlyUnits: chargeOnly }
         : undefined,
   )
-    .filter((p) => p.gap <= info.allowance + 0.5)
+    .filter((p) => p.gap <= allowance + 0.5)
     .slice(0, 10);
   for (const p of pairs) {
     const dx = p.to.x - p.from.x;
@@ -537,10 +675,10 @@ export function chargePlacement(
     if (len === 0) continue;
     for (const end of [0.1, 0.25, 0.4]) {
       const baseStep = p.gap - end;
-      if (baseStep < 0 || baseStep > info.allowance) continue;
+      if (baseStep < 0 || baseStep > allowance) continue;
       for (const extra of [0, 0.5]) {
         const step = baseStep + extra;
-        if (step > info.allowance) continue;
+        if (step > allowance) continue;
         for (const deg of [0, 10, -10, 20, -20]) {
           const a = (deg * Math.PI) / 180;
           const ux = (dx / len) * Math.cos(a) - (dy / len) * Math.sin(a);
@@ -554,7 +692,11 @@ export function chargePlacement(
   return null;
 }
 
-/** A pile-in placement: the whole unit slides up to 3" towards the nearest enemy model. */
+/**
+ * A pile-in placement: the whole unit slides up to 3" towards the nearest enemy model, then each
+ * model closes up with what is left of its own 3" (`closeUp`), so the models behind a front rank
+ * already in contact pile in too. Null when no model gets closer.
+ */
 export function pileInPlacement(
   engine: Engine,
   state: GameState,
@@ -572,11 +714,25 @@ export function pileInPlacement(
     // Only fall back to enemy faction terrain when no real enemy unit is in pile-in / combat reach.
     nearest = closestPairs(engine, state, unitId)[0];
   }
-  if (!nearest || nearest.gap < 0.1) return null;
+  if (!nearest) return null;
+  const whole = slideIntoPileIn(engine, state, base, nearest, info.allowance);
+  if (!whole && !legal(engine, state, base)) return null;
+  const closer = closeUp(engine, state, unitId, whole ?? base, info.allowance);
+  return closer === base ? null : closer;
+}
+
+function slideIntoPileIn(
+  engine: Engine,
+  state: GameState,
+  base: Placement,
+  nearest: ReturnType<typeof closestPairs>[number],
+  allowance: number,
+): Placement | null {
+  if (nearest.gap < 0.1) return null;
   const dx = nearest.to.x - nearest.from.x;
   const dy = nearest.to.y - nearest.from.y;
   const len = Math.hypot(dx, dy);
-  const full = Math.min(info.allowance, nearest.gap - 0.05);
+  const full = Math.min(allowance, nearest.gap - 0.05);
   for (const frac of [1, 0.66, 0.33]) {
     const step = full * frac;
     const shifted = shiftPlacement(base, (dx / len) * step, (dy / len) * step);

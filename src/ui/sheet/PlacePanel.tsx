@@ -71,7 +71,7 @@ export function PlacePanel() {
   const dist =
     d.reason === 'replacement' || d.reason === 'relocate'
       ? 0
-      : maxDistance(scenario, state, unit, draft.placement);
+      : maxDistance(scenario, state, draft.placement);
   const first = draft.violations[0];
   // A summoned manifestation is measured from its caster, not from where it was suggested.
   const reach = setUpReach(scenario, state, draft.placement);

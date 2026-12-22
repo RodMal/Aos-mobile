@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 101;
+export const RULES_VERSION = 104;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -41,6 +41,8 @@ export const RULES_VERSION = 101;
 // 99 — D1g: Guided by the Stars (Slann Starmaster), 2026 (98 is Sylvaneth's, PR 264).
 // 100 — D1g: Cupped Hands of the Old Ones (Saurus Astrolith Bearer), 2026.
 // 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
+// 104 — I826: models without FLY go round other models, spires and combat ranges, and suggested
+//      charges and pile-ins use each model's whole move (102 is PR 264's, 103 is Seraphon's).
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
