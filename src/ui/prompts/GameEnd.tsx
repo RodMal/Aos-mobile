@@ -6,6 +6,7 @@ import { useGameState, useHuman } from '../game/hooks.js';
 import { randomSeed } from '../game/store.js';
 import { useUi } from '../game/uiStore.js';
 import { Modal } from './Modal.js';
+import { ShareQuestion } from './ShareQuestion.js';
 
 export function GameEnd() {
   const state = useGameState();
@@ -39,6 +40,7 @@ export function GameEnd() {
           </tr>
         </tbody>
       </table>
+      <ShareQuestion />
       <div className="stack">
         <button
           className="btn primary wide"
