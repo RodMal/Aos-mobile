@@ -12,6 +12,7 @@ import { advancePhase, finishTurn, startTurn } from './turns.js';
 import { startOfCombatOptions, unitOptions } from './decisions.js';
 import { startAttacks } from './placing.js';
 import { offerEndOfPhaseReaction } from './reactions.js';
+import { askSetAblaze } from '../rules/core/setAblaze.js';
 
 export function declareShoot(ctx: Ctx, action: Extract<Action, { t: 'shoot' }>): void {
   const { s } = ctx;
@@ -114,6 +115,12 @@ export function settle(ctx: Ctx): void {
       if ((s.pendingMortal?.length ?? 0) > 0) break;
       if (advanceEndlessGrowth(ctx, top)) break; // waiting for the player's choice
       s.stack.pop();
+      continue;
+    }
+    if (top.t === 'setAblaze') {
+      if ((s.pendingMortal?.length ?? 0) > 0) break;
+      s.stack.pop();
+      askSetAblaze(ctx, top.player);
       continue;
     }
     if (top.t === 'roundBegin') {

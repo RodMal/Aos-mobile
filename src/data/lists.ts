@@ -586,7 +586,7 @@ export const NIGHTHAUNT_QUICKSILVER_GHEISTS: ArmyList = {
   formation: 'Quicksilver Gheists',
   spellLore: 'Lore of the Underworlds',
   manifestationLore: 'Krondspine Incarnate',
-  tacticCards: ['Siege of Ashes', 'Blazing Onslaught'],
+  tacticCards: ['Siege of Ashes', 'Scorched Earth'],
   units: [
     {
       name: 'Krulghast Cruciator',

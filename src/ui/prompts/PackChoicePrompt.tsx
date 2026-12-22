@@ -3,10 +3,12 @@
  * `max` 1 and `min` 1 each option is one tap; otherwise the options toggle and a button confirms.
  * The text comes from the pack, so this component names nothing of any faction.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
-import { Modal } from './Modal.js';
+import { SET_ABLAZE_KEY } from '../../rules/core/setAblaze.js';
+import { useUi } from '../game/uiStore.js';
+import { Modal, SheetPrompt } from './Modal.js';
 
 export function PackChoicePrompt({
   d,
@@ -19,9 +21,18 @@ export function PackChoicePrompt({
     setPicked((p) =>
       p.includes(id) ? p.filter((x) => x !== id) : p.length < d.max ? [...p, id] : p,
     );
+  // Set Ablaze: the board shows which terrain features can be picked, and stays in view.
+  const ablaze = d.kind === 'packChoice' && d.key === SET_ABLAZE_KEY;
+  const setFlaggedTerrain = useUi((s) => s.setFlaggedTerrain);
+  const flags = ablaze ? (picked.length > 0 ? picked : d.options.map((o) => o.id)).join(',') : '';
+  useEffect(() => {
+    if (!flags) return;
+    setFlaggedTerrain(flags.split(','));
+    return () => setFlaggedTerrain([]);
+  }, [flags, setFlaggedTerrain]);
   const enough = picked.length >= d.min && picked.length <= d.max;
-  return (
-    <Modal title={d.title} testId="pack-choice">
+  const body = (
+    <>
       <p>{d.prompt}</p>
       <div className="stack" role="group" aria-label={d.title}>
         {d.options.map((o) => (
@@ -58,6 +69,15 @@ export function PackChoicePrompt({
           </button>
         )}
       </div>
+    </>
+  );
+  return ablaze ? (
+    <SheetPrompt title={d.title} testId="pack-choice">
+      {body}
+    </SheetPrompt>
+  ) : (
+    <Modal title={d.title} testId="pack-choice">
+      {body}
     </Modal>
   );
 }

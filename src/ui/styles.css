@@ -698,6 +698,25 @@ button {
 .overgrown.enemy .overgrown-outline {
   stroke: #c9a24a;
 }
+.ablaze-outline {
+  fill: rgba(255, 110, 40, 0.1);
+  stroke: #ff7a33;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+}
+.ablaze-badge {
+  fill: rgba(48, 16, 6, 0.9);
+  stroke: var(--friendly);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.ablaze.enemy .ablaze-badge {
+  stroke: var(--enemy);
+}
+.ablaze-flame {
+  fill: #ff9a3d;
+}
 .terrain-flag {
   fill: rgba(255, 210, 74, 0.18);
   stroke: #ffd24a;

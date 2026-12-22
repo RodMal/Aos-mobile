@@ -43,7 +43,7 @@ describe('game data', () => {
     }
     expect(LoresFileSchema.safeParse(loresJson).success).toBe(true);
     expect(LORES.length).toBeGreaterThan(0);
-    expect(TACTIC_CARDS.length).toBe(6);
+    expect(TACTIC_CARDS.length).toBe(7);
   });
 
   it('builds a playable profile for every core faction warscroll', () => {

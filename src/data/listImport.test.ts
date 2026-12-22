@@ -200,15 +200,15 @@ describe('listImport', () => {
     expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 
-  it("imports the owner's Nighthaunt export, all but a tactic card the data does not have (NH3)", () => {
+  it("imports the owner's Nighthaunt export, the Scorched Earth card included (NH3, SE1)", () => {
     const result = importList(
       readFixture('nighthaunt-quicksilver-gheists.txt'),
       NIGHTHAUNT_QUICKSILVER_GHEISTS.id,
     );
-    expect(result.unmatched).toEqual(['Battle Tactic Cards: Siege of Ashes, Scorched Earth']);
+    expect(result.unmatched).toEqual([]);
     const { factionTerrain: _free, ...asSent } = NIGHTHAUNT_QUICKSILVER_GHEISTS;
     expect(result.list).toMatchObject({ ...asSent, title: result.list!.title });
-    expect(result.list!.tacticCards).toEqual(NIGHTHAUNT_QUICKSILVER_GHEISTS.tacticCards);
+    expect(result.list!.tacticCards).toEqual(['Siege of Ashes', 'Scorched Earth']);
   });
 
   it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {
