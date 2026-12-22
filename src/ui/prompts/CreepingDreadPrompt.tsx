@@ -1,7 +1,9 @@
 /** Creeping Dread. */
 import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
+import { creepingDreadHeroRange } from '../../rules/factions/seasons.js';
 import { dispatch } from '../game/actions.js';
+import { scenario } from '../game/engine.js';
 import { useGameState } from '../game/hooks.js';
 import { Modal } from './Modal.js';
 
@@ -18,7 +20,7 @@ export function CreepingDreadPrompt({ d }: { d: Extract<Decision, { kind: 'creep
       <p>
         Pick {d.max === 1 ? 'an enemy unit' : `up to ${d.max} enemy units`} in the creeping
         overgrowth. This turn, the first command your opponent uses for it costs 1 more CP unless it
-        is wholly within 12&quot; of a Hero.
+        is wholly within {creepingDreadHeroRange(scenario, d.player)}&quot; of a Hero.
       </p>
       <div className="ready" role="group" aria-label="Targets">
         {d.units.map((id) => (

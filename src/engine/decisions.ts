@@ -87,6 +87,20 @@ export function fightPickerFor(
   return theirs.length > 0 ? { player: other, units: theirs } : null;
 }
 
+/** Moves made with Move abilities that are not charges: what Infested (Latching Paraspites) limits. */
+const LIMITED_MOVES: readonly string[] = ['normal', 'run', 'retreat', 'powerThrough'];
+
+/** How far the unit of a `place` frame may move: its allowance, or less while an effect caps it. */
+function cappedAllowance(
+  scenario: Scenario,
+  state: GameState,
+  frame: Extract<GameState['stack'][number], { t: 'place' }>,
+): number {
+  if (!LIMITED_MOVES.includes(frame.reason)) return frame.allowance;
+  const cap = effectOnlyGrants(scenario, state, unitById(state, frame.unit)).maxMove;
+  return cap === undefined ? frame.allowance : Math.min(cap, frame.allowance);
+}
+
 function withDeployChoices(scenario: Scenario, state: GameState) {
   const choices = deployChoices(scenario, state);
   return choices.length > 0 ? { deployChoices: choices } : {};
@@ -110,7 +124,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           player: unitById(state, top.unit).owner,
           unit: top.unit,
           reason: top.reason,
-          allowance: top.allowance,
+          allowance: cappedAllowance(scenario, state, top),
           dice: top.dice,
           canPass: top.reason !== 'deploy',
           ...(top.reason === 'deploy' &&
@@ -522,6 +536,10 @@ export function checkPlacement(
       ? { replacement: { edge: top.replacement.edge } }
       : {}),
     ...(top?.t === 'place' && top.replacement?.anywhere ? { replacement: { anywhere: true } } : {}),
+    ...(top?.t === 'place' && top.replacement?.feature
+      ? { replacement: { feature: top.replacement.feature } }
+      : {}),
+    ...(top?.t === 'place' && top.endInOvergrowth ? { endInOvergrowth: true } : {}),
     ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
       ? { allowLeaveCombat: true }
       : {}),

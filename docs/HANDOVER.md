@@ -134,6 +134,7 @@ In `docs/NPC-HISTORY.md`; read only the section a task names:
 - The NPC learns from the owner's games (M5m)
 - M5x result (2026-12-06): Carnosaur and Seraphon switches, all left off
 - M5z result (2026-12-06): remaining Seraphon game-plan patterns, all left off
+- GH227 result (2026-12-22): the newer armies play their own tuning (`armies` in `champion.json`)
 
 ## Saved games and the rules version
 

@@ -5,6 +5,7 @@ import { inCreepingOvergrowth } from '../overgrowth.js';
 import { isUnitVisible } from '../terrain.js';
 import type { Footprint } from '../../geom/footprint.js';
 import { footprintGap } from '../../geom/geometry.js';
+import { COHERENCY_RANGE_IN } from '../../geom/units.js';
 import {
   DIST_EPS,
   enemiesWithin,
@@ -60,6 +61,8 @@ let firstDamageCache: AbilityDefinition[] | null = null;
 let eruptionCache: AbilityDefinition[] | null = null;
 /** How many registered abilities have `effectRemovesKeywords` (Trapped!). */
 let removeKeywordCount = 0;
+/** How many registered abilities have `effectSpellShield` (Jade Abjuration). */
+let spellShieldCount = 0;
 
 export function registerAbility(def: AbilityDefinition): void {
   const had = REGISTRY.get(def.id);
@@ -69,8 +72,10 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.critOn) critOnCount++;
   if (had?.effectRemovesKeywords) removeKeywordCount--;
   if (def.effectRemovesKeywords) removeKeywordCount++;
-  if (had?.shrugsOffAbility) shrugCount--;
-  if (def.shrugsOffAbility) shrugCount++;
+  if (had?.effectSpellShield) spellShieldCount--;
+  if (def.effectSpellShield) spellShieldCount++;
+  if (had?.shrugsOffAbility || had?.shrugsOffForFriend) shrugCount--;
+  if (def.shrugsOffAbility || def.shrugsOffForFriend) shrugCount++;
   if (had?.ownUnbind) ownUnbindCount--;
   if (def.ownUnbind) ownUnbindCount++;
   if (had?.onWardsSaved) wardsSavedCount--;
@@ -206,11 +211,89 @@ export function clearExpiredEffects(
   });
 }
 
+/**
+ * Whether `unit` ignores the effects of `caster`'s Spell abilities now: it is within range of an
+ * enemy spell shield (`effectSpellShield`, Jade Abjuration).
+ */
+export function spellShielded(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState | undefined,
+  caster: PlayerId,
+): boolean {
+  if (spellShieldCount === 0 || !state.effects || unit?.status !== 'battlefield') return false;
+  return state.effects.some((e) => {
+    const range = REGISTRY.get(e.id)?.effectSpellShield;
+    if (!range || e.owner === caster) return false;
+    const anchor = state.units[e.targetUnit];
+    return (
+      anchor?.status === 'battlefield' &&
+      (anchor.id === unit.id || unitsWithin(scenario, anchor, unit, range))
+    );
+  });
+}
+
+/** Whether `eff` was left by a Spell ability (its id is the spell's, or starts with it). */
+const fromSpell = (eff: ActiveEffect): boolean =>
+  (REGISTRY.get(eff.id) ?? REGISTRY.get(eff.id.split(':')[0]!))?.kind === 'spell';
+
+/** Whether `unit` ignores `eff` now, as the effect of an enemy spell (Jade Abjuration). */
+const ignoredEffect = (
+  scenario: Scenario,
+  state: GameState,
+  eff: ActiveEffect,
+  unit: UnitState | undefined,
+): boolean =>
+  spellShieldCount > 0 && fromSpell(eff) && spellShielded(scenario, state, unit, eff.owner);
+
+/** `ignoredEffect` for an attack: by the unit the effect is on, or by the attacker for an aura. */
+const ignoredInAttack = (
+  scenario: Scenario,
+  state: GameState,
+  eff: ActiveEffect,
+  sit: AttackSituation,
+): boolean =>
+  ignoredEffect(scenario, state, eff, eff.targetUnit === sit.target.id ? sit.target : sit.attacker);
+
+const armySpells = new WeakMap<Scenario, [Set<string>, Set<string>]>();
+
+/** The names of the Spell abilities `player`'s army knows, as damage sources name them. */
+function spellNamesOf(scenario: Scenario, player: PlayerId): Set<string> {
+  let sets = armySpells.get(scenario);
+  if (!sets) {
+    const of = (p: PlayerId): Set<string> => {
+      const army = scenario.armies[p];
+      return new Set([
+        ...(army.spellLore?.abilities ?? []).map((a) => a.name),
+        ...army.units.flatMap((u) =>
+          u.profile.abilities.filter((a) => a.kind === 'spell').map((a) => a.name),
+        ),
+      ]);
+    };
+    armySpells.set(scenario, (sets = [of(0), of(1)]));
+  }
+  return sets[player];
+}
+
+/** Whether `unit` ignores mortal damage from `source`: an enemy spell, under a spell shield. */
+export function spellDamageIgnored(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  source: string,
+): boolean {
+  if (spellShieldCount === 0) return false;
+  return ([0, 1] as const).some(
+    (p) => spellShielded(scenario, state, unit, p) && spellNamesOf(scenario, p).has(source),
+  );
+}
+
 /** The lowest unmodified hit roll that is a critical hit for the attack `sit` (6 unless changed). */
 /** The weapon for the attack `sit` once its target is known (Fury of the Faithful). */
 export function weaponAgainst(scenario: Scenario, state: GameState, sit: AttackSituation): Weapon {
   let weapon = sit.weapon;
   for (const eff of state.effects ?? []) {
+    if (ignoredInAttack(scenario, state, eff, sit)) continue;
     const w = REGISTRY.get(eff.id)?.effectWeaponAgainst?.(eff, { ...sit, weapon }, scenario, state);
     if (w) weapon = w;
   }
@@ -269,6 +352,7 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
   let best = 6;
   for (const eff of state.effects ?? []) {
     // Prophecy of Futile Endeavours: no unmodified roll is a critical hit.
+    if (ignoredInAttack(scenario, state, eff, sit)) continue;
     if (REGISTRY.get(eff.id)?.effectNoCrits?.(eff, sit, scenario, state)) return 7;
   }
   for (const ab of abilitiesOf(scenario, sit.target)) {
@@ -276,6 +360,7 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
     if (REGISTRY.get(ab.id)?.noCritsAgainst?.(sit.target, sit, scenario, state)) return 7;
   }
   for (const eff of state.effects ?? []) {
+    if (ignoredInAttack(scenario, state, eff, sit)) continue;
     const v = REGISTRY.get(eff.id)?.effectCritOn?.(eff, sit, scenario, state);
     if (v !== undefined && v < best) best = v;
   }
@@ -326,7 +411,7 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
     if (v !== undefined) control = v;
   }
   for (const eff of state.effects ?? []) {
-    if (eff.targetUnit !== unit.id) continue;
+    if (eff.targetUnit !== unit.id || ignoredEffect(scenario, state, eff, unit)) continue;
     const v = REGISTRY.get(eff.id)?.effectControl?.(eff, unit);
     if (v !== undefined) control = v;
   }
@@ -346,6 +431,7 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
     add(REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state));
   }
   for (const eff of effectsOnUnit(state, unit.id)) {
+    if (ignoredEffect(scenario, state, eff, unit)) continue;
     add(REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit));
   }
   for (const eff of state.effects ?? []) {
@@ -391,6 +477,36 @@ export function passesThroughEnemyModels(state: GameState, unit: UnitState): boo
   return effectsOnUnit(state, unit.id).some(
     (e) => REGISTRY.get(e.id)?.effectPassesThroughEnemyModels,
   );
+}
+
+/** The coherency range of `unit`: 1/2", or more with an ability that says so (Forest Fighters). */
+export function coherencyRangeOf(scenario: Scenario, unit: UnitState): number {
+  let range = COHERENCY_RANGE_IN;
+  for (const a of profileOf(scenario, unit).abilities) {
+    range = Math.max(range, REGISTRY.get(a.id)?.coherencyRange ?? 0);
+  }
+  return range;
+}
+
+/** What `unit`'s warscroll adds to the distance of its pile-in moves (Graceful Leaps). */
+export function pileInBonusOf(scenario: Scenario, unit: UnitState): number {
+  let bonus = 0;
+  for (const a of profileOf(scenario, unit).abilities) {
+    bonus += REGISTRY.get(a.id)?.pileInBonus ?? 0;
+  }
+  return bonus;
+}
+
+/** Whether `unit`'s pile-in moves can pass through models in enemy units (Graceful Leaps). */
+export function pilesInThroughEnemyModels(scenario: Scenario, unit: UnitState): boolean {
+  return profileOf(scenario, unit).abilities.some(
+    (a) => REGISTRY.get(a.id)?.pilesInThroughEnemyModels,
+  );
+}
+
+/** The models of `unit` its abilities need on the battlefield, removed last (Karthaen). */
+export function keptModelsOf(scenario: Scenario, unit: UnitState): number[] {
+  return profileOf(scenario, unit).abilities.flatMap((a) => REGISTRY.get(a.id)?.keepsModel ?? []);
 }
 
 /** The enemy unit `unit`'s pile-in moves must be made toward now, if any (Ensnaring Lash). */
@@ -475,31 +591,34 @@ export function spellRelay(state: GameState, wizard: UnitState): UnitState | nul
 }
 
 /**
- * The spell focus `caster`'s next Spell ability may be measured from (Magical Focus), if any:
- * the source of the owner's first spell-focus effect that applies to it.
+ * The spell focus `caster`'s next Spell ability (`summon`: a Summon spell) may be measured from
+ * (Magical Focus), if any: that of the owner's first spell-focus effect that applies to it.
  */
-export function spellFocus(
+export function spellFocusOf(
   scenario: Scenario,
   state: GameState,
   caster: UnitState,
-): UnitState | null {
+  summon = false,
+): { from: UnitState; effect: ActiveEffect } | null {
   for (const e of state.effects ?? []) {
     if (e.owner !== caster.owner) continue;
     const def = REGISTRY.get(e.id);
-    if (!def?.effectSpellFocus || !def.effectSpellFocus(scenario, state, caster)) continue;
-    const from = state.units[e.sourceUnit];
-    if (from && from.status === 'battlefield') return from;
+    if (!def?.effectSpellFocus || (summon && def.effectSpellFocusNotSummons)) continue;
+    if (!def.effectSpellFocus(scenario, state, caster, e)) continue;
+    const from = def.effectSpellFocusFrom
+      ? def.effectSpellFocusFrom(e, scenario, state)
+      : state.units[e.sourceUnit];
+    if (from && from.status === 'battlefield') return { from, effect: e };
   }
   return null;
 }
 
-/** Uses up the spell focus `focus` of `player` (Magical Focus). */
-export function spendSpellFocus(state: GameState, player: PlayerId, focus: UnitState): void {
-  const i = (state.effects ?? []).findIndex(
-    (e) => e.owner === player && e.sourceUnit === focus.id && REGISTRY.get(e.id)?.effectSpellFocus,
-  );
-  if (i >= 0) state.effects = state.effects!.filter((_, k) => k !== i);
-}
+/** The unit or place of `spellFocusOf`, for a spell that is not a summon. */
+export const spellFocus = (
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+): UnitState | null => spellFocusOf(scenario, state, caster)?.from ?? null;
 
 /** Uses up `wizard`'s spell relay (its next non-Summon spell). */
 export function spendSpellRelay(state: GameState, wizard: UnitState): void {
@@ -512,15 +631,42 @@ export function spendSpellRelay(state: GameState, wizard: UnitState): void {
  * `target` was picked as a target of the spell or prayer `abilityId` used by `source`: true when
  * one of its abilities makes that ability have no effect on it (Been There, Done That).
  */
+/** The extra command points `unit` pays to use a command, from effects in play (Terrifying Presence). */
+export function commandSurcharge(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let n = 0;
+  for (const eff of state.effects ?? []) {
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectCommandSurcharge) n += def.effectCommandSurcharge(eff, unit, scenario, state);
+  }
+  return n;
+}
+
 export function abilityShruggedOff(
   ctx: StepCtx,
   source: UnitState,
   target: UnitState,
   abilityId: string,
 ): boolean {
+  if (REGISTRY.get(abilityId)?.kind === 'spell') {
+    // Jade Abjuration: enemy spells have no effect on units near its target.
+    if (spellShielded(ctx.scenario, ctx.s, target, source.owner)) {
+      const name = REGISTRY.get(abilityId)!.name;
+      ctx.events.push({ t: 'note', text: `${name} has no effect on ${target.name}.` });
+      return true;
+    }
+  }
   if (shrugCount === 0) return false;
   for (const a of abilitiesOf(ctx.scenario, target)) {
     if (REGISTRY.get(a.id)?.shrugsOffAbility?.(ctx, target, source, abilityId)) return true;
+  }
+  // A friendly unit's ability can make it have no effect on the target (Cupped Hands).
+  for (const holder of unitsOf(ctx.s, target.owner)) {
+    if (holder.status !== 'battlefield') continue;
+    for (const a of abilitiesOf(ctx.scenario, holder)) {
+      if (REGISTRY.get(a.id)?.shrugsOffForFriend?.(ctx, holder, target, source, abilityId)) {
+        return true;
+      }
+    }
   }
   return false;
 }
@@ -641,6 +787,14 @@ export function afterEruptionOfFury(ctx: StepCtx, unit: UnitState): void {
   for (const a of abilitiesOf(ctx.scenario, unit)) {
     REGISTRY.get(a.id)?.afterEruptionOfFury?.(ctx, unit);
   }
+}
+
+/** The abilities of `unit` (warscroll or enhancement) that act on 'Fight Through the Pain' for it. */
+export function painDefinitions(scenario: Scenario, unit: UnitState): AbilityDefinition[] {
+  return abilitiesOf(scenario, unit).flatMap((a) => {
+    const def = REGISTRY.get(a.id);
+    return def && (def.afterFightThroughThePain || def.rerollsPainDice) ? [def] : [];
+  });
 }
 
 /** Abilities that ignore the first damage point allocated to a unit each phase (A Choice Cut). */
@@ -976,7 +1130,7 @@ export function legalTargetsForSpec(
 
   return candidates.filter((target) => {
     const tp = profileOf(scenario, target);
-    if (tp.isFactionTerrain) return false;
+    if (tp.isFactionTerrain && !spec.allowFactionTerrain) return false;
     if (spec.keywords) {
       for (const kw of spec.keywords) {
         if (!hasKeyword(scenario, target, kw)) return false;
@@ -1058,7 +1212,7 @@ export function effectOnlyGrants(
 ): Partial<UnitGrants> {
   const grants: UnitGrants = { keywords: [], chargeRollModifier: 0 };
   for (const eff of state.effects ?? []) {
-    if (eff.targetUnit !== unit.id) continue;
+    if (eff.targetUnit !== unit.id || ignoredEffect(scenario, state, eff, unit)) continue;
     const def = REGISTRY.get(eff.id);
     if (def?.effectGrants) mergeGrants(grants, def.effectGrants(eff, unit, scenario, state));
   }
@@ -1101,13 +1255,13 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
 
   for (const eff of effectsOnUnit(state, unit.id)) {
     const def = REGISTRY.get(eff.id);
-    if (def?.effectGrants) {
+    if (def?.effectGrants && !ignoredEffect(scenario, state, eff, unit)) {
       mergeGrants(grants, def.effectGrants(eff, unit, scenario, state));
     }
   }
   for (const eff of state.effects ?? []) {
     const def = REGISTRY.get(eff.id);
-    if (def?.effectAuraGrants) {
+    if (def?.effectAuraGrants && !ignoredEffect(scenario, state, eff, unit)) {
       mergeGrants(grants, def.effectAuraGrants(eff, unit, scenario, state));
     }
   }
@@ -1176,8 +1330,17 @@ export function abilityWeapon(
   if (effectWeaponCount > 0) {
     for (const eff of state.effects ?? []) {
       const def = REGISTRY.get(eff.id);
-      if (def?.effectWeaponFor) out = def.effectWeaponFor(eff, unit, out, scenario, state);
+      if (!def?.effectWeaponFor || ignoredEffect(scenario, state, eff, unit)) continue;
+      out = def.effectWeaponFor(eff, unit, out, scenario, state);
     }
+  }
+  // Jade Abjuration: at most 1 attack for the weapons of enemy manifestations near its target.
+  if (
+    unit.isManifestation &&
+    (out.attacks.n > 0 || out.attacks.plus > 1) &&
+    spellShielded(scenario, state, unit, unit.owner)
+  ) {
+    out = { ...out, attacks: { n: 0, sides: 0, plus: 1 } };
   }
   return out;
 }
@@ -1238,6 +1401,7 @@ export function wardRollModifier(scenario: Scenario, state: GameState, unit: Uni
 }
 
 function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
+  if (add.maxMove !== undefined) into.maxMove = Math.min(into.maxMove ?? Infinity, add.maxMove);
   if (add.ward !== undefined) {
     into.ward = into.ward === undefined ? add.ward : Math.min(into.ward, add.ward);
   }
@@ -1260,6 +1424,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
   if (add.pileInPenalty) into.pileInPenalty = (into.pileInPenalty ?? 0) + add.pileInPenalty;
+  if (add.pileInBonus) into.pileInBonus = (into.pileInBonus ?? 0) + add.pileInBonus;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
   }
@@ -1290,6 +1455,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.retreatAndCharge) into.retreatAndCharge = true;
   if (add.noFightThroughThePain) into.noFightThroughThePain = true;
   if (add.cannotBeSetUpElsewhere) into.cannotBeSetUpElsewhere = true;
+  if (add.castingRollD3) into.castingRollD3 = add.castingRollD3;
   if (add.castMatchHighest) into.castMatchHighest = add.castMatchHighest;
   if (add.freeCommands) {
     into.freeCommands = [...new Set([...(into.freeCommands ?? []), ...add.freeCommands])];
@@ -1642,7 +1808,7 @@ export function abilityAttackModifiers(
       continue;
     }
     const def = REGISTRY.get(eff.id);
-    if (def?.effectModifiers) {
+    if (def?.effectModifiers && !ignoredInAttack(scenario, state, eff, sit)) {
       const mods = def.effectModifiers(eff, sit, scenario, state);
       if (mods.length > 0 && reachesCompanion(scenario, state, def, eff, sit)) {
         for (const m of mods) out.push({ ...m, appliesToCompanion: true });

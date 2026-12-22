@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
-- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614), Will of the Slann (I615). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
+- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614), Will of the Slann (I615), Guided by the Stars (I616), Cupped Hands of the Old Ones (I617), Might of the Old Ones (I618). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
 
 ### M5m2 The NPC that learns the owner wins more than the champion again
 
@@ -86,6 +86,13 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Tier**: haiku
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Disciples of Tzeentch.
+
+### GH227b The newer armies deploy well
+
+- **Tier**: opus
+- **Touches**: ai
+- **Read**: `src/ai/deployPlan.ts`, the GH227 section of `docs/NPC-HISTORY.md`
+- **Done when**: in games with a deployment phase, the armies tuned in `champion.json` (`armies`) win clearly more against the champion's Sylvaneth and Seraphon than the 20% measured in GH227, on seeds not used to pick the settings, with the Sylvaneth and Seraphon games unchanged. One setting for every army did not work: setting up further forward helped the Ogors and hurt Khazalite Holds.
 
 ## Learning from real games
 

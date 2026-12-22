@@ -53,6 +53,14 @@
  * - Will of the Slann (Slann Starmaster), Spell, Your Hero Phase, casting value 6: until the start
  *   of your next turn, while the Slann contests an objective, other visible friendly Seraphon
  *   units wholly within 9" of it also count as contesting that objective (I615).
+ * - Cupped Hands of the Old Ones (Saurus Astrolith Bearer), Once Per Turn (Army), Reaction: a
+ *   visible friendly Seraphon unit wholly within 12" was picked as the target of a non-Core
+ *   ability: roll a dice, +1 per asterism witnessed, on a 6+ that ability has no effect on it.
+ *   Used on the first enemy Spell or Prayer that picks such a unit in a turn (I617).
+ * - Might of the Old Ones (Lord Kroak), Spell, Your Hero Phase, casting value 7: a visible friendly
+ *   Seraphon unit wholly within 12"; for each asterism witnessed, pick 1 of 4 effects until the
+ *   start of your next turn (Terrifying Presence, Supreme Fortitude, Relentless Pursuit,
+ *   Unwavering Vigilance). The effects are picked once the spell is cast (I618).
  */
 import {
   abilitiesOf,
@@ -63,7 +71,7 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
-import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
+import { d6, d6s, illegal, rollD3 } from '../../engine/ctx.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
@@ -94,6 +102,9 @@ import type {
 } from '../../engine/types.js';
 import { asterismCount } from './seraphon.js';
 import { contestedObjective } from '../core/objectives.js';
+import { pushPackChoice } from '../../engine/extensions.js';
+import type { PackChoiceFrame } from '../../engine/types.js';
+import { SERAPHON_PACK_ID } from './seraphon.js';
 
 export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
 /** Enforcer of the Great Plan: the Saurus Scar-Veteran's, then the one on Carnosaur. */
@@ -1476,4 +1487,182 @@ registerAbility({
     const slann = state.units[eff.targetUnit];
     return slann ? willOfTheSlannProxies(scenario, state, slann) : [];
   },
+});
+
+// ─── Cupped Hands of the Old Ones (Saurus Astrolith Bearer) ─────────────────────
+
+export const CUPPED_HANDS_ID = '2cad-29f2-e37d-1135';
+const CUPPED_HANDS_RANGE = 12;
+
+/** Whether Cupped Hands can answer `source`'s ability on `target` now (the bearer is `holder`). */
+export function cuppedHandsApplies(
+  scenario: Scenario,
+  state: GameState,
+  holder: UnitState,
+  target: UnitState,
+  source: UnitState,
+): boolean {
+  return (
+    source.owner !== holder.owner &&
+    target.owner === holder.owner &&
+    target.status === 'battlefield' &&
+    !(state.players[holder.owner].usedOncePerTurn ?? []).includes(CUPPED_HANDS_ID) &&
+    hasKeyword(scenario, target, 'SERAPHON') &&
+    (target.id === holder.id ||
+      (unitWhollyWithin(scenario, holder, target, CUPPED_HANDS_RANGE) &&
+        isUnitVisible(scenario, state, holder, target)))
+  );
+}
+
+registerAbility({
+  id: CUPPED_HANDS_ID,
+  name: 'Cupped Hands of the Old Ones',
+  kind: 'activated',
+  bsdata: true,
+  shrugsOffForFriend: (ctx, holder, target, source) => {
+    if (!abilitiesOf(ctx.scenario, holder).some((a) => a.id === CUPPED_HANDS_ID)) return false;
+    if (!cuppedHandsApplies(ctx.scenario, ctx.s, holder, target, source)) return false;
+    const p = ctx.s.players[holder.owner];
+    p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CUPPED_HANDS_ID];
+    const roll = d6(ctx);
+    const bonus = asterismCount(ctx.scenario, ctx.s, holder.owner);
+    ctx.events.push({
+      t: 'roll',
+      player: holder.owner,
+      label: `Cupped Hands of the Old Ones (${holder.name})`,
+      dice: [roll],
+    });
+    const saved = roll + bonus >= 6;
+    ctx.events.push({
+      t: 'note',
+      text: saved
+        ? `Cupped Hands of the Old Ones: ${roll} + ${bonus} asterisms, the ability has no effect on ${target.name}.`
+        : `Cupped Hands of the Old Ones: ${roll} + ${bonus} asterisms, not enough.`,
+    });
+    return saved;
+  },
+});
+
+// ─── Might of the Old Ones (Lord Kroak) ─────────────────────────────────────────
+
+export const MIGHT_OF_THE_OLD_ONES_ID = '00d9-68ba-7b3f-cf5d';
+export const MIGHT_KEY = 'mightOfTheOldOnes';
+const MIGHT_RANGE = 12;
+const VIGILANCE_RANGE = 6;
+/** The four effects, in the order the computer prefers them; each is an effect id of its own. */
+export const MIGHT_EFFECTS = [
+  { id: `${MIGHT_OF_THE_OLD_ONES_ID}:fortitude`, label: 'Supreme Fortitude', detail: 'Ward (5+).' },
+  {
+    id: `${MIGHT_OF_THE_OLD_ONES_ID}:pursuit`,
+    label: 'Relentless Pursuit',
+    detail: '+1 to charge rolls.',
+  },
+  {
+    id: `${MIGHT_OF_THE_OLD_ONES_ID}:terrifying`,
+    label: 'Terrifying Presence',
+    detail: 'Enemy units in combat with the target pay 1 more command point for commands.',
+  },
+  {
+    id: `${MIGHT_OF_THE_OLD_ONES_ID}:vigilance`,
+    label: 'Unwavering Vigilance',
+    detail: '+3" to pile-in moves while wholly within 6" of a visible friendly Slann.',
+  },
+] as const;
+
+registerAbility({
+  id: MIGHT_OF_THE_OLD_ONES_ID,
+  name: 'Might of the Old Ones',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'friendly',
+    range: MIGHT_RANGE,
+    whollyWithin: true,
+    keywords: ['SERAPHON'],
+    filter: (_scenario, _state, _source, t) => !t.isManifestation,
+  },
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    const n = Math.min(MIGHT_EFFECTS.length, asterismCount(ctx.scenario, ctx.s, unit.owner));
+    if (n === 0) {
+      ctx.events.push({
+        t: 'note',
+        text: 'Might of the Old Ones: no asterism has been witnessed, so no effect applies.',
+      });
+      return;
+    }
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      key: MIGHT_KEY,
+      player: unit.owner,
+      title: 'Might of the Old Ones',
+      prompt: `Pick ${n} effect${n === 1 ? '' : 's'} for ${target.name} until the start of your next turn (1 for each asterism witnessed).`,
+      options: MIGHT_EFFECTS.map((e) => ({ id: e.id, label: e.label, detail: e.detail })),
+      min: n,
+      max: n,
+      defaults: MIGHT_EFFECTS.slice(0, n).map((e) => e.id),
+      data: { unit: unit.id, target: target.id },
+    });
+  },
+});
+
+/** The answer to Might of the Old Ones' question: one effect on the target for each pick. */
+export function answerMight(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const caster = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ctx.s.units[String(frame.data?.target ?? '')];
+  if (!caster || !target || target.status !== 'battlefield') return;
+  const picked = MIGHT_EFFECTS.filter((e) => ids.includes(e.id)).slice(0, frame.max);
+  for (const e of picked) {
+    addEffect(ctx.s, {
+      id: e.id,
+      name: e.label,
+      sourceUnit: caster.id,
+      targetUnit: target.id,
+      owner: caster.owner,
+      expires: 'startOfNextTurn',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Might of the Old Ones on ${target.name}: ${picked.map((e) => e.label).join(', ')}.`,
+  });
+}
+
+registerAbility({
+  id: MIGHT_EFFECTS[0].id,
+  name: 'Supreme Fortitude',
+  kind: 'passive',
+  effectGrants: () => ({ ward: 5 }),
+});
+registerAbility({
+  id: MIGHT_EFFECTS[1].id,
+  name: 'Relentless Pursuit',
+  kind: 'passive',
+  effectGrants: () => ({ chargeRollModifier: 1 }),
+});
+registerAbility({
+  id: MIGHT_EFFECTS[2].id,
+  name: 'Terrifying Presence',
+  kind: 'passive',
+  effectCommandSurcharge: (eff, unit, scenario, state) => {
+    const target = state.units[eff.targetUnit];
+    if (!target || target.status !== 'battlefield' || unit.owner === eff.owner) return 0;
+    return enemiesInCombat(scenario, state, unit).some((e) => e.id === target.id) ? 1 : 0;
+  },
+});
+registerAbility({
+  id: MIGHT_EFFECTS[3].id,
+  name: 'Unwavering Vigilance',
+  kind: 'passive',
+  effectGrants: (eff, unit, scenario, state) =>
+    unitsOf(state, unit.owner).some(
+      (s) =>
+        s.status === 'battlefield' &&
+        hasKeyword(scenario, s, 'SLANN') &&
+        // Visibility is not checked: it reads the unit's grants, which would ask this again.
+        (s.id === unit.id || unitWhollyWithin(scenario, s, unit, VIGILANCE_RANGE)),
+    )
+      ? { pileInBonus: 3 }
+      : {},
 });

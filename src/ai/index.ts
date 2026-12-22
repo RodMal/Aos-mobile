@@ -9,7 +9,8 @@ import type { StepMeter, TurnBudget } from './budget.js';
 import { championAction } from './champion.js';
 import { withOpponent, type OpponentContext } from './opponent.js';
 import championJson from './params/champion.json';
-import { NpcConfigSchema, type NpcConfig } from './params/schema.js';
+import { configForArmy, NpcConfigSchema, type NpcConfig } from './params/schema.js';
+import './sylvanethNpc.js';
 
 export { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 
@@ -35,9 +36,15 @@ export function chooseNpcAction(
   const packed = packNpcAction(engine, state);
   if (packed) return packed;
   // A config with no feature switched on (version 0) plays the baseline.
-  return Object.values(config.features).some(Boolean)
-    ? withOpponent(opponent, () => championAction(engine, state, config))
-    : chooseAction(engine, state);
+  if (!Object.values(config.features).some(Boolean)) return chooseAction(engine, state);
+  const own = forDecider(engine, state, config);
+  return withOpponent(opponent, () => championAction(engine, state, own));
+}
+
+/** The config as it plays the army of whoever decides now. */
+function forDecider(engine: Engine, state: GameState, config: NpcConfig): NpcConfig {
+  const d = config.armies ? engine.decision(state) : null;
+  return d ? configForArmy(config, engine.scenario.armies[d.player].list.faction) : config;
 }
 
 /**
@@ -56,8 +63,9 @@ export function chooseNpcWithBudget(
   if (!Object.values(config.features).some(Boolean)) {
     return { action: chooseAction(engine, state), nodes: 0 };
   }
+  const own = forDecider(engine, state, config);
   const meter: StepMeter | undefined = turn?.begin(state);
-  const action = withOpponent(opponent, () => championAction(engine, state, config, meter));
+  const action = withOpponent(opponent, () => championAction(engine, state, own, meter));
   if (turn && meter) turn.end(state, meter);
   return { action, nodes: meter?.used ?? 0 };
 }

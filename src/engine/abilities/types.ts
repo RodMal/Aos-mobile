@@ -41,12 +41,16 @@ export interface UnitGrants {
   ignorePositiveSaveModifiers?: boolean;
   /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
   cannotMove?: boolean;
+  /** The unit cannot move more than this with Move abilities that are not charges (Infested). */
+  maxMove?: number;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
   /** Negative modifiers to the unit's control score are ignored (Icon of Grimnir). */
   ignoreNegativeControlScore?: boolean;
   /** Subtracted from the unit's pile-in moves, to a minimum of 1" (Stalwart Resolve). */
   pileInPenalty?: number;
+  /** Inches added to the unit's pile-in moves (Might of the Old Ones: Unwavering Vigilance). */
+  pileInBonus?: number;
   /** The unit cannot use a Retreat ability. */
   cannotRetreat?: boolean;
   /** Added to every ward roll the unit makes (a penalty is negative). */
@@ -225,6 +229,8 @@ export interface UnitGrants {
    * highest once they are rolled (Mastery of Magic).
    */
   castMatchHighest?: string;
+  /** The ability (by name) that adds a D3 to each of the unit's casting rolls (Arcane Osmosis). */
+  castingRollD3?: string;
   /** Commands the unit can use for no command points (Beacon of Sorcery: Magical Intervention). */
   freeCommands?: CommandId[];
   /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
@@ -241,6 +247,8 @@ export interface AbilityTargetSpec {
   allowCreepingOvergrowth?: boolean;
   /** Whether the creeping overgrowth alternative needs "wholly within" (default: `whollyWithin`). */
   creepingOvergrowthWholly?: boolean;
+  /** Faction terrain can be picked too (Jade Abjuration: an Awakened Wyldwood). */
+  allowFactionTerrain?: boolean;
   filter?: (scenario: Scenario, state: GameState, source: UnitState, target: UnitState) => boolean;
 }
 
@@ -267,6 +275,8 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Added to the casting roll of this spell now (Protection Of The Everqueen: in the overgrowth). */
+  castingRollBonus?: (caster: UnitState, scenario: Scenario, state: GameState) => number;
   /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */
   enemyTurnCastingModifier?: number;
   chantingValue?: number;
@@ -584,6 +594,19 @@ export interface AbilityDefinition {
   powerLevelPenalty?: (unit: UnitState) => number;
   /** The Priest level this ability gives `unit` now, when its profile has the ability (Morgwaeth the Bloodied). */
   priestLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The Wizard level this ability gives `unit` now, when its profile has the ability (Ylthari). */
+  wizardLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The coherency range of a unit whose warscroll has this ability, in place of 1/2" (Forest Fighters). */
+  coherencyRange?: number;
+  /** Added to the distance a unit whose warscroll has this ability can pile in (Graceful Leaps). */
+  pileInBonus?: number;
+  /** A unit whose warscroll has this ability pile-in moves through models in enemy units (Graceful Leaps). */
+  pilesInThroughEnemyModels?: boolean;
+  /**
+   * The model of a unit whose warscroll has this ability that the engine removes last, by its
+   * index, because the ability needs it on the battlefield (Karthaen, Huntcaller).
+   */
+  keepsModel?: number;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,
@@ -710,6 +733,16 @@ export interface AbilityDefinition {
    * An effect of this definition makes other units count as contesting an objective (Will of
    * the Slann): each pair's unit adds the control of all its models to that objective.
    */
+  /**
+   * An effect of this definition makes `unit` pay this many more command points to use a command
+   * (Might of the Old Ones: Terrifying Presence), 0 for none.
+   */
+  effectCommandSurcharge?: (
+    eff: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => number;
   effectContestProxies?: (
     eff: ActiveEffect,
     scenario: Scenario,
@@ -776,6 +809,17 @@ export interface AbilityDefinition {
    * 'Eruption of Fury' (Rusty Grater).
    */
   afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
+  /**
+   * Called once `unit`, a unit with this ability (warscroll or enhancement), has had `spent` rage
+   * dice spent on it with 'Fight Through the Pain' (Amulet of Resonance).
+   */
+  afterFightThroughThePain?: (ctx: StepCtx, unit: UnitState, spent: number) => void;
+  /**
+   * Whether the dice of 'Fight Through the Pain' that fail for `unit`, a unit with this ability,
+   * are re-rolled now (Aspect of Ironbark); `afterPainRerolls` gets the total of the re-rolls.
+   */
+  rerollsPainDice?: (unit: UnitState, scenario: Scenario, state: GameState) => boolean;
+  afterPainRerolls?: (ctx: StepCtx, unit: UnitState, total: number) => void;
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
   /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */
@@ -826,7 +870,27 @@ export interface AbilityDefinition {
    * well as from the caster, and the opponent may measure to it for unbinding. The effect is then
    * used up.
    */
-  effectSpellFocus?: (scenario: Scenario, state: GameState, caster: UnitState) => boolean;
+  effectSpellFocus?: (
+    scenario: Scenario,
+    state: GameState,
+    caster: UnitState,
+    effect: ActiveEffect,
+  ) => boolean;
+  /** The spell focus is another place than the effect's `sourceUnit` (Hands Of The Everqueen). */
+  effectSpellFocusFrom?: (
+    effect: ActiveEffect,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState | null;
+  /** The spell focus is for a non-Summon spell: a summon neither uses it nor uses it up. */
+  effectSpellFocusNotSummons?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: within this range of its `targetUnit`, units
+   * ignore the effects of the Spell abilities of the enemies of the effect's owner, and the
+   * weapons of those enemies' manifestations have an Attacks characteristic of 1 at most (Jade
+   * Abjuration).
+   */
+  effectSpellShield?: number;
   /**
    * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
    * used by `source`: true when that ability has no effect on it (Been There, Done That). The
@@ -835,6 +899,17 @@ export interface AbilityDefinition {
   shrugsOffAbility?: (
     ctx: StepCtx,
     self: UnitState,
+    source: UnitState,
+    abilityId: string,
+  ) => boolean;
+  /**
+   * As `shrugsOffAbility`, for another unit of the holder's army picked as the target (Cupped
+   * Hands of the Old Ones): true when that ability has no effect on `target`.
+   */
+  shrugsOffForFriend?: (
+    ctx: StepCtx,
+    holder: UnitState,
+    target: UnitState,
     source: UnitState,
     abilityId: string,
   ) => boolean;
