@@ -1004,6 +1004,24 @@ export function abilitiesOf(scenario: Scenario, unit: UnitState): readonly { id:
   return [...profile.abilities, ...army.enhancements.map((e) => e.ability)];
 }
 
+/**
+ * The grants of the effects on `unit` alone: cheaper than `unitGrants`, for the grants only an
+ * effect gives (Dead for Innumerable Ages: `onlyMagicAbilities`, `ignorableByEnemies`).
+ */
+export function effectOnlyGrants(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): Partial<UnitGrants> {
+  const grants: UnitGrants = { keywords: [], chargeRollModifier: 0 };
+  for (const eff of state.effects ?? []) {
+    if (eff.targetUnit !== unit.id) continue;
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectGrants) mergeGrants(grants, def.effectGrants(eff, unit, scenario, state));
+  }
+  return grants;
+}
+
 export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState): UnitGrants {
   const grants: UnitGrants = {
     keywords: [],
@@ -1193,6 +1211,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeSaveModifiers) into.ignoreNegativeSaveModifiers = true;
   if (add.ignorePositiveSaveModifiers) into.ignorePositiveSaveModifiers = true;
   if (add.cannotMove) into.cannotMove = true;
+  if (add.onlyMagicAbilities) into.onlyMagicAbilities = true;
+  if (add.ignorableByEnemies) into.ignorableByEnemies = true;
   if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
