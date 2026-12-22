@@ -45,6 +45,8 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
   const trigger = triggerUnit(d.trigger);
   const aimedAt = useMemo(() => reactionTargets(state), [state]);
   const name = (id: UnitId) => state.units[id]?.name ?? id;
+  // Who does what to whom is the heading; a phase that ends or begins has a heading of its own.
+  const text = reactionText(d.trigger, logContext(state.units), aimedAt);
 
   const { setFlagged, setArrows, setPromptPick, moveCamera } = useUi.getState();
   // On the board: who acts and at whom, and where the open row could be used.
@@ -108,10 +110,16 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
   };
 
   return (
-    <SheetPrompt title={reactionTitle(d.trigger)} testId="reaction">
-      <p className="prompt-text" data-testid="reaction-text">
-        {reactionText(d.trigger, logContext(state.units), aimedAt)}
-      </p>
+    <SheetPrompt
+      title={trigger ? text : reactionTitle(d.trigger)}
+      titleTestId={trigger ? 'reaction-text' : undefined}
+      testId="reaction"
+    >
+      {!trigger && (
+        <p className="prompt-text" data-testid="reaction-text">
+          {text}
+        </p>
+      )}
       {d.trigger === 'end:turn' && <EndOfTurnNote />}
       <div className="stack">
         {groups.map((g) => {
@@ -119,30 +127,34 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
           const isOpen = open === g;
           return (
             <div key={`${g.name}:${g.cost}`} className={`react-row ${isOpen ? 'open' : ''}`}>
-              <button
-                className="btn wide react-btn"
-                data-testid={g.testId}
-                disabled={g.cost > cp}
-                aria-expanded={only ? undefined : isOpen}
-                {...(only ? hover(only.unit) : {})}
-                onClick={() => (only ? dispatch(only.action) : openRow(g))}
-              >
-                <span className="react-name">
-                  {g.name}
-                  <span className="react-who">
-                    {' · '}
-                    {only
-                      ? only.target
-                        ? `${name(only.unit)} on ${name(only.target)}`
-                        : name(only.unit)
-                      : `${candidates(g).length} units`}
-                  </span>
-                </span>
-                <span className="react-cost">
-                  {' · '}
-                  {price(g.cost)}
-                </span>
-              </button>
+              {groups.length === 1 && !only ? (
+                // The one thing on offer, open already: a line, not a button.
+                <p className="react-only" data-testid={g.testId} data-open="true">
+                  <RowLabel name={g.name} who="" cost={g.cost} />
+                </p>
+              ) : (
+                <button
+                  className="btn wide react-btn"
+                  data-testid={g.testId}
+                  data-open={only ? undefined : isOpen}
+                  disabled={g.cost > cp}
+                  aria-expanded={only ? undefined : isOpen}
+                  {...(only ? hover(only.unit) : {})}
+                  onClick={() => (only ? dispatch(only.action) : openRow(g))}
+                >
+                  <RowLabel
+                    name={g.name}
+                    who={
+                      !only
+                        ? `${candidates(g).length} units`
+                        : only.target
+                          ? `${name(only.unit)} on ${name(only.target)}`
+                          : name(only.unit)
+                    }
+                    cost={g.cost}
+                  />
+                </button>
+              )}
               {g.effect && <p className="react-effect">{g.effect}</p>}
               {isOpen && !only && (
                 <div className="react-units">
@@ -190,9 +202,18 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
             </div>
           );
         })}
+        <MuteButton d={d} />
+      </div>
+      <div className="prompt-foot">
+        <button
+          className={`btn grow ${choice || picks.length > 0 ? '' : 'primary'}`}
+          onClick={() => dispatch({ t: 'pass' })}
+        >
+          Skip
+        </button>
         {open?.multi && picks.length > 0 && (
           <button
-            className="btn primary wide"
+            className="btn primary grow"
             data-testid="reaction-use"
             onClick={() => {
               dispatch({
@@ -204,12 +225,12 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               setPicks([]);
             }}
           >
-            {open.name} on {picks.length} {picks.length === 1 ? 'target' : 'targets'}
+            Use on {picks.length} {picks.length === 1 ? 'target' : 'targets'}
           </button>
         )}
         {open && choice && (
           <button
-            className="btn primary wide"
+            className="btn primary grow"
             data-testid="reaction-use"
             disabled={open.cost > cp}
             onClick={() => {
@@ -217,18 +238,23 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
               dispatch(choice.action);
             }}
           >
-            {open.name} · {chipLabel(open, choice)} · {price(open.cost)}
+            {open.name} · {price(open.cost)}
           </button>
         )}
-        <button
-          className={`btn wide ${choice || picks.length > 0 ? '' : 'primary'}`}
-          onClick={() => dispatch({ t: 'pass' })}
-        >
-          Skip
-        </button>
-        <MuteButton d={d} />
       </div>
     </SheetPrompt>
+  );
+}
+
+function RowLabel({ name, who, cost }: { name: string; who: string; cost: number }) {
+  return (
+    <>
+      <span className="react-name">
+        {name}
+        {who && <span className="react-who"> · {who}</span>}
+      </span>
+      <span className="react-cost"> · {price(cost)}</span>
+    </>
   );
 }
 
