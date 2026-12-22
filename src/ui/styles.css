@@ -600,6 +600,75 @@ button {
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
+/* The type of an objective, by colour as well as mark and name. */
+.kind-golden-lions {
+  --kind: #ffcf4d;
+}
+.kind-sun-seekers {
+  --kind: #ff8a5c;
+}
+.kind-scions-of-the-comet {
+  --kind: #8fd0ff;
+}
+.kind-heldenhain {
+  --kind: #8fdc8a;
+}
+.objective-glyph {
+  fill: var(--kind, var(--accent));
+}
+.objective.primary .objective-glyph {
+  fill: #2a2416;
+}
+.objective-label {
+  fill: var(--kind, var(--accent));
+  font-size: calc(var(--k) * 10.5px);
+  stroke-width: calc(var(--k) * 2.6px);
+}
+.objective-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.objective-key {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.objective-key .friendly {
+  color: var(--friendly);
+}
+.objective-key .enemy {
+  color: var(--enemy);
+}
+.battleplan-rules h3,
+.drawer-body > h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+}
+.battleplan-rules ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.battleplan-rules p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.battleplan-now {
+  margin: 0;
+  padding: 10px 12px 10px 26px;
+  border-radius: 6px;
+  background: rgba(242, 194, 27, 0.12);
+}
+.battleplan-details {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.battleplan-details summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
 .objective.friendly .objective-range {
   stroke: var(--friendly);
   fill: rgba(90, 169, 255, 0.1);

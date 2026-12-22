@@ -42,6 +42,13 @@ export function Menu() {
       >
         Army rules
       </button>
+      <button
+        className="btn wide"
+        onClick={() => ui.openDrawer('battleplan')}
+        data-testid="open-battleplan"
+      >
+        Battleplan rules
+      </button>
       <button className="btn wide" onClick={() => setHelp(true)} data-testid="open-how-to-play">
         How to play
       </button>
