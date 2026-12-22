@@ -528,6 +528,40 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
 };
 
 /**
+ * A proposed Khazalite Holds list (KH3), until the owner picks their own: both halves of the army
+ * (the Kromdron throng under High Kyng Valankrom, the Grimmdron lodge under a Runefather on
+ * Magmadroth), a Wizard, a Priest for the Magmic Battleforge, and a unit of each kind to shoot,
+ * hold and charge. 1950 points: 1910 for the units, 30 for Innate Resonance and Thickened Scales
+ * and 10 for the Resonance of the Runes.
+ */
+export const KHAZALITE_HOLDS_THRONG_AND_LODGE: ArmyList = {
+  id: 'khazalite-holds-throng-and-lodge',
+  title: 'Khazalite Holds: Throng and Lodge',
+  faction: 'khazalite-holds',
+  formation: 'War Callers',
+  spellLore: 'Resonance of the Runes',
+  prayerLore: 'Vulkyn Gifts',
+  manifestationLore: 'Magmic Invocations',
+  tacticCards: ['Burning for Vengeance', 'Flanking Firestorm'],
+  units: [
+    { name: 'High Kyng Valankrom', regiment: 0, general: true },
+    { name: 'Runewright', regiment: 0, enhancements: ['Innate Resonance'] },
+    { name: 'Clanshields', regiment: 0, reinforced: true },
+    { name: 'Valayan Guardians with Rune Axes and Shields', regiment: 0 },
+    { name: 'Clangunners with Thrundok Rifles', regiment: 0, reinforced: true },
+    {
+      name: 'Auric Runefather on Magmadroth',
+      regiment: 1,
+      enhancements: ['Thickened Scales'],
+    },
+    { name: 'Auric Runesmiter', regiment: 1, enhancements: ['Flamescale Rune Cloak'] },
+    { name: 'Hearthguard Berzerkers', regiment: 1, reinforced: true },
+    { name: 'Vulkite Berzerkers with Bladed Slingshields', regiment: 1 },
+  ],
+  factionTerrain: 'Magmic Battleforge',
+};
+
+/**
  * The matchup the simulations, the strength gate, `pnpm selfplay`, `pnpm train` and
  * `pnpm game-hashes` play (D1h): the owner's Sylvaneth list (player 0, the attacker) against
  * the owner's Seraphon list.
@@ -546,6 +580,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   OGOR_MAWTRIBES_LVO_2026,
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  KHAZALITE_HOLDS_THRONG_AND_LODGE,
 ];
 
 /**

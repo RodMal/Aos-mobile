@@ -34,11 +34,15 @@ Counted from the catalogues at `7dc28bc` (`Khazalite Holds.cat`, `Khazalite Hold
 - **Casting that keeps rolling** (Rhythmic Hammering), a spell range that grows with it, visibility limits (Rune of Sanctuary, Smoke and Ash) and set-up bans (Recitation to Gazul).
 - **Rage dice and fury level** (Intense Fyrestream, Seeing Red, Fiery Disposition): `src/rules/core/fury.ts` has them.
 
-Several exist for other factions already; KH2 marks each row that needs a new hook, and those get a task of their own (playbook step 4).
+Several exist for other factions already; a row that needs a new hook too big for its batch gets a task of its own (playbook step 4).
 
 ## The list
 
-To be agreed with the owner in KH2, 2000 points at the pinned data and checked with `checkList`. The app then has something to play with in KH3, before the abilities are in.
+Proposed (KH3, 2026-12-22), until the owner picks or sends their own: `KHAZALITE_HOLDS_THRONG_AND_LODGE`, "Khazalite Holds: Throng and Lodge". `checkList`: legal, 1950/2000 points, 69 models. It takes a bit of both halves, so most of the faction's mechanics show up in one game.
+
+- War Callers; Resonance of the Runes (10); Vulkyn Gifts; Magmic Invocations; Burning for Vengeance and Flanking Firestorm; Magmic Battleforge.
+- General's Regiment: High Kyng Valankrom (General); Runewright (Innate Resonance); reinforced Clanshields; Valayan Guardians with Rune Axes and Shields; reinforced Clangunners with Thrundok Rifles.
+- Regiment 1: Auric Runefather on Magmadroth (Thickened Scales); Auric Runesmiter (Flamescale Rune Cloak); reinforced Hearthguard Berzerkers; Vulkite Berzerkers with Bladed Slingshields.
 
 ## Phases
 
@@ -58,5 +62,5 @@ KH8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: where the grudge marks go (the
 
 ## What only the owner can provide
 
-1. **The list**: a choice or an export (KH2).
+1. **The list**: the built-in one is a proposal (above).
 2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.

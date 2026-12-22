@@ -38,23 +38,8 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Khazalite Holds (KH) first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), then what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
-### KH2 Khazalite Holds audit and list
-
-- **After KH1**
-- **Tier**: sonnet
-- **Touches**: docs
-- **Done when**: playbook step 2: every ability of the range in `docs/ABILITIES.md` with its id, batch and any new engine hook; the built-in list agreed with the owner and legal under `checkList`.
-
-### KH3 A Khazalite Holds list to play
-
-- **After KH2**
-- **Tier**: sonnet
-- **Touches**: data, tests/sim, e2e
-- **Done when**: playbook step 3.
-
 ### KH4 Grudge marks, battle traits and the Magmic Battleforge
 
-- **After KH1**
 - **Tier**: sonnet+review
 - **Touches**: engine, rules, ui/sheet
 - **Done when**: grudge marks are kept per unit, shown on the unit, and read through one helper that also counts temporary marks; the 9 battle traits (one Ancestral Vow a round) and the Battleforge's 2 abilities work, one test each.

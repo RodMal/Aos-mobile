@@ -4,6 +4,7 @@ import {
   BUILT_IN_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
+  KHAZALITE_HOLDS_THRONG_AND_LODGE,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   listPoints,
@@ -150,6 +151,16 @@ describe('built-in lists (I121)', () => {
       ['Burning Chariot of Tzeentch', ['Vision of Arcane Sacrifice']],
     ]);
   });
+
+  it('the proposed Khazalite Holds list (KH3) is 1950 points and 69 models from the data', () => {
+    const list = KHAZALITE_HOLDS_THRONG_AND_LODGE;
+    expect(checkList(list)).toEqual({ points: 1950, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1910, 30, 10, 0, 0, 1950,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(69);
+  });
 });
 
 describe('a no-points unit that comes with its leader (DK3)', () => {
@@ -230,6 +241,24 @@ describe('regiments', () => {
     expect(messages(two)).toContain(
       "Skink Starseer can't take Saurus Scar-Veteran in its regiment.",
     );
+  });
+
+  it('a hero group the data caps at 0 is any number (Kromdron Nobles, I701)', () => {
+    const nobles = withUnits(KHAZALITE_HOLDS_THRONG_AND_LODGE, (u) => [
+      u[0]!,
+      u[1]!,
+      { name: 'Thrynn', regiment: 0 },
+      { name: 'Hjulda Drakkblud', regiment: 0 },
+      ...u.slice(5),
+    ]);
+    expect(messages(nobles)).toEqual([]);
+    // Thrynn on foot takes no Kromdron Nobles.
+    const onFoot = withUnits(nobles, (u) => [
+      { name: 'Thrynn', regiment: 0, general: true },
+      u[1]!,
+      ...u.slice(4),
+    ]);
+    expect(messages(onFoot)).toContain("Thrynn can't take Runewright in its regiment.");
   });
 
   it('a regiment has at most 4 units, the general’s 5', () => {
