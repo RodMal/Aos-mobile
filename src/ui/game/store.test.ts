@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RULES_VERSION } from './session.js';
 import { SERAPHON_SUNCLAW_KROAK, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
+import { chooseAction } from '../../ai/baseline.js';
 import { DEFAULT_LISTS, engine } from './engine.js';
-import { SAVE_KEY, createGameStore, initialSession } from './store.js';
+import { applyToSession, newSession } from './session.js';
+import { SAVE_KEY, buildLog, createGameStore, initialSession, latestLines } from './store.js';
 
 const bare = { seed: null, side: null, fast: true, fresh: false } as const;
 
@@ -105,5 +107,35 @@ describe('picked lists (L3)', () => {
     expect(s.canContinue).toBe(true);
     expect(s.session.lists).toEqual(picked);
     expect(engine.scenario.armies[1].list).toEqual(SYLVANETH_LORDS_OF_THE_CLAN);
+  });
+});
+
+describe('the latest-actions strip (issue 225)', () => {
+  it('shows the last things that happened, newest first, as the end of the log', () => {
+    let s = newSession(engine, 5, 0);
+    for (let i = 0; i < 60; i++) {
+      s = applyToSession(engine, s, chooseAction(engine, s.state)).session;
+    }
+    const lines = latestLines(s, 3);
+    expect(lines).toHaveLength(3);
+    const log = buildLog(s).filter((l) => l.kind !== 'heading' && !l.quiet);
+    expect(lines.map((l) => l.text)).toEqual(
+      log
+        .slice(-3)
+        .reverse()
+        .map((l) => l.text),
+    );
+  });
+
+  it('no longer replaces a message with each action: only errors and notices pop up', () => {
+    stubStorage(undefined);
+    const store = createGameStore(initialSession(bare), true);
+    store.getState().newGame(5, 0);
+    const before = store.getState().session;
+    store.getState().dispatch(chooseAction(engine, before.state));
+    expect(store.getState().session).not.toBe(before);
+    expect(store.getState().toast).toBeNull();
+    store.getState().dispatch({ t: 'fight', unit: 'nobody' });
+    expect(store.getState().toast?.tone).toBe('error');
   });
 });

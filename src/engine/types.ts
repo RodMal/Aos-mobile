@@ -592,6 +592,8 @@ export type Frame =
       abilityId: string;
       target?: UnitId;
       secondTarget?: UnitId;
+      /** The units the player may pick as the second target of a high chant. */
+      secondTargets?: UnitId[];
       choice?: string;
       die: number;
       points: number;
@@ -1035,6 +1037,12 @@ export type Decision =
       /** What it had banked before this roll. */
       banked: number;
       targetValue: number;
+      /**
+       * A high chant that takes a second target: the units it may be, and the one a plain `use`
+       * takes. `use:<unit ID>` picks another of them, `use:none` picks no second target.
+       */
+      secondTargets?: UnitId[];
+      secondTarget?: UnitId;
     }
   /** Burning for Vengeance: pick the enemy fugitive (answer with `choose` and a unit ID). */
   | { kind: 'fugitive'; player: PlayerId; units: UnitId[] }

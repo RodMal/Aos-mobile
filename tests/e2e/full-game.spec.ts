@@ -51,6 +51,12 @@ test('a full five-round game can be played to the result screen', async ({ page 
       'roll',
     ]),
   );
+  // The log can be saved from the result screen, which also leads back to the main menu (#228).
+  const download = page.waitForEvent('download');
+  await page.getByTestId('game-end').getByTestId('export-log').click();
+  expect((await download).suggestedFilename()).toMatch(/^battle-log-into-the-fire-\d+\.txt$/);
+  await page.getByTestId('end-main-menu').click();
+  await expect(page.getByTestId('start-screen')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

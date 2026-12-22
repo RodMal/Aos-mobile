@@ -66,10 +66,14 @@ test('a full move: select, Move, drag the ghost, confirm', async ({ page }) => {
   await expect(page.getByTestId('measure')).toContainText('3');
   await page.getByTestId('place-confirm').click();
   await expect(page.getByTestId('place-panel')).toHaveCount(0);
+  // The strip under the top bar keeps the latest actions, at a fixed size (issue 225).
+  const strip = page.getByTestId('latest-actions');
+  await expect(strip.locator('.latest-line').first()).not.toBeEmpty();
+  const box = await strip.boundingBox();
+  expect(box!.height).toBeLessThanOrEqual(76);
   const after = await modelTablePos(page, '[data-unit-id="0:6"] [data-model="0"]');
   expect(after.x - before.x).toBeGreaterThan(2.5);
   expect(after.x - before.x).toBeLessThan(3.5);
-  // (The toast may already show the opponent's answer, such as a declined Redeploy.)
   await page.getByRole('button', { name: 'Log' }).click();
   await expect(page.getByTestId('log-list')).toContainText(/Dryads moved 3(\.\d)?"/);
 });
@@ -79,10 +83,15 @@ test('an illegal move shows the reason and cannot be confirmed', async ({ page }
   await endPhaseUntil(page, /Movement/);
   await selectFromRoster(page, '0:6');
   await page.locator('[data-action="normal"]').click();
+  const confirm = await page.getByTestId('place-confirm').boundingBox();
+  const rotate = await page.getByRole('button', { name: '+15°' }).boundingBox();
   const from = await boardPoint(page);
   await drag(page, from, await ahead(page, from, 9));
   await expect(page.getByTestId('place-status')).toContainText('Models can move up to 6"');
   await expect(page.getByTestId('place-confirm')).toBeDisabled();
+  // The warning takes no extra room, so no button moves under the player's thumb (issue 231).
+  expect(await page.getByTestId('place-confirm').boundingBox()).toEqual(confirm);
+  expect(await page.getByRole('button', { name: '+15°' }).boundingBox()).toEqual(rotate);
   await expect(page.locator('.ghost.bad').first()).toBeVisible();
   await page.getByTestId('place-cancel').click();
   await expect(page.getByTestId('place-panel')).toHaveCount(0);

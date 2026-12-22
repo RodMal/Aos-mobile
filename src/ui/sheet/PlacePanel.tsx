@@ -178,6 +178,7 @@ export function PlacePanel() {
           </select>
         </label>
       )}
+      {/* A fixed height (styles.css): a warning coming or going never moves the buttons below. */}
       <p
         className={`place-status ${first ? 'bad' : dist > 0 ? 'ok' : ''}`}
         data-testid="place-status"
@@ -209,7 +210,6 @@ export function PlacePanel() {
           )}
         </div>
       )}
-      {first && <p className="panel-hint small">{note}</p>}
       <div className="tools" role="toolbar" aria-label="Formation">
         {(d.reason === 'charge' ||
           d.reason === 'pileIn' ||

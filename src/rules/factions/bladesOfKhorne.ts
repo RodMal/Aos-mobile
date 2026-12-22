@@ -5913,6 +5913,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: FETTERS_HIGH,
+  highChantSecondTarget: true,
   target: ENEMY_TARGET,
   canUse: khornePriest,
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {
