@@ -36,20 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Khazalite Holds (KH) first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), then what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
-
-### KH8 The NPC plays Khazalite Holds
-
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Done when**: playbook step 5 (plan, The NPC).
-
-### KH9 Eight factions everywhere
-
-- **After KH8**
-- **Tier**: haiku
-- **Touches**: docs, ui/drawers
-- **Done when**: playbook step 6 for Khazalite Holds.
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done. Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 

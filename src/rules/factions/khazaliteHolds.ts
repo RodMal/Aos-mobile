@@ -46,8 +46,8 @@ import {
   unitWhollyWithinPolygons,
 } from '../core/tactics/shared.js';
 import {
-  ACTIVATED,
   activated,
+  ACTIVATED,
   ANSWERS,
   armyHas,
   armyTarget,

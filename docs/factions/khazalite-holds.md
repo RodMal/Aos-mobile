@@ -58,7 +58,7 @@ The owner's default list (2026-12-22): `KHAZALITE_HOLDS_BOATS_AND_HOES`, "Khazal
 
 ## The NPC
 
-KH8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: where the grudge marks go (the unit about to fight or shoot that gains most from one), which Ancestral Vow to say in which round, and the built-in list's activated abilities, spells and prayers first.
+`KHAZALITE_HOLDS_NPC` (`src/rules/factions/khazaliteNpc.ts`, KH8, I730) answers for the army before the champion or baseline does: where the grudge marks go, which Ancestral Vow to say, the war councils, the runes and prayers, and the units' activated abilities. The search picks the rest. Results in `docs/HANDOVER.md`.
 
 ## What only the owner can provide
 
