@@ -72,6 +72,10 @@
  * - Crimson Frenzy (Saurus Oldblood on Carnosaur), Once Per Turn (Army), Any Combat Phase: +1 to
  *   hit for its Companion weapons for the rest of the turn while any enemy unit has been destroyed
  *   this turn. Offered at the start of the combat phase (I622).
+ * - Troglodon Regeneration and Geomantic Divination (Skink Oracle on Troglodon), End of Any
+ *   Turn, used for you: Heal (D3); 1 ritual point within 6" of the centre, once per turn (I623, I624).
+ * - Noxious Roar (Skink Oracle on Troglodon), Once Per Turn (Army), Any Combat Phase: D6 (+1 vs 10+
+ *   models), on 3+ critical hits on 5+ against the target this turn (I625).
  */
 import {
   abilitiesOf,
@@ -79,6 +83,7 @@ import {
   effectsOnUnit,
   hasEffectiveKeyword,
   registerAbility,
+  ritualPointsBarred,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type { PlayerId } from '../../engine/types.js';
@@ -90,18 +95,21 @@ import { healingPrevented } from '../../engine/abilities/effects.js';
 import {
   aliveIndices,
   enemiesInCombat,
+  footprintsDistance,
   hasKeyword,
   isFactionTerrainUnit,
   modelsWithinRangeOf,
   profileOf,
   unitsOf,
   unitDistance,
+  unitFootprints,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
 import { isUnitVisible, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
+import type { Footprint } from '../../geom/index.js';
 import type {
   Decision,
   GameState,
@@ -1959,4 +1967,142 @@ registerAbility({
     enemyDestroyedThisTurn(state, eff.owner)
       ? [{ stat: 'hit', value: 1, source: 'Crimson Frenzy', appliesToCompanion: true }]
       : [],
+});
+
+// ─── Skink Oracle on Troglodon ────────────────────────────────────────────────
+
+export const TROGLODON_REGENERATION_ID = 'd3ec-2018-cb91-2257';
+export const GEOMANTIC_DIVINATION_ID = 'd88a-19dc-9425-6395';
+export const NOXIOUS_ROAR_ID = 'b0fb-1c1d-b6db-22ff';
+/** Noxious Roar's critical hits on 5+ against its target, for the rest of the turn. */
+export const NOXIOUS_ROAR_EFFECT_ID = 'b0fb-1c1d-b6db-22ff:roar';
+const GEOMANTIC_RANGE = 6;
+const NOXIOUS_HORDE = 10;
+
+const hasAbility = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+  abilitiesOf(scenario, unit).some((a) => a.id === id);
+
+/**
+ * End of any turn, used for you: Troglodon Regeneration heals each damaged bearer D3 (I623), and
+ * Geomantic Divination gives the first bearer within 6" of the centre of the battlefield 1
+ * ritual point, once per turn for the army (I624).
+ */
+export function troglodonEndOfTurn(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const unit of unitsOf(s, player)) {
+    if (unit.status !== 'battlefield') continue;
+    if (hasAbility(scenario, unit, TROGLODON_REGENERATION_ID) && (unit.damage ?? 0) > 0) {
+      healUnit(
+        ctx,
+        unit,
+        rollD3(ctx, unit.owner, 'Troglodon Regeneration'),
+        'Troglodon Regeneration',
+      );
+    }
+  }
+  const p = s.players[player];
+  if ((p.usedOncePerTurn ?? []).includes(GEOMANTIC_DIVINATION_ID)) return;
+  const centre: Footprint[] = [
+    {
+      kind: 'circle',
+      cx: scenario.battlefield.width / 2,
+      cy: scenario.battlefield.height / 2,
+      r: 0,
+    },
+  ];
+  const oracle = unitsOf(s, player).find(
+    (u) =>
+      u.status === 'battlefield' &&
+      hasAbility(scenario, u, GEOMANTIC_DIVINATION_ID) &&
+      !ritualPointsBarred(s, u) &&
+      footprintsDistance(unitFootprints(scenario, u), centre) <= GEOMANTIC_RANGE,
+  );
+  if (!oracle) return;
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), GEOMANTIC_DIVINATION_ID];
+  oracle.ritualPoints = (oracle.ritualPoints ?? 0) + 1;
+  ctx.events.push({
+    t: 'note',
+    text: `Geomantic Divination: ${oracle.name} gets 1 ritual point (${oracle.ritualPoints} now).`,
+  });
+}
+
+registerAbility({
+  id: TROGLODON_REGENERATION_ID,
+  name: 'Troglodon Regeneration',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: GEOMANTIC_DIVINATION_ID,
+  name: 'Geomantic Divination',
+  kind: 'activated',
+  bsdata: true,
+});
+
+/** Noxious Roar, offered at the start of any combat phase against enemies in combat. */
+export function noxiousRoarOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(NOXIOUS_ROAR_ID) ||
+    !hasAbility(scenario, unit, NOXIOUS_ROAR_ID)
+  ) {
+    return [];
+  }
+  const targets = devourTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: NOXIOUS_ROAR_ID,
+          name: 'Noxious Roar',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useNoxiousRoar(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = noxiousRoarOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Noxious Roar cannot be used now.');
+  const target = ctx.s.units[targetId ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal('Noxious Roar: pick an enemy unit in combat with this unit.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), NOXIOUS_ROAR_ID];
+  const roll = d6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: 'Noxious Roar', dice: [roll] });
+  const total = roll + (aliveIndices(target).length >= NOXIOUS_HORDE ? 1 : 0);
+  if (total < 3) {
+    ctx.events.push({ t: 'note', text: `Noxious Roar: ${total}, no effect.` });
+    return;
+  }
+  addEffect(ctx.s, {
+    id: NOXIOUS_ROAR_EFFECT_ID,
+    name: 'Noxious Roar',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Noxious Roar: ${unit.name}'s attacks against ${target.name} score critical hits on 5+ this turn.`,
+  });
+}
+
+registerAbility({ id: NOXIOUS_ROAR_ID, name: 'Noxious Roar', kind: 'activated', bsdata: true });
+registerAbility({
+  id: NOXIOUS_ROAR_EFFECT_ID,
+  name: 'Noxious Roar',
+  kind: 'passive',
+  effectCritOn: (eff, sit) =>
+    sit.attacker.id === eff.sourceUnit && sit.target.id === eff.targetUnit ? 5 : undefined,
 });

@@ -43,7 +43,8 @@ export const RULES_VERSION = 104;
 // 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
 // 103 — D1g: Focused Realmshaping (Realmshaper Engine) and Leaping Horror (Scar-Veteran on
 //      Aggradon), 2026 (102 is Sylvaneth's, PR 264).
-// 104 — D1g: Bloodroar and Crimson Frenzy (Saurus Oldblood on Carnosaur), 2026.
+// 104 — D1g: Bloodroar and Crimson Frenzy (Oldblood on Carnosaur), and the Skink Oracle on
+//       Troglodon's three abilities, 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

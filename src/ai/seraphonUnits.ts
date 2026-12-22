@@ -58,6 +58,7 @@ import {
   SCORCHING_SPLASH_ID,
   DEVOUR_ID,
   CRIMSON_FRENZY_ID,
+  NOXIOUS_ROAR_ID,
   devourDice,
   ENFORCER_IDS,
   ENVENOMED_ID,
@@ -195,6 +196,12 @@ export function seraphonUnitsReaction(
       case CRIMSON_FRENZY_ID:
         // Free and once a turn: always worth it, since it only helps once an enemy unit is gone.
         return abilityAction(o.unit, o.abilityId);
+      case NOXIOUS_ROAR_ID: {
+        // Free and once a turn: the target with the most wounds left (a horde rolls +1).
+        const t = best(targets, (u) => woundsLeft(scenario, u));
+        if (t) return abilityAction(o.unit, o.abilityId, t.id);
+        break;
+      }
       case THUNDEROUS_CHARGE_ID: {
         // A Monster first (Strike-last), else the unit closest to being destroyed.
         const t = best(

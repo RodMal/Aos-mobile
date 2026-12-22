@@ -75,6 +75,10 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  noxiousRoarOptions,
+  NOXIOUS_ROAR_ID,
+  troglodonEndOfTurn,
+  useNoxiousRoar,
   CRIMSON_FRENZY_ID,
   ENFORCER_IDS,
   enforcerOptions,
@@ -904,6 +908,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
     askTepoksWill(ctx, player);
+    troglodonEndOfTurn(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -933,6 +938,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
         ...crimsonFrenzyOptions(scenario, state, u),
+        ...noxiousRoarOptions(scenario, state, u),
         ...cunningSkirmishersOptions(scenario, state, u),
         ...furyOfThePackOptions(scenario, state, u),
         ...leapingHorrorOptions(scenario, state, u),
@@ -989,6 +995,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case CRIMSON_FRENZY_ID:
         useCrimsonFrenzy(ctx, unit);
+        return true;
+      case NOXIOUS_ROAR_ID:
+        useNoxiousRoar(ctx, unit, action.target);
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
