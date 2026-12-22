@@ -69,8 +69,10 @@ import {
   hasVenomites,
   venomitesAfterAction,
   WINGS_OF_TEPOK_FLY_ID,
+  WILL_OF_THE_SLANN_ID,
   WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
+import { controlScores } from '../core/objectives.js';
 
 const scenario = createScenario([
   { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
@@ -1096,5 +1098,69 @@ describe('Dead for Innumerable Ages, Lord Kroak (ce8a-f543-15c0-eea4; I614)', ()
       dryadsMove(st, -2).some((v) => v.code === 'ENEMY_COMBAT_RANGE');
     expect(close(field())).toBe(true);
     expect(close(kill(field()))).toBe(false);
+  });
+});
+
+describe('Will of the Slann, Slann Starmaster (3a3d-394c-07e9-3488; I615)', () => {
+  const slannScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-slann-test',
+      title: 'Seraphon: Slann test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(slannScenario);
+  const SLANN = '0:0';
+  const SAURUS = '0:1';
+  const obj = slannScenario.battlefield.objectives[0]!;
+  const field = (slannOn = true): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    keepOnly(s, [SLANN, SAURUS]);
+    placeUnit(slannScenario, s, SLANN, obj.x + (slannOn ? 0 : 12), obj.y);
+    placeUnit(slannScenario, s, SAURUS, obj.x + (slannOn ? 0 : 12), obj.y + 7);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    return s;
+  };
+  const willed = (s: GameState): GameState => ({
+    ...s,
+    effects: [
+      ...(s.effects ?? []),
+      {
+        id: WILL_OF_THE_SLANN_ID,
+        name: 'Will of the Slann',
+        sourceUnit: SLANN,
+        targetUnit: SLANN,
+        owner: 0,
+        expires: 'startOfNextTurn',
+      },
+    ],
+  });
+  const score = (s: GameState): number => controlScores(slannScenario, s).get(obj.id)![0];
+
+  it('is the Slann’s spell, cast on a 6 in its hero phase', () => {
+    const o = sEngine
+      .unitOptions(field(), SLANN)
+      .find((x) => x.t === 'ability' && x.abilityId === WILL_OF_THE_SLANN_ID);
+    expect(o && o.t === 'ability' ? [o.kind, o.targets] : null).toEqual(['spell', [SLANN]]);
+  });
+
+  it('while the Slann contests an objective, Seraphon units wholly within 9" contest it too', () => {
+    const s = field();
+    const alone = score(s);
+    const saurus = s.units[SAURUS]!;
+    const control = profileOf(slannScenario, saurus).control;
+    const models = saurus.models.filter((m) => m.alive).length;
+    expect(score(willed(s))).toBe(alone + control * models);
+    // Not while the Slann is off the objective.
+    const off = field(false);
+    expect(score(willed(off))).toBe(score(off));
   });
 });
