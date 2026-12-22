@@ -893,6 +893,44 @@ button {
   background: #2a3d36;
 }
 
+/* The latest rolls and actions: a fixed height, so the board and the buttons never move. */
+.latest {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: 76px;
+  padding: 5px calc(env(safe-area-inset-right) + 12px) 5px calc(env(safe-area-inset-left) + 12px);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: #14201c;
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+}
+.latest-line {
+  display: block;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.latest-line:first-child {
+  /* The newest may take two lines. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: normal;
+}
+@media (max-height: 700px) {
+  .latest {
+    height: 43px;
+  }
+}
+
 .toast-slot {
   flex: 1;
   display: flex;

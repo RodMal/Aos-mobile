@@ -13,6 +13,7 @@ import { useDecision, useGameState, useHuman } from './game/hooks.js';
 import { useGame } from './game/instance.js';
 import { useUi } from './game/uiStore.js';
 import { StartScreen } from './StartScreen.js';
+import { LatestActions } from './hud/LatestActions.js';
 import { TopBar } from './hud/TopBar.js';
 import { TurnSummary } from './hud/TurnSummary.js';
 import { useKeyboard } from './hud/useKeyboard.js';
@@ -116,6 +117,7 @@ function Game() {
   return (
     <main className="app" key={gameId}>
       <TopBar />
+      <LatestActions />
       <div className="stage">
         <Board />
         <Sheet />
