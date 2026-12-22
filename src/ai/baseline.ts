@@ -508,7 +508,8 @@ export function bestAllocations(
 ): { allocations: Allocation[]; value: number } {
   const allocations: Allocation[] = [];
   let value = 0;
-  const deprio = Boolean(opts?.deprioritiseTerrain);
+  // Shots go at faction terrain only when there is nothing better to shoot (I832).
+  const deprio = Boolean(opts?.deprioritiseTerrain) || mode === 'shoot';
   const focusTele = Boolean(opts?.focusTeleporters);
   for (const w of engine.targetOptions(state, unit.id, mode)) {
     const scoreOf = (t: (typeof w.targets)[number]): number => {
