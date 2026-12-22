@@ -20,6 +20,7 @@ import { features } from '../evaluate.js';
 import { chooseNpcAction, type NpcConfig } from '../index.js';
 import { mixSeed } from '../search.js';
 import { isHeldOutSeed } from '../seeds.js';
+import { matchupOf } from './engines.js';
 
 /** One labelled position from one player's side. */
 export interface Position {
@@ -31,6 +32,8 @@ export interface Position {
   outcome: number;
   /** The player's final VP minus the opponent's. */
   margin: number;
+  /** The armies, player 0's faction first (`matchupOf`): each matchup gets its own `side` column. */
+  matchup?: string;
 }
 
 export interface SelfPlayOptions {
@@ -45,6 +48,8 @@ export interface SelfPlayOptions {
   topK?: number;
   /** Stop a game after this many actions (default 20 000); a truncated game yields nothing. */
   maxSteps?: number;
+  /** The matchups the games rotate over, game by game (default: only the engine passed in). */
+  engines?: readonly Engine[];
 }
 
 /** Salt for re-mixing a training seed that landed in the held-out range. */
@@ -66,6 +71,7 @@ export function trainingGameSeed(seed: number, g: number): number {
 export function labelPositions(engine: Engine, states: readonly GameState[], end: GameState) {
   const out: Position[] = [];
   const vp = [end.players[0].vp, end.players[1].vp] as const;
+  const matchup = matchupOf(engine);
   for (const s of states) {
     for (const p of [0, 1] as const) {
       const them = (1 - p) as PlayerId;
@@ -75,6 +81,7 @@ export function labelPositions(engine: Engine, states: readonly GameState[], end
         side: p === 0 ? 1 : -1,
         outcome,
         margin: vp[p] - vp[them],
+        matchup,
       });
     }
   }
@@ -139,6 +146,7 @@ export function selfPlay(
 ): { positions: Position[]; order: OrderCounts } {
   const out: Position[] = [];
   const order: OrderCounts = {};
+  const engines = opts.engines?.length ? opts.engines : [engine];
   observeSearch((group, kinds, picked) => {
     kinds.forEach((kind, i) => {
       const c = (order[orderKey(group, kind)] ??= { offered: 0, picked: 0 });
@@ -149,9 +157,10 @@ export function selfPlay(
   try {
     for (let g = 0; g < opts.games; g++) {
       const rng = new RngCursor(mixSeed(opts.seed, g, EXPLORE_SALT));
-      const game = playExploringGame(engine, trainingGameSeed(opts.seed, g), rng, opts);
+      const on = engines[g % engines.length]!;
+      const game = playExploringGame(on, trainingGameSeed(opts.seed, g), rng, opts);
       if (game.truncated) continue;
-      out.push(...labelPositions(engine, game.states, game.end));
+      out.push(...labelPositions(on, game.states, game.end));
     }
   } finally {
     observeSearch(null);

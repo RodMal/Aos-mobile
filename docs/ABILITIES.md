@@ -124,6 +124,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Fury of the Pack              | Saurus Scar-Veteran on Aggradon  | ef31-fded-f0c3-5994 | Implemented | `seraphonD1g.test.ts`; I611                                  | D1g  |
 | Chargebreakers                | Kroxigor                         | ec7a-f8c3-9283-3c03 | Implemented | `seraphonD1g.test.ts`; I612                                  | D1g  |
 | Priestly Attendants           | Slann Starmaster                 | c2fa-66b5-490a-2a7c | Implemented | `seraphonD1g.test.ts`; I613                                  | D1g  |
+| Dead for Innumerable Ages     | Lord Kroak                       | ce8a-f543-15c0-eea4 | Implemented | `seraphonD1g.test.ts`; I614                                  | D1g  |
 | Selfless Protectors           | Saurus Guard                     | e49d-3d7e-2eee-a5e0 | Implemented | `seraphon.test.ts`; I102                                     |      |
 | Celestial Conduit             | Saurus Astrolith Bearer          | 153d-3737-615b-b904 | Implemented | `seraphonActive.test.ts`; I104                               |      |
 | Revivifying Energies          | Saurus Astrolith Bearer          | 15e-ebba-9386-bd1a  | Implemented | `seraphon.test.ts`; I102                                     |      |

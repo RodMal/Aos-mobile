@@ -45,6 +45,11 @@
  *   turn: remove ritual points from a visible friendly Seraphon Priest within 12", +1 to the
  *   casting roll for each. A roll reaction, one option per number of points; the points come
  *   from the eligible Priest that has the most (I613).
+ * - Dead for Innumerable Ages (Lord Kroak), passive: the first time the unit would be destroyed
+ *   by damage points, it is not destroyed, the rest of the damage has no effect and it heals 12
+ *   (it is destroyed if it cannot be healed). For the rest of the battle it can use only Spell,
+ *   Unbind and Banish abilities, and enemy units can ignore its combat range for their moves and
+ *   ignore it when they are set up (I614).
  */
 import {
   abilitiesOf,
@@ -59,6 +64,7 @@ import { d6s, illegal, rollD3 } from '../../engine/ctx.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { useCommandOn } from '../../engine/commands.js';
 import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
+import { healingPrevented } from '../../engine/abilities/effects.js';
 import {
   aliveIndices,
   enemiesInCombat,
@@ -1342,4 +1348,56 @@ registerAbility({
       return n;
     },
   },
+});
+
+// ─── Dead for Innumerable Ages (Lord Kroak) ────────────────────────────────────
+
+export const DEAD_FOR_INNUMERABLE_AGES_ID = 'ce8a-f543-15c0-eea4';
+/** The effect for the rest of the battle once Dead for Innumerable Ages has saved the unit. */
+export const DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID = 'ce8a-f543-15c0-eea4:risen';
+const DEAD_FOR_INNUMERABLE_AGES_HEAL = 12;
+
+registerAbility({
+  id: DEAD_FOR_INNUMERABLE_AGES_ID,
+  name: 'Dead for Innumerable Ages',
+  kind: 'passive',
+  bsdata: true,
+  saveFromDestruction: (ctx, unit) => {
+    if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === DEAD_FOR_INNUMERABLE_AGES_ID)) {
+      return false;
+    }
+    if (effectsOnUnit(ctx.s, unit.id).some((e) => e.id === DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID)) {
+      return false;
+    }
+    // Designer's Note: a unit that cannot be healed is destroyed instead.
+    if (healingPrevented(ctx.s, unit)) return false;
+    const health = profileOf(ctx.scenario, unit).health;
+    unit.damage = health;
+    addEffect(ctx.s, {
+      id: DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
+      name: 'Dead for Innumerable Ages',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'battle',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Dead for Innumerable Ages: ${unit.name} is not destroyed. For the rest of the battle it can use only Spell, Unbind and Banish abilities, and enemy units can ignore it as they move and set up.`,
+    });
+    healUnit(ctx, unit, DEAD_FOR_INNUMERABLE_AGES_HEAL, 'Dead for Innumerable Ages');
+    return true;
+  },
+});
+registerAbility({
+  id: DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
+  name: 'Dead for Innumerable Ages',
+  kind: 'passive',
+  effectGrants: () => ({
+    onlyMagicAbilities: true,
+    cannotUseCommands: true,
+    cannotMove: true,
+    cannotCharge: true,
+    ignorableByEnemies: true,
+  }),
 });
