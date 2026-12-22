@@ -4,7 +4,7 @@ import {
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
 } from '../rules/core/commands.js';
-import { strikeOrder, unitGrants } from './abilities/effects.js';
+import { effectOnlyGrants, strikeOrder, unitGrants } from './abilities/effects.js';
 import { hasMagicOption } from './abilities/magic.js';
 import { weaponTargets } from './combat.js';
 import {
@@ -134,6 +134,8 @@ export function rawEligibleFighters(
 ): UnitState[] {
   return unitsOf(state, player).filter((u) => {
     if (u.fought || isFactionTerrainUnit(scenario, u)) return false;
+    // Dead for Innumerable Ages: the unit cannot use the Fight ability.
+    if (effectOnlyGrants(scenario, state, u).onlyMagicAbilities) return false;
     // In combat is computed at most once per unit (it is the expensive part).
     let engaged: boolean | undefined;
     const isEngaged = (): boolean => (engaged ??= inCombat(scenario, state, u));
