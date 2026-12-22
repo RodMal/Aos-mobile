@@ -53,7 +53,12 @@ import {
 } from '../engine/index.js';
 import { getAbility, unitGrants } from '../engine/abilities/effects.js';
 import { FURY_OF_THE_FOREST_ID } from '../engine/abilities/commands.js';
-import { fitTargets, priestLevelOf, remainingPowerLevel, wizardLevelOf } from '../engine/abilities/magic.js';
+import {
+  fitTargets,
+  priestLevelOf,
+  remainingPowerLevel,
+  wizardLevelOf,
+} from '../engine/abilities/magic.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
