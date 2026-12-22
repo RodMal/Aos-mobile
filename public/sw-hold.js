@@ -11,7 +11,7 @@ self.addEventListener('install', (event) => {
       .open('aos-updates')
       .then((cache) => cache.match('hold-updates'))
       .then((held) => {
-        if (held) throw new Error('A new version is ready; the app installs it when no game is on.');
+        if (held) throw new Error('Held back: the app installs it when no game is on.');
       }),
   );
 });
