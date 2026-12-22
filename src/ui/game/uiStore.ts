@@ -9,6 +9,7 @@ import type {
 } from '../../engine/index.js';
 import { oublietteAssignable } from '../../engine/index.js';
 import type { AttackPlan } from './attackPlan.js';
+import type { DiceMoment } from './diceMoment.js';
 import type { PlacementDraft } from './placementEdit.js';
 import type { Muted, PainPlan } from './reactionSkip.js';
 
@@ -149,6 +150,9 @@ interface UiStore {
   /** Rage dice already chosen for the units whose damage is still to come. */
   painPlan: PainPlan | null;
   setPainPlan(p: PainPlan | null): void;
+  /** The roll being shown over the board. */
+  dice: DiceMoment | null;
+  setDice(d: DiceMoment | null): void;
   /** Who acts on whom, drawn on the board while a prompt asks about it. */
   arrows: BoardArrow[];
   setArrows(a: BoardArrow[]): void;
@@ -205,6 +209,8 @@ export const useUi = create<UiStore>((set) => ({
   setMuted: (m) => set({ muted: m }),
   painPlan: null,
   setPainPlan: (p) => set({ painPlan: p }),
+  dice: null,
+  setDice: (d) => set({ dice: d }),
   arrows: [],
   setArrows: (a) => set({ arrows: a }),
   select: (id) => set({ selected: id, chooser: null, sheetExpanded: false, abilityPick: null }),
@@ -233,6 +239,7 @@ export const useUi = create<UiStore>((set) => ({
       terrainPick: null,
       muted: null,
       painPlan: null,
+      dice: null,
       confirm: null,
       measure: { on: false, a: null, b: null },
     }),
