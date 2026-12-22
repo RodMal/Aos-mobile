@@ -30,6 +30,7 @@ import {
   SEASONS_OF_WAR_ID,
   type AlarielleSeason,
 } from './sylvaneth.js';
+import { FEAR_OF_THE_DEEPWOODS_ID } from './sylvanethWarscrolls.js';
 
 /** The unit with Seasons Of War on the battlefield (Alarielle), if any. */
 export function seasonsUnit(scenario: Scenario, state: GameState): UnitState | undefined {
@@ -176,6 +177,16 @@ export function creepingDreadMax(scenario: Scenario, state: GameState, player: P
   return seasonFor(scenario, state, player) === 'everdusk' ? 3 : 1;
 }
 
+/**
+ * How near a Hero must be for a command to escape `player`'s Creeping Dread: 12", or 6" with Fear of
+ * The Deepwoods (the Outcasts formation).
+ */
+export function creepingDreadHeroRange(scenario: Scenario, player: PlayerId): number {
+  return scenario.armies[player].formation.abilities.some((a) => a.id === FEAR_OF_THE_DEEPWOODS_ID)
+    ? 6
+    : 12;
+}
+
 /** The extra command point a command for `unit` costs now because of Creeping Dread. */
 export function creepingDreadSurcharge(
   scenario: Scenario,
@@ -189,7 +200,7 @@ export function creepingDreadSurcharge(
       h.id !== unit.id &&
       hasKeyword(scenario, h, 'HERO') &&
       !profileOf(scenario, h).isManifestation &&
-      unitWhollyWithin(scenario, h, unit, 12),
+      unitWhollyWithin(scenario, h, unit, creepingDreadHeroRange(scenario, dread.player)),
   );
   return heroNear ? 0 : 1;
 }

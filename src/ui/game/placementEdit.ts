@@ -20,6 +20,7 @@ import {
   type Scenario,
   type UnitState,
 } from '../../engine/index.js';
+import { terrainFeatures } from '../../engine/overgrowth.js';
 import { boundingRadius, footprintClosestPoints, footprintGap } from '../../geom/index.js';
 
 export interface PlacementDraft {
@@ -248,7 +249,11 @@ export function setUpLimits(
   const limits: string[] = [];
   let gap = top.minEnemyGap ?? 9;
   if (top.replacement?.anywhere) limits.push('Anywhere on the battlefield');
-  else if (top.replacement?.edge !== undefined) {
+  else if (top.replacement?.feature) {
+    const { id, range } = top.replacement.feature;
+    const name = terrainFeatures(scenario, state).find((f) => f.id === id)?.name;
+    limits.push(`Wholly within ${fmt(range)} of ${name ?? 'the terrain feature'}`);
+  } else if (top.replacement?.edge !== undefined) {
     limits.push(`Wholly within ${fmt(top.replacement.edge)} of a battlefield edge`);
   } else {
     switch (rel?.kind) {
@@ -334,6 +339,10 @@ export function setUpLimits(
       case 'ironHeart':
       case 'shadowLeap':
         limits.push('Anywhere on the battlefield');
+        break;
+      case 'eldritch':
+        limits.push('Anywhere on the battlefield');
+        limits.push('More than 9" from enemy units that are not Wizards or Priests');
         break;
       case 'tunnel':
         limits.push('Wholly within 6" of another terrain feature with a hidden passage token');

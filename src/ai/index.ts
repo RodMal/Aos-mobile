@@ -10,6 +10,7 @@ import { championAction } from './champion.js';
 import { withOpponent, type OpponentContext } from './opponent.js';
 import championJson from './params/champion.json';
 import { NpcConfigSchema, type NpcConfig } from './params/schema.js';
+import './sylvanethNpc.js';
 
 export { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 

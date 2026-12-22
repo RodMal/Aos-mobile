@@ -223,7 +223,13 @@ export function answerReaction(ctx: Ctx, action: Action): void {
       if (!Number.isInteger(dice) || dice < 1 || dice > max) {
         illegal(`Spend between 1 and ${max} rage dice on Fight Through the Pain.`);
       }
-      amount -= spendRageToNegateDamage(ctx, reaction.player, incoming, dice).damageNegated;
+      amount -= spendRageToNegateDamage(
+        ctx,
+        reaction.player,
+        incoming,
+        dice,
+        s.units[option.unit],
+      ).damageNegated;
     } else if (action.t !== 'pass') {
       illegal('Spend rage dice on Fight Through the Pain, or take the damage.');
     }

@@ -22,6 +22,7 @@ import { applyEverGrowing } from '../rules/factions/sylvaneth.js';
 import {
   burgeoningPick,
   creepingDreadCandidates,
+  creepingDreadHeroRange,
   creepingDreadMax,
   hasCreepingDread,
   seasonsUnit,
@@ -116,7 +117,7 @@ export function chooseCreepingDread(ctx: Ctx, value: string): void {
   s.creepingDread = { player: frame.player, targets: picked, spent: [] };
   ctx.events.push({
     t: 'note',
-    text: `Creeping Dread: ${picked.map((id) => s.units[id]!.name).join(', ')}; the first command for each this turn costs 1 more CP unless it is wholly within 12" of a Hero.`,
+    text: `Creeping Dread: ${picked.map((id) => s.units[id]!.name).join(', ')}; the first command for each this turn costs 1 more CP unless it is wholly within ${creepingDreadHeroRange(ctx.scenario, frame.player)}" of a Hero.`,
   });
 }
 

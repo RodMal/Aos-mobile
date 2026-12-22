@@ -20,6 +20,39 @@ export interface ScenarioOptions {
   rounds?: number;
 }
 
+const HANDS_OF_THE_EVERQUEEN_ID = '95a7-7f72-7aee-d38c';
+
+/** The profile a battlefield terrain feature has while a spell is measured from it. */
+export const terrainFocusProfileId = (featureId: string): string => `terrain:${featureId}`;
+
+/** `like`'s profile with nothing but the outline of terrain feature `t` as its base. */
+const terrainFocusProfile = (
+  like: UnitProfile,
+  t: Battlefield['terrain'][number],
+): UnitProfile => ({
+  ...like,
+  id: terrainFocusProfileId(t.id),
+  warscrollId: terrainFocusProfileId(t.id),
+  name: t.name,
+  keywords: [],
+  weapons: [],
+  abilities: [],
+  wizard: 0,
+  priest: 0,
+  ward: null,
+  points: 0,
+  isHero: false,
+  models: [
+    {
+      ...like.models[0]!,
+      base: {
+        kind: 'outline',
+        points: t.polygon.map(([x, y]) => [x - t.centre[0], y - t.centre[1]] as const),
+      },
+    },
+  ],
+});
+
 /** Builds the static description of a game from two army lists. */
 export function createScenario(
   lists: [ArmyList, ArmyList],
@@ -85,6 +118,16 @@ export function createScenario(
         profile.models = Array.from({ length: parts.parts }, () => profile.models[0]!);
       }
       profiles[ws.id] = profile;
+    }
+  }
+  // Hands Of The Everqueen: a spell measured from a terrain feature, standing in as a unit.
+  for (const army of armies) {
+    const lady = army.units.find((u) =>
+      u.profile.abilities.some((a) => a.id === HANDS_OF_THE_EVERQUEEN_ID),
+    );
+    if (!lady) continue;
+    for (const t of battlefield.terrain) {
+      profiles[terrainFocusProfileId(t.id)] = terrainFocusProfile(lady.profile, t);
     }
   }
   const attackerSide = battlefield.attackerSide;
