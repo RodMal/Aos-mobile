@@ -18,6 +18,7 @@ import {
   onCritHits,
   effectiveWard,
   forcedFightTarget,
+  pickableToFight,
   forcedShootTarget,
   hitRetaliation,
   oneRerolls,
@@ -25,6 +26,7 @@ import {
   spendOneRerolls,
   saveCannotFail,
   saveRetaliation,
+  saveRollRetaliation,
   slainRetaliationDice,
   unitGrants,
   wardRollModifier,
@@ -245,6 +247,7 @@ export function weaponTargets(
     candidates = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true).filter(
       (e) => !unitGrants(scenario, state, e).notTargetableByEnemyAttacks,
     );
+    candidates = pickableToFight(scenario, state, unit, candidates);
     // Murderous Duellist: while in combat with the duellist, every attack must target it.
     const forced = forcedFightTarget(scenario, state, unit);
     if (forced && candidates.some((c) => c.id === forced)) {
@@ -534,6 +537,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
+    if (frame.mode === 'fight') {
+      retaliation.push(...saveRollRetaliation(ctx, target, roll.dice.save));
+    }
     // Tiny Braggarts (Mange) and The Right Motivation: hit rolls of 1 are mortal damage on it.
     retaliation.push(...hitRetaliation(scenario, s, target, attacker, frame.mode, roll.dice.hit));
   }

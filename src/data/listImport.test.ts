@@ -8,6 +8,7 @@ import { parseArmyList } from './listSchema.js';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
   listPoints,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
@@ -183,6 +184,17 @@ describe('listImport', () => {
       title: DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.title,
       units: result.list!.units.filter((_, i) => i !== spawn),
     }).toEqual(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+  });
+
+  it("imports the owner's Khazalite Holds export, whose app names two units a little differently (KH3)", () => {
+    const result = importList(
+      readFixture('khazalite-holds-boats-and-hoes.txt'),
+      KHAZALITE_HOLDS_BOATS_AND_HOES.id,
+    );
+    expect(result.unmatched).toEqual([]);
+    expect(result.warnings).toEqual([]);
+    expect(result.list).toEqual({ ...KHAZALITE_HOLDS_BOATS_AND_HOES, title: 'Boats and Hoes' });
+    expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 
   it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {

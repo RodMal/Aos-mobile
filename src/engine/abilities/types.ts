@@ -535,6 +535,22 @@ export interface AbilityDefinition {
     state: GameState,
   ) => boolean;
   /**
+   * Like `effectHidesUnit`, for an effect that hides units other than its target: the definition
+   * decides which (Rune of Sanctuary: friendly units near the caster).
+   */
+  effectAuraHidesUnit?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    target: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * The enemy units a unit with this ability can pick as targets of its combat attacks, given
+   * those it could pick without it (A Glorious Doom: Heroes and Monsters first).
+   */
+  fightTargets?: (scenario: Scenario, state: GameState, targets: UnitState[]) => UnitState[];
+  /**
    * While an ActiveEffect of this id is on `attacker`, the unit its melee attacks must all target
    * when that unit is in combat with it (Murderous Duellist), else undefined.
    */
@@ -574,6 +590,18 @@ export interface AbilityDefinition {
    * attacks have been resolved (Ulguan Reactions), or 0.
    */
   saveRetaliation?: (mode: 'shoot' | 'fight', saveDice: readonly number[]) => number;
+  /**
+   * The same for an ability that needs the game to answer (Volcanic Blood: D3 for each save roll
+   * of 1 while its prayer is on the unit), on a unit whose warscroll has it.
+   */
+  saveRollsHurt?: (ctx: StepCtx, unit: UnitState, saveDice: readonly number[]) => number;
+  /** The same for an effect on the target of the combat attacks (Ichor of the Ur-Salamander). */
+  effectSaveRollsHurt?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    unit: UnitState,
+    saveDice: readonly number[],
+  ) => number;
   /**
    * A reaction to a casting, chanting or unbinding roll declared by a friendly `actor`: who may
    * use it (`holder`, a unit with this ability) and what it does. `use` pays for it and returns

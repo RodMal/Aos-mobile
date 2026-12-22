@@ -298,8 +298,9 @@ export function effectHidesUnit(
   const effects = state.effects;
   if (!effects || effects.length === 0) return false;
   for (const eff of effects) {
-    if (eff.targetUnit !== target.id) continue;
     const def = REGISTRY.get(eff.id);
+    if (def?.effectAuraHidesUnit?.(eff, attacker, target, scenario, state)) return true;
+    if (eff.targetUnit !== target.id) continue;
     if (def?.effectHidesUnit?.(eff, attacker, target, scenario, state)) return true;
   }
   return false;
@@ -790,6 +791,40 @@ export function saveRetaliation(
     if (def && n > 0) return { amount: n, source: def.name };
   }
   return null;
+}
+
+/** The same from abilities and effects that need the game to answer, for combat attacks only. */
+export function saveRollRetaliation(
+  ctx: StepCtx,
+  target: UnitState,
+  saveDice: readonly number[],
+): { amount: number; source: string }[] {
+  const out: { amount: number; source: string }[] = [];
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    const def = REGISTRY.get(a.id);
+    const n = def?.saveRollsHurt?.(ctx, target, saveDice) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  for (const eff of effectsOnUnit(ctx.s, target.id)) {
+    const def = REGISTRY.get(eff.id);
+    const n = def?.effectSaveRollsHurt?.(ctx, eff, target, saveDice) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  return out;
+}
+
+/** The units `attacker` can pick to fight, once its own abilities have had their say. */
+export function pickableToFight(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  targets: UnitState[],
+): UnitState[] {
+  let left = targets;
+  for (const a of abilitiesOf(scenario, attacker)) {
+    left = REGISTRY.get(a.id)?.fightTargets?.(scenario, state, left) ?? left;
+  }
+  return left;
 }
 
 type RollKind = 'cast' | 'chant' | 'unbind';

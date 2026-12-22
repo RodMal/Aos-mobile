@@ -105,6 +105,8 @@ export interface KhazaliteState {
   accused?: string[];
   /** Tide of Stone: the unit moving, and the enemy units it had passed across before. */
   tide?: { unit: string; before: string[] };
+  /** Recitation to Grimnir: enemy units part-way through a Core ability, and which. */
+  cursed?: { unit: string; what: 'move' | 'charge' | 'shoot' | 'fight' }[];
   /** Spending the Forge has been used: no Molten Blessing for the rest of the battle. */
   forgeSpent?: boolean;
 }
@@ -624,7 +626,7 @@ export const FIGHT_DONE: FightDone[] = [];
 /** Called once a friendly unit has been picked to fight, before its pile-in. */
 export const FIGHT_DECLARED: ((ctx: Ctx, player: PlayerId, unit: UnitState) => void)[] = [];
 
-const frameOf = (frame: Frame, id: string): boolean => {
+export const frameOf = (frame: Frame, id: string): boolean => {
   const f = frame as { unit?: unknown; attacker?: unknown };
   return f.unit === id || f.attacker === id;
 };

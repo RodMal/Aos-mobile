@@ -203,11 +203,19 @@ export function matchFaction(name: string): FactionSlug | null {
   return null;
 }
 
+/** A normalised name with the plural "s" of each word dropped. */
+const singular = (name: string): string => name.replace(/s\b/g, '');
+
 /** Finds a warscroll in one faction by name, or null when not present. */
 export function matchWarscroll(faction: FactionSlug, name: string): Warscroll | null {
   const want = normalizeName(name);
   if (!want) return null;
-  return factionOf(faction).warscrolls.find((w) => normalizeName(w.name) === want) ?? null;
+  const { warscrolls } = factionOf(faction);
+  const exact = warscrolls.find((w) => normalizeName(w.name) === want);
+  if (exact) return exact;
+  // The app and the data can differ by a plural ("Rune Axe and Shields", "Rune Axes and Shields").
+  const loose = warscrolls.filter((w) => singular(normalizeName(w.name)) === singular(want));
+  return loose.length === 1 ? loose[0]! : null;
 }
 
 /** Finds a battle formation in one faction by name, or null when not present. */

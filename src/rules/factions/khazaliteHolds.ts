@@ -46,8 +46,8 @@ import {
   unitWhollyWithinPolygons,
 } from '../core/tactics/shared.js';
 import {
-  activated,
   ACTIVATED,
+  activated,
   ANSWERS,
   armyHas,
   armyTarget,
@@ -100,6 +100,7 @@ import {
 } from './khazaliteCore.js';
 export * from './khazaliteCore.js';
 export * from './khazaliteWarscrolls.js';
+export * from './khazaliteLores.js';
 
 // ─── KH4: Thorgrim's Beard! ───────────────────────────────────────────────────────
 

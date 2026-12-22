@@ -14,7 +14,7 @@ import {
 import type { AbilityDefinition } from '../../engine/abilities/types.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, roll2D6, rollD3, rollD6 } from '../../engine/ctx.js';
-import { inflictMortalDamage } from '../../engine/damage.js';
+import { healUnit, inflictMortalDamage } from '../../engine/damage.js';
 import { canCharge, rawEligibleFighters } from '../../engine/eligibility.js';
 import { declareCharge } from '../../engine/placing.js';
 import { boardPolygon, pileInDistance } from '../../engine/movement.js';
@@ -52,6 +52,7 @@ import {
   friendsNear,
   GHOLEM,
   giveMark,
+  GRIMMDRON,
   grudgeMarks,
   has,
   HERO,
@@ -67,6 +68,7 @@ import {
   lay,
   layForRound,
   MARK_EFFECTS,
+  markUsedThisBattle,
   MONSTER,
   note,
   passive,
@@ -78,6 +80,7 @@ import {
   thisTurn,
   underAura,
   unitChoices,
+  usedThisBattle,
   VALAYAN,
   visibleInAura,
   WAR_MACHINE,
@@ -1562,4 +1565,73 @@ activated(
     },
   },
   { effectGrants: () => ({ keywords: ['STRIKE-LAST'] }) },
+);
+
+// ─── KH6c: Gotrek Gurnisson ───────────────────────────────────────────────────────
+// Indifferent and Pragmatic is in `khazaliteCore.ts` (`canBeMarked`).
+
+export const TOO_STUBBORN_ID = '9495-7a6c-bd13-3c1d';
+export const GLORIOUS_DOOM_ID = 'ec75-89b8-4e9b-beed';
+const STUBBORN = 'Too Stubborn to Die';
+
+passive(TOO_STUBBORN_ID, STUBBORN, {
+  saveFromDestruction: (ctx, unit) => {
+    const { scenario, s } = ctx;
+    if (!abilitiesOf(scenario, unit).some((a) => a.id === TOO_STUBBORN_ID)) return false;
+    if (usedThisBattle(s, unit.owner, TOO_STUBBORN_ID)) return false;
+    markUsedThisBattle(s, unit.owner, TOO_STUBBORN_ID);
+    if (abilityRoll(ctx, unit.owner, STUBBORN) < 3) return false;
+    // It stood at its last health point, as for Loyal Unto Death (I175).
+    const health = profileOf(scenario, unit).health;
+    unit.damage = health;
+    healUnit(ctx, unit, rollD3(ctx, unit.owner, `${STUBBORN}: Heal (D3)`), STUBBORN);
+    if (unit.damage >= health) unit.damage = health - 1;
+    note(ctx, `${STUBBORN}: ${unit.name} is not destroyed.`);
+    return true;
+  },
+});
+
+const isDoom = (scenario: Scenario, unit: UnitState): boolean =>
+  has(scenario, unit, HERO) || has(scenario, unit, MONSTER);
+
+passive(GLORIOUS_DOOM_ID, 'A Glorious Doom', {
+  fightTargets: (scenario, _state, targets) => {
+    const dooms = targets.filter((t) => isDoom(scenario, t));
+    return dooms.length > 0 ? dooms : targets;
+  },
+  weaponFor: (unit, weapon, scenario, state) => {
+    if (weapon.kind !== 'melee') return weapon;
+    const n = foesInCombat(scenario, state, unit).filter((e) => isDoom(scenario, e)).length;
+    return n > 0 ? plusAttacks(weapon, 2 * n) : weapon;
+  },
+});
+
+// ─── KH6d: the Auric Runesmiter ───────────────────────────────────────────────────
+
+export const RIGHTEOUS_WRATH_ID = 'ec48-f123-ba58-612a';
+export const MAGMIC_PASSAGE_ID = '7c29-1e80-83a3-e3de';
+
+passive(RIGHTEOUS_WRATH_ID, 'Righteous Wrath', {
+  passiveGrants: (unit, scenario, state) =>
+    isGrudging(scenario, state, unit) ? { chantingBonus: 1 } : {},
+});
+
+activated(
+  {
+    id: MAGMIC_PASSAGE_ID,
+    name: 'Magmic Passage',
+    phase: 'movement',
+    turn: 'your',
+    limit: 'armyTurn',
+    targets: (sc, s, unit) =>
+      [unit, ...friendsNear(sc, s, unit, HERO_AURA, () => true)].filter((u) =>
+        has(sc, u, GRIMMDRON, INFANTRY),
+      ),
+    use: (ctx, unit, target) => {
+      if (abilityRoll(ctx, unit.owner, 'Magmic Passage') < 3) return;
+      lay(ctx, unit, target.id, MAGMIC_PASSAGE_ID, 'Magmic Passage', 'startOfNextTurn');
+      note(ctx, `Magmic Passage: +2" Move to ${target.name} until your next turn.`);
+    },
+  },
+  { effectGrants: () => ({ moveBonus: 2 }) },
 );

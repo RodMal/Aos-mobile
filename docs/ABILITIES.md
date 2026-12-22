@@ -833,7 +833,7 @@ Counts: **100 implemented, 0 partly, 5 missing** (105 rows). These rows are not 
 
 Audit of 2026-12-22 (task KH2), from `data/factions/khazalite-holds.json` at the fork commit `7dc28bc`: every battle trait (with the five Ancestral Vows), the Magmic Battleforge, every formation and enhancement (Heroic Traits, Artefacts of Power and Marks of Vulcatrix), every warscroll ability, the faction's two spell lores, two prayer lores and its own manifestation lore, Magmic Invocations, with the abilities of its three manifestations (the owner asked for the faction "fully implemented"). The four Armies of Renown are out of scope (`docs/factions/khazalite-holds.md`). An ability that two warscrolls share has a row on each. The universal manifestation lores are shared and already implemented (Summoned manifestations, below).
 
-Counts: **58 implemented, 0 partly, 71 missing** (129 rows). These rows are not in the Counts line at the top. Batches: KH4 battle traits and the Magmic Battleforge (11), KH5 formations and enhancements (13), KH6a Kromdron infantry and artillery (13), KH6b Kromdron heroes and the Gholems (21), KH6c Grimmdron infantry, the Grimhold Exile and Gotrek (17), KH6d Grimmdron heroes on foot (20), KH6e the Magmadroths (16), KH7 lores and manifestations (18). Batches over about 8 rows may be split into lettered PRs as they are built.
+Counts: **80 implemented, 0 partly, 49 missing** (129 rows). These rows are not in the Counts line at the top. Batches: KH4 battle traits and the Magmic Battleforge (11), KH5 formations and enhancements (13), KH6a Kromdron infantry and artillery (13), KH6b Kromdron heroes and the Gholems (21), KH6c Grimmdron infantry, the Grimhold Exile and Gotrek (17), KH6d Grimmdron heroes on foot (20), KH6e the Magmadroths (16), KH7 lores and manifestations (18). Batches over about 8 rows may be split into lettered PRs as they are built.
 
 | Ability                                            | Unit or group                                  | BSData id           | Status                   | Task |
 | -------------------------------------------------- | ---------------------------------------------- | ------------------- | ------------------------ | ---- |
@@ -908,12 +908,12 @@ Counts: **58 implemented, 0 partly, 71 missing** (129 rows). These rows are not 
 | Alone but Never Outnumbered                        | Grimhold Exile                                 | edfb-ab7b-4dbc-0df4 | Missing                  | KH6c |
 | Relentless Wrath                                   | Grimhold Exile                                 | a529-fec1-3b51-c121 | Missing                  | KH6c |
 | Indifferent and Pragmatic                          | Gotrek Gurnisson                               | 86e3-0ff1-3da8-7602 | Missing                  | KH6c |
-| Too Stubborn to Die                                | Gotrek Gurnisson                               | 9495-7a6c-bd13-3c1d | Missing                  | KH6c |
-| A Glorious Doom                                    | Gotrek Gurnisson                               | ec75-89b8-4e9b-beed | Missing                  | KH6c |
+| Too Stubborn to Die                                | Gotrek Gurnisson                               | 9495-7a6c-bd13-3c1d | Implemented (KH7, I724)  | KH6c |
+| A Glorious Doom                                    | Gotrek Gurnisson                               | ec75-89b8-4e9b-beed | Implemented (KH7, I724)  | KH6c |
 | Berserk Fury                                       | The Chosen Axes (Legends)                      | 293d-b182-cd03-b142 | Missing                  | KH6c |
 | Fjul's Retinue                                     | The Chosen Axes (Legends)                      | 92cf-c84d-383f-a7bb | Missing                  | KH6c |
-| Righteous Wrath                                    | Auric Runesmiter                               | ec48-f123-ba58-612a | Missing                  | KH6d |
-| Magmic Passage                                     | Auric Runesmiter                               | 7c29-1e80-83a3-e3de | Missing                  | KH6d |
+| Righteous Wrath                                    | Auric Runesmiter                               | ec48-f123-ba58-612a | Implemented (KH7)        | KH6d |
+| Magmic Passage                                     | Auric Runesmiter                               | 7c29-1e80-83a3-e3de | Implemented (KH7)        | KH6d |
 | Fire-fuelled Anger                                 | Auric Flamekeeper                              | 0277-ee19-a0d2-d50c | Missing                  | KH6d |
 | Relight the Fire                                   | Auric Flamekeeper                              | 62a4-251c-e11e-bbcb | Missing                  | KH6d |
 | Masterflame Rune                                   | Auric Flamekeeper                              | 248c-6c85-a8b3-f3f0 | Missing                  | KH6d |
@@ -948,24 +948,24 @@ Counts: **58 implemented, 0 partly, 71 missing** (129 rows). These rows are not 
 | Battle Damaged                                     | Auric Runeson on Magmadroth (Scourge of Aqshy) | f9ef-6906-3fe8-27d8 | Missing                  | KH6e |
 | Fire, Blood and Vengeance                          | Auric Runeson on Magmadroth (Scourge of Aqshy) | 00ad-f195-2c54-6f8a | Missing                  | KH6e |
 | Seeing Red                                         | Auric Runeson on Magmadroth (Scourge of Aqshy) | 84f8-3464-54eb-80ef | Missing                  | KH6e |
-| Rune of Dismay                                     | Reverberations of the Runes                    | 24b1-ff27-f0f4-14cd | Missing                  | KH7  |
-| Rune of Courage                                    | Reverberations of the Runes                    | f4bf-03c0-aa4f-64ca | Missing                  | KH7  |
-| Rune of the Furnace                                | Reverberations of the Runes                    | 2292-2f84-362a-679f | Missing                  | KH7  |
-| Rune of Might                                      | Resonance of the Runes                         | ee0a-63f2-e4e5-2da9 | Missing                  | KH7  |
-| Rune of Sanctuary                                  | Resonance of the Runes                         | a445-bf6d-6d8a-9666 | Missing                  | KH7  |
-| Rune of Warding                                    | Resonance of the Runes                         | 200d-563d-8d04-f390 | Missing                  | KH7  |
-| Recitation to Valaya                               | Ancestor God Recitations                       | 5420-f97f-7e56-71e1 | Missing                  | KH7  |
-| Recitation to Gazul                                | Ancestor God Recitations                       | 6dfb-c535-0213-7da7 | Missing                  | KH7  |
-| Recitation to Grimnir                              | Ancestor God Recitations                       | 0841-2f14-ea7c-0310 | Missing                  | KH7  |
-| Fury of Vulcatrix                                  | Vulkyn Gifts                                   | c658-f8c4-2b8b-80cf | Missing                  | KH7  |
-| Ichor of the Ur-Salamander                         | Vulkyn Gifts                                   | 55c3-be96-fd2d-d801 | Missing                  | KH7  |
-| Blazing Impetus                                    | Vulkyn Gifts                                   | 53d6-9419-fff1-4e76 | Missing                  | KH7  |
-| Summon Molten Infernoth                            | Magmic Invocations                             | 72b6-bec1-46fa-a02d | Missing                  | KH7  |
-| Summon Runic Fyrewall                              | Magmic Invocations                             | aa6f-7670-c51c-2cf  | Missing                  | KH7  |
-| Summon Zharrgron Flame-spitter                     | Magmic Invocations                             | 77-e88f-355b-645f   | Missing                  | KH7  |
-| Flamescarred                                       | Molten Infernoth (manifestation)               | 6786-1165-b1e6-b28f | Missing                  | KH7  |
-| Roaring Rune-fire                                  | Runic Fyrewall (manifestation)                 | ceca-c01c-a505-e490 | Missing                  | KH7  |
-| Magma Blast                                        | Zharrgron Flame-spitter (manifestation)        | 97c7-796b-448b-db56 | Missing                  | KH7  |
+| Rune of Dismay                                     | Reverberations of the Runes                    | 24b1-ff27-f0f4-14cd | Implemented (KH7)        | KH7  |
+| Rune of Courage                                    | Reverberations of the Runes                    | f4bf-03c0-aa4f-64ca | Implemented (KH7)        | KH7  |
+| Rune of the Furnace                                | Reverberations of the Runes                    | 2292-2f84-362a-679f | Implemented (KH7)        | KH7  |
+| Rune of Might                                      | Resonance of the Runes                         | ee0a-63f2-e4e5-2da9 | Implemented (KH7)        | KH7  |
+| Rune of Sanctuary                                  | Resonance of the Runes                         | a445-bf6d-6d8a-9666 | Implemented (KH7)        | KH7  |
+| Rune of Warding                                    | Resonance of the Runes                         | 200d-563d-8d04-f390 | Implemented (KH7)        | KH7  |
+| Recitation to Valaya                               | Ancestor God Recitations                       | 5420-f97f-7e56-71e1 | Implemented (KH7)        | KH7  |
+| Recitation to Gazul                                | Ancestor God Recitations                       | 6dfb-c535-0213-7da7 | Implemented (KH7)        | KH7  |
+| Recitation to Grimnir                              | Ancestor God Recitations                       | 0841-2f14-ea7c-0310 | Implemented (KH7, I721)  | KH7  |
+| Fury of Vulcatrix                                  | Vulkyn Gifts                                   | c658-f8c4-2b8b-80cf | Implemented (KH7)        | KH7  |
+| Ichor of the Ur-Salamander                         | Vulkyn Gifts                                   | 55c3-be96-fd2d-d801 | Implemented (KH7)        | KH7  |
+| Blazing Impetus                                    | Vulkyn Gifts                                   | 53d6-9419-fff1-4e76 | Implemented (KH7, I722)  | KH7  |
+| Summon Molten Infernoth                            | Magmic Invocations                             | 72b6-bec1-46fa-a02d | Implemented (KH7, I468)  | KH7  |
+| Summon Runic Fyrewall                              | Magmic Invocations                             | aa6f-7670-c51c-2cf  | Implemented (KH7, I468)  | KH7  |
+| Summon Zharrgron Flame-spitter                     | Magmic Invocations                             | 77-e88f-355b-645f   | Implemented (KH7, I468)  | KH7  |
+| Flamescarred                                       | Molten Infernoth (manifestation)               | 6786-1165-b1e6-b28f | Implemented (KH7, I723)  | KH7  |
+| Roaring Rune-fire                                  | Runic Fyrewall (manifestation)                 | ceca-c01c-a505-e490 | Implemented (KH7, I723)  | KH7  |
+| Magma Blast                                        | Zharrgron Flame-spitter (manifestation)        | 97c7-796b-448b-db56 | Implemented (KH7)        | KH7  |
 
 ## Summoned manifestations
 
