@@ -93,8 +93,10 @@ test('the battleplan rules and the type of every objective can be read in the ga
 }, info) => {
   await startGame(page, 'seed=5&side=0&fast=1&new=1&battleplan=curse-of-the-gnaw');
   // Each objective is named by its type on the board (issue 225).
-  await expect(page.locator('[data-objective="golden-lions"] text')).toHaveText('Golden Lions');
-  await expect(page.locator('[data-objective="heldenhain"] text')).toHaveText('Heldenhain');
+  await expect(page.locator('[data-objective-name="golden-lions"] text')).toHaveText(
+    'Golden Lions',
+  );
+  await expect(page.locator('[data-objective-name="heldenhain"] text')).toHaveText('Heldenhain');
   await page.screenshot({ path: info.outputPath(`objectives-${info.project.name}.png`) });
   await page.getByTestId('menu-button').click();
   await page.getByTestId('open-battleplan').click();
