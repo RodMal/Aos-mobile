@@ -43,6 +43,19 @@ describe('hitTest and pick', () => {
     expect(pick(hitTest(targets, { x: 2.1, y: 0 }, 1))).toEqual({ t: 'choose', keys: ['b', 'a'] });
   });
 
+  it('picks a model standing on faction terrain over the terrain, whatever their order', () => {
+    const onWood = [
+      { key: 'wood', footprints: [circle(0, 0), circle(1, 0), circle(2, 0)], under: true },
+      { key: 'wizard', footprints: [circle(1, 0)] },
+    ];
+    for (const order of [onWood, [...onWood].reverse()]) {
+      const hits = hitTest(order, { x: 1, y: 0 }, 0.5);
+      expect(hits.map((h) => h.key)).toEqual(['wizard', 'wood']);
+      expect(pick(hits)).toEqual({ t: 'one', key: 'wizard' });
+      expect(pick(hitTest(order, { x: -0.3, y: 0 }, 0.1))).toEqual({ t: 'one', key: 'wood' });
+    }
+  });
+
   it('returns none far from everything', () => {
     expect(pick(hitTest(targets, { x: 20, y: 0 }, 1))).toEqual({ t: 'none' });
   });
