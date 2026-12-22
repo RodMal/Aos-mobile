@@ -235,7 +235,9 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
         kind: 'heading',
       };
     case 'note':
-      return { text: ev.text, kind: 'minor' };
+      return ev.turnEnd === undefined
+        ? { text: ev.text, kind: 'minor' }
+        : { text: ev.text, kind: 'major', player: ev.turnEnd };
   }
 }
 

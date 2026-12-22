@@ -218,6 +218,34 @@ function slainOf(u: UnitState): number[] {
   return u.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(u));
 }
 
+/** A line about Endless Growth on `u`, for the log and the turn's summary. */
+function growthNote(ctx: Ctx, u: UnitState, text: string): void {
+  ctx.events.push({ t: 'note', text: `Endless Growth${text}`, turnEnd: u.owner });
+}
+
+const damageLeft = (u: UnitState): string =>
+  u.damage > 0 ? ` (${u.damage} damage left)` : ' (no damage left)';
+
+/**
+ * Says why Endless Growth passes over a hurt unit that a player may expect it to help: one that is
+ * only partly within the creeping overgrowth, or that cannot be healed now.
+ */
+function noteUnhealed(ctx: Ctx, player: PlayerId, targets: readonly UnitState[]): void {
+  const { scenario, s } = ctx;
+  for (const u of unitsOf(s, player)) {
+    if (u.status !== 'battlefield' || profileOf(scenario, u).isFactionTerrain) continue;
+    if (u.damage === 0 && slainOf(u).length === 0) continue;
+    if (targets.includes(u)) {
+      if (healingPrevented(s, u)) growthNote(ctx, u, `: ${u.name} cannot be healed now.`);
+    } else if (
+      hasEffectiveKeyword(scenario, s, u, 'SYLVANETH') &&
+      isWithinCreepingOvergrowth(scenario, s, u, player, false)
+    ) {
+      growthNote(ctx, u, `: ${u.name} is not wholly within the creeping overgrowth, so no heal.`);
+    }
+  }
+}
+
 /** Answers the question waiting on the `endGrowth` frame (the top of the stack by default). */
 export function answerEndlessGrowth(
   ctx: Ctx,
@@ -263,6 +291,7 @@ export function advanceEndlessGrowth(ctx: Ctx, frame: EndGrowthFrame): boolean {
         !usedThisBattle(s, u, ASPECT_OF_HEARTWOOD_ID),
     );
     frame.queue = targets.map((u) => u.id);
+    noteUnhealed(ctx, player, targets);
     if (bearer) frame.bearer = bearer.id;
   }
   const titans = armyHasFormationAbility(scenario, player, NATURES_TITANS_ID);
@@ -312,10 +341,7 @@ export function advanceEndlessGrowth(ctx: Ctx, frame: EndGrowthFrame): boolean {
     if (monster) {
       const healed = Math.min(u.damage, aspect ? 6 : 3);
       u.damage -= healed;
-      ctx.events.push({
-        t: 'note',
-        text: `Endless Growth (Nature's Titans): ${u.name} heals ${healed}.`,
-      });
+      growthNote(ctx, u, ` (Nature's Titans): ${u.name} heals ${healed}${damageLeft(u)}.`);
       next();
       continue;
     }
@@ -323,10 +349,7 @@ export function advanceEndlessGrowth(ctx: Ctx, frame: EndGrowthFrame): boolean {
       // "Instead of rolling a D3 ... return 1 slain model to the target unit."
       const at = returnPosition(scenario, s, u, slain[0]!)!;
       Object.assign(u.models[slain[0]!]!, at, { alive: true });
-      ctx.events.push({
-        t: 'note',
-        text: `Endless Growth (Aspect of Heartwood): 1 slain model returns to ${u.name}.`,
-      });
+      growthNote(ctx, u, ` (Aspect of Heartwood): 1 slain model returns to ${u.name}.`);
       next();
       continue;
     }
@@ -356,16 +379,13 @@ export function advanceEndlessGrowth(ctx: Ctx, frame: EndGrowthFrame): boolean {
         returned++;
       }
       if (returned > 0) {
-        ctx.events.push({
-          t: 'note',
-          text: `Endless Growth: ${returned} slain model(s) return to ${u.name}.`,
-        });
+        growthNote(ctx, u, `: ${returned} slain model(s) return to ${u.name}.`);
         next();
         continue;
       }
     }
     u.damage -= heal;
-    ctx.events.push({ t: 'note', text: `Endless Growth: ${u.name} heals ${heal}.` });
+    growthNote(ctx, u, `: ${u.name} heals ${heal}${damageLeft(u)}.`);
     next();
   }
   return false;
