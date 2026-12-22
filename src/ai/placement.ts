@@ -28,6 +28,7 @@ import {
 import { footprintGap, footprintOuterRadius } from '../geom/index.js';
 import { mustMoveAlongBlade, passedAcross, SCYTHING_REACH, sweepKind } from '../engine/sweep.js';
 import { chargeRestriction } from '../engine/relocate.js';
+import { FLOW_MIN_MODELS, flowPlacement } from './flow.js';
 import type { BehaviourOpts } from './heuristics.js';
 
 interface PlaceInfo {
@@ -47,7 +48,8 @@ function legal(engine: Engine, state: GameState, p: Placement): boolean {
 
 /**
  * Moves the unit up to `distance` inches towards `target` (never more than the allowance).
- * Tries the straight line, then up to 50 degrees either side, then shorter moves.
+ * Tries the straight line, then up to 50 degrees either side, then shorter moves. With
+ * `flowMoves`, a unit of several models that this leaves short flows round what is in the way.
  */
 export function moveTowards(
   engine: Engine,
@@ -55,6 +57,69 @@ export function moveTowards(
   unitId: UnitId,
   target: { x: number; y: number },
   distance = Infinity,
+  opts?: BehaviourOpts,
+): Placement | null {
+  const rigid = rigidMove(engine, state, unitId, target, distance);
+  if (!opts?.flowMoves) return rigid;
+  const info = placeInfo(engine, state, unitId);
+  const unit = state.units[unitId];
+  if (!info || !unit || aliveIndices(unit).length < FLOW_MIN_MODELS) return rigid;
+  return flowMove(engine, state, unit, target, Math.min(info.allowance, distance), info, rigid);
+}
+
+/** Share of the wanted move a rigid placement must make for the flow not to be tried. */
+const FLOW_BELOW = 0.85;
+
+/** The better of `rigid` and the unit flowing towards `target`, by how much nearer it gets. */
+function flowMove(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  target: { x: number; y: number },
+  distance: number,
+  info: PlaceInfo,
+  rigid: Placement | null,
+): Placement | null {
+  const c = unitCentre(unit);
+  const len = Math.hypot(target.x - c.x, target.y - c.y);
+  const want = Math.min(distance, len);
+  if (want < 0.25 || len === 0) return rigid;
+  const gain = (p: Placement): number => {
+    const x = p.models.reduce((s, m) => s + m.x, 0) / p.models.length;
+    const y = p.models.reduce((s, m) => s + m.y, 0) / p.models.length;
+    return len - Math.hypot(target.x - x, target.y - y);
+  };
+  let best = rigid;
+  let bestGain = rigid ? gain(rigid) : 0.25;
+  if (bestGain >= want * FLOW_BELOW) return best;
+  const a0 = Math.atan2(target.y - c.y, target.x - c.x);
+  for (const frac of [1, 0.75, 0.5]) {
+    const step = want * frac;
+    if (step <= bestGain) break;
+    for (const deg of [0, 25, -25]) {
+      const a = a0 + (deg * Math.PI) / 180;
+      const p = flowPlacement(engine, state, unit, {
+        dx: Math.cos(a) * step,
+        dy: Math.sin(a) * step,
+        allowance: info.allowance,
+        towards: target,
+      });
+      if (!p || gain(p) <= bestGain) continue;
+      best = p;
+      bestGain = gain(p);
+      if (bestGain >= want * FLOW_BELOW) return best;
+    }
+  }
+  return best;
+}
+
+/** `moveTowards` with the unit kept in one block. */
+function rigidMove(
+  engine: Engine,
+  state: GameState,
+  unitId: UnitId,
+  target: { x: number; y: number },
+  distance: number,
 ): Placement | null {
   const info = placeInfo(engine, state, unitId);
   if (!info) return null;
@@ -494,6 +559,38 @@ function smartChargePlacement(
   return null;
 }
 
+/** A charge led by the model nearest an enemy, the others flowing in behind it (`flowMoves`). */
+function flowCharge(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  allowance: number,
+  chargeOnly?: readonly UnitId[],
+): Placement | null {
+  const tried = new Map<UnitId, number>();
+  for (const p of closestPairs(engine, state, unit.id, {
+    ignoreTerrain: true,
+    onlyUnits: chargeOnly,
+  })) {
+    if (p.gap > allowance) break;
+    const n = tried.get(p.enemyId) ?? 0;
+    if (n >= 3) continue;
+    tried.set(p.enemyId, n + 1);
+    const len = Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y);
+    const step = Math.max(0, p.gap - 0.2);
+    if (len === 0) continue;
+    const placement = flowPlacement(engine, state, unit, {
+      dx: ((p.to.x - p.from.x) / len) * step,
+      dy: ((p.to.y - p.from.y) / len) * step,
+      allowance,
+      charge: true,
+      towards: p.to,
+    });
+    if (placement) return placement;
+  }
+  return null;
+}
+
 /**
  * A charge placement: the whole unit slides towards one of the nearest enemy models until
  * that pair is within 1/2", trying the nearest few enemy models in turn. When `smartCharge` is
@@ -515,7 +612,10 @@ export function chargePlacement(
     ? only.filter((id) => !restricted || restricted.includes(id))
     : restricted;
   if (opts?.smartCharge) {
-    return smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly);
+    const smart = smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly);
+    return smart || !opts.flowMoves
+      ? smart
+      : flowCharge(engine, state, unit, info.allowance, chargeOnly);
   }
   const base = currentPlacement(unit);
   const pairs = closestPairs(

@@ -87,6 +87,13 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Disciples of Tzeentch.
 
+### GH227b The newer armies deploy well
+
+- **Tier**: opus
+- **Touches**: ai
+- **Read**: `src/ai/deployPlan.ts`, the GH227 section of `docs/NPC-HISTORY.md`
+- **Done when**: in games with a deployment phase, the armies tuned in `champion.json` (`armies`) win clearly more against the champion's Sylvaneth and Seraphon than the 20% measured in GH227, on seeds not used to pick the settings, with the Sylvaneth and Seraphon games unchanged. One setting for every army did not work: setting up further forward helped the Ogors and hurt Khazalite Holds.
+
 ## Learning from real games
 
 Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel) and RG4 (players are asked first).
