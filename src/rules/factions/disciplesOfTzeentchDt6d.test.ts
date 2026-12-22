@@ -492,8 +492,8 @@ describe('Disciples of Tzeentch Daemon warscrolls (DT6d, DT6e)', () => {
     s.stack.push({ t: 'place', unit: WARSONG, reason: 'charge', allowance: 12, dice: [6, 6] });
     const warsong = s.units[WARSONG]!;
     let found: Placement | undefined;
-    for (let dx = -2; dx <= 8 && !found; dx += 0.5) {
-      for (let dy = 1; dy <= 8 && !found; dy += 0.5) {
+    for (let dx = -2; dx <= 8 && !found; dx += 0.25) {
+      for (let dy = 1; dy <= 8 && !found; dy += 0.25) {
         const placement = formPlacement(scenario, warsong, { x: at.x + dx, y: at.y + dy }, 0);
         try {
           const r = engine.apply(s, { t: 'place', placement });

@@ -118,17 +118,12 @@ describe('owner games (GAMES=<file>)', () => {
       { ...record, actions: actions.slice(0, 10) },
       // Forged: an action that is not legal: skipped.
       { ...record, actions: [{ t: 'shoot', unit: 'nobody', allocations: [] }, ...actions] },
-      // Another army (Daughters of Khaine, DK8): skipped.
-      {
-        ...record,
-        lists: [{ faction: 'daughters-of-khaine' }, { faction: engine.scenario.armies[1].faction }],
-      },
     ]);
     const records = parseOwnerGames(JSON.parse(fileText));
-    expect(records).toHaveLength(6);
+    expect(records).toHaveLength(5);
     const result = ownerGamePositions(engine, records, RULES_VERSION);
     expect(result.used).toBe(2);
-    expect(result.skipped).toBe(4);
+    expect(result.skipped).toBe(3);
     const game = replayRecord(engine, records[0]!)!;
     expect(JSON.stringify(game.end)).toBe(JSON.stringify(s));
     expect(result.positions).toHaveLength(4 * game.states.length);

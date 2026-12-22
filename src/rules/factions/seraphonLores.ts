@@ -80,6 +80,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: 8,
+  highChantSecondTarget: true,
   unlimited: true,
   target: FRIENDLY_SERAPHON,
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {

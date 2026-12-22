@@ -20,6 +20,15 @@ test('a further Awakened Wyldwood is set up in the hero phase through the place 
   await panel.getByTestId('ability-confirm').click();
   await expect(page.getByTestId('place-panel')).toBeVisible();
   await page.screenshot({ path: info.outputPath(`wyldwood-${info.project.name}.png`) });
+  // Turning the piece in and out of legal spots never moves the buttons (issue 231).
+  const turn = page.getByRole('button', { name: '+15°' });
+  const turnBox = await turn.boundingBox();
+  const confirmBox = await page.getByTestId('place-confirm').boundingBox();
+  for (let k = 0; k < 24; k++) {
+    await turn.click();
+    expect(await turn.boundingBox()).toEqual(turnBox);
+    expect(await page.getByTestId('place-confirm').boundingBox()).toEqual(confirmBox);
+  }
   await page.getByTestId('place-confirm').click();
   await expect(page.locator('[data-unit-id="0:wyldwood2"]')).toHaveCount(1);
   // Once per hero phase: the option is gone.
