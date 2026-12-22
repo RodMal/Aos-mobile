@@ -34,7 +34,8 @@ export const RULES_VERSION = 95;
 //      this turn cannot Redeploy (I562).
 // 93 — D1g: Priestly Attendants (Slann Starmaster), 2026.
 // 94 — D1g: Dead for Innumerable Ages (Lord Kroak), 2026.
-// 95 — The Shrine of Dark Tribute, Dawner's Triumph and the Argent Shard have their own base sizes.
+// 95 — Faction terrain has its own base sizes (the Shrine of Dark Tribute, Dawner's Triumph, the
+//      Argent Shard, the Skull Altar, the Mawpit and the Great Mawpot).
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
