@@ -28,7 +28,9 @@ import {
 } from '../engine/index.js';
 import { terrainFeatures } from '../engine/overgrowth.js';
 import {
+  COMBAT_RANGE,
   enemiesInCombat,
+  hasKeyword,
   isFactionTerrainUnit,
   opponent,
   unitWhollyWithin,
@@ -133,12 +135,16 @@ function awakenPlacement(engine: Engine, state: GameState, unit: UnitState): Pla
   return nearPointPlacement(engine, state, unit, c, 12);
 }
 
-/** Eldritch Hunters: as near an enemy unit as it may be, the dearest of them first. */
+/** Eldritch Hunters: as near an enemy unit as it may be, Wizards and Priests first. */
 function wyrmPlacement(engine: Engine, state: GameState, unit: UnitState): Placement | null {
   const { scenario } = engine;
+  // It weakens the magic of those in combat with it, and may be set up 3" from them.
+  const worth = (e: UnitState): number =>
+    pointsOf(scenario, state, e.id) +
+    (hasKeyword(scenario, e, 'WIZARD') || hasKeyword(scenario, e, 'PRIEST') ? 10_000 : 0);
   const enemies = unitsOf(state, opponent(unit.owner))
     .filter((e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e))
-    .sort((a, b) => pointsOf(scenario, state, b.id) - pointsOf(scenario, state, a.id))
+    .sort((a, b) => worth(b) - worth(a))
     .slice(0, 4);
   for (const e of enemies) {
     const c = unitCentre(e);
@@ -244,8 +250,8 @@ function useOption(
     case HANDS_ID:
       return handsAnswer(engine, engine.apply(state, plain).state, unit.id) ? plain : null;
     case ELDRITCH_HUNTERS_ID: {
-      // Its Strangling Grasp reaches 10": set up again only when no enemy is within its move.
-      const reach = 10 + profileOf(scenario, unit).move;
+      // Only when no enemy is near enough to move into combat with.
+      const reach = COMBAT_RANGE + profileOf(scenario, unit).move;
       const near = unitsOf(state, opponent(unit.owner)).some(
         (e) =>
           e.status === 'battlefield' &&

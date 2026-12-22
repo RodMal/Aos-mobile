@@ -73,6 +73,73 @@ The "Task" column names the backlog task that closes each gap.
 | Summon Chronomantic Cogs   | Aetherwrought Machineries | c402-d205-c59f-e84b | Implemented | `magic.test.ts`, `summon-setup.test.ts`        |      |
 | Summon Quicksilver Swords  | Aetherwrought Machineries | d4da-e543-192d-84ae | Implemented | `magic.test.ts`                                |      |
 
+### Sylvaneth: the rest of the range
+
+Audit of 2026-12-22 (tasks SY1 to SY4), from `data/factions/sylvaneth.json` at the fork commit `7dc28bc` and the Manifestations of the Deepwood in `data/lores.json`: every ability outside the built-in list. With the rows above, no Sylvaneth ability is left without code. The plan is `docs/factions/sylvaneth.md`.
+
+Counts: **58 implemented, 0 partly, 0 missing** (58 rows, not in the Counts line at the top). SY1 are the always-on ones (22), SY2 those used in the hero, shooting and combat phases (19), SY3 the moves, set-ups, spells, prayers and summons (17). SY4 is the computer opponent.
+
+| Ability                     | Unit or group                                               | BSData id           | Status                  | Task |
+| --------------------------- | ----------------------------------------------------------- | ------------------- | ----------------------- | ---- |
+| Fear of The Deepwoods       | Outcasts (formation)                                        | f18a-6e1-a8c9-c743  | Implemented (SY1)       | SY1  |
+| Spellsinger                 | Heroic Traits                                               | 8895-1649-9758-bb80 | Implemented (SY1)       | SY1  |
+| Aspect of Harvestboon       | Aspects of the Deepwoods                                    | dde3-2eee-c142-a925 | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Scythes                        | ed9e-7392-f36e-3260 | Implemented (SY1, I800) | SY1  |
+| Ylthari                     | Ylthari's Guardians                                         | 101e-5567-db50-0559 | Implemented (SY1, I801) | SY1  |
+| Bitterness of the Soul      | Ylthari's Guardians                                         | a840-8d30-6631-0323 | Implemented (SY1)       | SY1  |
+| Graceful Leaps              | Kurnoth's Heralds                                           | 66e3-fc63-291a-5e1b | Implemented (SY1)       | SY1  |
+| Pain-Induced Frenzy         | The Twistweald                                              | 3fa7-6b88-bc43-4613 | Implemented (SY1)       | SY1  |
+| Battle Damaged              | Treelord Ancient                                            | 5146-6142-ca4d-8e   | Implemented (SY1)       | SY1  |
+| Forest Fighters             | Gossamid Archers                                            | cef9-71fd-e86b-d0cc | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatswords                    | 2f9d-273b-980e-b172 | Implemented (SY1, I800) | SY1  |
+| Forest Fighters             | Revenant Seekers                                            | c2a3-ddfb-c07e-afc8 | Implemented (SY1)       | SY1  |
+| Vengeful Terrors            | Vengeful Skullroot (manifestation)                          | 5bcb-ab51-54de-ea16 | Implemented (SY1)       | SY1  |
+| Forest Fighters             | Spiterider Lancers                                          | 68bd-9bd4-adf8-d92b | Implemented (SY1)       | SY1  |
+| Battle Damaged              | Treelord Ancient (Scourge of Aqshy)                         | 7976-8eb8-5085-9928 | Implemented (SY1)       | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatbows                      | 9219-635f-351c-f331 | Implemented (SY1, I800) | SY1  |
+| Hunter's Endurance          | Kurnoth Hunters with Kurnoth Greatswords (Scourge of Aqshy) | 1758-fc91-da9f-235d | Implemented (SY1, I800) | SY1  |
+| Battle Damaged              | Treelord                                                    | 72ad-d57-fafa-aacb  | Implemented (SY1)       | SY1  |
+| Karthaen                    | Skaeth's Wild Hunt                                          | e2b7-4be7-f3aa-66ed | Implemented (SY1, I801) | SY1  |
+| Fleet of Foot               | Skaeth's Wild Hunt                                          | 6701-0849-f9de-e747 | Implemented (SY1)       | SY1  |
+| Waypiper's Dance            | Tree-Revenants                                              | cfe2-4d56-64ae-1b9a | Implemented (SY1)       | SY1  |
+| Feed on Eldritch Energy     | Gladewyrm (manifestation)                                   | 53a0-e0ae-79f3-a625 | Implemented (SY1)       | SY1  |
+| Sacred Quarry               | Followers Of Kurnoth (formation)                            | c880-7052-a9f5-e4dd | Implemented (SY2, I802) | SY2  |
+| Memories Of The Fallen      | Glade Defenders (formation)                                 | 5e1f-17c8-15aa-6e7f | Implemented (SY2, I803) | SY2  |
+| Spirit of The Dark Forest   | Heroic Traits                                               | 36d8-51ba-515f-9e13 | Implemented (SY2, I804) | SY2  |
+| Seed of Rebirth             | Artefacts of Power                                          | 903-c2e1-8982-3ae6  | Implemented (SY2, I809) | SY2  |
+| Amberglade Nectar           | Artefacts of Power                                          | 95a9-63d1-425c-7b7e | Implemented (SY2, I804) | SY2  |
+| Wychwood Glaive             | Artefacts of Power                                          | f04-8155-a9be-9320  | Implemented (SY2, I807) | SY2  |
+| Amulet of Resonance         | Artefacts of Power                                          | 36b2-9890-eb18-e9a1 | Implemented (SY2, I808) | SY2  |
+| Aspect of Ironbark          | Aspects of the Deepwoods                                    | d760-0fd5-6026-bdfe | Implemented (SY2, I808) | SY2  |
+| Soulshriek                  | Grove Guardian                                              | 59a8-f26c-1cfe-79dc | Implemented (SY2)       | SY2  |
+| Tanglethorn Thicket         | Kurnoth Hunters with Kurnoth Scythes                        | f8bc-87ef-48a3-3228 | Implemented (SY2)       | SY2  |
+| Latching Paraspites         | The Twistweald                                              | 2d25-2464-ce12-1c8a | Implemented (SY2, I806) | SY2  |
+| Eldest Of Elders            | Treelord Ancient                                            | e098-e999-62c9-9fdb | Implemented (SY2)       | SY2  |
+| Crashing Impact             | Kurnoth Hunters with Kurnoth Greatswords                    | e345-a493-20a8-a099 | Implemented (SY2)       | SY2  |
+| Deafening Drone             | Revenant Seekers                                            | 5619-8dcb-deb0-fc9  | Implemented (SY2)       | SY2  |
+| Steady Aim                  | Kurnoth Hunters with Kurnoth Greatbows                      | ff9f-8de9-ac4b-806f | Implemented (SY2)       | SY2  |
+| Strangling Grasp            | Treelord                                                    | 8fb-4487-5931-ee4   | Implemented (SY2)       | SY2  |
+| Lash And Tangle             | Treelord                                                    | 34c7-4f3e-b37f-8155 | Implemented (SY2, I805) | SY2  |
+| Anger The Hive              | Spiteswarm Hive (manifestation)                             | 78bc-c21d-2d75-b7e7 | Implemented (SY2)       | SY2  |
+| Slay The Trespassers!       | Branchwych                                                  | b66d-c010-9494-b5b4 | Implemented (SY2)       | SY2  |
+| Dancing Mystiflies          | Artefacts of Power                                          | 5a9b-9618-4c4a-ffde | Implemented (SY3, I823) | SY3  |
+| Regenesis                   | Grove Guardian                                              | 4b21-6a1c-2faf-d1a3 | Implemented (SY3, I817) | SY3  |
+| Awaken Slumbering Spirits   | Treelord Ancient                                            | 3cca-f963-57d-c0a8  | Implemented (SY3, I815) | SY3  |
+| Verdian Crown               | The Lady of Vines                                           | 43d-79ea-b852-4898  | Implemented (SY3, I819) | SY3  |
+| Protection Of The Everqueen | The Lady of Vines                                           | b3f2-fbf6-5483-7d40 | Implemented (SY3, I818) | SY3  |
+| Hands Of The Everqueen      | The Lady of Vines                                           | 95a7-7f72-7aee-d38c | Implemented (SY3, I820) | SY3  |
+| Zephyrspites                | Gossamid Archers                                            | 6a6c-3a09-92e2-5df3 | Implemented (SY3, I810) | SY3  |
+| Strike And Fade             | Spiterider Lancers                                          | c97f-e7c2-ff91-af51 | Implemented (SY3, I813) | SY3  |
+| Jade Abjuration             | Treelord Ancient (Scourge of Aqshy)                         | 785b-fba3-5f14-325b | Implemented (SY3, I821) | SY3  |
+| Arcane Osmosis              | Treelord Ancient (Scourge of Aqshy)                         | 36d9-3025-a8eb-ff1f | Implemented (SY3, I822) | SY3  |
+| Vital Rangers               | Kurnoth Hunters with Kurnoth Greatswords (Scourge of Aqshy) | 6d8e-c7a1-5544-d5f4 | Implemented (SY3, I814) | SY3  |
+| Fight And Fly               | Arch-Revenant                                               | 465e-7bf0-f33a-e29  | Implemented (SY3, I811) | SY3  |
+| Gossamid Commander          | Arch-Revenant                                               | 6dfc-e0b8-16a-f3bb  | Implemented (SY3, I812) | SY3  |
+| Eldritch Hunters            | Gladewyrm (manifestation)                                   | c76b-8e54-c8b2-6081 | Implemented (SY3, I816) | SY3  |
+| Summon Gladewyrm            | Manifestations of the Deepwood                              | 1c26-1011-7945-e83b | Implemented (SY3, I824) | SY3  |
+| Summon Spiteswarm Hive      | Manifestations of the Deepwood                              | d13f-a446-86b8-7e66 | Implemented (SY3, I824) | SY3  |
+| Summon Vengeful Skullroot   | Manifestations of the Deepwood                              | 7395-d2db-354b-7576 | Implemented (SY3, I824) | SY3  |
+
 ## Seraphon: Sunclaw Starhost
 
 ### Battle traits, formation and faction terrain
