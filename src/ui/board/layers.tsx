@@ -69,7 +69,7 @@ export function Defs() {
         <stop offset="1" className="coin-stop-1" />
       </radialGradient>
       {/* Arrowheads: as wide as the line they end, so they keep their size on the screen. */}
-      {(['friendly', 'enemy'] as const).map((side) => (
+      {(['friendly', 'enemy', 'strike'] as const).map((side) => (
         <marker
           key={side}
           id={`arrow-${side}`}

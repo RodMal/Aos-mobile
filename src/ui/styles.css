@@ -2284,6 +2284,37 @@ button {
   margin: 0 0 8px;
   font-size: 16px;
 }
+.turn-recap {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.turn-recap h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-recap p {
+  margin: 3px 0;
+}
+.choice-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.choice-row > span {
+  flex: 1 0 auto;
+}
+.btn.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .turn-score-lines {
   list-style: none;
   margin: 0 0 8px;
@@ -2486,6 +2517,34 @@ button {
 }
 .arrow.enemy {
   stroke: var(--enemy);
+}
+/* The opponent's moves this phase: faint, the last one bright. */
+.trail {
+  opacity: 0.4;
+}
+.trail.latest {
+  opacity: 1;
+}
+.trail-line {
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-dasharray: calc(var(--k) * 7px) calc(var(--k) * 5px);
+}
+.trail-start {
+  r: calc(var(--k) * 4px);
+  fill: none;
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 2px);
+}
+.arrow.strike {
+  stroke: var(--bad);
+}
+.arrow-head.strike {
+  fill: var(--bad);
+}
+.label.strike-label {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 700;
 }
 .arrow-head {
   stroke: rgba(8, 14, 11, 0.75);
