@@ -467,6 +467,8 @@ export function labelAnchor(
 
 /** From this zoom (pixels per inch) on, units show their full names and what kind they are. */
 const NAMES_FROM = 24;
+/** With more units than this picked out, their codes stay: names would cover each other. */
+const NAMED_FLAGS = 3;
 /** The smallest letters that can be read on a base, in pixels. */
 const READABLE_PX = 9.5;
 
@@ -589,7 +591,10 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
       const top = labelAnchor(l.fps, rot);
       const bottom = labelAnchor(l.fps, rot, -1);
       const middle = { x: (top.x + bottom.x) / 2, y: (top.y + bottom.y) / 2 };
-      const named = bucket >= NAMES_FROM || l.id === selected || flagged.includes(l.id);
+      const named =
+        bucket >= NAMES_FROM ||
+        l.id === selected ||
+        (flagged.length <= NAMED_FLAGS && flagged.includes(l.id));
       const options: LabelRequest<Placed>['options'][number][] = [];
       if (named) {
         const badge = [l.count && `${l.count}/${state.units[l.id]!.models.length}`, l.badge]
