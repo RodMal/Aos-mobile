@@ -42,8 +42,14 @@
   },
   "armies": {
     "blades-of-khorne": {
-      "priors": { "moveAdvanceWeight": 0.5 },
+      "priors": {
+        "moveAdvanceWeight": 0.5,
+        "deployChargeThreatFloor": 3,
+        "deployPosWeight": 0.4,
+        "deployThreatWeight": 0.5
+      },
       "features": {
+        "deployTerrainBack": true,
         "flowMoves": true,
         "frontFirst": true,
         "objectiveAdvance": true,
@@ -51,8 +57,14 @@
       }
     },
     "cities-of-sigmar": {
-      "priors": { "moveAdvanceWeight": 0.5 },
+      "priors": {
+        "moveAdvanceWeight": 0.5,
+        "deployChargeThreatFloor": 3,
+        "deployPosWeight": 0.4,
+        "deployThreatWeight": 0.5
+      },
       "features": {
+        "deployTerrainBack": true,
         "flowMoves": true,
         "frontFirst": true,
         "objectiveAdvance": true,
@@ -60,8 +72,14 @@
       }
     },
     "daughters-of-khaine": {
-      "priors": { "moveAdvanceWeight": 0.5 },
+      "priors": {
+        "moveAdvanceWeight": 0.5,
+        "deployChargeThreatFloor": 3,
+        "deployPosWeight": 0.4,
+        "deployThreatWeight": 0.5
+      },
       "features": {
+        "deployTerrainBack": true,
         "flowMoves": true,
         "frontFirst": true,
         "objectiveAdvance": true,
@@ -78,8 +96,14 @@
       }
     },
     "ogor-mawtribes": {
-      "priors": { "moveAdvanceWeight": 0.5 },
+      "priors": {
+        "moveAdvanceWeight": 0.5,
+        "deployChargeThreatFloor": 3,
+        "deployPosWeight": 0.4,
+        "deployThreatWeight": 0.5
+      },
       "features": {
+        "deployTerrainBack": true,
         "flowMoves": true,
         "frontFirst": true,
         "objectiveAdvance": true
