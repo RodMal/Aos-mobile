@@ -14,8 +14,10 @@ import { listPoints, type ArmyList } from '../../data/lists.js';
 import { checkList } from '../../rules/army/legality.js';
 import { factionColour } from '../factionColors.js';
 import { blankList } from './draft.js';
+import { BuiltInSelect } from './BuiltInSelect.js';
 import { ImportListModal, type ImportReport } from './ImportListModal.js';
 import { ListBuilder } from './ListBuilder.js';
+import { ListContents } from './ListContents.js';
 import { exportText, newListId, useSavedLists, visibleBuiltIns } from './savedLists.js';
 
 function Summary({ list }: { list: ArmyList }) {
@@ -37,6 +39,8 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
   const [importing, setImporting] = useState(false);
   const [exported, setExported] = useState<{ id: string; text: string } | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const shown = builtIns.find((l) => l.id === shownId) ?? null;
 
   if (editing) {
     return (
@@ -179,40 +183,51 @@ export function ArmyLists({ onClose }: { onClose(): void }) {
           <section className="builder-section">
             <h3>Built-in lists</h3>
             {builtIns.length === 0 && <p className="muted small">All built-in lists deleted.</p>}
-            {builtIns.map((list) => (
+            {builtIns.length > 0 && (
+              <BuiltInSelect
+                lists={builtIns}
+                value={shown?.id ?? ''}
+                label="Built-in lists"
+                placeholder="Choose a list to see it…"
+                testId="built-in-lists"
+                onPick={(list) => setShownId(list?.id ?? null)}
+              />
+            )}
+            {shown && (
               <div
                 className="list-row"
-                key={list.id}
-                style={{ '--faction': factionColour(list.faction) } as CSSProperties}
+                style={{ '--faction': factionColour(shown.faction) } as CSSProperties}
                 data-testid="built-in-list"
               >
                 <div>
-                  <div>{list.title}</div>
-                  <Summary list={list} />
+                  <div>{shown.title}</div>
+                  <Summary list={shown} />
                 </div>
                 <div className="list-row-actions">
-                  <button className="btn small-btn" onClick={() => copy(list)}>
+                  <button className="btn small-btn" onClick={() => copy(shown)}>
                     Copy to edit
                   </button>
                   <button
                     className="btn small-btn"
-                    aria-label={`Delete ${list.title}`}
+                    aria-label={`Delete ${shown.title}`}
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Delete "${list.title}"? You can restore built-in lists here.`,
+                          `Delete "${shown.title}"? You can restore built-in lists here.`,
                         )
                       ) {
-                        hide(list.id);
-                        setNote(`Deleted "${list.title}".`);
+                        hide(shown.id);
+                        setShownId(null);
+                        setNote(`Deleted "${shown.title}".`);
                       }
                     }}
                   >
                     Delete
                   </button>
                 </div>
+                <ListContents list={shown} />
               </div>
-            ))}
+            )}
             {hidden.length > 0 && (
               <button
                 className="btn small-btn"
