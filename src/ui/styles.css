@@ -698,6 +698,20 @@ button {
 .overgrown.enemy .overgrown-outline {
   stroke: #c9a24a;
 }
+.option-mark circle {
+  fill: #1b1f27;
+  stroke: #fff;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.option-mark.picked circle {
+  fill: #c2410c;
+}
+.option-mark text {
+  fill: #fff;
+  font-size: 1.7px;
+  font-weight: 700;
+}
 .ablaze-outline {
   fill: rgba(255, 110, 40, 0.1);
   stroke: #ff7a33;

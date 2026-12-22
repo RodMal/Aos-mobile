@@ -16,6 +16,7 @@ import {
   type Footprint,
 } from '../geom/index.js';
 import {
+  addEffect,
   avoidedAutoDestroy,
   coherencyRangeOf,
   effectiveWard,
@@ -193,6 +194,10 @@ export function runMortalFollowUp(
     }
     return;
   }
+  if (followUp.kind === 'ifSlainEffect') {
+    if (res.slain > 0 && unit.status === 'battlefield') addEffect(ctx.s, followUp.effect);
+    return;
+  }
   if (!res.destroyed) return;
   const closest = closestFeatureWithoutToken(ctx.scenario, ctx.s, followUp.caster, followUp.anchor);
   if (closest) {
@@ -235,7 +240,7 @@ export function modelRoom(unit: UnitState): number {
 /** Heals up to `amount` damage points allocated to `unit`. */
 export function healUnit(ctx: Ctx, unit: UnitState, amount: number, source: string): number {
   if (unit.status !== 'battlefield' || unit.damage <= 0 || amount <= 0) return 0;
-  if (healingPrevented(ctx.s, unit)) {
+  if (healingPrevented(ctx.s, unit, ctx.scenario)) {
     ctx.events.push({ t: 'note', text: `${unit.name} cannot be healed (${source}).` });
     return 0;
   }

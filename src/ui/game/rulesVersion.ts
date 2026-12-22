@@ -49,6 +49,7 @@ export const RULES_VERSION = 111;
 //      Impact and Living Battering Ram can target enemy faction terrain.
 // 108 — SY8: enemy faction terrain can be shot at.
 // 109 — SY9: combat phase abilities can pick enemy faction terrain.
+// 110 — NH4 to NH7: the abilities of Nighthaunt.
 // 111 — SE1: the Scorched Earth battle tactic card, in the Nighthaunt list.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */

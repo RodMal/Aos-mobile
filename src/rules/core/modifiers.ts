@@ -17,6 +17,10 @@ import '../factions/bladesOfKhorne.js';
 import '../factions/disciplesOfTzeentch.js';
 import '../factions/khazaliteHolds.js';
 import '../factions/khazaliteNpc.js';
+import '../factions/nighthaunt.js';
+import '../factions/nighthauntHeroes.js';
+import '../factions/nighthauntUnits.js';
+import '../factions/nighthauntLores.js';
 import '../factions/seraphonExtension.js';
 import '../factions/sylvanethWarscrolls.js';
 import '../factions/sylvanethExtension.js';
@@ -128,6 +132,7 @@ export function attackModifiers(
   if (grants.ignorePositiveHitWound) {
     kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value > 0));
   }
+  if (grants.ignorePositiveHit) kept = kept.filter((m) => m.stat !== 'hit' || m.value <= 0);
   return kept;
 }
 

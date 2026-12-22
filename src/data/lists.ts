@@ -577,7 +577,7 @@ export const SIM_LISTS: [ArmyList, ArmyList] = [
  * The owner's default Nighthaunt list (2026-12-22), as their list builder exports it: 1960 points,
  * 1930 for the units, 20 for the formation and 10 for Cowards and Deserters. The list as sent names
  * no faction terrain; it takes the free Nexus of Grief (as I720). Its second tactic card, Scorched
- * Earth, is not in the game data: Blazing Onslaught stands in (as in an import) until the owner picks one (I902).
+ * Earth, is newer than the game data and comes from `extraTactics.ts` (I902, SE1).
  */
 export const NIGHTHAUNT_QUICKSILVER_GHEISTS: ArmyList = {
   id: 'nighthaunt-quicksilver-gheists',

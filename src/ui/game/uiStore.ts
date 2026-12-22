@@ -125,6 +125,9 @@ interface UiStore {
   /** Battlefield terrain features (by ID) a prompt wants pointed out, e.g. for The Burgeoning. */
   flaggedTerrain: string[];
   setFlaggedTerrain(ids: string[]): void;
+  /** Numbers on the board for a question's options (terrain or objective id), and which are picked. */
+  optionMarks: { id: string; n: number; picked: boolean }[];
+  setOptionMarks(marks: { id: string; n: number; picked: boolean }[]): void;
   /**
    * A terrain pick in progress: a tap on one of the `candidates` (battlefield terrain or faction
    * terrain IDs) on the board calls `onPick`. Candidates are outlined via `flagged*`.
@@ -188,6 +191,8 @@ export const useUi = create<UiStore>((set) => ({
   setFlagged: (ids) => set({ flagged: ids }),
   flaggedTerrain: [],
   setFlaggedTerrain: (ids) => set({ flaggedTerrain: ids }),
+  optionMarks: [],
+  setOptionMarks: (marks) => set({ optionMarks: marks }),
   terrainPick: null,
   setTerrainPick: (p) => set({ terrainPick: p }),
   promptSlot: null,

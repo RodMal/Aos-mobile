@@ -24,6 +24,7 @@ import {
   Defs,
   LabelsLayer,
   AblazeLayer,
+  OptionMarksLayer,
   OvergrowthLayer,
   FlaggedTerrainLayer,
   OvergrowthReachLayer,
@@ -428,6 +429,7 @@ export function Board() {
         <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
         <AblazeLayer />
+        <OptionMarksLayer />
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />

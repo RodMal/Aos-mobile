@@ -21,7 +21,7 @@ export const SET_ABLAZE_KEY = 'setAblaze';
 const words = (id: string): string =>
   id
     .split('-')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => (w === 'of' || w === 'the' ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(' ');
 
 /** What a terrain feature or an objective is called in the question and the log. */
