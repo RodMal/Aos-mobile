@@ -13,11 +13,9 @@ import {
   chargeExclusions,
   coherencyRangeOf,
   effectOnlyGrants,
-  hasEffectiveKeyword,
   pileInBonusOf,
   pileInPrevented,
   pileInTarget,
-  pilesInThroughEnemyModels,
   setUpExclusionTest,
   unitGrants,
 } from './abilities/effects.js';
@@ -45,8 +43,9 @@ import {
   terrainFeatures,
   whollyWithinFeature,
 } from './overgrowth.js';
-import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
-import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
+import { partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
+import { bladeViolations, mustMoveAlongBlade } from './sweep.js';
+import { detourFinder, keepsOutOfCombat, passesCombatRange, pilesThroughEnemies } from './route.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
 import type {
   GameState,
@@ -57,9 +56,6 @@ import type {
   UnitState,
   Violation,
 } from './types.js';
-
-/** How finely a model's straight-line path is sampled, in inches. */
-const PATH_STEP = 0.5;
 
 export function boardPolygon(scenario: Scenario): Polygon {
   const { width, height } = scenario.battlefield;
@@ -197,6 +193,9 @@ export function checkMovePlacement(
   const board = boardPolygon(scenario);
   const ends = new Map<number, Footprint>();
   for (const m of placement.models) ends.set(m.i, modelFootprint(scenario, unit, m.i, m));
+  // A model whose straight line is barred may go round, if the whole way round is in its move.
+  const detour = detourFinder(scenario, state, unit, rules);
+  const goesRound = (m: Placement['models'][number]): boolean => detour(m) !== null;
 
   const offBoard = placement.models
     .filter((m) => !footprintInsidePolygon(ends.get(m.i)!, board))
@@ -339,6 +338,7 @@ export function checkMovePlacement(
       .filter((m) => {
         const c = moveCost(scenario, state, unit, m.i, m);
         if (c.total <= rules.allowance + DIST_EPS) return false;
+        if (c.flat <= rules.allowance + DIST_EPS && goesRound(m)) return false;
         climbed = Math.max(climbed, c.climb);
         return true;
       })
@@ -590,52 +590,13 @@ export function checkMovePlacement(
     violations.push(...bladeViolations(unit, placement));
   }
 
-  if (
-    (rules.reason === 'normal' ||
-      rules.reason === 'run' ||
-      rules.reason === 'retreat' ||
-      rules.reason === 'powerThrough') &&
-    // Scything Blade: the move can end in combat.
-    !(rules.reason === 'normal' && mayEndMoveInCombat(scenario, unit)) &&
-    !rules.throughCombat
-  ) {
-    const enemies = nearbyEnemyFootprints(scenario, state, unit, rules.allowance + COMBAT_RANGE, [
-      ...(rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : []),
-      ...ignorableEnemies(scenario, state, unit),
-    ]);
-    const fly =
-      !rules.neverInCombat &&
-      hasEffectiveKeyword(scenario, state, unit, 'FLY') &&
-      !ensnared(scenario, state, unit);
-    const inRange = (fp: Footprint): boolean =>
-      enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS));
+  if (keepsOutOfCombat(scenario, unit, rules)) {
+    const range = passesCombatRange(scenario, state, unit, rules);
     const endsInRange: number[] = [];
     const passesRange: number[] = [];
     for (const m of placement.models) {
-      if (inRange(ends.get(m.i)!)) {
-        endsInRange.push(m.i);
-        continue;
-      }
-      // A retreating, Power Through, or leave-combat move may start inside combat range, and a
-      // flying unit ignores it on the way, so only the end position matters for them.
-      if (
-        rules.reason === 'retreat' ||
-        rules.reason === 'powerThrough' ||
-        rules.allowLeaveCombat ||
-        fly
-      )
-        continue;
-      const from = unit.models[m.i]!;
-      const dist = Math.hypot(m.x - from.x, m.y - from.y);
-      const steps = Math.floor(dist / PATH_STEP);
-      for (let s = 1; s <= steps; s++) {
-        const f = (s * PATH_STEP) / dist;
-        const at = { x: from.x + (m.x - from.x) * f, y: from.y + (m.y - from.y) * f, rot: m.rot };
-        if (inRange(modelFootprint(scenario, unit, m.i, at))) {
-          passesRange.push(m.i);
-          break;
-        }
-      }
+      if (range.at(ends.get(m.i)!)) endsInRange.push(m.i);
+      else if (range.onTheWay(m) && !goesRound(m)) passesRange.push(m.i);
     }
     if (endsInRange.length > 0) {
       const startedInCombat = rules.reason === 'retreat';
@@ -672,17 +633,23 @@ export function checkMovePlacement(
   }
 
   if (!setUp) {
-    const blocked = pathBlockedModels(
-      scenario,
-      state,
-      unit,
-      placement,
-      rules.reason === 'pileIn' && pilesInThroughEnemyModels(scenario, unit),
+    const barred = new Set(
+      pathBlockedModels(
+        scenario,
+        state,
+        unit,
+        placement,
+        pilesThroughEnemies(scenario, unit, rules),
+      ),
     );
+    const blocked = placement.models
+      .filter((m) => barred.has(m.i) && !goesRound(m))
+      .map((m) => m.i)
+      .sort((a, b) => a - b);
     if (blocked.length > 0) {
       violations.push({
         code: 'BLOCKED',
-        message: 'Non-flying models cannot move across other models.',
+        message: `Models without Fly must go round other models, and the way round is more than ${formatInches(rules.allowance)}.`,
         models: blocked,
       });
     }
@@ -738,13 +705,13 @@ export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitS
  * The enemy units whose combat range `unit` can ignore for its moves, and that it can ignore when
  * it is set up (Dead for Innumerable Ages, I614).
  */
-function ignorableEnemies(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+export function ignorableEnemies(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
   return unitsOf(state, opponent(unit.owner))
     .filter((e) => effectOnlyGrants(scenario, state, e).ignorableByEnemies)
     .map((e) => e.id);
 }
 
-function nearbyEnemyFootprints(
+export function nearbyEnemyFootprints(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,

@@ -7,7 +7,7 @@ import {
   defaultFrontage,
   facingTowards,
   formPlacement,
-  moveCost,
+  moveDistances,
   isFactionTerrainUnit,
   shiftPlacement,
   unitCentre,
@@ -151,30 +151,9 @@ export function moveModel(d: PlacementDraft, i: number, dx: number, dy: number):
   };
 }
 
-/** How far each model moves from where it stands, climbing included, by model index. */
-export function modelDistances(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  p: Placement,
-): Map<number, number> {
-  const out = new Map<number, number>();
-  for (const m of p.models) {
-    out.set(m.i, moveCost(scenario, state, unit, m.i, m).total);
-  }
-  return out;
-}
-
-/** The furthest any model moves. */
-export function maxDistance(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  p: Placement,
-): number {
-  let best = 0;
-  for (const d of modelDistances(scenario, state, unit, p).values()) best = Math.max(best, d);
-  return best;
+/** The furthest any model moves: the way round what it cannot cross, and any climb, included. */
+export function maxDistance(scenario: Scenario, state: GameState, p: Placement): number {
+  return Math.max(0, ...moveDistances(scenario, state, p).values());
 }
 
 /** A set-up measured from a caster (a summoned manifestation): who, how far, and the limit. */
