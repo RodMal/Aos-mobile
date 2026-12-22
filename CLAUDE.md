@@ -19,7 +19,7 @@ Usage is shared by every session and ran out two days into a week (December 2026
 
 - **One task or one small batch per session.** When its PRs are open, write down what is left and end; a fresh session continues from the backlog and git. Unrelated work gets a new session.
 - **Look up, do not read through.** Never open `docs/RULES-DECISIONS.md` (590 KB) or `docs/ABILITIES.md` whole. One ruling: `grep -E '\| I613 ' docs/RULES-DECISIONS.md | tr -s ' '`; a unit or rule: `grep -i 'kroak' docs/RULES-DECISIONS.md | tr -s ' ' | cut -c1-600`. Read `docs/HANDOVER.md` by section.
-- **Push finished work, once.** Each push starts about 108 minutes of machine time in CI, and all PRs share one queue: with 20 PRs open a 10-minute check took over an hour. Open a stack's PRs when they are ready, and merge `main` into a branch only to clear a conflict or just before it merges.
+- **Push finished work, once.** A full CI run is about 80 minutes of machine time and all PRs share one queue: with 20 PRs open a 10-minute check took over an hour. Keep a PR in draft while it changes (short checks only), mark it ready when it is about to merge, and merge `main` into a branch only to clear a conflict or just before it merges.
 - **Read the failing assertion first.** In 11 of the 29 failed CI runs from Nov 28 to Dec 22 a stopwatch test had missed its limit on a slow machine; no rule was broken.
 
 ## Rules of the road
