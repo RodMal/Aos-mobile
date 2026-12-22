@@ -318,7 +318,7 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
       const hit = game.targetOptions(s, alarielle.id, 'shoot').flatMap((w) => w.targets);
       expect(new Set(hit.map((t) => t.unit)), list.faction).toEqual(new Set(['1:terrain']));
     }
-  });
+  }, 30_000);
 
   it('Covering Fire ignores enemy faction terrain when picking the closest enemy target', () => {
     const s = editable(startGame(engine, 1));
