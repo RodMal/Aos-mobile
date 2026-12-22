@@ -192,7 +192,7 @@ describe('session', () => {
       replayed = applyToSession(engine, replayed, { t: 'choose', value: 'use' }).session;
     }
     expect(replayed.state).toEqual(played!.state);
-  });
+  }, 20_000); // plays whole games until one has an answered prayer; not a speed test
 
   it('stores the full lists played, so a replay never depends on saved lists (L3)', () => {
     const s = toMovement();

@@ -215,14 +215,14 @@ describe('deployment planning and first-turn choice (M5k)', () => {
     // State B: round 5, Alarielle is far from objectives (at x=6, y=6) while Kroak is on the
     // central objective (30, 22) and player 0 is ahead on VP (so baseline chooses 'first').
     // Actually let's set a clean tactical trap where going 'second' is strictly better:
-    // Dryads (0:6, 10 models, low damage) at (15, 22) on golden-lions-1 vs Spirit/Kroxigor (1:1,
-    // heavy melee) at (29, 22) — 14" apart (beyond Kroxigor's 5+7.5=12.5" baseline charge,
+    // Dryads (0:6, 10 models, low damage) at (17, 22) on golden-lions-1 vs Spirit/Kroxigor (1:1,
+    // heavy melee) at (31, 22) — 14" apart (beyond Kroxigor's 5+7.5=12.5" baseline charge,
     // within Dryads' walk + Kroxigor's counter-charge). If Dryads go first, baseline walks Dryads
     // into Kroxigor's charge range and Kroxigor kills them and takes the objective; if Dryads go
     // second, Kroxigor walks up first and Dryads either survive/score at the end of the round!
     const wantSecond = editable(startGame(engine, 1));
     keepOnly(wantSecond, ['0:6', '1:1']);
-    placeUnit(scenario, wantSecond, '0:6', 15, 22);
+    placeUnit(scenario, wantSecond, '0:6', 17, 22);
     placeUnit(scenario, wantSecond, '1:1', 31, 22);
     wantSecond.round = 5;
     wantSecond.turnIndex = 0;

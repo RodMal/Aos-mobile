@@ -43,6 +43,8 @@ export const RULES_VERSION = 109;
 // 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
 // 102 — SY1 to SY4: the Sylvaneth abilities outside the built-in list.
 // 105 — SY6: Rhythm of the Chase (Belthanos) can target enemy faction terrain.
+// 106 — I826: models without FLY go round other models, spires and combat ranges, and suggested
+//      charges and pile-ins use each model's whole move.
 // 107 — SY7: the reaches of all overgrown terrain features are one area; Crashing
 //      Impact and Living Battering Ram can target enemy faction terrain.
 // 108 — SY8: enemy faction terrain can be shot at.
