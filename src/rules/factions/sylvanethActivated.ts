@@ -26,6 +26,7 @@ import { inCreepingOvergrowth, isAwakenedWyldwood } from '../../engine/overgrowt
 import {
   COMBAT_RANGE,
   enemiesInCombat,
+  enemiesOrTerrainWithin,
   hasKeyword,
   isFactionTerrainUnit,
   modelsWithinRangeOf,
@@ -34,6 +35,7 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import type {
@@ -319,7 +321,9 @@ export const POWERS: Power[] = [
     name: 'Crashing Impact',
     window: 'combat',
     once: 'unit',
-    targets: (scenario, state, unit) => (unit.charged ? engaged(scenario, state, unit) : []),
+    // Enemy faction terrain within combat range is a target too (owner, I831).
+    targets: (scenario, state, unit) =>
+      unit.charged ? enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE) : [],
     use: impact('Crashing Impact'),
   },
   {
@@ -356,7 +360,7 @@ export const POWERS: Power[] = [
     name: 'Deafening Drone',
     window: 'combat',
     once: 'turn',
-    targets: (scenario, state, unit) => (unit.charged ? [] : engaged(scenario, state, unit)),
+    targets: (scenario, state, unit) => (unit.charged ? [] : combatTargets(scenario, state, unit)),
     use: (ctx, unit, target) => {
       layEffect(ctx, DEAFENING_DRONE_ID, 'Deafening Drone', unit, target, 'turn');
       note(ctx, `Deafening Drone: -1 Attacks for ${target.name}'s melee weapons this turn.`);
@@ -383,7 +387,10 @@ export const POWERS: Power[] = [
     name: 'Amberglade Nectar',
     window: 'combat',
     once: 'battle',
-    targets: (scenario, state, unit) => visibleEnemies(scenario, state, unit, 6),
+    targets: (scenario, state, unit) =>
+      enemiesOrTerrainWithin(scenario, state, unit, 6).filter((e) =>
+        isUnitVisible(scenario, state, unit, e),
+      ),
     use: (ctx, unit, target) => {
       layEffect(ctx, NECTAR_ID, 'Amberglade Nectar', unit, target, 'turn');
       note(

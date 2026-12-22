@@ -17,7 +17,7 @@ import {
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal } from '../../engine/ctx.js';
-import { enemiesInCombat, isFactionTerrainUnit } from '../../engine/query.js';
+import { isFactionTerrainUnit, combatTargets } from '../../engine/query.js';
 import type { GameState, ReactionOption, Scenario, UnitId, UnitState } from '../../engine/types.js';
 
 export const BEING_OF_THE_STARS_ID = '85e-a68a-6de9-2cc1';
@@ -43,7 +43,7 @@ export const titanicSlamTargets = (
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
-): UnitState[] => enemiesInCombat(scenario, state, unit).filter((e) => onBattlefield(scenario, e));
+): UnitState[] => combatTargets(scenario, state, unit);
 
 /** Titanic Slam, offered at the start of the bearer's own combat phase, once that phase. */
 export function titanicSlamOptions(

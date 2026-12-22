@@ -14,6 +14,7 @@
 import type { Ctx } from './ctx.js';
 import { illegal } from './ctx.js';
 import { dropPreventedRampage } from './abilities/effects.js';
+import { isFactionTerrainUnit } from './query.js';
 import type {
   Action,
   AttackMode,
@@ -143,6 +144,8 @@ export interface NpcHook {
    * action, or null to let the core NPC choose. Pure and deterministic.
    */
   chooseAction(engine: Engine, state: GameState, player: PlayerId): Action | null;
+  /** Abilities the NPC may spend on enemy faction terrain when nothing else is in reach (I833). */
+  usesOnTerrain?: readonly string[];
 }
 
 const EXTENSIONS: EngineExtension[] = [];
@@ -426,6 +429,30 @@ export function packOrFallback(
   return packNpcAction(engine, state) ?? fallback(engine, state);
 }
 
+/**
+ * `engine` as an NPC hook sees it: combat phase abilities that could pick enemy faction terrain
+ * (I833) name only the units, and are left out when the terrain is the only target, except those
+ * in `keep`. A person may still pick the terrain.
+ */
+function withoutTerrainTargets(engine: Engine, keep: readonly string[]): Engine {
+  const isTerrain = (state: GameState, id: string): boolean =>
+    Boolean(state.units[id]) && isFactionTerrainUnit(engine.scenario, state.units[id]!);
+  return {
+    ...engine,
+    decision(state) {
+      const d = engine.decision(state);
+      if (d?.kind !== 'reaction') return d;
+      const options = d.options.flatMap((o) => {
+        if (o.ability !== 'pack' || !o.targets?.some((t) => isTerrain(state, t))) return [o];
+        const units = o.targets.filter((t) => !isTerrain(state, t));
+        if (units.length > 0) return [{ ...o, targets: units }];
+        return keep.includes(o.abilityId ?? '') ? [o] : [];
+      });
+      return { ...d, options };
+    },
+  };
+}
+
 /** The first pack NPC answer for the player who must decide, or null (no pack, or it passes). */
 export function packNpcAction(engine: Engine, state: GameState): Action | null {
   if (NPC_HOOKS.length === 0) return null;
@@ -433,7 +460,8 @@ export function packNpcAction(engine: Engine, state: GameState): Action | null {
   if (!d) return null;
   for (const hook of NPC_HOOKS) {
     if (!appliesTo(engine.scenario, d.player, hook.factions)) continue;
-    const action = hook.chooseAction(engine, state, d.player);
+    const seen = withoutTerrainTargets(engine, hook.usesOnTerrain ?? []);
+    const action = hook.chooseAction(seen, state, d.player);
     if (action) return action;
   }
   return null;

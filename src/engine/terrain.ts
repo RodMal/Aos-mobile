@@ -217,6 +217,7 @@ function polygonSegmentDistance(poly: Polygon, a: ReadonlyPoint, b: ReadonlyPoin
  * `placement` passes across another unit's model on the battlefield.
  * Units with `FLY` ignore other models along their path. Terrain features permit crossing
  * and only block ending positions (checked via `blockedTerrainViolations`).
+ * Such a model may still go round (`detourFinder` in `route.ts`).
  */
 export function pathBlockedModels(
   scenario: Scenario,

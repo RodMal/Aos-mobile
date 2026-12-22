@@ -4651,6 +4651,7 @@ function recordShots(ctx: Ctx, player: PlayerId): void {
     if (ev.t !== 'attacks' || ev.mode !== 'shoot') continue;
     const attacker = s.units[ev.attacker];
     if (attacker?.owner !== player || s.units[ev.target]?.owner === player) continue;
+    if (isFactionTerrainUnit(scenario, s.units[ev.target]!)) continue;
     if (
       !onWarscroll(scenario, attacker, CAPRICIOUS_WYRDFLAME_ID) &&
       !onWarscroll(scenario, attacker, UNNATURAL_HEAT_ID)
