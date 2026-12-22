@@ -9,6 +9,7 @@ import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
+  NIGHTHAUNT_QUICKSILVER_GHEISTS,
   listPoints,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
@@ -197,6 +198,17 @@ describe('listImport', () => {
     const { factionTerrain: _free, ...asSent } = KHAZALITE_HOLDS_BOATS_AND_HOES;
     expect(result.list).toEqual({ ...asSent, title: 'Boats and Hoes' });
     expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+  });
+
+  it("imports the owner's Nighthaunt export, all but a tactic card the data does not have (NH3)", () => {
+    const result = importList(
+      readFixture('nighthaunt-quicksilver-gheists.txt'),
+      NIGHTHAUNT_QUICKSILVER_GHEISTS.id,
+    );
+    expect(result.unmatched).toEqual(['Battle Tactic Cards: Siege of Ashes, Scorched Earth']);
+    const { factionTerrain: _free, ...asSent } = NIGHTHAUNT_QUICKSILVER_GHEISTS;
+    expect(result.list).toMatchObject({ ...asSent, title: result.list!.title });
+    expect(result.list!.tacticCards).toEqual(NIGHTHAUNT_QUICKSILVER_GHEISTS.tacticCards);
   });
 
   it("reads a lore's trailing '(Scourge of X)' as the plain lore only when no such lore exists (BK3)", () => {

@@ -23,6 +23,7 @@ describe('game data', () => {
     expect(FACTIONS['blades-of-khorne'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['disciples-of-tzeentch'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['khazalite-holds'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS.nighthaunt.dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -35,6 +36,7 @@ describe('game data', () => {
       FACTIONS['blades-of-khorne'],
       FACTIONS['disciples-of-tzeentch'],
       FACTIONS['khazalite-holds'],
+      FACTIONS.nighthaunt,
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -54,6 +56,7 @@ describe('game data', () => {
       FACTIONS['blades-of-khorne'],
       FACTIONS['disciples-of-tzeentch'],
       FACTIONS['khazalite-holds'],
+      FACTIONS.nighthaunt,
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -140,6 +143,31 @@ describe('parsing', () => {
     expect(base('Thrynn on War Throne')).toEqual(throne);
     expect(base('High Kyng Valankrom')).toEqual(throne);
     expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
+  });
+
+  it('holds the whole Nighthaunt range, its own lores included (NH1)', () => {
+    const f = FACTIONS.nighthaunt;
+    expect(f.warscrolls.length).toBe(36);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(60);
+    expect(f.battleTraits.length).toBe(4);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Quicksilver Gheists',
+      'Death Stalkers',
+      'Royal Procession',
+      'Shrieker Host',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 3],
+      ['Artefacts of Power', 6],
+      ['Crimes of the Condemned', 3],
+    ]);
+    for (const name of ['Lore of the Underworlds', 'Infernal Sorceries'])
+      expect(LORES.find((l) => l.name === name)?.abilities.length, name).toBe(3);
+    // The data gives the Nexus of Grief no size: its 6" by 4" stand-in is a guess (I900).
+    const nexus = f.warscrolls.find((w) => w.name === 'Nexus of Grief')!;
+    expect(buildProfile(nexus).models.map((m) => m.base)).toEqual([
+      { kind: 'rect', lengthMm: 152.4, widthMm: 101.6 },
+    ]);
   });
 
   it('holds the whole Khazalite Holds range, its own lores included (KH1)', () => {
