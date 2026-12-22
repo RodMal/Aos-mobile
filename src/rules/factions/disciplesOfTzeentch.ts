@@ -111,7 +111,9 @@ import { reduceWaitingDamage, registerDamagePoolHook } from '../../engine/damage
 import {
   pushPackChoice,
   registerExtension,
+  registerNpcHook,
   type EngineExtension,
+  type NpcHook,
 } from '../../engine/extensions.js';
 import {
   aliveCount,
@@ -119,6 +121,7 @@ import {
   COMBAT_RANGE,
   enemiesInCombat,
   enemiesWithin,
+  formPlacement,
   hasKeyword,
   inCombat,
   isFactionTerrainUnit,
@@ -126,6 +129,7 @@ import {
   profileOf,
   unitDistance,
   unitsOf,
+  unitCentre,
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
@@ -135,6 +139,7 @@ import type {
   Action,
   ActiveEffect,
   Decision,
+  Engine,
   Frame,
   GameEvent,
   GameState,
@@ -6071,3 +6076,725 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
 };
 
 registerExtension(DISCIPLES_OF_TZEENTCH_EXTENSION);
+
+// ─── DT8: the NPC plays Disciples of Tzeentch ─────────────────────────────────────
+
+/** Fate points the NPC keeps back for Destined to Serve when it spends some on a roll (I571). */
+export const NPC_FATE_RESERVE = 1;
+/** Destined Arcana: the NPC buys its casting roll down to this on the dice (I571). */
+export const NPC_ARCANA_DICE = 6;
+/** Destined for Battle: the NPC buys its charge roll down to this on the dice (I571). */
+export const NPC_BATTLE_DICE = 7;
+/** Destined to Serve: the most fate points the NPC spends to save a unit that is not a Hero. */
+export const NPC_SERVE_MAX = 3;
+/** Smoke and Mirrors and Fold Reality rescue a unit in combat with at most this share left. */
+export const NPC_RESCUE_SHARE = 0.5;
+/** Long in the Planning: an enemy unit this close to the target may charge it (I573). */
+export const NPC_PLANNING_THREAT = 12;
+
+/** Abilities the NPC leaves alone, or uses only through its own rules below (I571 to I574). */
+const NPC_OWN_RULES: readonly string[] = [
+  SMOKE_AND_MIRRORS_ID,
+  SORCEROUS_DUPLICATION_ID,
+  MAGICAL_FOCUS_ID,
+  DESTINED_FOR_BATTLE_ID,
+  LONG_IN_THE_PLANNING_ID,
+  FUEL_FOR_THE_FLAMES_ID,
+  GRAND_ILLUSIONIST_ID,
+];
+
+const npcPoints = (scenario: Scenario, unit: UnitState): number =>
+  profileOf(scenario, unit).points ?? 0;
+
+const npcByPoints =
+  (scenario: Scenario) =>
+  (a: UnitState, b: UnitState): number =>
+    npcPoints(scenario, b) - npcPoints(scenario, a) || (a.id < b.id ? -1 : 1);
+
+/** The health a unit started with: its models' Health. */
+const startHealth = (scenario: Scenario, unit: UnitState): number =>
+  unit.models.length * profileOf(scenario, unit).health;
+
+/** True when one of the unit's models contests an objective. */
+function npcContests(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return unit.models.some((m, i) => m.alive && contestedObjective(scenario, unit, i, state));
+}
+
+/** The gap from `unit` to the nearest enemy army unit on the battlefield. */
+function npcEnemyGap(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let gap = Infinity;
+  for (const e of unitsOf(state, opponent(unit.owner))) {
+    if (!isArmyUnit(scenario, e)) continue;
+    gap = Math.min(gap, unitDistance(scenario, unit, e));
+  }
+  return gap;
+}
+
+/**
+ * A unit the NPC rescues with Smoke and Mirrors or Fold Reality: in combat, with half its health
+ * or less left, before the fifth round (a masked unit is destroyed at its end) (I572).
+ */
+function npcNeedsRescue(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (
+    state.round < MASKED_DESTROYED_ROUND &&
+    unit.status === 'battlefield' &&
+    inCombat(scenario, state, unit) &&
+    healthLeft(scenario, unit) <= startHealth(scenario, unit) * NPC_RESCUE_SHARE
+  );
+}
+
+/** How much the NPC wants `target` for an ability: enemy points; a friend in combat first. */
+function npcTargetScore(scenario: Scenario, state: GameState, player: PlayerId, id: string) {
+  const target = state.units[id];
+  if (!target) return 0;
+  const pts = npcPoints(scenario, target);
+  if (target.owner !== player || target.status !== 'battlefield') return pts;
+  return (inCombat(scenario, state, target) ? 100000 : 0) + pts;
+}
+
+function npcBest(scenario: Scenario, state: GameState, player: PlayerId, ids: readonly string[]) {
+  return [...ids].sort(
+    (a, b) =>
+      npcTargetScore(scenario, state, player, b) - npcTargetScore(scenario, state, player, a) ||
+      (a < b ? -1 : 1),
+  )[0];
+}
+
+/** The masked unit worth the most points among `ids`. */
+function npcMaskedPick(scenario: Scenario, state: GameState, ids: readonly string[]) {
+  return ids
+    .map((id) => state.units[id])
+    .filter((u): u is UnitState => !!u)
+    .sort(npcByPoints(scenario))[0];
+}
+
+/**
+ * Eldritch Illusions (I573): the NPC masks the unit that carries Bound Retinue (the Fatemaster),
+ * which brings itself and one other masked unit back in the movement phase, wherever it likes more
+ * than 9" from the enemy; nothing without one.
+ */
+export function npcIllusionPicks(
+  scenario: Scenario,
+  state: GameState,
+  ids: readonly string[],
+): string[] {
+  const leader = ids
+    .map((id) => state.units[id]!)
+    .filter((u) => carries(scenario, u, BOUND_RETINUE_ID))
+    .sort(npcByPoints(scenario))[0];
+  return leader ? [leader.id] : [];
+}
+
+/**
+ * Destined to Serve (I571): the fate points that keep the unit from being destroyed by the damage
+ * waiting for it, when it has that many (at most 3 for a unit that is not a Hero); else none.
+ */
+export function npcServeSpend(
+  scenario: Scenario,
+  unit: UnitState,
+  amount: number,
+  fate: number,
+): number {
+  const left = healthLeft(scenario, unit);
+  if (amount < left) return 0;
+  const n = amount - left + 1;
+  if (n > fate || (!hasKeyword(scenario, unit, 'HERO') && n > NPC_SERVE_MAX)) return 0;
+  return n;
+}
+
+/**
+ * Destined Arcana (I571): before the roll, the fate points that let the casting roll succeed on
+ * 6 or more on the dice, while 1 fate point is left over for Destined to Serve; else none.
+ */
+export function npcArcanaSpend(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+  abilityId: string,
+): number {
+  const cv = getAbility(abilityId)?.castingValue;
+  if (cv === undefined) return 0;
+  const bonus = unitGrants(scenario, state, caster).castingRollBonus ?? 0;
+  const n = cv - bonus - NPC_ARCANA_DICE;
+  return n >= 1 && n <= fatePoints(state, caster.owner) - NPC_FATE_RESERVE ? n : 0;
+}
+
+/**
+ * Destined for Battle (I571): before the roll, the fate points that let the charge reach the
+ * nearest enemy unit on 7 or more, while 1 fate point is left over; else none.
+ */
+export function npcBattleSpend(scenario: Scenario, state: GameState, charger: UnitState): number {
+  const gap = npcEnemyGap(scenario, state, charger);
+  if (!Number.isFinite(gap)) return 0;
+  const roll = Math.max(2, Math.ceil(gap - CHARGE_END_RANGE - 1e-9));
+  const n = roll - NPC_BATTLE_DICE;
+  return n >= 1 && n <= fatePoints(state, charger.owner) - NPC_FATE_RESERVE ? n : 0;
+}
+
+/**
+ * Radiant Transmogrification (I574): the result worth the most for the units within 9" of the
+ * Sigil: on a 2 or 3, 2 for each enemy unit (D3 mortal damage) and 1 for each hurt friendly unit;
+ * on a 4, a half for each friendly unit out of combat in your turn (it can run and charge), or each
+ * enemy one in theirs; on a 5 or 6, 1 for each unit there in combat or within 12" of an enemy.
+ * The higher dice on a tie.
+ */
+export function npcSigilPick(
+  scenario: Scenario,
+  state: GameState,
+  sigil: UnitState,
+  results: readonly number[],
+): number {
+  const targets = sigilTargets(scenario, state, sigil);
+  const friends = targets.filter((u) => u.owner === sigil.owner && isTzeentch(scenario, u));
+  const foes = targets.filter((u) => u.owner !== sigil.owner);
+  const busy = (u: UnitState) =>
+    inCombat(scenario, state, u) || npcEnemyGap(scenario, state, u) <= 12;
+  const value = (r: number): number => {
+    if (r === 2 || r === 3) {
+      return (
+        foes.filter((u) => isArmyUnit(scenario, u)).length * 2 +
+        friends.filter((u) => u.damage > 0).length
+      );
+    }
+    if (r === 4) {
+      const own = state.active === sigil.owner;
+      return (own ? friends : foes).filter((u) => !inCombat(scenario, state, u)).length * 0.5;
+    }
+    if (r === 5 || r === 6) return [...friends, ...foes].filter(busy).length;
+    return 0;
+  };
+  return [...results].sort((a, b) => value(b) - value(a) || b - a)[0]!;
+}
+
+/**
+ * Wyrdflame Haze is worth it: a unit set up this turn (or a masked Bound Retinue to come), and
+ * enemy shooting or spells to hide from (I572).
+ */
+function npcHazeWorth(scenario: Scenario, state: GameState, player: PlayerId): boolean {
+  const anchor = unitsOf(state, player).some(
+    (u) => u.setUpThisTurn && isTzeentch(scenario, u) && !isFactionTerrainUnit(scenario, u),
+  );
+  const retinue =
+    state.active === player &&
+    state.phase === 'hero' &&
+    !armyUsed(state, player, BOUND_RETINUE_ID) &&
+    maskedUnits(state, player).some((u) => carries(scenario, u, BOUND_RETINUE_ID));
+  if (!anchor && !retinue) return false;
+  return unitsOf(state, opponent(player)).some((u) => {
+    if (!isArmyUnit(scenario, u)) return false;
+    const p = profileOf(scenario, u);
+    return (p.wizard ?? 0) > 0 || p.weapons.some((w) => w.kind === 'ranged');
+  });
+}
+
+/** Fold Reality is worth it: a unit to rescue by the caster, or a masked unit to bring back (I572). */
+function npcFoldWorth(scenario: Scenario, state: GameState, caster: UnitState): boolean {
+  if (foldTargets(scenario, state, caster).some((u) => npcNeedsRescue(scenario, state, u))) {
+    return true;
+  }
+  return maskedUnits(state, caster.owner).length > 0 && foldAnchors(state, caster).length > 0;
+}
+
+/** The first Wizard of `player` that casts spell `id` now, given `worth` for its caster. */
+function npcCast(
+  engine: Engine,
+  state: GameState,
+  casters: readonly UnitState[],
+  id: string,
+  worth: (caster: UnitState) => boolean,
+): Action | null {
+  for (const unit of casters) {
+    const option = engine
+      .unitOptions(state, unit.id)
+      .find((o) => o.t === 'ability' && o.abilityId === id);
+    if (option?.t !== 'ability' || !worth(unit)) continue;
+    const action: Action = { t: 'ability', unit: unit.id, abilityId: id };
+    try {
+      engine.apply(state, action);
+    } catch {
+      continue;
+    }
+    return action;
+  }
+  return null;
+}
+
+/** Fold Reality, then Wyrdflame Haze, when they help (a free cast too: Compendium of Darkness). */
+function npcLoreSpells(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  casters: readonly UnitState[],
+): Action | null {
+  const { scenario } = engine;
+  return (
+    npcCast(engine, state, casters, FOLD_REALITY_ID, (c) => npcFoldWorth(scenario, state, c)) ??
+    npcCast(engine, state, casters, WYRDFLAME_HAZE_ID, () => npcHazeWorth(scenario, state, player))
+  );
+}
+
+/** Magical Focus once no summon is left to cast and a Wizard has a spell with a target (I572). */
+function npcFocus(engine: Engine, state: GameState, player: PlayerId, d: Decision): Action | null {
+  const { scenario } = engine;
+  const shard = shardsOf(state, player).find((u) => focusOption(state, u, d).length > 0);
+  if (!shard) return null;
+  let spell = false;
+  for (const unit of unitsOf(state, player)) {
+    if ((profileOf(scenario, unit).wizard ?? 0) === 0 || !isTzeentch(scenario, unit)) continue;
+    for (const o of engine.unitOptions(state, unit.id)) {
+      if (o.t !== 'ability') continue;
+      if (o.kind === 'summon') return null;
+      if (o.kind === 'spell' && o.targets.length > 0) spell = true;
+    }
+  }
+  return spell ? { t: 'ability', unit: shard.id, abilityId: MAGICAL_FOCUS_ID } : null;
+}
+
+/** Fuel for the Flames' target: the friendly unit likeliest to be destroyed this turn. */
+function npcFuelTarget(scenario: Scenario, state: GameState, ids: readonly string[]) {
+  const score = (u: UnitState) =>
+    (inCombat(scenario, state, u) ? 0 : 1000) + healthLeft(scenario, u);
+  return ids
+    .map((id) => state.units[id]!)
+    .sort((a, b) => score(a) - score(b) || (a.id < b.id ? -1 : 1))[0]?.id;
+}
+
+/** Long in the Planning's target: an Arcanite unit an enemy unit can charge, the most points (I573). */
+function npcPlanningTarget(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  ids: readonly string[],
+) {
+  if (state.round >= MASKED_DESTROYED_ROUND) return undefined;
+  if (fatePoints(state, player) < PLANNING_COST + NPC_FATE_RESERVE) return undefined;
+  return ids
+    .map((id) => state.units[id]!)
+    .filter((u) => npcEnemyGap(scenario, state, u) <= NPC_PLANNING_THREAT)
+    .sort(npcByPoints(scenario))[0]?.id;
+}
+
+/** Whether the NPC uses a pack ability by its general rule now (the others' own rules aside). */
+function npcGeneralUse(scenario: Scenario, state: GameState, unit: UnitState, id: string): boolean {
+  if (NPC_OWN_RULES.includes(id)) return false;
+  if (getAbility(id)?.rollReaction) return false;
+  if (id === DEFIANT_SUPREMACY_ID) {
+    return inCombat(scenario, state, unit) || npcEnemyGap(scenario, state, unit) <= 12;
+  }
+  if (id === POWER_LEECH_ID) return healthLeft(scenario, unit) > 3;
+  return true;
+}
+
+/** The action for a pack option by the general rule: its best target(s), friendly in combat first. */
+function npcGeneralAction(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  unit: string,
+  abilityId: string,
+  targets: readonly string[],
+  maxTargets = 1,
+  choice?: string,
+): Action | null {
+  const base = {
+    t: 'ability' as const,
+    unit,
+    abilityId,
+    ...(choice !== undefined ? { choice } : {}),
+  };
+  let ids = targets;
+  // Avian Swiftness helps a unit out of combat (it can then run and charge).
+  if (abilityId === AVIAN_SWIFTNESS_ID) {
+    ids = ids.filter((id) => !inCombat(scenario, state, state.units[id]!));
+  }
+  if (targets.length === 0) return base;
+  if (ids.length === 0) return null;
+  if (maxTargets > 1) {
+    const ranked = [...ids].sort(
+      (a, b) =>
+        npcTargetScore(scenario, state, player, b) - npcTargetScore(scenario, state, player, a) ||
+        (a < b ? -1 : 1),
+    );
+    return { ...base, targets: ranked.slice(0, maxTargets) };
+  }
+  return { ...base, target: npcBest(scenario, state, player, ids)! };
+}
+
+/**
+ * The NPC's own set-up for a unit of `player` that one of the army's abilities sets up (I573): a
+ * second Argent Shard (Silver Simulacrum, Sorcerous Duplication), the masked unit Smoke and Mirrors
+ * swaps in, and the unit Silver Summoner or Summon Daemons of Tzeentch brings back; searched around
+ * the unit or units it must be set up by (else over the battlefield), the legal spot nearest the
+ * enemy, or null (no room: the baseline NPC's set-up passes).
+ */
+function npcSpot(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const { scenario } = engine;
+  const frame = state.stack[state.stack.length - 1];
+  if (frame?.t !== 'place') return null;
+  const unit = state.units[frame.unit];
+  if (!unit || unit.owner !== player) return null;
+  const st = readState(state, player);
+  const kind = frame.reason === 'relocate' ? frame.relocate?.kind : undefined;
+  const shard = kind === 'terrainSetUp' && isArgentShard(unit);
+  const smoke = kind === 'maw' && st.smoke?.substitute === unit.id;
+  const returning =
+    frame.reason === 'replacement' &&
+    (st.summoned?.unit === unit.id || st.daemons?.unit === unit.id);
+  if (!shard && !smoke && !returning) return null;
+  const anchors: { id: string; reach: number }[] = [];
+  if (returning) {
+    const near = frame.replacement?.near;
+    for (const id of near?.units ?? []) anchors.push({ id, reach: near!.range });
+  } else if (frame.relocate?.target) {
+    anchors.push({ id: frame.relocate.target, reach: frame.relocate.reach ?? DUPLICATION_RANGE });
+  }
+  const { width, height } = scenario.battlefield;
+  const points: { x: number; y: number }[] = [];
+  for (const { id, reach } of anchors) {
+    const around = state.units[id];
+    if (!around) continue;
+    const c = unitCentre(around);
+    points.push(c);
+    for (let r = 1; r <= reach; r += 1) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k * Math.PI) / 8;
+        points.push({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
+      }
+    }
+  }
+  if (anchors.length === 0) {
+    for (let x = 2; x < width; x += 2) for (let y = 2; y < height; y += 2) points.push({ x, y });
+  }
+  const foes = unitsOf(state, opponent(player)).filter((u) => isArmyUnit(scenario, u));
+  const gap = (p: { x: number; y: number }) =>
+    foes.reduce((m, u) => {
+      const c = unitCentre(u);
+      return Math.min(m, Math.hypot(c.x - p.x, c.y - p.y));
+    }, Infinity);
+  const ranked = points
+    .filter((p) => p.x > 0 && p.y > 0 && p.x < width && p.y < height)
+    .map((p) => ({ p, g: gap(p) }))
+    .sort((a, b) => a.g - b.g);
+  for (const { p } of ranked) {
+    for (const facing of [0, 90]) {
+      const placement = formPlacement(scenario, unit, p, facing);
+      if (engine.checkPlacement(state, placement).length === 0) return { t: 'place', placement };
+    }
+  }
+  return null;
+}
+
+/**
+ * True when `action` is legal, every unit it has the NPC set up (see `npcSpot`) finds a spot, and
+ * the same option is not offered again afterwards: so that the NPC never takes an ability that
+ * then lapses and is offered again, over and over.
+ */
+function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
+  if (action.t !== 'ability') return false;
+  const player = state.units[action.unit]?.owner;
+  if (player === undefined) return false;
+  try {
+    let next = engine.apply(state, action).state;
+    for (let i = 0; i < 4; i++) {
+      const frame = next.stack[next.stack.length - 1];
+      if (frame?.t !== 'place' || next.units[frame.unit]?.owner !== player) break;
+      if (frame.reason !== 'relocate' && frame.reason !== 'replacement') break;
+      const spot = npcSpot(engine, next, player);
+      if (!spot) {
+        // A set-up the NPC leaves to the baseline: fine, unless it is one of its own.
+        if (npcOwnSetUp(next, player, frame.unit)) return false;
+        break;
+      }
+      next = engine.apply(next, spot).state;
+    }
+    return !engine
+      .unitOptions(next, action.unit)
+      .some(
+        (o) =>
+          o.t === 'ability' &&
+          o.abilityId === action.abilityId &&
+          (o.choice ?? '') === (action.choice ?? ''),
+      );
+  } catch {
+    return false;
+  }
+}
+
+/** True when the unit is one that `npcSpot` sets up (it found no room for it). */
+function npcOwnSetUp(state: GameState, player: PlayerId, unitId: string): boolean {
+  const st = readState(state, player);
+  const unit = state.units[unitId];
+  return (
+    (!!unit && isArgentShard(unit)) ||
+    st.smoke?.substitute === unitId ||
+    st.summoned?.unit === unitId ||
+    st.daemons?.unit === unitId
+  );
+}
+
+/** The army's own options in its turn (`main`): the pack's, then its spells. */
+function npcMain(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  d: Extract<Decision, { kind: 'main' }>,
+): Action | null {
+  const { scenario } = engine;
+  const top = state.stack[state.stack.length - 1];
+  // A free cast (Compendium of Darkness, With Spell and Sword) or Magical Intervention.
+  if (top?.t === 'magicalIntervention') {
+    const caster = state.units[top.unit];
+    return caster ? npcLoreSpells(engine, state, player, [caster]) : null;
+  }
+  if (state.stack.length !== 0 || state.active !== player) return null;
+  const units = unitsOf(state, player);
+  if (d.phase === 'hero') {
+    // Smoke and Mirrors: a unit in combat with half its health or less swaps with a masked one.
+    for (const unit of units) {
+      const option = smokeUnitOption(scenario, state, unit, d)[0];
+      if (option?.t !== 'ability' || !npcNeedsRescue(scenario, state, unit)) continue;
+      const sub = npcMaskedPick(scenario, state, option.targets);
+      if (!sub) continue;
+      const action: Action = {
+        t: 'ability',
+        unit: unit.id,
+        abilityId: SMOKE_AND_MIRRORS_ID,
+        target: sub.id,
+      };
+      if (npcTakes(engine, state, action)) return action;
+    }
+    for (const unit of units) {
+      for (const option of dt6Options(scenario, state, unit, d)) {
+        if (option.t !== 'ability' || option.abilityId !== FUEL_FOR_THE_FLAMES_ID) continue;
+        const target = npcFuelTarget(scenario, state, option.targets);
+        const action: Action = {
+          t: 'ability',
+          unit: unit.id,
+          abilityId: FUEL_FOR_THE_FLAMES_ID,
+          ...(target ? { target } : {}),
+        };
+        if (target && npcTakes(engine, state, action)) return action;
+      }
+    }
+  }
+  if (d.phase === 'movement') {
+    for (const shard of shardsOf(state, player)) {
+      if (!duplicationChoices(state, shard).includes(DUPLICATE)) continue;
+      const action: Action = {
+        t: 'ability',
+        unit: shard.id,
+        abilityId: SORCEROUS_DUPLICATION_ID,
+        choice: DUPLICATE,
+      };
+      if (npcTakes(engine, state, action)) return action;
+    }
+  }
+  for (const unit of units) {
+    if (unit.status !== 'battlefield') continue;
+    for (const option of DISCIPLES_OF_TZEENTCH_EXTENSION.unitOptions!(scenario, state, unit, d)) {
+      if (option.t !== 'ability' || !npcGeneralUse(scenario, state, unit, option.abilityId))
+        continue;
+      const action = npcGeneralAction(
+        scenario,
+        state,
+        player,
+        unit.id,
+        option.abilityId,
+        option.targets,
+        option.maxTargets,
+        option.choice,
+      );
+      if (action && npcTakes(engine, state, action)) return action;
+    }
+  }
+  if (d.phase !== 'hero') return null;
+  const wizards = units.filter(
+    (u) => isTzeentch(scenario, u) && (profileOf(scenario, u).wizard ?? 0) > 0,
+  );
+  return npcLoreSpells(engine, state, player, wizards) ?? npcFocus(engine, state, player, d);
+}
+
+/** The army's reactions: the fate abilities, the rescue swaps and the free "any phase" abilities. */
+function npcReaction(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  options: readonly ReactionOption[],
+): Action | null {
+  const { scenario } = engine;
+  for (const o of options) {
+    if (o.ability !== 'pack' || !o.abilityId || !o.unit) continue;
+    const unit = state.units[o.unit];
+    if (!unit || unit.owner !== player) continue;
+    const [id, suffix] = splitId(o.abilityId);
+    const targets = o.targets ?? [];
+    let action: Action | null = null;
+    switch (id) {
+      case DESTINED_ARCANA_ID: {
+        const frame = state.stack[state.stack.length - 2];
+        if (frame?.t !== 'castReact') break;
+        const n = npcArcanaSpend(scenario, state, unit, frame.action.abilityId);
+        if (n > 0 && suffix === String(n))
+          action = { t: 'ability', unit: o.unit, abilityId: o.abilityId };
+        break;
+      }
+      case DESTINED_FOR_BATTLE_ID: {
+        const n = npcBattleSpend(scenario, state, unit);
+        if (n > 0 && suffix === String(n))
+          action = { t: 'ability', unit: o.unit, abilityId: o.abilityId };
+        break;
+      }
+      case SMOKE_AND_MIRRORS_ID: {
+        const sub = npcMaskedPick(scenario, state, targets);
+        const swap: Action = { t: 'ability', unit: o.unit, abilityId: id, target: sub?.id ?? '' };
+        if (sub && npcNeedsRescue(scenario, state, unit) && npcTakes(engine, state, swap)) {
+          action = swap;
+        }
+        break;
+      }
+      case LONG_IN_THE_PLANNING_ID: {
+        const target = npcPlanningTarget(scenario, state, player, targets);
+        if (target) action = { t: 'ability', unit: o.unit, abilityId: id, target };
+        break;
+      }
+      case SORCEROUS_DUPLICATION_ID: {
+        const use: Action = { t: 'ability', unit: o.unit, abilityId: o.abilityId };
+        if (suffix === DUPLICATE && npcTakes(engine, state, use)) action = use;
+        break;
+      }
+      case FUEL_FOR_THE_FLAMES_ID: {
+        const target = npcFuelTarget(scenario, state, targets);
+        if (target) action = { t: 'ability', unit: o.unit, abilityId: id, target };
+        break;
+      }
+      case DRIVEN_BY_DESTINY_ID:
+        // A free move, but not off an objective it contests.
+        if (!npcContests(scenario, state, unit))
+          action = { t: 'ability', unit: o.unit, abilityId: id };
+        break;
+      default:
+        if (!npcGeneralUse(scenario, state, unit, id)) break;
+        action = npcGeneralAction(scenario, state, player, o.unit, o.abilityId, targets);
+    }
+    if (!action) continue;
+    try {
+      engine.apply(state, action);
+    } catch {
+      continue;
+    }
+    return action;
+  }
+  return null;
+}
+
+/** The answers to the army's questions that the NPC does not leave to their defaults. */
+function npcChoice(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  const { scenario } = engine;
+  const frame = state.stack[state.stack.length - 1];
+  if (frame?.t !== 'packChoice' || frame.packId !== TZEENTCH_PACK_ID || frame.player !== player) {
+    return null;
+  }
+  const ids = frame.options.map((o) => o.id);
+  const stillMasked = (id: string): boolean => {
+    const unit = state.units[id];
+    return !!unit && unit.owner === player && isMasked(state, unit);
+  };
+  const pick = (picked: readonly string[]): Action =>
+    picked.length > 0 ? { t: 'choose', value: picked.join(',') } : { t: 'pass' };
+  switch (frame.key) {
+    case ILLUSIONS_KEY:
+      return pick(npcIllusionPicks(scenario, state, ids));
+    case SIMULACRUM_KEY:
+      return { t: 'choose', value: 'yes' };
+    case SERVE_KEY: {
+      const unit = state.units[String(frame.data?.unit ?? '')];
+      const allocate = state.stack[state.stack.length - 2];
+      const amount = allocate?.t === 'allocate' ? (allocate.pending[0]?.amount ?? 0) : 0;
+      if (!unit) return null;
+      const n = npcServeSpend(scenario, unit, amount, fatePoints(state, player));
+      return { t: 'choose', value: ids.includes(String(n)) ? String(n) : '0' };
+    }
+    case HIDEOUS_KEY: {
+      // Only a unit still masked (another question may have brought one back since).
+      const unit = npcMaskedPick(scenario, state, ids.filter(stillMasked));
+      return pick(unit ? [unit.id] : []);
+    }
+    case RETINUE_KEY: {
+      // The leader with the masked unit worth the most points, else alone.
+      const open = ids.filter((id) => id.split('>').every(stillMasked));
+      const best = open
+        .filter((id) => id.includes('>'))
+        .map((id) => ({ id, u: state.units[id.split('>')[1]!]! }))
+        .sort((a, b) => npcByPoints(scenario)(a.u, b.u))[0];
+      const leader = best?.id ?? open[0];
+      return pick(leader ? [leader] : []);
+    }
+    case FOLD_MASK_KEY: {
+      const rescue = ids
+        .map((id) => state.units[id]!)
+        .filter((u) => npcNeedsRescue(scenario, state, u))
+        .sort(npcByPoints(scenario))[0];
+      return pick(rescue ? [rescue.id] : []);
+    }
+    case FOLD_SET_KEY: {
+      // The masked unit worth the most points, by the anchor nearest the enemy.
+      const pairs = ids.map((id) => {
+        const [m, a] = id.split('>');
+        return { id, m: state.units[m!]!, a: state.units[a!]! };
+      });
+      const best = pairs.sort(
+        (x, y) =>
+          npcPoints(scenario, y.m) - npcPoints(scenario, x.m) ||
+          npcEnemyGap(scenario, state, x.a) - npcEnemyGap(scenario, state, y.a) ||
+          (x.id < y.id ? -1 : 1),
+      )[0];
+      return pick(best ? [best.id] : []);
+    }
+    case SIGIL_KEY: {
+      const sigil = state.units[String(frame.data?.sigil ?? '')];
+      if (!sigil) return null;
+      const r = npcSigilPick(scenario, state, sigil, ids.map(Number));
+      return { t: 'choose', value: String(r) };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The NPC plays Disciples of Tzeentch (DT8, I571 to I574). It spends fate points on Destined to
+ * Serve to keep a unit from being destroyed, on Destined Arcana to buy a casting roll down to 6 on
+ * the dice and on Destined for Battle to buy a charge to the nearest enemy down to 7, keeping 1
+ * back for Destined to Serve. It masks the Fatemaster at deployment, so that Bound Retinue brings
+ * it back with the masked unit worth the most points (the Chaos Spawn of A Twisted Fate), uses
+ * Smoke and Mirrors and Fold Reality to rescue a unit in combat with half its health or less, and
+ * Fold Reality to bring a masked unit back. It casts Wyrdflame Haze when a unit was set up this
+ * turn and the enemy shoots or casts, picks the Radiant Transmogrification result worth the most,
+ * takes a second Argent Shard (Silver Simulacrum, Sorcerous Duplication) set up as near the enemy
+ * as it may go, uses Magical Focus once no summon is left, Fuel for the Flames on the unit likeliest
+ * to be destroyed, Long in the Planning on an Arcanite unit the enemy can charge, and every other
+ * activated ability of the army against the target worth the most points (a friend in combat
+ * first). Other questions keep their defaults.
+ */
+export const DISCIPLES_OF_TZEENTCH_NPC: NpcHook = {
+  packId: TZEENTCH_PACK_ID,
+  factions: [TZEENTCH_FACTION],
+  chooseAction(engine, state, player) {
+    const d = engine.decision(state);
+    if (!d || d.player !== player || !isTzeentchArmy(engine.scenario, player)) return null;
+    switch (d.kind) {
+      case 'packChoice':
+        return npcChoice(engine, state, player);
+      case 'reaction':
+        return npcReaction(engine, state, player, d.options);
+      case 'place':
+        return npcSpot(engine, state, player);
+      case 'main':
+        return npcMain(engine, state, player, d);
+      default:
+        return null;
+    }
+  },
+};
+
+registerNpcHook(DISCIPLES_OF_TZEENTCH_NPC);

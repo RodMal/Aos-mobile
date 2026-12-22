@@ -67,6 +67,8 @@ The owner's tournament list (2026-12-16), from the GW app (General's Handbook 20
 
 DT8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: when to spend fate points (Destined to Serve before a unit would be destroyed, Destined Arcana when a cast would otherwise fail, Destined for Battle when a charge would otherwise fail), which units to mask by illusion at deployment and when to bring them back (Smoke and Mirrors, Hideous Unpredictability, Bound Retinue, Fold Reality), and the spells, Argent Shard and warscroll abilities of the built-in list first.
 
+Done in DT8 (2026-12-17): `DISCIPLES_OF_TZEENTCH_NPC` in `src/rules/factions/disciplesOfTzeentch.ts`, readings I571 to I574, tests in `disciplesOfTzeentchDt8.test.ts` and `tests/sim/disciples-of-tzeentch-dt8.test.ts`; `pnpm selfplay` takes `LISTS=tzeentch`, and the self-play against each faction is recorded in `docs/HANDOVER.md` (DT8 result).
+
 ## What only the owner can provide
 
 1. **The list**: given (above); its points disagree with the data, and the owner ruled to drop a Chaos Spawn (I500).

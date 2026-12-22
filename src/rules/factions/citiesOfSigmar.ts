@@ -248,7 +248,11 @@ function askFormUp(ctx: Ctx, player: PlayerId): void {
 function askPartners(ctx: Ctx, player: PlayerId, leadId: string): void {
   const lead = ctx.s.units[leadId];
   if (!lead || !formUpLeads(ctx.scenario, ctx.s, player).some((u) => u.id === leadId)) {
-    illegal('That unit cannot use Form Up now.');
+    // The pick was offered, but another question answered since (Radiant Transmogrification's
+    // mortal damage at the start of the hero phase) has left it without 2 partners: the pick
+    // lapses and Form Up is asked again with the units that can use it now (I575).
+    askFormUp(ctx, player);
+    return;
   }
   const partners = formUpPartners(ctx.scenario, ctx.s, lead);
   pushPackChoice(ctx, {
