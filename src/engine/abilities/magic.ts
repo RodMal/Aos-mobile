@@ -65,6 +65,7 @@ import {
   addEffect,
   baseRollReactionId,
   ritualPointsBarred,
+  enemyMagicDeclared,
   extraRollDieEffect,
   diceCastEffect,
   getAbility,
@@ -616,6 +617,35 @@ export function eligibleUnbinders(
   );
 }
 
+/** The Spell-eaters rule of `unit`, when it may use it against `caster`'s spell at `targets`. */
+function spellEaterOf(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  targets: readonly UnitState[],
+): AbilityDefinition['unbindsSpellAt'] {
+  if ((unit.castsUsed ?? 0) > 0) return undefined;
+  for (const a of abilitiesOf(scenario, unit)) {
+    const rule = getAbility(a.id)?.unbindsSpellAt;
+    if (rule?.can(scenario, state, unit, targets)) return rule;
+  }
+  return undefined;
+}
+
+/** Enemy units that can unbind this spell only because of whom it targets (Spell-eaters). */
+function spellEaters(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+  targets: readonly UnitState[],
+): UnitState[] {
+  if (targets.length === 0) return [];
+  return unitsOf(state, opponent(caster.owner)).filter(
+    (u) =>
+      spellEaterOf(scenario, state, u, targets) && unitsWithin(scenario, caster, u, UNBIND_RANGE),
+  );
+}
+
 function markAbilityAttempted(
   state: GameState,
   unit: UnitState,
@@ -836,6 +866,7 @@ function castSucceeded(
         ...eligibleUnbinders(ctx.scenario, ctx.s, relay ?? unit),
         ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
         ...(focus ? eligibleUnbinders(ctx.scenario, ctx.s, focus) : []),
+        ...spellEaters(ctx.scenario, ctx.s, unit, targets ?? (target ? [target] : [])),
       ].map((u) => [u.id, u]),
     ).values(),
   ];
@@ -1047,6 +1078,9 @@ export function declareAbility(
 
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
   if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
+  if (def.kind === 'spell' || def.kind === 'summon' || def.kind === 'prayer') {
+    enemyMagicDeclared(ctx, unit);
+  }
 
   if (def.kind === 'spell' || def.kind === 'summon') {
     // Arcane Passage (I213): the next non-Summon spell this phase, +1 to its casting value.
@@ -1253,7 +1287,7 @@ export function declareAbility(
       }
       // Miscast: the spell fails, D3 mortal damage to the caster, and it cannot use more
       // spells this phase. Its power level is not used up: it may still unbind and banish.
-      unit.miscast = true;
+      if (!unitGrants(ctx.scenario, ctx.s, unit).castsAfterMiscast) unit.miscast = true;
       if (unitGrants(ctx.scenario, ctx.s, unit).noMiscastDamageFor?.includes(def.id)) {
         ctx.events.push({ t: 'note', text: `${unit.name} takes no miscast damage.` });
         return;
@@ -1620,6 +1654,12 @@ export function resolvePendingSpell(
 
   if (unbinderId) {
     const unbinder = unitById(ctx.s, unbinderId);
+    const eater = spellEaterOf(
+      ctx.scenario,
+      ctx.s,
+      unbinder,
+      (frame.targets ?? (frame.target ? [frame.target] : [])).map((id) => unitById(ctx.s, id)),
+    );
     if (hasDizzyingRage(ctx.s, unbinder)) spendDizzyingRage(ctx.s, unbinder);
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
@@ -1629,6 +1669,7 @@ export function resolvePendingSpell(
       dice[1] +
       supremeUnbindBonus(ctx.scenario, unbinder) +
       unbindBonus +
+      (eater?.bonus ?? 0) +
       (unitGrants(ctx.scenario, ctx.s, unbinder).unbindBonus ?? 0);
     const unbound = total > frame.roll;
     ctx.events.push({
@@ -1641,7 +1682,10 @@ export function resolvePendingSpell(
       castTotal: frame.roll,
       unbound,
     });
-    if (unbound) return;
+    if (unbound) {
+      eater?.after(ctx, unbinder, caster);
+      return;
+    }
   }
 
   if (

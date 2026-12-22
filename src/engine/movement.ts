@@ -23,6 +23,7 @@ import {
   aliveIndices,
   CHARGE_END_RANGE,
   COMBAT_RANGE,
+  footprintsWithin,
   DIST_EPS,
   footprintWhollyWithin,
   gapToEnemies,
@@ -130,6 +131,8 @@ export interface PlaceRules {
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
   replacement?: {
     near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
+    /** Evocation of Death: in combat with no enemy units but these. */
+    combatOnlyWith?: readonly UnitId[];
     edge?: number;
     anywhere?: boolean;
     /** Awaken Slumbering Spirits: wholly within `range` of this terrain feature. */
@@ -305,6 +308,23 @@ export function checkMovePlacement(
         message: 'Cannot be set up within 9" of the Shards of Valagharr.',
         models: drained,
       });
+    }
+    // Evocation of Death: in combat with no enemy units but those named.
+    const only = rules.replacement?.combatOnlyWith;
+    if (only) {
+      const others = unitsOf(state, opponent(unit.owner)).filter((e) => !only.includes(e.id));
+      const engaged = placement.models.filter((m) =>
+        others.some((e) =>
+          footprintsWithin([ends.get(m.i)!], unitFootprints(scenario, e), COMBAT_RANGE),
+        ),
+      );
+      if (engaged.length > 0) {
+        violations.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message: `Can only be set up in combat with ${only.map((id) => state.units[id]?.name ?? id).join(' or ') || 'no enemy unit'}.`,
+          models: engaged.map((m) => m.i),
+        });
+      }
     }
     const minGapReq = rules.minEnemyGap ?? 9;
     if (minGapReq > 0) {

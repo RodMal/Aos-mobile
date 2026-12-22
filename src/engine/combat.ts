@@ -422,7 +422,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
             ...(extra.wound ? { wound: true } : {}),
           }
         : glamour;
-    const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
+    const targetGrants = unitGrants(scenario, s, target);
+    const hitFailsUpTo = targetGrants.unmodifiedHitsFailUpTo ?? 0;
+    const woundFailsUpTo = targetGrants.unmodifiedWoundsFailUpTo ?? 0;
     // Powder Gnoblars: hit rolls of 1 re-rolled in a Shoot ability.
     const hitOneRerolls = frame.mode === 'shoot' ? hitOneRerollsOf(scenario, s, attacker) : 0;
     // Gnoblar Minions: every failed hit roll is re-rolled.
@@ -442,6 +444,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
+        ...(woundFailsUpTo > 0 ? { woundFailsUpTo } : {}),
         ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
         ...(rerollHits ? { rerollFailed: { hit: true } } : {}),
         chooseReroll: (kind, die) => {

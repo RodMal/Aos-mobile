@@ -328,6 +328,8 @@ export type Frame =
          * the Sylvaneth creeping overgrowth. `wholly`: wholly within (Celestial Reinforcements).
          */
         near?: { units: UnitId[]; range: number; wholly?: boolean };
+        /** Evocation of Death: in combat with no enemy units but these. */
+        combatOnlyWith?: UnitId[];
         /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
         edge?: number;
         /** The Slaughterborn: anywhere on the battlefield, in place of the creeping overgrowth. */
@@ -751,6 +753,14 @@ export interface Relocation {
   objectiveGap?: number;
   /** `terrainSetUp`: wholly within the owner's territory. */
   ownTerritory?: boolean;
+  /** `terrainSetUp`: wholly outside the enemy's territory (Sepulchral Apparitions). */
+  outsideEnemyTerritory?: true;
+  /** More than `range` from each of these units (Nexuses of Grief: 12" apart). */
+  apart?: { units: UnitId[]; range: number };
+  /** Within `range` of at least one of these units (Hungry Crypts: a friendly Nighthaunt unit). */
+  nearAny?: { units: UnitId[]; range: number };
+  /** `emerge`: `target` must be wholly within `reach` of the unit too (Passage Through the Underworlds). */
+  mutual?: true;
 }
 
 export type PlaceReason =
@@ -782,7 +792,9 @@ export type MortalFollowUp =
       nearby: UnitId[];
     }
   /** If any model was slain, `amount` more mortal damage on the same unit (Exsanguinating Glare). */
-  | { kind: 'ifSlain'; amount: number; source: string };
+  | { kind: 'ifSlain'; amount: number; source: string }
+  /** If any model was slain, this effect is laid on the same unit (Ghostly Howl). */
+  | { kind: 'ifSlainEffect'; effect: ActiveEffect };
 
 export interface GameState {
   /** The seed the game started from; `rng` is the current generator state. */
@@ -1138,6 +1150,7 @@ export type CommandId =
   | 'silverSummoner'
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
   | 'summonDaemonsOfTzeentch'
+  | 'etherealTranslocation'
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
