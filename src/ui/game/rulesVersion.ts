@@ -4,11 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-<<<<<<< HEAD
-export const RULES_VERSION = 110;
-=======
 export const RULES_VERSION = 111;
->>>>>>> task/SE1-scorched-earth
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -54,10 +50,7 @@ export const RULES_VERSION = 111;
 // 108 — SY8: enemy faction terrain can be shot at.
 // 109 — SY9: combat phase abilities can pick enemy faction terrain.
 // 110 — NH4 to NH7: the abilities of Nighthaunt.
-<<<<<<< HEAD
-=======
 // 111 — SE1: the Scorched Earth battle tactic card, in the Nighthaunt list.
->>>>>>> task/SE1-scorched-earth
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
