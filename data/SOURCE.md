@@ -18,4 +18,6 @@ The script refuses a source at another data commit than the pin above, and refus
 
 **December 2026 points.** By the owner's exception (2026-12-16, I299), the December 2026 battlescroll points are applied on top of this data by `src/data/pointsUpdate.ts`, because the pinned fork has no December update yet. The JSON here still holds the November values. A data refresh that brings the December points replaces the override: delete its entries then.
 
+**Scorched Earth.** The battle tactic card of the December 2026 update is not in the pinned fork either. `src/data/extraTactics.ts` has its text, written from the picture of the card that the owner supplied on 2026-12-22 (SE1). `TACTIC_CARDS` drops it by itself once the data has a card of that name; its rules (`src/rules/core/tactics/scorchedEarth.ts`) then need the data's id.
+
 Never edit the JSON under `factions/`, `lores.json` or `ruleset.json` by hand. Rule behaviour lives in `src/rules`, keyed by the ability ids in this data.

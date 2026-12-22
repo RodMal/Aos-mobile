@@ -254,6 +254,8 @@ export interface PlayerState {
   fugitiveUnit?: UnitId | null;
   /** `round:turnIndex` of the turn in which this player last set up a further Awakened Wyldwood. */
   wyldwoodSetUpTurn?: string;
+  /** Terrain features and objectives this player has set ablaze (Scorched Earth), by id. */
+  ablaze?: string[];
   /** Terrain feature ID chosen as the enemy hideout for Blazing Onslaught. */
   hideoutTerrain?: string | null;
   /** Per-army state owned by private faction packs (P1), by pack id. */
@@ -585,6 +587,7 @@ export type Frame =
    * abilities so it resolves first (I111).
    */
   | EndGrowthFrame
+  | SetAblazeFrame
   /**
    * Vengeance of Azyr. `pick`: `player` picks up to 3 units. Then for each unit in `queue` (the
    * first is current): `pile` is its pile-in (a `place` frame is pushed on top), `strike` its
@@ -616,6 +619,12 @@ export type Frame =
       player: PlayerId;
       units: UnitId[];
     };
+
+/** End of `player`'s turn: Set Ablaze is asked once their other end-of-turn abilities are done. */
+export interface SetAblazeFrame {
+  t: 'setAblaze';
+  player: PlayerId;
+}
 
 /**
  * End of a turn: `player`'s Endless Growth. `settle` runs it target by target (`advanceEndlessGrowth`)

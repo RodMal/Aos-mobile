@@ -30,7 +30,7 @@ Several exist for other factions already.
 
 The owner's default list (2026-12-22): `NIGHTHAUNT_QUICKSILVER_GHEISTS`, "Nighthaunt: Quicksilver Gheists". `checkList`: legal, 1960/2000 points, 82 models, as the owner's list builder prints it.
 
-- Quicksilver Gheists (20); Lore of the Underworlds; Krondspine Incarnate; Siege of Ashes and Blazing Onslaught (the owner's second card is Scorched Earth, I902); the free Nexus of Grief, which the list as sent did not name.
+- Quicksilver Gheists (20); Lore of the Underworlds; Krondspine Incarnate; Siege of Ashes and Scorched Earth; the free Nexus of Grief, which the list as sent did not name.
 - General's Regiment: Krulghast Cruciator (General; Lightshard of the Harvest Moon, Ruler of the Spectral Hosts); reinforced Chainrasps; two more Chainrasps.
 - Regiment 1: Awlrach the Drowner; Bladegheist Revenants. Regiment 2: Reikenor the Grimhailer; reinforced Dreadscythe Harridans (Cowards and Deserters); Guardian of Souls. Regiment 3: Scriptor Mortis; two Spirit Hosts (Scourge of Aqshy). Regiment 4: Lord Vitriolic.
 
@@ -52,7 +52,7 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 
 - **I900**: the Nexus of Grief has no size in the data ("Use model"). It uses the data's stand-in, about 6" by 4". What does the real piece measure?
 - **I901**: the owner's list prints the Krulghast Cruciator at 160 and the Bladegheist Revenants at 190; the pinned data says 150 and 200. The list's prices are used (`src/data/pointsUpdate.ts`), as for Khazalite Holds (I720). The total is the same either way. The rest of the faction keeps November's points.
-- **I902**: the owner's list names the battle tactic card Scorched Earth, which the pinned data does not have. Blazing Onslaught stands in. Which card should it be?
+- **I902** (settled 2026-12-22): the owner's list names the battle tactic card Scorched Earth, which the pinned data does not have. The owner supplied a picture of the card (December 2026 update) and asked for it: it is in `src/data/extraTactics.ts`, for every army (SE1).
 - **I903**: Ethereal ("ignore negative modifiers to save rolls") also ignores Rend, which is a negative modifier to the save roll.
 - **I904**: the Deployment Phase abilities (Sepulchral Apparitions, Chilling Horde) are asked once both armies are set up, before the first turn. Without a first Nexus on the battlefield there are no further ones.
 - **I905**: the Mirror of Echoing Failures is used by itself on the first enemy spell or prayer near its bearer each phase, as it costs nothing. A prayer that is not answered counts as failed, points kept or not.
@@ -63,7 +63,8 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 - **I910**: Curse of Loyalty adds 3 to control scores once, however many Dreadblade Harrows charged.
 - **I911**: Corrosive Mist hurts the other enemy units in the target's combat range, not the target itself.
 - **I912**: while the Briar Queen lives she is the last model of her unit to be slain.
+- **I913** (Scorched Earth): Set Ablaze is asked after the player's other end-of-turn abilities and before tactics are scored. Each unit sets one thing ablaze, and two units cannot pick the same one. A terrain feature with any part in friendly territory is within it, and so is an objective whose centre is (as the other cards count them). A unit in combat that did not attack can be picked. An objective that has left the battlefield no longer counts. Ignite needs at least one Place of Power on the battlefield.
 
 ## What only the owner can provide
 
-1. **The size of a Nexus of Grief**, the second tactic card (I902), and rulings on the readings above.
+1. **The size of a Nexus of Grief**, and rulings on the readings above.

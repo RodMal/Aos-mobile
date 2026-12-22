@@ -23,6 +23,8 @@ import { adjustDrag, hitTest, pick, snapPoint, type HitTarget } from './hitTest.
 import {
   Defs,
   LabelsLayer,
+  AblazeLayer,
+  OptionMarksLayer,
   OvergrowthLayer,
   FlaggedTerrainLayer,
   OvergrowthReachLayer,
@@ -426,6 +428,8 @@ export function Board() {
         <RangeLayer />
         <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
+        <AblazeLayer />
+        <OptionMarksLayer />
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />

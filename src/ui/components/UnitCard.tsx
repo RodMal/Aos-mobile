@@ -10,10 +10,9 @@ import { AbilityView } from './AbilityView.js';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="stat">
-      <span className="stat-value">{value}</span>
-      <span className="stat-label">{label}</span>
-    </div>
+    <span className="stat">
+      <span className="stat-label">{label}</span> <span className="stat-value">{value}</span>
+    </span>
   );
 }
 
@@ -22,6 +21,7 @@ function moveText(p: UnitProfile, move: number): string {
   return p.move > 0 ? `${move}"` : '–';
 }
 
+/** The unit's characteristics on one line, and how much of it is left. */
 export function StatLine({ unit }: { unit: UnitState }) {
   const p = profileFor(unit);
   const state = useGameState();
@@ -34,8 +34,8 @@ export function StatLine({ unit }: { unit: UnitState }) {
       <Stat label="Save" value={p.save >= 7 ? '–' : `${p.save}+`} />
       <Stat label="Control" value={String(p.control)} />
       {ward !== undefined && <Stat label="Ward" value={`${ward}+`} />}
-      <Stat label="Models" value={`${alive}/${unit.models.length}`} />
-      <Stat label="Damage" value={String(unit.damage)} />
+      {unit.models.length > 1 && <Stat label="Models" value={`${alive}/${unit.models.length}`} />}
+      {unit.damage > 0 && <Stat label="Damage" value={String(unit.damage)} />}
     </div>
   );
 }
