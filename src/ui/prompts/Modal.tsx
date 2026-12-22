@@ -113,8 +113,14 @@ export function PeekBar({
   /** What is waiting: "Reaction", "Pick the fugitive"... */
   label?: string;
 }) {
+  const overDrawer = useUi((s) => s.drawer !== null);
   return (
-    <div className="peek-bar" data-testid="reaction-bar" role="region" aria-label={label}>
+    <div
+      className={`peek-bar ${overDrawer ? 'low' : ''}`}
+      data-testid="reaction-bar"
+      role="region"
+      aria-label={label}
+    >
       <span className="peek-label">{label} waiting</span>
       <button
         className="btn primary"
