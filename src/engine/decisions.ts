@@ -4,7 +4,8 @@ import { effectOnlyGrants, getAbility, unitGrants } from './abilities/effects.js
 import { placeOfPowerReplacements } from './terrain.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
-import { checkMovePlacement } from './movement.js';
+import { checkMovePlacement, type PlaceRules } from './movement.js';
+import { travelDistances } from './route.js';
 import { inCombat, isFactionTerrainUnit, opponent, profileOf, unitById } from './query.js';
 import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
@@ -44,6 +45,7 @@ import {
   type Decision,
   type GameState,
   type Placement,
+  type PlaceReason,
   type PlayerId,
   type ReactionOption,
   type Scenario,
@@ -499,28 +501,16 @@ export function targetOptions(
   return unit ? weaponTargets(scenario, state, unit, mode) : [];
 }
 
-export function checkPlacement(
+/** The limits of the move or set-up `moving` is making now, as `checkMovePlacement` reads them. */
+function placeRules(
   scenario: Scenario,
   state: GameState,
-  placement: Placement,
-): Violation[] {
-  const d = decision(scenario, state);
-  if (!d || d.kind !== 'place') {
-    return [{ code: 'BLOCKED', message: 'No unit is being placed right now.' }];
-  }
-  if (placement.unit !== d.unit) {
-    return [{ code: 'WRONG_MODELS', message: 'That is not the unit being placed.' }];
-  }
-  if (d.reason === 'deploy') {
-    return checkDeployPlacement(scenario, state, unitById(state, d.unit), placement);
-  }
-  if (d.reason === 'setUp') {
-    return checkWyldwoodSetUp(scenario, state, unitById(state, d.unit), placement);
-  }
+  moving: UnitState,
+  d: { reason: PlaceReason; allowance: number },
+): PlaceRules {
   const top = state.stack[state.stack.length - 1];
-  const moving = unitById(state, d.unit);
   const chargeLimit = d.reason === 'charge' ? chargeRestriction(scenario, state, moving) : null;
-  const base = checkMovePlacement(scenario, state, moving, placement, {
+  return {
     reason: d.reason,
     allowance: d.allowance,
     ...(top?.t === 'place' && top.caster ? { caster: top.caster } : {}),
@@ -552,7 +542,54 @@ export function checkPlacement(
     ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
-  });
+  };
+}
+
+/**
+ * How far each model travels in `placement`, by model index: straight and climbing what is in the
+ * way, or the way round other models, spires and combat ranges where it has to go round.
+ */
+export function moveDistances(
+  scenario: Scenario,
+  state: GameState,
+  placement: Placement,
+): Map<number, number> {
+  const d = decision(scenario, state);
+  const unit = unitById(state, placement.unit);
+  const rules: PlaceRules =
+    d?.kind === 'place' && d.unit === unit.id
+      ? placeRules(scenario, state, unit, d)
+      : { reason: 'normal', allowance: 0 };
+  return travelDistances(scenario, state, unit, placement, rules);
+}
+
+export function checkPlacement(
+  scenario: Scenario,
+  state: GameState,
+  placement: Placement,
+): Violation[] {
+  const d = decision(scenario, state);
+  if (!d || d.kind !== 'place') {
+    return [{ code: 'BLOCKED', message: 'No unit is being placed right now.' }];
+  }
+  if (placement.unit !== d.unit) {
+    return [{ code: 'WRONG_MODELS', message: 'That is not the unit being placed.' }];
+  }
+  if (d.reason === 'deploy') {
+    return checkDeployPlacement(scenario, state, unitById(state, d.unit), placement);
+  }
+  if (d.reason === 'setUp') {
+    return checkWyldwoodSetUp(scenario, state, unitById(state, d.unit), placement);
+  }
+  const top = state.stack[state.stack.length - 1];
+  const moving = unitById(state, d.unit);
+  const base = checkMovePlacement(
+    scenario,
+    state,
+    moving,
+    placement,
+    placeRules(scenario, state, moving, d),
+  );
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {
     return [...base, ...relocateViolations(scenario, state, moving, placement, top.relocate)];
   }

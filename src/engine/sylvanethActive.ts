@@ -17,7 +17,7 @@ import { healUnit, inflictMortalDamage } from './damage.js';
 import { usedThisTurn } from './relocate.js';
 import {
   enemiesInCombat,
-  enemiesWithin,
+  enemiesOrTerrainWithin,
   hasKeyword,
   profileOf,
   unitWhollyWithin,
@@ -93,7 +93,10 @@ export function lifebloomOptions(
   return lifebloomUsable(scenario, state, unit) ? [option(LIFEBLOOM_ID, 'Lifebloom', [])] : [];
 }
 
-/** Living Battering Ram's targets for a unit that charged this turn: visible enemies within 1". */
+/**
+ * Living Battering Ram's targets for a unit that charged this turn: visible enemies within 1",
+ * enemy faction terrain included (I831).
+ */
 export function batteringRamTargets(
   scenario: Scenario,
   state: GameState,
@@ -101,7 +104,7 @@ export function batteringRamTargets(
 ): string[] {
   if (!has(scenario, unit, LIVING_BATTERING_RAM_ID) || !usable(scenario, unit)) return [];
   if (!unit.charged || usedThisTurn(state, unit, LIVING_BATTERING_RAM_ID)) return [];
-  return enemiesWithin(scenario, state, unit, RAM_RANGE)
+  return enemiesOrTerrainWithin(scenario, state, unit, RAM_RANGE)
     .filter((e) => isUnitVisible(scenario, state, unit, e))
     .map((e) => e.id);
 }
