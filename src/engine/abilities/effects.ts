@@ -175,10 +175,10 @@ function lateAuraDefinitions(): AbilityDefinition[] {
 
 /** Each aura (or late aura) definition's place in its list, by ability id. */
 const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
-/** The answers of `aurasCarried`: ability lists are never changed once made. */
+/** The answers of `aurasCarried`, each for as long as its ability list has the same length. */
 const aurasKnown = new WeakMap<
   AbilityDefinition[],
-  WeakMap<readonly { id: string }[], AbilityDefinition[]>
+  WeakMap<readonly { id: string }[], { count: number; defs: AbilityDefinition[] }>
 >();
 
 /**
@@ -193,8 +193,11 @@ function aurasCarried(
   let known = aurasKnown.get(defs);
   if (!known) aurasKnown.set(defs, (known = new WeakMap()));
   let carried = known.get(abilities);
-  if (!carried) known.set(abilities, (carried = findAuras(defs, abilities)));
-  return carried;
+  if (carried?.count !== abilities.length) {
+    carried = { count: abilities.length, defs: findAuras(defs, abilities) };
+    known.set(abilities, carried);
+  }
+  return carried.defs;
 }
 
 function findAuras(
@@ -1248,7 +1251,7 @@ export function reachedThroughOvergrowth(
 /** `abilitiesOf` a unit with enhancements: one list for as long as its profile's is the same. */
 const enhancedAbilities = new WeakMap<
   readonly object[],
-  { own: readonly { id: string }[]; count: number; all: readonly { id: string }[] }
+  { own: readonly { id: string }[]; all: readonly { id: string }[] }
 >();
 
 /** Every ability of `unit`: its warscroll's and those of the enhancements it carries. */
@@ -1258,11 +1261,10 @@ export function abilitiesOf(scenario: Scenario, unit: UnitState): readonly { id:
   if (!army || unit.enhancementsLost || army.enhancements.length === 0) return profile.abilities;
   const { enhancements } = army;
   const known = enhancedAbilities.get(enhancements);
-  if (known && known.own === profile.abilities && known.count === enhancements.length) {
-    return known.all;
-  }
+  const count = profile.abilities.length + enhancements.length;
+  if (known?.own === profile.abilities && known.all.length === count) return known.all;
   const all = [...profile.abilities, ...enhancements.map((e) => e.ability)];
-  enhancedAbilities.set(enhancements, { own: profile.abilities, count: enhancements.length, all });
+  enhancedAbilities.set(enhancements, { own: profile.abilities, all });
   return all;
 }
 
