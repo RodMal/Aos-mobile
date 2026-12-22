@@ -33,7 +33,6 @@ const TITLES: Record<string, string> = {
   deploy: 'Deploy',
   setUp: 'Set up',
   replacement: 'Set up replacement',
-  relocate: 'Set up again',
 };
 
 function Tool({
@@ -119,6 +118,8 @@ export function PlacePanel() {
                           : finePointer()
                             ? 'Drag anywhere to move the unit. The wheel zooms; Enter confirms.'
                             : 'Drag anywhere to move the unit. Two fingers pan and zoom.';
+  // A set-up is not a move: no distance to spend, none to report.
+  const settingUp = ['deploy', 'summon', 'setUp', 'replacement', 'relocate'].includes(d.reason);
   const canForwardToVictory =
     d.reason === 'charge' &&
     !unit.chargeRerolled &&
@@ -137,7 +138,9 @@ export function PlacePanel() {
     <div className="panel place-panel" data-testid="place-panel">
       <header className="place-head">
         <h2 className="panel-title">
-          {TITLES[d.reason] ?? 'Place'} {unit.name}
+          {d.reason === 'relocate'
+            ? `Set up ${unit.name} again`
+            : `${TITLES[d.reason] ?? 'Place'} ${unit.name}`}
         </h2>
         <p className="panel-hint">
           {d.reason === 'setUp'
@@ -146,7 +149,7 @@ export function PlacePanel() {
               ? 'Set up · see the limits below'
               : reach
                 ? `Wholly within ${inches(reach.range)} of ${reach.caster.name}`
-                : Number.isFinite(d.allowance)
+                : Number.isFinite(d.allowance) && !settingUp
                   ? `Up to ${inches(d.allowance)}`
                   : 'Anywhere legal'}
           {diceText}
@@ -192,7 +195,7 @@ export function PlacePanel() {
           : fromCaster
             ? `${fromCaster}. Ready to confirm.`
             : dist > 0.05
-              ? `Moved ${inches(Math.round(dist * 10) / 10)}. Ready to confirm.`
+              ? `${settingUp ? '' : `Moved ${inches(Math.round(dist * 10) / 10)}. `}Ready to confirm.`
               : note}
       </p>
       {setUp && (

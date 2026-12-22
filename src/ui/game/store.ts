@@ -278,7 +278,12 @@ export function buildLog(session: Session): LogEntry[] {
       if (line) out.push({ ...line, id: id++, round });
     }
   };
-  push(session.startEvents, session.state.units);
+  // The set-up events announce a first turn that the pre-battle choices can still give to the
+  // other side; the engine announces the real one once they are made.
+  push(
+    session.startEvents.filter((e) => e.t !== 'turnStart' && e.t !== 'phaseStart'),
+    session.state.units,
+  );
   for (const h of session.history) push(h.events, h.before.units);
   logCache.set(session.history, out);
   return out;

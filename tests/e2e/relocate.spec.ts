@@ -24,7 +24,7 @@ test("Huntmaster's Strike: offered at the end of the turn, then the unit is set 
   // The unit is now being set up again; skipping leaves it where it stands.
   const panel = page.getByTestId('place-panel');
   await expect(panel).toBeVisible();
-  await expect(panel).toContainText('Set up again');
+  await expect(panel).toContainText(/Set up .+ again/);
   await page.screenshot({ path: `test-results/huntmaster-place-${info.project.name}.png` });
 });
 
