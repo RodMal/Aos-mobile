@@ -1,0 +1,46 @@
+1960/2000 pts
+
+Nighthaunt
+Quicksilver Gheists (20)
+General's Handbook 2026-27
+Drops: 5
+Wounds: 153
+Spell Lore - Lore of the Underworlds
+Manifestation Lore - Krondspine Incarnate
+
+Battle Tactic Cards: Siege of Ashes, Scorched Earth
+
+General's Regiment
+Krulghast Cruciator (160)
+• General
+• Lightshard of the Harvest Moon
+• Ruler of the Spectral Hosts
+Chainrasps (200)
+• Reinforced
+Chainrasps (100)
+Chainrasps (100)
+
+Regiment 1
+Awlrach the Drowner (110)
+Bladegheist Revenants (190)
+
+Regiment 2
+Reikenor the Grimhailer (180)
+Dreadscythe Harridans (380)
+• Reinforced
+• Cowards and Deserters (10)
+Guardian of Souls (100)
+
+Regiment 3
+Scriptor Mortis (90)
+Spirit Hosts (Scourge of Aqshy) (100)
+Spirit Hosts (Scourge of Aqshy) (100)
+
+Regiment 4
+Lord Vitriolic (120)
+
+
+Created with Sigdex: sigdex.io
+App Version: 26.1.1
+Server Version: 4.2.4
+Data Version: v44

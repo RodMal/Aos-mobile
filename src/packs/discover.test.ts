@@ -29,6 +29,7 @@ describe('pack discovery', () => {
         'blades-of-khorne',
         'disciples-of-tzeentch',
         'khazalite-holds',
+        'nighthaunt',
       ]);
   });
 
