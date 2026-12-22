@@ -36,7 +36,8 @@ const EnvelopeSchema = z.object({
   schemaVersion: z.union([z.string(), z.number().int()]),
   rulesVersion: z.number().int(),
   npcVersion: z.number().int(),
-  deviceId: z.string(),
+  /** Absent in a file made for sharing without it. */
+  deviceId: z.string().optional(),
   record: RecordSchema,
 });
 

@@ -199,25 +199,22 @@ export interface LostComparison {
 
 /**
  * Plays every position of `game` on with each challenger and with `champion` in the loser's seat,
- * always against `champion` and on the same dice seeds. One comparison for each challenger; none
- * when the game has no positions.
+ * always against `rival` (the champion unless given) and on the same dice seeds. One comparison
+ * for each challenger; none when the game has no positions.
  */
 export function compareGame(
   game: LostGame,
   challengers: readonly NpcConfig[],
   champion: NpcConfig,
   samples: number,
+  rival: NpcConfig = champion,
 ): LostComparison[] {
   const { engine } = game;
   const n = game.positions.length;
   if (n === 0) return [];
-  const own = game.positions.map((p) =>
-    playOn(engine, p.state, p.loser, champion, champion, samples),
-  );
+  const own = game.positions.map((p) => playOn(engine, p.state, p.loser, champion, rival, samples));
   return challengers.map((c) => {
-    const theirs = game.positions.map((p) =>
-      playOn(engine, p.state, p.loser, c, champion, samples),
-    );
+    const theirs = game.positions.map((p) => playOn(engine, p.state, p.loser, c, rival, samples));
     const gain = (k: keyof PlayOn) => theirs.reduce((s, r, i) => s + r[k] - own[i]![k], 0) / n;
     return { matchup: game.matchup, margin: gain('margin'), wins: gain('wins') };
   });

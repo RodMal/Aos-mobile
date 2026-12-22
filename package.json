@@ -30,7 +30,8 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",
     "game-hashes": "tsx scripts/game-hashes.ts",
-    "games:fetch": "tsx scripts/games-fetch.ts"
+    "games:fetch": "tsx scripts/games-fetch.ts",
+    "games:digest": "tsx scripts/games-digest.ts"
   },
   "dependencies": {
     "react": "19.3.1",
