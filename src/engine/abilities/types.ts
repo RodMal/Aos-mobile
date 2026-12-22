@@ -414,6 +414,21 @@ export interface AbilityDefinition {
     state: GameState,
   ) => Weapon;
   /**
+   * A battle trait: the weapon as `unit`, any unit of an army that has the trait, uses it
+   * (Gazul, Remember the Fallen!: +1 Attacks while half its models are slain).
+   */
+  battleTraitWeaponFor?: (
+    unit: UnitState,
+    weapon: Weapon,
+    scenario: Scenario,
+    state: GameState,
+  ) => Weapon;
+  /**
+   * While an ActiveEffect of this id is on a unit, it can use the 'Unbind' ability as if it had
+   * Wizard (1), even with no power level of its own (Molten Blessing).
+   */
+  effectUnbindsAsWizard?: boolean;
+  /**
    * While an ActiveEffect with `effect.id === def.id` is on a unit (`targetUnit`), the next
    * casting or chanting roll it makes rolls one extra dice and keeps the highest (2 of 3 for a
    * casting roll, 1 of 2 for a chanting roll); the effect is then used up.

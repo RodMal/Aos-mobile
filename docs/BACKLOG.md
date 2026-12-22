@@ -38,29 +38,21 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Khazalite Holds (KH) first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), then what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
-### KH4 Grudge marks, battle traits and the Magmic Battleforge
-
-- **Tier**: sonnet+review
-- **Touches**: engine, rules, ui/sheet
-- **Done when**: grudge marks are kept per unit, shown on the unit, and read through one helper that also counts temporary marks; the 9 battle traits (one Ancestral Vow a round) and the Battleforge's 2 abilities work, one test each.
-
 ### KH5 Khazalite Holds formations and enhancements
 
-- **After KH4**
 - **Tier**: sonnet+review
 - **Touches**: rules
 - **Done when**: the 4 formations, 3 heroic traits, 3 artefacts and 3 Marks of Vulcatrix work, one test each.
 
 ### KH6 Khazalite Holds warscrolls
 
-- **After KH4**; one PR per batch, the built-in list's batches first
+- One PR per batch, the built-in list's batches first
 - **Tier**: sonnet+review
 - **Touches**: engine, rules
 - **Done when**: all 87 warscroll abilities work, one test each. Batches: **KH6a** Kromdron infantry and artillery (13), **KH6b** Kromdron heroes and the Gholems (21), **KH6c** Grimmdron infantry, the Grimhold Exile and Gotrek (17), **KH6d** Grimmdron heroes on foot (20), **KH6e** the Magmadroths (16).
 
 ### KH7 Khazalite Holds lores and manifestations
 
-- **After KH4**
 - **Tier**: sonnet+review
 - **Touches**: engine, rules
 - **Done when**: the 6 spells, 6 prayers, 3 summons and 3 manifestation abilities work, one test each.

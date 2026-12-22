@@ -1056,6 +1056,28 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
   return grants;
 }
 
+const weaponTraitCache = new WeakMap<
+  Scenario,
+  readonly [readonly AbilityDefinition[], readonly AbilityDefinition[]]
+>();
+
+/** Each army's battle traits that change its units' weapons (`battleTraitWeaponFor`). */
+function weaponTraits(
+  scenario: Scenario,
+): readonly [readonly AbilityDefinition[], readonly AbilityDefinition[]] {
+  let traits = weaponTraitCache.get(scenario);
+  if (!traits) {
+    const of = (player: 0 | 1): AbilityDefinition[] =>
+      scenario.armies[player].battleTraits.flatMap((t) => {
+        const def = REGISTRY.get(t.id);
+        return def?.battleTraitWeaponFor ? [def] : [];
+      });
+    traits = [of(0), of(1)];
+    weaponTraitCache.set(scenario, traits);
+  }
+  return traits;
+}
+
 /** The weapon as `unit` uses it, after the passive abilities that change a characteristic. */
 export function abilityWeapon(
   scenario: Scenario,
@@ -1067,6 +1089,9 @@ export function abilityWeapon(
   for (const ab of profileOf(scenario, unit).abilities) {
     const def = REGISTRY.get(ab.id);
     if (def?.weaponFor) out = def.weaponFor(unit, out, scenario, state);
+  }
+  for (const def of weaponTraits(scenario)[unit.owner]) {
+    out = def.battleTraitWeaponFor!(unit, out, scenario, state);
   }
   if (effectWeaponCount > 0) {
     for (const eff of state.effects ?? []) {
