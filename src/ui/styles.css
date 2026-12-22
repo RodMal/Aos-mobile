@@ -2613,6 +2613,12 @@ button {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Beside the board there is room for the whole list. */
+@media (min-width: 820px) {
+  .react-units .row-chips {
+    max-height: none;
+  }
+}
 .react-units .chip {
   max-width: 100%;
   overflow: hidden;
