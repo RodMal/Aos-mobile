@@ -36,22 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done. Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
-
-Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"; plan `docs/factions/nighthaunt.md`; NH0 to NH3 are done). Built beside Seraphon; the owner said "Yes, merge on green" for each part.
-
-### NH8 The NPC plays Nighthaunt
-
-- **Tier**: sonnet+review
-- **Touches**: ai, rules
-- **Done when**: playbook step 5; per-army settings and deployment considered as in issue 227; results in `docs/NPC-HISTORY.md`.
-
-### NH9 Nine factions everywhere
-
-- **After NH8**
-- **Tier**: haiku
-- **Touches**: docs, ui/drawers
-- **Done when**: playbook step 6.
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so is Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 

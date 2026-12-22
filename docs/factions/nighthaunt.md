@@ -1,6 +1,6 @@
 # Nighthaunt: plan
 
-The ninth faction (owner, 2026-12-22: "Add nighthaunt as the next faction"). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Khazalite Holds plan (`docs/factions/khazalite-holds.md`); this file lists only what is specific to Nighthaunt. Tasks NH0 to NH9 are in the "Faction work" section of `docs/BACKLOG.md`. It is built beside Seraphon, which keeps going, and does not touch Seraphon's files.
+The ninth faction (owner, 2026-12-22: "Add nighthaunt as the next faction"). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Khazalite Holds plan (`docs/factions/khazalite-holds.md`); this file lists only what is specific to Nighthaunt. Tasks NH0 to NH9 are done (2026-12-22): PRs 287 and 290, then the NPC with this close-out.
 
 ## Constraints that shape the plan
 
