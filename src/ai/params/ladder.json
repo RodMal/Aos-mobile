@@ -45,6 +45,15 @@
       "winRate": 0.7175,
       "meanVpMargin": 10.1775,
       "shipRule": "noWorse"
+    },
+    {
+      "version": 5,
+      "games": 400,
+      "wins": 351,
+      "draws": 1,
+      "losses": 48,
+      "winRate": 0.8775,
+      "meanVpMargin": 19.95
     }
   ]
 }
