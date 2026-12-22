@@ -141,6 +141,26 @@ function SettingsSection() {
         Off, the game asks only when a reaction could change something, and skips All-out Defence
         when it would save almost nothing.
       </p>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={settings.dice}
+          data-testid="dice-switch"
+          onChange={(e) => changeSettings({ dice: e.target.checked })}
+        />
+        Roll dice on screen for charges and big spells
+      </label>
+      {settings.dice && 'vibrate' in navigator && (
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={settings.vibrate}
+            data-testid="vibrate-switch"
+            onChange={(e) => changeSettings({ vibrate: e.target.checked })}
+          />
+          Vibrate when they land
+        </label>
+      )}
     </section>
   );
 }

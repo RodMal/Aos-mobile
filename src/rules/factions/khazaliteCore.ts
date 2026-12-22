@@ -522,7 +522,7 @@ export const ROUND_EFFECTS = new Set<string>();
 
 /** Returns slain models worth up to `health` in all to `unit`; how many came back. */
 export function returnModels(ctx: Ctx, unit: UnitState, health: number): number {
-  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
+  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit, ctx.scenario)) return 0;
   const n = Math.floor(health / profileOf(ctx.scenario, unit).health);
   const slain = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
   let back = 0;

@@ -1042,123 +1042,123 @@ Counts: **129 implemented, 0 partly, 0 missing** (129 rows). These rows are not 
 
 ## Nighthaunt: the full range
 
-Audit of 2026-12-22 (NH2) at the pinned data. 86 abilities, readings from I900 in `docs/RULES-DECISIONS.md`. The universal manifestation lores are shared and already implemented.
+Audit of 2026-12-22 (NH2) at the pinned data. Counts: **86 implemented, 0 partly, 0 missing** (86 rows; not in the Counts line at the top). Readings from I900 are in `docs/factions/nighthaunt.md`. The universal manifestation lores are shared and already implemented.
 
 ### Battle traits and the Nexus of Grief
 
-| Ability                 | Source         | BSData id           | Status  | Evidence and gaps | Task |
-| ----------------------- | -------------- | ------------------- | ------- | ----------------- | ---- |
-| Ethereal                |                | ca03-ec11-f370-b66d | Missing |                   | NH4  |
-| Ethereal Translocation  |                | c6d2-2b92-5367-7b43 | Missing |                   | NH4  |
-| Mounting Dread          |                | fc5b-13e9-6116-364b | Missing |                   | NH4  |
-| Sepulchral Apparitions  |                | 67e0-33db-1c0a-6797 | Missing |                   | NH4  |
-| Awful Refashioning      | Nexus of Grief | 4b77-1a79-0b84-2646 | Missing |                   | NH4  |
-| Screams of the Penitent | Nexus of Grief | 391a-f304-cc8f-56b0 | Missing |                   | NH4  |
-| Hungry Crypts           | Nexus of Grief | 53a0-0c1a-5694-33a3 | Missing |                   | NH4  |
+| Ability                 | Source         | BSData id           | Status                  | Evidence and gaps                          | Task |
+| ----------------------- | -------------- | ------------------- | ----------------------- | ------------------------------------------ | ---- |
+| Ethereal                |                | ca03-ec11-f370-b66d | Implemented (NH4, I903) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Ethereal Translocation  |                | c6d2-2b92-5367-7b43 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Mounting Dread          |                | fc5b-13e9-6116-364b | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Sepulchral Apparitions  |                | 67e0-33db-1c0a-6797 | Implemented (NH4, I904) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Awful Refashioning      | Nexus of Grief | 4b77-1a79-0b84-2646 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Screams of the Penitent | Nexus of Grief | 391a-f304-cc8f-56b0 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Hungry Crypts           | Nexus of Grief | 53a0-0c1a-5694-33a3 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
 
 ### Battle formations
 
-| Ability             | Formation           | BSData id           | Status  | Evidence and gaps | Task |
-| ------------------- | ------------------- | ------------------- | ------- | ----------------- | ---- |
-| Vanish and Reappear | Quicksilver Gheists | cdeb-961b-c43f-5603 | Missing |                   | NH4  |
-| There Is No Escape  | Death Stalkers      | 4d0f-d04f-9fa4-4e8d | Missing |                   | NH4  |
-| Lethal Rancour      | Royal Procession    | 974a-2312-95e2-bfb2 | Missing |                   | NH4  |
-| Petrify             | Shrieker Host       | cd6d-ac39-652b-f9ee | Missing |                   | NH4  |
+| Ability             | Formation           | BSData id           | Status            | Evidence and gaps                          | Task |
+| ------------------- | ------------------- | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Vanish and Reappear | Quicksilver Gheists | cdeb-961b-c43f-5603 | Implemented (NH4) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| There Is No Escape  | Death Stalkers      | 4d0f-d04f-9fa4-4e8d | Implemented (NH4) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Lethal Rancour      | Royal Procession    | 974a-2312-95e2-bfb2 | Implemented (NH4) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Petrify             | Shrieker Host       | cd6d-ac39-652b-f9ee | Implemented (NH4) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
 
 ### Enhancements
 
-| Ability                        | Table                   | BSData id           | Status  | Evidence and gaps | Task |
-| ------------------------------ | ----------------------- | ------------------- | ------- | ----------------- | ---- |
-| Deathly Possessor              | Heroic Traits           | 3803-8726-ccc5-b2a2 | Missing |                   | NH4  |
-| Ruler of the Spectral Hosts    | Heroic Traits           | f5f1-dc77-3a1c-e173 | Missing |                   | NH4  |
-| Shadowy Aura                   | Heroic Traits           | 1145-27b4-48a1-261b | Missing |                   | NH4  |
-| Tome of the Restless Crypts    | Artefacts of Power      | e16d-c57a-5652-128d | Missing |                   | NH4  |
-| Ethereal Fetters               | Artefacts of Power      | a1bc-5368-5f2d-b25f | Missing |                   | NH4  |
-| Urn of Despondency             | Artefacts of Power      | 04f0-d275-ecd9-b826 | Missing |                   | NH4  |
-| Lightshard of the Harvest Moon | Artefacts of Power      | 186d-860-b630-de91  | Missing |                   | NH4  |
-| Mirror of Echoing Failures     | Artefacts of Power      | 2522-ecf2-4b2c-8fce | Missing |                   | NH4  |
-| Brazier of Nagashizzar         | Artefacts of Power      | 33ec-3999-fe8b-9dce | Missing |                   | NH4  |
-| Vociferous Defamers            | Crimes of the Condemned | bff3-8aa6-bc06-97b8 | Missing |                   | NH4  |
-| Backstabbing Betrayers         | Crimes of the Condemned | 2ec6-e947-a62c-2440 | Missing |                   | NH4  |
-| Cowards and Deserters          | Crimes of the Condemned | eb55-58eb-4178-023f | Missing |                   | NH4  |
+| Ability                        | Table                   | BSData id           | Status                  | Evidence and gaps                          | Task |
+| ------------------------------ | ----------------------- | ------------------- | ----------------------- | ------------------------------------------ | ---- |
+| Deathly Possessor              | Heroic Traits           | 3803-8726-ccc5-b2a2 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Ruler of the Spectral Hosts    | Heroic Traits           | f5f1-dc77-3a1c-e173 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Shadowy Aura                   | Heroic Traits           | 1145-27b4-48a1-261b | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Tome of the Restless Crypts    | Artefacts of Power      | e16d-c57a-5652-128d | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Ethereal Fetters               | Artefacts of Power      | a1bc-5368-5f2d-b25f | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Urn of Despondency             | Artefacts of Power      | 04f0-d275-ecd9-b826 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Lightshard of the Harvest Moon | Artefacts of Power      | 186d-860-b630-de91  | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Mirror of Echoing Failures     | Artefacts of Power      | 2522-ecf2-4b2c-8fce | Implemented (NH4, I905) | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Brazier of Nagashizzar         | Artefacts of Power      | 33ec-3999-fe8b-9dce | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Vociferous Defamers            | Crimes of the Condemned | bff3-8aa6-bc06-97b8 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Backstabbing Betrayers         | Crimes of the Condemned | 2ec6-e947-a62c-2440 | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
+| Cowards and Deserters          | Crimes of the Condemned | eb55-58eb-4178-023f | Implemented (NH4)       | `src/rules/factions/nighthauntNh4.test.ts` | NH4  |
 
 ### Heroes
 
-| Ability                            | Unit                                | BSData id           | Status  | Evidence and gaps | Task |
-| ---------------------------------- | ----------------------------------- | ------------------- | ------- | ----------------- | ---- |
-| Drifting on Spectral Tides         | Awlrach the Drowner                 | d455-67e0-aa4e-ad3a | Missing |                   | NH5  |
-| Passage Through the Underworlds    | Awlrach the Drowner                 | 859a-f549-5b04-032d | Missing |                   | NH5  |
-| Eager Death-Dealers                | Cairn Wraith                        | aacb-5601-8d3f-91df | Missing |                   | NH5  |
-| Nightmare Lantern                  | Guardian of Souls                   | 9325-4f4a-2b34-573c | Missing |                   | NH5  |
-| Stolen Hours                       | Knight of Shrouds                   | 95a7-816e-af01-723  | Missing |                   | NH5  |
-| Infantry Overseer                  | Knight of Shrouds                   | 8ed9-aa42-dcb2-eeda | Missing |                   | NH5  |
-| Stolen Hours                       | Knight of Shrouds on Ethereal Steed | 9130-aa67-559c-e554 | Missing |                   | NH5  |
-| Cavalry Overseer                   | Knight of Shrouds on Ethereal Steed | ce21-dbec-ab35-2b2f | Missing |                   | NH5  |
-| Empowered Through Excruciation     | Krulghast Cruciator                 | 3320-cf43-9061-7602 | Missing |                   | NH5  |
-| Hail Kurdoss! King of Nothing!     | Kurdoss Valentian, the Craven King  | 7b27-efd7-5737-650a | Missing |                   | NH5  |
-| If I Cannot Rule, None Shall Rule! | Kurdoss Valentian, the Craven King  | 20f8-9166-47fb-43d9 | Missing |                   | NH5  |
-| No Rest for the Wicked             | Lady Olynder, Mortarch of Grief     | f367-31f5-d9dc-6d28 | Missing |                   | NH5  |
-| Mortarch of Grief                  | Lady Olynder, Mortarch of Grief     | 608b-2465-cbf2-96b5 | Missing |                   | NH5  |
-| Grief-stricken                     | Lady Olynder, Mortarch of Grief     | ffa7-4783-5327-9adb | Missing |                   | NH5  |
-| Ghastly Descent                    | Lord Executioner                    | 992a-6d5c-2c0a-6089 | Missing |                   | NH5  |
-| Staring Death in the Face          | Lord Executioner                    | d6e0-77e0-67c5-a989 | Missing |                   | NH5  |
-| Spectral Alchemy                   | Lord Vitriolic                      | cce3-8b7f-aef3-62de | Missing |                   | NH5  |
-| Battle Damaged                     | Nagash, Supreme Lord of the Undead  | 77fd-ea7b-a33a-8355 | Missing |                   | NH5  |
-| The Staff of Power                 | Nagash, Supreme Lord of the Undead  | a057-d767-3e60-ad7e | Missing |                   | NH5  |
-| Hand of Dust                       | Nagash, Supreme Lord of the Undead  | e02a-729c-d7f3-7445 | Missing |                   | NH5  |
-| Supreme Lord of the Undead         | Nagash, Supreme Lord of the Undead  | c991-3cd3-fb95-b2ad | Missing |                   | NH5  |
-| Invocation of Nagash               | Nagash, Supreme Lord of the Undead  | 5a30-3bcf-8c86-14d  | Missing |                   | NH5  |
-| Corpse Candles                     | Reikenor the Grimhailer             | 3698-696e-ea48-4852 | Missing |                   | NH5  |
-| Grim Justice                       | Reikenor the Grimhailer             | 4638-69e1-b541-7746 | Missing |                   | NH5  |
-| Wraithstorm                        | Reikenor the Grimhailer             | d09b-1ffa-f0e5-636b | Missing |                   | NH5  |
-| Sentenced to Eternal Torment       | Scriptor Mortis                     | c18c-b122-75cf-8a50 | Missing |                   | NH5  |
-| Judge, Jury and Executioner        | Scriptor Mortis                     | 66a6-ad62-8655-a1d2 | Missing |                   | NH5  |
-| Captured Soul Energy               | Spirit Torment                      | 2b8c-5e87-fcec-9686 | Missing |                   | NH5  |
-| Cacophony of Sorrow                | Tomb Banshee                        | e3c-ba6c-2693-5bc8  | Missing |                   | NH5  |
-| Ghostly Howl                       | Tomb Banshee                        | c836-c495-ab8-9bb0  | Missing |                   | NH5  |
+| Ability                            | Unit                                | BSData id           | Status                  | Evidence and gaps                          | Task |
+| ---------------------------------- | ----------------------------------- | ------------------- | ----------------------- | ------------------------------------------ | ---- |
+| Drifting on Spectral Tides         | Awlrach the Drowner                 | d455-67e0-aa4e-ad3a | Implemented (NH5, I906) | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Passage Through the Underworlds    | Awlrach the Drowner                 | 859a-f549-5b04-032d | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Eager Death-Dealers                | Cairn Wraith                        | aacb-5601-8d3f-91df | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Nightmare Lantern                  | Guardian of Souls                   | 9325-4f4a-2b34-573c | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Stolen Hours                       | Knight of Shrouds                   | 95a7-816e-af01-723  | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Infantry Overseer                  | Knight of Shrouds                   | 8ed9-aa42-dcb2-eeda | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Stolen Hours                       | Knight of Shrouds on Ethereal Steed | 9130-aa67-559c-e554 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Cavalry Overseer                   | Knight of Shrouds on Ethereal Steed | ce21-dbec-ab35-2b2f | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Empowered Through Excruciation     | Krulghast Cruciator                 | 3320-cf43-9061-7602 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Hail Kurdoss! King of Nothing!     | Kurdoss Valentian, the Craven King  | 7b27-efd7-5737-650a | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| If I Cannot Rule, None Shall Rule! | Kurdoss Valentian, the Craven King  | 20f8-9166-47fb-43d9 | Implemented (NH5, I907) | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| No Rest for the Wicked             | Lady Olynder, Mortarch of Grief     | f367-31f5-d9dc-6d28 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Mortarch of Grief                  | Lady Olynder, Mortarch of Grief     | 608b-2465-cbf2-96b5 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Grief-stricken                     | Lady Olynder, Mortarch of Grief     | ffa7-4783-5327-9adb | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Ghastly Descent                    | Lord Executioner                    | 992a-6d5c-2c0a-6089 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Staring Death in the Face          | Lord Executioner                    | d6e0-77e0-67c5-a989 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Spectral Alchemy                   | Lord Vitriolic                      | cce3-8b7f-aef3-62de | Implemented (NH5, I911) | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Battle Damaged                     | Nagash, Supreme Lord of the Undead  | 77fd-ea7b-a33a-8355 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| The Staff of Power                 | Nagash, Supreme Lord of the Undead  | a057-d767-3e60-ad7e | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Hand of Dust                       | Nagash, Supreme Lord of the Undead  | e02a-729c-d7f3-7445 | Implemented (NH5, I908) | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Supreme Lord of the Undead         | Nagash, Supreme Lord of the Undead  | c991-3cd3-fb95-b2ad | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Invocation of Nagash               | Nagash, Supreme Lord of the Undead  | 5a30-3bcf-8c86-14d  | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Corpse Candles                     | Reikenor the Grimhailer             | 3698-696e-ea48-4852 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Grim Justice                       | Reikenor the Grimhailer             | 4638-69e1-b541-7746 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Wraithstorm                        | Reikenor the Grimhailer             | d09b-1ffa-f0e5-636b | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Sentenced to Eternal Torment       | Scriptor Mortis                     | c18c-b122-75cf-8a50 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Judge, Jury and Executioner        | Scriptor Mortis                     | 66a6-ad62-8655-a1d2 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Captured Soul Energy               | Spirit Torment                      | 2b8c-5e87-fcec-9686 | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Cacophony of Sorrow                | Tomb Banshee                        | e3c-ba6c-2693-5bc8  | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
+| Ghostly Howl                       | Tomb Banshee                        | c836-c495-ab8-9bb0  | Implemented (NH5)       | `src/rules/factions/nighthauntNh5.test.ts` | NH5  |
 
 ### Other units
 
-| Ability                   | Unit                            | BSData id           | Status  | Evidence and gaps | Task |
-| ------------------------- | ------------------------------- | ------------------- | ------- | ----------------- | ---- |
-| Runaway Coach             | Black Coach                     | 8e30-3a62-8d8d-689e | Missing |                   | NH6  |
-| Nimbus of Power           | Black Coach                     | bcd8-1993-c889-100b | Missing |                   | NH6  |
-| Evocation of Death        | Black Coach                     | 2e01-d5f2-5c3b-ff14 | Missing |                   | NH6  |
-| Spectral Attendants       | Black Coach (Scourge of Aqshy)  | a8c9-bdea-e8c8-1ab6 | Missing |                   | NH6  |
-| One Stop, No Return       | Black Coach (Scourge of Aqshy)  | 9537-43c5-c74f-049c | Missing |                   | NH6  |
-| Spectral Carriage         | Black Coach (Scourge of Aqshy)  | 0f48-4421-1fee-2287 | Missing |                   | NH6  |
-| Thrashing Desperation     | Bladegheist Revenants           | e484-2485-5950-b4ba | Missing |                   | NH6  |
-| Another Link in the Chain | Chainghasts                     | ab3a-556-1d70-684   | Missing |                   | NH6  |
-| Chilling Horde            | Chainrasps                      | 6179-3fc4-8e4-7fcd  | Missing |                   | NH6  |
-| Black-hearted Lackeys     | Craventhrone Guard              | 853d-cca-6173-554a  | Missing |                   | NH6  |
-| Curse of Loyalty          | Dreadblade Harrows              | 3dff-20f4-7cb0-218e | Missing |                   | NH6  |
-| Phantasmal Discorporation | Dreadblade Harrows              | f784-69a6-d7fa-a95d | Missing |                   | NH6  |
-| Harrowing Shrieks         | Dreadscythe Harridans           | 95cd-58f8-7af3-bfb1 | Missing |                   | NH6  |
-| Unerring Hunters          | Glaivewraith Stalkers           | 5def-dc87-cebd-f8bb | Missing |                   | NH6  |
-| Reaped Like Corn          | Grimghast Reapers               | 3925-6ca6-264e-4f4c | Missing |                   | NH6  |
-| Spectral Hunters          | Hexwraiths                      | 614a-65a5-911d-56f4 | Missing |                   | NH6  |
-| Spell-eaters              | Myrmourn Banshees               | 76fb-c07-6db8-e350  | Missing |                   | NH6  |
-| Light a Pyre              | Pyregheists                     | 7d8b-56c2-1f81-1c04 | Missing |                   | NH6  |
-| Drawn to War              | Spirit Hosts                    | 9d67-fe07-c2b1-60ec | Missing |                   | NH6  |
-| Terrifying Spectres       | Spirit Hosts (Scourge of Aqshy) | 5b2b-6faa-8a05-a336 | Missing |                   | NH6  |
-| Furious Indictment        | The Headsmen's Curse            | b0e9-1970-20bf-402f | Missing |                   | NH6  |
-| Ghostly Howl              | Thorns of the Briar Queen       | 78b3-2e70-8703-9144 | Missing |                   | NH6  |
-| The Briar Queen           | Thorns of the Briar Queen       | 5bcd-6381-e3d7-6c27 | Missing |                   | NH6  |
+| Ability                   | Unit                            | BSData id           | Status                  | Evidence and gaps                             | Task |
+| ------------------------- | ------------------------------- | ------------------- | ----------------------- | --------------------------------------------- | ---- |
+| Runaway Coach             | Black Coach                     | 8e30-3a62-8d8d-689e | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Nimbus of Power           | Black Coach                     | bcd8-1993-c889-100b | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Evocation of Death        | Black Coach                     | 2e01-d5f2-5c3b-ff14 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Spectral Attendants       | Black Coach (Scourge of Aqshy)  | a8c9-bdea-e8c8-1ab6 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| One Stop, No Return       | Black Coach (Scourge of Aqshy)  | 9537-43c5-c74f-049c | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Spectral Carriage         | Black Coach (Scourge of Aqshy)  | 0f48-4421-1fee-2287 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Thrashing Desperation     | Bladegheist Revenants           | e484-2485-5950-b4ba | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Another Link in the Chain | Chainghasts                     | ab3a-556-1d70-684   | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Chilling Horde            | Chainrasps                      | 6179-3fc4-8e4-7fcd  | Implemented (NH6, I904) | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Black-hearted Lackeys     | Craventhrone Guard              | 853d-cca-6173-554a  | Implemented (NH6, I906) | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Curse of Loyalty          | Dreadblade Harrows              | 3dff-20f4-7cb0-218e | Implemented (NH6, I910) | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Phantasmal Discorporation | Dreadblade Harrows              | f784-69a6-d7fa-a95d | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Harrowing Shrieks         | Dreadscythe Harridans           | 95cd-58f8-7af3-bfb1 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Unerring Hunters          | Glaivewraith Stalkers           | 5def-dc87-cebd-f8bb | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Reaped Like Corn          | Grimghast Reapers               | 3925-6ca6-264e-4f4c | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Spectral Hunters          | Hexwraiths                      | 614a-65a5-911d-56f4 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Spell-eaters              | Myrmourn Banshees               | 76fb-c07-6db8-e350  | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Light a Pyre              | Pyregheists                     | 7d8b-56c2-1f81-1c04 | Implemented (NH6, I909) | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Drawn to War              | Spirit Hosts                    | 9d67-fe07-c2b1-60ec | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Terrifying Spectres       | Spirit Hosts (Scourge of Aqshy) | 5b2b-6faa-8a05-a336 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Furious Indictment        | The Headsmen's Curse            | b0e9-1970-20bf-402f | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| Ghostly Howl              | Thorns of the Briar Queen       | 78b3-2e70-8703-9144 | Implemented (NH6)       | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
+| The Briar Queen           | Thorns of the Briar Queen       | 5bcd-6381-e3d7-6c27 | Implemented (NH6, I912) | `src/rules/factions/nighthauntNh6a/b.test.ts` | NH6  |
 
 ### Lores and manifestations
 
-| Ability                    | Source                  | BSData id           | Status  | Evidence and gaps | Task |
-| -------------------------- | ----------------------- | ------------------- | ------- | ----------------- | ---- |
-| Fell Blades                | Lore of the Underworlds | 304-da2-5490-bc0d   | Missing |                   | NH7  |
-| Wrench Souls               | Lore of the Underworlds | d1e3-4be0-e6ae-c935 | Missing |                   | NH7  |
-| Chains of Death            | Lore of the Underworlds | 5b6a-4854-9dab-aca2 | Missing |                   | NH7  |
-| Summon Mortalis Terminexus | Infernal Sorceries      | a55e-78c4-f919-4da7 | Missing |                   | NH7  |
-| Summon Shyish Reaper       | Infernal Sorceries      | fdf9-753f-fa76-56f1 | Missing |                   | NH7  |
-| Summon Vault of Souls      | Infernal Sorceries      | 394a-a98e-993e-958  | Missing |                   | NH7  |
-| Keeper of Mortality        | Mortalis Terminexus     | 1b08-cd77-eb24-4648 | Missing |                   | NH7  |
-| Soulreaper                 | Shyish Reaper           | f8ec-75b-4aa5-6c26  | Missing |                   | NH7  |
-| Siphon Souls               | Vault of Souls          | e9c3-54ad-5080-a0f5 | Missing |                   | NH7  |
-| Soul Eruption              | Vault of Souls          | baa8-76f2-219a-5778 | Missing |                   | NH7  |
+| Ability                    | Source                  | BSData id           | Status                  | Evidence and gaps                          | Task |
+| -------------------------- | ----------------------- | ------------------- | ----------------------- | ------------------------------------------ | ---- |
+| Fell Blades                | Lore of the Underworlds | 304-da2-5490-bc0d   | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Wrench Souls               | Lore of the Underworlds | d1e3-4be0-e6ae-c935 | Implemented (NH7, I906) | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Chains of Death            | Lore of the Underworlds | 5b6a-4854-9dab-aca2 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Summon Mortalis Terminexus | Infernal Sorceries      | a55e-78c4-f919-4da7 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Summon Shyish Reaper       | Infernal Sorceries      | fdf9-753f-fa76-56f1 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Summon Vault of Souls      | Infernal Sorceries      | 394a-a98e-993e-958  | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Keeper of Mortality        | Mortalis Terminexus     | 1b08-cd77-eb24-4648 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Soulreaper                 | Shyish Reaper           | f8ec-75b-4aa5-6c26  | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Siphon Souls               | Vault of Souls          | e9c3-54ad-5080-a0f5 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
+| Soul Eruption              | Vault of Souls          | baa8-76f2-219a-5778 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
 
 ## Summoned manifestations
 

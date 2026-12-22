@@ -15,6 +15,7 @@ import { useGame } from './game/instance.js';
 import { PACE_MS, useSettings } from './game/settings.js';
 import { useUi } from './game/uiStore.js';
 import { StartScreen } from './StartScreen.js';
+import { DiceMoment } from './hud/DiceMoment.js';
 import { LatestActions } from './hud/LatestActions.js';
 import { TopBar } from './hud/TopBar.js';
 import { TurnSummary, useTurnSummary } from './hud/TurnSummary.js';
@@ -24,6 +25,8 @@ import { createNpcClient } from './npc/npcClient.js';
 import { Chooser, ConfirmDialog, DecisionPrompts, GameEnd } from './prompts/Prompts.js';
 import { Sheet } from './sheet/Sheet.js';
 
+/** How long the computer waits for the dice being shown. */
+const DICE_WAIT_MS = 1200;
 const npc = createNpcClient(() => engine, undefined, { memory: currentGameMemory });
 
 /** Keeps drafts and attack panels in step with the engine's decision. */
@@ -85,7 +88,8 @@ function useNpc(): void {
             useGame.getState().dispatch(engine.defaultAction(state));
           });
       },
-      fast ? 0 : PACE_MS[pace],
+      // The dice of a charge or a spell are seen to land before the computer goes on.
+      fast ? 0 : Math.max(PACE_MS[pace], useUi.getState().dice ? DICE_WAIT_MS : 0),
     );
     return () => {
       cancelled = true;
@@ -136,6 +140,7 @@ function Game() {
       <LatestActions />
       <div className="stage">
         <Board />
+        <DiceMoment />
         <Sheet />
       </div>
       <Chooser />

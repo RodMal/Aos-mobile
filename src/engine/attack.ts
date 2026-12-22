@@ -78,6 +78,8 @@ export interface AttackInput {
   rerollFailed?: { hit?: boolean };
   /** An unmodified hit roll up to this value fails and the sequence ends (The Croneseer: 4). */
   hitFailsUpTo?: number;
+  /** An unmodified wound roll up to this value fails and the sequence ends (Mortarch of Grief: 4). */
+  woundFailsUpTo?: number;
   chooseReroll?: (kind: 'hit' | 'wound' | 'save', die: number) => boolean;
   /** Up to this many unmodified hit rolls of 1 are re-rolled (Powder Gnoblars). */
   hitOneRerolls?: number;
@@ -177,10 +179,13 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
   // 2. Wound rolls.
   const woundDice: number[] = [];
   let wounds = autoWounds;
+  const woundFailsUpTo = input.woundFailsUpTo ?? 0;
+  const wounded = (d: number): boolean =>
+    d > woundFailsUpTo && woundSucceeds(d, weapon.wound, mods.wound);
   for (let i = 0; i < toWound; i++) {
-    const die = roll('wound', (d) => !woundSucceeds(d, weapon.wound, mods.wound));
+    const die = roll('wound', (d) => !wounded(d));
     woundDice.push(die);
-    if (woundSucceeds(die, weapon.wound, mods.wound)) wounds++;
+    if (wounded(die)) wounds++;
   }
 
   // 3. Save rolls, one per wound (none at all for a unit without a save).

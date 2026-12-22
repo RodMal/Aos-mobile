@@ -19,6 +19,7 @@ import {
 } from '../query.js';
 import type {
   ActiveEffect,
+  CommandId,
   EffectExpiry,
   FightTier,
   GameState,
@@ -438,6 +439,7 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
     add(REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state));
   }
   if (penalty < 0 && unitGrants(scenario, state, unit).ignoreNegativeControlScore) return bonus;
+  if (bonus > 0 && unitGrants(scenario, state, unit).ignorePositiveControlScore) return penalty;
   return bonus + penalty;
 }
 
@@ -458,8 +460,11 @@ export function controlScoreCap(state: GameState, unit: UnitState, scenario?: Sc
 }
 
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
-export function healingPrevented(state: GameState, unit: UnitState): boolean {
-  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
+export function healingPrevented(state: GameState, unit: UnitState, scenario?: Scenario): boolean {
+  if (effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing)) {
+    return true;
+  }
+  return !!scenario && unitGrants(scenario, state, unit).cannotBeHealed === true;
 }
 
 /** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
@@ -774,12 +779,24 @@ export function afterShoot(ctx: StepCtx, attacker: UnitState): void {
  * `unit` has just used a command (paid for and recorded): true when an effect on it makes the
  * command have no effect (Mantle of Entrails).
  */
-export function commandNegated(ctx: StepCtx, unit: UnitState): boolean {
+export function commandNegated(ctx: StepCtx, unit: UnitState, command?: CommandId): boolean {
   for (const eff of effectsOnUnit(ctx.s, unit.id)) {
     const def = REGISTRY.get(eff.id);
     if (def?.effectNegatesCommand?.(ctx, eff, unit)) return true;
   }
+  for (const eff of ctx.s.effects ?? []) {
+    if (REGISTRY.get(eff.id)?.effectAuraNegatesCommand?.(ctx, eff, unit, command)) return true;
+  }
   return false;
+}
+
+/** An enemy unit has declared a Spell, Summon or Prayer: `caster`'s enemies may react to it. */
+export function enemyMagicDeclared(ctx: StepCtx, caster: UnitState): void {
+  for (const holder of unitsOf(ctx.s, caster.owner === 0 ? 1 : 0)) {
+    for (const a of abilitiesOf(ctx.scenario, holder)) {
+      REGISTRY.get(a.id)?.onEnemyMagicDeclared?.(ctx, holder, caster);
+    }
+  }
 }
 
 /** Runs the abilities of `unit` that act once it has resolved 'Eruption of Fury' (Rusty Grater). */
@@ -1497,6 +1514,18 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.notTargetableByEnemyShootingOrSpells) into.notTargetableByEnemyShootingOrSpells = true;
   if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
   if (add.cannotUseCommands) into.cannotUseCommands = true;
+  if (add.ignorePositiveControlScore) into.ignorePositiveControlScore = true;
+  if (add.cannotBeHealed) into.cannotBeHealed = true;
+  if (add.castsAfterMiscast) into.castsAfterMiscast = true;
+  if (add.extraRallyPoints) {
+    into.extraRallyPoints = (into.extraRallyPoints ?? 0) + add.extraRallyPoints;
+  }
+  if (add.unmodifiedWoundsFailUpTo) {
+    into.unmodifiedWoundsFailUpTo = Math.max(
+      into.unmodifiedWoundsFailUpTo ?? 0,
+      add.unmodifiedWoundsFailUpTo,
+    );
+  }
   if (add.weaponAbilitiesOff) into.weaponAbilitiesOff = true;
   if (add.weaponWardPenalty) {
     const merged = { ...(into.weaponWardPenalty ?? {}) };
@@ -1513,6 +1542,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
   if (add.ignoreNegativeShootingHitWound) into.ignoreNegativeShootingHitWound = true;
   if (add.ignorePositiveHitWound) into.ignorePositiveHitWound = true;
+  if (add.ignorePositiveHit) into.ignorePositiveHit = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
   if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
   if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;
