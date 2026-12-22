@@ -66,6 +66,8 @@ export interface BehaviourOpts extends PatternOpts {
   powerThroughTag?: boolean;
   /** 12. M5x: tempo counter-charges reach 10" instead of 8.5". */
   tempoCounterCharge?: boolean;
+  /** 13. GH227: models of a unit flow round what blocks it, in moves and charges (`flow.ts`). */
+  flowMoves?: boolean;
   /** Minimum 2D6 banish probability for Magical Intervention (default 0.65). */
   interventionMinBanishChance?: number;
 }
@@ -92,6 +94,7 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     doomedRage: Boolean(f.doomedRage),
     powerThroughTag: Boolean(f.powerThroughTag),
     tempoCounterCharge: Boolean(f.tempoCounterCharge),
+    flowMoves: Boolean(f.flowMoves),
     ...(config.priors.interventionMinBanishChance !== undefined
       ? { interventionMinBanishChance: config.priors.interventionMinBanishChance }
       : {}),

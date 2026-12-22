@@ -39,5 +39,51 @@
     "smartIntervention": true,
     "tacticSpots": true,
     "seraphonPlanner": true
+  },
+  "armies": {
+    "blades-of-khorne": {
+      "priors": { "moveAdvanceWeight": 0.5 },
+      "features": {
+        "flowMoves": true,
+        "frontFirst": true,
+        "objectiveAdvance": true,
+        "targets": true
+      }
+    },
+    "cities-of-sigmar": {
+      "priors": { "moveAdvanceWeight": 0.5 },
+      "features": {
+        "flowMoves": true,
+        "frontFirst": true,
+        "objectiveAdvance": true,
+        "targets": true
+      }
+    },
+    "daughters-of-khaine": {
+      "priors": { "moveAdvanceWeight": 0.5 },
+      "features": {
+        "flowMoves": true,
+        "frontFirst": true,
+        "objectiveAdvance": true,
+        "targets": true
+      }
+    },
+    "khazalite-holds": {
+      "priors": { "moveAdvanceWeight": 0.5 },
+      "features": {
+        "flowMoves": true,
+        "frontFirst": true,
+        "objectiveAdvance": true,
+        "targets": true
+      }
+    },
+    "ogor-mawtribes": {
+      "priors": { "moveAdvanceWeight": 0.5 },
+      "features": {
+        "flowMoves": true,
+        "frontFirst": true,
+        "objectiveAdvance": true
+      }
+    }
   }
 }
