@@ -8,7 +8,7 @@
 import { abilitiesOf } from './abilities/effects.js';
 import { rollD3, type Ctx } from './ctx.js';
 import { inflictMortalDamage } from './damage.js';
-import { COMBAT_RANGE, enemiesWithin, isFactionTerrainUnit } from './query.js';
+import { isFactionTerrainUnit, combatTargets } from './query.js';
 import type { GameState, Scenario, UnitId, UnitState } from './types.js';
 
 export const VENGEFUL_FOREST_SPIRITS_ID = '5dd6-a023-8cdb-5cb1';
@@ -18,10 +18,6 @@ const has = (scenario: Scenario, unit: UnitState, id: string): boolean =>
 
 const isTerrainOnBoard = (scenario: Scenario, unit: UnitState): boolean =>
   unit.status === 'battlefield' && isFactionTerrainUnit(scenario, unit);
-
-/** Enemy units a faction terrain ability may name (never other faction terrain). */
-const targetable = (scenario: Scenario, u: UnitState): boolean =>
-  u.status === 'battlefield' && !isFactionTerrainUnit(scenario, u);
 
 // ─── Vengeful Forest Spirits ────────────────────────────────────────────────────
 
@@ -35,9 +31,7 @@ export function vengefulTargets(scenario: Scenario, state: GameState, unit: Unit
   if ((state.players[unit.owner].usedOncePerTurn ?? []).includes(VENGEFUL_FOREST_SPIRITS_ID)) {
     return [];
   }
-  return enemiesWithin(scenario, state, unit, COMBAT_RANGE)
-    .filter((e) => targetable(scenario, e))
-    .map((e) => e.id);
+  return combatTargets(scenario, state, unit).map((e) => e.id);
 }
 
 /** A D3 for each target; on 2+ that much mortal damage. */

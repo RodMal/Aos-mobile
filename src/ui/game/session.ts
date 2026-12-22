@@ -86,6 +86,11 @@ export interface GameRecord {
   actions: Action[];
 }
 
+/** The save on this device: the record, and whether the game was played to the end. Never sent. */
+export interface SavedGame extends GameRecord {
+  over?: true;
+}
+
 /** True when a saved game was played under older rules than the engine now has. */
 export function isOutdated(record: GameRecord): boolean {
   return record.rules < RULES_VERSION;
@@ -120,6 +125,7 @@ const RecordSchema = z.object({
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
     .optional(),
   npc: z.object({ version: z.number().int().min(0), memoryHash: z.string().max(64) }).optional(),
+  over: z.literal(true).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });
 
@@ -221,7 +227,7 @@ export function toRecord(session: Session): GameRecord {
 }
 
 /** Parses a saved record; null when it is missing or malformed. */
-export function parseRecord(json: string | null): GameRecord | null {
+export function parseRecord(json: string | null): SavedGame | null {
   if (!json) return null;
   try {
     const parsed = RecordSchema.safeParse(JSON.parse(json));
@@ -229,7 +235,7 @@ export function parseRecord(json: string | null): GameRecord | null {
       console.warn(`Saved game ignored: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
       return null;
     }
-    return parsed.data as unknown as GameRecord;
+    return parsed.data as unknown as SavedGame;
   } catch {
     return null;
   }

@@ -17,12 +17,12 @@ import { illegal, rollD6, type Ctx } from './ctx.js';
 import { isUnitVisible } from './terrain.js';
 import { battleKey, usedThisBattle } from './relocate.js';
 import {
-  enemiesInCombat,
   hasKeyword,
   opponent,
   profileOf,
   unitWhollyWithin,
   unitsOf,
+  combatTargets,
 } from './query.js';
 import type {
   Action,
@@ -115,7 +115,7 @@ export function scryCandidates(scenario: Scenario, state: GameState, unit: UnitS
 
 /** The enemy units Armour Cruncher may still be used on (it does not stack on a target). */
 function cruncherTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
-  return enemiesInCombat(scenario, state, unit)
+  return combatTargets(scenario, state, unit)
     .filter(
       (e) =>
         !(state.effects ?? []).some(

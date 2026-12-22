@@ -106,11 +106,15 @@ describe('Vengeful Forest Spirits (5dd6-a023-8cdb-5cb1), the Awakened Wyldwood',
   it('rolls a D3 for each target and inflicts that much mortal damage on a 2+', () => {
     const s = field();
     gapTo(s, BASTILADON, WYLDWOOD, 2.5);
-    const w = window(s);
+    // The Bastiladon could crunch the Wyldwood (I833), so its player is asked first, and passes.
+    const first = window(s);
+    expect(first).toMatchObject({ player: 0, options: [{ targets: [WYLDWOOD] }] });
+    const start = engine.apply(enterCombat(engine, s), { t: 'pass' }).state;
+    const w = engine.decision(start);
+    if (w?.kind !== 'reaction') throw new Error('no window');
     expect(
       [...w.options.find((o) => o.ability === 'vengefulForestSpirits')!.targets!].sort(),
     ).toEqual([BASTILADON, STARSEER].sort());
-    const start = enterCombat(engine, s);
     const r = applyUntil(engine, start, use(WYLDWOOD, VENGEFUL_FOREST_SPIRITS_ID), (x) => {
       const d = rolls(x.events, 'Vengeful Forest Spirits');
       return d.length === 2 && d[0]! >= 2 && d[1] === 1;

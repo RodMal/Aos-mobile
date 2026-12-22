@@ -79,6 +79,7 @@ import {
   opponent,
   enemiesInCombat,
   inCombat,
+  isFactionTerrainUnit,
   profileOf,
   unitsOf,
   currentPlacement,
@@ -88,6 +89,7 @@ import {
   unitCentre,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { rollAndPushCharge } from '../../engine/commands.js';
 import { pileInDistance } from '../../engine/movement.js';
@@ -1128,9 +1130,7 @@ function crownOption(scenario: Scenario, state: GameState, unit: UnitState): Rea
   if (!sqUsable(scenario, state, unit, CROWN_OF_SERPENTS_ID)) return [];
   const st = dok(state, unit.owner);
   if (!st || CROWN_EFFECTS.every((c) => st.crownPicked.includes(c.id))) return [];
-  const targets = enemiesInCombat(scenario, state, unit)
-    .filter((e) => !profileOf(scenario, e).isFactionTerrain)
-    .map((u) => u.id);
+  const targets = combatTargets(scenario, state, unit).map((u) => u.id);
   if (targets.length === 0) return [];
   return [
     {
@@ -3162,7 +3162,7 @@ function edgeOption(scenario: Scenario, state: GameState, unit: UnitState): Reac
   if (!hasAbility(scenario, unit, UNNATURAL_EDGE_ID) || usedThisTurn(unit, UNNATURAL_EDGE_ID)) {
     return [];
   }
-  const targets = enemiesInCombat(scenario, state, unit).map((u) => u.id);
+  const targets = combatTargets(scenario, state, unit).map((u) => u.id);
   if (targets.length === 0) return [];
   return [
     {
@@ -3863,7 +3863,7 @@ export function duellistTargets(
   state: GameState,
   unit: UnitState,
 ): UnitState[] {
-  return enemiesInCombat(scenario, state, unit).filter(
+  return combatTargets(scenario, state, unit).filter(
     (e) => !e.isManifestation && e.models.filter((m) => m.alive).length <= 1,
   );
 }
@@ -4644,6 +4644,7 @@ function noteHeartseekers(ctx: Ctx, player: PlayerId): void {
     markUsed(ctx, unit, mark, false);
     const target = s.units[targetId];
     if (!target || target.status !== 'battlefield') continue;
+    if (isFactionTerrainUnit(scenario, target)) continue;
     if (armyUsedThisTurn(s, player, HEARTSEEKERS_ID)) continue;
     markUsed(ctx, unit, HEARTSEEKERS_ID, true);
     const roll = rollD6(ctx);
@@ -4931,6 +4932,7 @@ function noteSpasms(ctx: Ctx, player: PlayerId): void {
     const targetId = [...targets][0]!;
     const slain = ctx.events.some((e) => e.t === 'damage' && e.unit === targetId && e.slain > 0);
     if (!slain || usedThisTurn(unit, AGONISING_SPASMS_ID)) continue;
+    if (isFactionTerrainUnit(scenario, s.units[targetId]!)) continue;
     markUsed(ctx, unit, AGONISING_SPASMS_ID, false);
     const roll = rollD6(ctx);
     ctx.events.push({ t: 'roll', player, label: 'Agonising Spasms', dice: [roll] });
@@ -5292,7 +5294,7 @@ function acrobaticOption(scenario: Scenario, state: GameState, unit: UnitState):
   if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
   if (!hasOwn(scenario, unit, ACROBATIC_BLOODSHED_ID)) return [];
   if (usedThisTurn(unit, ACROBATIC_BLOODSHED_ID)) return [];
-  const targets = enemiesInCombat(scenario, state, unit).map((e) => e.id);
+  const targets = combatTargets(scenario, state, unit).map((e) => e.id);
   if (targets.length === 0) return [];
   return [
     {
@@ -5595,7 +5597,7 @@ function maskOption(scenario: Scenario, state: GameState, unit: UnitState): Reac
   if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
   if (!hasOwn(scenario, unit, MASK_OF_MIRRORS_ID)) return [];
   if (usedThisTurn(unit, MASK_OF_MIRRORS_ID)) return [];
-  const targets = enemiesInCombat(scenario, state, unit).map((e) => e.id);
+  const targets = combatTargets(scenario, state, unit).map((e) => e.id);
   if (targets.length === 0) return [];
   return [
     {

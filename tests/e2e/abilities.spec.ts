@@ -139,7 +139,7 @@ test('an answered prayer offers to use it now or bank the ritual points', async 
   await page.screenshot({ path: test.info().outputPath('prayer.png') });
   await prompt.getByTestId('prayer-bank').click();
   await expect(prompt).toHaveCount(0);
-  expect(await logText(page)).toMatch(/chants .* \(\d+ ritual pts\)/);
+  expect(await logText(page)).toMatch(/chants .* \(\d+ ritual points\)/);
 });
 
 test('the opponent casting offers an Unbind reaction that can be answered', async ({ page }) => {
