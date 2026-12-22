@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 93;
+export const RULES_VERSION = 95;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -32,7 +32,9 @@ export const RULES_VERSION = 93;
 // 91 — December 2026: Glamourweave is once per turn; Paragon of Slaughter is a fight-pick choice.
 // 92 — DT4 to DT7: Disciples of Tzeentch abilities, lores and manifestations; a unit set up
 //      this turn cannot Redeploy (I562).
-// 93 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
+// 93 — D1g: Priestly Attendants (Slann Starmaster), 2026.
+// 94 — D1g: Dead for Innumerable Ages (Lord Kroak), 2026.
+// 95 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

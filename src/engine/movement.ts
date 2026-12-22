@@ -11,6 +11,7 @@ import {
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
   chargeExclusions,
+  effectOnlyGrants,
   hasEffectiveKeyword,
   pileInPrevented,
   pileInTarget,
@@ -283,10 +284,18 @@ export function checkMovePlacement(
     }
     const minGapReq = rules.minEnemyGap ?? 9;
     if (minGapReq > 0) {
+      const ignorable = ignorableEnemies(scenario, state, unit);
       const tooCloseToEnemy = placement.models
         .filter(
           (m) =>
-            gapToEnemies(scenario, state, unit.owner, ends.get(m.i)!, rules.nearerGap?.unit) <=
+            gapToEnemies(
+              scenario,
+              state,
+              unit.owner,
+              ends.get(m.i)!,
+              rules.nearerGap?.unit,
+              ignorable,
+            ) <=
               minGapReq + DIST_EPS ||
             nearerGapBroken(scenario, state, rules.nearerGap, ends.get(m.i)!),
         )
@@ -550,13 +559,10 @@ export function checkMovePlacement(
     !(rules.reason === 'normal' && mayEndMoveInCombat(scenario, unit)) &&
     !rules.throughCombat
   ) {
-    const enemies = nearbyEnemyFootprints(
-      scenario,
-      state,
-      unit,
-      rules.allowance + COMBAT_RANGE,
-      rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : [],
-    );
+    const enemies = nearbyEnemyFootprints(scenario, state, unit, rules.allowance + COMBAT_RANGE, [
+      ...(rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : []),
+      ...ignorableEnemies(scenario, state, unit),
+    ]);
     const fly =
       !rules.neverInCombat &&
       hasEffectiveKeyword(scenario, state, unit, 'FLY') &&
@@ -673,6 +679,16 @@ export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitS
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:
  * enemy units whose bounding circle is beyond reach plus the unit's own extent are skipped.
  */
+/**
+ * The enemy units whose combat range `unit` can ignore for its moves, and that it can ignore when
+ * it is set up (Dead for Innumerable Ages, I614).
+ */
+function ignorableEnemies(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+  return unitsOf(state, opponent(unit.owner))
+    .filter((e) => effectOnlyGrants(scenario, state, e).ignorableByEnemies)
+    .map((e) => e.id);
+}
+
 function nearbyEnemyFootprints(
   scenario: Scenario,
   state: GameState,

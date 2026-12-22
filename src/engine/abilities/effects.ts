@@ -758,17 +758,20 @@ export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
-/** The dice `target` rolls for each of its models slain by a combat attack, each hurting on `on`+. */
+/**
+ * The dice `target` rolls for each of its models slain by a combat attack, each hurting on 5+, or
+ * on `on`+ when given.
+ */
 export function slainRetaliationDice(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
-): { dice: number; on: number; source: string }[] {
-  const out: { dice: number; on: number; source: string }[] = [];
+): { dice: number; on?: number; source: string }[] {
+  const out: { dice: number; on?: number; source: string }[] = [];
   for (const eff of effectsOnUnit(state, target.id)) {
     const def = REGISTRY.get(eff.id);
     const n = def?.effectSlainDice?.(eff, target, scenario, state) ?? 0;
-    if (def && n > 0) out.push({ dice: n, on: 5, source: def.name });
+    if (def && n > 0) out.push({ dice: n, source: def.name });
   }
   for (const a of abilitiesOf(scenario, target)) {
     const def = REGISTRY.get(a.id);
@@ -1044,6 +1047,24 @@ export function abilitiesOf(scenario: Scenario, unit: UnitState): readonly { id:
   return [...profile.abilities, ...army.enhancements.map((e) => e.ability)];
 }
 
+/**
+ * The grants of the effects on `unit` alone: cheaper than `unitGrants`, for the grants only an
+ * effect gives (Dead for Innumerable Ages: `onlyMagicAbilities`, `ignorableByEnemies`).
+ */
+export function effectOnlyGrants(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): Partial<UnitGrants> {
+  const grants: UnitGrants = { keywords: [], chargeRollModifier: 0 };
+  for (const eff of state.effects ?? []) {
+    if (eff.targetUnit !== unit.id) continue;
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectGrants) mergeGrants(grants, def.effectGrants(eff, unit, scenario, state));
+  }
+  return grants;
+}
+
 export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState): UnitGrants {
   const grants: UnitGrants = {
     keywords: [],
@@ -1233,6 +1254,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeSaveModifiers) into.ignoreNegativeSaveModifiers = true;
   if (add.ignorePositiveSaveModifiers) into.ignorePositiveSaveModifiers = true;
   if (add.cannotMove) into.cannotMove = true;
+  if (add.onlyMagicAbilities) into.onlyMagicAbilities = true;
+  if (add.ignorableByEnemies) into.ignorableByEnemies = true;
   if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
