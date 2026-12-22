@@ -40,6 +40,27 @@ describe('turn scoring breakdown', () => {
     ]);
   });
 
+  it('finishes the last turn of a round when the next round starts, before its choices', () => {
+    const events: GameEvent[] = [
+      // The session announces the first round and turn; the engine may announce them again.
+      { t: 'roundStart', round: 1 },
+      { t: 'turnStart', player: 0, round: 1 },
+      { t: 'roundStart', round: 1 },
+      { t: 'turnStart', player: 0, round: 1 },
+      { t: 'turnStart', player: 1, round: 1 },
+      { t: 'score', player: 1, vp: 3, reason: 'Controlled at least 1 objective (1 held)' },
+      // Alarielle's owner is asked for a season here; the priority roll and turn come later.
+      { t: 'roundStart', round: 2 },
+    ];
+    const turns = turnScores(events);
+    expect(turns.map((t) => [t.round, t.player])).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+    expect(turns[1]!.running).toEqual([0, 3]);
+    expect(turnScores([...events, { t: 'turnStart', player: 1, round: 2 }])).toHaveLength(2);
+  });
+
   it('in a whole game, every VP is on a line and the running totals end at the final score', () => {
     let s = engine.newGame(3);
     const events: GameEvent[] = [{ t: 'turnStart', player: s.active, round: 1 }];

@@ -14,7 +14,7 @@ import { useGame } from './game/instance.js';
 import { useUi } from './game/uiStore.js';
 import { StartScreen } from './StartScreen.js';
 import { TopBar } from './hud/TopBar.js';
-import { TurnSummary } from './hud/TurnSummary.js';
+import { TurnSummary, useTurnSummary } from './hud/TurnSummary.js';
 import { useKeyboard } from './hud/useKeyboard.js';
 import { currentGameMemory } from './npc/memory.js';
 import { createNpcClient } from './npc/npcClient.js';
@@ -106,6 +106,18 @@ function useNpcCamera(): void {
   }, [focus]);
 }
 
+/** The scores of the turn that just ended first, then whatever the player must answer next. */
+function SummaryThenPrompts() {
+  const { latest, dismiss } = useTurnSummary();
+  if (latest) return <TurnSummary latest={latest} dismiss={dismiss} />;
+  return (
+    <>
+      <DecisionPrompts />
+      <GameEnd />
+    </>
+  );
+}
+
 function Game() {
   useDecisionSync();
   useNpc();
@@ -121,9 +133,7 @@ function Game() {
         <Sheet />
       </div>
       <Chooser />
-      <DecisionPrompts />
-      <TurnSummary />
-      <GameEnd />
+      <SummaryThenPrompts />
       <ConfirmDialog />
       {drawer === 'roster' && <Roster />}
       {drawer === 'log' && <LogDrawer />}
