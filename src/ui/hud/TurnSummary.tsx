@@ -1,5 +1,6 @@
 /**
- * The end-of-turn scoring summary: what each side scored that turn and why, the turn's total
+ * The end-of-turn scoring summary: what each side scored that turn and why, what Endless Growth
+ * healed, the turn's total
  * and the running totals. It pops up (without a scrim, so the opponent keeps playing) when a
  * turn ends and is dismissed with one tap; past turns are listed in the battle log.
  */
@@ -36,6 +37,15 @@ export function TurnScoreView({ turn, human }: { turn: TurnScore; human: PlayerI
             </li>
           ))}
         </ul>
+      )}
+      {turn.notes.length > 0 && (
+        <div className="turn-score-notes" data-testid="turn-score-notes">
+          {turn.notes.map((n, i) => (
+            <p key={i} className={side(n.player)}>
+              {n.text}
+            </p>
+          ))}
+        </div>
       )}
       <p className="turn-score-total">
         This turn: {([0, 1] as const).map((p) => `${name(p)} +${turn.turnTotal[p]}`).join(' · ')}

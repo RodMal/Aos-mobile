@@ -246,9 +246,12 @@ function askFormUp(ctx: Ctx, player: PlayerId): void {
 }
 
 function askPartners(ctx: Ctx, player: PlayerId, leadId: string): void {
-  const lead = ctx.s.units[leadId];
-  if (!lead || !formUpLeads(ctx.scenario, ctx.s, player).some((u) => u.id === leadId)) {
-    illegal('That unit cannot use Form Up now.');
+  const lead = formUpLeads(ctx.scenario, ctx.s, player).find((u) => u.id === leadId);
+  if (!lead) {
+    // The question was asked before other start-of-round abilities were answered, and one of them
+    // killed or moved a unit it counted on: ask again with the units that can use it now.
+    askFormUp(ctx, player);
+    return;
   }
   const partners = formUpPartners(ctx.scenario, ctx.s, lead);
   pushPackChoice(ctx, {
