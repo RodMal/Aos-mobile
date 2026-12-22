@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { aliveCount, unitsOf, type Decision, type UnitOption } from '../../engine/index.js';
 import { ambushUnits } from '../../engine/reserve.js';
+import { useUnitNames } from '../board/layers.js';
 import { dispatch, endPhase, optionLabel, phaseName } from '../game/actions.js';
 import { engine, playerName } from '../game/engine.js';
 import { useDecision, useGameState, useHuman } from '../game/hooks.js';
@@ -118,6 +119,7 @@ export function ReadyUnits({ label, only }: { label: string; only?: 'fight' }) {
       }),
     [state, human, only],
   );
+  const names = useUnitNames(state);
   if (ready.length === 0) return null;
   const choose = (id: string) => {
     const ui = useUi.getState();
@@ -132,7 +134,7 @@ export function ReadyUnits({ label, only }: { label: string; only?: 'fight' }) {
       <span className="ready-label">{label}</span>
       {ready.map((u) => (
         <button key={u.id} className="chip" data-ready-unit={u.id} onClick={() => choose(u.id)}>
-          {u.name}
+          {names.get(u.id) ?? u.name}
           {u.models.length > 1 && <span className="chip-count">{aliveCount(u)}</span>}
         </button>
       ))}
