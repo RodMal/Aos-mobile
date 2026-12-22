@@ -38,8 +38,8 @@ export default defineConfig({
         description: 'Play Warhammer Age of Sigmar 4 against a computer opponent, on a phone.',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#121826',
-        background_color: '#121826',
+        theme_color: '#13221d',
+        background_color: '#13221d',
         start_url: './',
         scope: './',
         icons: [
