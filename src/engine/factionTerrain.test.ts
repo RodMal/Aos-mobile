@@ -66,17 +66,20 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     ]);
   });
 
-  it('uses the base size the data gives, and the approximate 6" x 4" only where it gives none (I653)', () => {
+  it("uses the base size the data gives, and the owner's approximate size where it gives none (I653)", () => {
     const base = (faction: FactionSlug, name: string) =>
       buildProfile(findWarscroll(faction, name)).models.map((m) => m.base);
     const round = (diameterMm: number) => [{ kind: 'round', diameterMm }];
     expect(base('daughters-of-khaine', 'Shrine of Dark Tribute')).toEqual(round(130));
     expect(base('cities-of-sigmar', "Dawner's Triumph")).toEqual(round(100));
     expect(base('disciples-of-tzeentch', 'Argent Shard')).toEqual(round(80));
-    // "Use model" in the data: not measured yet.
-    const guess = [{ kind: 'rect', lengthMm: 152.4, widthMm: 101.6 }];
-    expect(base('blades-of-khorne', 'Skull Altar')).toEqual(guess);
-    expect(base('ogor-mawtribes', 'Mawpit')).toEqual(guess);
+    // "Use model" in the data: the owner's approximate sizes (2026-12-22).
+    expect(base('blades-of-khorne', 'Skull Altar')).toEqual([
+      { kind: 'rect', lengthMm: 135, widthMm: 80 },
+    ]);
+    const oval = (lengthMm: number, widthMm: number) => [{ kind: 'oval', lengthMm, widthMm }];
+    expect(base('ogor-mawtribes', 'Mawpit')).toEqual(oval(240, 145));
+    expect(base('ogor-mawtribes', 'Great Mawpot')).toEqual(oval(175, 100));
   });
 
   it('every built-in list with room for its faction terrain takes it (issue 226)', () => {

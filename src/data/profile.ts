@@ -227,12 +227,21 @@ function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   return null;
 }
 
+/** The owner's approximate sizes (2026-12-22, I653) for pieces whose data says "Use model". */
+const OWNER_TERRAIN_SIZES: Record<string, ModelBase> = {
+  // An 80mm octagon with a staircase of about 55mm out of the back, taken as one rectangle.
+  'Skull Altar': { kind: 'rect', lengthMm: 135, widthMm: 80 },
+  Mawpit: { kind: 'oval', lengthMm: 240, widthMm: 145 },
+  'Great Mawpot': { kind: 'oval', lengthMm: 175, widthMm: 100 },
+};
+
 /**
  * Footprint of a faction terrain piece (owner's figures, 2026-11-11, approximate): the
  * Awakened Wyldwood is the first crescent traced from the owner's template, the Realmshaper
  * Engine a 6" square. A piece whose data gives a base size (the Shrine of Dark Tribute's 130mm,
  * Dawner's Triumph's 100mm, the Argent Shard's 80mm) uses it (issue 226, I653). The rest, whose
- * data says "Use model", have the data's approximate 6" x 4" `terrainFootprint`.
+ * data says "Use model", have the owner's approximate sizes (I653), and one without those the
+ * data's 6" x 4" `terrainFootprint`.
  */
 function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProfile[] | null {
   if (!keywords.includes('FACTION TERRAIN')) return null;
@@ -242,7 +251,7 @@ function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProf
   } else if (warscroll.name === 'Realmshaper Engine') {
     base = { kind: 'rect', lengthMm: 152.4, widthMm: 152.4 };
   } else if (warscroll.models.some((m) => m.base.parts.some((b) => b.shape.kind === 'useModel'))) {
-    base = warscroll.terrainFootprint?.shape;
+    base = OWNER_TERRAIN_SIZES[warscroll.name] ?? warscroll.terrainFootprint?.shape;
   }
   return base ? [{ base, champion: false }] : null;
 }
