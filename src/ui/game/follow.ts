@@ -14,6 +14,7 @@ import {
   type UnitId,
 } from '../../engine/index.js';
 import type { Footprint } from '../../geom/index.js';
+import { unitNames } from '../board/declutter.js';
 import { phaseKey } from './reactionSkip.js';
 import type { HistoryEntry } from './session.js';
 
@@ -123,7 +124,9 @@ export function recap(history: readonly HistoryEntry[], round: number, player: P
   const turn = history.filter((h) => h.before.round === round && h.before.active === player);
   if (turn.length === 0) return [];
   const units = Object.assign({}, ...turn.map((h) => h.before.units)) as GameState['units'];
-  const name = (id: UnitId) => units[id]?.name ?? id;
+  const order = turn[turn.length - 1]!.before.unitOrder;
+  const numbered = unitNames(order.flatMap((id) => units[id] ?? []));
+  const name = (id: UnitId) => numbered.get(id) ?? units[id]?.name ?? id;
   const mine = (id: UnitId) => units[id]?.owner === player;
   const events: GameEvent[] = turn.flatMap((h) => h.events);
 
@@ -147,8 +150,10 @@ export function recap(history: readonly HistoryEntry[], round: number, player: P
       else if (e.kind === 'summon') summoned.add(e.unit);
       else if (e.kind === 'normal' || e.kind === 'run' || e.kind === 'retreat')
         movedIds.add(e.unit);
-    } else if (e.t === 'cast' && e.success && mine(e.unit)) cast.push(e.ability);
-    else if (e.t === 'attacks' && mine(e.attacker) && !mine(e.target) && e.damage > 0)
+    } else if (e.t === 'cast' && e.success && mine(e.unit)) {
+      // What a summoning spell brought is a line of its own.
+      if (!/^Summon /.test(e.ability)) cast.push(e.ability);
+    } else if (e.t === 'attacks' && mine(e.attacker) && !mine(e.target) && e.damage > 0)
       loss(e.target).by.add(e.attacker);
     else if (e.t === 'damage' && units[e.unit] && !mine(e.unit) && e.amount > 0) {
       const l = loss(e.unit);
