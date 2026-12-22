@@ -4,8 +4,8 @@
  * the same dice. Whole games on the same lists are the control: what a config gains from lost
  * positions must not cost it the rest of the game.
  *
- *   pnpm lost A=/tmp/challenger.json                       # one lost game per matchup (42)
- *   pnpm lost A=/tmp/a.json,/tmp/b.json N=84 FROM=43       # several challengers, other games
+ *   pnpm lost A=/tmp/challenger.json                       # one game per matchup
+ *   pnpm lost A=/tmp/a.json,/tmp/b.json N=56 FROM=57       # several challengers, other games
  *   pnpm lost A=/tmp/a.json LISTS=ogor-mawtribes,seraphon  # these armies only
  *   pnpm lost A=/tmp/a.json GAMES=games.json               # games players won against the NPC
  *
@@ -90,18 +90,25 @@ function selfPlayRows(shard: number): Row[] {
   for (let n = FROM; n < FROM + N; n++) {
     if (n % JOBS !== shard) continue;
     const i = n - 1;
-    const engine = matchupEngine(pairs[i % pairs.length]!);
+    const lists = pairs[i % pairs.length]!;
+    const engine = matchupEngine(lists);
     const deploy = Math.floor(i / pairs.length) % 2 === 1;
-    const game = lostSelfPlayGame(engine, trainingGameSeed(LOST_SEED, n), champion, { deploy });
-    if (game) {
-      rows.push({ kind: 'lost', results: compareGame(game, challengers, champion, SAMPLES) });
-    }
     // Other seeds than the lost games': no game is judged from the seed it was picked by.
-    const seed = trainingGameSeed(WHOLE_SEED, n);
-    rows.push({
-      kind: 'whole',
-      results: compareWholeGames(engine, seed, challengers, champion, SAMPLES, { deploy }),
-    });
+    const seeds = [trainingGameSeed(LOST_SEED, n), trainingGameSeed(WHOLE_SEED, n)] as const;
+    try {
+      const game = lostSelfPlayGame(engine, seeds[0], champion, { deploy });
+      if (game) {
+        rows.push({ kind: 'lost', results: compareGame(game, challengers, champion, SAMPLES) });
+      }
+      rows.push({
+        kind: 'whole',
+        results: compareWholeGames(engine, seeds[1], challengers, champion, SAMPLES, { deploy }),
+      });
+    } catch (e) {
+      // An NPC action the engine refuses: a bug to fix, but no reason to lose the other games.
+      const armies = lists.map((l) => l.faction).join(' against ');
+      console.error(`game ${n} (${armies}, seeds ${seeds.join(' and ')}) stopped: ${String(e)}`);
+    }
   }
   return rows;
 }
