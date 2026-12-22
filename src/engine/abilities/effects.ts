@@ -305,6 +305,18 @@ export function effectHidesUnit(
   return false;
 }
 
+/** Whether `attacker` picks `target` for its shooting as if it were no Guarded Hero. */
+export function ignoresGuardedHero(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  target: UnitState,
+): boolean {
+  return effectsOnUnit(state, target.id).some((e) =>
+    REGISTRY.get(e.id)?.effectIgnoresGuardedHero?.(e, attacker, scenario),
+  );
+}
+
 /** `unit`'s Control characteristic now: its warscroll's, unless an effect sets it. */
 export function controlOf(scenario: Scenario, state: GameState, unit: UnitState): number {
   let control = profileOf(scenario, unit).control;
@@ -323,16 +335,23 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
 /** What `unit`'s abilities add to its control score (Twin-tailed Comet of Honour). */
 export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: UnitState): number {
   let bonus = 0;
+  let penalty = 0;
+  const add = (n: number | undefined): void => {
+    if (!n) return;
+    if (n > 0) bonus += n;
+    else penalty += n;
+  };
   for (const a of abilitiesOf(scenario, unit)) {
-    bonus += REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state) ?? 0;
+    add(REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state));
   }
   for (const eff of effectsOnUnit(state, unit.id)) {
-    bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
+    add(REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit));
   }
   for (const eff of state.effects ?? []) {
-    bonus += REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state) ?? 0;
+    add(REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state));
   }
-  return bonus;
+  if (penalty < 0 && unitGrants(scenario, state, unit).ignoreNegativeControlScore) return bonus;
+  return bonus + penalty;
 }
 
 /** The most `unit`'s control score can be now (Agonising Spasms), or Infinity. */
@@ -1176,6 +1195,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.cannotMove) into.cannotMove = true;
   if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
+  if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
   if (add.pileInPenalty) into.pileInPenalty = (into.pileInPenalty ?? 0) + add.pileInPenalty;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;

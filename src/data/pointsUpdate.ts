@@ -23,6 +23,7 @@ export interface FactionPointsUpdate {
   warscrolls: PointsChange[];
   enhancements: PointsChange[];
   formations: PointsChange[];
+  lores?: PointsChange[];
 }
 
 /** Which battlescroll the prices come from, for the UI and the docs. */
@@ -128,6 +129,17 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
     enhancements: [],
     formations: [],
   },
+  // From the owner's list as the official app prints it (data 514, 2026-12-22): both lores are
+  // free there (RULES-DECISIONS I720). The rest of the faction's December prices are not known.
+  'khazalite-holds': {
+    warscrolls: [],
+    enhancements: [],
+    formations: [],
+    lores: [
+      { id: '312e-0ebd-04c0-f79e', name: 'Resonance of the Runes', was: 10, points: 0 },
+      { id: 'e069-3a9b-743d-d98d', name: 'Ancestor God Recitations', was: 10, points: 0 },
+    ],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(
@@ -152,6 +164,7 @@ export function withPointsUpdate(slug: string, faction: Faction): Faction {
   const warscrolls = index(update.warscrolls);
   const enhancements = index(update.enhancements);
   const formations = index(update.formations);
+  const lores = index(update.lores ?? []);
   return {
     ...faction,
     warscrolls: faction.warscrolls.map((w) => priced(w, warscrolls)),
@@ -160,5 +173,6 @@ export function withPointsUpdate(slug: string, faction: Faction): Faction {
       options: t.options.map((o) => priced(o, enhancements)),
     })),
     battleFormations: faction.battleFormations.map((f) => priced(f, formations)),
+    lores: faction.lores.map((l) => priced(l, lores)),
   };
 }

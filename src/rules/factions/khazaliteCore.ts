@@ -35,6 +35,7 @@ import {
   unitsWithin,
   unitWhollyWithin,
 } from '../../engine/query.js';
+import { isUnitVisible } from '../../engine/terrain.js';
 import type {
   ActiveEffect,
   Decision,
@@ -94,6 +95,16 @@ export interface KhazaliteState {
   fight?: { unit: string; slew: number };
   /** Well-travelled Roamers: the run (turn and unit) already asked about. */
   roamAsked?: string;
+  /** Two units that fight one after the other: `next` fights once `first` has. */
+  shoulder?: { first: string; next: string; name: string };
+  /** A unit taken off the battlefield by a moving unit, until it is set up near it. */
+  carried?: { by: string; unit: string; name: string; gap: 'maw' | 'emerge' };
+  /** Book of Fallen Holds: the grudged enemy unit. */
+  grudged?: string;
+  /** Stirring the High Kyng's Ire: the enemy Heroes picked this battle. */
+  accused?: string[];
+  /** Tide of Stone: the unit moving, and the enemy units it had passed across before. */
+  tide?: { unit: string; before: string[] };
   /** Spending the Forge has been used: no Molten Blessing for the rest of the battle. */
   forgeSpent?: boolean;
 }
@@ -217,6 +228,27 @@ export const underAura = (
   unit.owner === source.owner &&
   isKhazalite(scenario, unit) &&
   unitWhollyWithin(scenario, source, unit, range);
+
+let looking = false;
+
+/**
+ * `isUnitVisible`, for an aura or effect that is asked while a unit's grants are being worked out:
+ * visibility reads grants itself (FLY), so the inner question answers no and changes nothing.
+ */
+export function visibleInAura(
+  scenario: Scenario,
+  state: GameState,
+  source: UnitState,
+  target: UnitState,
+): boolean {
+  if (looking) return false;
+  looking = true;
+  try {
+    return isUnitVisible(scenario, state, source, target);
+  } finally {
+    looking = false;
+  }
+}
 
 // ─── Grudge marks ─────────────────────────────────────────────────────────────────
 

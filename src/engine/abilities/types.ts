@@ -43,6 +43,8 @@ export interface UnitGrants {
   cannotMove?: boolean;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
+  /** Negative modifiers to the unit's control score are ignored (Icon of Grimnir). */
+  ignoreNegativeControlScore?: boolean;
   /** Subtracted from the unit's pile-in moves, to a minimum of 1" (Stalwart Resolve). */
   pileInPenalty?: number;
   /** The unit cannot use a Retreat ability. */
@@ -425,6 +427,15 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => Weapon;
+  /**
+   * While an ActiveEffect of this id is on a Hero: true when `attacker` ignores 'Guarded Hero' on
+   * it when picking targets for its shooting attacks (Grudgebearer's Accusation).
+   */
+  effectIgnoresGuardedHero?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    scenario: Scenario,
+  ) => boolean;
   /**
    * An enhancement: the profile of the unit that carries it, given its warscroll's (Innate
    * Resonance: Wizard (1)). Worked out once, when the game is set up.

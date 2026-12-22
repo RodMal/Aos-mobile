@@ -259,7 +259,7 @@ export function weaponTargets(
       let allowedRange = range;
       if (mode === 'shoot') {
         allowedRange = effectiveWeaponRange(scenario, state, unit, weapon.range);
-        if (isGuardedHero(scenario, state, target).infantry) {
+        if (isGuardedHero(scenario, state, target, unit).infantry) {
           allowedRange = Math.min(allowedRange, 12);
         }
       }
@@ -313,7 +313,7 @@ export function pendingAttackDamage(
       let range = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
       if (frame.mode === 'shoot') {
         range = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-        if (isGuardedHero(scenario, s, target).infantry) range = Math.min(range, 12);
+        if (isGuardedHero(scenario, s, target, attacker).infantry) range = Math.min(range, 12);
       }
       const indices = attackingModels(scenario, attacker, target, weapon, range);
       if (indices.length > 0) {
@@ -381,7 +381,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     let allowedRange = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
     if (frame.mode === 'shoot') {
       allowedRange = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-      if (isGuardedHero(scenario, s, target).infantry) {
+      if (isGuardedHero(scenario, s, target, attacker).infantry) {
         allowedRange = Math.min(allowedRange, 12);
       }
     }

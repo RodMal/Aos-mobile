@@ -4,7 +4,7 @@ import {
   BUILT_IN_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
-  KHAZALITE_HOLDS_THRONG_AND_LODGE,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   listPoints,
@@ -152,14 +152,20 @@ describe('built-in lists (I121)', () => {
     ]);
   });
 
-  it('the proposed Khazalite Holds list (KH3) is 1950 points and 69 models from the data', () => {
-    const list = KHAZALITE_HOLDS_THRONG_AND_LODGE;
-    expect(checkList(list)).toEqual({ points: 1950, limit: 2000, legal: true, problems: [] });
+  it("the owner's Khazalite Holds list is legal, and resolves to 46 models from the data", () => {
+    const list = KHAZALITE_HOLDS_BOATS_AND_HOES;
+    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1910, 30, 10, 0, 0, 1950,
+      1970, 10, 10, 0, 0, 1990,
     ]);
-    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(69);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(46);
+    expect(
+      army.units
+        .filter((u) => u.enhancements.length > 0)
+        .map((u) => [u.profile.name, u.enhancements.map((e) => e.ability.name)]),
+    ).toEqual([['Thrynn on War Throne', ['Flamescale Rune Cloak', 'Innate Resonance']]]);
   });
 });
 
@@ -244,12 +250,12 @@ describe('regiments', () => {
   });
 
   it('a hero group the data caps at 0 is any number (Kromdron Nobles, I701)', () => {
-    const nobles = withUnits(KHAZALITE_HOLDS_THRONG_AND_LODGE, (u) => [
+    const nobles = withUnits(KHAZALITE_HOLDS_BOATS_AND_HOES, (u) => [
       u[0]!,
-      u[1]!,
+      { name: 'Runewright', regiment: 0 },
       { name: 'Thrynn', regiment: 0 },
       { name: 'Hjulda Drakkblud', regiment: 0 },
-      ...u.slice(5),
+      ...u.slice(5, -1),
     ]);
     expect(messages(nobles)).toEqual([]);
     // Thrynn on foot takes no Kromdron Nobles.

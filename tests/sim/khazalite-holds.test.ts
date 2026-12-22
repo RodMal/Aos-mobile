@@ -1,9 +1,8 @@
 /**
- * KH3: the proposed Khazalite Holds list (Throng and Lodge) plays a whole game (five
+ * KH3: the owner's Khazalite Holds list (Boats and Hoes) plays a whole game (five
  * rounds) against each other faction's built-in list, taking each side in turn, with the other
- * factions' NPC hooks answering first (as the app's NPC does) and every invariant checked. The
- * faction's abilities come in KH4 to KH7; until then its units play with their warscrolls'
- * weapons only. The games are spread over the CI shards.
+ * factions' NPC hooks answering first (as the app's NPC does) and every invariant checked. Until the
+ * faction has its own hook (KH8), the baseline NPC plays it. The games are spread over the CI shards.
  */
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../src/ai/baseline.js';
@@ -12,7 +11,7 @@ import {
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  KHAZALITE_HOLDS_THRONG_AND_LODGE,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_RAPTADON_HUNTERS,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -42,7 +41,7 @@ function playToEnd(lists: [ArmyList, ArmyList], seed: number) {
   return state;
 }
 
-const KH = KHAZALITE_HOLDS_THRONG_AND_LODGE;
+const KH = KHAZALITE_HOLDS_BOATS_AND_HOES;
 const KH3_MATCHUPS: [ArmyList, ArmyList][] = [
   [KH, SYLVANETH_LORDS_OF_THE_CLAN],
   [SERAPHON_RAPTADON_HUNTERS, KH],

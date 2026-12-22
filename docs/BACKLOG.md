@@ -43,7 +43,7 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - One PR per batch, the built-in list's batches first
 - **Tier**: sonnet+review
 - **Touches**: engine, rules
-- **Done when**: all 87 warscroll abilities work, one test each. Batches: **KH6a** Kromdron infantry and artillery (13), **KH6b** Kromdron heroes and the Gholems (21), **KH6c** Grimmdron infantry, the Grimhold Exile and Gotrek (17), **KH6d** Grimmdron heroes on foot (20), **KH6e** the Magmadroths (16).
+- **Done when**: all 87 warscroll abilities work, one test each. KH6a and KH6b (the Kromdron units and the Gholems) are done. Batches left: **KH6c** Grimmdron infantry, the Grimhold Exile and Gotrek (17), **KH6d** Grimmdron heroes on foot (20), **KH6e** the Magmadroths (16).
 
 ### KH7 Khazalite Holds lores and manifestations
 

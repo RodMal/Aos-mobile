@@ -528,37 +528,35 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
 };
 
 /**
- * A proposed Khazalite Holds list (KH3), until the owner picks their own: both halves of the army
- * (the Kromdron throng under High Kyng Valankrom, the Grimmdron lodge under a Runefather on
- * Magmadroth), a Wizard, a Priest for the Magmic Battleforge, and a unit of each kind to shoot,
- * hold and charge. 1950 points: 1910 for the units, 30 for Innate Resonance and Thickened Scales
- * and 10 for the Resonance of the Runes.
+ * The owner's default Khazalite Holds list (2026-12-22): 1980 points of units and enhancements
+ * (Thrynn's 350 includes Innate Resonance) and 10 for Primal Energy. As sent, it has no faction
+ * terrain.
  */
-export const KHAZALITE_HOLDS_THRONG_AND_LODGE: ArmyList = {
-  id: 'khazalite-holds-throng-and-lodge',
-  title: 'Khazalite Holds: Throng and Lodge',
+export const KHAZALITE_HOLDS_BOATS_AND_HOES: ArmyList = {
+  id: 'khazalite-holds-boats-and-hoes',
+  title: 'Khazalite Holds: Boats and Hoes',
   faction: 'khazalite-holds',
   formation: 'War Callers',
   spellLore: 'Resonance of the Runes',
-  prayerLore: 'Vulkyn Gifts',
-  manifestationLore: 'Magmic Invocations',
-  tacticCards: ['Burning for Vengeance', 'Flanking Firestorm'],
+  prayerLore: 'Ancestor God Recitations',
+  manifestationLore: 'Primal Energy',
+  tacticCards: ['Siege of Ashes', 'Legend of the Parch'],
   units: [
     { name: 'High Kyng Valankrom', regiment: 0, general: true },
-    { name: 'Runewright', regiment: 0, enhancements: ['Innate Resonance'] },
     { name: 'Clanshields', regiment: 0, reinforced: true },
+    { name: 'Stonebreaker Mortar', regiment: 0 },
     { name: 'Valayan Guardians with Rune Axes and Shields', regiment: 0 },
-    { name: 'Clangunners with Thrundok Rifles', regiment: 0, reinforced: true },
+    { name: 'Valayan Guardians with Runic Halberds', regiment: 0, reinforced: true },
+    { name: 'Gotrek Gurnisson', regiment: 1 },
     {
-      name: 'Auric Runefather on Magmadroth',
-      regiment: 1,
-      enhancements: ['Thickened Scales'],
+      name: 'Thrynn on War Throne',
+      regiment: 2,
+      enhancements: ['Flamescale Rune Cloak', 'Innate Resonance'],
     },
-    { name: 'Auric Runesmiter', regiment: 1, enhancements: ['Flamescale Rune Cloak'] },
-    { name: 'Hearthguard Berzerkers', regiment: 1, reinforced: true },
-    { name: 'Vulkite Berzerkers with Bladed Slingshields', regiment: 1 },
+    { name: 'Valayan Guardians with Rune Axes and Shields', regiment: 2 },
+    { name: 'Auric Runesmiter', regiment: 3 },
+    { name: 'Runewright', regiment: 4 },
   ],
-  factionTerrain: 'Magmic Battleforge',
 };
 
 /**
@@ -580,7 +578,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   OGOR_MAWTRIBES_LVO_2026,
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  KHAZALITE_HOLDS_THRONG_AND_LODGE,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
 ];
 
 /**

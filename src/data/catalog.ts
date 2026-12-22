@@ -74,7 +74,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
   'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
-  'khazalite-holds': khazaliteHoldsJson as unknown as Faction,
+  'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

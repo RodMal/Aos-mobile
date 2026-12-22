@@ -99,6 +99,7 @@ import {
   withAbility,
 } from './khazaliteCore.js';
 export * from './khazaliteCore.js';
+export * from './khazaliteWarscrolls.js';
 
 // ─── KH4: Thorgrim's Beard! ───────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const KEY = 'aos-mobile:game';
-const KH = 'Khazalite Holds: Throng and Lodge';
+const KH = 'Khazalite Holds: Boats and Hoes';
 const SYLVANETH = 'Sylvaneth: Lords of the Clan';
 
 // KH3: the new-game picker offers the Khazalite Holds list for either side, and a game
@@ -18,7 +18,7 @@ for (const side of [0, 1]) {
     await page.getByTestId('start-new-game').click();
     await expect(page.getByTestId('board')).toBeVisible();
     const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
-    expect(rec.lists[side].id).toBe('khazalite-holds-throng-and-lodge');
+    expect(rec.lists[side].id).toBe('khazalite-holds-boats-and-hoes');
     expect(rec.lists[side].faction).toBe('khazalite-holds');
     await page.screenshot({
       path: `test-results/kh-start-${side}-${test.info().project.name}.png`,

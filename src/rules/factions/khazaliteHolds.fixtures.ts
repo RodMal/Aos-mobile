@@ -1,5 +1,8 @@
 /** Shared helpers of the Khazalite Holds tests (KH4 to KH8). */
+import { expect, it } from 'vitest';
+import { FACTIONS } from '../../data/catalog.js';
 import { SYLVANETH_LORDS_OF_THE_CLAN, type ArmyList } from '../../data/lists.js';
+import { getAbility } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { createEngine, createScenario, type GameState } from '../../engine/index.js';
 import { profileOf, unitDistance } from '../../engine/query.js';
@@ -55,6 +58,8 @@ export interface Kit {
   /** Answers the question on top of the stack. */
   answer(ctx: Ctx, ...ids: string[]): void;
   question(s: GameState): PackChoiceFrame | undefined;
+  /** An event: `attacker`'s attacks (its first weapon of that kind) damaged `target`. */
+  attacks(attacker: UnitId, target: UnitId, mode?: 'fight' | 'shoot'): GameEvent;
   /** `stat:source=value` of every modifier of an attack with the attacker's first weapon. */
   mods(s: GameState, attacker: UnitId, target: UnitId, mode?: 'fight' | 'shoot'): string[];
 }
@@ -150,6 +155,24 @@ export function khazaliteKit(
       const top = s.stack[s.stack.length - 1];
       return top?.t === 'packChoice' ? top : undefined;
     },
+    attacks: (attacker, target, mode = 'fight') => ({
+      t: 'attacks',
+      attacker,
+      target,
+      weapon: scenario.armies[Number(attacker[0]) as 0 | 1].units[
+        Number(attacker.slice(2))
+      ]!.profile.weapons.find((w) => w.kind === (mode === 'fight' ? 'melee' : 'ranged'))!.name,
+      mode,
+      attacks: 1,
+      hits: 1,
+      crits: 0,
+      wounds: 1,
+      unsaved: 1,
+      mortal: 0,
+      damage: 1,
+      warded: 0,
+      dice: { hit: [], wound: [], save: [], ward: [] },
+    }),
     mods: (s, attacker, target, mode = 'fight') =>
       attackModifiers(scenario, s, {
         attacker: unit(s, attacker),
@@ -165,3 +188,18 @@ export function khazaliteKit(
 
 export const notes = (events: GameEvent[]): string[] =>
   events.flatMap((e) => (e.t === 'note' ? [e.text] : []));
+
+/** Every ability of the named warscrolls is registered with its BSData id and name. */
+export function registersWarscrolls(names: readonly string[]): void {
+  it('registers each ability with its BSData id and name', () => {
+    const sheets = FACTIONS['khazalite-holds']!.warscrolls.filter((w) => names.includes(w.name));
+    expect(sheets).toHaveLength(names.length);
+    for (const a of sheets.flatMap((w) => w.abilities)) {
+      expect([a.name, getAbility(a.id)?.name, getAbility(a.id)?.bsdata]).toEqual([
+        a.name,
+        a.name,
+        true,
+      ]);
+    }
+  });
+}

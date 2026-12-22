@@ -38,11 +38,11 @@ Several exist for other factions already; a row that needs a new hook too big fo
 
 ## The list
 
-Proposed (KH3, 2026-12-22), until the owner picks or sends their own: `KHAZALITE_HOLDS_THRONG_AND_LODGE`, "Khazalite Holds: Throng and Lodge". `checkList`: legal, 1950/2000 points, 69 models. It takes a bit of both halves, so most of the faction's mechanics show up in one game.
+The owner's default list (2026-12-22): `KHAZALITE_HOLDS_BOATS_AND_HOES`, "Khazalite Holds: Boats and Hoes". `checkList`: legal, 1990/2000 points, as the owner's app prints it. It replaces the list KH3 first proposed (Throng and Lodge).
 
-- War Callers; Resonance of the Runes (10); Vulkyn Gifts; Magmic Invocations; Burning for Vengeance and Flanking Firestorm; Magmic Battleforge.
-- General's Regiment: High Kyng Valankrom (General); Runewright (Innate Resonance); reinforced Clanshields; Valayan Guardians with Rune Axes and Shields; reinforced Clangunners with Thrundok Rifles.
-- Regiment 1: Auric Runefather on Magmadroth (Thickened Scales); Auric Runesmiter (Flamescale Rune Cloak); reinforced Hearthguard Berzerkers; Vulkite Berzerkers with Bladed Slingshields.
+- War Callers; Resonance of the Runes; Ancestor God Recitations; Primal Energy (10); Siege of Ashes and Legend of the Parch; no faction terrain.
+- General's Regiment: High Kyng Valankrom (General); reinforced Clanshields; Stonebreaker Mortar; Valayan Guardians with Rune Axes and Shields; reinforced Valayan Guardians with Runic Halberds.
+- Regiment 1: Gotrek Gurnisson. Regiment 2: Thrynn on War Throne (Flamescale Rune Cloak, Innate Resonance); Valayan Guardians with Rune Axes and Shields. Regiment 3: Auric Runesmiter. Regiment 4: Runewright.
 
 ## Phases
 
@@ -62,5 +62,4 @@ KH8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: where the grudge marks go (the
 
 ## What only the owner can provide
 
-1. **The list**: the built-in one is a proposal (above).
-2. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
+1. **Rulings** on readings the text cannot settle, recorded in `docs/RULES-DECISIONS.md`.
