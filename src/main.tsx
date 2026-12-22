@@ -7,11 +7,13 @@ import { App } from './ui/App.js';
 import { useGame } from './ui/game/instance.js';
 import { startUploader } from './ui/game/upload.js';
 import { startLearner } from './ui/npc/memory.js';
+import { watchForUpdates } from './ui/update.js';
 import './ui/styles.css';
 
-// Offline support: the service worker precaches the app and swaps in a new deploy on the next visit.
+// Offline support: the service worker precaches the app. A new deploy waits until no game is on.
 registerSW({
   immediate: true,
+  onRegisteredSW: (_url, registration) => void watchForUpdates(registration),
   onRegisterError: (e) => console.warn('service worker registration failed', e),
 });
 

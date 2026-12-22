@@ -23,6 +23,7 @@ import {
   unitFootprints,
   unitsOf,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { relocateGap } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -41,7 +42,6 @@ import { moveOf } from './seraphon.js';
 import {
   addPowers,
   carries,
-  engaged,
   isArmyUnit,
   layEffect,
   markTurn,
@@ -192,7 +192,7 @@ export function commandedTargets(
   const reach = new Set(
     weaponTargets(scenario, at, fresh, 'shoot').flatMap((w) => w.targets.map((t) => t.unit)),
   );
-  return engaged(scenario, state, unit).filter((e) => reach.has(e.id));
+  return combatTargets(scenario, state, unit).filter((e) => reach.has(e.id));
 }
 
 function commandShot(ctx: Ctx, unit: UnitState, archers: UnitState, target: UnitState): void {

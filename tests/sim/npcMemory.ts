@@ -43,6 +43,8 @@ export const scriptedOwner: Policy = (e, s) => {
 export const TRAINING_SEEDS = { from: 101, count: 10 };
 // Seeds 1001-1040 since the December 2026 rules (owner, I284); 1001-1020 and 1-20 before.
 export const TEST_SEEDS = { from: 1001, count: 40 };
+/** Added to `TEST_SEEDS` against the baseline: 160 games in all (owner, 2026-12-22, I828). */
+export const MORE_TEST_SEEDS = { from: 3001, count: 40 };
 
 /** The memory after the NPC (the champion) played the owner on the training seeds. */
 export function learnFromOwner(): NpcMemory {
@@ -85,10 +87,11 @@ export interface Tally {
   margin: number;
 }
 
-/** `npc` against `opponent` on the test seeds, each seed with both sides. */
-export function tally(npc: NpcSpec, opponent: NpcSpec): Tally {
+/** `npc` against `opponent` on the test seeds (or `ranges`), each seed with both sides. */
+export function tally(npc: NpcSpec, opponent: NpcSpec, ranges = [TEST_SEEDS]): Tally {
   const t: Tally = { games: 0, wins: 0, margin: 0 };
-  for (let seed = TEST_SEEDS.from; seed < TEST_SEEDS.from + TEST_SEEDS.count; seed++) {
+  const seeds = ranges.flatMap((r) => Array.from({ length: r.count }, (_, k) => r.from + k));
+  for (const seed of seeds) {
     for (const side of [0, 1] as PlayerId[]) {
       const r = playMatch(engine, seed, side === 0 ? [npc, opponent] : [opponent, npc]);
       t.games++;
