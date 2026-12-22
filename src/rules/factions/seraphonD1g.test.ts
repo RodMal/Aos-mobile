@@ -73,6 +73,12 @@ import {
   WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
 import { controlScores } from '../core/objectives.js';
+import {
+  GUIDED_BY_THE_STARS_ID,
+  GUIDED_BY_THE_STARS_KEY,
+  SERAPHON_EXTENSION,
+} from './seraphonExtension.js';
+import { ASTERISMS } from './seraphon.js';
 
 const scenario = createScenario([
   { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
@@ -1162,5 +1168,72 @@ describe('Will of the Slann, Slann Starmaster (3a3d-394c-07e9-3488; I615)', () =
     // Not while the Slann is off the objective.
     const off = field(false);
     expect(score(willed(off))).toBe(score(off));
+  });
+});
+
+describe('Guided by the Stars, Slann Starmaster (52b7-c6ec-1f31-ff0b; I616)', () => {
+  const slannScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-slann-test',
+      title: 'Seraphon: Slann test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Kroxigor', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(slannScenario);
+  const SLANN = '0:0';
+  const SAURUS = '0:1';
+  const KROX = '0:2';
+  const ENEMY = '1:6';
+  const field = (asterisms: number): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    keepOnly(s, [SLANN, SAURUS, KROX, ENEMY]);
+    placeUnit(slannScenario, s, SLANN, 20, 20);
+    placeUnit(slannScenario, s, SAURUS, 30, 20);
+    placeUnit(slannScenario, s, KROX, 40, 40);
+    placeUnit(slannScenario, s, ENEMY, 40, 43.5);
+    s.round = 2;
+    s.stack = [];
+    s.players[0].usedOncePerBattle = [];
+    s.players[0].ext = {
+      seraphon: {
+        asterisms: ASTERISMS.slice(0, asterisms),
+        stages: ['astromatrix', 'leyLines', 'realmshaper'],
+        completed: [],
+        spells: 0,
+        roundUsed: [],
+      },
+    };
+    return s;
+  };
+  const asked = (s: GameState): GameState => {
+    const ctx = { scenario: slannScenario, s, events: [], rng: undefined as never } as Ctx;
+    SERAPHON_EXTENSION.startOfRound!(ctx, 0);
+    return ctx.s;
+  };
+  const question = (s: GameState) => {
+    const top = s.stack[s.stack.length - 1];
+    return top?.t === 'packChoice' && top.key === GUIDED_BY_THE_STARS_KEY ? top : undefined;
+  };
+
+  it('is asked at the start of the battle round with 4 asterisms, for units not in combat', () => {
+    const q = question(asked(field(4)));
+    expect(q?.options.map((o) => o.id).sort()).toEqual([SAURUS, SLANN].sort());
+    expect(q?.max).toBe(2);
+    expect(question(asked(field(3)))).toBeUndefined();
+  });
+
+  it('gives each picked unit a Normal Move, once per battle', () => {
+    const s = asked(field(4));
+    const r = sEngine.apply(s, { t: 'choose', value: SAURUS });
+    expect(r.state.players[0].usedOncePerBattle).toContain(GUIDED_BY_THE_STARS_ID);
+    const d = sEngine.decision(r.state);
+    expect(d?.kind === 'place' && d.reason === 'normal' && d.unit === SAURUS).toBe(true);
+    expect(question(asked({ ...r.state, stack: [] }))).toBeUndefined();
   });
 });
