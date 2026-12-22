@@ -775,14 +775,14 @@ function placeAction(
       const e = unitCentre(near.enemy);
       const len = Math.hypot(c.x - e.x, c.y - e.y) || 1;
       const away = { x: c.x + ((c.x - e.x) / len) * 20, y: c.y + ((c.y - e.y) / len) * 20 };
-      placement = moveTowards(engine, state, d.unit, away);
+      placement = moveTowards(engine, state, d.unit, away, Infinity, opts);
     }
   } else if (d.reason === 'normal' && sweepKind(engine.scenario, unit)) {
     // Scything Blade, End Given Form, Pulled to the Grave: move across enemy units.
     placement = sweepPlacement(engine, state, d.unit);
   } else {
     const goal = destination(engine, state, unit, opts);
-    if (goal) placement = moveTowards(engine, state, d.unit, goal, goal.distance);
+    if (goal) placement = moveTowards(engine, state, d.unit, goal, goal.distance, opts);
   }
   return placement ? { t: 'place', placement } : null;
 }
@@ -1305,13 +1305,13 @@ export function movementAction(
     if (!near || near.gap > move + CHARGE_GAP) {
       if (ashCloudsBlocksEntry(engine.scenario, state, unit)) {
         const probe = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
-        if (!moveTowards(engine, probe, unit.id, goal, goal.distance)) return null;
+        if (!moveTowards(engine, probe, unit.id, goal, goal.distance, opts)) return null;
       }
       return { t: 'move', unit: unit.id, kind: 'run' };
     }
   }
   const declared = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
-  return moveTowards(engine, declared, unit.id, goal, goal.distance)
+  return moveTowards(engine, declared, unit.id, goal, goal.distance, opts)
     ? { t: 'move', unit: unit.id, kind: 'normal' }
     : null;
 }

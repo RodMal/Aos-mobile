@@ -107,3 +107,32 @@ Result (2026-12-02, self-play seeds only, CI budget `nodes = 6`, A against champ
 - `engineScreen`: on Into the Fire the baseline already sets the Realmshaper Engine at (37.5, 21.5), in front of golden-lions-2, so the placement is the same on all 200 deploy seeds checked; it differs on other battleplans (Treacherous Ground, in the test). Off.
 
 No champion v5; v4 unchanged, `pnpm game-hashes` IDENTICAL (baseline and champion).
+
+## GH227 result (2026-12-22): the newer armies play their own tuning
+
+Owner, issue 227: "Strength for new factions feels super low. Evaluate how to make them play better and pose more of a challenge." The champion was only ever tuned and judged on Sylvaneth against Seraphon. Watching the other armies lose showed one cause above all: they fought as well as before but held fewer objectives. A big unit moves as one rigid block, so one base in the way stopped all twenty models; units moved in army order, so the back rank tried to move before the front; and no unit set off for an objective more than one move away.
+
+What was added, each behind a switch in `NpcConfig.features`:
+
+- `flowMoves` (`src/ai/flow.ts`, used by `moveTowards` and `chargePlacement` in `src/ai/placement.ts`): a unit of 3 or more models that the rigid placements leave short is laid out model by model round what blocks it. `engine.checkPlacement` has the last word.
+- `frontFirst` (`src/ai/movementPlan.ts`): units are moved nearest the enemy first instead of in army order.
+- `objectiveAdvance` with the prior `moveAdvanceWeight` (same file): a candidate that walks or runs towards an objective beyond this turn's reach, worth its share of the VP over the turns it takes; each objective counts once in a plan. A unit that could set up a charge may take an objective instead.
+- `NpcConfig.armies` (`src/ai/params/schema.ts`, `configForArmy`): weights, priors and features by faction id, laid over the champion when the NPC plays that army. Sylvaneth and Seraphon have none, so their games, the strength gate and `pnpm game-hashes` are unchanged and the champion stays v4.
+
+Measured as the tuned army against the champion playing Sylvaneth and Seraphon, the app's search budget, seeds 101-110 and 201-210 with sides swapped (80 games a line; a draw is half a win). The standard error of one line is about 5 points. The settings were picked on seeds 1-16; `frontFirst` was added after a look at 101-110, so only 201-210 is a clean test of it.
+
+| Army                | Before        | After         |
+| ------------------- | ------------- | ------------- |
+| Khazalite Holds     | 43.1% (-2.5)  | 60.0% (+2.9)  |
+| Ogor Mawtribes      | 56.9% (+2.6)  | 66.9% (+10.4) |
+| Cities of Sigmar    | 28.8% (-6.9)  | 45.0% (-0.4)  |
+| Daughters of Khaine | 8.1% (-20.3)  | 18.1% (-16.4) |
+| Blades of Khorne    | 11.9% (-20.9) | 14.4% (-16.6) |
+
+**Games with a deployment phase are much worse for these armies**, before and after: 24 games a line (seeds 301-306) went from 16% to 20% over the five armies (Khazalite 33% to 42%, Ogors 42% to 46%, Khorne 0% to 8%, Cities 6% to 4%, Daughters 0% to 0%). The deployment planner (M5k) keeps every unit out of the enemy's first-turn charge range, which packs a slow army at the back of its territory, two turns from the objectives. Switching the planner off did not settle it (Khazalite 12.5%, Khorne 10.4%, Cities 12.5%, Daughters 6.3%). Setting up further forward (`deployChargeThreatFloor` 3, `deployPosWeight` 0.4, `deployThreatWeight` 0.5; 32 games each on seeds 401-408) helped the Ogors (50% to 59%), did nothing for Cities (9% both) and hurt Khazalite Holds (34% to 17%), so nothing about deployment changed here. This is the next thing to work on (GH227b in `docs/BACKLOG.md`).
+
+Khorne's gain is within the noise on wins; its margin is better. Khorne and the Daughters still lose most games: they lose the fights over the middle and are thinned out by round 3, which is not a movement problem.
+
+Tried and left out: weighing the enemy's threat for every unit (helped the Daughters a little alone, no better than the tuning above with it), `fightOrder` (two of these games ended in a crash that was not looked into), `safeHeroes`, `protectHammer`, more search steps and charge candidates for Khorne (10.0%), `moveDenyWeight` 1, `aliveShare` 30. Disciples of Tzeentch went from 6.3% to 12.5% over 40 games with a worse margin (-21.5 to -24.4), so they have no tuning yet; DT8 gives them their own plan.
+
+Time (Node, 4 other jobs running, three deploy games each): the worst decision stays about 1.3 s, always the first-turn choice or a charge as before; the worst turn went from 2.5 s to 4.5 s (Khorne), inside the 10 s Node budget.
