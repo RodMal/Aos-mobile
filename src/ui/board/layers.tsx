@@ -323,7 +323,12 @@ function useHighlights(state: GameState) {
   }, [decision, human, attack, abilityPick, state]);
 }
 
-export function UnitsLayer({ rot }: { rot: Rot }) {
+/**
+ * The units on the board: faction terrain (`scenery`) in one layer, everything else in another
+ * above it, because models may stand on it (an Awakened Wyldwood) and a piece set up late in the
+ * game is last in `unitOrder`.
+ */
+export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boolean }) {
   const state = useGameState();
   const human = useHuman();
   const selected = useUi((s) => s.selected);
@@ -333,12 +338,13 @@ export function UnitsLayer({ rot }: { rot: Rot }) {
   // Every base casts its shadow down and right on the screen, however the table is turned.
   const shadow = unrotate(rot, { x: 0.09, y: 0.13 });
   return (
-    <g className="layer-units">
+    <g className={scenery ? 'layer-units layer-scenery' : 'layer-units'}>
       {state.unitOrder.map((id) => {
         const unit = state.units[id]!;
         if (unit.status !== 'battlefield') return null;
-        const fps = unitFootprints(scenario, unit);
         const profile = profileOf(scenario, unit);
+        if (Boolean(profile.isFactionTerrain) !== scenery) return null;
+        const fps = unitFootprints(scenario, unit);
         const keywords = profile.isFactionTerrain ? [] : (profile.keywords ?? []);
         const glyph = glyphFor(keywords);
         const alive = unit.models.flatMap((m, i) => (m.alive ? [i] : []));
