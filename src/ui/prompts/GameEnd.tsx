@@ -1,4 +1,5 @@
 /** The result screen. */
+import { ExportLogButton } from '../components/ExportLogButton.js';
 import { playerName } from '../game/engine.js';
 import { useGame } from '../game/instance.js';
 import { useGameState, useHuman } from '../game/hooks.js';
@@ -51,6 +52,17 @@ export function GameEnd() {
         </button>
         <button className="btn wide" onClick={() => useUi.getState().openDrawer('log')}>
           Battle log
+        </button>
+        <ExportLogButton />
+        <button
+          className="btn wide"
+          data-testid="end-main-menu"
+          onClick={() => {
+            useUi.getState().reset();
+            useGame.getState().leaveToHome();
+          }}
+        >
+          Main menu
         </button>
       </div>
     </Modal>

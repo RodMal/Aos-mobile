@@ -116,9 +116,7 @@ export function AbilityPanel() {
           {needsTarget &&
             (multi
               ? ` · ${chosen.length} of up to ${maxTargets} targets`
-              : pick.target
-                ? ' · target chosen'
-                : ` · ${tapWord().toLowerCase()} a highlighted unit or a name`)}
+              : ` · ${tapWord().toLowerCase()} a highlighted unit or a name`)}
         </p>
       </header>
       <div className="ability-text">
