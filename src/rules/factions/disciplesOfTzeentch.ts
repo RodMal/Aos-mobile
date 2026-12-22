@@ -1271,7 +1271,12 @@ function useEnding(ctx: Ctx, player: PlayerId, unitId: string | undefined): void
   const { scenario, s } = ctx;
   if (!unitId) return;
   const target = endingTargets(scenario, s).find((u) => u.id === unitId);
-  if (!target) illegal('Inevitable Ending: pick a unit on the battlefield.');
+  if (!target) {
+    // The question was asked before other start-of-turn abilities were answered, and one of them
+    // destroyed or removed the unit: ask again with the units on the battlefield now.
+    askEnding(ctx, player);
+    return;
+  }
   markArmyUsed(s, player, INEVITABLE_ENDING_ID);
   stateOf(s, player).ending = { turn: turnSerial(s), unit: target.id };
   note(ctx, `Inevitable Ending: if ${target.name} is destroyed this turn, you gain 1 fate point.`);

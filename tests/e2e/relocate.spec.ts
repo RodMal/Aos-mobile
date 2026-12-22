@@ -6,7 +6,8 @@ test("Huntmaster's Strike: offered at the end of the turn, then the unit is set 
   page,
 }, info) => {
   test.setTimeout(180_000);
-  await openPosition(page, 1, (_engine, _s, d) =>
+  // The NPC reaches this in about one game in ten.
+  await openPosition(page, 34, (_engine, _s, d) =>
     d.kind === 'reaction' &&
     d.player === 0 &&
     d.options.some((o) => o.ability === 'huntmastersStrike')

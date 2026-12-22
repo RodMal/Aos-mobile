@@ -11,7 +11,8 @@
  * <file>`), fits the weights and writes the challenger config to `--out` (default stdout).
  * The same seed, game count and options always write a byte-identical file. `GAMES=<file>` (or
  * the `GAMES` environment variable) adds the owner's games from a JSON file (see
- * `src/ai/train/games.ts`), whichever factions they were played with.
+ * `src/ai/train/games.ts`), whichever factions they were played with. A third of them, picked by
+ * what was played, is held out for checking a challenger (`pnpm lost ... HELD_OUT=1`).
  *
  * `--lists` picks the armies of the self-play games: `all` (every built-in list) or factions by
  * name, two or more. The games rotate over every ordered pair of them, so play a multiple of
@@ -21,6 +22,11 @@
  * The challenger also gets search-order priors (`order.<group>.<kind>`, M5l): how often the
  * champion's search picked each kind of candidate in these games.
  *
+ * `--lost N` adds exploring games that start where a game was lost (RG7, `src/ai/train/lost.ts`):
+ * the champion plays itself N times over the same matchups, and training plays on from the turns
+ * where the loser's game fell apart. With `GAMES`, the games players won against the NPC add
+ * theirs.
+ *
  * Other options: `--explore 0.15` (chance of an exploration move), `--topk 3`, `--l2 0.01`.
  * Check a challenger with `pnpm selfplay A=<file> B=champion` and the gate (HANDOVER).
  */
@@ -29,14 +35,20 @@ import { loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import {
   configText,
   everyMatchup,
+  isHeldOutGame,
+  lostGame,
+  lostSelfPlayGame,
   matchupEngine,
   ownerGamePositions,
   parseOwnerGames,
+  replayGames,
   train,
+  trainingGameSeed,
+  type LostGame,
 } from '../src/ai/train/index.js';
 import { BUILT_IN_LISTS, SIM_LISTS } from '../src/data/lists.js';
 import { refuseHeldOut } from '../src/ai/seeds.js';
-import { createEngine, createScenario } from '../src/engine/index.js';
+import { createEngine, createScenario, opponent } from '../src/engine/index.js';
 import { RULES_VERSION } from '../src/ui/game/rulesVersion.js';
 
 const flags: Record<string, string> = {};
@@ -95,11 +107,30 @@ function selfPlayEngines(names: string | undefined) {
 }
 const engines = selfPlayEngines(flags.lists);
 
+const lost: LostGame[] = [];
+const lostGames = num('lost', 0);
+for (let n = 0; n < lostGames; n++) {
+  const on = engines ? engines[n % engines.length]! : engine;
+  // Numbered after the ordinary games, so none is played twice.
+  const seed = trainingGameSeed(num('seed'), num('games') + n);
+  const game = lostSelfPlayGame(on, seed, champion);
+  if (game) lost.push(game);
+}
+
 const gamesSource = flags.GAMES ?? process.env.GAMES;
 let extra = ownerGamePositions(engine, [], RULES_VERSION);
 if (gamesSource) {
-  const records = parseOwnerGames(JSON.parse(readFileSync(gamesSource, 'utf8')));
+  const all = parseOwnerGames(JSON.parse(readFileSync(gamesSource, 'utf8')));
+  const records = all.filter((r) => !isHeldOutGame(r));
   extra = ownerGamePositions(engine, records, RULES_VERSION);
+  if (lostGames > 0) {
+    for (const g of replayGames(engine, records, RULES_VERSION).games) {
+      if (g.end.winner !== g.record.humanPlayer) continue;
+      const npc = opponent(g.record.humanPlayer);
+      lost.push(lostGame(g.engine, champion.weights, g.states, g.end, npc));
+    }
+  }
+  console.error(`players' games: ${all.length - records.length} of ${all.length} held out`);
   const { rules, pack, setup, replay } = extra.reasons;
   console.error(
     `players' games: ${extra.used} used, ${extra.skipped} skipped (${rules} played under other rules than ${RULES_VERSION}, ${pack} with a private pack, ${setup} with lists or a battleplan the app does not allow, ${replay} that do not replay to the end)`,
@@ -115,6 +146,7 @@ const { config, report } = train(engine, {
   topK: num('topk', 3),
   l2: num('l2', 0.01),
   extra: extra.positions,
+  ...(lost.length ? { lost } : {}),
   ...(engines ? { engines } : {}),
   ...(flags.version !== undefined ? { version: num('version') } : {}),
   ...(features ? { features } : {}),

@@ -24,6 +24,7 @@
     "test:e2e": "playwright test",
     "selfplay": "tsx scripts/selfplay.ts",
     "train": "tsx scripts/train.ts",
+    "lost": "tsx scripts/lost.ts",
     "data:extract": "node scripts/extract-data.mjs",
     "prepare": "node scripts/hooks/install.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",

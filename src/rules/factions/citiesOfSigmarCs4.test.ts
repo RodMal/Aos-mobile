@@ -17,7 +17,6 @@ import {
   CITIES_OF_SIGMAR_EXTENSION as EXT,
   COSMOPOLITAN_LEADER_ID,
   FORM_UP_ID,
-  formUpLeads,
   GRIZZLED_DRILLMASTER_ID,
   HURL_THEM_BACK_ID,
   MASTERS_OF_THE_ARCANE_ID,
@@ -119,36 +118,33 @@ describe('Cities of Sigmar battle traits, formations and enhancements (CS4)', ()
     expect(underOrders(next, general)).toBe(false);
   });
 
-  it(`Form Up (${FORM_UP_ID}): a pick left without partners since the question was asked lapses, and Form Up is asked again (I575)`, () => {
-    const { engine, fresh, ctxOf, named, all, scenario } = exemplars;
+  it('Form Up asks again when the picked unit lost its partners while the question waited', () => {
+    const { engine, fresh, ctxOf, named, scenario } = exemplars;
     const s = fresh();
     const general = named(s, 'Fusil-Major');
     const cavaliers = named(s, 'Freeguild Cavaliers');
-    const [cannon, cannon2] = all(s, 'Ironweld Great Cannon');
     const mage = named(s, 'Battlemage');
-    keepOnly(s, [general.id, cavaliers.id, cannon!.id, cannon2!.id, mage.id]);
-    placeUnit(scenario, s, general.id, 20, 20);
+    const cannon = named(s, 'Ironweld Great Cannon');
+    keepOnly(s, [general.id, cavaliers.id, mage.id, cannon.id]);
+    placeUnit(scenario, s, general.id, 20, 26);
+    placeUnit(scenario, s, mage.id, 20, 20);
     placeUnit(scenario, s, cavaliers.id, 26, 20);
-    placeUnit(scenario, s, cannon!.id, 14, 20);
-    placeUnit(scenario, s, cannon2!.id, 20, 14);
-    placeUnit(scenario, s, mage.id, 20, 40);
+    placeUnit(scenario, s, cannon.id, 14, 20);
     s.stack = [];
     EXT.startOfRound!(ctxOf(s), 0);
-    expect(engine.decision(s)).toMatchObject({ kind: 'packChoice', key: 'formUpLead' });
-    // Another answer destroys the Cavaliers before this one: the two Great Cannons left are the
-    // same unit type, so the general can no longer use Form Up.
-    s.units[cavaliers.id]!.status = 'destroyed';
-    const leads = formUpLeads(scenario, s, 0).map((u) => u.id);
-    expect(leads).not.toContain(general.id);
-    const next = engine.apply(s, { t: 'choose', value: general.id }).state;
-    const d = engine.decision(next);
-    if (leads.length > 0) {
-      expect(d).toMatchObject({ kind: 'packChoice', key: 'formUpLead' });
-      expect(d?.kind === 'packChoice' && d.options.map((o) => o.id)).toEqual(leads);
-    } else {
-      expect(d?.kind === 'packChoice' && d.key === 'formUpLead').toBe(false);
-    }
-    for (const u of [general, cannon!, cannon2!, mage]) expect(underOrders(next, u)).toBe(false);
+    const leads = (state: GameState) => {
+      const d = engine.decision(state);
+      return d?.kind === 'packChoice' && d.key === 'formUpLead' ? d.options.map((o) => o.id) : null;
+    };
+    expect(leads(s)).toContain(general.id);
+    // Another start-of-round ability moves the general away: the other three can still form up.
+    placeUnit(scenario, s, general.id, 50, 40);
+    const again = editable(engine.apply(s, { t: 'choose', value: general.id }).state);
+    expect(leads(again)).toContain(mage.id);
+    expect(leads(again)).not.toContain(general.id);
+    // The mage leaves too: nobody can, and the question goes away.
+    placeUnit(scenario, again, mage.id, 50, 4);
+    expect(leads(engine.apply(again, { t: 'choose', value: mage.id }).state)).toBeNull();
   });
 
   it(`Take Aim (${TAKE_AIM_ID}): +1 to hit with 1 ranged weapon of a unit under orders, once per turn`, () => {

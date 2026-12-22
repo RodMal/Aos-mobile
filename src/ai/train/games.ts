@@ -89,18 +89,27 @@ export interface OwnerGamesResult {
   reasons: Record<SkipReason, number>;
 }
 
+/** A players' game replayed on its own lists and battleplan. */
+export interface ReplayedGame {
+  record: OwnerRecord;
+  engine: Engine;
+  /** The states at each `main` decision, in order. */
+  states: GameState[];
+  end: GameState;
+}
+
 /**
- * Labelled positions from the players' games played under `rulesVersion`. `engine` is the default
- * matchup: a record without lists (saved before they could be picked) replays on its lists.
+ * Replays the players' games played under `rulesVersion`, and counts the ones left out. `engine`
+ * is the default matchup: a record without lists (saved before they could be picked) replays on
+ * its lists.
  */
-export function ownerGamePositions(
+export function replayGames(
   engine: Engine,
   records: readonly OwnerRecord[],
   rulesVersion: number,
-): OwnerGamesResult {
-  const positions: Position[] = [];
+): { games: ReplayedGame[]; reasons: Record<SkipReason, number> } {
+  const games: ReplayedGame[] = [];
   const reasons: Record<SkipReason, number> = { rules: 0, pack: 0, setup: 0, replay: 0 };
-  let used = 0;
   const engineOf = engineCache();
   for (const r of records) {
     if (r.rules !== rulesVersion) {
@@ -122,10 +131,24 @@ export function ownerGamePositions(
       reasons.replay++;
       continue;
     }
-    used++;
-    positions.push(...labelPositions(on, game.states, game.end));
+    games.push({ record: r, engine: on, ...game });
   }
-  return { positions, used, skipped: records.length - used, reasons };
+  return { games, reasons };
+}
+
+/** Labelled positions from the players' games (`replayGames`). */
+export function ownerGamePositions(
+  engine: Engine,
+  records: readonly OwnerRecord[],
+  rulesVersion: number,
+): OwnerGamesResult {
+  const { games, reasons } = replayGames(engine, records, rulesVersion);
+  return {
+    positions: games.flatMap((g) => labelPositions(g.engine, g.states, g.end)),
+    used: games.length,
+    skipped: records.length - games.length,
+    reasons,
+  };
 }
 
 /** The lists and battleplan `record` was played with; null when the app would not allow them. */

@@ -329,13 +329,17 @@ export function sylvanethReaction(
     const unit = state.units[o.unit];
     if (!unit || !canUse(scenario, unit)) continue;
     if (o.ability === 'rhythmOfTheChase' && o.targets && o.targets.length > 0) {
-      // Free damage: at the enemy it is likeliest to finish (fewest wounds left), then by points.
+      // Free damage: at the enemy it is likeliest to finish (fewest wounds left), then by points;
+      // at faction terrain only with no other enemy in combat.
       const left = (id: UnitId): number => {
         const t = state.units[id]!;
         return profileOf(scenario, t).health * aliveIndices(t).length - t.damage;
       };
+      const terrain = (id: UnitId): number =>
+        profileOf(scenario, state.units[id]!).isFactionTerrain ? 1 : 0;
       const target = [...o.targets].sort(
         (a, b) =>
+          terrain(a) - terrain(b) ||
           left(a) - left(b) ||
           profileOf(scenario, state.units[b]!).points -
             profileOf(scenario, state.units[a]!).points ||
