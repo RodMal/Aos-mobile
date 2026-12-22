@@ -54,7 +54,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,json,webmanifest,woff2,webp}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         // The app is one bundle with every faction's data in it; with Ogor Mawtribes and Blades

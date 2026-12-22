@@ -4,6 +4,7 @@ import {
   aliveCount,
   overgrownTokenIds,
   overgrowthReach,
+  profileOf,
   terrainFeatures,
   unitCentre,
   unitFootprints,
@@ -21,6 +22,9 @@ import { fightWord } from '../game/fightStatus.js';
 import { rotate, unrotate, type Rot } from './view.js';
 import { declutter, estimateTextWidth } from './declutter.js';
 import { Shape } from './Shape.js';
+import groundUrl from './art/ground.webp';
+import { TerrainArt } from './art/TerrainArt.js';
+import { glyphFor, UnitGlyph } from './art/UnitGlyph.js';
 
 function points(poly: readonly (readonly [number, number])[]): string {
   return poly.map((p) => `${p[0]},${p[1]}`).join(' ');
@@ -43,19 +47,23 @@ export function Defs() {
         <rect width="0.45" height="0.45" className="hatch-bg" />
         <line x1="0" y1="0" x2="0" y2="0.45" className="hatch-line" />
       </pattern>
-      <pattern
-        id="ruin-tex"
-        width="1"
-        height="1"
-        patternUnits="userSpaceOnUse"
-        patternTransform="rotate(30)"
-      >
-        <rect width="1" height="1" className="ruin-bg" />
-        <line x1="0" y1="0.5" x2="1" y2="0.5" className="ruin-line" />
+      <pattern id="slabs" width="1.6" height="1.2" patternUnits="userSpaceOnUse">
+        <rect width="1.6" height="1.2" className="slab" />
+        <path d="M0 0 H1.6 M0 .6 H1.6 M.5 0 V.6 M1.3 .6 V1.2" className="slab-joint" />
       </pattern>
       <radialGradient id="spire-glow">
         <stop offset="0" className="spire-stop-0" />
         <stop offset="1" className="spire-stop-1" />
+      </radialGradient>
+      <radialGradient id="coin" cx="0.5" cy="0.5" r="0.6" fx="0.35" fy="0.3">
+        <stop offset="0" className="coin-stop-0" />
+        <stop offset="1" className="coin-stop-1" />
+      </radialGradient>
+      {/* Light from the top left over any base: a shine, then a darker rim (GH225). */}
+      <radialGradient id="base-shade" cx="0.5" cy="0.5" r="0.62" fx="0.32" fy="0.28">
+        <stop offset="0" className="shade-stop-0" />
+        <stop offset="0.45" className="shade-stop-1" />
+        <stop offset="1" className="shade-stop-2" />
       </radialGradient>
     </defs>
   );
@@ -77,7 +85,22 @@ export const TableLayer = memo(function TableLayer({
   for (let y = 6; y < battlefield.height; y += 6) gridY.push(y);
   return (
     <g className="layer-table">
+      <rect
+        x={-0.7}
+        y={-0.7}
+        width={battlefield.width + 1.4}
+        height={battlefield.height + 1.4}
+        rx={0.5}
+        className="table-frame"
+      />
       <rect width={battlefield.width} height={battlefield.height} className="table" />
+      <image
+        href={groundUrl}
+        width={battlefield.width}
+        height={battlefield.height}
+        preserveAspectRatio="none"
+        className="table-ground"
+      />
       {([0, 1] as const).map((p) =>
         battlefield.territories[scenario.sides[p]].map((poly, i) => (
           <polygon
@@ -97,16 +120,8 @@ export const TableLayer = memo(function TableLayer({
       </g>
       {battlefield.terrain.map((t) => (
         <g key={t.id} className={`terrain terrain-${t.kind}`} data-terrain={t.kind}>
-          {t.kind === 'spire' && (
-            <circle cx={t.centre[0]} cy={t.centre[1]} r={4} className="spire-aura" />
-          )}
-          <polygon points={points(t.polygon)} />
-          {t.kind === 'spire' && (
-            <path
-              d={`M${t.centre[0]} ${t.centre[1] - 0.9} L${t.centre[0] + 0.6} ${t.centre[1]} L${t.centre[0]} ${t.centre[1] + 0.9} L${t.centre[0] - 0.6} ${t.centre[1]} Z`}
-              className="spire-mark"
-            />
-          )}
+          <TerrainArt t={t} />
+          <polygon points={points(t.polygon)} className="terrain-outline" />
         </g>
       ))}
       <rect width={battlefield.width} height={battlefield.height} className="table-edge" />
@@ -292,19 +307,24 @@ function useHighlights(state: GameState) {
   }, [decision, human, attack, abilityPick, state]);
 }
 
-export function UnitsLayer() {
+export function UnitsLayer({ rot }: { rot: Rot }) {
   const state = useGameState();
   const human = useHuman();
   const selected = useUi((s) => s.selected);
   const draftUnit = useUi((s) => s.draft?.unit ?? null);
   const flagged = useUi((s) => s.flagged);
   const { canAct, targets, assigned, aimed } = useHighlights(state);
+  // Every base casts its shadow down and right on the screen, however the table is turned.
+  const shadow = unrotate(rot, { x: 0.09, y: 0.13 });
   return (
     <g className="layer-units">
       {state.unitOrder.map((id) => {
         const unit = state.units[id]!;
         if (unit.status !== 'battlefield') return null;
         const fps = unitFootprints(scenario, unit);
+        const profile = profileOf(scenario, unit);
+        const keywords = profile.isFactionTerrain ? [] : (profile.keywords ?? []);
+        const glyph = glyphFor(keywords);
         const alive = unit.models.flatMap((m, i) => (m.alive ? [i] : []));
         const cls = [
           unitClasses(unit, human),
@@ -318,6 +338,11 @@ export function UnitsLayer() {
         ].join(' ');
         return (
           <g key={id} data-unit-id={id} className={cls}>
+            <g className="base-shadow" transform={`translate(${shadow.x} ${shadow.y})`}>
+              {fps.map((fp, k) => (
+                <Shape key={k} fp={fp} />
+              ))}
+            </g>
             {((id === selected && id !== draftUnit) ||
               canAct.has(id) ||
               targets.has(id) ||
@@ -327,6 +352,27 @@ export function UnitsLayer() {
             {fps.map((fp, k) => (
               <Shape key={alive[k]} fp={fp} data-model={alive[k]} className="model" />
             ))}
+            {profile.isFactionTerrain
+              ? fps.map((fp, k) => (
+                  // A piece of scenery, not a base: stone (or leaves) inside the owner's colour.
+                  <Shape
+                    key={`s${k}`}
+                    fp={fp}
+                    grow={-0.35}
+                    className={fp.kind === 'polygon' ? 'grove' : 'plinth'}
+                  />
+                ))
+              : fps.map((fp, k) => <Shape key={`s${k}`} fp={fp} className="base-shade" />)}
+            {glyph &&
+              fps.map((fp, k) => (
+                <UnitGlyph
+                  key={`g${k}`}
+                  fp={fp}
+                  kind={glyph}
+                  hero={keywords.includes('HERO')}
+                  rot={rot}
+                />
+              ))}
             {/* The Awakened Wyldwood's tree trunk: the part models cannot stand on. */}
             {unitTrunks(scenario, unit).map((fp, k) => (
               <Shape key={`t${k}`} fp={fp} className="trunk" data-testid="wyldwood-trunk" />
