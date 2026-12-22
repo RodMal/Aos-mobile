@@ -226,8 +226,7 @@ export function weaponTargets(
     );
     const own = unitBounds(scenario, unit);
     candidates = unitsOf(state, opponent(unit.owner)).filter((e) => {
-      // Faction terrain is a unit only in the combat phase (owner's ruling).
-      if (profileOf(scenario, e).isFactionTerrain) return false;
+      // Enemy faction terrain can be shot at too (owner, I832).
       if (!isUnitVisible(scenario, state, unit, e)) return false;
       const eg = unitGrants(scenario, state, e);
       if (eg.notTargetableByEnemyShootingOrSpells || eg.notTargetableByEnemyAttacks) return false;
