@@ -799,6 +799,8 @@ export interface GameState {
   seizedBy?: PlayerId | null;
   /** The player who finished deploying first (chooses who takes the first turn of round 1). */
   deploymentFinishedFirst?: PlayerId;
+  /** Deployment: the regiment ("player:regiment") the last unit deployed came from. */
+  deployingRegiment?: string;
   /** The player who seized the initiative in the current round (bars scoring Battle Tactics on their first turn). */
   seizedThisRound?: PlayerId | null;
   /** Timed effects currently in play. */
@@ -922,6 +924,12 @@ export type Decision =
       ambushAbilityId?: string;
       /** A pile-in by a unit that is no longer in combat: up to 3" in any direction. */
       free?: boolean;
+      /**
+       * Deployment: the units that may be set up now in place of `unit`, by regiment (any
+       * regiment, or the rest of one already begun). `choose` with `deploy:<unit ID>` picks one.
+       * Absent when there is nothing to choose.
+       */
+      deployChoices?: { regiment: number; units: UnitId[] }[];
     }
   /** Pick the next unit to fight. `pass` is only legal when `canPass`. */
   | { kind: 'fightPick'; player: PlayerId; canPass: boolean }

@@ -760,6 +760,11 @@ button {
   opacity: 0.16;
   pointer-events: none;
 }
+.deploy-zone rect {
+  fill: #7fe0a0;
+  opacity: 0.26;
+  pointer-events: none;
+}
 .allowance-ring {
   fill: none;
   stroke: #cfe8ff;
@@ -1210,6 +1215,15 @@ button {
 }
 
 /* Place panel */
+.deploy-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.deploy-next span {
+  flex: none;
+}
 .place-status {
   margin: 0;
   padding: 9px 12px;
