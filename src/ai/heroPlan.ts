@@ -1282,7 +1282,11 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
         livingBatteringRam: LIVING_BATTERING_RAM_ID,
       };
       const abilityId = idMap[o.ability]!;
-      const targets = [...(o.targets ?? [])].sort(
+      // Faction terrain (Rhythm of the Chase, I827) only when it is the only target.
+      const units = (o.targets ?? []).filter(
+        (t) => !profileOf(scenario, state.units[t]!).isFactionTerrain,
+      );
+      const targets = [...(units.length > 0 ? units : (o.targets ?? []))].sort(
         (a, b) =>
           profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
       );

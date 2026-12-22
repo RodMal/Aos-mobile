@@ -133,6 +133,24 @@ describe("NPC: Huntmaster's Strike and Rhythm of the Chase", () => {
     expect(a).toEqual({ t: 'ability', unit: b, abilityId: RHYTHM_OF_THE_CHASE_ID, target: krox });
   });
 
+  it('Rhythm of the Chase: not spent on faction terrain while an enemy unit is in combat', () => {
+    const s = editable(startGame(engine, 1));
+    const b = named(s, 0, BELTHANOS).id;
+    const krox = named(s, 1, 'Kroxigor').id;
+    keepOnly(s, [b, krox, '1:terrain']);
+    placeUnit(scenario, s, '1:terrain', 44, 22);
+    placeUnit(scenario, s, b, 37, 22, 90);
+    placeUnit(scenario, s, krox, 33, 22, 90);
+    // The terrain has the fewest wounds left.
+    s.units['1:terrain']!.damage = 14;
+    Object.assign(s, { active: 0, phase: 'charge', stack: [] });
+    const start = engine.apply(s, { t: 'pass' }).state;
+    expect(chooseAction(engine, start)).toMatchObject({
+      abilityId: RHYTHM_OF_THE_CHASE_ID,
+      target: krox,
+    });
+  });
+
   it('Groundshaker (R14): used in the start-of-combat window against the enemy in combat', () => {
     const s = arranged(['Spirit of Durthu'], 'charge');
     const d = named(s, 0, 'Spirit of Durthu').id;

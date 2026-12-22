@@ -238,6 +238,62 @@ describe('Rhythm of the Chase (b29c-dd1a-502d-27c4)', () => {
     expect(engine.decision(piled)?.kind).not.toBe('place');
   });
 
+  it('can target enemy faction terrain, then sets up within 1" of it (owner, I827)', () => {
+    const terrain = '1:terrain';
+    const s = editable(startGame(engine, 1));
+    const b = named(s, 0, BELTHANOS).id;
+    keepOnly(s, [b, terrain, named(s, 1, 'Kroxigor').id]);
+    placeUnit(scenario, s, terrain, 44, 22);
+    placeUnit(scenario, s, b, 37, 22, 90);
+    placeUnit(scenario, s, named(s, 1, 'Kroxigor').id, 4, 4);
+    Object.assign(s, { active: 0, phase: 'charge', stack: [] });
+    expect(
+      footprintGap(
+        modelFootprint(scenario, s.units[b]!, 0),
+        unitFootprints(scenario, s.units[terrain]!)[0]!,
+      ),
+    ).toBeLessThan(3);
+    const start = engine.apply(s, { t: 'pass' }).state;
+    expect(engine.decision(start)).toMatchObject({
+      kind: 'reaction',
+      trigger: 'start:combat',
+      options: [{ ability: 'rhythmOfTheChase', unit: b, targets: [terrain] }],
+    });
+    const action: Action = { ...use(start), target: terrain } as Action;
+    const r = applyUntil(engine, start, action, (x) => (rolled(x) ?? 0) >= 2);
+    expect(r.state.units[terrain]!.damage).toBe(rolled(r));
+    expect(engine.decision(r.state)).toMatchObject({ kind: 'place', reason: 'relocate', unit: b });
+    expect(codes(r.state, at(r.state, b, 10, 38))).toContain('TOO_FAR');
+    const spot = legalNear(r.state, b, { x: 44, y: 28 }, 10);
+    expect(spot).not.toBeNull();
+    const done = engine.apply(r.state, { t: 'place', placement: spot! }).state;
+    expect(
+      footprintGap(
+        modelFootprint(scenario, done.units[b]!, 0),
+        unitFootprints(scenario, done.units[terrain]!)[0]!,
+      ),
+    ).toBeLessThanOrEqual(1.001);
+  });
+
+  it('lists enemy units before enemy faction terrain, and never a friendly Wyldwood', () => {
+    const s = editable(startGame(engine, 1));
+    const b = named(s, 0, BELTHANOS).id;
+    const krox = named(s, 1, 'Kroxigor').id;
+    keepOnly(s, [b, WYLDWOOD, '1:terrain', krox]);
+    placeUnit(scenario, s, '1:terrain', 44, 22);
+    placeUnit(scenario, s, b, 37, 22, 90);
+    placeUnit(scenario, s, WYLDWOOD, 37, 27);
+    placeUnit(scenario, s, krox, 33, 22, 90);
+    Object.assign(s, { active: 0, phase: 'charge', stack: [] });
+    const start = engine.apply(s, { t: 'pass' }).state;
+    const d = engine.decision(start);
+    if (d?.kind !== 'reaction') throw new Error('expected the start-of-combat offer');
+    expect(d.options.find((o) => o.ability === 'rhythmOfTheChase')?.targets).toEqual([
+      krox,
+      '1:terrain',
+    ]);
+  });
+
   it('on a 1 does nothing', () => {
     const s = fighting();
     const r = applyUntil(engine, s, use(s), (x) => rolled(x) === 1);
