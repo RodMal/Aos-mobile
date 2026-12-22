@@ -40,12 +40,19 @@ export function FollowLayer({ rot }: { rot: Rot }) {
         strikes.map((s) => {
           const seg = arrowBetween(s.from, s.to);
           if (!seg) return null;
+          // The number goes past the head: below it when the line runs down the screen.
+          const a = (rot * Math.PI) / 180;
+          const down = (seg.x2 - seg.x1) * Math.sin(a) + (seg.y2 - seg.y1) * Math.cos(a) >= 0;
           return (
             <g key={s.key} data-strike={`${s.attacker}>${s.target}`}>
               <line {...seg} className="arrow-edge" />
               <line {...seg} className="arrow strike" markerEnd="url(#arrow-strike)" />
               <g transform={`translate(${seg.x2} ${seg.y2}) rotate(${-rot})`}>
-                <text className="label dmg strike-label" textAnchor="middle" dy="-0.8em">
+                <text
+                  className="label dmg strike-label"
+                  textAnchor="middle"
+                  dy={down ? '1.4em' : '-0.8em'}
+                >
                   {s.damage > 0 ? `${s.damage} damage` : 'No damage'}
                 </text>
               </g>
