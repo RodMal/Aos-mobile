@@ -52,6 +52,7 @@ import {
 import { strikesLast, TITANIC_SLAM_ID } from '../rules/factions/seraphonEnhancements.js';
 import {
   CHARGEBREAKERS_ID,
+  PRIESTLY_ATTENDANTS_ID,
   CUNNING_SKIRMISHERS_ID,
   FURY_OF_THE_PACK_ID,
   SCORCHING_SPLASH_ID,
@@ -65,7 +66,8 @@ import {
   flies,
   WINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonWarscrolls.js';
-import { npcScryWorthUsing } from './seraphon.js';
+import { declaredRoll, npcScryWorthUsing } from './seraphon.js';
+import { baseRollReactionId } from '../engine/abilities/effects.js';
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
   unit.status === 'battlefield' && !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
@@ -127,6 +129,19 @@ export function seraphonUnitsReaction(
 ): Action | null {
   const { scenario } = engine;
   const ours = options.filter((o) => o.ability === 'pack' && o.abilityId && o.unit);
+  // Priestly Attendants: spend just enough ritual points for an average casting roll (7) to
+  // beat the spell's casting value, at least 1 (I613).
+  const attendants = ours.filter(
+    (o) => baseRollReactionId(o.abilityId!) === PRIESTLY_ATTENDANTS_ID,
+  );
+  if (attendants.length > 0) {
+    const want = Math.max(1, (declaredRoll(state)?.value ?? 6) - 6);
+    const amountOf = (o: ReactionOption) => Number(o.abilityId!.split('#')[1] ?? 0);
+    const pick =
+      attendants.find((o) => amountOf(o) === want) ??
+      [...attendants].sort((a, b) => amountOf(b) - amountOf(a))[0];
+    if (pick) return abilityAction(pick.unit, pick.abilityId!);
+  }
   for (const o of ours) {
     const targets = (o.targets ?? []).map((id) => state.units[id]!).filter(Boolean);
     switch (o.abilityId) {
