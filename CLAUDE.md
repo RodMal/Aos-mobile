@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-A web app for playing Warhammer Age of Sigmar 4 against a computer opponent, on a phone or at a desktop browser. `docs/HANDOVER.md` is the project guide (goal, decisions, code map, how to work); `docs/BACKLOG.md` is what to do next.
+A web app for playing Warhammer Age of Sigmar 4 against a computer opponent, on a phone or at a desktop browser. `docs/BACKLOG.md` is what to do next; `docs/HANDOVER.md` is the project guide (goal, decisions, code map, how to work).
 
 ## How work happens
 
@@ -12,6 +12,15 @@ A web app for playing Warhammer Age of Sigmar 4 against a computer opponent, on 
 - **CI is the judge.** Locally run `pnpm check` and the tests the change touches; CI runs the full simulation and e2e suites on every PR.
 - **New requests from the owner** become tasks in `docs/BACKLOG.md`.
 - **Antigravity worker.** Tasks tiered `agy` are implemented on the owner's PC by Antigravity (`agy`), driven by a local Claude Code session; see `docs/ANTIGRAVITY.md`. The cloud loop never starts them.
+
+## Keep it lean
+
+Usage is shared by every session and ran out two days into a week (December 2026). Every step sends the whole conversation again, so a long session is the biggest cost: two builders were at 385,000 and 570,000 tokens per step.
+
+- **One task or one small batch per session.** When its PRs are open, write down what is left and end; a fresh session continues from the backlog and git. Unrelated work gets a new session.
+- **Look up, do not read through.** Never open `docs/RULES-DECISIONS.md` (590 KB) or `docs/ABILITIES.md` whole. One ruling: `grep -E '\| I613 ' docs/RULES-DECISIONS.md | tr -s ' '`; a unit or rule: `grep -i 'kroak' docs/RULES-DECISIONS.md | tr -s ' ' | cut -c1-600`. Read `docs/HANDOVER.md` by section.
+- **Push finished work, once.** Each push starts about 108 minutes of machine time in CI, and all PRs share one queue: with 20 PRs open a 10-minute check took over an hour. Open a stack's PRs when they are ready, and merge `main` into a branch only to clear a conflict or just before it merges.
+- **Read the failing assertion first.** In 11 of the 29 failed CI runs from Nov 28 to Dec 22 a stopwatch test had missed its limit on a slow machine; no rule was broken.
 
 ## Rules of the road
 
