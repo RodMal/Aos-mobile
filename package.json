@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "test": "vitest run",
+    "test": "pnpm test:hooks && vitest run",
+    "test:hooks": "node --test --test-reporter=dot scripts/hooks/rules.test.mjs scripts/hooks/git.test.mjs",
     "test:watch": "vitest",
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "test:strength": "vitest run --config vitest.strength.config.ts",
@@ -24,6 +25,7 @@
     "selfplay": "tsx scripts/selfplay.ts",
     "train": "tsx scripts/train.ts",
     "data:extract": "node scripts/extract-data.mjs",
+    "prepare": "node scripts/hooks/install.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",
     "game-hashes": "tsx scripts/game-hashes.ts"
