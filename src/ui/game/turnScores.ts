@@ -15,6 +15,8 @@ export interface TurnScore {
   /** Whose turn it was. */
   player: PlayerId;
   lines: ScoreLineView[];
+  /** What else the end of the turn did to each army (healing), in order. */
+  notes: { player: PlayerId; text: string }[];
   /** VP scored in this turn, per player. */
   turnTotal: [number, number];
   /** VP after this turn, per player. */
@@ -39,13 +41,22 @@ export function turnScores(events: Iterable<GameEvent>): TurnScore[] {
       const c = current as TurnScore | null;
       if (c && c.round === e.round && c.player === e.player && c.lines.length === 0) continue;
       close();
-      current = { round: e.round, player: e.player, lines: [], turnTotal: [0, 0], running: [0, 0] };
+      current = {
+        round: e.round,
+        player: e.player,
+        lines: [],
+        notes: [],
+        turnTotal: [0, 0],
+        running: [0, 0],
+      };
     } else if (e.t === 'score') {
       running[e.player] += e.vp;
       if (current) {
         current.lines.push({ player: e.player, vp: e.vp, reason: e.reason });
         current.turnTotal[e.player] += e.vp;
       }
+    } else if (e.t === 'note' && e.turnEnd !== undefined) {
+      current?.notes.push({ player: e.turnEnd, text: e.text });
     } else if (e.t === 'gameEnd') {
       close();
     } else if (e.t === 'roundStart') {
