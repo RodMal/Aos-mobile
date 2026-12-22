@@ -83,9 +83,12 @@ export interface GameRecord {
   packs?: PackRef[];
   /** The NPC that played and the memory it read (M5m); absent in older records. */
   npc?: NpcStamp;
-  /** The game was played to the end (on-device save only). */
-  over?: true;
   actions: Action[];
+}
+
+/** The save on this device: the record, and whether the game was played to the end. Never sent. */
+export interface SavedGame extends GameRecord {
+  over?: true;
 }
 
 /** True when a saved game was played under older rules than the engine now has. */
@@ -224,7 +227,7 @@ export function toRecord(session: Session): GameRecord {
 }
 
 /** Parses a saved record; null when it is missing or malformed. */
-export function parseRecord(json: string | null): GameRecord | null {
+export function parseRecord(json: string | null): SavedGame | null {
   if (!json) return null;
   try {
     const parsed = RecordSchema.safeParse(JSON.parse(json));
@@ -232,7 +235,7 @@ export function parseRecord(json: string | null): GameRecord | null {
       console.warn(`Saved game ignored: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
       return null;
     }
-    return parsed.data as unknown as GameRecord;
+    return parsed.data as unknown as SavedGame;
   } catch {
     return null;
   }

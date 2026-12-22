@@ -22,7 +22,7 @@ import {
   shouldResume,
   toRecord,
   undo as undoSession,
-  type GameRecord,
+  type SavedGame,
   type Session,
   type UrlOptions,
 } from './session.js';
@@ -82,7 +82,7 @@ function save(session: Session): void {
   }
 }
 
-export function loadSaved(): GameRecord | null {
+export function loadSaved(): SavedGame | null {
   try {
     return parseRecord(localStorage.getItem(SAVE_KEY));
   } catch {
