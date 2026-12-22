@@ -23,6 +23,7 @@ const FACTIONS = [
   'ogor-mawtribes',
   'blades-of-khorne',
   'disciples-of-tzeentch',
+  'khazalite-holds',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';

@@ -22,6 +22,7 @@ describe('game data', () => {
     expect(FACTIONS['ogor-mawtribes'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['blades-of-khorne'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['disciples-of-tzeentch'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['khazalite-holds'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -33,6 +34,7 @@ describe('game data', () => {
       FACTIONS['ogor-mawtribes'],
       FACTIONS['blades-of-khorne'],
       FACTIONS['disciples-of-tzeentch'],
+      FACTIONS['khazalite-holds'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -51,6 +53,7 @@ describe('game data', () => {
       FACTIONS['ogor-mawtribes'],
       FACTIONS['blades-of-khorne'],
       FACTIONS['disciples-of-tzeentch'],
+      FACTIONS['khazalite-holds'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -124,6 +127,45 @@ describe('parsing', () => {
       (w) => w.name === 'Chaos Spawn of Tzeentch',
     )!;
     expect(buildProfile(spawn).moveDice).toEqual({ n: 2, sides: 6, plus: 0 });
+  });
+
+  it('reads the Khazalite Holds bases printed with spaces, and the Fyrewall as a wall (KH1)', () => {
+    const base = (name: string) =>
+      buildProfile(FACTIONS['khazalite-holds'].warscrolls.find((w) => w.name === name)!).models[0]!
+        .base;
+    const magmadroth = { kind: 'oval', lengthMm: 120, widthMm: 92 };
+    for (const rider of ['Runefather', 'Runesmiter', 'Runeson'])
+      expect(base(`Auric ${rider} on Magmadroth`), rider).toEqual(magmadroth);
+    const throne = { kind: 'oval', lengthMm: 170, widthMm: 105 };
+    expect(base('Thrynn on War Throne')).toEqual(throne);
+    expect(base('High Kyng Valankrom')).toEqual(throne);
+    expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
+  });
+
+  it('holds the whole Khazalite Holds range, its own lores included (KH1)', () => {
+    const f = FACTIONS['khazalite-holds'];
+    expect(f.warscrolls.length).toBe(40);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(92);
+    expect(f.battleTraits.length).toBe(9);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'War Callers',
+      'Hearthsworn Defenders',
+      'Unyielding Anvil',
+      'Wayfarer Nomads',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 3],
+      ['Artefacts of Power', 3],
+      ['Marks of Vulcatrix', 3],
+    ]);
+    for (const name of [
+      'Reverberations of the Runes',
+      'Resonance of the Runes',
+      'Ancestor God Recitations',
+      'Vulkyn Gifts',
+      'Magmic Invocations',
+    ])
+      expect(LORES.find((l) => l.name === name)?.abilities.length, name).toBe(3);
   });
 });
 

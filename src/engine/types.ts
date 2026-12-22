@@ -741,6 +741,8 @@ export interface Relocation {
   allowedTerrains?: string[];
   /** Deathly Passage: the model index of the Bridge part to set up near. */
   part?: number;
+  /** `frosts`: also within `range` of this unit (Inghilde: the 2 targets within 3" of each other). */
+  near?: { unit: UnitId; range: number };
   /** The Sphere Celestial: the point to set up within 1" of. */
   point?: { x: number; y: number };
   /** `terrainSetUp`: more than this from all other terrain features. */

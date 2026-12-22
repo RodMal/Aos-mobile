@@ -5,6 +5,7 @@ import type { Side } from '../data/map-schema.js';
 import { buildProfile, type UnitProfile } from '../data/profile.js';
 import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import { MULTIPLE_PARTS } from './abilities/manifestations.js';
+import { getAbility } from './abilities/effects.js';
 import type { Scenario } from './types.js';
 
 /** Manifestations a faction's units set up outside its manifestation lore (the Avatar of Khaine). */
@@ -61,6 +62,13 @@ export function createScenario(
   const armies: Scenario['armies'] = [resolveArmy(lists[0]), resolveArmy(lists[1])];
   const profiles: Record<string, UnitProfile> = {};
   for (const army of armies) {
+    for (const unit of army.units) {
+      // Innate Resonance: an enhancement that changes the profile gives the unit one of its own.
+      for (const e of unit.enhancements) {
+        const enhance = getAbility(e.ability.id)?.enhancesProfile;
+        if (enhance) unit.profile = { ...enhance(unit.profile), id: `${unit.profile.id}:enhanced` };
+      }
+    }
     for (const unit of army.units) profiles[unit.profile.id] = unit.profile;
     if (army.factionTerrain) {
       const ft = army.factionTerrain;

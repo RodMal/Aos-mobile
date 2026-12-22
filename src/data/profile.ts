@@ -216,12 +216,15 @@ export function buildProfile(warscroll: Warscroll, reinforced = false): UnitProf
   };
 }
 
+const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
+
 /**
  * Base of a manifestation whose data gives none ("Use model"), from the owner's figures: the
- * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212).
+ * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212). The Runic
+ * Fyrewall, also a wall, uses the same figure until the owner measures one (I700).
  */
 function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
-  if (warscroll.isManifestation && warscroll.name === 'Prismatic Palisade') {
+  if (warscroll.isManifestation && WALL_MANIFESTATIONS.includes(warscroll.name)) {
     return [{ base: { kind: 'rect', lengthMm: 177.8, widthMm: 38.1 }, champion: false }];
   }
   return null;

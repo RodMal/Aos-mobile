@@ -97,7 +97,7 @@ import {
   slayOneModel,
 } from '../../engine/damage.js';
 import { rawEligibleFighters } from '../../engine/eligibility.js';
-import { PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { pileInDistance } from '../../engine/movement.js';
 import { BEAST_ID } from './ogorMawtribes.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import {
@@ -3245,7 +3245,7 @@ function resolveFlow(ctx: Ctx, player: PlayerId): void {
     t: 'place',
     unit: target.id,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, ctx.s, target),
     dice: [],
   });
 }

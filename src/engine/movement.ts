@@ -19,6 +19,7 @@ import {
   pileInTarget,
   pilesInThroughEnemyModels,
   setUpExclusionTest,
+  unitGrants,
 } from './abilities/effects.js';
 import {
   aliveIndices,
@@ -567,7 +568,7 @@ export function checkMovePlacement(
             scenario,
             state,
             unit,
-            pileInDistance(scenario, unit) + COMBAT_RANGE * 4,
+            pileInDistance(scenario, state, unit) + COMBAT_RANGE * 4,
           );
     const further: number[] = [];
     for (const m of placement.models) {
@@ -719,10 +720,17 @@ export const formatCoherency = (range: number): string => (range === 0.5 ? '½"'
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
 
-/** How far `unit` can pile in: 3", and more with an ability that says so (Graceful Leaps). */
-export function pileInDistance(scenario: Scenario, unit: UnitState): number {
-  return PILE_IN_DISTANCE + pileInBonusOf(scenario, unit);
-}
+/**
+ * How far `unit` can pile in now: 3", more with an ability that says so (Graceful Leaps), less
+ * what an ability takes off, to a minimum of 1".
+ */
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number =>
+  Math.max(
+    1,
+    PILE_IN_DISTANCE +
+      pileInBonusOf(scenario, unit) -
+      (unitGrants(scenario, state, unit).pileInPenalty ?? 0),
+  );
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

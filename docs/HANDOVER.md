@@ -4,7 +4,7 @@ The stable guide to this project: goal, the owner's decisions, the code map and 
 
 ## The goal
 
-The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13) and Cities of Sigmar the fourth (CS0 to CS13, 2026-12-14). Their instruction: **make it playable first.**
+The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13) and Cities of Sigmar the fourth (CS0 to CS13, 2026-12-14); Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch follow (what is left of them is in `docs/BACKLOG.md`), and Khazalite Holds is the eighth (KH0 to KH9, 2026-12-22, every ability implemented). Their instruction: **make it playable first.**
 
 Three earlier attempts failed by perfecting one layer (data, deployment, rules) without ever reaching a playable game. `docs/PRIOR-ATTEMPTS.md` explains what went wrong and what was reused. Do not repeat it: every milestone must end with something the owner can play on their phone.
 
@@ -327,3 +327,25 @@ Champion v4 against itself, seeds 1-40, each matchup from both seats. Each seed 
 - Worst decision 3.4 s and worst NPC turn 7.5 s (Node, this sandbox, 4 jobs at once, with the run counting the hook's answers), over the 750 ms per decision budget like v4's own worst decisions.
 
 Blades of Khorne is the weakest of the six built-in lists in self-play: 79 wins in 400 games (19.8%), ahead only of Daughters of Khaine and only as player 0. The hook is not the cause: with it switched off (seeds 1-10 against Seraphon and Sylvaneth, both seats) Khorne won 1 game in 40, against 7 with it. No game got stuck (at most 772 actions; every draw is a tie on VP). One game crashed, Ogor Mawtribes against Khorne, seed 39: the Wrathmongers' Bloodfury made a Gorger Mawpack kill itself after its Eat 'Em Alive question had been asked; a pick or target destroyed since the question now lapses (I473), and that game now ends (Khorne 46, Ogor 42). The hook's most used choices over the 400 games: Scorpion Tails 1513, Punish the Pacifist 1382, Summon Wrath-axe 1025, Frenzied Taskmaster 946, Stalk the Prey 576, Heroes' Bane 509, Prey of the Blood God 420, Rage of Khorne 331, Murder the Mystic 328, Summon Bleeding Icon 298, Desecrating Blood Runes 114, Sigil of Doom 101, Hatred's Edge 80, Ascend the Altar 54, Descend the Altar 29. The Ritualist, the list's only Priest, chants a Judgement of Khorne in nearly every hero phase, so Proclamations of Murder is rarely chanted. The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).
+
+### KH8 result (2026-12-22): the NPC plays Khazalite Holds
+
+The Khazalite Holds pack hook (`KHAZALITE_HOLDS_NPC` in `src/rules/factions/khazaliteNpc.ts`, reading I730) is registered when `src/rules/core/modifiers.ts` loads it after the faction itself, so `chooseNpcAction`, the worker's `chooseNpcWithBudget` and the UI-thread `packOrFallback` all answer with it for a Khazalite Holds army, the owner's `KHAZALITE_HOLDS_BOATS_AND_HOES` included; tests in `khazaliteHoldsKh8.test.ts`. `pnpm selfplay` takes `LISTS=khazalite` for the Boats and Hoes list; use `A=champion B=champion`, because `baseline` alone never asks a pack hook.
+
+Champion v4 against itself, seeds 1-40, each matchup from both seats, each seed played once (see BK8), 4 jobs at once:
+
+- `LISTS=khazalite,seraphon`: Khazalite Holds 10, Seraphon 29, 1 draw (25.0%).
+- `LISTS=seraphon,khazalite`: Seraphon 27, Khazalite Holds 13 (Khazalite Holds 32.5%).
+- `LISTS=khazalite,sylvaneth`: Khazalite Holds 14, Sylvaneth 24, 2 draws (35.0%).
+- `LISTS=sylvaneth,khazalite`: Sylvaneth 9, Khazalite Holds 29, 2 draws (Khazalite Holds 72.5%).
+- `LISTS=khazalite,dok`: Khazalite Holds 32, Daughters of Khaine 7, 1 draw (80.0%).
+- `LISTS=dok,khazalite`: Daughters of Khaine 4, Khazalite Holds 36 (Khazalite Holds 90.0%).
+- `LISTS=khazalite,cos`: Khazalite Holds 30, Cities of Sigmar 10 (75.0%).
+- `LISTS=cos,khazalite`: Cities of Sigmar 13, Khazalite Holds 26, 1 draw (Khazalite Holds 65.0%).
+- `LISTS=khazalite,ogor`: Khazalite Holds 21, Ogor Mawtribes 19 (52.5%).
+- `LISTS=ogor,khazalite`: Ogor Mawtribes 32, Khazalite Holds 7, 1 draw (Khazalite Holds 17.5%).
+- `LISTS=khazalite,khorne`: Khazalite Holds 37, Blades of Khorne 3 (92.5%).
+- `LISTS=khorne,khazalite`: Blades of Khorne 15, Khazalite Holds 25 (Khazalite Holds 62.5%).
+- Worst decision 3.5 s and worst NPC turn 6.6 s (Node, this sandbox, 4 jobs at once with tests running beside them), over the 750 ms per decision budget like v4's own worst decisions.
+
+Khazalite Holds wins 280 of 480 games (58.3%): ahead of Daughters of Khaine, Cities of Sigmar and Blades of Khorne from both seats, behind Seraphon from both, and split by seat against Sylvaneth and Ogor Mawtribes. All 480 games played to the end (at most 766 actions). They were played before main's December 22 changes to Seraphon and to faction terrain, so without the Magmic Battleforge the built-in list has since taken (issue 226). In sample games the hook said every Ancestral Vow but Inghilde once a game, and used both war councils, Let It Be Known!, two of the runes and the three recitations. One crash came out of the first trial games (Cities of Sigmar against Khazalite Holds, seed 4, baseline): the NPC gave All-out Attack to a shooting unit that could not use commands. The baseline and the champion now check `commandBlocker` for a shooting All-out Attack, as the baseline did for a fight's. The champion's parameters are unchanged (`pnpm game-hashes` IDENTICAL).

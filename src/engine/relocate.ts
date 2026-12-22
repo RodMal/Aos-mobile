@@ -660,6 +660,19 @@ export function relocateViolations(
           models: all(),
         });
       }
+      // Inghilde, Our Light in the Darkness: the 2 targets within 3" of each other.
+      const other = relocate.near ? state.units[relocate.near.unit] : undefined;
+      if (
+        relocate.near &&
+        other?.status === 'battlefield' &&
+        !footprintsWithin(fps, unitFootprints(scenario, other), relocate.near.range)
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${relocate.near.range}" of ${other.name}.`,
+          models: all(),
+        });
+      }
       break;
     }
     case 'terrainSetUp': {

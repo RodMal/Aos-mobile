@@ -373,7 +373,7 @@ export function critOnOf(scenario: Scenario, state: GameState, sit: AttackSituat
   return best;
 }
 
-/** Whether an effect on `target` hides it from the enemy unit `attacker` (The Iron Heart of Khaine). */
+/** Whether an effect hides `target` from `attacker` (The Iron Heart of Khaine, Smoke and Ash). */
 export function effectHidesUnit(
   scenario: Scenario,
   state: GameState,
@@ -383,11 +383,24 @@ export function effectHidesUnit(
   const effects = state.effects;
   if (!effects || effects.length === 0) return false;
   for (const eff of effects) {
-    if (eff.targetUnit !== target.id) continue;
     const def = REGISTRY.get(eff.id);
+    if (def?.effectAuraHidesUnit?.(eff, attacker, target, scenario, state)) return true;
+    if (eff.targetUnit !== target.id || target.owner === attacker.owner) continue;
     if (def?.effectHidesUnit?.(eff, attacker, target, scenario, state)) return true;
   }
   return false;
+}
+
+/** Whether `attacker` picks `target` for its shooting as if it were no Guarded Hero. */
+export function ignoresGuardedHero(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  target: UnitState,
+): boolean {
+  return effectsOnUnit(state, target.id).some((e) =>
+    REGISTRY.get(e.id)?.effectIgnoresGuardedHero?.(e, attacker, scenario),
+  );
 }
 
 /** `unit`'s Control characteristic now: its warscroll's, unless an effect sets it. */
@@ -408,17 +421,24 @@ export function controlOf(scenario: Scenario, state: GameState, unit: UnitState)
 /** What `unit`'s abilities add to its control score (Twin-tailed Comet of Honour). */
 export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: UnitState): number {
   let bonus = 0;
+  let penalty = 0;
+  const add = (n: number | undefined): void => {
+    if (!n) return;
+    if (n > 0) bonus += n;
+    else penalty += n;
+  };
   for (const a of abilitiesOf(scenario, unit)) {
-    bonus += REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state) ?? 0;
+    add(REGISTRY.get(a.id)?.controlScoreBonus?.(unit, scenario, state));
   }
   for (const eff of effectsOnUnit(state, unit.id)) {
     if (ignoredEffect(scenario, state, eff, unit)) continue;
-    bonus += REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit) ?? 0;
+    add(REGISTRY.get(eff.id)?.effectControlScoreBonus?.(eff, unit));
   }
   for (const eff of state.effects ?? []) {
-    bonus += REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state) ?? 0;
+    add(REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state));
   }
-  return bonus;
+  if (penalty < 0 && unitGrants(scenario, state, unit).ignoreNegativeControlScore) return bonus;
+  return bonus + penalty;
 }
 
 /** The most `unit`'s control score can be now (Agonising Spasms), or Infinity. */
@@ -873,17 +893,25 @@ export function savedFromDestruction(ctx: StepCtx, unit: UnitState): boolean {
   return saveCache.some((d) => d.saveFromDestruction!(ctx, unit));
 }
 
-/** The dice the effects on `target` roll for each of its models slain by a combat attack. */
+/**
+ * The dice `target` rolls for each of its models slain by a combat attack, each hurting on 5+, or
+ * on `on`+ when given.
+ */
 export function slainRetaliationDice(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
-): { dice: number; source: string }[] {
-  const out: { dice: number; source: string }[] = [];
+): { dice: number; on?: number; source: string }[] {
+  const out: { dice: number; on?: number; source: string }[] = [];
   for (const eff of effectsOnUnit(state, target.id)) {
     const def = REGISTRY.get(eff.id);
     const n = def?.effectSlainDice?.(eff, target, scenario, state) ?? 0;
     if (def && n > 0) out.push({ dice: n, source: def.name });
+  }
+  for (const a of abilitiesOf(scenario, target)) {
+    const def = REGISTRY.get(a.id);
+    const own = def?.slainDice?.(target, scenario, state);
+    if (def && own && own.dice > 0) out.push({ ...own, source: def.name });
   }
   return out;
 }
@@ -906,6 +934,40 @@ export function saveRetaliation(
     if (def && n > 0) return { amount: n, source: def.name };
   }
   return null;
+}
+
+/** The same from abilities and effects that need the game to answer, for combat attacks only. */
+export function saveRollRetaliation(
+  ctx: StepCtx,
+  target: UnitState,
+  saveDice: readonly number[],
+): { amount: number; source: string }[] {
+  const out: { amount: number; source: string }[] = [];
+  for (const a of abilitiesOf(ctx.scenario, target)) {
+    const def = REGISTRY.get(a.id);
+    const n = def?.saveRollsHurt?.(ctx, target, saveDice) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  for (const eff of effectsOnUnit(ctx.s, target.id)) {
+    const def = REGISTRY.get(eff.id);
+    const n = def?.effectSaveRollsHurt?.(ctx, eff, target, saveDice) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
+  return out;
+}
+
+/** The units `attacker` can pick to fight, once its own abilities have had their say. */
+export function pickableToFight(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  targets: UnitState[],
+): UnitState[] {
+  let left = targets;
+  for (const a of abilitiesOf(scenario, attacker)) {
+    left = REGISTRY.get(a.id)?.fightTargets?.(scenario, state, left) ?? left;
+  }
+  return left;
 }
 
 type RollKind = 'cast' | 'chant' | 'unbind';
@@ -1209,6 +1271,28 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
   return grants;
 }
 
+const weaponTraitCache = new WeakMap<
+  Scenario,
+  readonly [readonly AbilityDefinition[], readonly AbilityDefinition[]]
+>();
+
+/** Each army's battle traits that change its units' weapons (`battleTraitWeaponFor`). */
+function weaponTraits(
+  scenario: Scenario,
+): readonly [readonly AbilityDefinition[], readonly AbilityDefinition[]] {
+  let traits = weaponTraitCache.get(scenario);
+  if (!traits) {
+    const of = (player: 0 | 1): AbilityDefinition[] =>
+      scenario.armies[player].battleTraits.flatMap((t) => {
+        const def = REGISTRY.get(t.id);
+        return def?.battleTraitWeaponFor ? [def] : [];
+      });
+    traits = [of(0), of(1)];
+    weaponTraitCache.set(scenario, traits);
+  }
+  return traits;
+}
+
 /** The weapon as `unit` uses it, after the passive abilities that change a characteristic. */
 export function abilityWeapon(
   scenario: Scenario,
@@ -1220,6 +1304,9 @@ export function abilityWeapon(
   for (const ab of profileOf(scenario, unit).abilities) {
     const def = REGISTRY.get(ab.id);
     if (def?.weaponFor) out = def.weaponFor(unit, out, scenario, state);
+  }
+  for (const def of weaponTraits(scenario)[unit.owner]) {
+    out = def.battleTraitWeaponFor!(unit, out, scenario, state);
   }
   if (effectWeaponCount > 0) {
     for (const eff of state.effects ?? []) {
@@ -1316,6 +1403,8 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignorableByEnemies) into.ignorableByEnemies = true;
   if (add.chantingBonus) into.chantingBonus = (into.chantingBonus ?? 0) + add.chantingBonus;
   if (add.cannotRetreat) into.cannotRetreat = true;
+  if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
+  if (add.pileInPenalty) into.pileInPenalty = (into.pileInPenalty ?? 0) + add.pileInPenalty;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
   }

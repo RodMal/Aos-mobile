@@ -27,6 +27,7 @@ import {
   getAbility,
   hasAnyEffectiveKeyword,
   hasEffectiveKeyword,
+  ignoresGuardedHero,
   passesThroughEnemyModels,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
@@ -365,7 +366,7 @@ export function isModelVisibleToModel(
   ) {
     return false;
   }
-  if (target.owner !== attacker.owner && effectHidesUnit(scenario, state, attacker, target)) {
+  if (effectHidesUnit(scenario, state, attacker, target)) {
     return false;
   }
 
@@ -486,8 +487,13 @@ export function isGuardedHero(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
+  /** The unit picking its targets, when an ability lets it ignore this (Grudgebearer's Accusation). */
+  attacker?: UnitState,
 ): { guarded: boolean; infantry: boolean } {
   if (target.status !== 'battlefield') return { guarded: false, infantry: false };
+  if (attacker && ignoresGuardedHero(scenario, state, attacker, target)) {
+    return { guarded: false, infantry: false };
+  }
   if (!hasEffectiveKeyword(scenario, state, target, 'HERO')) {
     return { guarded: false, infantry: false };
   }

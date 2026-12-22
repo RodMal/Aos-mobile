@@ -41,7 +41,7 @@ export function declareFight(ctx: Ctx, player: PlayerId, unitId: UnitId): void {
     t: 'place',
     unit: unitId,
     reason: 'pileIn',
-    allowance: pileInDistance(ctx.scenario, s.units[unitId]!),
+    allowance: pileInDistance(ctx.scenario, s, s.units[unitId]!),
     dice: [],
   });
 }
