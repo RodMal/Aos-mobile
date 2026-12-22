@@ -13,16 +13,18 @@ import {
   footprintOverlapsPolygon,
   footprintsOverlap,
   withinCoherencyRange,
-  COHERENCY_RANGE_IN,
   type Footprint,
 } from '../geom/index.js';
 import {
   avoidedAutoDestroy,
+  coherencyRangeOf,
   effectiveWard,
   healingPrevented,
   isMagicDamageSource,
   isSpellDamageSource,
+  keptModelsOf,
   savedFromDestruction,
+  spellDamageIgnored,
   unitGrants,
   wardRollModifier,
   wardRolled,
@@ -119,6 +121,11 @@ export function inflictMortalDamage(
   source: string,
   opts: { immediate?: boolean; noWard?: boolean; followUp?: MortalFollowUp } = {},
 ): DamageResult {
+  // Jade Abjuration: damage from an enemy spell is ignored near its target.
+  if (spellDamageIgnored(ctx.scenario, ctx.s, unit, source)) {
+    ctx.events.push({ t: 'note', text: `${unit.name} ignores the damage from ${source}.` });
+    return { taken: 0, slain: 0, destroyed: false };
+  }
   let taken = amount;
   if (!opts.noWard) {
     let wardVal = effectiveWard(ctx.scenario, ctx.s, unit) ?? null;
@@ -330,13 +337,18 @@ function enemyDistances(
   return out;
 }
 
-/** Living model indices in casualty order: non-champions first, then furthest from enemies. */
+/**
+ * Living model indices in casualty order: champions (and a model an ability needs, Karthaen) last,
+ * then furthest from enemies.
+ */
 export function casualtyOrder(scenario: Scenario, state: GameState, unit: UnitState): number[] {
   const profile = profileOf(scenario, unit);
   const dist = enemyDistances(scenario, state, unit);
+  const kept = keptModelsOf(scenario, unit);
+  const rank = (i: number): number => (profile.models[i]!.champion || kept.includes(i) ? 1 : 0);
   return aliveIndices(unit).sort((a, b) => {
-    const ca = profile.models[a]!.champion ? 1 : 0;
-    const cb = profile.models[b]!.champion ? 1 : 0;
+    const ca = rank(a);
+    const cb = rank(b);
     if (ca !== cb) return ca - cb;
     const d = dist.get(b)! - dist.get(a)!;
     return d !== 0 ? d : b - a;
@@ -347,16 +359,21 @@ export function casualtyOrder(scenario: Scenario, state: GameState, unit: UnitSt
 export function pickCasualty(scenario: Scenario, state: GameState, unit: UnitState): number {
   const order = casualtyOrder(scenario, state, unit);
   if (order.length <= 2) return order[0]!;
+  const range = coherencyRangeOf(scenario, unit);
   const fps = new Map(order.map((i) => [i, modelFootprint(scenario, unit, i)]));
   for (const i of order) {
     const rest = order.filter((j) => j !== i).map((j) => fps.get(j)!);
-    if (checkCoherencyFootprints(rest).coherent) return i;
+    if (checkCoherencyFootprints(rest, range).coherent) return i;
   }
   return order[0]!;
 }
 
 /** Connected groups of the unit's living models under the coherency range. */
-function coherencyGroups(indices: number[], fps: Map<number, Footprint>): number[][] {
+function coherencyGroups(
+  indices: number[],
+  fps: Map<number, Footprint>,
+  range: number,
+): number[][] {
   const seen = new Set<number>();
   const groups: number[][] = [];
   for (const s of indices) {
@@ -366,7 +383,7 @@ function coherencyGroups(indices: number[], fps: Map<number, Footprint>): number
     for (let k = 0; k < group.length; k++) {
       for (const j of indices) {
         if (seen.has(j)) continue;
-        if (withinCoherencyRange(fps.get(group[k]!)!, fps.get(j)!, COHERENCY_RANGE_IN)) {
+        if (withinCoherencyRange(fps.get(group[k]!)!, fps.get(j)!, range)) {
           seen.add(j);
           group.push(j);
         }
@@ -383,16 +400,20 @@ function coherencyGroups(indices: number[], fps: Map<number, Footprint>): number
  */
 export function restoreCoherency(scenario: Scenario, state: GameState, unit: UnitState): number {
   let removed = 0;
+  const range = coherencyRangeOf(scenario, unit);
   for (;;) {
     const alive = aliveIndices(unit);
     if (alive.length <= 1) return removed;
     const fps = new Map(alive.map((i) => [i, modelFootprint(scenario, unit, i)]));
-    const result = checkCoherencyFootprints(alive.map((i) => fps.get(i)!));
+    const result = checkCoherencyFootprints(
+      alive.map((i) => fps.get(i)!),
+      range,
+    );
     if (result.coherent) return removed;
     const order = casualtyOrder(scenario, state, unit);
     let victim: number;
     if (result.groups > 1) {
-      const groups = coherencyGroups(alive, fps).sort((a, b) => b.length - a.length);
+      const groups = coherencyGroups(alive, fps, range).sort((a, b) => b.length - a.length);
       const outside = new Set(groups.slice(1).flat());
       victim = order.find((i) => outside.has(i))!;
     } else {
@@ -417,6 +438,7 @@ export function returnPosition(
 ): { x: number; y: number; rot: number } | null {
   const base = profileOf(scenario, unit).models[i]!.base;
   const board = boardPolygon(scenario);
+  const range = coherencyRangeOf(scenario, unit);
   const own = aliveIndices(unit).map((j) => modelFootprint(scenario, unit, j));
   const others: Footprint[] = [];
   const enemies: Footprint[] = [];
@@ -447,7 +469,7 @@ export function returnPosition(
       if (own.some((o) => footprintsOverlap(fp, o))) continue;
       if (others.some((o) => footprintsOverlap(fp, o))) continue;
       if (enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS))) continue;
-      if (!checkCoherencyFootprints([...own, fp]).coherent) continue;
+      if (!checkCoherencyFootprints([...own, fp], range).coherent) continue;
       return { x, y, rot: anchor.rot };
     }
   }

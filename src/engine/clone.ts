@@ -56,6 +56,7 @@ export function cloneState(state: GameState): GameState {
     ...(state.banishedThisTurn ? { banishedThisTurn: [...state.banishedThisTurn] } : {}),
     ...(state.reactionsOffered ? { reactionsOffered: [...state.reactionsOffered] } : {}),
     ...(state.overgrownTerrain ? { overgrownTerrain: [...state.overgrownTerrain] } : {}),
+    ...(state.bareWyldwoods ? { bareWyldwoods: [...state.bareWyldwoods] } : {}),
     ...(state.overgrown
       ? { overgrown: [[...state.overgrown[0]], [...state.overgrown[1]]] as [string[], string[]] }
       : {}),

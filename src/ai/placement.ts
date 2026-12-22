@@ -34,6 +34,7 @@ import {
   type Footprint,
 } from '../geom/index.js';
 import { mustMoveAlongBlade, passedAcross, SCYTHING_REACH, sweepKind } from '../engine/sweep.js';
+import { coherencyRangeOf } from '../engine/abilities/effects.js';
 import { chargeRestriction } from '../engine/relocate.js';
 import type { BehaviourOpts } from './heuristics.js';
 
@@ -525,6 +526,7 @@ function closeUp(
   const { scenario } = engine;
   const unit = state.units[unitId]!;
   const reach = allowance + 3;
+  const coherency = coherencyRangeOf(scenario, unit);
   const own = start.models.map((m) => modelFootprint(scenario, unit, m.i, m));
   const near = (fp: Footprint, d: number): boolean =>
     own.some((o) => Math.hypot(o.cx - fp.cx, o.cy - fp.cy) <= d + 2 * footprintOuterRadius(fp));
@@ -599,7 +601,7 @@ function closeUp(
         if (own.some((o, j) => j !== k && footprintsOverlap(spot.fp, o))) continue;
         if (others.some((o) => footprintsOverlap(spot.fp, o))) continue;
         const fps = own.map((o, j) => (j === k ? spot.fp : o));
-        if (!checkCoherencyFootprints(fps).coherent) continue;
+        if (!checkCoherencyFootprints(fps, coherency).coherent) continue;
         if (++checks > CLOSE_UP_CHECKS) break;
         const models = current.models.map((m, j) =>
           j === k ? { ...m, x: spot.fp.cx, y: spot.fp.cy } : m,

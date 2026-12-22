@@ -12,7 +12,7 @@ import {
   type RouteObstacle,
 } from '../geom/index.js';
 import { climbHeight } from '../data/battlefield.js';
-import { passesThroughEnemyModels } from './abilities/effects.js';
+import { passesThroughEnemyModels, pilesInThroughEnemyModels } from './abilities/effects.js';
 import { ignorableEnemies, nearbyEnemyFootprints, type PlaceRules } from './movement.js';
 import { blockingFootprints, COMBAT_RANGE, DIST_EPS, modelFootprint, unitBounds } from './query.js';
 import { moveCost, pathBlockedModels } from './terrain.js';
@@ -82,6 +82,15 @@ export function keepsOutOfCombat(scenario: Scenario, unit: UnitState, rules: Pla
   );
 }
 
+/** True when this move is a pile-in by a unit that can pile in through enemy models. */
+export function pilesThroughEnemies(
+  scenario: Scenario,
+  unit: UnitState,
+  rules: PlaceRules,
+): boolean {
+  return rules.reason === 'pileIn' && pilesInThroughEnemyModels(scenario, unit);
+}
+
 /**
  * The length of the shortest way round to a model's new place, or null when there is none within
  * `reach` (the allowance unless given). The obstacles are gathered once, on first use, and every
@@ -102,7 +111,8 @@ export function detourFinder(
   const gather = (): void => {
     solid = [];
     if (!flies(scenario, state, unit)) {
-      const throughEnemies = passesThroughEnemyModels(state, unit);
+      const throughEnemies =
+        passesThroughEnemyModels(state, unit) || pilesThroughEnemies(scenario, unit, rules);
       const own = unitBounds(scenario, unit);
       for (const id of state.unitOrder) {
         const other = state.units[id]!;
@@ -189,7 +199,9 @@ export function travelDistances(
   rules: PlaceRules,
 ): Map<number, number> {
   const out = new Map<number, number>();
-  const barred = new Set(pathBlockedModels(scenario, state, unit, placement));
+  const barred = new Set(
+    pathBlockedModels(scenario, state, unit, placement, pilesThroughEnemies(scenario, unit, rules)),
+  );
   const range = keepsOutOfCombat(scenario, unit, rules)
     ? passesCombatRange(scenario, state, unit, rules)
     : null;

@@ -38,11 +38,12 @@ export const RULES_VERSION = 104;
 // 96 — Faction terrain has its own base sizes (the Shrine of Dark Tribute, Dawner's Triumph, the
 //      Argent Shard, the Skull Altar, the Mawpit and the Great Mawpot).
 // 97 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
-// 99 — D1g: Guided by the Stars (Slann Starmaster), 2026 (98 is Sylvaneth's, PR 264).
+// 99 — D1g: Guided by the Stars (Slann Starmaster), 2026.
 // 100 — D1g: Cupped Hands of the Old Ones (Saurus Astrolith Bearer), 2026.
 // 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
+// 102 — SY1 to SY4: the Sylvaneth abilities outside the built-in list.
 // 104 — I826: models without FLY go round other models, spires and combat ranges, and suggested
-//      charges and pile-ins use each model's whole move (102 is PR 264's, 103 is Seraphon's).
+//      charges and pile-ins use each model's whole move (103 is Seraphon's).
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
