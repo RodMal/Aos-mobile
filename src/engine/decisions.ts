@@ -520,7 +520,14 @@ function placeRules(
     ...(top?.t === 'place' && top.nearerGap ? { nearerGap: top.nearerGap } : {}),
     ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
     ...(top?.t === 'place' && top.replacement?.near
-      ? { replacement: { near: top.replacement.near } }
+      ? {
+          replacement: {
+            near: top.replacement.near,
+            ...(top.replacement.combatOnlyWith
+              ? { combatOnlyWith: top.replacement.combatOnlyWith }
+              : {}),
+          },
+        }
       : {}),
     ...(top?.t === 'place' && top.replacement?.edge !== undefined
       ? { replacement: { edge: top.replacement.edge } }

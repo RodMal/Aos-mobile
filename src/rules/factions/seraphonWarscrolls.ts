@@ -1384,7 +1384,7 @@ registerAbility({
       return false;
     }
     // Designer's Note: a unit that cannot be healed is destroyed instead.
-    if (healingPrevented(ctx.s, unit)) return false;
+    if (healingPrevented(ctx.s, unit, ctx.scenario)) return false;
     const health = profileOf(ctx.scenario, unit).health;
     unit.damage = health;
     addEffect(ctx.s, {

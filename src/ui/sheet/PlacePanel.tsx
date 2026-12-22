@@ -139,7 +139,7 @@ export function PlacePanel() {
       <header className="place-head">
         <h2 className="panel-title">
           {d.reason === 'relocate'
-            ? `Set up ${unit.name} again`
+            ? `Set up ${unit.name}${unit.status === 'reserve' ? '' : ' again'}`
             : `${TITLES[d.reason] ?? 'Place'} ${unit.name}`}
         </h2>
         <p className="panel-hint">
