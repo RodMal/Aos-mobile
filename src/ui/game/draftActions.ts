@@ -35,7 +35,13 @@ export function isChameleon(state: GameState): boolean {
 export function engagePlacement(state: GameState, unitId: string): Placement | null {
   const d = engine.decision(state);
   if (!d || d.kind !== 'place' || d.unit !== unitId) return null;
-  if (d.reason === 'charge') return chargePlacement(engine, state, unitId);
+  if (d.reason === 'charge') {
+    // The block as it stands first, then re-formed round what is in its way.
+    return (
+      chargePlacement(engine, state, unitId) ??
+      chargePlacement(engine, state, unitId, { smartCharge: true })
+    );
+  }
   if (d.reason === 'pileIn') return pileInPlacement(engine, state, unitId);
   if (d.reason === 'deploy')
     return npcDeployPlacement(engine.scenario, state, state.units[unitId]!);

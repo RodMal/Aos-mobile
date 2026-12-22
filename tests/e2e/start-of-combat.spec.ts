@@ -9,7 +9,8 @@ test('the start-of-combat window offers Groundshaker or Armour Cruncher before a
   page,
 }, info) => {
   test.setTimeout(240_000);
-  await openPosition(page, 1, (_engine, _s, d) =>
+  // The NPC reaches this in about one game in a hundred.
+  await openPosition(page, 116, (_engine, _s, d) =>
     d.kind === 'reaction' &&
     d.player === 0 &&
     d.trigger === 'start:combat' &&
