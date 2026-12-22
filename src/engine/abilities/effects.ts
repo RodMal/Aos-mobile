@@ -512,6 +512,16 @@ export function spendSpellRelay(state: GameState, wizard: UnitState): void {
  * `target` was picked as a target of the spell or prayer `abilityId` used by `source`: true when
  * one of its abilities makes that ability have no effect on it (Been There, Done That).
  */
+/** The extra command points `unit` pays to use a command, from effects in play (Terrifying Presence). */
+export function commandSurcharge(scenario: Scenario, state: GameState, unit: UnitState): number {
+  let n = 0;
+  for (const eff of state.effects ?? []) {
+    const def = REGISTRY.get(eff.id);
+    if (def?.effectCommandSurcharge) n += def.effectCommandSurcharge(eff, unit, scenario, state);
+  }
+  return n;
+}
+
 export function abilityShruggedOff(
   ctx: StepCtx,
   source: UnitState,
@@ -1269,6 +1279,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.cannotRetreat) into.cannotRetreat = true;
   if (add.ignoreNegativeControlScore) into.ignoreNegativeControlScore = true;
   if (add.pileInPenalty) into.pileInPenalty = (into.pileInPenalty ?? 0) + add.pileInPenalty;
+  if (add.pileInBonus) into.pileInBonus = (into.pileInBonus ?? 0) + add.pileInBonus;
   if (add.wardRollModifier) {
     into.wardRollModifier = (into.wardRollModifier ?? 0) + add.wardRollModifier;
   }

@@ -671,9 +671,14 @@ export function trunkViolations(
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
 
-/** How far `unit` can pile in now: 3", less what an ability takes off, to a minimum of 1". */
-export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number =>
-  Math.max(1, PILE_IN_DISTANCE - (unitGrants(scenario, state, unit).pileInPenalty ?? 0));
+/**
+ * How far `unit` can pile in now: 3", less what an ability takes off, to a minimum of 1", plus what
+ * an ability adds (Unwavering Vigilance).
+ */
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number => {
+  const g = unitGrants(scenario, state, unit);
+  return Math.max(1, PILE_IN_DISTANCE - (g.pileInPenalty ?? 0)) + (g.pileInBonus ?? 0);
+};
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:

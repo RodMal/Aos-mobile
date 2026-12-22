@@ -23,7 +23,13 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
-import { abilityShruggedOff, rollReactionOptions } from '../../engine/abilities/effects.js';
+import {
+  abilityShruggedOff,
+  commandSurcharge,
+  getAbility,
+  rollReactionOptions,
+} from '../../engine/abilities/effects.js';
+import { pileInDistance } from '../../engine/movement.js';
 import { RngCursor } from '../../engine/rng.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
@@ -55,6 +61,9 @@ import {
   FURY_OF_THE_PACK_EFFECT_ID,
   FURY_OF_THE_PACK_ID,
   INVIGORATED_SEEN_ID,
+  MIGHT_EFFECTS,
+  MIGHT_KEY,
+  MIGHT_OF_THE_OLD_ONES_ID,
   PRIESTLY_ATTENDANTS_ID,
   SACRED_EDIFICE_EFFECT_ID,
   SACRED_EDIFICE_ID,
@@ -1266,5 +1275,67 @@ describe('Cupped Hands of the Old Ones, Saurus Astrolith Bearer (2cad-29f2-e37d-
   it('not for a friendly ability, and not for a unit more than 12" away', () => {
     expect(shrug(field(4), ASTRO)).toBe(false);
     expect(shrug(field(4, [30, 50]), BELTHANOS)).toBe(false);
+  });
+});
+
+describe('Might of the Old Ones, Lord Kroak (00d9-68ba-7b3f-cf5d; I618)', () => {
+  const KROAK = '0:0';
+  const field = (asterisms: number): GameState =>
+    arena(
+      { [KROAK]: [30, 20], [WARRIORS]: [30, 23], [DRYADS]: [30, 27], [BELTHANOS]: [60, 60] },
+      'hero',
+      ASTERISMS.slice(0, asterisms),
+    );
+  const resolved = (s: GameState): Ctx => {
+    const ctx = { scenario, s, events: [], rng: new RngCursor(3) } as Ctx;
+    getAbility(MIGHT_OF_THE_OLD_ONES_ID)!.resolve!({
+      ctx,
+      unit: s.units[KROAK]!,
+      target: s.units[WARRIORS]!,
+    });
+    return ctx;
+  };
+
+  it('is Kroak’s spell, cast on a 7 at a friendly Seraphon unit wholly within 12"', () => {
+    const s = field(0);
+    s.active = 0;
+    const o = engine
+      .unitOptions(s, KROAK)
+      .find((x) => x.t === 'ability' && x.abilityId === MIGHT_OF_THE_OLD_ONES_ID);
+    expect(o && o.t === 'ability' ? [o.kind, o.targets.includes(WARRIORS)] : null).toEqual([
+      'spell',
+      true,
+    ]);
+    expect(getAbility(MIGHT_OF_THE_OLD_ONES_ID)?.castingValue).toBe(7);
+  });
+
+  it('asks for 1 effect per asterism witnessed (Astral Meditations counts), up to 4', () => {
+    // Kroak's own Astral Meditations: 2 witnessed + 1 = 3 effects.
+    const ctx = resolved(field(2));
+    const top = ctx.s.stack[ctx.s.stack.length - 1];
+    expect(top?.t === 'packChoice' && top.key === MIGHT_KEY ? [top.min, top.max] : null).toEqual([
+      3, 3,
+    ]);
+  });
+
+  it('applies each picked effect to the target until the start of the next turn', () => {
+    const ctx = resolved(field(4));
+    const r = engine.apply(ctx.s, { t: 'choose', value: MIGHT_EFFECTS.map((e) => e.id).join(',') });
+    const s = r.state;
+    const on = (s.effects ?? []).filter((e) => e.targetUnit === WARRIORS).map((e) => e.expires);
+    expect(on).toEqual([
+      'startOfNextTurn',
+      'startOfNextTurn',
+      'startOfNextTurn',
+      'startOfNextTurn',
+    ]);
+    const w = s.units[WARRIORS]!;
+    expect(unitGrants(scenario, s, w).ward).toBe(5);
+    expect(unitGrants(scenario, s, w).chargeRollModifier).toBe(1);
+    // Wholly within 6" of Kroak, a Slann: +3" to pile-in moves.
+    expect(pileInDistance(scenario, s, w)).toBe(6);
+    // The Dryads, in combat with the target, pay 1 more command point; Belthanos does not.
+    expect(commandSurcharge(scenario, s, s.units[DRYADS]!)).toBe(1);
+    expect(commandSurcharge(scenario, s, s.units[BELTHANOS]!)).toBe(0);
   });
 });

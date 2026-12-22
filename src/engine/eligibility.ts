@@ -4,7 +4,12 @@ import {
   commandBlocker as baseCommandBlocker,
   payCommand as basePayCommand,
 } from '../rules/core/commands.js';
-import { effectOnlyGrants, strikeOrder, unitGrants } from './abilities/effects.js';
+import {
+  commandSurcharge,
+  effectOnlyGrants,
+  strikeOrder,
+  unitGrants,
+} from './abilities/effects.js';
 import { hasMagicOption } from './abilities/magic.js';
 import { weaponTargets } from './combat.js';
 import {
@@ -69,7 +74,8 @@ export function commandBlocker(
     player,
     command,
     unit,
-    creepingDreadSurcharge(scenario, state, unit) -
+    creepingDreadSurcharge(scenario, state, unit) +
+      commandSurcharge(scenario, state, unit) -
       freeCommandDiscount(scenario, state, unit, command),
     destroyedUnit,
   );
@@ -96,7 +102,8 @@ export function payCommand(
   unit: UnitState,
 ): void {
   const extra =
-    creepingDreadSurcharge(scenario, state, unit) -
+    creepingDreadSurcharge(scenario, state, unit) +
+    commandSurcharge(scenario, state, unit) -
     freeCommandDiscount(scenario, state, unit, command);
   basePayCommand(state, player, command, unit, extra);
   const dread = state.creepingDread;
