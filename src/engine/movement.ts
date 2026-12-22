@@ -38,7 +38,12 @@ import {
   unitsOf,
   unitsWithin,
 } from './query.js';
-import { modelsOutsideOvergrowth } from './overgrowth.js';
+import {
+  footprintsInOvergrowth,
+  modelsOutsideOvergrowth,
+  terrainFeatures,
+  whollyWithinFeature,
+} from './overgrowth.js';
 import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
 import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
@@ -130,6 +135,8 @@ export interface PlaceRules {
     near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
     edge?: number;
     anywhere?: boolean;
+    /** Awaken Slumbering Spirits: wholly within `range` of this terrain feature. */
+    feature?: { id: string; range: number };
   };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
@@ -158,6 +165,8 @@ export interface PlaceRules {
    * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
    */
   noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
+  /** Vital Rangers: the move must end within the creeping overgrowth. */
+  endInOvergrowth?: boolean;
 }
 
 /**
@@ -232,6 +241,19 @@ export function checkMovePlacement(
         code: 'TOO_FAR',
         message: `Must be set up wholly within ${formatInches(rules.replacement.edge)} of a battlefield edge.`,
         models: placement.models.map((m) => m.i),
+      });
+    }
+  } else if (rules.reason === 'replacement' && rules.replacement?.feature) {
+    const { id, range } = rules.replacement.feature;
+    const feature = terrainFeatures(scenario, state).find((f) => f.id === id);
+    const away = placement.models
+      .filter((m) => !feature || !whollyWithinFeature(scenario, feature, [ends.get(m.i)!], range))
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `Must be set up wholly within ${formatInches(range)} of ${feature?.name ?? 'the terrain feature'}.`,
+        models: away,
       });
     }
   } else if (rules.reason === 'replacement' && !rules.replacement?.anywhere) {
@@ -495,6 +517,17 @@ export function checkMovePlacement(
         message: `This move must end in combat with ${rules.endInCombatWith.map((id) => state.units[id]?.name ?? id).join(' or ')}.`,
       });
     }
+  }
+
+  // Vital Rangers: the move must end within the creeping overgrowth.
+  if (
+    rules.endInOvergrowth &&
+    !footprintsInOvergrowth(scenario, state, unit.owner, [...ends.values()])
+  ) {
+    violations.push({
+      code: 'OUTSIDE_TERRITORY',
+      message: 'This move must end within your creeping overgrowth.',
+    });
   }
 
   // The Maw Opens: the move cannot end further from the nearest visible enemy unit.

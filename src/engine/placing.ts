@@ -35,6 +35,7 @@ import {
   type UnitState,
 } from './types.js';
 import { commandBlocker } from './eligibility.js';
+import { removeOvergrownToken } from './overgrowth.js';
 import { startRound } from './turns.js';
 import { checkPlacement, unitOptions } from './decisions.js';
 import {
@@ -168,9 +169,15 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (damage > 0) {
       // "Ward rolls cannot be made for those damage points": allocated as they are.
       const health = profileOf(ctx.scenario, unit).health;
-      if (damage >= health) allocateDamage(ctx, unit, damage, 'The Goddess Of Life');
+      const source = frame.replacement?.feature
+        ? 'Awaken Slumbering Spirits'
+        : 'The Goddess Of Life';
+      if (damage >= health) allocateDamage(ctx, unit, damage, source);
       else unit.damage = damage;
     }
+    // Awaken Slumbering Spirits: the terrain feature loses its overgrown token.
+    const feature = frame.replacement?.feature;
+    if (feature) removeOvergrownToken(ctx.scenario, s, unit.owner, feature.id);
     ctx.events.push({
       t: 'note',
       text: `${unit.name} is set up as a replacement unit${damage > 0 ? ` with ${damage} damage points` : ''}.`,

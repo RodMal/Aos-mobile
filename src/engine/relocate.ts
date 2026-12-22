@@ -16,7 +16,7 @@ import {
 } from '../geom/index.js';
 import { activeObjectives } from '../rules/core/objectives.js';
 import { cornerRegions, edgeStrips } from './movement.js';
-import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
+import { abilitiesOf, effectsOnUnit, unitGrants } from './abilities/effects.js';
 import {
   arcanePredatorPrey,
   DEATHLY_PASSAGE_GAP,
@@ -87,6 +87,9 @@ export const CHAMELEON_GAP = 9;
 /** Navigate the Tunnels (Caverns of Slaughter): "wholly within 6\" of a different terrain feature with a token" and > 9" from enemies. */
 export const TUNNEL_RANGE = 6;
 export const TUNNEL_GAP = 9;
+/** Eldritch Hunters: from enemy Wizards and Priests, and from every other enemy unit. */
+export const ELDRITCH_NEAR_GAP = 3;
+export const ELDRITCH_FAR_GAP = 9;
 /** Rhythm of the Chase: "within 1\" of the target". */
 export const RHYTHM_RANGE = 1;
 
@@ -96,6 +99,10 @@ export function hasSylvanethAbility(scenario: Scenario, unit: UnitState, id: str
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
   unit.status === 'battlefield' && !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
+
+/** Whether an ability in play keeps `unit` from being set up elsewhere (Arcane Osmosis). */
+const mayBeSetUpAgain = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  !unitGrants(scenario, state, unit).cannotBeSetUpElsewhere;
 
 export function usedThisTurn(state: GameState, unit: UnitState, id: string): boolean {
   return (state.players[unit.owner].usedOncePerTurn ?? []).includes(id);
@@ -114,7 +121,8 @@ export function canHuntmaster(scenario: Scenario, state: GameState, unit: UnitSt
     usable(scenario, unit) &&
     unit.charged &&
     hasSylvanethAbility(scenario, unit, HUNTMASTERS_STRIKE_ID) &&
-    !usedThisTurn(state, unit, HUNTMASTERS_STRIKE_ID)
+    !usedThisTurn(state, unit, HUNTMASTERS_STRIKE_ID) &&
+    mayBeSetUpAgain(scenario, state, unit)
   );
 }
 
@@ -143,7 +151,8 @@ export function canShadowcreep(scenario: Scenario, state: GameState, unit: UnitS
     !hasMovedThisPhase(unit) &&
     hasSylvanethAbility(scenario, unit, SHADOWCREEP_ID) &&
     !usedThisTurn(state, unit, SHADOWCREEP_ID) &&
-    inCreepingOvergrowth(scenario, state, unit, unit.owner, true)
+    inCreepingOvergrowth(scenario, state, unit, unit.owner, true) &&
+    mayBeSetUpAgain(scenario, state, unit)
   );
 }
 
@@ -164,6 +173,7 @@ export function realmrootCompanions(
   if (!hasSylvanethAbility(scenario, unit, REALMROOT_GUIDE_ID)) return null;
   if (usedThisBattle(state, unit, REALMROOT_GUIDE_ID)) return null;
   if (!inCreepingOvergrowth(scenario, state, unit, unit.owner, true)) return null;
+  if (!mayBeSetUpAgain(scenario, state, unit)) return null;
   return unitsOf(state, unit.owner)
     .filter(
       (o) =>
@@ -171,7 +181,8 @@ export function realmrootCompanions(
         usable(scenario, o) &&
         !hasMovedThisPhase(o) &&
         hasKeyword(scenario, o, 'SYLVANETH') &&
-        unitsWithin(scenario, unit, o, COMBAT_RANGE),
+        unitsWithin(scenario, unit, o, COMBAT_RANGE) &&
+        mayBeSetUpAgain(scenario, state, o),
     )
     .map((o) => o.id);
 }
@@ -232,6 +243,7 @@ export function canMercilessAmbush(scenario: Scenario, state: GameState, unit: U
   if (unit.chargeDeclared || unit.charged) return false;
   if (unit.moved === 'run' || unit.moved === 'retreat') return false;
   if (inCombat(scenario, state, unit)) return false;
+  if (!mayBeSetUpAgain(scenario, state, unit)) return false;
   if (overgrownTokenIds(scenario, state, unit.owner).length === 0) return false;
   return unitsOf(state, opponent(unit.owner)).some((e) => !isFactionTerrainUnit(scenario, e));
 }
@@ -318,7 +330,8 @@ export function relocateViolations(
   const all = (): number[] => list.map((m) => m.i);
   switch (relocate.kind) {
     case 'huntmaster':
-    case 'realmroot': {
+    case 'realmroot':
+    case 'fade': {
       const outside = modelsOutsideOvergrowth(scenario, state, unit.owner, list);
       if (outside.length > 0) {
         out.push({
@@ -597,6 +610,29 @@ export function relocateViolations(
       }
       break;
     }
+    case 'eldritch': {
+      // Eldritch Hunters: the 3" from Wizards and Priests is the frame's own gap.
+      const near = unitsOf(state, opponent(unit.owner)).filter(
+        (e) =>
+          e.status === 'battlefield' &&
+          !isFactionTerrainUnit(scenario, e) &&
+          !hasKeyword(scenario, e, 'WIZARD') &&
+          !hasKeyword(scenario, e, 'PRIEST'),
+      );
+      const others = near.flatMap((e) => unitFootprints(scenario, e));
+      const close = list
+        .filter((m) => others.some((o) => footprintGap(m.fp, o) <= ELDRITCH_FAR_GAP + DIST_EPS))
+        .map((m) => m.i);
+      if (close.length > 0) {
+        out.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message:
+            'Must be set up more than 9" from all enemy units that are not Wizards or Priests.',
+          models: close,
+        });
+      }
+      break;
+    }
     case 'maw': {
       // Step Away from the Maw: wholly within 3" of the Mawpit, from where it stands or stood
       // (a demolished Mawpit's models keep their place) (I305).
@@ -827,7 +863,10 @@ export function relocateGap(kind: Relocation['kind']): number {
       return HUNTMASTER_GAP;
     case 'shadowcreep':
     case 'realmroot':
+    case 'fade':
       return OVERGROWTH_SET_UP_GAP;
+    case 'eldritch':
+      return ELDRITCH_NEAR_GAP;
     case 'chameleon':
       return CHAMELEON_GAP;
     case 'tunnel':

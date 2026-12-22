@@ -178,7 +178,8 @@ const affects = (state: GameState, unit: UnitState, id: string): boolean =>
 // ─── The abilities with one pattern ───────────────────────────────────────────
 
 /** When an ability may be used. `combat` is the start-of-combat window of either player's turn. */
-type PowerWindow = 'yourHero' | 'enemyHero' | 'yourShooting' | 'combat';
+type PowerWindow =
+  'yourHero' | 'enemyHero' | 'anyHero' | 'yourMovement' | 'yourShooting' | 'combat';
 
 export interface Power {
   id: string;
@@ -189,6 +190,8 @@ export interface Power {
   targets: (scenario: Scenario, state: GameState, unit: UnitState) => UnitState[];
   /** The ability picks no target: it is offered while `targets` finds anything. */
   noTarget?: boolean;
+  /** It is only used up once its questions are answered, so `use` records that itself. */
+  asksFirst?: boolean;
   use: (ctx: Ctx, unit: UnitState, target: UnitState, targets: UnitState[]) => void;
 }
 
@@ -391,12 +394,21 @@ export const POWERS: Power[] = [
   },
 ];
 
+/** Adds the abilities of another file to the table (SY3). */
+export function addPowers(powers: readonly Power[]): void {
+  POWERS.push(...powers);
+}
+
 const inWindow = (state: GameState, unit: UnitState, window: PowerWindow): boolean => {
   switch (window) {
     case 'yourHero':
       return state.phase === 'hero' && state.active === unit.owner;
     case 'enemyHero':
       return state.phase === 'hero' && state.active !== unit.owner;
+    case 'anyHero':
+      return state.phase === 'hero';
+    case 'yourMovement':
+      return state.phase === 'movement' && state.active === unit.owner;
     case 'yourShooting':
       return state.phase === 'shooting' && state.active === unit.owner;
     case 'combat':
@@ -404,12 +416,19 @@ const inWindow = (state: GameState, unit: UnitState, window: PowerWindow): boole
   }
 };
 
-const powerUsed = (state: GameState, unit: UnitState, p: Power): boolean =>
+export const powerUsed = (state: GameState, unit: UnitState, p: Power): boolean =>
   p.once === 'turn'
     ? usedThisTurn(state, unit.owner, p.id)
     : p.once === 'battle'
       ? usedThisBattle(state, unit.owner, p.id)
       : usedByUnit(unit, p.id);
+
+/** Records a use of `power` by `unit`. */
+export function markPower(state: GameState, unit: UnitState, power: Power): void {
+  if (power.once === 'turn') markTurn(state, unit.owner, power.id);
+  else if (power.once === 'battle') markBattle(state, unit.owner, power.id);
+  else markUnit(unit, power.id);
+}
 
 /** The powers `unit` could use now in `window`, with their targets. */
 export function readyPowers(
@@ -791,8 +810,12 @@ export function activatedUnitOptions(
   if (state.phase === 'hero') {
     return [
       ...readyPowers(scenario, state, unit, 'yourHero').map(optionOf),
+      ...readyPowers(scenario, state, unit, 'anyHero').map(optionOf),
       ...quarryOption(scenario, state, unit),
     ];
+  }
+  if (state.phase === 'movement') {
+    return readyPowers(scenario, state, unit, 'yourMovement').map(optionOf);
   }
   return state.phase === 'shooting'
     ? readyPowers(scenario, state, unit, 'yourShooting').map(optionOf)
@@ -814,7 +837,10 @@ export const activatedEndOfPhaseOptions = (
   player: PlayerId,
 ): ReactionOption[] =>
   unitsOf(state, player).flatMap((u) =>
-    readyPowers(scenario, state, u, 'enemyHero').map((r) => reactionOf(u, r)),
+    [
+      ...readyPowers(scenario, state, u, 'enemyHero'),
+      ...(state.active === player ? [] : readyPowers(scenario, state, u, 'anyHero')),
+    ].map((r) => reactionOf(u, r)),
   );
 
 /** An `ability` action: true when it is one of this file's. */
@@ -847,9 +873,7 @@ export function useActivated(ctx: Ctx, action: Extract<Action, { t: 'ability' }>
     ? ready.targets[0]!
     : ready.targets.find((t) => t.id === action.target);
   if (!target) illegal(`${power.name}: pick one of the legal targets.`);
-  if (power.once === 'turn') markTurn(s, unit.owner, power.id);
-  else if (power.once === 'battle') markBattle(s, unit.owner, power.id);
-  else markUnit(unit, power.id);
+  if (!power.asksFirst) markPower(s, unit, power);
   power.use(ctx, unit, target, ready.targets);
   return true;
 }

@@ -17,6 +17,7 @@ import {
   SYLVANETH_PACK_ID,
   useActivated,
 } from './sylvanethActivated.js';
+import { moveAfterAttacks, movesOnChoice, movesTurnEnd, recordShots } from './sylvanethMoves.js';
 
 export const SYLVANETH_EXTENSION: EngineExtension = {
   packId: SYLVANETH_PACK_ID,
@@ -27,12 +28,15 @@ export const SYLVANETH_EXTENSION: EngineExtension = {
   afterAction(ctx, player) {
     recordDamage(ctx, player);
     recordFallen(ctx, player);
+    recordShots(ctx, player);
   },
   afterActionChoices(ctx, player) {
     askLashAfterCoveringFire(ctx, player);
+    moveAfterAttacks(ctx, player);
   },
   turnEndChoices(ctx, player) {
     activatedTurnEnd(ctx, player);
+    movesTurnEnd(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     return activatedUnitOptions(scenario, state, unit, decision);
@@ -47,7 +51,7 @@ export const SYLVANETH_EXTENSION: EngineExtension = {
     return useActivated(ctx, action);
   },
   onChoice(ctx, frame, ids) {
-    activatedOnChoice(ctx, frame, ids);
+    if (!activatedOnChoice(ctx, frame, ids)) movesOnChoice(ctx, frame, ids);
   },
 };
 
