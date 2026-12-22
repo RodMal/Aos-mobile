@@ -74,8 +74,14 @@ describe('following the opponent', () => {
       '0:2': { name: 'Durthu', owner: 0 },
       '1:1': { name: 'Mortar', owner: 1 },
       '1:2': { name: 'Clanshields', owner: 1 },
+      '1:3': { name: 'Clanshields', owner: 1 },
     };
-    const before = { round: 2, active: 1, units } as unknown as GameState;
+    const before = {
+      round: 2,
+      active: 1,
+      units: Object.fromEntries(Object.entries(units).map(([id, u]) => [id, { id, ...u }])),
+      unitOrder: Object.keys(units),
+    } as unknown as GameState;
     const hit = (attacker: string, target: string, damage: number) =>
       ({ t: 'attacks', attacker, target, damage }) as GameEvent;
     const hurt = (unit: string, amount: number, slain: number, destroyed: boolean): GameEvent => ({
@@ -94,8 +100,8 @@ describe('following the opponent', () => {
       hurt('0:1', 9, 9, true),
     ];
     expect(recap([{ action: { t: 'pass' }, actor: 1, before, events }], 2, 1)).toEqual([
-      'Charged with Clanshields.',
-      'Dryads: destroyed by Clanshields.',
+      'Charged with Clanshields 1.',
+      'Dryads: destroyed by Clanshields 1.',
       'Durthu: 3 damage from Mortar.',
     ]);
   });
