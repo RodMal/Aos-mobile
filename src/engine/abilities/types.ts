@@ -271,6 +271,8 @@ export interface AbilityDefinition {
   enemyTurnCastingModifier?: number;
   chantingValue?: number;
   highChantThreshold?: number;
+  /** The high chant's bonus is "you can pick another eligible unit to be a second target". */
+  highChantSecondTarget?: true;
   summonWarscrollId?: string;
   summonRange?: number;
   summonMinEnemyGap?: number;

@@ -89,24 +89,10 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. RG2 (training uses every faction) is its own PR.
-
-### RG3 Game store service on Vercel and Neon
-
-- **Tier**: opus
-- **Touches**: infra
-- **Done when**: `services/games/` stores a valid game once, answers a repeat with 409, refuses a malformed, oversize or over-limit upload, returns games only with the read secret and deletes a device's games; tests run it against a local Postgres and never call the live service; `pnpm games:fetch` writes a file `pnpm train GAMES=<file>` reads. Going live waits for the owner (see "Waiting on the owner") and for RG4.
-
-### RG4 Ask before sending a game
-
-- **Tier**: sonnet+review
-- **Touches**: ui/drawers, ui/prompts
-- **Read**: `src/ui/game/upload.ts`, `src/ui/drawers/Menu.tsx`, `src/ui/prompts/GameEnd.tsx`
-- **Done when**: nothing is sent unless the player turned sharing on; the question comes once, after the first finished game; the menu has the switch, what is sent, "Delete my shared games" and "Save my games to a file"; games finished before agreeing are sent only with the extra tick; list titles are replaced before sending; the menu no longer says games are sent when they are not. e2e on phone and desktop.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel) and RG4 (players are asked first).
 
 ### RG5 Replay old games with their own rules
 
-- **After RG3**
 - **Tier**: sonnet+review
 - **Touches**: ai, scripts
 - **Done when**: `pnpm games:digest <file>` replays each game at the last commit of `main` with its `RULES_VERSION` and writes digests that later versions can read; a test takes a game from an older version, which today's engine refuses, and gets its result right.
@@ -136,7 +122,6 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- The game store (RG3) runs on Vercel and Neon (owner, 2026-12-21: "Use Vercel and Neon", replacing the Cloudflare plan M5o). Before it can go live the owner adds Neon to the Vercel account and accepts its terms.
 
 ## Later
 

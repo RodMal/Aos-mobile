@@ -6794,6 +6794,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: HAILSTORM_HIGH,
+  highChantSecondTarget: true,
   target: ENEMY_IN_RANGE,
   resolve: ({ ctx, target, secondTarget, roll }) => {
     if (target) inflictMortalDamage(ctx, target, HAILSTORM_DAMAGE, 'Pulverising Hailstorm');

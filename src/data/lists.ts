@@ -416,6 +416,8 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
     { name: 'Ironweld Great Cannon', regiment: 2 },
     { name: 'Battlemage', regiment: 3 },
   ],
+  // Free, and missing from the list as it came (issue 226).
+  factionTerrain: "Dawner's Triumph",
 };
 
 /**
@@ -529,8 +531,8 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
 
 /**
  * The owner's default Khazalite Holds list (2026-12-22): 1980 points of units and enhancements
- * (Thrynn's 350 includes Innate Resonance) and 10 for Primal Energy. As sent, it has no faction
- * terrain.
+ * (Thrynn's 350 includes Innate Resonance) and 10 for Primal Energy. As sent, it named no
+ * faction terrain; it takes the free Magmic Battleforge (issue 226, I720).
  */
 export const KHAZALITE_HOLDS_BOATS_AND_HOES: ArmyList = {
   id: 'khazalite-holds-boats-and-hoes',
@@ -557,6 +559,8 @@ export const KHAZALITE_HOLDS_BOATS_AND_HOES: ArmyList = {
     { name: 'Auric Runesmiter', regiment: 3 },
     { name: 'Runewright', regiment: 4 },
   ],
+  // Free, and missing from the list as it came (issue 226).
+  factionTerrain: 'Magmic Battleforge',
 };
 
 /**

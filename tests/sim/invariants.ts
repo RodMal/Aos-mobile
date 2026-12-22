@@ -122,7 +122,10 @@ export class InvariantChecker {
           o.ability === 'vengefulForestSpirits' ||
           (o.ability === 'pack' &&
             profile.abilities.some((a) => a.id === (o.abilityId ?? '').split('#')[0]));
-        expect(profile.isFactionTerrain && !ownAbility, `reaction for ${u.name}`).toBe(false);
+        expect(
+          profile.isFactionTerrain && !ownAbility,
+          `reaction for ${u.name}: ${o.name ?? o.ability}`,
+        ).toBe(false);
       }
       expect(() => this.engine.apply(state, this.engine.defaultAction(state))).not.toThrow();
     }

@@ -10,7 +10,7 @@ import type { BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
 import { DEFAULT_BATTLEPLAN_ID, DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
 import { beginGameMemory } from '../npc/memory.js';
-import { eventLine, toastLine, type LogLine } from './eventText.js';
+import { eventLine, type LogLine } from './eventText.js';
 import {
   applyToSession,
   canUndo,
@@ -202,13 +202,9 @@ export function createGameStore(initial: Start, fast: boolean) {
       try {
         const res = applyToSession(engine, session, action);
         save(res.session);
-        const ctx = logContext(res.session.state.units);
-        const lines = res.events.flatMap((e) => eventLine(e, ctx) ?? []);
-        const line = toastLine(lines);
         const unit = focusUnit(res.events);
         set({
           session: res.session,
-          toast: line ? { id: ++toastId, text: line.text, tone: 'info' } : get().toast,
           lastFocus: unit ? { unit, nonce: ++toastId } : get().lastFocus,
         });
         return true;
@@ -282,6 +278,28 @@ export function buildLog(session: Session): LogEntry[] {
   push(session.startEvents, session.state.units);
   for (const h of session.history) push(h.events, h.before.units);
   logCache.set(session.history, out);
+  return out;
+}
+
+/**
+ * The last `max` things that happened, newest first, for the latest-actions strip: rolls and
+ * actions, without headings and what the top bar shows. Reads the history from its end, so it
+ * costs the same late in a game.
+ */
+export function latestLines(session: Session, max: number): LogLine[] {
+  const out: LogLine[] = [];
+  const take = (events: readonly GameEvent[], units: Session['state']['units']) => {
+    const ctx = logContext(units);
+    for (let i = events.length - 1; i >= 0 && out.length < max; i--) {
+      const line = eventLine(events[i]!, ctx);
+      if (line && line.kind !== 'heading' && !line.quiet) out.push(line);
+    }
+  };
+  for (let i = session.history.length - 1; i >= 0 && out.length < max; i--) {
+    const h = session.history[i]!;
+    take(h.events, h.before.units);
+  }
+  if (out.length < max) take(session.startEvents, session.state.units);
   return out;
 }
 

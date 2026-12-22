@@ -193,7 +193,9 @@ describe('listImport', () => {
     );
     expect(result.unmatched).toEqual([]);
     expect(result.warnings).toEqual([]);
-    expect(result.list).toEqual({ ...KHAZALITE_HOLDS_BOATS_AND_HOES, title: 'Boats and Hoes' });
+    // The export names no faction terrain; the built-in list adds the free piece (issue 226).
+    const { factionTerrain: _free, ...asSent } = KHAZALITE_HOLDS_BOATS_AND_HOES;
+    expect(result.list).toEqual({ ...asSent, title: 'Boats and Hoes' });
     expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
   });
 

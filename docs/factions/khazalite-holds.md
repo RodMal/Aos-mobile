@@ -40,7 +40,7 @@ Several exist for other factions already; a row that needs a new hook too big fo
 
 The owner's default list (2026-12-22): `KHAZALITE_HOLDS_BOATS_AND_HOES`, "Khazalite Holds: Boats and Hoes". `checkList`: legal, 1990/2000 points, as the owner's app prints it. It replaces the list KH3 first proposed (Throng and Lodge).
 
-- War Callers; Resonance of the Runes; Ancestor God Recitations; Primal Energy (10); Siege of Ashes and Legend of the Parch; no faction terrain.
+- War Callers; Resonance of the Runes; Ancestor God Recitations; Primal Energy (10); Siege of Ashes and Legend of the Parch; the free Magmic Battleforge, which the list as sent did not name (issue 226).
 - General's Regiment: High Kyng Valankrom (General); reinforced Clanshields; Stonebreaker Mortar; Valayan Guardians with Rune Axes and Shields; reinforced Valayan Guardians with Runic Halberds.
 - Regiment 1: Gotrek Gurnisson. Regiment 2: Thrynn on War Throne (Flamescale Rune Cloak, Innate Resonance); Valayan Guardians with Rune Axes and Shields. Regiment 3: Auric Runesmiter. Regiment 4: Runewright.
 

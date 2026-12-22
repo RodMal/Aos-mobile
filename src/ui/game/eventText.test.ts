@@ -3,7 +3,6 @@ import {
   eventLine,
   objectiveLabel,
   reactionText,
-  toastLine,
   triggerUnit,
   type LogContext,
 } from './eventText.js';
@@ -176,26 +175,29 @@ describe('eventLine', () => {
     ).toBe('Belthanos banishes Saurus Warriors (3+3+2=8 vs 7+).');
   });
 
-  it('picks the last major line for a toast', () => {
-    const a = eventLine({ t: 'moved', unit: 'a', kind: 'normal', dice: [], distance: 3 }, ctx)!;
-    const b = eventLine({ t: 'phaseStart', phase: 'shooting', player: 0 }, ctx)!;
-    expect(toastLine([a, b])).toBe(a);
-    expect(toastLine([b])).toBe(b);
-    expect(toastLine([])).toBeNull();
-  });
-
-  it('prefers destroyed units and attack summaries for the toast', () => {
-    const dmg = eventLine(
-      { t: 'damage', unit: 'b', amount: 2, slain: 0, destroyed: false, source: 'x' },
+  it('has a short form of an attack with the damage first, and marks what the top bar shows', () => {
+    const attack = eventLine(
+      {
+        t: 'attacks',
+        attacker: 'a',
+        target: 'b',
+        weapon: 'w',
+        mode: 'shoot',
+        attacks: 5,
+        hits: 4,
+        crits: 0,
+        wounds: 3,
+        unsaved: 2,
+        warded: 0,
+        mortal: 0,
+        damage: 4,
+        dice: { hit: [], wound: [], save: [], ward: [] },
+      },
       ctx,
     )!;
-    const moved = eventLine({ t: 'moved', unit: 'a', kind: 'normal', dice: [], distance: 3 }, ctx)!;
-    const dead = eventLine(
-      { t: 'damage', unit: 'b', amount: 9, slain: 5, destroyed: true, source: 'x' },
-      ctx,
-    )!;
-    expect(toastLine([moved, dmg])).toBe(moved);
-    expect(toastLine([dead, moved])).toBe(dead);
+    expect(attack.short).toContain(': 4 damage (5 attacks, 4 hit, 3 wound, 1 saved)');
+    expect(eventLine({ t: 'phaseStart', phase: 'shooting', player: 0 }, ctx)!.quiet).toBe(true);
+    expect(eventLine({ t: 'commandPoints', player: 0, cp: 4 }, ctx)!.quiet).toBe(true);
   });
 
   it('describes reaction triggers', () => {

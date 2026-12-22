@@ -357,6 +357,57 @@ describe('Magic & Prayers Core Mechanics', () => {
       expect(banked.state.effects?.some((e) => e.id === SONG_OF_WAR)).toBeFalsy();
     });
 
+    describe('a high chant of Song Of War (10+): the player picks the second target (I651)', () => {
+      const high = () => {
+        const s = baseArena([WARSONG, DRYADS, DRYADS_2, DURTHU]);
+        placeUnit(scenario, s, WARSONG, 20, 22);
+        placeUnit(scenario, s, DRYADS, 20, 28);
+        placeUnit(scenario, s, DRYADS_2, 20, 16);
+        placeUnit(scenario, s, DURTHU, 14, 22);
+        s.units[WARSONG]!.ritualPoints = 9;
+        return applyUntilRaw(
+          engine,
+          s,
+          { t: 'ability', unit: WARSONG, abilityId: SONG_OF_WAR, target: DRYADS },
+          (r) => engine.decision(r.state)?.kind === 'prayer',
+        ).state;
+      };
+      const sung = (state: GameState) =>
+        (state.effects ?? []).filter((e) => e.id === SONG_OF_WAR).map((e) => e.targetUnit);
+      const use = (state: GameState, value: string) =>
+        sung(engine.apply(state, { t: 'choose', value }).state);
+
+      it('offers every other eligible unit, and takes the one picked', () => {
+        const s = high();
+        const d = engine.decision(s);
+        if (d?.kind !== 'prayer') throw new Error('no prayer');
+        expect(d.points).toBeGreaterThanOrEqual(10);
+        expect(d.secondTargets).toEqual(expect.arrayContaining([DRYADS_2, DURTHU]));
+        expect(d.secondTargets).not.toContain(DRYADS);
+        expect(use(s, `use:${DURTHU}`)).toEqual([DRYADS, DURTHU]);
+        expect(use(s, `use:${DRYADS_2}`)).toEqual([DRYADS, DRYADS_2]);
+      });
+
+      it('the second target is optional, and must be eligible', () => {
+        const s = high();
+        expect(use(s, 'use:none')).toEqual([DRYADS]);
+        expect(() => engine.apply(s, { t: 'choose', value: `use:${DRYADS}` })).toThrow(
+          IllegalActionError,
+        );
+        expect(() => engine.apply(s, { t: 'choose', value: 'use:1:1' })).toThrow(
+          IllegalActionError,
+        );
+        // A plain `use` (the NPC, older saved games) still takes the first eligible unit.
+        const d = engine.decision(s);
+        expect(use(s, 'use')).toEqual([DRYADS, d?.kind === 'prayer' ? d.secondTarget : null]);
+      });
+
+      it('is not offered below the high chant', () => {
+        const d = engine.decision(chant(2).state);
+        expect(d?.kind === 'prayer' && d.points < 10 && d.secondTargets).toBe(undefined);
+      });
+    });
+
     it('banked points count toward a later chant', () => {
       const first = chant(0);
       const banked = engine.apply(first.state, { t: 'choose', value: 'bank' }).state;
