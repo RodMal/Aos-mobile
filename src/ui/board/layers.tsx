@@ -627,6 +627,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
         <g
           key={o.id}
           className={`kind-${o.kind}`}
+          data-objective-name={o.id}
           transform={`translate(${o.x} ${o.y}) rotate(${-rot})`}
         >
           <text className="label objective-label" y={0.95} dy="0.85em" textAnchor="middle">
