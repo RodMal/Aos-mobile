@@ -202,6 +202,8 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           points: top.points,
           banked: unitById(state, top.unit).ritualPoints ?? 0,
           targetValue: getAbility(top.abilityId)?.chantingValue ?? 4,
+          ...(top.secondTargets ? { secondTargets: top.secondTargets } : {}),
+          ...(top.secondTargets && top.secondTarget ? { secondTarget: top.secondTarget } : {}),
         };
       case 'fugitive':
         return { kind: 'fugitive', player: top.player, units: top.units };
