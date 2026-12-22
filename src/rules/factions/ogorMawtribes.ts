@@ -72,6 +72,7 @@ import {
   hasKeyword,
   inCombat,
   isDamaged,
+  isFactionTerrainUnit,
   modelsWithinRangeOf,
   opponent,
   profileOf,
@@ -5270,6 +5271,7 @@ function trackBeastTurn(ctx: Ctx, player: PlayerId): void {
     if (ev.t !== 'attacks' || ev.damage <= 0 || ev.mode !== 'shoot') continue;
     const attacker = s.units[ev.attacker];
     if (!attacker || attacker.owner !== player) continue;
+    if (isFactionTerrainUnit(scenario, s.units[ev.target]!)) continue;
     if (ev.weapon === ICE_BLAST && carries(scenario, attacker, WINTERS_CRUELTY_ID)) {
       const beast = beastState(s, player);
       const key = `${s.round}:${s.active}:${s.phase}`;
@@ -5945,6 +5947,7 @@ function trackShots(ctx: Ctx, player: PlayerId): void {
     if (ev.t !== 'attacks' || ev.mode !== 'shoot' || ev.damage <= 0) continue;
     const attacker = s.units[ev.attacker];
     if (!attacker || attacker.owner !== player) continue;
+    if (isFactionTerrainUnit(scenario, s.units[ev.target]!)) continue;
     if (
       !onWarscroll(scenario, attacker, THUNDEROUS_DIVERSION_ID) &&
       !onWarscroll(scenario, attacker, THE_FIRST_SHOTS_MINE_ID)

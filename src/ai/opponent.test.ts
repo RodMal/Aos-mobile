@@ -113,8 +113,8 @@ describe('the opponent model', () => {
 
   describe('with the 2026 Seraphon (D1h)', () => {
     const sim = createEngine(createScenario(SIM_LISTS));
-    // Seeds 11 and 12 since the December 2026 points: 1 to 4 alone no longer hold back a charge.
-    const charges = [1, 2, 3, 4, 11, 12].flatMap((seed) =>
+    // Seeds 9 and 14 since faction terrain can be shot at (I832): 1 to 4 alone never hold back a charge.
+    const charges = [1, 2, 3, 4, 9, 14].flatMap((seed) =>
       baselineStates(seed, sim).filter(({ state }) => {
         const d = sim.decision(state)!;
         return d.kind === 'main' && d.phase === 'charge';

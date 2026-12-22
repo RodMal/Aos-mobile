@@ -13,6 +13,7 @@ The owner's first faction. The built-in list (Lords of the Clan) had all its rul
 | SY5  | Endless Growth shows in the turn's summary and the log, and says when a hurt unit is passed over                                            | `src/rules/factions/sylvaneth.ts`, `src/ui/hud`             |
 | SY6  | Rhythm of the Chase can target enemy faction terrain (owner ruling, I827)                                                                   | `src/engine/relocate.ts`                                    |
 | SY7  | The reaches of all overgrown features are one area (I829); Crashing Impact and Living Battering Ram can target enemy faction terrain (I831) | `src/engine/overgrowth.ts`                                  |
+| SY8  | Enemy faction terrain can be shot at, for every army (I832)                                                                                 | `src/engine/combat.ts`                                      |
 
 `src/rules/factions/sylvanethExtension.ts` hooks them into the engine (pack id `sylvaneth`). The built-in list's own abilities stay core code. The rows are in `docs/ABILITIES.md` ("Sylvaneth: the rest of the range"), the readings are I800 to I825 in `docs/RULES-DECISIONS.md`.
 

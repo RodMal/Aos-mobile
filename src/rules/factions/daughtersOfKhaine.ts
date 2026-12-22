@@ -79,6 +79,7 @@ import {
   opponent,
   enemiesInCombat,
   inCombat,
+  isFactionTerrainUnit,
   profileOf,
   unitsOf,
   currentPlacement,
@@ -4644,6 +4645,7 @@ function noteHeartseekers(ctx: Ctx, player: PlayerId): void {
     markUsed(ctx, unit, mark, false);
     const target = s.units[targetId];
     if (!target || target.status !== 'battlefield') continue;
+    if (isFactionTerrainUnit(scenario, target)) continue;
     if (armyUsedThisTurn(s, player, HEARTSEEKERS_ID)) continue;
     markUsed(ctx, unit, HEARTSEEKERS_ID, true);
     const roll = rollD6(ctx);
@@ -4931,6 +4933,7 @@ function noteSpasms(ctx: Ctx, player: PlayerId): void {
     const targetId = [...targets][0]!;
     const slain = ctx.events.some((e) => e.t === 'damage' && e.unit === targetId && e.slain > 0);
     if (!slain || usedThisTurn(unit, AGONISING_SPASMS_ID)) continue;
+    if (isFactionTerrainUnit(scenario, s.units[targetId]!)) continue;
     markUsed(ctx, unit, AGONISING_SPASMS_ID, false);
     const roll = rollD6(ctx);
     ctx.events.push({ t: 'roll', player, label: 'Agonising Spasms', dice: [roll] });

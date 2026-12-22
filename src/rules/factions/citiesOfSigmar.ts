@@ -80,6 +80,7 @@ import {
   hasKeyword,
   inCombat,
   isDamaged,
+  isFactionTerrainUnit,
   modelFootprint,
   opponent,
   profileOf,
@@ -1899,6 +1900,7 @@ function noteBombarded(ctx: Ctx, player: PlayerId): void {
     const cannon = ctx.s.units[e.attacker];
     if (!cannon || cannon.owner !== player) continue;
     if (!carries(ctx.scenario, cannon, RELENTLESS_BOMBARDMENT_ID)) continue;
+    if (isFactionTerrainUnit(ctx.scenario, ctx.s.units[e.target]!)) continue;
     const known = (ctx.s.effects ?? []).some(
       (x) => x.id === BOMBARDED_ID && x.sourceUnit === cannon.id && x.targetUnit === e.target,
     );
@@ -3484,7 +3486,7 @@ function grapeshot(ctx: Ctx, player: PlayerId): void {
     const targets = new Set(shots.filter((e) => e.attacker === attacker).map((e) => e.target));
     if (targets.size !== 1) continue;
     const target = ctx.s.units[[...targets][0]!];
-    if (!target) continue;
+    if (!target || isFactionTerrainUnit(ctx.scenario, target)) continue;
     const near = unitsOf(ctx.s, opponent(player)).filter(
       (e) =>
         e.id !== target.id &&

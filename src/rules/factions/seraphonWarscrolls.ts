@@ -389,6 +389,7 @@ const shotMark = (target: UnitId): string => `${ENVENOMED_ID}:shot:${target}`;
 export function envenomedAfterAction(ctx: Ctx, player: PlayerId): void {
   for (const e of ctx.events) {
     if (e.t !== 'attacks' || e.mode !== 'shoot' || e.weapon !== BOLAS) continue;
+    if (isFactionTerrainUnit(ctx.scenario, ctx.s.units[e.target]!)) continue;
     const unit = ctx.s.units[e.attacker];
     if (!unit || unit.owner !== player) continue;
     if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === ENVENOMED_ID)) continue;
@@ -970,6 +971,7 @@ export function scorchingSplashOptions(
   if (shotAt.length !== 1) return [];
   const target = state.units[shotAt[0]!.slice(prefix.length)];
   if (!target || target.status !== 'battlefield' || isScorched(state, target)) return [];
+  if (isFactionTerrainUnit(scenario, target)) return [];
   return [
     {
       t: 'ability',

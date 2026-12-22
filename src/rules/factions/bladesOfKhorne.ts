@@ -3647,6 +3647,7 @@ function gruesomeBombardment(ctx: Ctx, player: PlayerId): void {
     const target = s.units[ev.target];
     if (!cannon || !target || cannon.owner !== player || target.owner === player) continue;
     if (!hasAbilityId(scenario, cannon, GRUESOME_BOMBARDMENT_ID)) continue;
+    if (isFactionTerrainUnit(scenario, target)) continue;
     if (effectsOnUnit(s, target.id).some((e) => e.id === GRUESOME_EFFECT_ID)) continue;
     addEffect(s, {
       id: GRUESOME_EFFECT_ID,

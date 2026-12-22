@@ -113,11 +113,14 @@ export function abilityRoll(ctx: Ctx, player: PlayerId, label: string): number {
 const attacksWith = (sit: AttackSituation, unit: UnitState, mode?: 'fight' | 'shoot'): boolean =>
   sit.attacker.id === unit.id && (!mode || sit.mode === mode);
 
-/** Enemy units on the battlefield that this unit's shooting damaged this turn. */
-export const shotThisTurn = (_scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
-  (thisTurn(state, unit.owner)?.shot[unit.id] ?? []).flatMap((id) =>
-    state.units[id]?.status === 'battlefield' ? [state.units[id]!] : [],
-  );
+/** Enemy units on the battlefield that this unit's shooting damaged this turn (never terrain, I832). */
+export const shotThisTurn = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+  (thisTurn(state, unit.owner)?.shot[unit.id] ?? []).flatMap((id) => {
+    const target = state.units[id];
+    return target?.status === 'battlefield' && !isFactionTerrainUnit(scenario, target)
+      ? [target]
+      : [];
+  });
 
 export const foesInCombat = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
   enemiesInCombat(scenario, state, unit);

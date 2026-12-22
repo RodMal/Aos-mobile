@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 107;
+export const RULES_VERSION = 108;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -45,6 +45,7 @@ export const RULES_VERSION = 107;
 // 105 — SY6: Rhythm of the Chase (Belthanos) can target enemy faction terrain.
 // 107 — SY7: the reaches of all overgrown terrain features are one area; Crashing
 //      Impact and Living Battering Ram can target enemy faction terrain.
+// 108 — SY8: enemy faction terrain can be shot at.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
