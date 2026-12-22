@@ -109,6 +109,8 @@ interface DeployPriors {
   prioritySecondBias: number;
   /** Search node cap from config.priors.nodes. */
   nodes: number;
+  /** Faction terrain goes to the back, out of the army's way, instead of forward (GH227b). */
+  terrainBack: boolean;
 }
 
 function deployPriors(config: NpcConfig): DeployPriors {
@@ -129,6 +131,7 @@ function deployPriors(config: NpcConfig): DeployPriors {
     prioritySamples: Math.max(1, Math.floor(p.prioritySamples ?? 1)),
     prioritySecondBias: p.prioritySecondBias ?? 3,
     nodes: Math.max(1, Math.floor(p.nodes ?? 12)),
+    terrainBack: Boolean(config.features.deployTerrainBack),
   };
 }
 
@@ -568,7 +571,7 @@ function positionalScore(
   // fight.
   if (profile.isFactionTerrain) {
     const dCentre = Math.hypot(c.x - boardCentre.x, c.y - boardCentre.y);
-    return -pr.posWeight * dCentre;
+    return pr.terrainBack ? dCentre : -pr.posWeight * dCentre;
   }
 
   let score = 0;
@@ -815,7 +818,8 @@ export function plannedDeployAction(
             }
           }
         }
-        if (basePlacement && action.t === 'place' && action.placement === basePlacement) {
+        const keep = !(pr.terrainBack && profileOf(engine.scenario, placed).isFactionTerrain);
+        if (keep && basePlacement && action.t === 'place' && action.placement === basePlacement) {
           score += pr.keepBonus;
         }
       }
