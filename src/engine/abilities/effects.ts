@@ -654,6 +654,14 @@ export function afterEruptionOfFury(ctx: StepCtx, unit: UnitState): void {
   }
 }
 
+/** The abilities of `unit` (warscroll or enhancement) that act on 'Fight Through the Pain' for it. */
+export function painDefinitions(scenario: Scenario, unit: UnitState): AbilityDefinition[] {
+  return abilitiesOf(scenario, unit).flatMap((a) => {
+    const def = REGISTRY.get(a.id);
+    return def && (def.afterFightThroughThePain || def.rerollsPainDice) ? [def] : [];
+  });
+}
+
 /** Abilities that ignore the first damage point allocated to a unit each phase (A Choice Cut). */
 export function ignoreFirstDamageDefinitions(): AbilityDefinition[] {
   firstDamageCache ??= [...REGISTRY.values()].filter((d) => d.ignoresFirstDamage);
@@ -1182,6 +1190,7 @@ export function wardRollModifier(scenario: Scenario, state: GameState, unit: Uni
 }
 
 function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
+  if (add.maxMove !== undefined) into.maxMove = Math.min(into.maxMove ?? Infinity, add.maxMove);
   if (add.ward !== undefined) {
     into.ward = into.ward === undefined ? add.ward : Math.min(into.ward, add.ward);
   }

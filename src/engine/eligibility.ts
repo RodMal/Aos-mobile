@@ -114,12 +114,15 @@ export function moveOptions(scenario: Scenario, state: GameState, unit: UnitStat
   const grants = unitGrants(scenario, state, unit);
   // An Invoker on a Skull Altar cannot use Move abilities (Words of Hate).
   if (grants.cannotMove) return [];
+  const cap = grants.maxMove ?? Infinity;
   if (inCombat(scenario, state, unit)) {
     // Manifestations cannot use their move from combat (owner, 2026-11-27, I115).
     if (unit.isManifestation || grants.cannotRetreat) return [];
-    return [{ t: 'move', kind: 'retreat', allowance: moveOf(scenario, state, unit) }];
+    return [
+      { t: 'move', kind: 'retreat', allowance: Math.min(cap, moveOf(scenario, state, unit)) },
+    ];
   }
-  const move = moveOf(scenario, state, unit);
+  const move = Math.min(cap, moveOf(scenario, state, unit));
   const out: UnitOption[] = [{ t: 'move', kind: 'normal', allowance: move }];
   if (!grants.cannotRun && !unit.isManifestation) {
     out.push({ t: 'move', kind: 'run', allowance: move });

@@ -41,6 +41,8 @@ export interface UnitGrants {
   ignorePositiveSaveModifiers?: boolean;
   /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
   cannotMove?: boolean;
+  /** The unit cannot move more than this with Move abilities that are not charges (Infested). */
+  maxMove?: number;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
   /** The unit cannot use a Retreat ability. */
@@ -707,6 +709,17 @@ export interface AbilityDefinition {
    * 'Eruption of Fury' (Rusty Grater).
    */
   afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
+  /**
+   * Called once `unit`, a unit with this ability (warscroll or enhancement), has had `spent` rage
+   * dice spent on it with 'Fight Through the Pain' (Amulet of Resonance).
+   */
+  afterFightThroughThePain?: (ctx: StepCtx, unit: UnitState, spent: number) => void;
+  /**
+   * Whether the dice of 'Fight Through the Pain' that fail for `unit`, a unit with this ability,
+   * are re-rolled now (Aspect of Ironbark); `afterPainRerolls` gets the total of the re-rolls.
+   */
+  rerollsPainDice?: (unit: UnitState, scenario: Scenario, state: GameState) => boolean;
+  afterPainRerolls?: (ctx: StepCtx, unit: UnitState, total: number) => void;
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
   /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */

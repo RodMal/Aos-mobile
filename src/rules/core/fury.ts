@@ -27,6 +27,7 @@ import {
   afterEruptionOfFury,
   reactToEruptionOfFury,
   effectiveWard,
+  painDefinitions,
   saveCannotFail,
   unitGrants,
   wardRollModifier,
@@ -249,13 +250,15 @@ export function resolveEruptionOfFury(
  * - Reduce player's fury level by 1 (min 0)
  * - Roll a D6; on a 3+, remove 1 damage point.
  *
- * Returns the number of damage points negated.
+ * `unit` is the unit it protects: its abilities may re-roll failed dice (Aspect of Ironbark) or act on
+ * the dice spent (Amulet of Resonance). Returns the number of damage points negated.
  */
 export function spendRageToNegateDamage(
   ctx: Ctx,
   player: PlayerId,
   incomingDamage: number,
   maxDiceToSpend?: number,
+  unit?: UnitState,
 ): { damageNegated: number; diceSpent: number; rolls: number[] } {
   const pState = ctx.s.players[player];
   const availableDice = pState.rageDice ?? 0;
@@ -268,6 +271,9 @@ export function spendRageToNegateDamage(
   let damageNegated = 0;
   let diceSpent = 0;
   const rolls: number[] = [];
+  const defs = unit ? painDefinitions(ctx.scenario, unit) : [];
+  const reroll = unit && defs.find((d) => d.rerollsPainDice?.(unit, ctx.scenario, ctx.s));
+  const rerolls: number[] = [];
 
   for (let i = 0; i < spendLimit && damageNegated < incomingDamage; i++) {
     diceSpent++;
@@ -276,6 +282,10 @@ export function spendRageToNegateDamage(
     rolls.push(roll);
     if (roll >= RAGE_DAMAGE_NEGATION_TARGET) {
       damageNegated++;
+    } else if (reroll) {
+      const again = rollD6(ctx);
+      rerolls.push(again);
+      if (again >= RAGE_DAMAGE_NEGATION_TARGET) damageNegated++;
     }
   }
 
@@ -292,6 +302,15 @@ export function spendRageToNegateDamage(
       t: 'note',
       text: `Player ${player + 1} spends ${diceSpent} rage dice (Fight Through the Pain) — ${damageNegated} damage negated, fury now ${pState.furyLevel}.`,
     });
+    if (reroll && unit && rerolls.length > 0) {
+      ctx.events.push({ t: 'roll', player, label: `${reroll.name} (re-rolls)`, dice: rerolls });
+      reroll.afterPainRerolls?.(
+        ctx,
+        unit,
+        rerolls.reduce((a, b) => a + b, 0),
+      );
+    }
+    if (unit) for (const d of defs) d.afterFightThroughThePain?.(ctx, unit, diceSpent);
   }
 
   return { damageNegated, diceSpent, rolls };
