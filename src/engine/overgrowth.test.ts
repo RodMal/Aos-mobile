@@ -10,7 +10,7 @@ import {
   overgrowthReach,
   type GameState,
 } from './index.js';
-import { modelsOutsideOvergrowth } from './overgrowth.js';
+import { modelsOutsideOvergrowth, terrainFeatures, whollyWithinFeature } from './overgrowth.js';
 import { unitFootprints } from './query.js';
 import { editable, keepOnly, placeUnit, startGame } from './test-helpers.js';
 
@@ -215,6 +215,27 @@ describe('creeping overgrowth range', () => {
       const models = unitFootprints(sc, u).map((fp, i) => ({ i, fp }));
       expect(modelsOutsideOvergrowth(sc, s, 0, models)).toEqual([2]);
     });
+  });
+
+  it('a large round base that is in by less than its outline corners stick out counts', () => {
+    const s = arena(['0:0']);
+    s.units[WYLDWOOD]!.status = 'reserve';
+    s.overgrown = [['outcrop-e', 'ruin-nw', 'ruin-n'], []];
+    const u = s.units['0:0']!;
+    const outcrop = terrainFeatures(scenario, s).find((f) => f.id === 'outcrop-e')!;
+    // Straight away from the outcrop's corner in the direction of one of the outline's corners.
+    const dir = [Math.cos((52.5 * Math.PI) / 180), Math.sin((52.5 * Math.PI) / 180)] as const;
+    const along = (p: readonly [number, number]) => p[0] * dir[0] + p[1] * dir[1];
+    const corner = [...outcrop.polygon!].sort((a, b) => along(b) - along(a))[0]!;
+    const fp = unitFootprints(scenario, u)[0]!;
+    if (fp.kind !== 'circle') throw new Error('needs a round base');
+    for (const spare of [0.005, -0.005]) {
+      const d = 9 - fp.r - spare;
+      placeUnit(scenario, s, u.id, corner[0] + d * dir[0], corner[1] + d * dir[1]);
+      const fps = unitFootprints(scenario, u);
+      expect(whollyWithinFeature(scenario, outcrop, fps, 9)).toBe(spare > 0);
+      expect(inCreepingOvergrowth(scenario, s, u, 0, true)).toBe(spare > 0);
+    }
   });
 
   it('spells use the scaled range, and Song Of Dread needs the target wholly within it', () => {

@@ -190,6 +190,32 @@ function pointToFeature(
   return best;
 }
 
+/** Corners of the outline used when the usual 24 cannot settle it (0.001" outside any base). */
+const FINE_OUTLINE = 192;
+
+/**
+ * The outline of a base for "wholly within". The usual outline has its corners up to 0.03" outside
+ * a large round base, so a monster wholly within by a hair was refused (a real game, Alarielle
+ * 8.99" out with a 9" reach). When a corner is out of reach by no more than that, use a finer outline.
+ */
+function outlineToMeasure(
+  fp: Footprint,
+  distance: (p: readonly [number, number]) => number,
+  limit: number,
+): ReturnType<typeof footprintPolygon> {
+  const coarse = footprintPolygon(fp);
+  if (fp.kind === 'rect' || fp.kind === 'polygon') return coarse;
+  const radius = fp.kind === 'circle' ? fp.r : Math.max(fp.rx, fp.ry);
+  const excess = radius * (1 / Math.cos(Math.PI / coarse.length) - 1) + DIST_EPS;
+  let near = false;
+  for (const p of coarse) {
+    const d = distance(p);
+    if (d > limit + excess) return coarse;
+    near ||= d > limit;
+  }
+  return near ? footprintPolygon(fp, FINE_OUTLINE) : coarse;
+}
+
 /** True when every part of every base in `fps` is within `range` of the feature. */
 export function whollyWithinFeature(
   scenario: Scenario,
@@ -198,8 +224,12 @@ export function whollyWithinFeature(
   range: number,
 ): boolean {
   if (fps.length === 0) return false;
-  return fps.every((fp) =>
-    footprintPolygon(fp).every((p) => pointToFeature(scenario, feature, p) <= range + DIST_EPS),
+  const limit = range + DIST_EPS;
+  const distance = (p: readonly [number, number]): number => pointToFeature(scenario, feature, p);
+  return fps.every(
+    (fp) =>
+      footprintPolygon(fp).every((p) => distance(p) <= limit) ||
+      outlineToMeasure(fp, distance, limit).every((p) => distance(p) <= limit),
   );
 }
 
@@ -219,7 +249,9 @@ function whollyWithinArea(
   range: number,
 ): boolean {
   const limit = range + DIST_EPS;
-  const outline = footprintPolygon(fp);
+  const reach = (p: readonly [number, number]): number =>
+    Math.min(...features.map((f) => pointToFeature(scenario, f, p)));
+  let outline = footprintPolygon(fp);
   // The outline first, starting from the feature that covered the last corner: most bases are
   // settled here, wholly in one reach or with a corner in none.
   let last: OvergrowthFeature | undefined;
@@ -227,14 +259,17 @@ function whollyWithinArea(
   for (const p of outline) {
     if (last && pointToFeature(scenario, last, p) <= limit) continue;
     const next = features.find((f) => f !== last && pointToFeature(scenario, f, p) <= limit);
-    if (!next) return false;
+    if (!next) {
+      outline = outlineToMeasure(fp, reach, limit);
+      if (!outline.every((q) => reach(q) <= limit)) return false;
+      several = true;
+      break;
+    }
     several ||= last !== undefined;
     last = next;
   }
   if (!several) return last !== undefined;
   if (features.some((f) => whollyWithinFeature(scenario, f, [fp], range))) return true;
-  const reach = (p: readonly [number, number]): number =>
-    Math.min(...features.map((f) => pointToFeature(scenario, f, p)));
   type P = readonly [number, number];
   const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const covered = (a: P, b: P, c: P): boolean => {
