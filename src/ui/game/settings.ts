@@ -8,6 +8,10 @@ export interface Settings {
   askEvery: boolean;
   /** How fast the computer plays. */
   pace: Pace;
+  /** Show the dice rolling for a charge or a big spell. */
+  dice: boolean;
+  /** Buzz when those dice land, on a phone that can. */
+  vibrate: boolean;
 }
 
 export const PACES = ['slow', 'normal', 'fast'] as const;
@@ -16,7 +20,12 @@ export type Pace = (typeof PACES)[number];
 /** The wait before each of the computer's actions, in milliseconds. */
 export const PACE_MS: Record<Pace, number> = { slow: 1300, normal: 700, fast: 250 };
 
-export const DEFAULT_SETTINGS: Settings = { askEvery: false, pace: 'normal' };
+export const DEFAULT_SETTINGS: Settings = {
+  askEvery: false,
+  pace: 'normal',
+  dice: true,
+  vibrate: false,
+};
 
 /** The saved settings, with the default for anything missing or of the wrong type. */
 export function readSettings(raw: string | null): Settings {
