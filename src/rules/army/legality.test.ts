@@ -4,6 +4,7 @@ import {
   BUILT_IN_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
+  IDONETH_AKHELIAN_BEASTMASTERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
@@ -152,6 +153,16 @@ describe('built-in lists (I121)', () => {
       ['Fateskimmer, Herald of Tzeentch on Burning Chariot', ['Silver Summoner']],
       ['Burning Chariot of Tzeentch', ['Vision of Arcane Sacrifice']],
     ]);
+  });
+
+  it('the Idoneth list (ID2) is 1990 points and 47 models from the data', () => {
+    const list = IDONETH_AKHELIAN_BEASTMASTERS;
+    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1950, 20, 0, 20, 0, 1990,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(47);
   });
 
   it('the Lumineth list (LR2) is 2000 points and 40 models from the data', () => {

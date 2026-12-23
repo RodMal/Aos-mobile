@@ -819,7 +819,7 @@ activated(
   },
 );
 /** `weapon` with `n` fewer Attacks; a fixed Attacks characteristic stays at 1 or more (I226). */
-const fewerAttacks = (weapon: Weapon, n: number): Weapon =>
+export const fewerAttacks = (weapon: Weapon, n: number): Weapon =>
   weapon.attacks.n > 0
     ? plusAttacks(weapon, -n)
     : { ...weapon, attacks: { ...weapon.attacks, plus: Math.max(1, weapon.attacks.plus - n) } };

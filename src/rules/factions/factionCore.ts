@@ -183,12 +183,13 @@ export function translocate(ctx: Ctx, unit: UnitState, gap = 9): void {
 export const moveDistance = (ctx: Ctx, unit: UnitState): number =>
   moveOf(ctx.scenario, ctx.s, unit);
 
-/** Whether `player`'s army has the ability: a trait, its formation, a warscroll or an enhancement. */
+/** Whether `player`'s army has the ability: a trait, its formation, its terrain, a warscroll or an enhancement. */
 export const armyHas = (scenario: Scenario, player: PlayerId, id: string): boolean => {
   const army = scenario.armies[player];
   return (
     army.battleTraits.some((a) => a.id === id) ||
     army.formation.abilities.some((a) => a.id === id) ||
+    (army.factionTerrain?.abilities ?? []).some((a) => a.id === id) ||
     army.units.some(
       (u) =>
         u.profile.abilities.some((a) => a.id === id) ||

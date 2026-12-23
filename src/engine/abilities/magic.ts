@@ -22,7 +22,7 @@ import {
   hasManifestationAbility,
   passagePortal,
   spendPassage,
-  WILD_FORM_ID,
+  WILD_FORM_IDS,
 } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
@@ -283,13 +283,13 @@ const summonMemo = new WeakMap<Scenario, Map<string, SummonSpot | null>>();
 function summonKey(
   state: GameState,
   caster: UnitState,
-  warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): string {
   const ash =
     state.ashCloudsLowLying !== undefined ? `|ash=${state.ashCloudsLowLying ? 1 : 0}` : '';
-  const parts = `${caster.id}|${caster.owner}|${warscrollId}|${range}|${minEnemyGap}${ash}`;
+  const parts = `${caster.id}|${caster.owner}|${unitId}|${range}|${minEnemyGap}${ash}`;
   let units = '';
   for (const id of state.unitOrder) {
     const u = state.units[id]!;
@@ -308,16 +308,26 @@ export function findSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll. */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): SummonSpot | null {
   let memo = summonMemo.get(scenario);
   if (!memo) {
     memo = new Map();
     summonMemo.set(scenario, memo);
   }
-  const key = summonKey(state, caster, warscrollId, range, minEnemyGap);
+  const key = summonKey(state, caster, range, minEnemyGap, unitId);
   const hit = memo.get(key);
   if (hit !== undefined) return hit ? { ...hit } : null;
-  const found = searchSummonPlacement(scenario, state, caster, warscrollId, range, minEnemyGap);
+  const found = searchSummonPlacement(
+    scenario,
+    state,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (memo.size >= 256) memo.clear();
   memo.set(key, found);
   return found ? { ...found } : null;
@@ -330,6 +340,7 @@ function searchSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): SummonSpot | null {
   const profile = scenario.profiles[warscrollId];
   if (!profile || profile.models.length === 0) return null;
@@ -341,9 +352,7 @@ function searchSummonPlacement(
 
   const otherFps = state.unitOrder
     .map((id) => state.units[id]!)
-    .filter(
-      (u) => u.status === 'battlefield' && u.id !== manifestationUnitId(caster.owner, warscrollId),
-    )
+    .filter((u) => u.status === 'battlefield' && u.id !== unitId)
     .flatMap((u) => unitFootprints(scenario, u));
 
   const enemies = unitsOf(state, opponent(caster.owner));
@@ -1112,7 +1121,7 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+    if (banished && WILD_FORM_IDS.some((id) => hasManifestationAbility(ctx.scenario, target, id))) {
       // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
       ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
       allocateDamage(ctx, target, 6, 'Wild Form');
@@ -1827,11 +1836,20 @@ export function setUpManifestation(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll (Abyssal Tendril). */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): boolean {
-  const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
+  const pos = findSummonPlacement(
+    ctx.scenario,
+    ctx.s,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (!pos) return false;
   const profile = ctx.scenario.profiles[warscrollId]!;
-  const unitId = manifestationUnitId(caster.owner, warscrollId);
   const unitState: UnitState = {
     id: unitId,
     owner: caster.owner,

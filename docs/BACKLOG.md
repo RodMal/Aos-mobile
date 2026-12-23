@@ -38,6 +38,15 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction") and Lumineth Realm-lords (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
+Idoneth Deepkin (owner, 2026-12-23: "followed by Idoneth Deepkin", and "Yes, merge on green" for each part; plan `docs/factions/idoneth-deepkin.md`; ID0 to ID7 are done).
+
+### ID8 The NPC plays Idoneth Deepkin
+
+- **After ID7** (done)
+- **Tier**: opus
+- **Touches**: ai, rules, docs
+- **Done when**: playbook steps 5 and 6; results in `docs/NPC-HISTORY.md`.
+
 ### OM9 Five factions everywhere
 
 - **After OM8**
