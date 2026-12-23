@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Decision, ReactionOption, UnitId } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { scenario } from '../game/engine.js';
+import { healthLeft, painSaves, percent } from '../game/danger.js';
 import { useGameState } from '../game/hooks.js';
 import { painQuestions, phaseKey } from '../game/reactionSkip.js';
 import { useUi } from '../game/uiStore.js';
+import { useUnitNames } from '../board/layers.js';
 import { SheetPrompt } from './Modal.js';
 import { MuteButton } from './MuteButton.js';
 
@@ -38,7 +40,15 @@ export function PainPrompt({
     );
   });
   const spent = hits.reduce((n, h) => n + (dice[h.unit] ?? 0), 0);
-  const name = (id: UnitId) => state.units[id]?.name ?? id;
+  const names = useUnitNames(state);
+  const name = (id: UnitId) => names.get(id) ?? id;
+  const left = (id: UnitId) => healthLeft(scenario, state.units[id]!);
+  const chance = (id: UnitId, damage: number, n: number) =>
+    painSaves(scenario, state, state.units[id]!, damage, n);
+  // The dice are the answer to press when they may save a unit that the damage destroys.
+  const rescue = hits.some(
+    (h) => h.damage >= left(h.unit) && chance(h.unit, h.damage, dice[h.unit] ?? 0) > 0,
+  );
   const setFlagged = useUi((s) => s.setFlagged);
   const setPromptPick = useUi((s) => s.setPromptPick);
   useEffect(() => {
@@ -77,11 +87,23 @@ export function PainPrompt({
       {hits.map(({ unit, damage }) => {
         const n = dice[unit] ?? 0;
         const least = hits.length > 1 ? 0 : 1;
+        const saves = chance(unit, damage, n);
         return (
           <div key={unit} className="pain-unit">
             <p data-testid="pain-damage">
-              <strong>{name(unit)}</strong> is about to take <strong>{damage} damage</strong>.
+              <strong>{name(unit)}</strong> is about to take <strong>{damage} damage</strong>. It
+              has <strong>{left(unit)} health</strong> left.
             </p>
+            {damage >= left(unit) && (
+              <p className="danger-line" data-testid="danger">
+                <strong>This destroys {name(unit)}.</strong>{' '}
+                {n === 0
+                  ? 'No rage dice are set aside for it.'
+                  : saves > 0
+                    ? `${n} rage ${n === 1 ? 'die has' : 'dice have'} a ${percent(saves)} chance to save it.`
+                    : `${n} rage ${n === 1 ? 'die is' : 'dice are'} too few to save it.`}
+              </p>
+            )}
             <div className="stepper" role="group" aria-label={`Rage dice for ${name(unit)}`}>
               <span className="stepper-label">Rage dice</span>
               <button
@@ -114,11 +136,15 @@ export function PainPrompt({
       </p>
       <MuteButton d={d} />
       <div className="prompt-foot">
-        <button className="btn primary grow" data-testid="pain-skip" onClick={() => answer(false)}>
+        <button
+          className={`btn grow ${rescue ? '' : 'primary'}`}
+          data-testid="pain-skip"
+          onClick={() => answer(false)}
+        >
           Take the damage
         </button>
         <button
-          className="btn grow"
+          className={`btn grow ${rescue ? 'primary' : ''}`}
           data-testid="pain-spend"
           disabled={spent === 0}
           onClick={() => answer(true)}

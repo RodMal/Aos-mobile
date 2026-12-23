@@ -2680,6 +2680,16 @@ button {
   text-overflow: ellipsis;
 }
 
+/* A choice that could cost a unit. */
+.danger-line {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-left: 4px solid var(--bad);
+  border-radius: 4px;
+  background: rgba(255, 79, 123, 0.13);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
 .pain-unit + .pain-unit {
   border-top: 1px solid var(--line-soft);
   padding-top: 10px;
