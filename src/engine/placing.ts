@@ -20,6 +20,7 @@ import {
 } from './query.js';
 import {
   autoSweepPicks,
+  crossesFeature,
   passedAcross,
   SCYTHING_REACH,
   sweepKind,
@@ -52,6 +53,15 @@ import {
   packOwnChargeOptions,
 } from './extensions.js';
 
+/** Placements that set a unit up rather than move it. */
+const SET_UPS: ReadonlySet<string> = new Set([
+  'summon',
+  'deploy',
+  'setUp',
+  'replacement',
+  'relocate',
+]);
+
 export function place(ctx: Ctx, placement: Placement): void {
   const { s } = ctx;
   const frame = s.stack[s.stack.length - 1];
@@ -76,6 +86,20 @@ export function place(ctx: Ctx, placement: Placement): void {
   const crossed =
     frame.crossDamage && unit.status === 'battlefield'
       ? passedAcross(ctx.scenario, s, unit, placement)
+      : [];
+  // Phantasmal Ruin: the enemy faction terrain a move (not a set-up) passes across.
+  const features =
+    unit.status === 'battlefield' && !SET_UPS.has(frame.reason)
+      ? s.unitOrder
+          .map((id) => s.units[id]!)
+          .filter(
+            (t) =>
+              t.owner !== unit.owner &&
+              t.status === 'battlefield' &&
+              isFactionTerrainUnit(ctx.scenario, t) &&
+              abilitiesOf(ctx.scenario, t).some((a) => getAbility(a.id)?.onPassedAcross) &&
+              crossesFeature(ctx.scenario, unit, placement, t),
+          )
       : [];
   // Guild Bombs: the enemy units a MOVE or charge passes across this turn, found before it moves.
   if (
@@ -201,6 +225,11 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (enemy.status !== 'battlefield') continue;
     const roll = rollD3(ctx, unit.owner, `${frame.crossDamage} on ${enemy.name}`);
     if (roll >= 2) inflictMortalDamage(ctx, enemy, roll, frame.crossDamage!);
+  }
+  for (const terrain of features) {
+    for (const a of abilitiesOf(ctx.scenario, terrain)) {
+      if (unit.status === 'battlefield') getAbility(a.id)?.onPassedAcross?.(ctx, terrain, unit);
+    }
   }
   if (frame.reason === 'retreat' && dwindling(ctx.scenario, s, unit)) {
     ctx.events.push({ t: 'note', text: `The Dwindling: ${unit.name} retreats unharmed.` });

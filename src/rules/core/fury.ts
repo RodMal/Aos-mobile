@@ -81,7 +81,12 @@ export function canUseEruptionOfFury(
   if (unit.status !== 'battlefield') return false;
   const pState = state.players[unit.owner];
   if ((pState.rageDice ?? 0) <= 0) return false;
-  if ((pState.furyUsedThisTurn ?? []).includes(ERUPTION_OF_FURY_ID)) return false;
+  if (
+    (pState.furyUsedThisTurn ?? []).includes(ERUPTION_OF_FURY_ID) &&
+    !unitGrants(scenario, state, unit).leashedFury
+  ) {
+    return false;
+  }
   if (!inCombat(scenario, state, unit)) return false;
 
   const profile = profileOf(scenario, unit);
@@ -97,6 +102,13 @@ export function eruptionOfFuryTargets(
   if (!canUseEruptionOfFury(scenario, state, unit)) return [];
   return enemiesInCombat(scenario, state, unit);
 }
+
+/** The most rage dice `unit` may spend on Eruption of Fury: with Leashed Fury 1, which counts as 3. */
+export const maxEruptionDice = (scenario: Scenario, state: GameState, unit: UnitState): number =>
+  Math.min(
+    unitGrants(scenario, state, unit).leashedFury ? 1 : MAX_ERUPTION_RAGE_DICE,
+    state.players[unit.owner].rageDice ?? 0,
+  );
 
 export interface EruptionResult {
   rageDiceSpent: number;
@@ -128,8 +140,11 @@ export function resolveEruptionOfFury(
   const oppState = s.players[opp];
 
   const available = pState.rageDice ?? 0;
-  const spent = Math.max(1, Math.min(diceToSpend, MAX_ERUPTION_RAGE_DICE, available));
-  pState.rageDice = Math.max(0, available - spent);
+  const paid = Math.max(1, Math.min(diceToSpend, MAX_ERUPTION_RAGE_DICE, available));
+  pState.rageDice = Math.max(0, available - paid);
+  // Leashed Fury: 1 rage dice spent counts as 3.
+  const spent =
+    paid === 1 && unitGrants(scenario, s, unit).leashedFury ? MAX_ERUPTION_RAGE_DICE : paid;
   pState.furyUsedThisTurn = [...(pState.furyUsedThisTurn ?? []), ERUPTION_OF_FURY_ID];
   // Reactions to the declaration, before it is resolved (Drawn to Slaughter).
   reactToEruptionOfFury(ctx, unit);
@@ -271,6 +286,11 @@ export function spendRageToNegateDamage(
   let damageNegated = 0;
   let diceSpent = 0;
   const rolls: number[] = [];
+  // Elemental Endurance: a damage point is removed on a lower roll.
+  const need = Math.min(
+    RAGE_DAMAGE_NEGATION_TARGET,
+    (unit && unitGrants(ctx.scenario, ctx.s, unit).painRoll) ?? 7,
+  );
   const defs = unit ? painDefinitions(ctx.scenario, unit) : [];
   const reroll = unit && defs.find((d) => d.rerollsPainDice?.(unit, ctx.scenario, ctx.s));
   const rerolls: number[] = [];
@@ -280,12 +300,12 @@ export function spendRageToNegateDamage(
     pState.furyLevel = Math.max(MIN_FURY_LEVEL, (pState.furyLevel ?? 0) - 1);
     const roll = rollD6(ctx);
     rolls.push(roll);
-    if (roll >= RAGE_DAMAGE_NEGATION_TARGET) {
+    if (roll >= need) {
       damageNegated++;
     } else if (reroll) {
       const again = rollD6(ctx);
       rerolls.push(again);
-      if (again >= RAGE_DAMAGE_NEGATION_TARGET) damageNegated++;
+      if (again >= need) damageNegated++;
     }
   }
 

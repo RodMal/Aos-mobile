@@ -58,6 +58,10 @@ export interface FlowOptions {
   charge?: boolean;
   /** Front of the block: models nearest this point are placed first. */
   towards: { x: number; y: number };
+  /** Where this model goes, before any other and nowhere else (`chargeRoom.ts`). */
+  lead?: ModelPlacement;
+  /** Times to lay the unit out again round refused spots (default `RETRIES`). */
+  retries?: number;
 }
 
 /** Every other base near enough to matter to a unit moving up to `allowance`. */
@@ -111,7 +115,14 @@ function layOut(
   // A unit of 7 or more needs two neighbours for each model (coherency).
   const neighbours = base.models.length >= COHERENCY_TWO_NEIGHBOURS_FROM ? 2 : 1;
   const placed: { m: ModelPlacement; fp: Footprint; r: number }[] = [];
+  const { lead } = opts;
+  if (lead) {
+    if (barred.has(spotKey(lead.i, lead))) return null;
+    const fp = modelFootprint(engine.scenario, unit, lead.i, lead);
+    placed.push({ m: lead, fp, r: footprintOuterRadius(fp) });
+  }
   for (const from of order) {
+    if (from.i === lead?.i) continue;
     const ideal = { x: from.x + dx, y: from.y + dy };
     const r = footprintOuterRadius(modelFootprint(engine.scenario, unit, from.i, from));
     let best: { m: ModelPlacement; fp: Footprint; cost: number } | null = null;
@@ -169,10 +180,10 @@ export function flowPlacement(
   opts: FlowOptions,
 ): Placement | null {
   const base = currentPlacement(unit);
-  if (base.models.length < FLOW_MIN_MODELS) return null;
+  if (base.models.length < FLOW_MIN_MODELS && !opts.lead) return null;
   const around = obstacles(engine, state, unit, opts.allowance, Boolean(opts.charge));
   const barred = new Set<string>();
-  for (let k = 0; k < RETRIES; k++) {
+  for (let k = 0; k < (opts.retries ?? RETRIES); k++) {
     const p = layOut(engine, unit, base, around, barred, opts);
     if (!p) return null;
     const problems = engine.checkPlacement(state, p);

@@ -186,6 +186,8 @@ export interface UnitState {
   replaced?: boolean;
   /** A replacement unit does not keep the enhancements of the unit it replaces (Core 24.2). */
   enhancementsLost?: boolean;
+  /** Its artefact of power has no effect now (Arcane Nullification). */
+  artefactOff?: boolean;
   /**
    * A replacement unit never has more models than it was set up with (owner, 2026-11-20): the
    * models dropped at the replacement cannot be returned. Unset on any other unit.
@@ -223,6 +225,12 @@ export interface UnitState {
   oublietteTargets?: UnitId[];
   /** Per-unit state owned by private faction packs (P1), by pack id. */
   ext?: PackStateByPack;
+  /**
+   * The faction terrain feature this one-model unit stands on (a Shrine Guardian on the Shrine
+   * Luminor): it is at the feature's position, and ranges and visibility to it are measured to
+   * the feature (`profileId` is the feature's profile), not to its own base.
+   */
+  aboard?: { on: UnitId; profileId: string };
 }
 
 export type TacticTier = 'affray' | 'strike' | 'domination' | 'completed';
@@ -378,6 +386,12 @@ export type Frame =
       noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
       /** Vital Rangers: the move must end within the unit's side's creeping overgrowth. */
       endInOvergrowth?: true;
+      /** Perfect Footwork: the move can end in combat with no enemy units but these. */
+      endCombatOnlyWith?: UnitId[];
+      /** Perfect Footwork: every model must end the move contesting this objective. */
+      contesting?: string;
+      /** The player who makes the move, when not the unit's own (The Living Gale). */
+      by?: PlayerId;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -768,6 +782,8 @@ export interface Relocation {
   apart?: { units: UnitId[]; range: number };
   /** Within `range` of at least one of these units (Hungry Crypts: a friendly Nighthaunt unit). */
   nearAny?: { units: UnitId[]; range: number };
+  /** `wrath`: also within this of an enemy unit (Valorous Intervention). */
+  enemyReach?: number;
   /** `emerge`: `target` must be wholly within `reach` of the unit too (Passage Through the Underworlds). */
   mutual?: true;
 }
@@ -1160,6 +1176,7 @@ export type CommandId =
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
   | 'summonDaemonsOfTzeentch'
   | 'etherealTranslocation'
+  | 'valorousIntervention'
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */

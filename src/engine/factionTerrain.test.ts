@@ -5,7 +5,7 @@ import {
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
 } from '../data/lists.js';
-import { buildProfile } from '../data/profile.js';
+import { buildProfile, NEXUS_PIECES } from '../data/profile.js';
 import { factionTerrainOf } from '../rules/army/legality.js';
 import { bestAllocations } from '../ai/baseline.js';
 import { coveringFireAllocations } from './eligibility.js';
@@ -81,6 +81,7 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     const oval = (lengthMm: number, widthMm: number) => [{ kind: 'oval', lengthMm, widthMm }];
     expect(base('ogor-mawtribes', 'Mawpit')).toEqual(oval(240, 145));
     expect(base('ogor-mawtribes', 'Great Mawpot')).toEqual(oval(175, 100));
+    expect(base('nighthaunt', 'Nexus of Grief')).toEqual([NEXUS_PIECES[0]]);
   });
 
   it('every built-in list with room for its faction terrain takes it (issue 226)', () => {

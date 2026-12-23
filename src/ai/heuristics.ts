@@ -29,6 +29,7 @@ import {
   type Placement,
   type PlayerId,
   type Scenario,
+  type UnitId,
   type UnitState,
 } from '../engine/index.js';
 import { abilitiesOf, effectiveWard } from '../engine/abilities/effects.js';
@@ -68,6 +69,10 @@ export interface BehaviourOpts extends PatternOpts {
   tempoCounterCharge?: boolean;
   /** 13. GH227: models of a unit flow round what blocks it, in moves and charges (`flow.ts`). */
   flowMoves?: boolean;
+  /** Units with no room to end a charge even on a 12 (`walledOff`): the baseline skips them. */
+  noRoom?: readonly UnitId[];
+  /** Units a Battle Tactic the plan completes needs (RG9): no ability takes them elsewhere. */
+  stay?: readonly UnitId[];
   /** Minimum 2D6 banish probability for Magical Intervention (default 0.65). */
   interventionMinBanishChance?: number;
 }

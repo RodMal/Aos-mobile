@@ -1,11 +1,12 @@
 {
-  "version": 5,
+  "version": 6,
   "weights": {
     "vpDiff": 1,
     "objectiveVpToCome": 0.8,
     "aliveShare": 15,
     "tacticProgress": 1,
-    "threatBalance": 0.1
+    "threatBalance": 0.1,
+    "tacticMet": 5
   },
   "priors": {
     "attackSamples": 16,
@@ -22,7 +23,12 @@
     "prioritySamples": 1,
     "prioritySecondBias": 3,
     "deployKeepBonus": 3,
-    "moveTacticVpWeight": 3,
+    "moveTacticVpWeight": 6,
+    "moveRunway": 1,
+    "moveRunwayKeep": 0.7,
+    "moveRunwayLate": 0.4,
+    "moveDoubleCost": 45,
+    "moveRetreatCost": 30,
     "interventionMinBanishChance": 0.65,
     "moveVpPoints": 60,
     "moveDenyWeight": 1,
@@ -55,19 +61,18 @@
         "deployThreatWeight": 0.5
       },
       "features": {
-        "deployTerrainBack": true,
-        "targets": true
+        "deployTerrainBack": true
       }
     },
     "cities-of-sigmar": {
       "priors": {
         "deployChargeThreatFloor": 3,
         "deployPosWeight": 0.4,
-        "deployThreatWeight": 0.5
+        "deployThreatWeight": 0.5,
+        "moveVpPoints": 30
       },
       "features": {
-        "deployTerrainBack": true,
-        "targets": true
+        "deployTerrainBack": true
       }
     },
     "daughters-of-khaine": {
@@ -78,11 +83,6 @@
       },
       "features": {
         "deployTerrainBack": true,
-        "targets": true
-      }
-    },
-    "khazalite-holds": {
-      "features": {
         "targets": true
       }
     },

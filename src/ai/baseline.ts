@@ -1136,7 +1136,8 @@ function mainAction(
       if (ambush) return ambush;
       const goddess = replacementAction(engine, state, player, phase);
       if (goddess) return goddess;
-      const setUp = sylvanethMovementAction(engine, state, player, planHelpers(engine));
+      const helpers = { ...planHelpers(engine), ...(opts?.stay ? { stay: opts.stay } : {}) };
+      const setUp = sylvanethMovementAction(engine, state, player, helpers);
       if (setUp) return setUp;
       // Bounteous Healing: on the most damaged friendly unit in reach (DK16).
       for (const unit of units) {
@@ -1210,6 +1211,7 @@ function mainAction(
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (staysOutOfCombat(engine, state, unit)) continue;
+        if (opts?.noRoom?.includes(unit.id)) continue;
         const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
         const near = ashBlocked
           ? (() => {

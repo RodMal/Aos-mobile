@@ -615,6 +615,73 @@ export const NIGHTHAUNT_QUICKSILVER_GHEISTS: ArmyList = {
   factionTerrain: 'Nexus of Grief',
 };
 
+/**
+ * The default Lumineth Realm-lords list (LR2). The owner has none and asked for a strong tournament
+ * list (2026-12-23): this one won a 34-player, five-game event undefeated in late October 2026. It
+ * is 2000 points in the pinned data: 1980 for the units, 10 for the formation and 10 for Perfect Footwork.
+ */
+export const LUMINETH_AELEMENTOR_GUARDIANS: ArmyList = {
+  id: 'lumineth-aelementor-guardians',
+  title: 'Lumineth Realm-lords: Aelementor Guardians',
+  faction: 'lumineth-realm-lords',
+  formation: 'Aelementor Guardians',
+  spellLore: 'Lore of the Awakened Realms',
+  manifestationLore: 'Manifestations of Hysh',
+  tacticCards: ['Siege of Ashes', 'Burning for Vengeance'],
+  units: [
+    { name: 'Sevireth, Lord of the Seventh Wind', regiment: 0, general: true },
+    { name: 'The Light of Eltharion', regiment: 0 },
+    { name: 'Hurakan Spirit of the Wind', regiment: 0 },
+    { name: 'Hurakan Windchargers', regiment: 0, enhancements: ['Perfect Footwork'] },
+    { name: 'Vanari Auralan Wardens', regiment: 0 },
+    { name: 'Ellania and Ellathor, Eclipsian Warsages', regiment: 1 },
+    {
+      name: 'Scinari Calligrave',
+      regiment: 1,
+      enhancements: ['Silver Wand', 'Acolyte of the Runes'],
+    },
+    { name: 'Ydrilan Riverblades', regiment: 1 },
+    { name: 'Ydrilan Riverblades', regiment: 1 },
+  ],
+  factionTerrain: 'Shrine Luminor',
+};
+
+/**
+ * The default Idoneth Deepkin list (ID2). The owner has none and asked for a strong tournament
+ * list (2026-12-23): this one won its group 4-0 and finished 17th of 325, with 6 wins of 8, at the World
+ * Championships of early December 2026. At the December 2026 points it would be 130 over, so it is
+ * without its unit of ten Namarti Reavers (the owner's pick, 2026-12-23), and exactly 2000.
+ */
+export const IDONETH_AKHELIAN_BEASTMASTERS: ArmyList = {
+  id: 'idoneth-akhelian-beastmasters',
+  title: 'Idoneth Deepkin: Akhelian Beastmasters',
+  faction: 'idoneth-deepkin',
+  formation: 'Akhelian Beastmasters',
+  spellLore: 'Lore of the Deeps',
+  manifestationLore: 'Lore of the Abyss',
+  tacticCards: ['Blazing Onslaught', 'Burning for Vengeance'],
+  units: [
+    { name: 'Mathaela, Oracle of the Abyss', regiment: 0, general: true },
+    {
+      name: 'Akhelian Ishlaen Guard',
+      regiment: 0,
+      reinforced: true,
+      enhancements: ['Ironshell Barnacles'],
+    },
+    { name: 'Akhelian Leviadon', regiment: 0 },
+    { name: 'Akhelian Morrsarr Guard', regiment: 0, reinforced: true },
+    { name: 'Isharann Tidecaster', regiment: 0 },
+    {
+      name: 'Ikon of the Storm',
+      regiment: 1,
+      enhancements: ['Abyssal Dweller', 'Dritchleech'],
+    },
+    { name: 'Akhelian Allopex', regiment: 1, weapons: { 'Razorshell Harpoon': 1 } },
+    { name: 'Namarti Reavers (Scourge of Aqshy)', regiment: 1, reinforced: true },
+  ],
+  factionTerrain: 'Gloomtide Shipwreck',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -626,7 +693,118 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   NIGHTHAUNT_QUICKSILVER_GHEISTS,
+  LUMINETH_AELEMENTOR_GUARDIANS,
+  IDONETH_AKHELIAN_BEASTMASTERS,
 ];
+
+/**
+ * Tournament lists the computer plays better than the army's list above (GH227c), each fitted to
+ * the December 2026 points and to the units in the data. They are offered in both pickers; the
+ * opponent's picker puts them first (`TOUGHEST_LIST_IDS`). `BUILT_IN_LISTS`
+ * keeps one list for each army, because the strength gate plays every pair of them.
+ *
+ * Allen Johns, second at the Battle of the Bend (42 players, October 24-25, 2026), as Woehammer
+ * printed it on 2026-11-06, less Honoured Among Sects (10 points).
+ */
+export const DAUGHTERS_OF_KHAINE_FERVENT_RITUALISTS: ArmyList = {
+  id: 'daughters-of-khaine-fervent-ritualists',
+  title: 'Daughters of Khaine: Fervent Ritualists',
+  faction: 'daughters-of-khaine',
+  formation: 'Fervent Ritualists',
+  spellLore: 'Lore of Shadows',
+  prayerLore: 'Prayers of the Khainite Cult',
+  manifestationLore: 'Manifestations of Khaine',
+  tacticCards: ['Legend of the Parch', 'Siege of Ashes'],
+  units: [
+    { name: 'Bloodwrack Medusa', regiment: 0, general: true },
+    { name: 'Blood Sisters', regiment: 0, reinforced: true },
+    { name: 'Blood Sisters', regiment: 0, reinforced: true },
+    { name: 'Blood Sisters', regiment: 0, reinforced: true },
+    { name: 'Blood Stalkers', regiment: 0, reinforced: true },
+    { name: 'Slaughter Queen', regiment: 1, enhancements: ['Witchbrew'] },
+    { name: 'High Gladiatrix', regiment: 1 },
+    { name: 'Doomfire Warlocks', regiment: 1 },
+    { name: 'Sisters of Slaughter', regiment: 1 },
+  ],
+  factionTerrain: 'Shrine of Dark Tribute',
+};
+
+/**
+ * After Kevin Wardrop's five Bloodthirsters, 3-1 in the group stage of the World Championships of
+ * Warhammer 2026 in Barcelona, December 3-6 (list: The Generals Hub; record: Listhammer). Theirs is
+ * The Baleful Lords, an Army of Renown that is not in the data, so its units march as a Murderhost
+ * with that army's own enhancements.
+ */
+export const BLADES_OF_KHORNE_MURDERHOST: ArmyList = {
+  id: 'blades-of-khorne-murderhost',
+  title: 'Blades of Khorne: Five Bloodthirsters',
+  faction: 'blades-of-khorne',
+  formation: 'Murderhost',
+  manifestationLore: 'Judgements of Khorne',
+  tacticCards: ['Blazing Onslaught', 'Legend of the Parch'],
+  units: [
+    {
+      name: 'Bloodthirster of Insensate Rage',
+      regiment: 0,
+      general: true,
+      enhancements: ['Skull Collector'],
+    },
+    { name: 'Bloodthirster of Insensate Rage', regiment: 1 },
+    { name: 'Bloodthirster of Unfettered Fury', regiment: 2 },
+    { name: 'Bloodthirster of Unfettered Fury', regiment: 3 },
+    {
+      name: 'Wrath of Khorne Bloodthirster',
+      regiment: 4,
+      enhancements: ["Ar'gath, the King of Blades"],
+    },
+  ],
+  factionTerrain: 'Skull Altar',
+};
+
+/**
+ * Gavin Grigar's Nighthaunt from the World Championships of Warhammer 2026 in Barcelona, December
+ * 3-6 (list: The Generals Hub; their result there was not found), less Cowards and Deserters (10
+ * points).
+ */
+export const NIGHTHAUNT_DEATH_STALKERS: ArmyList = {
+  id: 'nighthaunt-death-stalkers',
+  title: 'Nighthaunt: Death Stalkers',
+  faction: 'nighthaunt',
+  formation: 'Death Stalkers',
+  spellLore: 'Lore of the Underworlds',
+  manifestationLore: 'Infernal Sorceries',
+  tacticCards: ['Flanking Firestorm', 'Burning for Vengeance'],
+  units: [
+    { name: 'Kurdoss Valentian, the Craven King', regiment: 0, general: true },
+    { name: 'Chainrasps', regiment: 0, reinforced: true },
+    { name: 'Dreadscythe Harridans', regiment: 0, reinforced: true },
+    { name: 'Krulghast Cruciator', regiment: 0, enhancements: ['Shadowy Aura'] },
+    {
+      name: 'Knight of Shrouds',
+      regiment: 1,
+      enhancements: ['Lightshard of the Harvest Moon'],
+    },
+    { name: 'Spirit Hosts (Scourge of Aqshy)', regiment: 1 },
+    { name: 'Spirit Hosts (Scourge of Aqshy)', regiment: 1 },
+    { name: 'Awlrach the Drowner', regiment: 2 },
+    { name: 'Chainrasps', regiment: 2 },
+    { name: 'Chainrasps', regiment: 2 },
+    { name: 'Scriptor Mortis', regiment: 2 },
+    { name: 'Reikenor the Grimhailer', regiment: 3 },
+    { name: 'Lord Vitriolic', regiment: 3 },
+    { name: 'Guardian of Souls', regiment: 4 },
+  ],
+  factionTerrain: 'Nexus of Grief',
+};
+
+export const TOURNAMENT_LISTS: ArmyList[] = [
+  DAUGHTERS_OF_KHAINE_FERVENT_RITUALISTS,
+  BLADES_OF_KHORNE_MURDERHOST,
+  NIGHTHAUNT_DEATH_STALKERS,
+];
+
+/** The lists the computer plays better than its army's other list (`docs/NPC-HISTORY.md`). */
+export const TOUGHEST_LIST_IDS: ReadonlySet<string> = new Set(TOURNAMENT_LISTS.map((l) => l.id));
 
 /**
  * The owner's two lists from the earlier Seraphon battletome. Owner, 2026-12-16: no longer offered
@@ -635,7 +813,12 @@ export const BUILT_IN_LISTS: ArmyList[] = [
  */
 export const RETIRED_LISTS: ArmyList[] = [SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_KROAK];
 
-export const ARMY_LISTS: ArmyList[] = [...BUILT_IN_LISTS, ...RETIRED_LISTS, SERAPHON_PLACEHOLDER];
+export const ARMY_LISTS: ArmyList[] = [
+  ...BUILT_IN_LISTS,
+  ...TOURNAMENT_LISTS,
+  ...RETIRED_LISTS,
+  SERAPHON_PLACEHOLDER,
+];
 
 const PACK_LISTS: ArmyList[] = [];
 
@@ -657,5 +840,5 @@ export function checkPackListIds(lists: readonly ArmyList[]): void {
 
 /** The lists the picker offers before any saved list: the core ones, then the packs'. */
 export function builtInLists(): ArmyList[] {
-  return PACK_LISTS.length === 0 ? BUILT_IN_LISTS : [...BUILT_IN_LISTS, ...PACK_LISTS];
+  return [...BUILT_IN_LISTS, ...TOURNAMENT_LISTS, ...PACK_LISTS];
 }

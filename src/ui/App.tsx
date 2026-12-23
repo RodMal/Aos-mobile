@@ -15,6 +15,7 @@ import { useGame } from './game/instance.js';
 import { PACE_MS, useSettings } from './game/settings.js';
 import { useUi } from './game/uiStore.js';
 import { StartScreen } from './StartScreen.js';
+import { DoubleTurnBanner } from './hud/DoubleTurnBanner.js';
 import { DiceMoment } from './hud/DiceMoment.js';
 import { LatestActions } from './hud/LatestActions.js';
 import { TopBar } from './hud/TopBar.js';
@@ -119,6 +120,7 @@ function SummaryThenPrompts() {
   if (latest) return <TurnSummary latest={latest} dismiss={dismiss} />;
   return (
     <>
+      <DoubleTurnBanner />
       <DecisionPrompts />
       <GameEnd />
     </>

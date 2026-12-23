@@ -247,6 +247,29 @@ export interface UnitGrants {
   freeCommands?: CommandId[];
   /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
   redeployAfterSetUp?: boolean;
+  /** The unit can use the 'Power Through' command though it has not charged (Trick of the Light). */
+  powerThroughUncharged?: boolean;
+  /** The unit can use the 'Rally' command even if it is in combat (World Banner). */
+  rallyInCombat?: boolean;
+  /** The unit's Save characteristic is this, when better than its own (Fortitude of the Earth: 3). */
+  saveCharacteristic?: number;
+  /** Fight Through the Pain removes a damage point from this roll, not 3+ (Elemental Endurance: 2). */
+  painRoll?: number;
+  /**
+   * The unit can use Eruption of Fury though the army has used it this turn, and spends 1 rage dice
+   * that counts as 3 (Leashed Fury).
+   */
+  leashedFury?: boolean;
+  /** The ability (by name) that lets the unit re-roll its run rolls: a roll of 1 to 3 is (Surge Forward). */
+  runReroll?: string;
+  /** The unit's run and charge rolls are halved, rounding up, before modifiers (Counter-current). */
+  halvesMoveRolls?: string;
+  /** Negative modifiers to the unit's run and charge rolls are ignored (Ironshell Barnacles). */
+  ignoreNegativeMoveRolls?: boolean;
+  /** The negative part of `runRollModifier` (kept so that `ignoreNegativeMoveRolls` can drop it). */
+  runRollPenalty?: number;
+  /** Shooting attacks can target the unit only from models within this range (Creeping Mist: 12). */
+  shotOnlyWithin?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -287,6 +310,8 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Whether this spell has the Unlimited keyword when `caster` uses it (Arcane Focus). */
+  unlimitedFor?: (caster: UnitState, scenario: Scenario) => boolean;
   /** Added to the casting roll of this spell now (Protection Of The Everqueen: in the overgrowth). */
   castingRollBonus?: (caster: UnitState, scenario: Scenario, state: GameState) => number;
   /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */
@@ -619,6 +644,37 @@ export interface AbilityDefinition {
    * index, because the ability needs it on the battlefield (Karthaen, Huntcaller).
    */
   keepsModel?: number;
+  /**
+   * While an ActiveEffect of this id is on `attacker`: the units its combat attacks can target, given
+   * those they could without it (Twin Tides: only enemy units damaged by the first unit).
+   */
+  effectFightTargets?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    targets: UnitState[],
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState[];
+  /**
+   * While an ActiveEffect of this id is on a unit, no other unit of its army can be picked to fight
+   * when it can be (Aqshian Sea Nettles).
+   */
+  effectFightsFirst?: boolean;
+  /**
+   * Whether the negative modifiers to the hit and wound rolls of the attack `sit` are ignored while
+   * an ActiveEffect of this id is in play (Adherent of Kir-Nadarr).
+   */
+  effectIgnoresNegativeHitWound?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * An enemy unit has ended a move that passed through or across `terrain`, a faction terrain
+   * feature whose warscroll has this ability (Phantasmal Ruin).
+   */
+  onPassedAcross?: (ctx: StepCtx, terrain: UnitState, unit: UnitState) => void;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,
@@ -1054,6 +1110,14 @@ export interface AbilityDefinition {
    * cannot be unbound; the effect is then used up (Scrolls of Sorcery).
    */
   effectDiceCast?: number;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), its next Spell ability (a summon
+   * too) uses this value in place of a casting roll, and it cannot be modified; the effect is then
+   * used up (Magical Supremacy: 12).
+   */
+  effectFixedCast?: number;
+  /** Other Spell abilities a unit with this ability can use now, by id (Aura of Celennar). */
+  knowsSpells?: (scenario: Scenario, state: GameState, unit: UnitState) => readonly string[];
   /**
    * The units `charger` (an enemy of `source`, a unit on the battlefield whose warscroll has this
    * ability) cannot end a charge move within 1/2" of (Masters of the Silver Towers).

@@ -36,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so is Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 
@@ -73,13 +73,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: engine, rules
 - **Done when**: Master of Destiny (`632c-3ca6-184a-3150`, once per battle round, a casting, unbinding, banishment, hit, wound or save roll for a friendly unit nearby is replaced by an unmodifiable 6, or 9 for a 2D6 roll) needs a hook in each of those rolls, with the player asked before rolling; and Arch-Deceiver (`1c6b-97d0-ebea-f49c`, the Changeling masked by illusion casts a spell measured from a model of another friendly unit, which counts as the caster for Unbind) needs a cast by a unit in reserve. Both rows are Missing in `docs/ABILITIES.md` until then.
 
-### DT8 The NPC plays Disciples of Tzeentch
-
-- **After DT7** (DT4 to DT7 are done but for DT6f and DT6g; DT7 added the Lore of Fate, the Lore of Change and the Manifestations of Tzeentch, with a spell's own hook on its declaration and a free cast, from a list of spells, that does not count toward the caster's spells. The baseline NPC already casts the summons and the targeted spells, but never Wyrdflame Haze or Fold Reality, which pick no target; it takes the default of each question, the higher Radiant Transmogrification die included)
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Done when**: playbook step 5 (plan, The NPC).
-
 ### DT9 Seven factions everywhere
 
 - **After DT8**
@@ -96,13 +89,6 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 - **Tier**: sonnet
 - **Touches**: ai, scripts, docs
 - **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
-
-### RG9 The NPC scores Battle Tactics
-
-- **Tier**: opus
-- **Touches**: ai
-- **Read**: `src/ai/tacticPlan.ts`, the RG8 section of `docs/NPC-HISTORY.md`
-- **Done when**: in games with deployment the NPC scores clearly more than its 3 VP a game from Battle Tactics (people score about 17), without losing whole games against the champion over every army. Setting off early for a tactic spot, on its own, did not do it.
 
 ### RG8 Sparring partners from real lists and habits
 

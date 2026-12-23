@@ -111,13 +111,15 @@ export function PlacePanel() {
                     ? 'Drag or rotate: more than 3" from objectives and enemy units, 12" from your other Wyldwoods, 1" from other terrain.'
                     : d.reason === 'powerThrough'
                       ? 'Move up to your allowance. You may stay in combat with the units you were fighting, or leave, but not enter combat with any other unit.'
-                      : top?.t === 'place' && top.endInOvergrowth
-                        ? 'The move must end within your creeping overgrowth and not in combat.'
-                        : draft.adjust
-                          ? `${tapWord()} a model, then drag anywhere to move it.`
-                          : finePointer()
-                            ? 'Drag anywhere to move the unit. The wheel zooms; Enter confirms.'
-                            : 'Drag anywhere to move the unit. Two fingers pan and zoom.';
+                      : top?.t === 'place' && top.by !== undefined
+                        ? `You move this enemy unit, up to ${inches(d.allowance)}. Drag it anywhere, then confirm.`
+                        : top?.t === 'place' && top.endInOvergrowth
+                          ? 'The move must end within your creeping overgrowth and not in combat.'
+                          : draft.adjust
+                            ? `${tapWord()} a model, then drag anywhere to move it.`
+                            : finePointer()
+                              ? 'Drag anywhere to move the unit. The wheel zooms; Enter confirms.'
+                              : 'Drag anywhere to move the unit. Two fingers pan and zoom.';
   // A set-up is not a move: no distance to spend, none to report.
   const settingUp = ['deploy', 'summon', 'setUp', 'replacement', 'relocate'].includes(d.reason);
   const canForwardToVictory =

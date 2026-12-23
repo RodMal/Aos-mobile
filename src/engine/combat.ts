@@ -25,6 +25,7 @@ import {
   rerollsFailedHits,
   spendOneRerolls,
   saveCannotFail,
+  saveOf,
   saveRetaliation,
   saveRollRetaliation,
   slainRetaliationDice,
@@ -182,7 +183,6 @@ export function expectedWeaponDamage(
   indices: number[],
   extra: { allOutAttack?: boolean; allOutDefence?: boolean; coveringFire?: boolean } = {},
 ): number {
-  const tp = profileOf(scenario, target);
   const ward = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
     ? null
     : (effectiveWard(scenario, state, target) ?? null);
@@ -193,7 +193,8 @@ export function expectedWeaponDamage(
   );
   const mods = weaponMods(scenario, state, attacker, target, weapon, mode, extra);
   const wardModifier = ward === null ? 0 : wardRollModifier(scenario, state, target);
-  return expectedDamage(weapon, attacks, { save: tp.save, ward, wardModifier }, mods).total;
+  const save = saveOf(scenario, state, target);
+  return expectedDamage(weapon, attacks, { save, ward, wardModifier }, mods).total;
 }
 
 /**
@@ -261,9 +262,7 @@ export function weaponTargets(
       let allowedRange = range;
       if (mode === 'shoot') {
         allowedRange = effectiveWeaponRange(scenario, state, unit, weapon.range);
-        if (isGuardedHero(scenario, state, target, unit).infantry) {
-          allowedRange = Math.min(allowedRange, 12);
-        }
+        allowedRange = Math.min(allowedRange, targetRange(scenario, state, target, unit));
       }
       const indices = attackingModels(scenario, unit, target, weapon, allowedRange);
       if (indices.length === 0) continue;
@@ -276,6 +275,17 @@ export function weaponTargets(
     if (targets.length > 0) out.push({ weaponId: weapon.id, weaponName: weapon.name, targets });
   }
   return out;
+}
+
+/** The range within which `target` can be shot at: 12" for a guarded Infantry Hero (Creeping Mist too). */
+function targetRange(
+  scenario: Scenario,
+  state: GameState,
+  target: UnitState,
+  attacker: UnitState,
+): number {
+  const guarded = isGuardedHero(scenario, state, target, attacker).infantry ? 12 : Infinity;
+  return Math.min(guarded, unitGrants(scenario, state, target).shotOnlyWithin ?? Infinity);
 }
 
 /** Throws unless every allocation names an offered weapon (once) and one of its targets. */
@@ -315,7 +325,7 @@ export function pendingAttackDamage(
       let range = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
       if (frame.mode === 'shoot') {
         range = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-        if (isGuardedHero(scenario, s, target, attacker).infantry) range = Math.min(range, 12);
+        range = Math.min(range, targetRange(scenario, s, target, attacker));
       }
       const indices = attackingModels(scenario, attacker, target, weapon, range);
       if (indices.length > 0) {
@@ -383,9 +393,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     let allowedRange = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
     if (frame.mode === 'shoot') {
       allowedRange = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-      if (isGuardedHero(scenario, s, target, attacker).infantry) {
-        allowedRange = Math.min(allowedRange, 12);
-      }
+      allowedRange = Math.min(allowedRange, targetRange(scenario, s, target, attacker));
     }
     const indices = attackingModels(scenario, attacker, target, weapon, allowedRange);
     if (indices.length === 0) continue;

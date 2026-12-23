@@ -175,6 +175,60 @@ Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the bac
 
 **Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
 
+## GH227c result (2026-12-23): tournament lists, and new settings for three armies
+
+Owner, 2026-12-23: "feel free to search the web for top results and grab better lists. Do the same if that helps get better, harder, tougher opponents to beat. At this point I have not lost a single game". It may go live if it beats the opponent of the day overall and no army gets clearly worse.
+
+**Three tournament lists**, in `src/data/lists.ts` beside the lists already there, which all stay. Only units and enhancements come from the web; rules, points and legality are the app's own. The opponent's picker offers them first.
+
+| List                                    | From                                                                                   | Changed to fit                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Daughters of Khaine: Fervent Ritualists | Allen Johns, second at the Battle of the Bend, October 24-25, 2026 (Woehammer)         | without Honoured Among Sects (December points)                                     |
+| Blades of Khorne: Five Bloodthirsters   | Kevin Wardrop, 3-1 in the group stage, World Championships of Warhammer, December 2026 | Murderhost instead of The Baleful Lords, an Army of Renown that is not in the data |
+| Nighthaunt: Death Stalkers              | Gavin Grigar, World Championships of Warhammer, December 2026 (result not found)       | without Cowards and Deserters (December points)                                    |
+
+31 were played. The best found for Khazalite Holds, Ogor Mawtribes and Cities of Sigmar were no better in the computer's hands than the lists already there, and eight drafts of mine for Daughters and Cities, made to suit how it plays, were no better. Disciples of Tzeentch wait for #246.
+
+**Settings.** Switched on and off at random, many at once, and fitted together (VP a game, give or take one standard error; positive means better with it):
+
+| Setting                                                     | Daughters and Cities, 462 games | Every army, 383 games, after #300 |
+| ----------------------------------------------------------- | ------------------------------- | --------------------------------- |
+| `targets` (search of shooting and fight targets)            | **-3.6** (1.5)                  | -2.9 (2.0)                        |
+| `moveVpPoints` 60 rather than 30                            | -2.9 (1.5)                      | 0 (2.0)                           |
+| `fightOrder`                                                | about 0                         | -2.8 (2.0)                        |
+| `moveMonsterObjectives` (on in v5)                          | not tried                       | +2.8 (2.0)                        |
+| `moveAdvanceWeight` 1 rather than 0.5                       | not tried                       | +1.8 (2.0)                        |
+| Control counted with abilities (`trueControl`, not on main) | -2.0 (1.5)                      | +0.4 (2.0)                        |
+
+So `targets`, which GH227 gave Khorne, Cities, Daughters and Khazalite, is off again for all but Daughters (below), and Cities have `moveVpPoints` 30. The champion's version stays 5: every other army plays as before.
+
+**What it comes to**, on fresh games: seeds 841-843, a deployment phase, both seats, against ten opponents (the nine other lists of the day and the owner's Sylvaneth list), all played by main's v5. Each row pairs the same games with the new and with the old; one standard error in brackets.
+
+| What changed                              | Pairs   | Wins, new against old | VP a game      |
+| ----------------------------------------- | ------- | --------------------- | -------------- |
+| Khorne: the owner's list, new settings    | 54      | 61% v 44%             | +8.1 (2.8)     |
+| Khazalite Holds, new settings             | 54      | 54% v 47%             | +2.0 (2.5)     |
+| Cities of Sigmar, new settings            | 54      | 43% v 44%             | +1.3 (2.7)     |
+| Khorne: five Bloodthirsters, new settings | 54      | 59% v 44%             | +12.2 (4.1)    |
+| Nighthaunt: Death Stalkers                | 53      | 65% v 49%             | +8.7 (3.1)     |
+| Daughters: Fervent Ritualists             | 54      | 36% v 26%             | +6.0 (4.1)     |
+| **The three new lists together**          | **161** | **53% v 40%**         | **+9.0 (2.2)** |
+| **Everything together**                   | **323** | **53% v 43%**         | **+6.4 (1.3)** |
+
+Against the owner's own Sylvaneth list, the three armies' new lists win 8.5 of 18 where the old ones win 4; 18 games say little.
+
+**On top of champion v6** (#311, the Battle Tactics version, approved the same day) it holds. Seed 861, the same ten opponents, all played by v6, 18 pairs a row: the new lists win 54% where the old ones win 30% (+16.1 VP, 3.8; Khorne 56% v 28%, Nighthaunt 83% v 56%, Daughters 22% v 6%), the new settings 45% v 41% (+3.1 VP, 3.4; Khorne +4.4, Khazalite +4.2, Cities +0.6), everything together 50% v 35% (+9.6 VP, 2.6).
+
+**Daughters keep the settings they had.** Without `targets` and with `moveVpPoints` 30 their old list did worse on 36 of these pairs (18% v 36%, -9.2 VP, 4.8), and the new list no better (+1.1 VP, 3.8, in 40 pairs), whatever the table above says for both armies together. They are still the weakest army in the computer's hands, and Cities have gained nothing that can be shown.
+
+**Tried and left out.**
+
+- A stronger pull to objectives (3 VP for each further objective, less where the enemy can take it back): -1.4 VP (2.2) in 88 pairs. The first single games looked much better than that: do not judge by them.
+- The movement planner counts Control from the warscroll, the game with abilities (Strident War Cry, for one), so a unit can walk off an objective the plan thinks it still holds. Counting it right gained nothing (+0.2 VP, 0.9, in 50 pairs, and the table above), so it is not in.
+- Casting before banishing, deploying forward, always going second, and judging the threat to every unit at its destination: within the noise (-1.3 to 0 VP, 1.5).
+
+**Shared games.** One had arrived since v5's twelve: the owner's Sylvaneth against Khorne (seed 937763), which the NPC lost 19-58. By its id it is a training game. One game cannot tune anything; it showed the charge and Battle Tactic faults (#300 and the tactics work), and it put Khorne among the armies to find a list for. The owner's list was one of the ten opponents in every test above.
+
 ## The first real games, and champion v5 (RG8, 2026-12-22)
 
 Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
@@ -242,3 +296,123 @@ The last three are out. The core NPC casts the spells by its own search, and tak
 8 to 10 games a cell, so a single line says little.
 
 **No settings of its own.** `targets` on, with and without the GH227b deployment settings, won 9 and 9.5 of 24 games where v5's settings won 12.5, so Nighthaunt has no section in `champion.json`.
+
+## Charges given up on a good roll (2026-12-23)
+
+The owner's game against Khorne (seed 937763) showed two charge rolls that reached an enemy followed by "charge fails". In self-play of champion v5 over every army (71 games) that happened to 276 of 1,357 charges with such a roll (20%). Two causes:
+
+- **Room not found, a quarter of them.** The placements tried only the straight way in and a few angles. `chargeRoom` (`src/ai/chargeRoom.ts`, behind `smartCharge`, the last try in `chargePlacement`) looks for room for one model all round each enemy base in reach, turning a base that is not round, and lets the unit flow in behind it. A much finer search found room in 7 more of 96 such charges, so little is left there.
+- **No room at all, the rest**, the owner's two among them: units that charged before stood in the way. `walledOff` (`champion.ts`) now leaves out of the charge phase a unit with no room even on a 12, and Counter-charge is not paid for (2 CP) when a 9 finds no room (`hasChargeRoom`).
+
+Against main's v5 with the same settings, every army, with deployment, CI budget (86 games, give or take one standard error): charges given up on a good roll 11% where main has 20%; 53.5% wins (5.3), +1.7 VP a game (2.6), so no loss and no gain shown in strength. The rest of those 11% rolled enough for the straight distance but not for the way round.
+
+## LR8 result (2026-12-23): the NPC plays Lumineth Realm-lords
+
+`src/ai/luminethNpc.ts` uses the abilities of the army's units (Ancient Spirits every hero phase, the winds and bolts at the dearest enemy, Valorous Intervention beside a friend in combat), sets a unit up again at an unheld objective it could not walk to, puts a one-spell Hero on the Shrine Luminor, moves an enemy unit blown by The Living Gale away from its objective, and picks the Rune of the Mountain every round. Everything else is the core NPC's. All games below: the Aelementor Guardians list, a deployment phase, champion v5's settings on both sides, both seats, all nine other armies.
+
+**Which parts help.** Each part was switched on and off in a balanced design: 182 games over all of them, then 182 over the last five with the first two on (give or take one standard error; positive means better with the part):
+
+| Part                                       | Games | VP a game   | Wins         |
+| ------------------------------------------ | ----- | ----------- | ------------ |
+| Abilities of the units                     | 182   | +12.7 (2.6) | **+28%** (6) |
+| Setting a unit up again                    | 182   | +0.8 (2.8)  | +3% (6)      |
+| Valorous Intervention                      | 364   | +3.2 (1.9)  | +8% (4)      |
+| Spirit of the Wind when on no objective    | 364   | -0.3 (1.9)  | +5% (5)      |
+| A Hero on the Shrine Luminor               | 364   | +0.2 (1.9)  | 0% (4)       |
+| Runes with a ward (or strength, or wind)   | 364   | +1.3 (2.1)  | +4% (5)      |
+| Rune targets by who fights first (dropped) | 364   | +0.8 (1.9)  | -3% (4)      |
+
+Only the first is settled. The others are within the noise; they stay because they cost nothing and use what the army is about, except the last, which was extra code for no gain. The runes compared were wind every round, mountain every round, and wind, river or strength in the first round with mountain after it: no order stood out.
+
+**The version kept**, against no hook at all, on fresh seeds (5001 to 5006) after #300: 108 pairs of games. It wins 64% where no hook wins 40% (+24 points, 6), and scores 11.8 VP a game more (2.3).
+
+| Against             | No hook      | With the hook |
+| ------------------- | ------------ | ------------- |
+| Sylvaneth           | 58% (+0.2)   | 67% (+7.1)    |
+| Seraphon            | 8% (-16.7)   | 33% (-2.0)    |
+| Khazalite Holds     | 29% (-3.5)   | 79% (+8.0)    |
+| Cities of Sigmar    | 33% (-7.0)   | 83% (+18.6)   |
+| Ogor Mawtribes      | 8% (-20.8)   | 42% (-1.6)    |
+| Blades of Khorne    | 25% (-4.0)   | 54% (+4.6)    |
+| Daughters of Khaine | 100% (+28.4) | 83% (+27.4)   |
+| Tzeentch            | 92% (+21.2)  | 83% (+26.8)   |
+| Nighthaunt          | 8% (-20.1)   | 54% (-4.5)    |
+
+12 games a cell, so a single line says little.
+
+**Not tried:** the Shrine's own move, Perfect Footwork and Relentless (`LEFT_ALONE`), and settings of its own in `champion.json`.
+
+## ID8 result (2026-12-23): the NPC plays Idoneth Deepkin
+
+`src/ai/idonethNpc.ts` uses the abilities of the army's units, takes the best target the rules offer first, holds an objective the enemy stands on with the Abyssal Dweller, gives the Scourge of Aqshy Tidecaster's effect to a unit about to fight, and plans the tides: Concealing, Swift, Sea's Embrace, Unpredictable, Inexorable. When the enemy has the first turn of a battle round it begins that round's tide in their hero phase, or Concealing Tide where the plan's tide is for its own turn only. Everything else is the core NPC's. All games below: the Akhelian Beastmasters list (with the ten Namarti Reavers it lost on 2026-12-23 for the December points), a deployment phase, champion v5's settings on both sides, both seats, all ten other armies.
+
+**Which parts help.** 180 games over all the settings in a balanced design (give or take one standard error; positive means better with the part):
+
+| Part                                                       | VP a game  | Wins     |
+| ---------------------------------------------------------- | ---------- | -------- |
+| Abilities of the units                                     | +8.4 (2.6) | +12% (6) |
+| A tide begun in the enemy hero phase                       | +3.8 (2.7) | +6% (6)  |
+| Tides 4 and 5 Unpredictable, Inexorable (not back to 1, 2) | +3.9 (3.1) | +14% (7) |
+| Unpredictable, Inexorable, Storm's Wrath first (dropped)   | +3.9 (3.3) | +7% (8)  |
+
+The two tide orders are each against Concealing, Swift, Sea's Embrace, Concealing, Swift, which is the order without the hook. Only the abilities are settled; the others are near the noise and cost nothing.
+
+**The version kept**, against no hook at all, on fresh seeds (5001 to 5006): 120 pairs of games. It wins 57% where no hook wins 45% (+12 points, 6), and scores 6.5 VP a game more (2.3).
+
+| Against              | No hook     | With the hook |
+| -------------------- | ----------- | ------------- |
+| Sylvaneth            | 21% (-11.7) | 42% (-4.2)    |
+| Seraphon             | 17% (-16.5) | 38% (-4.2)    |
+| Khazalite Holds      | 50% (+1.5)  | 42% (+1.0)    |
+| Cities of Sigmar     | 62% (+3.9)  | 58% (+4.2)    |
+| Ogor Mawtribes       | 46% (-7.7)  | 29% (-1.8)    |
+| Blades of Khorne     | 67% (+13.2) | 83% (+15.2)   |
+| Daughters of Khaine  | 75% (+15.2) | 92% (+22.0)   |
+| Tzeentch             | 75% (+11.8) | 83% (+18.7)   |
+| Nighthaunt           | 8% (-14.1)  | 46% (+1.3)    |
+| Lumineth Realm-lords | 33% (-11.5) | 62% (-2.4)    |
+
+12 games a cell, so a single line says little.
+
+**Not tried:** picking what each ability is worth instead of using every one, Steed of Tides and Finder of Ways as part of a plan (the core NPC casts the spell and passes on the Soulscryer), and settings of its own in `champion.json`.
+
+## The NPC goes for Battle Tactics: champion v6 (RG9, 2026-12-23)
+
+Most tactics ask several units to stand in different places at the end of one turn. v5's movement plan only saw a tactic it could finish in that turn with one unit planned after the other, so it hardly ever did: in self-play Burning for Vengeance (a unit in each quarter) never got past its first step in 87 of 96 tries. When a tactic was met as movement ended it was nearly always scored, so the loss was all in the movement phase. Each part below is off without its prior or weight, which only v6 sets.
+
+- **Setting up over several turns** (`src/ai/tacticRunway.ts`, `moveRunway`, `moveRunwayKeep` 0.7): counts the turns of walking the units nearest each empty place still have, and gives a plan that shortens them a share of the tactic's VP. The tactic is worth at most `moveRunwayLate` (0.4) of its VP until it is scored: at 0.8 the NPC kept waiting in place instead of finishing.
+- **Moves together** (`improve` in `movementPlan.ts`): after the beam, changes one or two units' moves at a time, and tries once more from a plan that prizes tactics four times as high.
+- **Runs**: half the plans that completed a tactic failed because a run rolled short. A plan now counts the odds of the roll, makes such runs first, plans again with the distance rolled, and may pay for At the Double (`moveDoubleCost`), which the NPC never used before.
+- **Retreats** to a place a tactic needs (`moveRetreatCost`).
+- **Holding on to it**: a unit a met tactic needs does not charge (`onTacticDuty`), no ability moves a unit the plan completes a tactic with (`planDuty`), and the look-ahead counts a tactic that would score now (`tacticMet`).
+
+Against main's v5 on seeds not used for choosing, every army against every other, both seats, with deployment, CI budget. 360 games, planned as two batches of 180 (the second was added after the first, +1.9 VP (1.1), did not settle it), give or take one standard error:
+
+|                         | v6              | v5        |
+| ----------------------- | --------------- | --------- |
+| Battle Tactic VP a game | **7.0** (0.3)   | 4.4 (0.2) |
+| Games won               | **54.3%** (2.1) | 45.7%     |
+| VP a game               | +2.4 (0.9)      |           |
+
+What v6 gets with each army against what v5 gets with it (36 pairs each):
+
+| Army                 | VP a game  | Tactic VP  |
+| -------------------- | ---------- | ---------- |
+| Tzeentch             | +9.2 (4.6) | +5.0 (1.4) |
+| Seraphon             | +6.7 (3.2) | +4.9 (1.4) |
+| Daughters of Khaine  | +6.5 (4.2) | +1.8 (0.9) |
+| Ogor Mawtribes       | +6.3 (3.5) | +3.3 (1.2) |
+| Blades of Khorne     | +6.1 (4.0) | +2.5 (0.7) |
+| Cities of Sigmar     | +5.9 (3.4) | +2.9 (1.2) |
+| Sylvaneth            | +4.8 (4.4) | +2.9 (1.0) |
+| Khazalite Holds      | +2.0 (3.4) | +0.1 (0.9) |
+| Nighthaunt           | +1.3 (3.7) | +0.8 (0.4) |
+| Lumineth Realm-lords | -1.5 (4.7) | +2.1 (1.3) |
+
+- **What it shows.** v6 beats v5 over all armies by a small margin, and no army is clearly worse. It has not been measured against people, who score about 17 VP from tactics.
+- **The gate** judged a new version against main's only in Sylvaneth against Seraphon, where v6 won 72 of its first 150 deploy games (48%, 4) at +1.9 VP (1.6). It now plays every army (I835).
+- **What the gate found** (CI run 51367756151, 800 games, with the lists, points and computer play of the day, #246 and #312 to #315 included): +2.67 VP a game (0.59) over all armies; 53.8% wins and +2.6 VP in quick start, 54.0% and +2.7 VP with deployment. By army: Seraphon +5.8 (1.4), Idoneth Deepkin +4.2 (1.3), Cities of Sigmar +4.1 (1.4), Tzeentch +3.3 (1.5), Sylvaneth +2.4 (1.5), Daughters +2.4 (1.5), Khazalite Holds +2.4 (1.4), Nighthaunt +1.9 (1.2), Khorne +1.8 (1.4), Lumineth +1.4 (1.4), Ogor Mawtribes -0.1 (1.2). From lost positions +1.5 VP (0.5).
+- **Time.** No single movement choice took more than 0.2 s with the app's budget (28 first turns of Khorne), far below the 3 s after which the app plays a simpler choice. Tzeentch's slowest whole turn took 31 s against v5's 20 s, four games at a time on one machine; why its turns are slow at all is not known.
+- **Trials before it flattered it**: the 60 games it was picked on gave +4.7 VP (1.8) and 61% wins.
+- **Tried and left out:** counting the tactic a step opens as part of its worth (`moveTacticOpens`; -4.1 VP (2.1) over 19 pairs), deploying near the first tactics' places (-3.9 VP (2.9) over 19 pairs).
+- **What is left.** Outpost Territory (Siege of Ashes, Strike) was scored in none of 65 turns it was up; Flanking Firestorm's Strike hardly ever. Khazalite Holds and Nighthaunt gain almost no tactics.

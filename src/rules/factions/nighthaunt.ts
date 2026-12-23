@@ -172,6 +172,20 @@ function askApparitions(ctx: Ctx, player: PlayerId): void {
   });
 }
 
+/**
+ * The profile of a new Nexus: a piece of the kit that no other Nexus of the player uses now. The
+ * second one has the second piece, and one set up after another was demolished has its piece.
+ */
+function sparePiece(ctx: Ctx, from: UnitState): string {
+  const first = firstNexus(ctx.scenario, ctx.s, from.owner)?.profileId ?? from.profileId;
+  const used = allNexusIds(ctx.s, from.owner)
+    .map((id) => ctx.s.units[id]!)
+    .filter((u) => u.status === 'battlefield' || u.status === 'reserve')
+    .map((u) => u.profileId);
+  const pieces = [`${first}:piece2`, `${first}:piece3`, first];
+  return pieces.find((id) => ctx.scenario.profiles[id] && !used.includes(id)) ?? from.profileId;
+}
+
 /** A new Nexus of Grief, in reserve where `from` stands, waiting to be set up. */
 function newNexus(ctx: Ctx, from: UnitState, ability: string): UnitState {
   const st = stateOf(ctx.s, from.owner);
@@ -181,7 +195,7 @@ function newNexus(ctx: Ctx, from: UnitState, ability: string): UnitState {
   const unit: UnitState = {
     id,
     owner: from.owner,
-    profileId: from.profileId,
+    profileId: sparePiece(ctx, from),
     name: `${from.name} ${n}`,
     armyIndex: from.armyIndex,
     models: from.models.map((m) => ({ x: m.x, y: m.y, rot: m.rot, alive: true })),

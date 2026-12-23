@@ -63,6 +63,10 @@ export function aliveCount(unit: UnitState): number {
   return n;
 }
 
+/** The profile whose bases count for `unit`: of the terrain feature it stands on, else its own. */
+const measuredProfile = (scenario: Scenario, unit: UnitState): UnitProfile =>
+  unit.aboard ? scenario.profiles[unit.aboard.profileId]! : profileOf(scenario, unit);
+
 /** Footprint of model `i` of `unit`, at its current position or at `at`. */
 export function modelFootprint(
   scenario: Scenario,
@@ -70,7 +74,7 @@ export function modelFootprint(
   i: number,
   at?: { x: number; y: number; rot: number },
 ): Footprint {
-  const base = profileOf(scenario, unit).models[i]!.base;
+  const base = measuredProfile(scenario, unit).models[i]!.base;
   const pos = at ?? unit.models[i]!;
   return baseFootprint(base, pos.x, pos.y, pos.rot);
 }
@@ -100,7 +104,27 @@ export function unitTrunks(scenario: Scenario, unit: UnitState): Footprint[] {
  * piece models may stand on.
  */
 export function blockingFootprints(scenario: Scenario, unit: UnitState): Footprint[] {
-  return hasTrunk(scenario, unit) ? unitTrunks(scenario, unit) : unitFootprints(scenario, unit);
+  if (hasTrunk(scenario, unit)) return unitTrunks(scenario, unit);
+  return passedThrough(scenario, unit) ? [] : unitFootprints(scenario, unit);
+}
+
+/** Phantasmal Ruin: models can pass through this faction terrain feature. */
+export const PHANTASMAL_RUIN_ID = 'e135-2afc-f787-00c9';
+const passedThrough = (scenario: Scenario, unit: UnitState): boolean => {
+  const profile = profileOf(scenario, unit);
+  return (
+    Boolean(profile.isFactionTerrain) && profile.abilities.some((a) => a.id === PHANTASMAL_RUIN_ID)
+  );
+};
+
+/** The bases as they are drawn: a unit standing on faction terrain keeps its own base. */
+export function drawnFootprints(scenario: Scenario, unit: UnitState): Footprint[] {
+  if (!unit.aboard) return unitFootprints(scenario, unit);
+  const { models } = profileOf(scenario, unit);
+  return aliveIndices(unit).map((i) => {
+    const m = unit.models[i]!;
+    return baseFootprint(models[i]!.base, m.x, m.y, m.rot);
+  });
 }
 
 /** Footprints of the unit's living models, in model-index order. */
@@ -171,7 +195,7 @@ export function unitBounds(
   unit: UnitState,
 ): { x: number; y: number; r: number } {
   const c = unitCentre(unit);
-  const radii = baseRadii(profileOf(scenario, unit));
+  const radii = baseRadii(measuredProfile(scenario, unit));
   let r = 0;
   for (let i = 0; i < unit.models.length; i++) {
     const m = unit.models[i]!;

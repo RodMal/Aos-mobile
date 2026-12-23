@@ -1160,6 +1160,247 @@ Audit of 2026-12-22 (NH2) at the pinned data. Counts: **86 implemented, 0 partly
 | Siphon Souls               | Vault of Souls          | e9c3-54ad-5080-a0f5 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
 | Soul Eruption              | Vault of Souls          | baa8-76f2-219a-5778 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
 
+## Lumineth Realm-lords: the full range
+
+Audit of 2026-12-23 (LR2) at the pinned data. Counts: **95 implemented, 0 partly, 0 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Shrine Luminor
+
+| Ability           | Source         | BSData id           | Status            | Evidence and gaps                        | Task |
+| ----------------- | -------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Depict Rune       |                | d178-fd0d-9ed5-3975 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Shrine Guardian   | Shrine Luminor | 6eb5-ae9d-ad09-61fb | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Enter the Shrine  | Shrine Luminor | a2ab-632-ce34-d7e2  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Cleansing Rituals | Shrine Luminor | 31ea-1ccc-4a0-fdc6  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Exit the Shrine   | Shrine Luminor | ed5c-5b99-b41-a9f1  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+
+### Battle formations
+
+| Ability            | Formation            | BSData id           | Status            | Evidence and gaps                        | Task |
+| ------------------ | -------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Arcane Focus       | Scinari Council      | 4593-d3fc-f5bb-b4e3 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Trick of the Light | Pilgrims of Haixiah  | c5c1-9ee-b41e-e2bb  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Strike as One      | Warhost of Duality   | 58e9-8167-aa44-b500 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Ancient Spirits    | Aelementor Guardians | 7b6f-1ed6-7be5-a3e5 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+
+### Enhancements
+
+| Ability               | Table               | BSData id           | Status            | Evidence and gaps                        | Task |
+| --------------------- | ------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Flawless Commander    | Heroic Traits       | 424f-ecb-4817-2eb5  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Masterful Tactician   | Heroic Traits       | c2ad-fd41-13a4-5261 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Acolyte of the Runes  | Heroic Traits       | 2bcf-44e6-e1e8-a4ff | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Scholar of the Sigils | Heroic Traits       | 4724-42c4-96b8-2c45 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Peerless Swordsman    | Heroic Traits       | 8512-bd9a-1660-d32d | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Dispassionate Soul    | Heroic Traits       | db00-c65d-3234-fd9c | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Silver Wand           | Artefacts of Power  | cd4e-d13b-7f73-c2f6 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Waystone              | Artefacts of Power  | bf55-c85d-6f2e-3371 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Phoenix Stone         | Artefacts of Power  | 7cdd-1a67-41c3-1518 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Perfect Footwork      | Flawless Manoeuvres | a3a5-6862-7d17-a3b4 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Patient Strike        | Flawless Manoeuvres | af99-e3d6-969e-cef5 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Dazzling Phalanx      | Flawless Manoeuvres | 643b-c2ac-cf89-82bc | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+
+### Heroes
+
+| Ability                       | Unit                                         | BSData id           | Status            | Evidence and gaps                        | Task |
+| ----------------------------- | -------------------------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Strength of Stone             | Alarith Stonemage                            | 900d-e16e-8651-9da4 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Raise the Earth               | Alarith Stonemage                            | 57b3-5b0e-fa2e-7d8c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Elemental Endurance           | Alarith Stonemage (Scourge of Aqshy)         | 9755-b38b-e72b-63e1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Earth's Grip                  | Alarith Stonemage (Scourge of Aqshy)         | 4e29-54e9-a97d-deb1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Battle Damaged                | Archmage Teclis and Celennar, Spirit of Hysh | b80d-a5c8-40eb-e907 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Aura of Celennar              | Archmage Teclis and Celennar, Spirit of Hysh | e528-7901-d649-e45a | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Archmage                      | Archmage Teclis and Celennar, Spirit of Hysh | 29d1-1e69-16f6-d780 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Discs of the Aelementiri      | Archmage Teclis and Celennar, Spirit of Hysh | 599f-e356-c903-3bf1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| The Light of Truth            | Archmage Teclis and Celennar, Spirit of Hysh | 70fe-927c-e02c-51c8 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Battle Damaged                | Avalenor, the Stoneheart King                | dc5b-fe73-4964-3e30 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Call of the Mountains         | Avalenor, the Stoneheart King                | 144b-b2e8-1747-bfb  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Unbreakable Bulwark           | Avalenor, the Stoneheart King                | 9158-802e-d799-61b6 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| With the Force of a Landslide | Avalenor, the Stoneheart King                | 8336-535a-b79f-460e | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Total Eclipse                 | Ellania and Ellathor, Eclipsian Warsages     | f3bc-390c-fa13-42f1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Equal Prodigies               | Ellania and Ellathor, Eclipsian Warsages     | 7554-33eb-d12a-df05 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Sudden Translocation          | Ellania and Ellathor, Eclipsian Warsages     | 819c-d248-d0cc-e6fa | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Windleap                      | Hurakan Windmage                             | 7627-b97a-d981-e139 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Transporting Vortex           | Hurakan Windmage                             | 91a9-ff0b-2090-d419 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Focused Fury                  | Lyrior Uthralle, Warden of Ymetrica          | 9488-f9c5-3b53-9c80 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Champion of the Lord Phoenix  | Lyrior Uthralle, Warden of Ymetrica          | 748e-d141-8078-193f | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Realmscribe                   | Scinari Calligrave                           | bc86-8dd5-7f16-d5cb | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Darkness of the Soul          | Scinari Cathallar                            | e0f9-31c-a32b-adc0  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Rune of Enthlai               | Scinari Enlightener                          | 6c57-5aa5-62dc-3159 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Clarity of Thought            | Scinari Enlightener                          | c834-b51f-1c56-d710 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Arcane Discovery              | Scinari Loreseeker                           | 57de-a9ce-2216-b1ed | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Independent Operative         | Scinari Loreseeker                           | bd1-7b93-5cef-da    | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Arcane Nullification          | Scinari Loreseeker (Scourge of Aqshy)        | 92d3-dbc4-c430-6bdd | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Leashed Fury                  | Scinari Loreseeker (Scourge of Aqshy)        | c7a9-83a3-a796-8d4c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Call of the Winds             | Sevireth, Lord of the Seventh Wind           | c11a-28a1-b9ae-21b3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Searing Desert Winds          | Sevireth, Lord of the Seventh Wind           | b5d8-e3c9-dc3e-4839 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Spirit of the Wind            | Sevireth, Lord of the Seventh Wind           | a0c0-2a35-9c4e-77c3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Supreme Swordmaster           | The Light of Eltharion                       | 74ce-4351-6098-e240 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Valorous Intervention         | The Light of Eltharion                       | ad4-642e-e6f1-aa39  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| World Banner                  | Vanari Bannerblade                           | 1317-908b-4b7c-985a | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Shining Example               | Vanari Lord Regent                           | 6b0c-5e08-a9d0-0b64 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Wall of Blades                | Vanari Lord Regent                           | 58df-0773-db4d-95e3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Lead the Charge               | Vanari Lord Regent on Lightcourser           | 86ff-4710-5192-752e | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Purest Aetherquartz           | Vanari Lord Regent on Lightcourser           | c2bf-62a8-5c30-a94c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+
+### Other units
+
+| Ability                           | Unit                           | BSData id           | Status            | Evidence and gaps                        | Task |
+| --------------------------------- | ------------------------------ | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Battle Damaged                    | Alarith Spirit of the Mountain | ebe4-5140-d5bd-1f50 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Rain of Stone                     | Alarith Spirit of the Mountain | 6991-4501-7520-7dca | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| With the Force of a Landslide     | Alarith Spirit of the Mountain | 0405-956c-eb14-4cfe | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Fortitude of the Earth            | Alarith Stoneguard             | 5231-14f6-329-5ebf  | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Hunters of Majestic Beasts        | Hurakan Spirit of the Wind     | 965b-3fe1-c946-840  | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Spirit of the Wind                | Hurakan Spirit of the Wind     | bbae-ee18-f5c3-dcfb | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Hurricane Winds                   | Hurakan Spirit of the Wind     | 72a2-7f6c-d0f1-17ab | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Guided by the Winds               | Hurakan Windchargers           | 4fe5-37cf-a30c-9ccb | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Myari Lightcaller                 | Myari's Purifiers              | 64e8-a333-6ce7-6f27 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Dazzling Light                    | Myari's Purifiers              | e4ce-87d6-131f-0be6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Masters of the Zephyr             | Thyrielle's Zephyrites         | 7aed-2f34-7736-ff5a | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| One with the Wind                 | Thyrielle's Zephyrites         | 7f0e-1612-ef0d-39c6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| The Living Gale                   | Thyrielle's Zephyrites         | c870-8a19-5527-46b7 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Lofted Shots                      | Vanari Auralan Sentinels       | 2704-8af1-c649-a984 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Anticipated Strike                | Vanari Auralan Wardens         | b19f-515c-7a11-3fd9 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Masters of Combat                 | Vanari Bladelords              | 5147-da36-b105-675b | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Guardians of the Scinari          | Vanari Bladelords              | 3dd8-7bf5-1be7-fdac | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Dawnrider Charge                  | Vanari Dawnriders              | 9151-ceda-9ecf-de24 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Blinding Bolts                    | Vanari Starshard Ballista      | 828b-2328-c7a1-20aa | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Scryhawks                         | Vanari Starshard Ballista      | c482-2503-bb47-ebe6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Relentless as the Driving Current | Ydrilan Riverblades            | d2a4-c3b8-7540-3ede | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Travel the Waterways              | Ydrilan Riverblades            | dcb0-8779-2edb-4133 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+
+### Lores and manifestations
+
+| Ability                      | Source                      | BSData id           | Status            | Evidence and gaps                        | Task |
+| ---------------------------- | --------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Overwhelming Heat            | Lore of Hysh                | 9f07-7aba-d200-7a8b | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Piercing Refraction          | Lore of Hysh                | f9f0-b8e9-fb88-492f | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Beacon of Hysh               | Lore of Hysh                | 140b-bb5e-46e-b863  | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Elemental Push               | Lore of the Awakened Realms | 3342-08e9-3f0e-8618 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Realmshield                  | Lore of the Awakened Realms | 2902-8773-bf13-1d72 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Focused Erosion              | Lore of the Awakened Realms | 25bd-1411-50ad-55f5 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Hyshian Twinstones    | Manifestations of Hysh      | 5485-9ccc-165a-8cb0 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Rune of Petrification | Manifestations of Hysh      | 58a2-484d-c4f4-e82  | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Sanctum of Amyntok    | Manifestations of Hysh      | 9afc-11e3-b867-b8f5 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Reservoir of Power           | Hyshian Twinstones          | bcc3-492a-e846-cab3 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Release Arcane Charge        | Hyshian Twinstones          | de6f-2a80-b2af-97d0 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Turn to Stone                | Rune of Petrification       | 8d31-9528-3294-eb2f | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Multiple Parts               | Sanctum of Amyntok          | b3e9-77f2-4a1c-8d05 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Sigil of Yngra               | Sanctum of Amyntok          | 124f-cb83-7925-536d | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+
+## Idoneth Deepkin: the full range
+
+Audit of 2026-12-23 (ID2) at the pinned data. Counts: **78 implemented, 0 partly, 0 missing** (78 rows; not in the Counts line at the top). Readings from I975 are in `docs/factions/idoneth-deepkin.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Gloomtide Shipwreck
+
+| Ability               | Source              | BSData id           | Status            | Evidence and gaps                       | Task |
+| --------------------- | ------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Concealing Tide       |                     | be04-5479-f37e-a203 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Swift Tide            |                     | 0656-4279-7aec-d19b | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Sea's Embrace         |                     | 12ed-8fb6-93d4-18ac | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Unpredictable Tide    |                     | ad82-dde8-cdb2-9eb5 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Inexorable Tide       |                     | 6721-3e17-45cb-be45 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Storm's Wrath         |                     | 5c7e-29d4-002d-d8f9 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Twin Tides            |                     | 1fbe-750e-1ee9-8f54 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Rise from the Depths  | Gloomtide Shipwreck | 85e9-b38c-d016-840b | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Guardians of the Deep | Gloomtide Shipwreck | f97b-a741-5349-16e4 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Phantasmal Ruin       | Gloomtide Shipwreck | e135-2afc-f787-00c9 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+
+### Battle formations
+
+| Ability             | Formation             | BSData id           | Status            | Evidence and gaps                       | Task |
+| ------------------- | --------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Fade Like Mist      | Soul-raid Ambushers   | 75ec-ad60-112f-f8d5 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Surge Forward       | Namarti Corps         | f4cc-a442-af58-79e3 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Wisdom of the Deep  | Isharann Council      | f7d1-e7a5-a821-195c | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Ferocious Predators | Akhelian Beastmasters | d772-f817-c14b-cc40 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+
+### Enhancements
+
+| Ability                | Table               | BSData id           | Status            | Evidence and gaps                       | Task |
+| ---------------------- | ------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Form of the Fangmora   | Heroic Traits       | 747c-225e-79b5-2c16 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Nightmare Legacy       | Heroic Traits       | aa8e-356f-d05e-c83  | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Hunter of Souls        | Heroic Traits       | dd1b-63d0-f7bb-a019 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Abyssal Dweller        | Heroic Traits       | 833d-c45f-18dd-7233 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Cursed Lineage         | Heroic Traits       | 9509-14ba-a28f-9fb0 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Adherent of Kir-Nadarr | Heroic Traits       | 5184-cf50-543b-115c | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Lifekelp Pod           | Artefacts of Power  | d09c-a1b3-e4bc-6a34 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Dritchleech            | Artefacts of Power  | e5f2-76b5-1f9f-147  | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Armour of the Cythai   | Artefacts of Power  | 22dd-2e7f-97b6-7ecd | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Ironshell Barnacles    | Ethersea Companions | 32a8-214e-708a-8f7c | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Stonefoot Anemone      | Ethersea Companions | 91d1-e6ed-19c3-869c | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+| Aqshian Sea Nettles    | Ethersea Companions | ed84-ee53-0b23-db94 | Implemented (ID4) | `src/rules/factions/idonethId4.test.ts` | ID4  |
+
+### Heroes
+
+| Ability                         | Unit                                     | BSData id           | Status            | Evidence and gaps                       | Task |
+| ------------------------------- | ---------------------------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Wave Rider                      | Akhelian King                            | df2f-c342-ce81-6eb9 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Crest of the Wave               | Akhelian King                            | b5af-fe01-6e8c-7afd | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Thrallmaster                    | Akhelian Thrallmaster                    | 288-aa7c-ea43-2b67  | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Akhelian Insights               | Akhelian Thrallmaster                    | 25-a26-e82a-5d1a    | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Dormant Energies                | Eidolon of Mathlann, Aspect of the Sea   | ea29-2d7a-119b-1f55 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Tranquillity of the Abyss       | Eidolon of Mathlann, Aspect of the Sea   | bdc5-8eff-df89-9964 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Vengeful Waves                  | Eidolon of Mathlann, Aspect of the Sea   | e4e4-d59c-32a1-ed71 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Tsunami of Terror               | Eidolon of Mathlann, Aspect of the Sea   | d4b3-bede-2080-6771 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Drench With Hate                | Eidolon of Mathlann, Aspect of the Storm | b507-23d7-e519-69a0 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Crashing Upon the Foe           | Eidolon of Mathlann, Aspect of the Storm | 3e12-4a6f-5779-f168 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Pulled Into the Depths          | Eidolon of Mathlann, Aspect of the Storm | 916b-d72b-8ac8-efa3 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| The Surging Sea                 | Ikon of the Sea                          | ce62-bd37-6e12-5a87 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Rapid Approach                  | Ikon of the Sea                          | a726-0d53-4693-99cc | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Storm of Blades                 | Ikon of the Storm                        | 20f6-1028-da75-9e2b | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Whirlpool's Fury                | Ikon of the Storm                        | 2ebc-7312-3b2a-5b80 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Lurelight                       | Isharann Soulrender                      | 6822-231b-cd10-d7f0 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Hangman's Knot                  | Isharann Soulrender                      | 15ce-dda6-8aec-5f94 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Finder of Ways                  | Isharann Soulscryer                      | 56b0-5ffe-baa0-cc9f | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Master of the Ethersea          | Isharann Tidecaster                      | f8b2-2fb-40e5-2523  | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Master of the Ethersea          | Isharann Tidecaster (Scourge of Aqshy)   | 09c1-5b91-87c6-292c | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Fount of Willpower              | Lotann, Warden of the Soul Ledgers       | 9b53-a348-d9e3-1988 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Catalogue of Souls              | Lotann, Warden of the Soul Ledgers       | 2bdb-3ae0-8d10-2ab0 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Empowered by Memory             | Lotann, Warden of the Soul Ledgers       | 8df6-a78f-8299-c7c6 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Siren Song of The Abyss         | Mathaela, Oracle of the Abyss            | 50e1-8aa1-f3a6-c6c5 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Crushing Pressure               | Mathaela, Oracle of the Abyss            | ac62-c51d-02e8-6c17 | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| First Among Akhelians           | Volturnos, High King of the Deep         | 97b1-a57f-b683-7dcb | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Cealith, the High King's Shield | Volturnos, High King of the Deep         | 349-2ec8-553b-a79f  | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+| Supreme Lord of Tides           | Volturnos, High King of the Deep         | 4a58-cfb1-b050-ea5f | Implemented (ID5) | `src/rules/factions/idonethId5.test.ts` | ID5  |
+
+### Other units
+
+| Ability                | Unit                               | BSData id           | Status            | Evidence and gaps                       | Task |
+| ---------------------- | ---------------------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Bloodthirsty Predators | Akhelian Allopex                   | 18ca-bbfb-252e-5c71 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Ensnared               | Akhelian Allopex                   | cfad-ba76-9875-dd41 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Biovoltaic Barrier     | Akhelian Ishlaen Guard             | 67fa-3db5-3c43-c34f | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Galv-shields           | Akhelian Ishlaen Guard             | 4274-ed8e-5815-d0fe | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Battle Damaged         | Akhelian Leviadon                  | 83ec-58bc-6d33-84ac | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Crushing Charge        | Akhelian Leviadon                  | 7cb3-9008-5a96-65a7 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Void Drum              | Akhelian Leviadon                  | 90b2-7571-4a7c-ab17 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Biovoltaic Blast       | Akhelian Morrsarr Guard            | d3ed-4483-2a5c-a44a | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Phase Ink              | Cyreni's Razors                    | ce1e-533b-1fb6-8082 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Cyreni of the Abyss    | Cyreni's Razors                    | 70c4-30c9-c5eb-247b | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Elathain's Lurelight   | Elathain's Soulraid                | b043-a50b-d1ab-a517 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Soulnet                | Elathain's Soulraid                | 8c00-1552-e3f6-0e35 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Strike On the Move     | Namarti Reavers                    | da90-35ac-6d74-ccf4 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Merciless Hunters      | Namarti Reavers (Scourge of Aqshy) | 2963-3dad-2499-f244 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+| Sweeping Blows         | Namarti Thralls                    | 3782-7a87-8350-a8d8 | Implemented (ID6) | `src/rules/factions/idonethId6.test.ts` | ID6  |
+
+### Lores and manifestations
+
+| Ability                      | Source                | BSData id           | Status            | Evidence and gaps                       | Task |
+| ---------------------------- | --------------------- | ------------------- | ----------------- | --------------------------------------- | ---- |
+| Counter-current              | Lore of the Deeps     | 778c-2469-85cc-1214 | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Pressure of the Deep         | Lore of the Deeps     | d6cf-bfd1-e0eb-86fb | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Steed of Tides               | Lore of the Deeps     | 87cb-8bfd-ab34-9bc3 | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Summon Incarnate of the Deep | Lore of the Abyss     | a3c1-5eef-3417-080f | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Crushing Coil                | Abyssal Tendril       | 3998-27ac-3099-5966 | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Watery Clutch                | Abyssal Tendril       | 6024-5e68-fd77-b0d2 | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Surrender to the Sea         | Incarnate of the Deep | 32a1-55c0-e4b3-fe71 | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Grasping Tendrils            | Incarnate of the Deep | 7496-ba44-98bd-da2f | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+| Wild Form                    | Incarnate of the Deep | cf59-e609-1520-5a5c | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

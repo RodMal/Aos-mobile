@@ -22,7 +22,7 @@ import {
   hasManifestationAbility,
   passagePortal,
   spendPassage,
-  WILD_FORM_ID,
+  WILD_FORM_IDS,
 } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
@@ -68,6 +68,7 @@ import {
   enemyMagicDeclared,
   extraRollDieEffect,
   diceCastEffect,
+  fixedCastEffect,
   getAbility,
   legalTargetsForSpec,
   spendEffect,
@@ -87,10 +88,18 @@ import {
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
+import { packCastReroll, packSpellCast } from '../extensions.js';
 import type { AbilityDefinition } from './types.js';
 
 export const UNBIND_RANGE = 30;
 export const BANISH_RANGE = 30;
+
+/** Whether `def` has the Unlimited keyword when `caster` uses it. */
+export const isUnlimited = (
+  scenario: Scenario,
+  caster: UnitState,
+  def: AbilityDefinition,
+): boolean => def.unlimited === true || (def.unlimitedFor?.(caster, scenario) ?? false);
 
 /** The unit's Priest level: its warscroll's, or more while an ability gives it one. */
 export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
@@ -203,13 +212,23 @@ export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): bo
   );
 }
 
-export function knownSpellAndSummonIds(scenario: Scenario, unit: UnitState): string[] {
+export function knownSpellAndSummonIds(
+  scenario: Scenario,
+  unit: UnitState,
+  /** Given, the spells the unit's abilities let it use now count too (Aura of Celennar). */
+  state?: GameState,
+): string[] {
   const army = scenario.armies[unit.owner];
   const ids: string[] = [];
   for (const a of army.spellLore?.abilities ?? []) ids.push(a.id);
   for (const s of army.manifestationLore?.summons ?? []) ids.push(s.abilityId);
   for (const a of profileOf(scenario, unit).abilities) {
     if (a.kind === 'spell' && !ids.includes(a.id)) ids.push(a.id);
+  }
+  if (!state) return ids;
+  for (const a of profileOf(scenario, unit).abilities) {
+    const more = getAbility(a.id)?.knowsSpells?.(scenario, state, unit) ?? [];
+    for (const id of more) if (!ids.includes(id)) ids.push(id);
   }
   return ids;
 }
@@ -264,13 +283,13 @@ const summonMemo = new WeakMap<Scenario, Map<string, SummonSpot | null>>();
 function summonKey(
   state: GameState,
   caster: UnitState,
-  warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): string {
   const ash =
     state.ashCloudsLowLying !== undefined ? `|ash=${state.ashCloudsLowLying ? 1 : 0}` : '';
-  const parts = `${caster.id}|${caster.owner}|${warscrollId}|${range}|${minEnemyGap}${ash}`;
+  const parts = `${caster.id}|${caster.owner}|${unitId}|${range}|${minEnemyGap}${ash}`;
   let units = '';
   for (const id of state.unitOrder) {
     const u = state.units[id]!;
@@ -289,16 +308,26 @@ export function findSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll. */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): SummonSpot | null {
   let memo = summonMemo.get(scenario);
   if (!memo) {
     memo = new Map();
     summonMemo.set(scenario, memo);
   }
-  const key = summonKey(state, caster, warscrollId, range, minEnemyGap);
+  const key = summonKey(state, caster, range, minEnemyGap, unitId);
   const hit = memo.get(key);
   if (hit !== undefined) return hit ? { ...hit } : null;
-  const found = searchSummonPlacement(scenario, state, caster, warscrollId, range, minEnemyGap);
+  const found = searchSummonPlacement(
+    scenario,
+    state,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (memo.size >= 256) memo.clear();
   memo.set(key, found);
   return found ? { ...found } : null;
@@ -311,6 +340,7 @@ function searchSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): SummonSpot | null {
   const profile = scenario.profiles[warscrollId];
   if (!profile || profile.models.length === 0) return null;
@@ -322,9 +352,7 @@ function searchSummonPlacement(
 
   const otherFps = state.unitOrder
     .map((id) => state.units[id]!)
-    .filter(
-      (u) => u.status === 'battlefield' && u.id !== manifestationUnitId(caster.owner, warscrollId),
-    )
+    .filter((u) => u.status === 'battlefield' && u.id !== unitId)
     .flatMap((u) => unitFootprints(scenario, u));
 
   const enemies = unitsOf(state, opponent(caster.owner));
@@ -460,14 +488,16 @@ export function magicOptionsForUnit(
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
-    for (const id of only ?? knownSpellAndSummonIds(scenario, unit)) {
+    for (const id of only ?? knownSpellAndSummonIds(scenario, unit, state)) {
       const def = getAbility(id);
       if (!def) continue;
       if (free && def.kind !== 'spell') continue;
       if (!def.repeatSameUnit && usedByUnit.includes(def.id)) continue;
       // Tome of Scorched Insight: the unit cannot use that spell again for the rest of the battle.
       if (unit.barredSpells?.includes(def.id)) continue;
-      if (!def.unlimited && !def.repeatSameUnit && usedByArmy.includes(def.id)) continue;
+      if (!isUnlimited(scenario, unit, def) && !def.repeatSameUnit && usedByArmy.includes(def.id)) {
+        continue;
+      }
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
       if (def.kind === 'summon' && def.summonWarscrollId) {
@@ -906,6 +936,34 @@ function castSucceeded(
 }
 
 /**
+ * `unit` casts `def` a second time with the casting roll it has made (Rune of Enthlai): the enemy may
+ * unbind it as usual, and it does not count towards the unit's spells.
+ */
+export function castAgain(
+  ctx: StepCtx,
+  unit: UnitState,
+  def: AbilityDefinition,
+  target: UnitState | undefined,
+  roll: number,
+): void {
+  def.onDeclare?.(ctx, unit, target);
+  castSucceeded(ctx, unit, def, target, roll, undefined, null);
+}
+
+/** The legal targets of `unit`'s spell `def` now. */
+export const spellTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  def: AbilityDefinition,
+): UnitState[] =>
+  (def.target ? legalTargetsForSpec(scenario, state, unit, def.target) : []).filter(
+    (u) =>
+      u.owner === unit.owner ||
+      !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
+  );
+
+/**
  * Spellmaster: the caster's own army may unbind a spell that met its casting value and was not
  * unbound. When a unit can, the spell waits under that question (true), else nothing happens.
  */
@@ -1063,7 +1121,7 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+    if (banished && WILD_FORM_IDS.some((id) => hasManifestationAbility(ctx.scenario, target, id))) {
       // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
       ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
       allocateDamage(ctx, target, 6, 'Wild Form');
@@ -1101,7 +1159,7 @@ export function declareAbility(
       ctx.s,
       unit,
       def.id,
-      def.unlimited || (freeCast && !uncountedCast),
+      isUnlimited(ctx.scenario, unit, def) || (freeCast && !uncountedCast),
       !uncountedCast,
     );
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
@@ -1134,6 +1192,27 @@ export function declareAbility(
       });
       if (!ok) return;
       castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
+      return;
+    }
+    // Magical Supremacy: a set value instead of the casting roll, not modified.
+    const supreme = fixedCastEffect(ctx.s, unit);
+    if (supreme) {
+      spendEffect(ctx.s, supreme);
+      const value = getAbility(supreme.id)!.effectFixedCast!;
+      const ok = value >= cv;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: value,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+        fixedBy: supreme.name,
+      });
+      if (ok) castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus);
       return;
     }
     // Scrolls of Sorcery: no casting roll for the next non-Summon spell; a dice instead, and the
@@ -1226,6 +1305,16 @@ export function declareAbility(
         text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${reroll}).`,
       });
       dice = roll2D6(ctx);
+    } else if (isMiscast(dice) || totalOf(dice) < cv) {
+      // Cleansing Rituals: the army's re-roll of a failed casting roll.
+      const again = packCastReroll(ctx, unit);
+      if (again) {
+        ctx.events.push({
+          t: 'note',
+          text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${again}).`,
+        });
+        dice = roll2D6(ctx);
+      }
     }
     // Arcane Tome: 1 of the casting dice is re-rolled, the lowest, when the casting roll would
     // otherwise fail or be a miscast.
@@ -1709,6 +1798,7 @@ export function resolveSpellOrSummon(
 ): void {
   // Necrotic Vortex: a unit has successfully cast a spell (a summon is a spell).
   vortexCast(ctx.scenario, ctx.s, caster);
+  packSpellCast(ctx, caster, def.id, roll);
   if (def.kind === 'summon' && def.summonWarscrollId) {
     setUpManifestation(
       ctx,
@@ -1746,11 +1836,20 @@ export function setUpManifestation(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll (Abyssal Tendril). */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): boolean {
-  const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
+  const pos = findSummonPlacement(
+    ctx.scenario,
+    ctx.s,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (!pos) return false;
   const profile = ctx.scenario.profiles[warscrollId]!;
-  const unitId = manifestationUnitId(caster.owner, warscrollId);
   const unitState: UnitState = {
     id: unitId,
     owner: caster.owner,

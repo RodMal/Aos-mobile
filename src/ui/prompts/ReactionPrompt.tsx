@@ -12,7 +12,8 @@ import {
 import { dispatch } from '../game/actions.js';
 import { useUnitNames } from '../board/layers.js';
 import { reactionText, triggerUnit } from '../game/eventText.js';
-import { logContext } from '../game/engine.js';
+import { attackRisks, percent, type AttackRisk } from '../game/danger.js';
+import { engine, logContext } from '../game/engine.js';
 import { useGameState, useHuman } from '../game/hooks.js';
 import {
   choiceUnit,
@@ -45,6 +46,19 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
 
   const trigger = triggerUnit(d.trigger);
   const aimedAt = useMemo(() => reactionTargets(state), [state]);
+  // What the attack could cost: worked out at once, so nothing moves under a finger later.
+  const risks = useMemo(
+    () =>
+      attackRisks(
+        engine,
+        state,
+        human,
+        d.options.flatMap((o) =>
+          o.command === 'allOutDefence' && o.cost <= state.players[human].cp ? [o.unit] : [],
+        ),
+      ),
+    [state, human, d.options],
+  );
   const names = useUnitNames(state);
   const name = (id: UnitId) => names.get(id) ?? id;
   // Who does what to whom is the heading; a phase that ends or begins has a heading of its own.
@@ -122,6 +136,14 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
           {text}
         </p>
       )}
+      {risks.map((r) => (
+        <p key={r.unit} className="danger-line" data-testid="danger">
+          <strong>
+            {name(r.unit)} has {r.left} health left.
+          </strong>{' '}
+          {riskText(r)}
+        </p>
+      ))}
       {d.trigger === 'end:turn' && <EndOfTurnNote />}
       <div className="stack">
         {groups.map((g) => {
@@ -208,7 +230,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
       </div>
       <div className="prompt-foot">
         <button
-          className={`btn grow ${choice || picks.length > 0 ? '' : 'primary'}`}
+          className={`btn grow ${choice || picks.length > 0 || risks.some(helps) ? '' : 'primary'}`}
           onClick={() => dispatch({ t: 'pass' })}
         >
           Skip
@@ -246,6 +268,19 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
       </div>
     </SheetPrompt>
   );
+}
+
+/** True when All-out Defence takes at least one time in twenty off the risk. */
+function helps(r: AttackRisk): boolean {
+  return r.defended !== null && r.risk - r.defended >= 0.05;
+}
+
+function riskText(r: AttackRisk): string {
+  const now = `This attack destroys it about ${percent(r.risk, 5)} of the time`;
+  if (r.defended === null) return `${now}.`;
+  return helps(r)
+    ? `${now}, ${percent(r.defended, 5)} with All-out Defence.`
+    : `${now}, and All-out Defence hardly changes that.`;
 }
 
 function RowLabel({ name, who, cost }: { name: string; who: string; cost: number }) {

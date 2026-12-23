@@ -30,6 +30,8 @@ describe('pack discovery', () => {
         'disciples-of-tzeentch',
         'khazalite-holds',
         'nighthaunt',
+        'lumineth-realm-lords',
+        'idoneth-deepkin',
       ]);
   });
 

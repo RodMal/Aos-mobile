@@ -7,6 +7,7 @@ import {
   profileOf,
   terrainFeatures,
   unitCentre,
+  drawnFootprints,
   unitFootprints,
   unitTrunks,
   type GameState,
@@ -441,7 +442,7 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
         if (unit.status !== 'battlefield') return null;
         const profile = profileOf(scenario, unit);
         if (Boolean(profile.isFactionTerrain) !== scenery) return null;
-        const fps = unitFootprints(scenario, unit);
+        const fps = drawnFootprints(scenario, unit);
         const keywords = profile.isFactionTerrain ? [] : (profile.keywords ?? []);
         const glyph = glyphFor(keywords);
         const alive = unit.models.flatMap((m, i) => (m.alive ? [i] : []));
@@ -560,6 +561,14 @@ export function useUnitNames(state: GameState): Map<string, string> {
   return useMemo(() => unitNames(unitOrder.map((id) => units[id]!)), [unitOrder, units]);
 }
 
+/** What damage has done to a unit: the health a lone model has left, or the points on a unit of many. */
+function woundText(unit: UnitState): string {
+  if (unit.damage <= 0) return '';
+  return unit.models.length === 1
+    ? `${profileOf(scenario, unit).health - unit.damage} HP`
+    : `${unit.damage} dmg`;
+}
+
 /** True when a unit's code is written on its base: a lone model big enough to read it on. */
 function codeOnBase(unit: UnitState, fps: readonly Footprint[], bucket: number): boolean {
   return (
@@ -631,7 +640,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
       state.unitOrder.flatMap((id) => {
         const unit = state.units[id]!;
         if (unit.status !== 'battlefield') return [];
-        const fps = unitFootprints(scenario, unit);
+        const fps = drawnFootprints(scenario, unit);
         return [
           {
             id,
@@ -640,7 +649,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
             code: codeOnBase(unit, fps, bucket) ? '' : codes.get(id)!,
             count: unit.models.length > 1 ? String(aliveCount(unit)) : '',
             badge: [
-              unit.damage > 0 ? `${unit.damage} dmg` : '',
+              woundText(unit),
               state.phase === 'combat' && unit.fought ? fightWord(state, unit) : '',
             ]
               .filter(Boolean)

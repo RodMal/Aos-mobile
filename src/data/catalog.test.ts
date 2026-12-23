@@ -24,6 +24,8 @@ describe('game data', () => {
     expect(FACTIONS['disciples-of-tzeentch'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['khazalite-holds'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS.nighthaunt.dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['lumineth-realm-lords'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['idoneth-deepkin'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -37,6 +39,8 @@ describe('game data', () => {
       FACTIONS['disciples-of-tzeentch'],
       FACTIONS['khazalite-holds'],
       FACTIONS.nighthaunt,
+      FACTIONS['lumineth-realm-lords'],
+      FACTIONS['idoneth-deepkin'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -57,6 +61,8 @@ describe('game data', () => {
       FACTIONS['disciples-of-tzeentch'],
       FACTIONS['khazalite-holds'],
       FACTIONS.nighthaunt,
+      FACTIONS['lumineth-realm-lords'],
+      FACTIONS['idoneth-deepkin'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -145,6 +151,59 @@ describe('parsing', () => {
     expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
   });
 
+  it('holds the whole Idoneth Deepkin range, its own lores included (ID1)', () => {
+    const f = FACTIONS['idoneth-deepkin'];
+    expect(f.warscrolls.length).toBe(25);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(51);
+    expect(f.battleTraits.map((t) => t.name)).toEqual([
+      'Concealing Tide',
+      'Swift Tide',
+      "Sea's Embrace",
+      'Unpredictable Tide',
+      'Inexorable Tide',
+      "Storm's Wrath",
+      'Twin Tides',
+    ]);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Soul-raid Ambushers',
+      'Namarti Corps',
+      'Isharann Council',
+      'Akhelian Beastmasters',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 6],
+      ['Artefacts of Power', 3],
+      ['Ethersea Companions', 3],
+    ]);
+    expect(LORES.find((l) => l.name === 'Lore of the Deeps')?.abilities.length).toBe(3);
+    expect(LORES.find((l) => l.name === 'Lore of the Abyss')?.abilities.length).toBe(1);
+  });
+
+  it('holds the whole Lumineth Realm-lords range, its own lores included (LR1)', () => {
+    const f = FACTIONS['lumineth-realm-lords'];
+    expect(f.warscrolls.length).toBe(33);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(69);
+    expect(f.battleTraits.map((t) => t.name)).toEqual(['Depict Rune']);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Scinari Council',
+      'Pilgrims of Haixiah',
+      'Warhost of Duality',
+      'Aelementor Guardians',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 6],
+      ['Artefacts of Power', 3],
+      ['Flawless Manoeuvres', 3],
+    ]);
+    for (const name of ['Lore of Hysh', 'Lore of the Awakened Realms', 'Manifestations of Hysh'])
+      expect(LORES.find((l) => l.name === name)?.abilities.length, name).toBe(3);
+    // The data gives the Shrine Luminor no size: its 6" by 4" stand-in is a guess (I950).
+    const shrine = f.warscrolls.find((w) => w.name === 'Shrine Luminor')!;
+    expect(buildProfile(shrine).models.map((m) => m.base)).toEqual([
+      { kind: 'rect', lengthMm: 152.4, widthMm: 101.6 },
+    ]);
+  });
+
   it('holds the whole Nighthaunt range, its own lores included (NH1)', () => {
     const f = FACTIONS.nighthaunt;
     expect(f.warscrolls.length).toBe(36);
@@ -163,10 +222,10 @@ describe('parsing', () => {
     ]);
     for (const name of ['Lore of the Underworlds', 'Infernal Sorceries'])
       expect(LORES.find((l) => l.name === name)?.abilities.length, name).toBe(3);
-    // The data gives the Nexus of Grief no size: its 6" by 4" stand-in is a guess (I900).
+    // The data gives the Nexus of Grief no size: it has the owner's, 5.5" by 3.5" (I900).
     const nexus = f.warscrolls.find((w) => w.name === 'Nexus of Grief')!;
     expect(buildProfile(nexus).models.map((m) => m.base)).toEqual([
-      { kind: 'rect', lengthMm: 152.4, widthMm: 101.6 },
+      { kind: 'rect', lengthMm: 5.5 * 25.4, widthMm: 3.5 * 25.4 },
     ]);
   });
 

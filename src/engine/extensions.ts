@@ -138,6 +138,19 @@ export interface EngineExtension {
     attacker: UnitState,
     mode: AttackMode,
   ): ReactionOption[];
+  /**
+   * `caster`'s casting roll would fail or miscast: the name of the army ability that re-rolls it,
+   * which is then used, or null (Cleansing Rituals).
+   */
+  castReroll?(ctx: Ctx, caster: UnitState): string | null;
+  /** Any unit has successfully cast the spell or summon `abilityId`; its effect comes after. */
+  onSpellCast?(
+    ctx: Ctx,
+    player: PlayerId,
+    caster: UnitState,
+    abilityId: string,
+    roll: number,
+  ): void;
   /** The answer to one of the pack's questions; the frame is already popped. */
   onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
@@ -341,6 +354,20 @@ export function packEnemyAttackOptions(
     state,
     ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [],
   );
+}
+
+/** Tells both armies' packs that `caster` has successfully cast a spell. */
+export function packSpellCast(ctx: Ctx, caster: UnitState, abilityId: string, roll: number): void {
+  if (EXTENSIONS.length === 0) return;
+  for (const p of [0, 1] as const) {
+    extensionFor(ctx.scenario, p)?.onSpellCast?.(ctx, p, caster, abilityId, roll);
+  }
+}
+
+/** The army ability that re-rolls `caster`'s failed casting roll, now used, or null. */
+export function packCastReroll(ctx: Ctx, caster: UnitState): string | null {
+  if (EXTENSIONS.length === 0) return null;
+  return extensionFor(ctx.scenario, caster.owner)?.castReroll?.(ctx, caster) ?? null;
 }
 
 const opponentOf = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);

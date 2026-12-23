@@ -8,6 +8,8 @@ import { useUi } from '../game/uiStore.js';
 import { fightWord } from '../game/fightStatus.js';
 import { WYLDWOOD_OUTLINES } from '../../data/wyldwood.js';
 import { grudgeMarks } from '../../rules/factions/khazaliteHolds.js';
+import { tidesOf } from '../../rules/factions/idonethHeroes.js';
+import { scriptureOf } from '../../rules/factions/luminethCore.js';
 import { Icon } from '../components/Icon.js';
 import { FullCard, StatLine } from '../components/UnitCard.js';
 import { ReadyUnits } from './DecisionPanel.js';
@@ -98,6 +100,8 @@ export function UnitPanel({ unitId }: { unitId: string }) {
   const ritualPoints = unit.ritualPoints ?? 0;
   const slivers = state.emberstoneSlivers?.[unit.id] ?? 0;
   const grudges = grudgeMarks(engine.scenario, state, unit);
+  const scripture = scriptureOf(engine.scenario, state, unit);
+  const tides = tidesOf(engine.scenario, state, unit);
   const status =
     unit.status !== 'battlefield'
       ? unit.status === 'destroyed'
@@ -143,7 +147,12 @@ export function UnitPanel({ unitId }: { unitId: string }) {
         </button>
       </header>
       <StatLine unit={unit} />
-      {(ritualPoints > 0 || slivers > 0 || grudges > 0 || effects.length > 0) && (
+      {(ritualPoints > 0 ||
+        slivers > 0 ||
+        grudges > 0 ||
+        scripture !== '' ||
+        tides.length > 0 ||
+        effects.length > 0) && (
         <div className="ready tags" data-testid="unit-effects">
           {ritualPoints > 0 && <span className="chip">Ritual {ritualPoints}</span>}
           {grudges > 0 && (
@@ -151,6 +160,16 @@ export function UnitPanel({ unitId }: { unitId: string }) {
               {grudges === 1 ? '1 grudge mark' : `${grudges} grudge marks`}
             </span>
           )}
+          {scripture && (
+            <span className="chip" data-testid="battle-scripture">
+              Runes: {scripture}
+            </span>
+          )}
+          {tides.map((t) => (
+            <span key={t} className="chip" data-testid="tides">
+              {t}
+            </span>
+          ))}
           {slivers > 0 && <span className="chip">Emberstone {slivers}</span>}
           {effects.map((eff, i) => (
             <span key={`${eff.id}-${i}`} className="chip">

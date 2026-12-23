@@ -11,7 +11,7 @@ import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
   canUseEruptionOfFury,
   eruptionOfFuryTargets,
-  MAX_ERUPTION_RAGE_DICE,
+  maxEruptionDice,
 } from '../rules/core/fury.js';
 import { scryOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
@@ -24,7 +24,13 @@ import {
   raveningOptions,
   timeFlowRerollOptions,
 } from './manifestations.js';
-import { refreshOption, startOfCombatAbilities } from './anyPhase.js';
+import {
+  endOfMovementAbilities,
+  endOfPhaseAbilities,
+  refreshOption,
+  startOfCombatAbilities,
+} from './anyPhase.js';
+import { packEndOfShootingOptions } from './extensions.js';
 import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js';
 import {
   chargeSetUpOptions,
@@ -123,7 +129,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
       case 'place':
         return {
           kind: 'place',
-          player: unitById(state, top.unit).owner,
+          player: top.by ?? unitById(state, top.unit).owner,
           unit: top.unit,
           reason: top.reason,
           allowance: cappedAllowance(scenario, state, top),
@@ -152,10 +158,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
         return {
           kind: 'reaction',
           player: top.player,
-          options:
-            top.trigger === 'start:combat'
-              ? startOfCombatOptions(scenario, state, top)
-              : top.options,
+          options: reactionOptions(scenario, state, top),
           trigger: top.trigger,
         };
       case 'magicalIntervention':
@@ -479,7 +482,7 @@ export function unitOptionsInner(
           name: 'Eruption of Fury',
           kind: 'activated',
           targets: eruptionOfFuryTargets(scenario, state, unit).map((u) => u.id),
-          maxRageDice: Math.min(MAX_ERUPTION_RAGE_DICE, state.players[unit.owner].rageDice ?? 0),
+          maxRageDice: maxEruptionDice(scenario, state, unit),
           weapons: profileOf(scenario, unit)
             .weapons.filter((w) => w.kind === 'melee')
             .map((w) => ({ id: w.id, name: w.name })),
@@ -548,6 +551,10 @@ function placeRules(
       : {}),
     ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
     ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
+    ...(top?.t === 'place' && top.endCombatOnlyWith
+      ? { endCombatOnlyWith: top.endCombatOnlyWith }
+      : {}),
+    ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   };
@@ -602,6 +609,37 @@ export function checkPlacement(
     return [...base, ...relocateViolations(scenario, state, moving, placement, top.relocate)];
   }
   return base;
+}
+
+/**
+ * What a reaction window offers now. One that opens as a phase ends can wait while something else
+ * is resolved above it (Twin Tides: a second unit shoots, and may destroy the target of the
+ * first one's Ensnared), so its abilities are worked out again when it is shown.
+ */
+export function reactionOptions(
+  scenario: Scenario,
+  state: GameState,
+  frame: Extract<Frame, { t: 'reaction' }>,
+): ReactionOption[] {
+  const { trigger, player, options } = frame;
+  if (trigger === 'start:combat') return startOfCombatOptions(scenario, state, frame);
+  const now =
+    trigger === 'phase:hero' || trigger === 'phase:charge'
+      ? endOfPhaseAbilities
+      : trigger === 'phase:movement'
+        ? endOfMovementAbilities
+        : trigger === 'phase:shooting'
+          ? packEndOfShootingOptions
+          : null;
+  if (!now || !options.some((o) => o.ability)) return options;
+  const fresh = now(scenario, state, player);
+  return options.flatMap((o) => {
+    if (!o.ability) return [o];
+    const same = fresh.find(
+      (f) => f.ability === o.ability && f.abilityId === o.abilityId && f.unit === o.unit,
+    );
+    return same ? [same] : [];
+  });
 }
 
 /**
