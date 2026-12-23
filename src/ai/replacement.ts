@@ -32,7 +32,12 @@ const REACH = 3;
 type CommandOption = Extract<UnitOption, { t: 'command' }>;
 
 /** Objectives `player` does not hold with a model of its own on them, nearest first. */
-function wantedObjectives(engine: Engine, state: GameState, player: PlayerId, from: UnitState) {
+export function wantedObjectives(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  from: UnitState,
+) {
   const scores = controlScores(engine.scenario, state);
   const c = unitCentre(from);
   return activeObjectives(engine.scenario, state)
