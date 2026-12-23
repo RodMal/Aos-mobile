@@ -249,3 +249,39 @@ The owner's game against Khorne (seed 937763) showed two charge rolls that reach
 - **No room at all, the rest**, the owner's two among them: units that charged before stood in the way. `walledOff` (`champion.ts`) now leaves out of the charge phase a unit with no room even on a 12, and Counter-charge is not paid for (2 CP) when a 9 finds no room (`hasChargeRoom`).
 
 Against main's v5 with the same settings, every army, with deployment, CI budget (86 games, give or take one standard error): charges given up on a good roll 11% where main has 20%; 53.5% wins (5.3), +1.7 VP a game (2.6), so no loss and no gain shown in strength. The rest of those 11% rolled enough for the straight distance but not for the way round.
+
+## LR8 result (2026-12-23): the NPC plays Lumineth Realm-lords
+
+`src/ai/luminethNpc.ts` uses the abilities of the army's units (Ancient Spirits every hero phase, the winds and bolts at the dearest enemy, Valorous Intervention beside a friend in combat), sets a unit up again at an unheld objective it could not walk to, puts a one-spell Hero on the Shrine Luminor, moves an enemy unit blown by The Living Gale away from its objective, and picks the Rune of the Mountain every round. Everything else is the core NPC's. All games below: the Aelementor Guardians list, a deployment phase, champion v5's settings on both sides, both seats, all nine other armies.
+
+**Which parts help.** Each part was switched on and off in a balanced design: 182 games over all of them, then 182 over the last five with the first two on (give or take one standard error; positive means better with the part):
+
+| Part                                       | Games | VP a game   | Wins         |
+| ------------------------------------------ | ----- | ----------- | ------------ |
+| Abilities of the units                     | 182   | +12.7 (2.6) | **+28%** (6) |
+| Setting a unit up again                    | 182   | +0.8 (2.8)  | +3% (6)      |
+| Valorous Intervention                      | 364   | +3.2 (1.9)  | +8% (4)      |
+| Spirit of the Wind when on no objective    | 364   | -0.3 (1.9)  | +5% (5)      |
+| A Hero on the Shrine Luminor               | 364   | +0.2 (1.9)  | 0% (4)       |
+| Runes with a ward (or strength, or wind)   | 364   | +1.3 (2.1)  | +4% (5)      |
+| Rune targets by who fights first (dropped) | 364   | +0.8 (1.9)  | -3% (4)      |
+
+Only the first is settled. The others are within the noise; they stay because they cost nothing and use what the army is about, except the last, which was extra code for no gain. The runes compared were wind every round, mountain every round, and wind, river or strength in the first round with mountain after it: no order stood out.
+
+**The version kept**, against no hook at all, on fresh seeds (5001 to 5006) after #300: 108 pairs of games. It wins 64% where no hook wins 40% (+24 points, 6), and scores 11.8 VP a game more (2.3).
+
+| Against             | No hook      | With the hook |
+| ------------------- | ------------ | ------------- |
+| Sylvaneth           | 58% (+0.2)   | 67% (+7.1)    |
+| Seraphon            | 8% (-16.7)   | 33% (-2.0)    |
+| Khazalite Holds     | 29% (-3.5)   | 79% (+8.0)    |
+| Cities of Sigmar    | 33% (-7.0)   | 83% (+18.6)   |
+| Ogor Mawtribes      | 8% (-20.8)   | 42% (-1.6)    |
+| Blades of Khorne    | 25% (-4.0)   | 54% (+4.6)    |
+| Daughters of Khaine | 100% (+28.4) | 83% (+27.4)   |
+| Tzeentch            | 92% (+21.2)  | 83% (+26.8)   |
+| Nighthaunt          | 8% (-20.1)   | 54% (-4.5)    |
+
+12 games a cell, so a single line says little.
+
+**Not tried:** the Shrine's own move, Perfect Footwork and Relentless (`LEFT_ALONE`), and settings of its own in `champion.json`.

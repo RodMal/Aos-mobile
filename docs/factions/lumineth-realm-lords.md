@@ -1,6 +1,6 @@
 # Lumineth Realm-lords: plan
 
-The tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Nighthaunt plan (`docs/factions/nighthaunt.md`); this file lists only what is specific to Lumineth. Tasks LR0 to LR3 are done (2026-12-23).
+The tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Nighthaunt plan (`docs/factions/nighthaunt.md`); this file lists only what is specific to Lumineth. Tasks LR0 to LR9 are done (2026-12-23): PRs 299, 301 and 303, then the NPC with this close-out.
 
 ## Constraints that shape the plan
 
