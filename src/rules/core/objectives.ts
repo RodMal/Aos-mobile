@@ -42,7 +42,15 @@ export function contestedObjective(
   i: number,
   state?: GameState,
 ): ObjectiveSpec | null {
-  const fp = modelFootprint(scenario, unit, i);
+  return objectiveContestedAt(scenario, state, modelFootprint(scenario, unit, i));
+}
+
+/** The objective a model whose base is `fp` contests, or null. */
+export function objectiveContestedAt(
+  scenario: Scenario,
+  state: GameState | undefined,
+  fp: Footprint,
+): ObjectiveSpec | null {
   const objs = state ? activeObjectives(scenario, state) : scenario.battlefield.objectives;
   let best: ObjectiveSpec | null = null;
   let bestDist = Infinity;

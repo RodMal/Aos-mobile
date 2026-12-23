@@ -47,6 +47,16 @@ The tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Id
 Awaiting the owner's ruling; the most literal reading is in the code until then.
 
 - **I950**: the Shrine Luminor has no size in the data ("Use model"). It is the data's stand-in, a 6" by 4" rectangle, until the owner measures one.
+- **I951** (Depict Rune): it is used at the start of every battle round, with the battle trait's other questions, before it is known who takes the first turn (where the engine asks every faction's start-of-round questions). Its targets are any friendly Lumineth units on the battlefield, at any range.
+- **I952** (Champion of the Lord Phoenix, Call of the Mountains, Call of the Winds): the enhanced effect a Hero lends holds while the target is wholly within 12" of that Hero, not for the whole battle round.
+- **I953** (Shrine Guardian): the Guardian stands on the Shrine and every range to and from it is measured to the Shrine's edge. It makes no pile-in moves, cannot be set up elsewhere by another ability, and enemy attacks can only pick the Shrine. Enemy spells and other abilities can still pick it.
+- **I954** (Shrine Guardian): the Shrine's move is one button. Out of combat it is a run (6" and a D6), since a run costs the Shrine nothing; in combat it is a retreat, with a retreat's D3 mortal damage on the Shrine.
+- **I955** (Shrine Guardian): when the Shrine is destroyed its Guardian suffers D3 mortal damage, then is set up wholly within 3" of where the Shrine stood and not in combat (as I410 for the Skull Altar).
+- **I956** (Strike as One): the second unit is picked when the first is, and fights straight after it if it still can.
+- **I957** (Sanctum of Amyntok): its three parts are one ring, 5½" across inside and 7" outside. That size is a guess, as the data gives none. Attacks, spells and shooting cannot pick a unit wholly inside it; they can pick the ring.
+- **I958** (Cleansing Rituals): a casting roll that would fail or miscast is re-rolled by itself, the first time each turn (as I156 for In Dark Communion).
+- **I959** (Arcane Focus): "the same unit" is the unit picked as the target. A spell with no target, like Realmshield, can be cast by every Wizard.
+- **I960** (Turn to Stone): a roll of 3 gives Strike-last, whatever the unit's ward then saves.
 
 ## What only the owner can provide
 

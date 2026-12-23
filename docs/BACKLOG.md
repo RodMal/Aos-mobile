@@ -40,13 +40,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 Lumineth Realm-lords (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", and "Yes, merge on green" for each part; plan `docs/factions/lumineth-realm-lords.md`; LR0 to LR3 are done).
 
-### LR4 Lumineth battle trait, Shrine Luminor, formations and enhancements
-
-- **After LR3**
-- **Tier**: sonnet+review
-- **Touches**: engine, rules
-- **Done when**: the 21 rows marked LR4 in `docs/ABILITIES.md` are implemented, one test each.
-
 ### LR5 Lumineth heroes
 
 - **After LR4**
@@ -60,13 +53,6 @@ Lumineth Realm-lords (owner, 2026-12-23: "start Lumineth Realmlords, followed by
 - **Tier**: sonnet+review
 - **Touches**: engine, rules
 - **Done when**: the 22 rows marked LR6 are implemented, one test each.
-
-### LR7 Lumineth lores and manifestations
-
-- **After LR4**
-- **Tier**: sonnet+review
-- **Touches**: engine, rules
-- **Done when**: the 14 rows marked LR7 are implemented, one test each.
 
 ### LR8 The NPC plays Lumineth Realm-lords
 

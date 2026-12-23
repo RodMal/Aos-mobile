@@ -223,6 +223,12 @@ export interface UnitState {
   oublietteTargets?: UnitId[];
   /** Per-unit state owned by private faction packs (P1), by pack id. */
   ext?: PackStateByPack;
+  /**
+   * The faction terrain feature this one-model unit stands on (a Shrine Guardian on the Shrine
+   * Luminor): it is at the feature's position, and ranges and visibility to it are measured to
+   * the feature (`profileId` is the feature's profile), not to its own base.
+   */
+  aboard?: { on: UnitId; profileId: string };
 }
 
 export type TacticTier = 'affray' | 'strike' | 'domination' | 'completed';
@@ -378,6 +384,10 @@ export type Frame =
       noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
       /** Vital Rangers: the move must end within the unit's side's creeping overgrowth. */
       endInOvergrowth?: true;
+      /** Perfect Footwork: the move can end in combat with no enemy units but these. */
+      endCombatOnlyWith?: UnitId[];
+      /** Perfect Footwork: every model must end the move contesting this objective. */
+      contesting?: string;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {

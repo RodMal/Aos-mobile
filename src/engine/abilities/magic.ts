@@ -87,10 +87,18 @@ import {
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
+import { packCastReroll, packSpellCast } from '../extensions.js';
 import type { AbilityDefinition } from './types.js';
 
 export const UNBIND_RANGE = 30;
 export const BANISH_RANGE = 30;
+
+/** Whether `def` has the Unlimited keyword when `caster` uses it. */
+export const isUnlimited = (
+  scenario: Scenario,
+  caster: UnitState,
+  def: AbilityDefinition,
+): boolean => def.unlimited === true || (def.unlimitedFor?.(caster, scenario) ?? false);
 
 /** The unit's Priest level: its warscroll's, or more while an ability gives it one. */
 export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
@@ -467,7 +475,9 @@ export function magicOptionsForUnit(
       if (!def.repeatSameUnit && usedByUnit.includes(def.id)) continue;
       // Tome of Scorched Insight: the unit cannot use that spell again for the rest of the battle.
       if (unit.barredSpells?.includes(def.id)) continue;
-      if (!def.unlimited && !def.repeatSameUnit && usedByArmy.includes(def.id)) continue;
+      if (!isUnlimited(scenario, unit, def) && !def.repeatSameUnit && usedByArmy.includes(def.id)) {
+        continue;
+      }
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
       if (def.kind === 'summon' && def.summonWarscrollId) {
@@ -1101,7 +1111,7 @@ export function declareAbility(
       ctx.s,
       unit,
       def.id,
-      def.unlimited || (freeCast && !uncountedCast),
+      isUnlimited(ctx.scenario, unit, def) || (freeCast && !uncountedCast),
       !uncountedCast,
     );
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
@@ -1226,6 +1236,16 @@ export function declareAbility(
         text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${reroll}).`,
       });
       dice = roll2D6(ctx);
+    } else if (isMiscast(dice) || totalOf(dice) < cv) {
+      // Cleansing Rituals: the army's re-roll of a failed casting roll.
+      const again = packCastReroll(ctx, unit);
+      if (again) {
+        ctx.events.push({
+          t: 'note',
+          text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${again}).`,
+        });
+        dice = roll2D6(ctx);
+      }
     }
     // Arcane Tome: 1 of the casting dice is re-rolled, the lowest, when the casting roll would
     // otherwise fail or be a miscast.
@@ -1709,6 +1729,7 @@ export function resolveSpellOrSummon(
 ): void {
   // Necrotic Vortex: a unit has successfully cast a spell (a summon is a spell).
   vortexCast(ctx.scenario, ctx.s, caster);
+  packSpellCast(ctx, caster, def.id);
   if (def.kind === 'summon' && def.summonWarscrollId) {
     setUpManifestation(
       ctx,

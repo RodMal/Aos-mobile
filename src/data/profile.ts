@@ -216,6 +216,30 @@ export function buildProfile(warscroll: Warscroll, reinforced = false): UnitProf
   };
 }
 
+/** The radii of the Sanctum of Amyntok's ring, in inches: its inside and its outside. */
+export const SANCTUM_INNER = 2.75;
+export const SANCTUM_OUTER = 3.5;
+
+const RING_STEPS = 24;
+
+/**
+ * The three parts of the Sanctum of Amyntok form a ring, which is one piece here: an outline that
+ * goes round the outside and back round the inside. Its size is a guess (I957).
+ */
+const SANCTUM_RING: ModelBase = {
+  kind: 'outline',
+  points: [
+    ...ringPoints(SANCTUM_OUTER, (k) => k),
+    ...ringPoints(SANCTUM_INNER, (k) => RING_STEPS - k),
+  ],
+};
+function ringPoints(r: number, step: (k: number) => number): [number, number][] {
+  return Array.from({ length: RING_STEPS + 1 }, (_, k) => {
+    const a = (2 * Math.PI * step(k)) / RING_STEPS;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+}
+
 const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
 
 /**
@@ -224,6 +248,9 @@ const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
  * Fyrewall, also a wall, uses the same figure until the owner measures one (I700).
  */
 function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
+  if (warscroll.isManifestation && warscroll.name === 'Sanctum of Amyntok') {
+    return [{ base: SANCTUM_RING, champion: false }];
+  }
   if (warscroll.isManifestation && WALL_MANIFESTATIONS.includes(warscroll.name)) {
     return [{ base: { kind: 'rect', lengthMm: 177.8, widthMm: 38.1 }, champion: false }];
   }
