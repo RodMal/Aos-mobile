@@ -1,6 +1,10 @@
-/** Following the opponent (UX6): move trails, attack lines, the turn's recap and the speed setting. */
+/**
+ * Following the battle: the opponent's move trails, attack lines and kills on both sides, the turn's
+ * recap and the speed setting (UX6, UX11).
+ */
 import { expect, test } from '@playwright/test';
 import { minimalPlayerStep, startGame, usable } from './helpers.js';
+import { openPosition } from './positions.js';
 
 test("the opponent's moves leave trails, and its turn ends with what it did", async ({
   page,
@@ -34,6 +38,28 @@ test("the opponent's moves leave trails, and its turn ends with what it did", as
     if ((await minimalPlayerStep(page)) === null) await page.waitForTimeout(20);
   }
   expect(seen).toEqual({ trail: true, strike: true, recap: true });
+});
+
+test("the player's own attack has an arrow, and what it destroyed is marked", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  // Just after an attack of the player's destroyed a unit, with the player to act again.
+  await openPosition(page, 1, (_engine, state, d) => {
+    const w = globalThis as { __dead?: number };
+    const dead = Object.values(state.units).filter(
+      (u) => u.owner === 1 && u.status === 'destroyed',
+    ).length;
+    const before = w.__dead ?? 0;
+    w.__dead = dead;
+    const mine = state.active === 0 && d.player === 0 && d.kind !== 'place';
+    return dead > before && mine && /shooting|combat/.test(state.phase) ? 'kill' : null;
+  });
+  await expect(page.getByTestId('board')).toBeVisible();
+  await expect(page.getByTestId('fall-label').first()).toContainText('destroyed');
+  await expect(page.locator('[data-fall]').first()).toBeAttached();
+  await expect(page.locator('[data-strike] .arrow.friendly').first()).toBeAttached();
+  await page.screenshot({ path: `test-results/own-kill-${info.project.name}.png` });
 });
 
 test("the opponent's speed is set in the menu", async ({ page }) => {

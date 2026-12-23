@@ -28,6 +28,8 @@ export function turnScores(events: Iterable<GameEvent>): TurnScore[] {
   const out: TurnScore[] = [];
   const running: [number, number] = [0, 0];
   let current: TurnScore | null = null;
+  /** Phases of the current turn announced so far. */
+  let phases = 0;
   const close = () => {
     if (!current) return;
     current.running = [running[0], running[1]];
@@ -40,7 +42,10 @@ export function turnScores(events: Iterable<GameEvent>): TurnScore[] {
       // and the engine announces it again once they are made.
       const c = current as TurnScore | null;
       if (c && c.round === e.round && c.player === e.player && c.lines.length === 0) continue;
+      // Announced by the set-up, but the other player was given the first turn: it was never played.
+      if (c && out.length === 0 && phases === 1 && c.lines.length === 0) current = null;
       close();
+      phases = 0;
       current = {
         round: e.round,
         player: e.player,
@@ -49,6 +54,8 @@ export function turnScores(events: Iterable<GameEvent>): TurnScore[] {
         turnTotal: [0, 0],
         running: [0, 0],
       };
+    } else if (e.t === 'phaseStart') {
+      phases++;
     } else if (e.t === 'score') {
       running[e.player] += e.vp;
       if (current) {
