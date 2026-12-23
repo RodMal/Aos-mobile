@@ -137,6 +137,7 @@ In `docs/NPC-HISTORY.md`; read only the section a task names:
 - GH227 result (2026-12-22): the newer armies play their own tuning (`armies` in `champion.json`)
 - GH227b result (2026-12-22): four of the newer armies deploy better
 - GH227c result (2026-12-23): tournament lists, and new settings for three armies
+- GH227d result (2026-12-23): two more tournament lists, and Daughters summon first
 
 ## Saved games and the rules version
 

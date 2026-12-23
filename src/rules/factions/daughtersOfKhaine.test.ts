@@ -1713,6 +1713,8 @@ describe('The NPC plays Daughters of Khaine (DK8)', () => {
     placeUnit(scenario, s, morathi.id, 20, 22);
     placeUnit(scenario, s, sisters.id, 20, 28);
     placeUnit(scenario, s, kroxigor.id, 50, 28);
+    // The summons, which come before the buffs, have been tried this turn.
+    s.players[0].spellsAttempted = [SUMMON_BLADEWIND_ID, SUMMON_VIPER_ID, SUMMON_HEART_ID];
     expect(buff(s)).toMatchObject({
       unit: morathi.id,
       abilityId: STEED_OF_SHADOWS_ID,
@@ -1721,6 +1723,44 @@ describe('The NPC plays Daughters of Khaine (DK8)', () => {
     expect([DANCE_OF_DOOM_ID, MINDRAZOR_ID]).toContain(
       (buff(s) as { abilityId?: string }).abilityId,
     );
+  });
+
+  it('summons its endless spells before it casts a buff (GH227d)', () => {
+    const s = fresh();
+    s.phase = 'hero';
+    const morathi = named(s, 'Morathi-Khaine');
+    const sisters = named(s, 'Blood Sisters');
+    const kroxigor = named(s, 'Kroxigor');
+    keepOnly(s, [morathi.id, sisters.id, kroxigor.id]);
+    placeUnit(scenario, s, morathi.id, 20, 22);
+    placeUnit(scenario, s, sisters.id, 20, 28);
+    placeUnit(scenario, s, kroxigor.id, 50, 28);
+    const cast = (t: GameState): string[] => {
+      const seen: string[] = [];
+      for (let i = 0; i < 8; i++) {
+        const a = npc(t);
+        if (a?.t !== 'ability') break;
+        seen.push(a.abilityId);
+        t = structuredClone(t);
+        t.players[0].spellsAttempted = [...(t.players[0].spellsAttempted ?? []), a.abilityId];
+        if (![SUMMON_BLADEWIND_ID, SUMMON_VIPER_ID, SUMMON_HEART_ID].includes(a.abilityId)) {
+          if (a.abilityId === STEED_OF_SHADOWS_ID) break;
+          t = applyUntil(engine, t, a, () => true).state;
+          while (engine.decision(t)?.kind !== 'main')
+            t = engine.apply(t, engine.defaultAction(t)).state;
+        }
+      }
+      return seen;
+    };
+    const spells = cast(s).filter((id) =>
+      [SUMMON_BLADEWIND_ID, SUMMON_VIPER_ID, SUMMON_HEART_ID, STEED_OF_SHADOWS_ID].includes(id),
+    );
+    expect(spells).toEqual([
+      SUMMON_BLADEWIND_ID,
+      SUMMON_VIPER_ID,
+      SUMMON_HEART_ID,
+      STEED_OF_SHADOWS_ID,
+    ]);
   });
 
   it('Shadow Leaps toward a far enemy, landing more than 9" away', () => {
