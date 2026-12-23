@@ -4,8 +4,16 @@ import { getAbility } from '../../engine/abilities/effects.js';
 import { manifestationUnitId } from '../../engine/abilities/magic.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { checkPlacement } from '../../engine/decisions.js';
-import type { GameEvent, GameState, Placement, UnitId } from '../../engine/types.js';
-import { packKit, type Kit } from './khazaliteHolds.fixtures.js';
+import type {
+  GameEvent,
+  GameState,
+  Placement,
+  PlayerId,
+  Scenario,
+  UnitId,
+} from '../../engine/types.js';
+import { packKit, type Kit, type KitPack } from './khazaliteHolds.fixtures.js';
+import type { Usable } from './factionCore.js';
 import { layStanding, LUMINETH_EXTENSION, useActivated, usableNow } from './luminethCore.js';
 export { notes, registersWarscrolls } from './khazaliteHolds.fixtures.js';
 
@@ -47,8 +55,22 @@ export function luminethKit(
     units,
     ...extra,
   };
-  const pack = { extension: LUMINETH_EXTENSION, layStanding, useActivated };
+  return coreKit(
+    { extension: LUMINETH_EXTENSION, layStanding, useActivated, usableNow },
+    list,
+    foe,
+  );
+}
+
+/** What the kit needs of a faction built on `factionCore.ts`. */
+export interface CorePack extends KitPack {
+  usableNow: (scenario: Scenario, state: GameState, player: PlayerId, phase?: 'end') => Usable[];
+}
+
+/** The kit of `list`'s faction, whose core is `pack`, against `foe`. */
+export function coreKit(pack: CorePack, list: ArmyList, foe: ArmyList): LuminethKit {
   const kit = packKit(pack, list, foe);
+  const EXT = pack.extension;
   const seen = new WeakMap<GameState, GameEvent[][]>();
   const plain = kit.ctx;
   kit.ctx = (s, dice, events = []) => {
@@ -69,12 +91,13 @@ export function luminethKit(
     ...kit,
     at,
     atEnd: (s, id, ability) =>
-      usableNow(kit.scenario, s, s.units[id]!.owner, 'end')
+      pack
+        .usableNow(kit.scenario, s, s.units[id]!.owner, 'end')
         .find((o) => o.unit.id === id && o.def.id === ability)
         ?.targets.map((t) => t.id),
     end(s, id, ability, answer, dice) {
       const ctx = kit.ctx(s, dice);
-      LUMINETH_EXTENSION.turnEndChoices!(ctx, 0);
+      EXT.turnEndChoices!(ctx, 0);
       for (let q = kit.question(s); q; q = kit.question(s)) {
         const wanted = q.data?.['ability'] === ability && q.data['unit'] === id;
         kit.answer(ctx, ...(wanted ? [answer] : []));
@@ -132,8 +155,8 @@ export function luminethKit(
         .reduce((n, e) => n + (e.t === 'damage' && e.unit === id ? e.amount : 0), 0),
     after(s, events, dice) {
       const ctx = kit.ctx(s, dice, events);
-      LUMINETH_EXTENSION.afterAction!(ctx, 0);
-      LUMINETH_EXTENSION.afterActionChoices!(ctx, 0);
+      EXT.afterAction!(ctx, 0);
+      EXT.afterActionChoices!(ctx, 0);
       return ctx;
     },
   };

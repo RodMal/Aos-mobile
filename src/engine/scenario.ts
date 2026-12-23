@@ -4,13 +4,15 @@ import { resolveArmy, type ArmyList } from '../data/lists.js';
 import type { Side } from '../data/map-schema.js';
 import { buildProfile, NEXUS_PIECES, type UnitProfile } from '../data/profile.js';
 import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
-import { MULTIPLE_PARTS } from './abilities/manifestations.js';
+import { hasTwoPieces, joinedPiecesId, MULTIPLE_PARTS } from './abilities/manifestations.js';
 import { getAbility } from './abilities/effects.js';
 import type { Scenario } from './types.js';
 
 /** Manifestations a faction's units set up outside its manifestation lore (the Avatar of Khaine). */
 const UNIT_SUMMONS: Partial<Record<string, readonly string[]>> = {
   'daughters-of-khaine': ['b4e1-75b3-227b-1a8d'],
+  // The Abyssal Tendrils, set up by the Incarnate of the Deep.
+  'idoneth-deepkin': ['dab7-b1f5-b4ae-ecba'],
 };
 
 export interface ScenarioOptions {
@@ -78,6 +80,16 @@ export function createScenario(
       const pieces = { 'Awakened Wyldwood': WYLDWOOD_PIECES, 'Nexus of Grief': NEXUS_PIECES }[
         ft.name
       ];
+      // A Gloomtide Shipwreck whose two pieces are 1 terrain feature: both models, twice the Health.
+      if (hasTwoPieces(ft)) {
+        const id = joinedPiecesId(ft.id);
+        profiles[id] = {
+          ...ft,
+          id,
+          health: ft.health * 2,
+          models: [ft.models[0]!, ft.models[0]!],
+        };
+      }
       if (pieces) {
         for (const piece of [2, 3]) {
           profiles[`${ft.id}:piece${piece}`] = {

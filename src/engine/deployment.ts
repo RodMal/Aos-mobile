@@ -20,6 +20,7 @@ import {
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import { boardPolygon, formatCoherency, trunkViolations } from './movement.js';
 import { coherencyRangeOf } from './abilities/effects.js';
+import { hasTwoPieces } from './abilities/manifestations.js';
 import { canStandOn } from '../data/battlefield.js';
 import {
   aliveIndices,
@@ -83,7 +84,7 @@ function initialModelsAt(
 
 /**
  * Creates all `UnitState`s for both armies (`[0, 1]`), plus each army's `factionTerrain`
- * (if non-null, with `id: "${player}:terrain"`, `armyIndex: -1`) in `status: 'reserve'`,
+ * (if non-null, with `id: "${player}:terrain"`, and `terrain2` for a second piece, `armyIndex: -1`) in `status: 'reserve'`,
  * with initial model coordinates positioned around their home territory centroid.
  */
 export function createReserveUnits(scenario: Scenario): UnitState[] {
@@ -100,23 +101,26 @@ export function createReserveUnits(scenario: Scenario): UnitState[] {
     if (army.factionTerrain) {
       const terrainProfile = army.factionTerrain;
       const bases = terrainProfile.models.map((m) => m.base);
-      units.push({
-        id: `${player}:terrain`,
-        owner: player,
-        profileId: terrainProfile.id,
-        name: terrainProfile.name,
-        armyIndex: -1,
-        models: initialModelsAt(bases, home, facing),
-        damage: 0,
-        status: 'reserve',
-        moved: null,
-        charged: false,
-        shot: false,
-        fought: false,
-        chargeDeclared: false,
-        commandUsed: null,
-        allOutAttack: false,
-      });
+      // A Gloomtide Shipwreck is two scenery pieces, set up one after the other.
+      for (const piece of hasTwoPieces(terrainProfile) ? ['terrain', 'terrain2'] : ['terrain']) {
+        units.push({
+          id: `${player}:${piece}`,
+          owner: player,
+          profileId: terrainProfile.id,
+          name: terrainProfile.name,
+          armyIndex: -1,
+          models: initialModelsAt(bases, home, facing),
+          damage: 0,
+          status: 'reserve',
+          moved: null,
+          charged: false,
+          shot: false,
+          fought: false,
+          chargeDeclared: false,
+          commandUsed: null,
+          allOutAttack: false,
+        });
+      }
     }
 
     for (const armyUnit of army.units) {

@@ -7,6 +7,7 @@ import {
 import {
   commandSurcharge,
   effectOnlyGrants,
+  fightingFirst,
   strikeOrder,
   unitGrants,
 } from './abilities/effects.js';
@@ -215,7 +216,10 @@ export function eligibleFrom(
   tier = fightTierOf(scenario, state, fighters),
 ): UnitState[] {
   if (!tier) return [];
-  return fighters[player].filter((u) => strikeOrder(scenario, state, u) === tier);
+  return fightingFirst(
+    state,
+    fighters[player].filter((u) => strikeOrder(scenario, state, u) === tier),
+  );
 }
 
 export function canCharge(scenario: Scenario, state: GameState, unit: UnitState): boolean {

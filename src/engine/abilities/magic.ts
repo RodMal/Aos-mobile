@@ -22,7 +22,7 @@ import {
   hasManifestationAbility,
   passagePortal,
   spendPassage,
-  WILD_FORM_ID,
+  WILD_FORM_IDS,
 } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
@@ -1112,7 +1112,7 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+    if (banished && WILD_FORM_IDS.some((id) => hasManifestationAbility(ctx.scenario, target, id))) {
       // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
       ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
       allocateDamage(ctx, target, 6, 'Wild Form');
@@ -1827,11 +1827,12 @@ export function setUpManifestation(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll (Abyssal Tendril). */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): boolean {
   const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
   if (!pos) return false;
   const profile = ctx.scenario.profiles[warscrollId]!;
-  const unitId = manifestationUnitId(caster.owner, warscrollId);
   const unitState: UnitState = {
     id: unitId,
     owner: caster.owner,
