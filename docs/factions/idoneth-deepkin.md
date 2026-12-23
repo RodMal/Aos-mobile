@@ -1,6 +1,6 @@
 # Idoneth Deepkin: plan
 
-The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Lumineth plan (`docs/factions/lumineth-realm-lords.md`); this file lists only what is specific to Idoneth.
+The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Lumineth plan (`docs/factions/lumineth-realm-lords.md`); this file lists only what is specific to Idoneth. Tasks ID0 to ID8 are done (2026-12-23): PRs 309 and 310, then the NPC with this close-out.
 
 ## Constraints that shape the plan
 
@@ -72,6 +72,8 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 - **I995** (Guardians of the Deep): two Shipwrecks near one unit give +1 to its saves, not +2.
 - **I996** (Akhelian Allopex): it has the Razorshell Harpoon unless the list says the Retarius Net Launcher.
 - **I997** (Storm's Wrath): Crit (Mortal) takes the place of a weapon's other Crit ability this turn.
+- **I998** (Storm's Wrath, Torrent of Blows, Akhelian Insights): a weapon ability given to melee weapons reaches Companion weapons too (as I291). More Attacks or Rend, or +1 to hit or wound, does not, unless the text names Companion weapons.
+- **I999** (Concealing Tide): a unit that declared a charge counts as having charged, even when the charge roll failed.
 
 ## What only the owner can provide
 

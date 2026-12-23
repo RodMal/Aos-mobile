@@ -107,7 +107,7 @@ export function createReserveUnits(scenario: Scenario): UnitState[] {
           id: `${player}:${piece}`,
           owner: player,
           profileId: terrainProfile.id,
-          name: terrainProfile.name,
+          name: `${terrainProfile.name}${piece === 'terrain2' ? ' (second piece)' : ''}`,
           armyIndex: -1,
           models: initialModelsAt(bases, home, facing),
           damage: 0,
