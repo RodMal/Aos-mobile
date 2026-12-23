@@ -3,6 +3,7 @@ import { abilityWeapon, strikeOrder, unitGrants } from '../../engine/abilities/e
 import { wizardLevelOf } from '../../engine/abilities/magic.js';
 import { weaponCarriers } from '../../engine/combat.js';
 import { casualtyOrder } from '../../engine/damage.js';
+import { decision } from '../../engine/decisions.js';
 import { aliveCount, profileOf } from '../../engine/query.js';
 import { placeUnit } from '../../engine/test-helpers.js';
 import type { GameEvent, GameState } from '../../engine/types.js';
@@ -213,6 +214,21 @@ describe('Idoneth units (ID6)', () => {
     kit.use(s, ALLOPEX, U.ENSNARED_ID, DURTHU, [3]);
     expect(grants(s, DURTHU).chargeDiceFewer).toBe(1);
     expect(s.effects!.find((e) => e.id === U.ENSNARED_ID)!.expires).toBe('startOfNextTurn');
+  });
+
+  it('Ensnared: no longer offered once its target is destroyed (Twin Tides shoots in between)', () => {
+    const s = kit.fresh([ALLOPEX, DURTHU, DRYADS], 'shooting', 1);
+    far(s, DRYADS);
+    kit.after(s, [kit.attacks(ALLOPEX, DURTHU, 'shoot')]);
+    const options = EXT.endOfShootingOptions!(scenario, s, 0);
+    s.stack = [{ t: 'endPhase' }, { t: 'reaction', player: 0, options, trigger: 'phase:shooting' }];
+    const offered = () => {
+      const d = decision(scenario, s);
+      return d?.kind === 'reaction' ? d.options.map((o) => o.abilityId) : null;
+    };
+    expect(offered()).toEqual([U.ENSNARED_ID]);
+    s.units[DURTHU]!.status = 'destroyed';
+    expect(offered()).toEqual([]);
   });
 
   it('Merciless Hunters: a target all the arrows were for loses ward or save bonuses', () => {

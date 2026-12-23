@@ -71,6 +71,8 @@ export interface BehaviourOpts extends PatternOpts {
   flowMoves?: boolean;
   /** Units with no room to end a charge even on a 12 (`walledOff`): the baseline skips them. */
   noRoom?: readonly UnitId[];
+  /** Units a Battle Tactic the plan completes needs (RG9): no ability takes them elsewhere. */
+  stay?: readonly UnitId[];
   /** Minimum 2D6 banish probability for Magical Intervention (default 0.65). */
   interventionMinBanishChance?: number;
 }

@@ -24,7 +24,13 @@ import {
   raveningOptions,
   timeFlowRerollOptions,
 } from './manifestations.js';
-import { refreshOption, startOfCombatAbilities } from './anyPhase.js';
+import {
+  endOfMovementAbilities,
+  endOfPhaseAbilities,
+  refreshOption,
+  startOfCombatAbilities,
+} from './anyPhase.js';
+import { packEndOfShootingOptions } from './extensions.js';
 import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js';
 import {
   chargeSetUpOptions,
@@ -152,10 +158,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
         return {
           kind: 'reaction',
           player: top.player,
-          options:
-            top.trigger === 'start:combat'
-              ? startOfCombatOptions(scenario, state, top)
-              : top.options,
+          options: reactionOptions(scenario, state, top),
           trigger: top.trigger,
         };
       case 'magicalIntervention':
@@ -606,6 +609,37 @@ export function checkPlacement(
     return [...base, ...relocateViolations(scenario, state, moving, placement, top.relocate)];
   }
   return base;
+}
+
+/**
+ * What a reaction window offers now. One that opens as a phase ends can wait while something else
+ * is resolved above it (Twin Tides: a second unit shoots, and may destroy the target of the
+ * first one's Ensnared), so its abilities are worked out again when it is shown.
+ */
+export function reactionOptions(
+  scenario: Scenario,
+  state: GameState,
+  frame: Extract<Frame, { t: 'reaction' }>,
+): ReactionOption[] {
+  const { trigger, player, options } = frame;
+  if (trigger === 'start:combat') return startOfCombatOptions(scenario, state, frame);
+  const now =
+    trigger === 'phase:hero' || trigger === 'phase:charge'
+      ? endOfPhaseAbilities
+      : trigger === 'phase:movement'
+        ? endOfMovementAbilities
+        : trigger === 'phase:shooting'
+          ? packEndOfShootingOptions
+          : null;
+  if (!now || !options.some((o) => o.ability)) return options;
+  const fresh = now(scenario, state, player);
+  return options.flatMap((o) => {
+    if (!o.ability) return [o];
+    const same = fresh.find(
+      (f) => f.ability === o.ability && f.abilityId === o.abilityId && f.unit === o.unit,
+    );
+    return same ? [same] : [];
+  });
 }
 
 /**
