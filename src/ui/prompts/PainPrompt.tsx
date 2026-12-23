@@ -100,7 +100,7 @@ export function PainPrompt({
                 {n === 0
                   ? 'No rage dice are set aside for it.'
                   : saves > 0
-                    ? `${n} rage ${n === 1 ? 'die has' : 'dice have'} a ${percent(saves)} chance to save it.`
+                    ? `${n} rage ${n === 1 ? 'die saves' : 'dice save'} it ${percent(saves)} of the time.`
                     : `${n} rage ${n === 1 ? 'die is' : 'dice are'} too few to save it.`}
               </p>
             )}
