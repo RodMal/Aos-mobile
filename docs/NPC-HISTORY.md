@@ -175,6 +175,60 @@ Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the bac
 
 **Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
 
+## GH227c result (2026-12-23): tournament lists, and new settings for three armies
+
+Owner, 2026-12-23: "feel free to search the web for top results and grab better lists. Do the same if that helps get better, harder, tougher opponents to beat. At this point I have not lost a single game". It may go live if it beats the opponent of the day overall and no army gets clearly worse.
+
+**Three tournament lists**, in `src/data/lists.ts` beside the lists already there, which all stay. Only units and enhancements come from the web; rules, points and legality are the app's own. The opponent's picker offers them first.
+
+| List                                    | From                                                                                   | Changed to fit                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Daughters of Khaine: Fervent Ritualists | Allen Johns, second at the Battle of the Bend, October 24-25, 2026 (Woehammer)         | without Honoured Among Sects (December points)                                     |
+| Blades of Khorne: Five Bloodthirsters   | Kevin Wardrop, 3-1 in the group stage, World Championships of Warhammer, December 2026 | Murderhost instead of The Baleful Lords, an Army of Renown that is not in the data |
+| Nighthaunt: Death Stalkers              | Gavin Grigar, World Championships of Warhammer, December 2026 (result not found)       | without Cowards and Deserters (December points)                                    |
+
+31 were played. The best found for Khazalite Holds, Ogor Mawtribes and Cities of Sigmar were no better in the computer's hands than the lists already there, and eight drafts of mine for Daughters and Cities, made to suit how it plays, were no better. Disciples of Tzeentch wait for #246.
+
+**Settings.** Switched on and off at random, many at once, and fitted together (VP a game, give or take one standard error; positive means better with it):
+
+| Setting                                                     | Daughters and Cities, 462 games | Every army, 383 games, after #300 |
+| ----------------------------------------------------------- | ------------------------------- | --------------------------------- |
+| `targets` (search of shooting and fight targets)            | **-3.6** (1.5)                  | -2.9 (2.0)                        |
+| `moveVpPoints` 60 rather than 30                            | -2.9 (1.5)                      | 0 (2.0)                           |
+| `fightOrder`                                                | about 0                         | -2.8 (2.0)                        |
+| `moveMonsterObjectives` (on in v5)                          | not tried                       | +2.8 (2.0)                        |
+| `moveAdvanceWeight` 1 rather than 0.5                       | not tried                       | +1.8 (2.0)                        |
+| Control counted with abilities (`trueControl`, not on main) | -2.0 (1.5)                      | +0.4 (2.0)                        |
+
+So `targets`, which GH227 gave Khorne, Cities, Daughters and Khazalite, is off again for all but Daughters (below), and Cities have `moveVpPoints` 30. The champion's version stays 5: every other army plays as before.
+
+**What it comes to**, on fresh games: seeds 841-843, a deployment phase, both seats, against ten opponents (the nine other lists of the day and the owner's Sylvaneth list), all played by main's v5. Each row pairs the same games with the new and with the old; one standard error in brackets.
+
+| What changed                              | Pairs   | Wins, new against old | VP a game      |
+| ----------------------------------------- | ------- | --------------------- | -------------- |
+| Khorne: the owner's list, new settings    | 54      | 61% v 44%             | +8.1 (2.8)     |
+| Khazalite Holds, new settings             | 54      | 54% v 47%             | +2.0 (2.5)     |
+| Cities of Sigmar, new settings            | 54      | 43% v 44%             | +1.3 (2.7)     |
+| Khorne: five Bloodthirsters, new settings | 54      | 59% v 44%             | +12.2 (4.1)    |
+| Nighthaunt: Death Stalkers                | 53      | 65% v 49%             | +8.7 (3.1)     |
+| Daughters: Fervent Ritualists             | 54      | 36% v 26%             | +6.0 (4.1)     |
+| **The three new lists together**          | **161** | **53% v 40%**         | **+9.0 (2.2)** |
+| **Everything together**                   | **323** | **53% v 43%**         | **+6.4 (1.3)** |
+
+Against the owner's own Sylvaneth list, the three armies' new lists win 8.5 of 18 where the old ones win 4; 18 games say little.
+
+**On top of champion v6** (#311, the Battle Tactics version, approved the same day) it holds. Seed 861, the same ten opponents, all played by v6, 18 pairs a row: the new lists win 54% where the old ones win 30% (+16.1 VP, 3.8; Khorne 56% v 28%, Nighthaunt 83% v 56%, Daughters 22% v 6%), the new settings 45% v 41% (+3.1 VP, 3.4; Khorne +4.4, Khazalite +4.2, Cities +0.6), everything together 50% v 35% (+9.6 VP, 2.6).
+
+**Daughters keep the settings they had.** Without `targets` and with `moveVpPoints` 30 their old list did worse on 36 of these pairs (18% v 36%, -9.2 VP, 4.8), and the new list no better (+1.1 VP, 3.8, in 40 pairs), whatever the table above says for both armies together. They are still the weakest army in the computer's hands, and Cities have gained nothing that can be shown.
+
+**Tried and left out.**
+
+- A stronger pull to objectives (3 VP for each further objective, less where the enemy can take it back): -1.4 VP (2.2) in 88 pairs. The first single games looked much better than that: do not judge by them.
+- The movement planner counts Control from the warscroll, the game with abilities (Strident War Cry, for one), so a unit can walk off an objective the plan thinks it still holds. Counting it right gained nothing (+0.2 VP, 0.9, in 50 pairs, and the table above), so it is not in.
+- Casting before banishing, deploying forward, always going second, and judging the threat to every unit at its destination: within the noise (-1.3 to 0 VP, 1.5).
+
+**Shared games.** One had arrived since v5's twelve: the owner's Sylvaneth against Khorne (seed 937763), which the NPC lost 19-58. By its id it is a training game. One game cannot tune anything; it showed the charge and Battle Tactic faults (#300 and the tactics work), and it put Khorne among the armies to find a list for. The owner's list was one of the ten opponents in every test above.
+
 ## The first real games, and champion v5 (RG8, 2026-12-22)
 
 Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
