@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   BUILT_IN_LISTS,
+  TOURNAMENT_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
   IDONETH_AKHELIAN_BEASTMASTERS,
@@ -39,7 +40,7 @@ const withUnits = (list: ArmyList, edit: (units: ArmyListUnit[]) => ArmyListUnit
 
 describe('built-in lists (I121)', () => {
   // Fails the build when a BSData update makes any built-in list illegal (points or rules).
-  for (const list of BUILT_IN_LISTS) {
+  for (const list of [...BUILT_IN_LISTS, ...TOURNAMENT_LISTS]) {
     it(`${list.title} is legal under the current data`, () => {
       expect(messages(list)).toEqual([]);
       expect(checkList(list).points).toBeLessThanOrEqual(2000);

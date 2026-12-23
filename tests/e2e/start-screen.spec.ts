@@ -33,6 +33,22 @@ test('the new-game screen opens from home and goes back', async ({ page }) => {
   await expect(page.getByTestId('pick-mine')).toHaveCount(0);
 });
 
+test('the opponent’s picker puts the tournament lists first, and a game starts with one', async ({
+  page,
+}, info) => {
+  await openNewGame(page);
+  const theirs = page.getByTestId('pick-theirs');
+  await expect(theirs.locator('optgroup').first()).toHaveAttribute('label', /tournament lists/);
+  await expect(theirs.locator('optgroup').first().locator('option')).toHaveCount(3);
+  await expect(page.getByTestId('pick-mine').locator('optgroup')).toHaveCount(0);
+  await theirs.selectOption('blades-of-khorne-murderhost');
+  await page.screenshot({ path: `test-results/start-toughest-${info.project.name}.png` });
+  await page.getByTestId('start-new-game').click();
+  await expect(page.getByTestId('board')).toBeVisible();
+  const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
+  expect(rec.lists[1].id).toBe('blades-of-khorne-murderhost');
+});
+
 test('Main menu in a game returns home, and Continue picks the game up', async ({ page }) => {
   await startGame(page);
   const saved = await page.evaluate((k) => localStorage.getItem(k), KEY);
