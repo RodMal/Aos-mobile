@@ -40,7 +40,14 @@ import {
   withAbility,
 } from './khazaliteCore.js';
 import { abilityRoll, part } from './khazaliteWarscrolls.js';
-import { canFightNext, FINDER_OF_WAYS_ID, fightsAfter, mortalOn, wisdom } from './idoneth.js';
+import {
+  canFightNext,
+  FINDER_OF_WAYS_ID,
+  fightsAfter,
+  mortalOn,
+  tideText,
+  wisdom,
+} from './idoneth.js';
 import {
   activated,
   AKHELIAN,
@@ -287,6 +294,18 @@ export const EMPOWERED_BY_MEMORY_ID = '8df6-a78f-8299-c7c6';
 /** Lotann's soul-quota tokens. */
 export const soulTokens = (state: GameState, player: PlayerId): number =>
   readState(state, player).souls ?? 0;
+
+/** What `unit`'s panel shows: this battle round's tide, and Lotann's tokens. */
+export function tidesOf(scenario: Scenario, state: GameState, unit: UnitState): string[] {
+  const tide = tideText(scenario, state, unit);
+  const lotann =
+    unit.status === 'battlefield' &&
+    withAbility(scenario, state, unit.owner, CATALOGUE_OF_SOULS_ID).some((u) => u.id === unit.id);
+  return [
+    ...(tide ? [tide] : []),
+    ...(lotann ? [`Soul-quota tokens: ${soulTokens(state, unit.owner)}`] : []),
+  ];
+}
 
 // A casting roll that would fail or miscast is re-rolled (as I156).
 passive(FOUNT_OF_WILLPOWER_ID, 'Fount of Willpower', { kind: 'activated' });

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { getAbility, unitGrants } from '../../engine/abilities/effects.js';
 import { declareMove, rollAndPushCharge } from '../../engine/commands.js';
 import { destroyUnit } from '../../engine/damage.js';
-import { aliveCount, profileOf } from '../../engine/query.js';
+import { aliveCount, profileOf, unitDistance } from '../../engine/query.js';
 import { placeUnit } from '../../engine/test-helpers.js';
-import type { Frame, GameState } from '../../engine/types.js';
+import type { Frame, GameState, UnitState } from '../../engine/types.js';
 import * as L from './idonethLores.js';
 import { idonethKit, notes } from './idoneth.fixtures.js';
 
@@ -125,6 +125,9 @@ describe('the Incarnate of the Deep and its Tendrils (ID7)', () => {
     const ctx = kit.use(s, incarnate, L.GRASPING_TENDRILS_ID, undefined, [6]);
     kit.answer(ctx);
     expect(L.tendrils(s, 0)).toHaveLength(2);
+    // The second stands clear of the first (they share a warscroll).
+    const [one, two] = L.tendrils(s, 0) as [UnitState, UnitState];
+    expect(unitDistance(scenario, one, two)).toBeGreaterThan(0);
     again(s, incarnate);
     const third = kit.use(s, incarnate, L.GRASPING_TENDRILS_ID, undefined, [6]);
     kit.answer(third);

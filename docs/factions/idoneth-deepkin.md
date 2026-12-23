@@ -50,6 +50,29 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 
 - **I975**: the Gloomtide Shipwreck has no size in the data ("Use model"). It is the data's stand-in, a 6" by 4" rectangle, until the owner measures one.
 
+- **I976** (Tides of Death): the tide is a question at the start of your hero phase. One you pass on stays on your general's panel, and the Any Hero Phase tides are offered in the enemy hero phase too. The first two battle rounds' tides open the other four: Concealing, then Swift, then Sea's Embrace; or Unpredictable, then Inexorable, then Storm's Wrath.
+- **I977** (Rise from the Depths): both pieces are always set up. Two within 3" of each other are 1 terrain feature with a Health of 14, and stand and fall together; two further apart are 2 features with 7 each.
+- **I978** (Phantasmal Ruin): a move passes across the Shipwreck when the straight line of any of its models does, on foot or flying. Every kind of move counts, a charge and a pile-in included; being set up does not.
+- **I979** (Twin Tides, Fight): the second unit is picked when the first is picked to fight. It fights next if it can and an enemy unit the first one damaged is still within 6" of it; otherwise it keeps its own fight for later, and Twin Tides is used up.
+- **I980** (Twin Tides, Shoot): in your own shooting phase a second unit can shoot anyway, so it is offered only when an Akhelian unit shoots at another time, with Covering Fire.
+- **I981** (Finder of Ways): the Soulscryer cannot guide itself. With two units set up by Unpredictable Tide, both come to it or neither does.
+- **I982** (Abyssal Dweller): a unit contests the objective with any model, as for control.
+- **I983** (Ironshell Barnacles): a fixed Damage characteristic of 1 stays 1 (as I226 for Attacks); a dice loses 1 from the roll.
+- **I984** (Aqshian Sea Nettles): while the target is in combat with the bearer, all of its attacks must be at the bearer, not only those of the models within 3".
+- **I985** (Master of the Ethersea): the two Tidecaster warscrolls have an ability of the same name, so an army uses one of them each turn.
+- **I986** (Akhelian Insights): it costs nothing and has no choice, so it works by itself in every combat phase.
+- **I987** (Whirlpool's Fury): a friendly unit must be wholly within 12" of the Ikon when it declares the retreat, wherever it ends.
+- **I988** (Sweeping Blows): always used.
+- **I989** (Surge Forward): a run roll of 1 to 3 is re-rolled by itself, and a charge roll that fails (as I157).
+- **I990** (Counter-current): the roll is halved, rounding up, before anything is added to it.
+- **I991** (Fount of Willpower): Lotann spends the token by itself when a casting roll would fail or miscast (as I156).
+- **I992** (Merciless Hunters): it is offered once the shots are resolved. With no model slain, the effect is picked before the dice is rolled.
+- **I993** (Wave Rider, Biovoltaic Blast, Crushing Charge): they cannot pick enemy faction terrain, which cannot be charged.
+- **I994** (Grasping Tendrils): a Tendril can be set up in combat, as the text names no distance from enemy units.
+- **I995** (Guardians of the Deep): two Shipwrecks near one unit give +1 to its saves, not +2.
+- **I996** (Akhelian Allopex): it has the Razorshell Harpoon unless the list says the Retarius Net Launcher.
+- **I997** (Storm's Wrath): Crit (Mortal) takes the place of a weapon's other Crit ability this turn.
+
 ## What only the owner can provide
 
 1. The size of the Gloomtide Shipwreck, and rulings on the readings above.

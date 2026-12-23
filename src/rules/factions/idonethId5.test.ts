@@ -210,6 +210,9 @@ describe('Idoneth heroes (ID5)', () => {
   it('Fount of Willpower: a soul-quota token re-rolls a casting roll near Lotann, once a turn', () => {
     const s = kit.fresh([LOTANN, CASTER, SEA]);
     kit.near(s, LOTANN, CASTER, 5);
+    expect(H.tidesOf(scenario, s, s.units[LOTANN]!)).toEqual([
+      `Soul-quota tokens: ${H.soulTokens(s, 0)}`,
+    ]);
     kit.near(s, LOTANN, SEA, 3);
     const ctx = kit.ctx(s);
     const reroll = (id: string) => EXT.castReroll!(ctx, s.units[id]!);
