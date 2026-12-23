@@ -19,6 +19,7 @@
  * Tunables live in `config.priors` (samples, maxCandidates, fightCandidates, chargeCandidates, nodes, switchMargin, cpValue) and
  * `config.weights`. Pure: no clock, no `Math.random`.
  */
+import { liveTacticCheck } from '../rules/core/battleTactics.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
 import {
   IllegalActionError,
@@ -57,7 +58,7 @@ import {
   teleportFocusMultiplier,
   type BehaviourOpts,
 } from './heuristics.js';
-import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
+import { plannedMovementAction, plannedPlacement, planDuty } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
 import { hasChargeRoom } from './placement.js';
 import { opponentPolicy } from './opponent.js';
@@ -544,6 +545,27 @@ export function walledOff(
     .map((u) => u.id);
 }
 
+/**
+ * `player`'s units that a Battle Tactic met now would be lost without (RG9): standing still earns
+ * its VP at the end of the turn, a charge may carry them off their spot or get them killed.
+ */
+export function onTacticDuty(engine: Engine, state: GameState, player: PlayerId): UnitId[] {
+  const { scenario } = engine;
+  if (state.seizedThisRound === player && state.turnIndex === 0) return [];
+  const met = scenario.armies[player].tacticCards.filter(
+    (card) => liveTacticCheck(scenario, state, player, card.id)?.met,
+  );
+  if (met.length === 0) return [];
+  return unitsOf(state, player)
+    .filter((u) => {
+      if (u.status !== 'battlefield') return false;
+      const gone = { ...u, status: 'destroyed' as const };
+      const without = { ...state, units: { ...state.units, [u.id]: gone } };
+      return met.some((card) => !liveTacticCheck(scenario, without, player, card.id)?.met);
+    })
+    .map((u) => u.id);
+}
+
 function chargePlan(
   engine: Engine,
   state: GameState,
@@ -658,6 +680,17 @@ export function championAction(
   }
 }
 
+/** `engine` offering no abilities of `units`: they stay for a Battle Tactic the plan completes. */
+function withoutAbilities(engine: Engine, units: readonly UnitId[]): Engine {
+  return {
+    ...engine,
+    unitOptions: (s, id) => {
+      const options = engine.unitOptions(s, id);
+      return units.includes(id) ? options.filter((o) => o.t !== 'ability') : options;
+    },
+  };
+}
+
 function championChoice(engine: Engine, state: GameState, config: NpcConfig): Action {
   const decision = engine.decision(state);
   if (decision) {
@@ -669,11 +702,28 @@ function championChoice(engine: Engine, state: GameState, config: NpcConfig): Ac
     if (bpAction) return bpAction;
   }
   const opts = behaviourOpts(config);
-  const noRoom =
-    opts.smartCharge && decision?.kind === 'main' && decision.phase === 'charge'
-      ? walledOff(engine, state, decision.player, opts)
-      : [];
-  const baseline = chooseAction(engine, state, noRoom.length > 0 ? { ...opts, noRoom } : opts);
+  const charging = decision?.kind === 'main' && decision.phase === 'charge';
+  const noRoom = [
+    ...(charging && opts.smartCharge ? walledOff(engine, state, decision.player, opts) : []),
+    ...(charging && (config.priors.moveRunway ?? 0) > 0
+      ? onTacticDuty(engine, state, decision.player)
+      : []),
+  ];
+  const baseOpts = noRoom.length > 0 ? { ...opts, noRoom } : opts;
+  let baseline = chooseAction(engine, state, baseOpts);
+  if (
+    config.features.movement &&
+    (config.priors.moveRunway ?? 0) > 0 &&
+    decision?.kind === 'main' &&
+    decision.phase === 'movement' &&
+    baseline.t === 'ability'
+  ) {
+    const { unit, target } = baseline;
+    const duty = planDuty(engine, state, config, decision.player);
+    if (duty.includes(unit) || (target !== undefined && duty.includes(target))) {
+      baseline = chooseAction(withoutAbilities(engine, duty), state, { ...baseOpts, stay: duty });
+    }
+  }
   if (config.features.deployment) {
     const d = engine.decision(state);
     if (d?.kind === 'place' && d.reason === 'deploy') {

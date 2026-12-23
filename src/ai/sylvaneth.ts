@@ -48,6 +48,8 @@ import { replacementPlacement } from './replacement.js';
 
 /** The pieces of the baseline's own heuristics this module reuses (injected: no import cycle). */
 export interface PlanHelpers {
+  /** Units a Battle Tactic needs where they are (RG9). */
+  stay?: readonly UnitId[];
   /** One of the unit's models is on an objective it contests. */
   contesting(unit: UnitState): boolean;
   /** Where the unit's plan takes it this turn, and how far. */
@@ -229,9 +231,11 @@ export function sylvanethMovementAction(
 ): Action | null {
   const { scenario } = engine;
   for (const unit of unitsOf(state, player)) {
-    if (!canUse(scenario, unit)) continue;
+    if (!canUse(scenario, unit) || h.stay?.includes(unit.id)) continue;
     const bear = canShadowcreep(scenario, state, unit);
-    const companions = realmrootCompanions(scenario, state, unit);
+    const companions = realmrootCompanions(scenario, state, unit)?.filter(
+      (id) => !h.stay?.includes(id),
+    );
     if (!bear && !companions) continue;
     if (inCombat(scenario, state, unit) || h.contesting(unit)) continue;
     const goal = h.destination(state, unit);

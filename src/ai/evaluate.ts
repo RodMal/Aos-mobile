@@ -21,7 +21,7 @@ import {
   type Scenario,
 } from '../engine/index.js';
 import { battleplanRules } from '../rules/battleplans/index.js';
-import { liveTacticCheck } from '../rules/core/battleTactics.js';
+import { BLAZING_ONSLAUGHT_ID, liveTacticCheck } from '../rules/core/battleTactics.js';
 
 /** The feature names, in the order `features` returns them. */
 export const FEATURE_NAMES = [
@@ -35,6 +35,8 @@ export const FEATURE_NAMES = [
   'tacticProgress',
   /** Expected damage per turn the own units could deal, minus what the opponent's could deal. */
   'threatBalance',
+  /** Battle Tactics whoever's turn it is would score if it ended now (RG9). */
+  'tacticMet',
 ] as const;
 
 export type FeatureName = (typeof FEATURE_NAMES)[number];
@@ -77,6 +79,35 @@ function tacticProgress(scenario: Scenario, state: GameState, player: PlayerId):
   for (const card of scenario.armies[player].tacticCards) {
     n += tierSteps[state.players[player].tacticProgress?.[card.id] ?? 'affray'];
     if (liveTacticCheck(scenario, state, player, card.id)?.met) n += 1;
+  }
+  return n;
+}
+
+/** Of Master of Arms (damage in 3 phases of a turn): what one or two phases are worth so far. */
+const PHASES_SHARE = [0, 0.1, 0.35] as const;
+/** Phases after which an attack may still add to it. */
+const BEFORE_COMBAT = ['hero', 'movement', 'shooting', 'charge'];
+
+/** The tactics `player` would score if their turn ended now: each card counts 1. */
+function tacticMet(scenario: Scenario, state: GameState, player: PlayerId): number {
+  if (state.active !== player) return 0;
+  if (state.seizedThisRound === player && state.turnIndex === 0) return 0;
+  let n = 0;
+  for (const card of scenario.armies[player].tacticCards) {
+    const check = liveTacticCheck(scenario, state, player, card.id);
+    if (check?.met) n += 1;
+    else if (
+      card.id === BLAZING_ONSLAUGHT_ID &&
+      check?.tier === 'affray' &&
+      BEFORE_COMBAT.includes(state.phase)
+    ) {
+      const phases = Object.entries(state.damagedInPhases ?? {})
+        .filter(
+          ([id]) => state.units[id]?.owner !== player && state.units[id]?.status === 'battlefield',
+        )
+        .map(([, p]) => new Set(p).size);
+      n += PHASES_SHARE[Math.min(2, Math.max(0, ...phases)) as 0 | 1 | 2];
+    }
   }
   return n;
 }
@@ -132,6 +163,7 @@ export function features(engine: Engine, state: GameState, player: PlayerId): nu
     aliveShare(sc, state, player) - aliveShare(sc, state, them),
     tacticProgress(sc, state, player) - tacticProgress(sc, state, them),
     threat(sc, state, player) - threat(sc, state, them),
+    tacticMet(sc, state, player) - tacticMet(sc, state, them),
   ];
 }
 
