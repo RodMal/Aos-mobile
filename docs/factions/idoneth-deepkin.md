@@ -1,6 +1,6 @@
 # Idoneth Deepkin: plan
 
-The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Lumineth plan (`docs/factions/lumineth-realm-lords.md`); this file lists only what is specific to Idoneth.
+The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", merged on green). It follows `docs/factions/ADDING-A-FACTION.md` and the shape of the Lumineth plan (`docs/factions/lumineth-realm-lords.md`); this file lists only what is specific to Idoneth. Tasks ID0 to ID8 are done (2026-12-23): PRs 309 and 310, then the NPC with this close-out.
 
 ## Constraints that shape the plan
 

@@ -86,8 +86,8 @@ export const INEXORABLE_TIDE_ID = '6721-3e17-45cb-be45';
 export const STORMS_WRATH_ID = '5c7e-29d4-002d-d8f9';
 export const FADE_LIKE_MIST_ID = '75ec-ad60-112f-f8d5';
 export const FINDER_OF_WAYS_ID = '56b0-5ffe-baa0-cc9f';
-const TIDE_KEY = 'idTide';
-const CARRIED_KEY = 'idCarried';
+export const TIDE_KEY = 'idTide';
+export const CARRIED_KEY = 'idCarried';
 const FINDER_KEY = 'idFinder';
 const EDGE_REACH = 7;
 const SET_UP_GAP = 9;
@@ -323,8 +323,8 @@ HOOKS.startOfRound.push(layTides);
 // ─── ID4: Twin Tides, and units that attack straight after another ────────────────
 
 export const TWIN_TIDES_ID = '1fbe-750e-1ee9-8f54';
-const TWIN_FIGHT_KEY = 'idTwinFight';
-const TWIN_SHOT_KEY = 'idTwinShot';
+export const TWIN_FIGHT_KEY = 'idTwinFight';
+export const TWIN_SHOT_KEY = 'idTwinShot';
 /** The pile-in and combat range within which a second unit can still reach a damaged enemy unit. */
 const TWIN_REACH = 2 * COMBAT_RANGE;
 
@@ -559,7 +559,7 @@ export const ABYSSAL_DWELLER_ID = '833d-c45f-18dd-7233';
 export const CURSED_LINEAGE_ID = '9509-14ba-a28f-9fb0';
 export const KIR_NADARR_ID = '5184-cf50-543b-115c';
 const HUNTER_KEY = 'idHunter';
-const DWELLER_KEY = 'idDweller';
+export const DWELLER_KEY = 'idDweller';
 const KIR_NADARR_KEY = 'idKirNadarr';
 const LEGACY_RANGE = 6;
 const LEGACY_CONTROL = -3;
