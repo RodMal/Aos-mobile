@@ -47,6 +47,7 @@ export function GameEnd() {
           </div>
         ))}
       </dl>
+      <ShareQuestion />
       <table className="vp-table">
         <thead>
           <tr>
@@ -71,7 +72,6 @@ export function GameEnd() {
           ))}
         </tbody>
       </table>
-      <ShareQuestion />
       {updateReady && (
         <p role="status" data-testid="end-update">
           A new version is ready. Go to the main menu to get it.
