@@ -285,3 +285,37 @@ Only the first is settled. The others are within the noise; they stay because th
 12 games a cell, so a single line says little.
 
 **Not tried:** the Shrine's own move, Perfect Footwork and Relentless (`LEFT_ALONE`), and settings of its own in `champion.json`.
+
+## ID8 result (2026-12-23): the NPC plays Idoneth Deepkin
+
+`src/ai/idonethNpc.ts` uses the abilities of the army's units, takes the best target the rules offer first, holds an objective the enemy stands on with the Abyssal Dweller, gives the Scourge of Aqshy Tidecaster's effect to a unit about to fight, and plans the tides: Concealing, Swift, Sea's Embrace, Unpredictable, Inexorable. When the enemy has the first turn of a battle round it begins that round's tide in their hero phase. Everything else is the core NPC's. All games below: the Akhelian Beastmasters list, a deployment phase, champion v5's settings on both sides, both seats, all ten other armies.
+
+**Which parts help.** 180 games over all the settings in a balanced design (give or take one standard error; positive means better with the part):
+
+| Part                                                       | VP a game  | Wins     |
+| ---------------------------------------------------------- | ---------- | -------- |
+| Abilities of the units                                     | +8.4 (2.6) | +12% (6) |
+| A tide begun in the enemy hero phase                       | +3.8 (2.7) | +6% (6)  |
+| Tides 4 and 5 Unpredictable, Inexorable (not back to 1, 2) | +3.9 (3.1) | +14% (7) |
+| Unpredictable, Inexorable, Storm's Wrath first (dropped)   | +3.9 (3.3) | +7% (8)  |
+
+The two tide orders are each against Concealing, Swift, Sea's Embrace, Concealing, Swift, which is the order without the hook. Only the abilities are settled; the others are near the noise and cost nothing.
+
+**The version kept**, against no hook at all, on fresh seeds (5001 to 5006): 120 pairs of games. It wins 57% where no hook wins 45% (+12 points, 6), and scores 6.5 VP a game more (2.3).
+
+| Against              | No hook     | With the hook |
+| -------------------- | ----------- | ------------- |
+| Sylvaneth            | 21% (-11.7) | 42% (-4.2)    |
+| Seraphon             | 17% (-16.5) | 38% (-4.2)    |
+| Khazalite Holds      | 50% (+1.5)  | 42% (+1.0)    |
+| Cities of Sigmar     | 62% (+3.9)  | 58% (+4.2)    |
+| Ogor Mawtribes       | 46% (-7.7)  | 29% (-1.8)    |
+| Blades of Khorne     | 67% (+13.2) | 83% (+15.2)   |
+| Daughters of Khaine  | 75% (+15.2) | 92% (+22.0)   |
+| Tzeentch             | 75% (+11.8) | 83% (+18.7)   |
+| Nighthaunt           | 8% (-14.1)  | 46% (+1.3)    |
+| Lumineth Realm-lords | 33% (-11.5) | 62% (-2.4)    |
+
+12 games a cell, so a single line says little.
+
+**Not tried:** picking what each ability is worth instead of using every one, Steed of Tides and Finder of Ways as part of a plan (the core NPC casts the spell and passes on the Soulscryer), and settings of its own in `champion.json`.

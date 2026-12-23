@@ -323,7 +323,7 @@ HOOKS.startOfRound.push(layTides);
 // ─── ID4: Twin Tides, and units that attack straight after another ────────────────
 
 export const TWIN_TIDES_ID = '1fbe-750e-1ee9-8f54';
-export const TWIN_FIGHT_KEY = 'idTwinFight';
+const TWIN_FIGHT_KEY = 'idTwinFight';
 export const TWIN_SHOT_KEY = 'idTwinShot';
 /** The pile-in and combat range within which a second unit can still reach a damaged enemy unit. */
 const TWIN_REACH = 2 * COMBAT_RANGE;
