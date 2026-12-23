@@ -101,11 +101,14 @@ describe('tuning by army (GH227)', () => {
     for (const l of [SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_RAPTADON_HUNTERS]) {
       expect(configForArmy(c, l.faction)).toBe(c);
     }
-    const khorne = configForArmy(c, 'blades-of-khorne');
-    expect(khorne.features).toMatchObject({ ...c.features, ...khorne.features });
-    expect(khorne.features.targets).toBe(true);
+    const daughters = configForArmy(c, 'daughters-of-khaine');
+    expect(daughters.features).toMatchObject({ ...c.features, ...daughters.features });
+    expect(daughters.features.targets).toBe(true);
     expect(c.features.targets).toBe(false);
-    expect(khorne.priors.nodes).toBe(c.priors.nodes);
-    expect(configForArmy(c, 'blades-of-khorne')).toBe(khorne);
+    expect(daughters.priors.nodes).toBe(c.priors.nodes);
+    expect(configForArmy(c, 'daughters-of-khaine')).toBe(daughters);
+    // GH227c: `targets` is off again for the others, and Cities weigh VP as v4 did.
+    expect(configForArmy(c, 'blades-of-khorne').features.targets).toBe(false);
+    expect(configForArmy(c, 'cities-of-sigmar').priors.moveVpPoints).toBe(30);
   });
 });

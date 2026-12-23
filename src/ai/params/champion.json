@@ -55,19 +55,18 @@
         "deployThreatWeight": 0.5
       },
       "features": {
-        "deployTerrainBack": true,
-        "targets": true
+        "deployTerrainBack": true
       }
     },
     "cities-of-sigmar": {
       "priors": {
         "deployChargeThreatFloor": 3,
         "deployPosWeight": 0.4,
-        "deployThreatWeight": 0.5
+        "deployThreatWeight": 0.5,
+        "moveVpPoints": 30
       },
       "features": {
-        "deployTerrainBack": true,
-        "targets": true
+        "deployTerrainBack": true
       }
     },
     "daughters-of-khaine": {
@@ -78,11 +77,6 @@
       },
       "features": {
         "deployTerrainBack": true,
-        "targets": true
-      }
-    },
-    "khazalite-holds": {
-      "features": {
         "targets": true
       }
     },

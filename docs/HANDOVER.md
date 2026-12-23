@@ -136,6 +136,7 @@ In `docs/NPC-HISTORY.md`; read only the section a task names:
 - M5z result (2026-12-06): remaining Seraphon game-plan patterns, all left off
 - GH227 result (2026-12-22): the newer armies play their own tuning (`armies` in `champion.json`)
 - GH227b result (2026-12-22): four of the newer armies deploy better
+- GH227c result (2026-12-23): tournament lists, and new settings for three armies
 
 ## Saved games and the rules version
 
