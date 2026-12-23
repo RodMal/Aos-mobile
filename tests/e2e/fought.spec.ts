@@ -7,15 +7,20 @@ test('units that have fought are dimmed and marked', async ({ page }, info) => {
   await startGame(page);
   // A label with no clear spot is left out (`placeLabels`), as on a phone where units stand together
   // round an objective: look at a unit that has fought and has its label.
-  const label = page.locator('.label-group', { hasText: /fighting|fought/ }).first();
-  let seen = false;
-  for (let i = 0; i < 1500 && !seen; i++) {
-    seen = (await label.count()) > 0;
-    if (!seen && (await minimalPlayerStep(page)) === null) await page.waitForTimeout(100);
+  // The label can go again as units pile in, so its unit is read at once and looked at when the
+  // board has settled.
+  const labels = page.locator('.label-group', { hasText: /fighting|fought/ });
+  const hasFought = (id: string) => page.locator(`.unit.fought[data-unit-id="${id}"]`);
+  let id: string | null = null;
+  for (let i = 0; i < 1500 && id === null; i++) {
+    id = await labels.evaluateAll((els) => els[0]?.getAttribute('data-label-for') ?? null);
+    if (id !== null) {
+      await page.waitForTimeout(500);
+      if ((await hasFought(id).count()) === 0) id = null;
+    } else if ((await minimalPlayerStep(page)) === null) await page.waitForTimeout(100);
   }
-  expect(seen).toBe(true);
-  const id = (await label.getAttribute('data-label-for'))!;
-  const fought = page.locator(`.unit.fought[data-unit-id="${id}"]`);
+  expect(id).not.toBeNull();
+  const fought = hasFought(id!);
   await expect(fought.locator('.model').first()).toHaveCSS('opacity', '0.4');
   await page.screenshot({ path: info.outputPath(`fought-${info.project.name}.png`) });
   await page.getByRole('button', { name: 'Roster' }).dispatchEvent('click');
