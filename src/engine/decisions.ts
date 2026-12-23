@@ -11,7 +11,7 @@ import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
   canUseEruptionOfFury,
   eruptionOfFuryTargets,
-  MAX_ERUPTION_RAGE_DICE,
+  maxEruptionDice,
 } from '../rules/core/fury.js';
 import { scryOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
@@ -123,7 +123,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
       case 'place':
         return {
           kind: 'place',
-          player: unitById(state, top.unit).owner,
+          player: top.by ?? unitById(state, top.unit).owner,
           unit: top.unit,
           reason: top.reason,
           allowance: cappedAllowance(scenario, state, top),
@@ -277,6 +277,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
             };
       }
       case 'turnEnd':
+      case 'setAblaze':
       case 'roundBegin':
         throw new Error(`internal: unresolved ${top.t} frame on top of the stack`);
       case 'resolve':
@@ -478,7 +479,7 @@ export function unitOptionsInner(
           name: 'Eruption of Fury',
           kind: 'activated',
           targets: eruptionOfFuryTargets(scenario, state, unit).map((u) => u.id),
-          maxRageDice: Math.min(MAX_ERUPTION_RAGE_DICE, state.players[unit.owner].rageDice ?? 0),
+          maxRageDice: maxEruptionDice(scenario, state, unit),
           weapons: profileOf(scenario, unit)
             .weapons.filter((w) => w.kind === 'melee')
             .map((w) => ({ id: w.id, name: w.name })),
@@ -520,7 +521,14 @@ function placeRules(
     ...(top?.t === 'place' && top.nearerGap ? { nearerGap: top.nearerGap } : {}),
     ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
     ...(top?.t === 'place' && top.replacement?.near
-      ? { replacement: { near: top.replacement.near } }
+      ? {
+          replacement: {
+            near: top.replacement.near,
+            ...(top.replacement.combatOnlyWith
+              ? { combatOnlyWith: top.replacement.combatOnlyWith }
+              : {}),
+          },
+        }
       : {}),
     ...(top?.t === 'place' && top.replacement?.edge !== undefined
       ? { replacement: { edge: top.replacement.edge } }
@@ -540,6 +548,10 @@ function placeRules(
       : {}),
     ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
     ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
+    ...(top?.t === 'place' && top.endCombatOnlyWith
+      ? { endCombatOnlyWith: top.endCombatOnlyWith }
+      : {}),
+    ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   };

@@ -46,6 +46,7 @@ import {
   COMBAT_RANGE,
   DIST_EPS,
   enemiesInCombat,
+  enemiesOrTerrainWithin,
   enemiesWithin,
   footprintsWithin,
   footprintWhollyWithin,
@@ -134,9 +135,7 @@ export function rhythmTargets(scenario: Scenario, state: GameState, unit: UnitSt
   if (state.phase !== 'combat' || !usable(scenario, unit)) return [];
   if (!hasSylvanethAbility(scenario, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
   if (usedThisTurn(state, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
-  const near = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true);
-  const isTerrain = (e: UnitState) => isFactionTerrainUnit(scenario, e);
-  return [...near.filter((e) => !isTerrain(e)), ...near.filter(isTerrain)].map((e) => e.id);
+  return enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE).map((e) => e.id);
 }
 
 /**
@@ -547,6 +546,17 @@ export function relocateViolations(
       if (!enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
         out.push({ code: 'TOO_FAR', message: 'Must be set up in combat.', models: all() });
       }
+      const near = relocate.enemyReach;
+      if (
+        near !== undefined &&
+        !enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), near))
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${near}" of an enemy unit.`,
+          models: all(),
+        });
+      }
       break;
     }
     case 'wrath': {
@@ -580,6 +590,13 @@ export function relocateViolations(
         out.push({
           code: 'TOO_FAR',
           message: `Must be set up wholly within ${range}" of ${anchor?.name ?? 'the target'}.`,
+          models: all(),
+        });
+      } else if (relocate.mutual && !anchorFps.every((a) => footprintWhollyWithin(a, fps, range))) {
+        // Passage Through the Underworlds: wholly within 6" of each other.
+        out.push({
+          code: 'TOO_FAR',
+          message: `${anchor!.name} must be wholly within ${range}" of it too.`,
           models: all(),
         });
       }
@@ -826,6 +843,42 @@ function terrainSetUpViolations(
       out.push({
         code: 'OUTSIDE_TERRITORY',
         message: 'Must be set up wholly within your territory.',
+        models,
+      });
+    }
+  }
+  if (relocate.outsideEnemyTerritory) {
+    const enemy = scenario.battlefield.territories[scenario.sides[opponent(unit.owner)]];
+    if (!fps.every((fp) => enemy.every((poly) => footprintDistanceToPolygon(fp, poly) > 0))) {
+      out.push({
+        code: 'OUTSIDE_TERRITORY',
+        message: 'Must be set up wholly outside enemy territory.',
+        models,
+      });
+    }
+  }
+  const standing = (ids: readonly UnitId[]): UnitState[] =>
+    ids.flatMap((id) => (state.units[id]?.status === 'battlefield' ? [state.units[id]!] : []));
+  if (relocate.apart) {
+    const { units, range } = relocate.apart;
+    for (const other of standing(units)) {
+      if (other.id === unit.id) continue;
+      if (footprintsWithin(fps, unitFootprints(scenario, other), range)) {
+        out.push({
+          code: 'OVERLAP',
+          message: `Must be set up more than ${range}" from ${other.name}.`,
+          models,
+        });
+        break;
+      }
+    }
+  }
+  if (relocate.nearAny) {
+    const { units, range } = relocate.nearAny;
+    if (!standing(units).some((u) => footprintsWithin(fps, unitFootprints(scenario, u), range))) {
+      out.push({
+        code: 'TOO_FAR',
+        message: `Must be set up within ${range}" of a friendly unit.`,
         models,
       });
     }

@@ -55,6 +55,19 @@ describe('turn scoring breakdown', () => {
     ]);
   });
 
+  it('leaves out the first turn the set-up announced when the other player took it', () => {
+    const events: GameEvent[] = [
+      { t: 'roundStart', round: 1 },
+      { t: 'turnStart', player: 0, round: 1 },
+      { t: 'phaseStart', phase: 'hero', player: 0 },
+      { t: 'turnStart', player: 1, round: 1 },
+      { t: 'phaseStart', phase: 'hero', player: 1 },
+      { t: 'phaseStart', phase: 'movement', player: 1 },
+      { t: 'turnStart', player: 0, round: 1 },
+    ];
+    expect(turnScores(events).map((t) => t.player)).toEqual([1]);
+  });
+
   it('finishes the last turn of a round when the next round starts, before its choices', () => {
     const events: GameEvent[] = [
       // The session announces the first round and turn; the engine may announce them again.

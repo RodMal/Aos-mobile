@@ -19,6 +19,7 @@ import {
 } from '../query.js';
 import type {
   ActiveEffect,
+  CommandId,
   EffectExpiry,
   FightTier,
   GameState,
@@ -145,6 +146,23 @@ export function formationHidesModel(
 const armyHasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
   scenario.armies[player].battleTraits.some((t) => t.id === id);
 
+/** Each army's own battle traits among `traitDefinitions()`, in registration order. */
+const armyTraits = new WeakMap<
+  readonly { id: string }[],
+  { all: AbilityDefinition[]; own: AbilityDefinition[] }
+>();
+
+function traitsOfArmy(scenario: Scenario, player: PlayerId): AbilityDefinition[] {
+  const all = traitDefinitions();
+  const { battleTraits } = scenario.armies[player];
+  let known = armyTraits.get(battleTraits);
+  if (known?.all !== all) {
+    known = { all, own: all.filter((d) => armyHasTrait(scenario, player, d.id)) };
+    armyTraits.set(battleTraits, known);
+  }
+  return known.own;
+}
+
 function auraDefinitions(): AbilityDefinition[] {
   auraCache ??= [...REGISTRY.values()].filter((d) => d.auraGrants);
   return auraCache;
@@ -157,6 +175,11 @@ function lateAuraDefinitions(): AbilityDefinition[] {
 
 /** Each aura (or late aura) definition's place in its list, by ability id. */
 const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
+/** The answers of `aurasCarried`, each for as long as its ability list has the same length. */
+const aurasKnown = new WeakMap<
+  AbilityDefinition[],
+  WeakMap<readonly { id: string }[], { count: number; defs: AbilityDefinition[] }>
+>();
 
 /**
  * The aura definitions `abilities` carries, in registration order, each once. The same as
@@ -164,6 +187,20 @@ const auraOrders = new WeakMap<AbilityDefinition[], Map<string, number>>();
  * registered aura.
  */
 function aurasCarried(
+  defs: AbilityDefinition[],
+  abilities: readonly { id: string }[],
+): AbilityDefinition[] {
+  let known = aurasKnown.get(defs);
+  if (!known) aurasKnown.set(defs, (known = new WeakMap()));
+  let carried = known.get(abilities);
+  if (carried?.count !== abilities.length) {
+    carried = { count: abilities.length, defs: findAuras(defs, abilities) };
+    known.set(abilities, carried);
+  }
+  return carried.defs;
+}
+
+function findAuras(
   defs: AbilityDefinition[],
   abilities: readonly { id: string }[],
 ): AbilityDefinition[] {
@@ -437,7 +474,10 @@ export function controlScoreBonusOf(scenario: Scenario, state: GameState, unit: 
   for (const eff of state.effects ?? []) {
     add(REGISTRY.get(eff.id)?.effectAuraControlScoreBonus?.(eff, unit, scenario, state));
   }
-  if (penalty < 0 && unitGrants(scenario, state, unit).ignoreNegativeControlScore) return bonus;
+  if (penalty === 0 && bonus === 0) return 0;
+  const grants = unitGrants(scenario, state, unit);
+  if (penalty < 0 && grants.ignoreNegativeControlScore) return bonus;
+  if (bonus > 0 && grants.ignorePositiveControlScore) return penalty;
   return bonus + penalty;
 }
 
@@ -458,8 +498,11 @@ export function controlScoreCap(state: GameState, unit: UnitState, scenario?: Sc
 }
 
 /** Whether `unit` cannot be healed or have slain models returned to it now (Crown of Serpents). */
-export function healingPrevented(state: GameState, unit: UnitState): boolean {
-  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing);
+export function healingPrevented(state: GameState, unit: UnitState, scenario?: Scenario): boolean {
+  if (effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPreventsHealing)) {
+    return true;
+  }
+  return !!scenario && unitGrants(scenario, state, unit).cannotBeHealed === true;
 }
 
 /** Whether `unit` cannot make pile-in moves now (The Crusherguts). */
@@ -739,6 +782,13 @@ export function diceCastEffect(state: GameState, wizard: UnitState): ActiveEffec
   );
 }
 
+/** The effect on `wizard` that sets the value of its next casting roll (Magical Supremacy). */
+export function fixedCastEffect(state: GameState, wizard: UnitState): ActiveEffect | undefined {
+  return (state.effects ?? []).find(
+    (e) => e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectFixedCast !== undefined,
+  );
+}
+
 /** The unmodified hit rolls of 1 `attacker` may re-roll in its current Shoot ability. */
 export function hitOneRerollsOf(scenario: Scenario, state: GameState, attacker: UnitState): number {
   if (shootHookCount === 0) return 0;
@@ -774,12 +824,24 @@ export function afterShoot(ctx: StepCtx, attacker: UnitState): void {
  * `unit` has just used a command (paid for and recorded): true when an effect on it makes the
  * command have no effect (Mantle of Entrails).
  */
-export function commandNegated(ctx: StepCtx, unit: UnitState): boolean {
+export function commandNegated(ctx: StepCtx, unit: UnitState, command?: CommandId): boolean {
   for (const eff of effectsOnUnit(ctx.s, unit.id)) {
     const def = REGISTRY.get(eff.id);
     if (def?.effectNegatesCommand?.(ctx, eff, unit)) return true;
   }
+  for (const eff of ctx.s.effects ?? []) {
+    if (REGISTRY.get(eff.id)?.effectAuraNegatesCommand?.(ctx, eff, unit, command)) return true;
+  }
   return false;
+}
+
+/** An enemy unit has declared a Spell, Summon or Prayer: `caster`'s enemies may react to it. */
+export function enemyMagicDeclared(ctx: StepCtx, caster: UnitState): void {
+  for (const holder of unitsOf(ctx.s, caster.owner === 0 ? 1 : 0)) {
+    for (const a of abilitiesOf(ctx.scenario, holder)) {
+      REGISTRY.get(a.id)?.onEnemyMagicDeclared?.(ctx, holder, caster);
+    }
+  }
 }
 
 /** Runs the abilities of `unit` that act once it has resolved 'Eruption of Fury' (Rusty Grater). */
@@ -986,8 +1048,30 @@ export function pickableToFight(
   for (const a of abilitiesOf(scenario, attacker)) {
     left = REGISTRY.get(a.id)?.fightTargets?.(scenario, state, left) ?? left;
   }
+  for (const eff of effectsOnUnit(state, attacker.id)) {
+    left = REGISTRY.get(eff.id)?.effectFightTargets?.(eff, attacker, left, scenario, state) ?? left;
+  }
   return left;
 }
+
+/** The units of `fighters`, one army's, that can be picked now (Aqshian Sea Nettles). */
+export function fightingFirst(state: GameState, fighters: UnitState[]): UnitState[] {
+  if (!state.effects?.length) return fighters;
+  const first = fighters.filter((u) =>
+    effectsOnUnit(state, u.id).some((eff) => REGISTRY.get(eff.id)?.effectFightsFirst),
+  );
+  return first.length > 0 ? first : fighters;
+}
+
+/** Whether the negative hit and wound modifiers of the attack `sit` are ignored (Adherent of Kir-Nadarr). */
+export const ignoresNegativeHitWound = (
+  scenario: Scenario,
+  state: GameState,
+  sit: AttackSituation,
+): boolean =>
+  (state.effects ?? []).some((eff) =>
+    REGISTRY.get(eff.id)?.effectIgnoresNegativeHitWound?.(eff, sit, scenario, state),
+  );
 
 type RollKind = 'cast' | 'chant' | 'unbind';
 
@@ -1193,12 +1277,36 @@ export function reachedThroughOvergrowth(
   );
 }
 
+/** `abilitiesOf` a unit with enhancements: one list for as long as its profile's is the same. */
+const enhancedAbilities = new WeakMap<
+  readonly object[],
+  { own: readonly { id: string }[]; all: readonly { id: string }[] }
+>();
+
 /** Every ability of `unit`: its warscroll's and those of the enhancements it carries. */
 export function abilitiesOf(scenario: Scenario, unit: UnitState): readonly { id: string }[] {
   const profile = profileOf(scenario, unit);
   const army = scenario.armies[unit.owner].units[unit.armyIndex];
   if (!army || unit.enhancementsLost || army.enhancements.length === 0) return profile.abilities;
-  return [...profile.abilities, ...army.enhancements.map((e) => e.ability)];
+  const enhancements = unit.artefactOff ? otherThanArtefacts(army.enhancements) : army.enhancements;
+  const known = enhancedAbilities.get(enhancements);
+  const count = profile.abilities.length + enhancements.length;
+  if (known?.own === profile.abilities && known.all.length === count) return known.all;
+  const all = [...profile.abilities, ...enhancements.map((e) => e.ability)];
+  enhancedAbilities.set(enhancements, { own: profile.abilities, all });
+  return all;
+}
+
+type Enhancements = Scenario['armies'][0]['units'][number]['enhancements'];
+const artefactsOut = new WeakMap<Enhancements, Enhancements>();
+/** A unit's enhancements without its artefact of power (Arcane Nullification). */
+function otherThanArtefacts(all: Enhancements): Enhancements {
+  let rest = artefactsOut.get(all);
+  if (!rest) {
+    rest = all.filter((e) => !/artefact/i.test(e.group));
+    artefactsOut.set(all, rest);
+  }
+  return rest;
 }
 
 /**
@@ -1236,8 +1344,8 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     }
   }
 
-  for (const def of traitDefinitions()) {
-    if (def.battleTraitGrants && armyHasTrait(scenario, unit.owner, def.id)) {
+  for (const def of traitsOfArmy(scenario, unit.owner)) {
+    if (def.battleTraitGrants) {
       mergeGrants(grants, def.battleTraitGrants(unit, scenario, state));
     }
   }
@@ -1285,6 +1393,13 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     grants.chargeRollModifier -= grants.chargeRollPenalty ?? 0;
     delete grants.chargeRollPenalty;
     delete grants.chargeDiceFewer;
+  }
+  // Ironshell Barnacles: negative modifiers to run and charge rolls are ignored.
+  if (grants.ignoreNegativeMoveRolls) {
+    grants.chargeRollModifier -= grants.chargeRollPenalty ?? 0;
+    grants.runRollModifier = (grants.runRollModifier ?? 0) - (grants.runRollPenalty ?? 0);
+    delete grants.chargeRollPenalty;
+    delete grants.runRollPenalty;
   }
 
   return grants;
@@ -1391,16 +1506,37 @@ export function saveCannotFail<T extends { save: number }>(
   state: GameState,
   unit: UnitState,
 ): T & { saveCannotFailOn?: number } {
-  const on = unitGrants(scenario, state, unit).saveCannotFailOn;
-  return on === undefined ? defence : { ...defence, saveCannotFailOn: on };
+  const { saveCannotFailOn: on, saveCharacteristic } = unitGrants(scenario, state, unit);
+  // Fortitude of the Earth: a better Save characteristic than the warscroll's.
+  const better = saveCharacteristic !== undefined && saveCharacteristic < defence.save;
+  if (on === undefined && !better) return defence;
+  return {
+    ...defence,
+    ...(better ? { save: saveCharacteristic } : {}),
+    ...(on === undefined ? {} : { saveCannotFailOn: on }),
+  };
 }
+
+/** `unit`'s Save characteristic now: its warscroll's, or a better one an ability gives it. */
+export const saveOf = (scenario: Scenario, state: GameState, unit: UnitState): number =>
+  Math.min(
+    profileOf(scenario, unit).save,
+    unitGrants(scenario, state, unit).saveCharacteristic ?? 7,
+  );
 
 /** The modifier added to each ward roll `unit` makes (an aura's penalty is negative). */
 export function wardRollModifier(scenario: Scenario, state: GameState, unit: UnitState): number {
   return unitGrants(scenario, state, unit).wardRollModifier ?? 0;
 }
 
+const hasAny = (o: object): boolean => {
+  for (const _ in o) return true;
+  return false;
+};
+
 function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
+  // Most grants say no by returning nothing.
+  if (!hasAny(add)) return;
   if (add.maxMove !== undefined) into.maxMove = Math.min(into.maxMove ?? Infinity, add.maxMove);
   if (add.ward !== undefined) {
     into.ward = into.ward === undefined ? add.ward : Math.min(into.ward, add.ward);
@@ -1447,7 +1583,18 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.saveCannotFailOn) {
     into.saveCannotFailOn = Math.min(into.saveCannotFailOn ?? 7, add.saveCannotFailOn);
   }
-  if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
+  if (add.runRollModifier) {
+    into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
+    if (add.runRollModifier < 0) {
+      into.runRollPenalty = (into.runRollPenalty ?? 0) + add.runRollModifier;
+    }
+  }
+  if (add.runReroll) into.runReroll = add.runReroll;
+  if (add.halvesMoveRolls) into.halvesMoveRolls = add.halvesMoveRolls;
+  if (add.ignoreNegativeMoveRolls) into.ignoreNegativeMoveRolls = true;
+  if (add.shotOnlyWithin) {
+    into.shotOnlyWithin = Math.min(into.shotOnlyWithin ?? Infinity, add.shotOnlyWithin);
+  }
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
     into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];
@@ -1461,6 +1608,13 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.freeCommands = [...new Set([...(into.freeCommands ?? []), ...add.freeCommands])];
   }
   if (add.redeployAfterSetUp) into.redeployAfterSetUp = true;
+  if (add.powerThroughUncharged) into.powerThroughUncharged = true;
+  if (add.rallyInCombat) into.rallyInCombat = true;
+  if (add.leashedFury) into.leashedFury = true;
+  if (add.saveCharacteristic) {
+    into.saveCharacteristic = Math.min(into.saveCharacteristic ?? 7, add.saveCharacteristic);
+  }
+  if (add.painRoll) into.painRoll = Math.min(into.painRoll ?? 7, add.painRoll);
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;
@@ -1497,6 +1651,18 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.notTargetableByEnemyShootingOrSpells) into.notTargetableByEnemyShootingOrSpells = true;
   if (add.chantRerollOnes) into.chantRerollOnes = add.chantRerollOnes;
   if (add.cannotUseCommands) into.cannotUseCommands = true;
+  if (add.ignorePositiveControlScore) into.ignorePositiveControlScore = true;
+  if (add.cannotBeHealed) into.cannotBeHealed = true;
+  if (add.castsAfterMiscast) into.castsAfterMiscast = true;
+  if (add.extraRallyPoints) {
+    into.extraRallyPoints = (into.extraRallyPoints ?? 0) + add.extraRallyPoints;
+  }
+  if (add.unmodifiedWoundsFailUpTo) {
+    into.unmodifiedWoundsFailUpTo = Math.max(
+      into.unmodifiedWoundsFailUpTo ?? 0,
+      add.unmodifiedWoundsFailUpTo,
+    );
+  }
   if (add.weaponAbilitiesOff) into.weaponAbilitiesOff = true;
   if (add.weaponWardPenalty) {
     const merged = { ...(into.weaponWardPenalty ?? {}) };
@@ -1513,6 +1679,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.ignoreNegativeCombatHitWound) into.ignoreNegativeCombatHitWound = true;
   if (add.ignoreNegativeShootingHitWound) into.ignoreNegativeShootingHitWound = true;
   if (add.ignorePositiveHitWound) into.ignorePositiveHitWound = true;
+  if (add.ignorePositiveHit) into.ignorePositiveHit = true;
   if (add.ignoreNegativeCharge) into.ignoreNegativeCharge = true;
   if (add.spellWard) into.spellWard = Math.min(into.spellWard ?? 7, add.spellWard);
   if (add.miscastOnLowPair) into.miscastOnLowPair = add.miscastOnLowPair;

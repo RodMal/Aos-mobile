@@ -411,8 +411,14 @@ function anyPhaseReaction(
         : base;
     };
     const mortal = o.ability !== 'groundshaker';
+    // Enemy faction terrain (I831, I833) only when it is the only target.
+    const terrain = (id: string) => Number(isFactionTerrainUnit(engine.scenario, state.units[id]!));
     const ranked = [...(o.targets ?? [])].sort(
-      (a, b) => (mortal ? left(a) - left(b) : 0) || pts(b) - pts(a) || (a < b ? -1 : 1),
+      (a, b) =>
+        terrain(a) - terrain(b) ||
+        (mortal ? left(a) - left(b) : 0) ||
+        pts(b) - pts(a) ||
+        (a < b ? -1 : 1),
     );
     // Free, and Vengeful Forest Spirits hits every enemy within 3 inches (no choice).
     if (o.ability === 'lifebloom' || o.ability === 'vengefulForestSpirits') {
@@ -508,7 +514,8 @@ export function bestAllocations(
 ): { allocations: Allocation[]; value: number } {
   const allocations: Allocation[] = [];
   let value = 0;
-  const deprio = Boolean(opts?.deprioritiseTerrain);
+  // Shots go at faction terrain only when there is nothing better to shoot (I832).
+  const deprio = Boolean(opts?.deprioritiseTerrain) || mode === 'shoot';
   const focusTele = Boolean(opts?.focusTeleporters);
   for (const w of engine.targetOptions(state, unit.id, mode)) {
     const scoreOf = (t: (typeof w.targets)[number]): number => {
@@ -1203,6 +1210,7 @@ function mainAction(
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (staysOutOfCombat(engine, state, unit)) continue;
+        if (opts?.noRoom?.includes(unit.id)) continue;
         const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
         const near = ashBlocked
           ? (() => {

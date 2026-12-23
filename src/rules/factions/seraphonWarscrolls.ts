@@ -87,6 +87,7 @@ import {
   unitDistance,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
@@ -218,9 +219,7 @@ export const DEVOUR_ID = '5c88-899a-7a7b-c3c1';
 
 /** Enemy units in combat with `unit` that Devour can pick. */
 export const devourTargets = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
-  enemiesInCombat(scenario, state, unit).filter(
-    (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e),
-  );
+  combatTargets(scenario, state, unit);
 
 /** Devour's dice against `target`: 3 if it has 10 or more models, else 1. */
 export const devourDice = (target: UnitState): number =>
@@ -389,6 +388,7 @@ const shotMark = (target: UnitId): string => `${ENVENOMED_ID}:shot:${target}`;
 export function envenomedAfterAction(ctx: Ctx, player: PlayerId): void {
   for (const e of ctx.events) {
     if (e.t !== 'attacks' || e.mode !== 'shoot' || e.weapon !== BOLAS) continue;
+    if (isFactionTerrainUnit(ctx.scenario, ctx.s.units[e.target]!)) continue;
     const unit = ctx.s.units[e.attacker];
     if (!unit || unit.owner !== player) continue;
     if (!abilitiesOf(ctx.scenario, unit).some((a) => a.id === ENVENOMED_ID)) continue;
@@ -606,7 +606,6 @@ export const sacredEdificeTargets = (
     (e) =>
       e.owner !== terrain.owner &&
       e.status === 'battlefield' &&
-      !isFactionTerrainUnit(scenario, e) &&
       unitsWithin(scenario, terrain, e, SACRED_EDIFICE_RANGE),
   );
 
@@ -842,10 +841,9 @@ export const cunningSkirmishersTargets = (
   state: GameState,
   unit: UnitState,
 ): UnitState[] =>
-  enemiesInCombat(scenario, state, unit).filter(
+  combatTargets(scenario, state, unit).filter(
     (e) =>
       e.status === 'battlefield' &&
-      !isFactionTerrainUnit(scenario, e) &&
       !hasKeyword(scenario, e, 'MONSTER') &&
       !hasKeyword(scenario, e, 'WAR MACHINE'),
   );
@@ -970,6 +968,7 @@ export function scorchingSplashOptions(
   if (shotAt.length !== 1) return [];
   const target = state.units[shotAt[0]!.slice(prefix.length)];
   if (!target || target.status !== 'battlefield' || isScorched(state, target)) return [];
+  if (isFactionTerrainUnit(scenario, target)) return [];
   return [
     {
       t: 'ability',
@@ -1385,7 +1384,7 @@ registerAbility({
       return false;
     }
     // Designer's Note: a unit that cannot be healed is destroyed instead.
-    if (healingPrevented(ctx.s, unit)) return false;
+    if (healingPrevented(ctx.s, unit, ctx.scenario)) return false;
     const health = profileOf(ctx.scenario, unit).health;
     unit.damage = health;
     addEffect(ctx.s, {

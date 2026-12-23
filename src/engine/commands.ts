@@ -66,7 +66,7 @@ export function useCommandOn(ctx: Ctx, command: CommandId, unit: UnitState): boo
   if (blocker) illegal(blocker);
   payCommand(ctx.scenario, ctx.s, unit.owner, command, unit);
   ctx.events.push({ t: 'command', player: unit.owner, command, unit: unit.id });
-  return !commandNegated(ctx, unit);
+  return !commandNegated(ctx, unit, command);
 }
 
 export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDouble = false): void {
@@ -87,17 +87,35 @@ export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDoubl
     allowance += 6;
     unit.moved = 'run';
   } else if (kind === 'run') {
-    const roll = d6(ctx);
+    const grants = unitGrants(ctx.scenario, s, unit);
+    let roll = d6(ctx);
+    ctx.events.push({ t: 'roll', player: s.active, label: 'Run', dice: [roll] });
+    // Surge Forward: a run roll below the average is re-rolled.
+    if (grants.runReroll && roll <= 3) {
+      roll = d6(ctx);
+      ctx.events.push({
+        t: 'note',
+        text: `${unit.name} re-rolls its run roll (${grants.runReroll}).`,
+      });
+      ctx.events.push({ t: 'roll', player: s.active, label: 'Run', dice: [roll] });
+    }
     dice.push(roll);
-    const mod = unitGrants(ctx.scenario, s, unit).runRollModifier ?? 0;
-    allowance += Math.max(0, roll + mod);
+    const mod = grants.runRollModifier ?? 0;
+    // Counter-current: the roll is halved, rounding up, before modifiers.
+    const base = grants.halvesMoveRolls ? Math.ceil(roll / 2) : roll;
+    allowance += Math.max(0, base + mod);
     // A run is committed once the die is rolled, whether or not the unit then moves.
     unit.moved = 'run';
-    ctx.events.push({ t: 'roll', player: s.active, label: 'Run', dice: [roll] });
+    if (grants.halvesMoveRolls) {
+      ctx.events.push({
+        t: 'note',
+        text: `${grants.halvesMoveRolls}: the run roll is halved to ${base}.`,
+      });
+    }
     if (mod) {
       ctx.events.push({
         t: 'note',
-        text: `Run roll ${mod > 0 ? '+' : ''}${mod}: ${Math.max(0, roll + mod)}.`,
+        text: `Run roll ${mod > 0 ? '+' : ''}${mod}: ${Math.max(0, base + mod)}.`,
       });
     }
   }
@@ -113,11 +131,13 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
   const dice = d6s(ctx, RALLY_ROLLS + (grants.extraRallyRolls ?? 0));
   ctx.events.push({ t: 'roll', player: unit.owner, label: 'Rally', dice });
   // Icon of Slaughter with a Hag Queen: D3 more rally points.
-  const extra = grants.rallyPointsD3 ? rollD3(ctx, unit.owner, 'Icon of Slaughter') : 0;
+  const extra =
+    (grants.rallyPointsD3 ? rollD3(ctx, unit.owner, 'Icon of Slaughter') : 0) +
+    (grants.extraRallyPoints ?? 0);
   const health = profileOf(ctx.scenario, unit).health;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
   // Crown of Serpents: no healing and no slain models returned.
-  let points = healingPrevented(s, unit) ? 0 : rallyPoints(dice) + extra;
+  let points = healingPrevented(s, unit, ctx.scenario) ? 0 : rallyPoints(dice) + extra;
   const spend = rallySpend(points, health, dead.length, unit.damage);
   let returned = 0;
   for (const i of dead.slice(0, spend.returnModels)) {
@@ -323,8 +343,10 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     const low = all.indexOf(Math.min(...all));
     return all.filter((_, i) => i !== low);
   };
-  const keptSum = (): number =>
+  const diceSum = (): number =>
     discard ? kept().reduce((a, b) => a + b, 0) : dice[0] + dice[1] + extra + third;
+  // Counter-current: the roll is halved, rounding up, before modifiers.
+  const keptSum = (): number => (grants.halvesMoveRolls ? Math.ceil(diceSum() / 2) : diceSum());
   let extra = extraDie();
   let third = moreDie();
   let roll = Math.max(0, keptSum() + mod);
@@ -360,6 +382,12 @@ export function rollAndPushCharge(ctx: Ctx, unit: UnitState): number {
     success = reaches(roll);
   }
   ctx.events.push(chargeEvent(unit, dice, oneDie, success));
+  if (grants.halvesMoveRolls) {
+    ctx.events.push({
+      t: 'note',
+      text: `${grants.halvesMoveRolls}: ${unit.name}'s charge roll is halved to ${keptSum()}.`,
+    });
+  }
   if (success) {
     s.stack.push({
       t: 'place',

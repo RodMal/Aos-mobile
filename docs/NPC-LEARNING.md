@@ -1,6 +1,6 @@
 # Learning from real players' games
 
-**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is merged since 2026-12-22, and lost positions (RG7) are in training and in the gate; the rest is to be built.
+**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is merged since 2026-12-22, lost positions (RG7) are in training and in the gate, and games of every rules version replay (RG5); the rest is to be built.
 
 ## In short
 
@@ -43,7 +43,8 @@ Not stored: a name, an email, a location, an account, or the title a player type
 
 - **Keep the raw game, and replay it with the code it was played on.** The version is raised in the same PR as any change that alters a replay, so the last commit on `main` with version N replays every game of version N. No old build needs to be kept: `pnpm games:digest` (RG5) checks that commit out in its own folder and replays there.
 - **Write down what does not depend on the rules.** The replay gives a digest: for each main decision, the evaluation features from both sides; for each choice, what kinds of option there were and which was taken; VP by round; which units died when; the result. Digests from different versions can be added up.
-- **Carry positions forward where they still fit.** A state saved from an old version is used as a starting position only if today's engine accepts it and today's lists are legal; otherwise only its digest counts.
+  Built (`src/ai/train/digest.ts`, `scripts/games-digest.ts`): the digest code is copied into the old commit and runs there, so it imports only what the first stored games' version had. The first 12 games, from rules 38 to 102, all replay, in about 15 seconds.
+- **Carry positions forward where they still fit.** A state saved from an old version is used as a starting position only if today's engine accepts it and today's lists are legal; otherwise only its digest counts. `pnpm lost A=<config> DIGESTS=games/digests.json` plays on from them (`src/ai/train/carry.ts`): every turn of the NPC in the first three rounds, with `HELD_OUT=1` for the held-out third.
 
 Replaying at training time, not in the service, also means the service never has to be deployed again when the rules change.
 

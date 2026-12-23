@@ -6,7 +6,7 @@ The stable guide to this project: goal, the owner's decisions, the code map and 
 
 ## The goal
 
-The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13) and Cities of Sigmar the fourth (CS0 to CS13, 2026-12-14); Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch follow (what is left of them is in `docs/BACKLOG.md`), and Khazalite Holds is the eighth (KH0 to KH9, 2026-12-22, every ability implemented). Their instruction: **make it playable first.**
+The owner wants to play a full game of Warhammer Age of Sigmar 4th edition (General's Handbook 2026-27) on a phone or a desktop browser against a hard computer opponent. First matchup: their Sylvaneth list against their Seraphon list. Daughters of Khaine is the third faction (DK1 to DK9, 2026-12-13) and Cities of Sigmar the fourth (CS0 to CS13, 2026-12-14); Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch follow (what is left of them is in `docs/BACKLOG.md`), Khazalite Holds is the eighth (KH0 to KH9, 2026-12-22, every ability implemented), Nighthaunt the ninth (NH0 to NH9, 2026-12-22, every ability implemented), Lumineth Realm-lords the tenth (LR0 to LR9, 2026-12-23, every ability implemented) and Idoneth Deepkin the eleventh (ID0 to ID8, 2026-12-23, every ability implemented). Their instruction: **make it playable first.**
 
 Three earlier attempts failed by perfecting one layer (data, deployment, rules) without ever reaching a playable game. `docs/PRIOR-ATTEMPTS.md` explains what went wrong and what was reused. Do not repeat it: every milestone must end with something the owner can play on their phone.
 
@@ -72,7 +72,7 @@ All 12 GHB 2026-27 battleplans are implemented (`into-the-fire`, `bloodstained-c
 pnpm install
 pnpm check                  # lint, typecheck, unit tests
 SIM_SEEDS=200 pnpm test:sim # full games with invariants
-pnpm test:strength # the champion gate (M5f), about 5 min unsharded while the champion is v0 (400 games)
+pnpm test:strength # the champion gate (M5f), hours unsharded on a version bump: 2,000 games and every army against every other; CI splits it 12 ways (an hour or more each)
 pnpm test:e2e -- --trace off
 pnpm format
 pnpm dev                    # http://localhost:5173
@@ -135,6 +135,8 @@ In `docs/NPC-HISTORY.md`; read only the section a task names:
 - M5x result (2026-12-06): Carnosaur and Seraphon switches, all left off
 - M5z result (2026-12-06): remaining Seraphon game-plan patterns, all left off
 - GH227 result (2026-12-22): the newer armies play their own tuning (`armies` in `champion.json`)
+- GH227b result (2026-12-22): four of the newer armies deploy better
+- GH227c result (2026-12-23): tournament lists, and new settings for three armies
 
 ## Saved games and the rules version
 
@@ -145,6 +147,10 @@ A saved game is its seed plus its actions, replayed on load, so a rules change c
 - **Private packs** (P1): a record that played a pack carries `packs: [{ id, version }]`; without that pack, or at another version, the start screen says so and offers no Continue. A pack's `version` is its own `RULES_VERSION`; a core bump still makes every save outdated. See `docs/PRIVATE-PACKS.md`.
 - **Shims** (`missingAnswer` in `replay`: Asterisms, Vengeance of Azyr, prayers) only serve saves within one version. Prefer a shim when the missing answer can be supplied exactly; otherwise bump.
 - `pnpm game-hashes` shows whether a change moves the games: a difference you intended is a bump.
+
+### New versions wait for the game (UX1)
+
+A deploy never takes over during a game. The page always holds updates (a flag in the `aos-updates` cache) and `public/sw-hold.js`, run inside the service worker, refuses to install a new version while the flag is there, so the version in use stays even when the app is closed and reopened. `src/ui/update.ts` lifts the hold only from the home screen: by itself when there is no unfinished game, or when the player presses "Update anyway". Saves of finished games carry `over: true`, so an update after the game shows no notice.
 
 ### On-device storage and reset
 

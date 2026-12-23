@@ -70,6 +70,7 @@ import {
   battleDamaged,
   carries,
   foesInCombat,
+  foesToStrike,
   foesNear,
   nearSource,
   part,
@@ -1112,7 +1113,7 @@ activated(
     phase: 'combat',
     turn: 'any',
     limit: 'armyTurn',
-    targets: foesInCombat,
+    targets: foesToStrike,
     use: (ctx, unit, target) => {
       if (abilityRoll(ctx, unit.owner, 'Raging Inferno') < 3) return;
       effectOn(
@@ -1172,7 +1173,7 @@ activated({
   phase: 'combat',
   turn: 'any',
   limit: 'armyTurn',
-  targets: foesInCombat,
+  targets: foesToStrike,
   use: (ctx, unit, target) => {
     const dice = roll2D6(ctx);
     ctx.events.push({ t: 'roll', player: unit.owner, label: 'Lashing Tail', dice });
@@ -1188,7 +1189,7 @@ activated({
   phase: 'combat',
   turn: 'any',
   limit: 'armyTurn',
-  targets: foesInCombat,
+  targets: foesToStrike,
   use: (ctx, unit, target) => {
     if (abilityRoll(ctx, unit.owner, 'Calamitous Crash') < 3) return;
     const dice = d6s(ctx, aliveCount(target));

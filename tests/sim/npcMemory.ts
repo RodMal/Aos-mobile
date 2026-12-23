@@ -43,7 +43,7 @@ export const scriptedOwner: Policy = (e, s) => {
 export const TRAINING_SEEDS = { from: 101, count: 10 };
 // Seeds 1001-1040 since the December 2026 rules (owner, I284); 1001-1020 and 1-20 before.
 export const TEST_SEEDS = { from: 1001, count: 40 };
-/** Added to `TEST_SEEDS` against the baseline: 160 games in all (owner, 2026-12-22, I828). */
+/** Added to `TEST_SEEDS`: 160 games in all (owner, 2026-12-22, I828 and I834). */
 export const MORE_TEST_SEEDS = { from: 3001, count: 40 };
 
 /** The memory after the NPC (the champion) played the owner on the training seeds. */

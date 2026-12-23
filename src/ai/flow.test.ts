@@ -72,7 +72,7 @@ describe('the movement plan of a tuned army (GH227)', () => {
     s.active = 0;
     const advances = (c: NpcConfig) =>
       movementCandidates(engine, s, c, 0).filter((m) => m.why === 'advance');
-    expect(advances(loadChampion())).toEqual([]);
+    expect(advances(tuned({ objectiveAdvance: false }))).toEqual([]);
     expect(advances(tuned({ objectiveAdvance: true })).length).toBeGreaterThan(0);
   });
   it('moves the unit nearest the enemy first', () => {
@@ -90,7 +90,7 @@ describe('the movement plan of a tuned army (GH227)', () => {
     s.active = 0;
     const first = (c: NpcConfig) =>
       plannedMovementAction(engine, s, c, 0, { t: 'move', unit: back!.id, kind: 'normal' });
-    expect(first(loadChampion())).toMatchObject({ t: 'move', unit: back!.id });
+    expect(first(tuned({ frontFirst: false }))).toMatchObject({ t: 'move', unit: back!.id });
     expect(first(tuned({ frontFirst: true }))).toMatchObject({ t: 'move', unit: front!.id });
   });
 });
@@ -101,10 +101,14 @@ describe('tuning by army (GH227)', () => {
     for (const l of [SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_RAPTADON_HUNTERS]) {
       expect(configForArmy(c, l.faction)).toBe(c);
     }
-    const khorne = configForArmy(c, 'blades-of-khorne');
-    expect(khorne.features).toMatchObject({ ...c.features, ...khorne.features });
-    expect(khorne.features.flowMoves).toBe(true);
-    expect(khorne.priors.nodes).toBe(c.priors.nodes);
-    expect(configForArmy(c, 'blades-of-khorne')).toBe(khorne);
+    const daughters = configForArmy(c, 'daughters-of-khaine');
+    expect(daughters.features).toMatchObject({ ...c.features, ...daughters.features });
+    expect(daughters.features.targets).toBe(true);
+    expect(c.features.targets).toBe(false);
+    expect(daughters.priors.nodes).toBe(c.priors.nodes);
+    expect(configForArmy(c, 'daughters-of-khaine')).toBe(daughters);
+    // GH227c: `targets` is off again for the others, and Cities weigh VP as v4 did.
+    expect(configForArmy(c, 'blades-of-khorne').features.targets).toBe(false);
+    expect(configForArmy(c, 'cities-of-sigmar').priors.moveVpPoints).toBe(30);
   });
 });

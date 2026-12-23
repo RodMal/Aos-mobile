@@ -36,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done. Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 
@@ -80,29 +80,22 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Disciples of Tzeentch.
 
-### GH227b The newer armies deploy well
-
-- **Tier**: opus
-- **Touches**: ai
-- **Read**: `src/ai/deployPlan.ts`, the GH227 section of `docs/NPC-HISTORY.md`
-- **Done when**: in games with a deployment phase, the armies tuned in `champion.json` (`armies`) win clearly more against the champion's Sylvaneth and Seraphon than the 20% measured in GH227, on seeds not used to pick the settings, with the Sylvaneth and Seraphon games unchanged. One setting for every army did not work: setting up further forward helped the Ogors and hurt Khazalite Holds.
-
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first) and RG7 (lost positions in training and in the gate, `pnpm lost`).
-
-### RG5 Replay old games with their own rules
-
-- **Tier**: sonnet+review
-- **Touches**: ai, scripts
-- **Done when**: `pnpm games:digest <file>` replays each game at the last commit of `main` with its `RULES_VERSION` and writes digests that later versions can read; a test takes a game from an older version, which today's engine refuses, and gets its result right.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
 ### RG6 The report on what beats the NPC
 
-- **After RG5**
 - **Tier**: sonnet
 - **Touches**: ai, scripts, docs
 - **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
+
+### RG9 The NPC scores Battle Tactics
+
+- **Tier**: opus
+- **Touches**: ai
+- **Read**: `src/ai/tacticPlan.ts`, the RG8 section of `docs/NPC-HISTORY.md`
+- **Done when**: in games with deployment the NPC scores clearly more than its 3 VP a game from Battle Tactics (people score about 17), without losing whole games against the champion over every army. Setting off early for a tactic spot, on its own, did not do it.
 
 ### RG8 Sparring partners from real lists and habits
 
@@ -118,6 +111,7 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 
 ## Later
 
+- **ART1 Figures for units** (owner, 2026-12-22, tabled): replace the flat circles with original 3D figures made in Blender, not copies of the miniatures, rendered as pictures on top of the bases so the base stays visible for measuring. Trial first: five Sylvaneth units, small to monster, on the real board. About 330 units in all, so build body types and vary them. Needs Blender on the owner's PC.
 - M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
 

@@ -11,6 +11,9 @@ import { withOpponent, type OpponentContext } from './opponent.js';
 import championJson from './params/champion.json';
 import { configForArmy, NpcConfigSchema, type NpcConfig } from './params/schema.js';
 import './sylvanethNpc.js';
+import './nighthauntNpc.js';
+import './luminethNpc.js';
+import './idonethNpc.js';
 
 export { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 

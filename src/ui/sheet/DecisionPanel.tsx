@@ -2,9 +2,11 @@
 import { useMemo } from 'react';
 import { aliveCount, unitsOf, type Decision, type UnitOption } from '../../engine/index.js';
 import { ambushUnits } from '../../engine/reserve.js';
+import { useUnitNames } from '../board/layers.js';
 import { dispatch, endPhase, optionLabel, phaseName } from '../game/actions.js';
-import { engine, playerName } from '../game/engine.js';
+import { engine, playerName, scenario } from '../game/engine.js';
 import { useDecision, useGameState, useHuman } from '../game/hooks.js';
+import { scoreNow } from '../game/scoreNow.js';
 import { useUi } from '../game/uiStore.js';
 import { TacticsPanel } from '../drawers/TacticsDrawer.js';
 
@@ -118,6 +120,7 @@ export function ReadyUnits({ label, only }: { label: string; only?: 'fight' }) {
       }),
     [state, human, only],
   );
+  const names = useUnitNames(state);
   if (ready.length === 0) return null;
   const choose = (id: string) => {
     const ui = useUi.getState();
@@ -132,7 +135,7 @@ export function ReadyUnits({ label, only }: { label: string; only?: 'fight' }) {
       <span className="ready-label">{label}</span>
       {ready.map((u) => (
         <button key={u.id} className="chip" data-ready-unit={u.id} onClick={() => choose(u.id)}>
-          {u.name}
+          {names.get(u.id) ?? u.name}
           {u.models.length > 1 && <span className="chip-count">{aliveCount(u)}</span>}
         </button>
       ))}
@@ -192,6 +195,28 @@ export function ArmyCommands() {
   );
 }
 
+/** What the turn would score if it ended now, from the movement phase on. */
+function ScoreNowLine() {
+  const state = useGameState();
+  const human = useHuman();
+  const now = useMemo(() => scoreNow(scenario, state, human), [state, human]);
+  const total = now.objectives + now.tactics;
+  const ending = state.phase === 'end';
+  return (
+    <p className="score-now" data-testid="score-now">
+      {ending ? 'Ending your turn scores ' : 'If your turn ended now: '}
+      <strong>
+        {total} {total === 1 ? 'point' : 'points'}
+      </strong>
+      {total > 0 && ` (objectives ${now.objectives}, battle tactics ${now.tactics})`}.
+      {ending &&
+        (now.barred
+          ? ' No battle tactics on the second of two turns in a row.'
+          : now.open.length > 0 && ` Tactics not met: ${now.open.join(' and ')}.`)}
+    </p>
+  );
+}
+
 export function DecisionPanel() {
   const d = useDecision();
   const human = useHuman();
@@ -209,6 +234,7 @@ export function DecisionPanel() {
       <div className="panel-text">
         <h2 className="panel-title">{title}</h2>
         <p className="panel-hint">{hint}</p>
+        {mine && d.kind === 'main' && d.phase !== 'hero' && <ScoreNowLine />}
       </div>
       {mine && d.kind === 'main' && <ArmyCommands />}
       {mine && d.kind === 'main' && <ReadyUnits label="Can act" />}

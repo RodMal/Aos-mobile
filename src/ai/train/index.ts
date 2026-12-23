@@ -24,6 +24,8 @@ import type { NpcConfig } from '../params/schema.js';
 import { fitLogistic, scaleTo } from './fit.js';
 import { selfPlay, type OrderCounts, type Position, type SelfPlayOptions } from './positions.js';
 
+export { carryForward } from './carry.js';
+export type { GameDigest } from './digest.js';
 export { everyMatchup, matchupEngine, matchupOf, type ListPair } from './engines.js';
 export {
   ownerGamePositions,

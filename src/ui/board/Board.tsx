@@ -4,7 +4,7 @@ import {
   isFactionTerrainUnit,
   modelFootprint,
   unitCentre,
-  unitFootprints,
+  drawnFootprints,
   type GameState,
 } from '../../engine/index.js';
 import { scenario, engine } from '../game/engine.js';
@@ -14,6 +14,8 @@ import { useHuman } from '../game/hooks.js';
 import { assignAll } from '../game/attackPlan.js';
 import { moveModel, translateDraft } from '../game/placementEdit.js';
 import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game/uiStore.js';
+import { ArrowLayer } from './ArrowLayer.js';
+import { FollowLayer, StrikeLabels } from './FollowLayer.js';
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
@@ -21,6 +23,8 @@ import { adjustDrag, hitTest, pick, snapPoint, type HitTarget } from './hitTest.
 import {
   Defs,
   LabelsLayer,
+  AblazeLayer,
+  OptionMarksLayer,
   OvergrowthLayer,
   FlaggedTerrainLayer,
   OvergrowthReachLayer,
@@ -79,7 +83,7 @@ function unitTargets(state: GameState): HitTarget<string>[] {
     .filter((u) => u.status === 'battlefield')
     .map((u) => ({
       key: u.id,
-      footprints: unitFootprints(scenario, u),
+      footprints: drawnFootprints(scenario, u),
       under: isFactionTerrainUnit(scenario, u),
     }));
 }
@@ -155,7 +159,8 @@ export function Board() {
     }
     const t0 = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / 280);
+      // A late frame can carry a time before t0: never run backwards, it throws the table away.
+      const t = Math.max(0, Math.min(1, (now - t0) / 280));
       const e = 1 - (1 - t) ** 3;
       viewRef.current = lerpView(from, target, e);
       refs.schedule();
@@ -246,6 +251,25 @@ export function Board() {
           ];
           const hit = hitTest(targets, at, slop)[0];
           if (hit) ui.terrainPick.onPick(hit.key);
+          return;
+        }
+        if (ui.promptPick && !ui.promptHidden) {
+          // A reaction waits in the sheet: a unit it offers is picked, any other one is shown.
+          const wanted = new Set(ui.promptPick.candidates);
+          const hit = hitTest(
+            units.filter((u) => wanted.has(u.key)),
+            at,
+            slop,
+          )[0];
+          if (hit) {
+            ui.promptPick.onPick(hit.key);
+            return;
+          }
+          const other = hitTest(units, at, slop)[0];
+          if (other) {
+            ui.select(other.key);
+            ui.setPromptHidden(true);
+          }
           return;
         }
         if (ui.attack) {
@@ -366,6 +390,7 @@ export function Board() {
         return u && u.status === 'battlefield' ? u.models.filter((m) => m.alive) : [];
       });
       if (points.length === 0) return;
+      if (camera.onlyIfHidden && points.every((p) => isVisible(v, p, vp))) return;
       userMoved.current = true;
       const framed = frameView(v, points, vp, FOCUS_SCALE);
       const scale = clampScale(framed.scale, vp, table, rot);
@@ -404,10 +429,15 @@ export function Board() {
         <RangeLayer />
         <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
+        <AblazeLayer />
+        <OptionMarksLayer />
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
+        <FollowLayer />
+        <ArrowLayer />
         <LabelsLayer rot={rot} />
+        <StrikeLabels rot={rot} />
         <MeasureLayer rot={rot} />
       </g>
     </svg>

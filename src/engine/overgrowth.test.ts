@@ -10,6 +10,8 @@ import {
   overgrowthReach,
   type GameState,
 } from './index.js';
+import { modelsOutsideOvergrowth, terrainFeatures, whollyWithinFeature } from './overgrowth.js';
+import { unitFootprints } from './query.js';
 import { editable, keepOnly, placeUnit, startGame } from './test-helpers.js';
 
 const scenario = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, SERAPHON_SUNCLAW_STARHOST]);
@@ -137,6 +139,103 @@ describe('creeping overgrowth range', () => {
     placeUnit(scenario, s, WYLDWOOD, 4, 12);
     expect(overgrownTokenIds(scenario, s, 0)).toHaveLength(9);
     expect(inCreepingOvergrowth(scenario, s, krox, 0)).toBe(true);
+  });
+
+  describe('the reaches of all features with a token are one area (owner, I829)', () => {
+    /** The usual armies on a table whose only terrain is 1" squares centred on `spots`. */
+    function table(spots: [number, number][]) {
+      const terrain = spots.map(([x, y], i) => ({
+        ...scenario.battlefield.terrain[0]!,
+        id: `t${i}`,
+        centre: [x, y] as [number, number],
+        polygon: [
+          [x - 0.5, y - 0.5],
+          [x + 0.5, y - 0.5],
+          [x + 0.5, y + 0.5],
+          [x - 0.5, y + 0.5],
+        ] as [number, number][],
+      }));
+      return { ...scenario, battlefield: { ...scenario.battlefield, terrain } };
+    }
+    const idOf = (name: string) => named(startGame(engine, 1), name).id;
+    const alarielle = (spots: [number, number][], tokens = spots.length) => {
+      const sc = table(spots);
+      const s = arena([idOf('Alarielle the Everqueen')]);
+      const u = named(s, 'Alarielle the Everqueen');
+      placeUnit(sc, s, u.id, 30, 22);
+      s.overgrown = [spots.slice(0, tokens).map((_, i) => `t${i}`), []];
+      return {
+        whole: inCreepingOvergrowth(sc, s, u, 0, true),
+        outside: modelsOutsideOvergrowth(sc, s, 0, [{ i: 0, fp: unitFootprints(sc, u)[0]! }]),
+      };
+    };
+
+    it('a base too wide for one reach fits when two overlapping reaches cover it', () => {
+      const spots: [number, number][] = [
+        [26.4, 22],
+        [33.6, 22],
+      ];
+      // Her base is 6.3" across: 6" from the west feature alone does not cover it.
+      expect(alarielle(spots, 1)).toEqual({ whole: false, outside: [0] });
+      expect(alarielle(spots)).toEqual({ whole: true, outside: [] });
+    });
+
+    it('a base over a gap between two reaches is not covered', () => {
+      const spots: [number, number][] = [
+        [22.4, 22],
+        [37.6, 22],
+      ];
+      expect(alarielle(spots)).toEqual({ whole: false, outside: [0] });
+    });
+
+    it('a base whose edge is covered but not its middle is not covered', () => {
+      // Three reaches of 9" around the base leave a small hole at its centre.
+      const around = (r: number) =>
+        [0, 120, 240].map((a): [number, number] => [
+          30 + r * Math.cos((a * Math.PI) / 180),
+          22 + r * Math.sin((a * Math.PI) / 180),
+        ]);
+      expect(alarielle(around(9.9))).toEqual({ whole: false, outside: [0] });
+      expect(alarielle(around(9.2))).toEqual({ whole: true, outside: [] });
+    });
+
+    it('a unit whose models stand in different reaches is wholly within, one stray model is not', () => {
+      const sc = table([
+        [22, 22],
+        [38, 22],
+      ]);
+      const s = arena([idOf('Spite-Revenants')]);
+      const u = named(s, 'Spite-Revenants');
+      s.overgrown = [['t0', 't1'], []];
+      const at = [18, 21, 24, 36, 39];
+      u.models.forEach((m, i) => Object.assign(m, { x: at[i]!, y: 22 }));
+      expect(inCreepingOvergrowth(sc, s, u, 0, true)).toBe(true);
+      u.models[2]!.x = 30;
+      expect(inCreepingOvergrowth(sc, s, u, 0, true)).toBe(false);
+      const models = unitFootprints(sc, u).map((fp, i) => ({ i, fp }));
+      expect(modelsOutsideOvergrowth(sc, s, 0, models)).toEqual([2]);
+    });
+  });
+
+  it('a large round base that is in by less than its outline corners stick out counts', () => {
+    const s = arena(['0:0']);
+    s.units[WYLDWOOD]!.status = 'reserve';
+    s.overgrown = [['outcrop-e', 'ruin-nw', 'ruin-n'], []];
+    const u = s.units['0:0']!;
+    const outcrop = terrainFeatures(scenario, s).find((f) => f.id === 'outcrop-e')!;
+    // Straight away from the outcrop's corner in the direction of one of the outline's corners.
+    const dir = [Math.cos((52.5 * Math.PI) / 180), Math.sin((52.5 * Math.PI) / 180)] as const;
+    const along = (p: readonly [number, number]) => p[0] * dir[0] + p[1] * dir[1];
+    const corner = [...outcrop.polygon!].sort((a, b) => along(b) - along(a))[0]!;
+    const fp = unitFootprints(scenario, u)[0]!;
+    if (fp.kind !== 'circle') throw new Error('needs a round base');
+    for (const spare of [0.005, -0.005]) {
+      const d = 9 - fp.r - spare;
+      placeUnit(scenario, s, u.id, corner[0] + d * dir[0], corner[1] + d * dir[1]);
+      const fps = unitFootprints(scenario, u);
+      expect(whollyWithinFeature(scenario, outcrop, fps, 9)).toBe(spare > 0);
+      expect(inCreepingOvergrowth(scenario, s, u, 0, true)).toBe(spare > 0);
+    }
   });
 
   it('spells use the scaled range, and Song Of Dread needs the target wholly within it', () => {

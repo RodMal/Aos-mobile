@@ -313,7 +313,7 @@ export function ListBuilder({
             Checked against the General's Handbook 2026-27 rules in the game data: {check.limit}{' '}
             points, regiments, one general, unique units and enhancement limits.
             {LORE_POINTS_COUNTED
-              ? ' Lore points are counted from the faction data; the owner has yet to confirm them.'
+              ? ' Lore points are counted from the faction data and may be off.'
               : ' Lore points are unknown and not counted.'}
           </p>
         </section>

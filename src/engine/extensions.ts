@@ -14,6 +14,7 @@
 import type { Ctx } from './ctx.js';
 import { illegal } from './ctx.js';
 import { dropPreventedRampage } from './abilities/effects.js';
+import { isFactionTerrainUnit } from './query.js';
 import type {
   Action,
   AttackMode,
@@ -105,6 +106,12 @@ export interface EngineExtension {
    */
   endOfPhaseOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
   /**
+   * The army's "Any Shooting Phase" abilities in the opponent's turn, offered once the active player
+   * has finished the phase and Covering Fire has been answered, as `pack` reaction options
+   * (recomputed each time). The answer goes to `useAbility`.
+   */
+  endOfShootingOptions?(scenario: Scenario, state: GameState, player: PlayerId): ReactionOption[];
+  /**
    * The army's "Any Movement Phase" abilities in the opponent's turn, offered with Redeploy once
    * the active player has finished the phase, as `pack` reaction options (recomputed each time).
    * The answer goes to `useAbility`.
@@ -131,6 +138,19 @@ export interface EngineExtension {
     attacker: UnitState,
     mode: AttackMode,
   ): ReactionOption[];
+  /**
+   * `caster`'s casting roll would fail or miscast: the name of the army ability that re-rolls it,
+   * which is then used, or null (Cleansing Rituals).
+   */
+  castReroll?(ctx: Ctx, caster: UnitState): string | null;
+  /** Any unit has successfully cast the spell or summon `abilityId`; its effect comes after. */
+  onSpellCast?(
+    ctx: Ctx,
+    player: PlayerId,
+    caster: UnitState,
+    abilityId: string,
+    roll: number,
+  ): void;
   /** The answer to one of the pack's questions; the frame is already popped. */
   onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
@@ -143,6 +163,8 @@ export interface NpcHook {
    * action, or null to let the core NPC choose. Pure and deterministic.
    */
   chooseAction(engine: Engine, state: GameState, player: PlayerId): Action | null;
+  /** Abilities the NPC may spend on enemy faction terrain when nothing else is in reach (I833). */
+  usesOnTerrain?: readonly string[];
 }
 
 const EXTENSIONS: EngineExtension[] = [];
@@ -282,6 +304,20 @@ export function packEndOfMovementOptions(
   );
 }
 
+/** The end-of-shooting-phase options of `player`'s pack army in the opponent's turn. */
+export function packEndOfShootingOptions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  return rampageGate(
+    scenario,
+    state,
+    extensionFor(scenario, player)?.endOfShootingOptions?.(scenario, state, player) ?? [],
+  );
+}
+
 /** The reactions of `charger`'s own pack army to its declared charge (Destined for Battle). */
 export function packOwnChargeOptions(
   scenario: Scenario,
@@ -318,6 +354,20 @@ export function packEnemyAttackOptions(
     state,
     ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [],
   );
+}
+
+/** Tells both armies' packs that `caster` has successfully cast a spell. */
+export function packSpellCast(ctx: Ctx, caster: UnitState, abilityId: string, roll: number): void {
+  if (EXTENSIONS.length === 0) return;
+  for (const p of [0, 1] as const) {
+    extensionFor(ctx.scenario, p)?.onSpellCast?.(ctx, p, caster, abilityId, roll);
+  }
+}
+
+/** The army ability that re-rolls `caster`'s failed casting roll, now used, or null. */
+export function packCastReroll(ctx: Ctx, caster: UnitState): string | null {
+  if (EXTENSIONS.length === 0) return null;
+  return extensionFor(ctx.scenario, caster.owner)?.castReroll?.(ctx, caster) ?? null;
 }
 
 const opponentOf = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);
@@ -426,6 +476,30 @@ export function packOrFallback(
   return packNpcAction(engine, state) ?? fallback(engine, state);
 }
 
+/**
+ * `engine` as an NPC hook sees it: combat phase abilities that could pick enemy faction terrain
+ * (I833) name only the units, and are left out when the terrain is the only target, except those
+ * in `keep`. A person may still pick the terrain.
+ */
+function withoutTerrainTargets(engine: Engine, keep: readonly string[]): Engine {
+  const isTerrain = (state: GameState, id: string): boolean =>
+    Boolean(state.units[id]) && isFactionTerrainUnit(engine.scenario, state.units[id]!);
+  return {
+    ...engine,
+    decision(state) {
+      const d = engine.decision(state);
+      if (d?.kind !== 'reaction') return d;
+      const options = d.options.flatMap((o) => {
+        if (o.ability !== 'pack' || !o.targets?.some((t) => isTerrain(state, t))) return [o];
+        const units = o.targets.filter((t) => !isTerrain(state, t));
+        if (units.length > 0) return [{ ...o, targets: units }];
+        return keep.includes(o.abilityId ?? '') ? [o] : [];
+      });
+      return { ...d, options };
+    },
+  };
+}
+
 /** The first pack NPC answer for the player who must decide, or null (no pack, or it passes). */
 export function packNpcAction(engine: Engine, state: GameState): Action | null {
   if (NPC_HOOKS.length === 0) return null;
@@ -433,7 +507,8 @@ export function packNpcAction(engine: Engine, state: GameState): Action | null {
   if (!d) return null;
   for (const hook of NPC_HOOKS) {
     if (!appliesTo(engine.scenario, d.player, hook.factions)) continue;
-    const action = hook.chooseAction(engine, state, d.player);
+    const seen = withoutTerrainTargets(engine, hook.usesOnTerrain ?? []);
+    const action = hook.chooseAction(seen, state, d.player);
     if (action) return action;
   }
   return null;

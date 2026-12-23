@@ -51,6 +51,8 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   rightMotivation: 'The Right Motivation',
   silverSummoner: 'Silver Summoner',
   summonDaemonsOfTzeentch: 'Summon Daemons of Tzeentch',
+  etherealTranslocation: 'Ethereal Translocation',
+  valorousIntervention: 'Valorous Intervention',
   imbuedWithArcaneFire: 'Imbued with Arcane Fire',
   furyOfThePack: 'Fury of the Pack',
 };
@@ -72,6 +74,15 @@ const MOVE_VERB: Record<PlaceReason, string> = {
   replacement: 'is set up as a replacement',
   relocate: 'is set up again',
 };
+
+/** Set-ups, not moves: how far the models came from where they were drawn means nothing. */
+const SET_UPS: ReadonlySet<PlaceReason> = new Set([
+  'deploy',
+  'summon',
+  'setUp',
+  'replacement',
+  'relocate',
+]);
 
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -118,7 +129,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     case 'moved': {
       const dice = ev.dice.length > 0 ? ` (rolled ${ev.dice.join('+')})` : '';
       return {
-        text: `${ctx.unitName(ev.unit)} ${MOVE_VERB[ev.kind]} ${inches(ev.distance)}${dice}`,
+        text: `${ctx.unitName(ev.unit)} ${MOVE_VERB[ev.kind]}${SET_UPS.has(ev.kind) ? '' : ` ${inches(ev.distance)}`}${dice}`,
         kind: 'major',
       };
     }
@@ -192,12 +203,12 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
     case 'chant':
       if (ev.fixed) {
         return {
-          text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (Coatl Familiar: ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ' — answered!' : '.'}`,
+          text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (Coatl Familiar: ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ': answered!' : '.'}`,
           kind: 'major',
         };
       }
       return {
-        text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (rolled ${ev.die}, total ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ' — answered!' : ` (${ev.ritualPoints} ritual pts)`}.`,
+        text: `${ctx.unitName(ev.unit)} chants ${ev.ability} (rolled ${ev.die}, total ${ev.total} vs ${ev.targetValue}+)${ev.answered ? ': answered!' : ` (${ev.ritualPoints} ritual points).`}`,
         kind: 'major',
       };
     case 'banish':
@@ -234,29 +245,49 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
             : `Game over: ${ctx.playerName(ev.winner)} win ${ev.vp[0]}–${ev.vp[1]}`,
         kind: 'heading',
       };
-    case 'note':
+    case 'note': {
+      // The engine knows the sides by number; the log calls them by their army.
+      const text = ev.text.replace(/\bPlayer ([12])\b/g, (_, n: string) =>
+        ctx.playerName(n === '1' ? 0 : 1),
+      );
       return ev.turnEnd === undefined
-        ? { text: ev.text, kind: 'minor' }
-        : { text: ev.text, kind: 'major', player: ev.turnEnd };
+        ? { text, kind: 'minor' }
+        : { text, kind: 'major', player: ev.turnEnd };
+    }
   }
 }
 
 /** `declare:` or `spell:<unit id>:<spell name>`; unit ids hold colons ("1:6", "m:1:...") so they are matched whole. */
 const SPELL_TRIGGER = /^(?:declare|spell|chant|ownUnbind):(m:\d+:[^:]+|\d+:[^:]+):(.*)$/;
 
+/** The same for a trigger that names a unit and no spell, with what follows the unit's id. */
+const UNIT_TRIGGER =
+  /^(spell|move|pain|shoot|fight|charge|ownCharge|ambush):(m:\d+:[^:]+|\d+:[^:]+|[^:]+)(?::(.*))?$/;
+
 /** The unit that caused a reaction (the caster, mover, shooter or fighter), if there is one. */
 export function triggerUnit(trigger: string): string | null {
   const declared = SPELL_TRIGGER.exec(trigger);
   if (declared) return declared[1]!;
-  const m = /^(?:spell|move|pain|shoot|fight|charge|ambush):([^:]+)/.exec(trigger);
-  return m ? m[1]! : null;
+  return UNIT_TRIGGER.exec(trigger)?.[2] ?? null;
 }
 
-/** A reaction trigger such as "shoot:1:5" in words. */
-export function reactionText(trigger: string, ctx: LogContext): string {
+/** "A", "A and B" or "A, B and C". */
+function listed(names: string[]): string {
+  return names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** A reaction trigger such as "shoot:1:5" in words, with the units it aims at when known. */
+export function reactionText(
+  trigger: string,
+  ctx: LogContext,
+  targets: readonly string[] = [],
+): string {
+  const at = listed(targets.map((id) => ctx.unitName(id)));
   if (trigger.startsWith('spell:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
-    return `${casterId ? ctx.unitName(casterId) : 'Enemy Wizard'} cast ${abilityName ?? 'a spell'}. Unbind?`;
+    return `${casterId ? ctx.unitName(casterId) : 'Enemy Wizard'} cast ${abilityName ?? 'a spell'}${at ? ` on ${at}` : ''}. Unbind?`;
   }
   if (trigger.startsWith('ownUnbind:')) {
     const [, casterId, abilityName] = SPELL_TRIGGER.exec(trigger) ?? [];
@@ -271,12 +302,15 @@ export function reactionText(trigger: string, ctx: LogContext): string {
     return `${casterId ? ctx.unitName(casterId) : 'Your Priest'} rolled a 1 chanting ${abilityName ?? 'a prayer'}. Re-roll it?`;
   }
   if (trigger.startsWith('move:')) {
-    const [, moverId] = trigger.split(':');
+    const moverId = triggerUnit(trigger);
     return `${moverId ? ctx.unitName(moverId) : 'Enemy unit'} finished a move nearby.`;
   }
   if (trigger.startsWith('pain:')) {
-    const [, unitId, amount] = trigger.split(':');
+    const [, , unitId, amount] = UNIT_TRIGGER.exec(trigger) ?? [];
     return `${unitId ? ctx.unitName(unitId) : 'Your unit'} is about to take ${amount} damage. Fight Through the Pain?`;
+  }
+  if (trigger.startsWith('ownCharge:')) {
+    return `${ctx.unitName(triggerUnit(trigger)!)} is about to charge. You may use an ability before the charge roll.`;
   }
   if (trigger === 'end:turn') {
     return 'The turn is ending. You may set up a unit that charged again.';
@@ -296,8 +330,8 @@ export function reactionText(trigger: string, ctx: LogContext): string {
   const m = /^(shoot|fight|charge):(.+)$/.exec(trigger);
   if (!m) return trigger;
   const verb = {
-    shoot: 'is about to shoot',
-    fight: 'is about to fight',
+    shoot: at ? `is about to shoot ${at}` : 'is about to shoot',
+    fight: at ? `is about to attack ${at}` : 'is about to fight',
     charge: 'is charging',
   }[m[1] as 'shoot' | 'fight' | 'charge'];
   return `${ctx.unitName(m[2]!)} ${verb}.`;

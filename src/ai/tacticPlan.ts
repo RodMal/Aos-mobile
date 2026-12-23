@@ -42,6 +42,7 @@ import {
   objectiveWhollyOutsideFriendlyTerritory,
   type ActiveTacticTier,
 } from '../rules/core/tactics/shared.js';
+import { ablazeOf, burnables, SCORCHED_EARTH_ID } from '../rules/core/tactics/scorchedEarth.js';
 
 export interface TacticPoint {
   x: number;
@@ -69,6 +70,12 @@ interface ActiveCard {
   tier: ActiveTacticTier;
 }
 
+/** Something to set ablaze or hold, as a circle: a unit within `reach` of the centre contests it. */
+interface TacticGoal extends TacticPoint {
+  reach: number;
+  outside: boolean;
+}
+
 export interface TacticPlanCtx {
   engine: Engine;
   state: GameState;
@@ -87,6 +94,10 @@ export interface TacticPlanCtx {
   burningHeroes?: boolean;
   /** Grid points (1") in the 0–6" strip outside friendly territory, with their distance to it. */
   strip: { x: number; y: number; d: number }[];
+  /** Scorched Earth: what is not ablaze yet, the Places of Power, and how far along it is. */
+  burnables: TacticGoal[];
+  places: TacticGoal[];
+  ablaze: { had: number; hadOutside: number; left: number };
 }
 
 const dist = (a: TacticPoint, b: TacticPoint): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -189,7 +200,9 @@ export function buildTacticPlanCtx(
   const { width: w, height: h } = scenario.battlefield;
   const cx = w / 2;
   const cy = h / 2;
+  const scorched = scorchedGoals(engine, state, player, cards);
   return {
+    ...scorched,
     engine,
     state,
     player,
@@ -214,6 +227,48 @@ export function buildTacticPlanCtx(
       spots && cards.some((c) => c.id === SIEGE_OF_ASHES_ID && c.tier === 'affray')
         ? computeStrip(w, h, ownPolys)
         : [],
+  };
+}
+
+/** The goals of the Scorched Earth card, or none without it. */
+function scorchedGoals(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  cards: readonly ActiveCard[],
+): Pick<TacticPlanCtx, 'burnables' | 'places' | 'ablaze'> {
+  if (!cards.some((c) => c.id === SCORCHED_EARTH_ID)) {
+    return { burnables: [], places: [], ablaze: { had: 0, hadOutside: 0, left: 0 } };
+  }
+  const { scenario } = engine;
+  const { terrain, objectives } = scenario.battlefield;
+  // The short side of a feature's box: a unit that close contests it from any side.
+  const reachOf = (id: string): number => {
+    const o = objectives.find((x) => x.id === id);
+    if (o) return o.radius;
+    const t = terrain.find((x) => x.id === id)!;
+    return (
+      3 +
+      Math.min(...t.polygon.map((p) => Math.hypot(p[0] - t.centre[0], p[1] - t.centre[1]))) * 0.6
+    );
+  };
+  const all = burnables(scenario, state, player);
+  const done = ablazeOf(state, player);
+  const goal = (b: { id: string; x: number; y: number; outside: boolean }): TacticGoal => ({
+    x: b.x,
+    y: b.y,
+    outside: b.outside,
+    reach: reachOf(b.id),
+  });
+  const power = terrain.filter((t) => t.traits.includes('placeOfPower')).map((t) => t.id);
+  return {
+    burnables: all.filter((b) => !done.includes(b.id)).map(goal),
+    places: all.filter((b) => power.includes(b.id)).map(goal),
+    ablaze: {
+      had: all.filter((b) => done.includes(b.id)).length,
+      hadOutside: all.filter((b) => b.outside && done.includes(b.id)).length,
+      left: all.filter((b) => b.outside && !done.includes(b.id)).length,
+    },
   };
 }
 
@@ -632,6 +687,25 @@ export function tacticCandidates(
           });
         }
       }
+    } else if (card.id === SCORCHED_EARTH_ID) {
+      // Set Ablaze: the nearest things not yet ablaze. Ignite: the Places of Power.
+      if (unit.shot || unit.fought) continue;
+      const goals =
+        card.tier === 'strike'
+          ? tctx.places
+          : tctx.burnables.filter((b) => b.outside || card.tier === 'affray');
+      const near = goals
+        .map((b) => ({ b, d: dist(from, b) }))
+        .sort((a, z) => a.d - z.d)
+        .slice(0, 3);
+      for (const { b, d } of near) {
+        // Just inside the 3" that contests it, on the near side.
+        const back = Math.min(d, b.reach + r - 1);
+        push({
+          x: b.x + ((from.x - b.x) / (d || 1)) * back,
+          y: b.y + ((from.y - b.y) / (d || 1)) * back,
+        });
+      }
     } else if (card.id === SMOKESCREEN_ID && card.tier === 'domination') {
       for (const o of activeObjectives(scenario, state)) {
         if (objectiveInEnemyTerritory(scenario, player, o)) push(o, 0);
@@ -820,6 +894,8 @@ export function tacticPlanScore(
         });
         if (met) score += tacticVp;
       }
+    } else if (card.id === SCORCHED_EARTH_ID) {
+      score += scorchedScore(tctx, positions, card.tier);
     } else if (card.id === SMOKESCREEN_ID && card.tier === 'domination') {
       const enemyObjs = activeObjectives(scenario, state).filter((o) =>
         objectiveInEnemyTerritory(scenario, player, o),
@@ -838,6 +914,54 @@ export function tacticPlanScore(
       }
     }
   }
+  return score;
+}
+
+/** Of a tactic's VP: what each thing set ablaze on the way to it is worth. */
+const ABLAZE_SHARE = 0.3;
+
+/** Scorched Earth: what the planned positions set ablaze at the end of the turn, and its tactics. */
+function scorchedScore(
+  tctx: TacticPlanCtx,
+  positions: readonly PlanUnitPos[],
+  tier: ActiveTacticTier,
+): number {
+  const { tacticVp } = tctx;
+  // A unit in combat attacks this turn, so it sets nothing ablaze.
+  const free = positions.filter((p) => !p.engaged && !p.unit.shot && !p.unit.fought);
+  const used = new Set<UnitId>();
+  let arrived = 0;
+  let lit = 0;
+  let litOutside = 0;
+  const goals = [...tctx.burnables].sort((a, b) => Number(b.outside) - Number(a.outside));
+  for (const b of goals) {
+    if (lit >= 3) break;
+    const by = free.find(
+      (p) =>
+        !used.has(p.unit.id) &&
+        !(p.unit.setUpThisTurn && arrived > 0) &&
+        dist(p.at, b) <= b.reach + p.r,
+    );
+    if (!by) continue;
+    used.add(by.unit.id);
+    if (by.unit.setUpThisTurn) arrived++;
+    lit++;
+    if (b.outside) litOutside++;
+  }
+  const { had, hadOutside, left } = tctx.ablaze;
+  let score = 0;
+  if (tier === 'affray') {
+    const need = 3 - had;
+    if (lit >= need && hadOutside + litOutside >= 2) score += tacticVp;
+    else score += tacticVp * ABLAZE_SHARE * Math.min(lit, need);
+  } else if (tier === 'strike') {
+    const held = tctx.places.filter((t) =>
+      positions.some((p) => dist(p.at, t) <= t.reach + p.r),
+    ).length;
+    score += (tacticVp * ABLAZE_SHARE * held) / Math.max(1, tctx.places.length);
+  } else if (litOutside >= left) score += tacticVp;
+  // What burns now counts toward Incinerate later.
+  if (tier !== 'affray') score += (tacticVp * litOutside) / Math.max(3, 2 * left);
   return score;
 }
 

@@ -34,6 +34,8 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
+  enemiesOrTerrainWithin,
 } from '../../engine/query.js';
 import { relocateGap } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -113,14 +115,20 @@ export function abilityRoll(ctx: Ctx, player: PlayerId, label: string): number {
 const attacksWith = (sit: AttackSituation, unit: UnitState, mode?: 'fight' | 'shoot'): boolean =>
   sit.attacker.id === unit.id && (!mode || sit.mode === mode);
 
-/** Enemy units on the battlefield that this unit's shooting damaged this turn. */
-export const shotThisTurn = (_scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
-  (thisTurn(state, unit.owner)?.shot[unit.id] ?? []).flatMap((id) =>
-    state.units[id]?.status === 'battlefield' ? [state.units[id]!] : [],
-  );
+/** Enemy units on the battlefield that this unit's shooting damaged this turn (never terrain, I832). */
+export const shotThisTurn = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
+  (thisTurn(state, unit.owner)?.shot[unit.id] ?? []).flatMap((id) => {
+    const target = state.units[id];
+    return target?.status === 'battlefield' && !isFactionTerrainUnit(scenario, target)
+      ? [target]
+      : [];
+  });
 
 export const foesInCombat = (scenario: Scenario, state: GameState, unit: UnitState): UnitState[] =>
   enemiesInCombat(scenario, state, unit);
+
+/** The enemies a combat phase ability can pick: `foesInCombat` and enemy faction terrain (I833). */
+export const foesToStrike = combatTargets;
 
 /** +`value` to a roll of the unit's own attacks while it has any grudge marks. */
 export const whileGrudging = (
@@ -1502,7 +1510,7 @@ activated({
   phase: 'combat',
   turn: 'any',
   limit: 'armyTurn',
-  targets: foesInCombat,
+  targets: foesToStrike,
   use: (ctx, unit, target) =>
     ask(ctx, opponent(unit.owner), CRUSHING_KEY, {
       title: CRUSHING,
@@ -1558,7 +1566,8 @@ activated(
     turn: 'any',
     limit: 'armyTurn',
     can: (_sc, _s, unit) => unit.charged,
-    targets: (sc, s, unit) => foesNear(sc, s, unit, 1),
+    targets: (sc, s, unit) =>
+      enemiesOrTerrainWithin(sc, s, unit, 1).filter((e) => isUnitVisible(sc, s, unit, e)),
     use: (ctx, unit, target) => {
       if (abilityRoll(ctx, unit.owner, 'Shield Strike') < 3) return;
       lay(ctx, unit, target.id, SHIELD_STRIKE_ID, 'Shield Strike', 'turn');

@@ -6,7 +6,8 @@
  *   pnpm selfplay A=baseline B=baseline LISTS=dok,seraphon   # other armies (default sylvaneth,seraphon)
  *
  * Armies: `sylvaneth`, `seraphon`, `sunclaw`, `dok`, `cos`, `ogor` (Maw-Cult Fanatics, OM8),
- * `khorne` (Khornate Legion, BK8), `khazalite` (Boats and Hoes, KH8), `tzeentch` (Malevolent
+ * `khorne` (Khornate Legion, BK8), `khazalite` (Boats and Hoes, KH8), `nighthaunt` (Quicksilver Gheists, NH8),
+ * `lumineth` (Aelementor Guardians, LR8), `idoneth` (Akhelian Beastmasters, ID8), `tzeentch` (Malevolent
  * Schemers, DT8).
  *
  * `seraphon` is the owner's Raptadon Hunters list (`SIM_LISTS`, D1h); `sunclaw` is the earlier
@@ -24,7 +25,10 @@ import {
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  IDONETH_AKHELIAN_BEASTMASTERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
+  LUMINETH_AELEMENTOR_GUARDIANS,
+  NIGHTHAUNT_QUICKSILVER_GHEISTS,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_RAPTADON_HUNTERS,
   SERAPHON_SUNCLAW_STARHOST,
@@ -64,6 +68,9 @@ const LIST_KEYS: Record<string, [string, ArmyList]> = {
   khorne: ['Blades of Khorne', BLADES_OF_KHORNE_KHORNATE_LEGION],
   khazalite: ['Khazalite Holds', KHAZALITE_HOLDS_BOATS_AND_HOES],
   tzeentch: ['Disciples of Tzeentch', DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS],
+  nighthaunt: ['Nighthaunt', NIGHTHAUNT_QUICKSILVER_GHEISTS],
+  lumineth: ['Lumineth Realm-lords', LUMINETH_AELEMENTOR_GUARDIANS],
+  idoneth: ['Idoneth Deepkin', IDONETH_AKHELIAN_BEASTMASTERS],
 };
 const lists = (args.LISTS ?? 'sylvaneth,seraphon').split(',').map((k) => {
   const l = LIST_KEYS[k];
