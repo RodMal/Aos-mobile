@@ -103,7 +103,7 @@ import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import { opponentPolicy } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
-import { moveTowards, sweepPlacement } from './placement.js';
+import { hasChargeRoom, moveTowards, sweepPlacement } from './placement.js';
 import {
   forkChance,
   pickBest,
@@ -134,6 +134,9 @@ export const HERO_OFF = {
   powerThrough: 64,
   reactions: 128,
 } as const;
+
+/** The charge roll a Counter-charge must have room for (2D6 rolls this or more 28% of the time). */
+const GOOD_CHARGE_ROLL = 9;
 
 const SALT = {
   magic: 501,
@@ -1370,6 +1373,13 @@ function reactionChoice(
   // 2. Counter-charge (2 CP, enemy charge phase): only consider melee units within realistic range.
   if (hasCmd('counterCharge')) {
     if (isOff(config, HERO_OFF.counterCharge)) return baseline;
+    // 2 CP for a charge that other units leave no room for, even on a good roll, is thrown away.
+    const hasRoom = (id: UnitId): boolean =>
+      !opts.smartCharge || hasChargeRoom(engine, state, id, GOOD_CHARGE_ROLL, opts);
+    const base: Action =
+      baseline.t === 'command' && baseline.command === 'counterCharge' && !hasRoom(baseline.unit)
+        ? { t: 'pass' }
+        : baseline;
     const ranked = d.options
       .filter((o) => o.command === 'counterCharge')
       .map((o) => {
@@ -1387,15 +1397,16 @@ function reactionChoice(
         (x) =>
           !x.ranged && !x.unsafeHero && x.dmg > 0 && x.gap <= (opts.tempoCounterCharge ? 10 : 8.5),
       )
+      .filter((x) => hasRoom(x.o.unit))
       .sort((a, b) => b.dmg / Math.max(2, b.gap) - a.dmg / Math.max(2, a.gap));
     // Skip search when no melee unit is in realistic range and baseline already passes.
-    if (ranked.length === 0 && baseline.t === 'pass') return baseline;
+    if (ranked.length === 0 && base.t === 'pass') return base;
     const maxCc = Math.min(3, Math.floor(prior(config, 'chargeCandidates', 5)));
     const cmds = ranked
       .slice(0, 2)
       .map((x): Action => ({ t: 'command', command: 'counterCharge', unit: x.o.unit }));
-    const candidates = dedupe([baseline, { t: 'pass' }, ...cmds], maxCc);
-    if (candidates.length < 2) return baseline;
+    const candidates = dedupe([base, { t: 'pass' }, ...cmds], maxCc);
+    if (candidates.length < 2) return base;
     const ccSamples = Math.max(2, Math.floor(prior(config, 'heroChargeSamples', 2)));
     return searchBest(
       engine,
