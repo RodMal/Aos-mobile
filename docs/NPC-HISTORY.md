@@ -174,3 +174,36 @@ Both are in the `armies` settings of `champion.json` for Khorne, Cities, Daughte
 Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the back alone took them from 40.0% to 25.0% on the same seeds, and setting up further forward hurt them too (34% to 17%, seeds 401-408). Dropping `deployKeepBonus` was no better for any of the four armies it was tried on. Quick-start games have no deployment phase, so nothing changes there, and Sylvaneth and Seraphon have no settings of their own.
 
 **Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
+
+## NH8 result (2026-12-23): the NPC plays Nighthaunt
+
+`src/ai/nighthauntNpc.ts` uses the abilities of the army's units and sets a unit up again at an unheld objective it could not walk to. Everything else is the core NPC's. All games below: the owner's Quicksilver Gheists list, a deployment phase, champion v5's settings (#291) on both sides, both seats.
+
+**Which rules of thumb help.** The first version also had its own rules for spells, for the Nexuses of Grief (near the fighting, moved by Hungry Crypts) and for the pack's questions. On the same 32 games it won 6 where no hook at all won 10. So each part was switched on and off in a balanced design, against Sylvaneth, Seraphon, Ogor Mawtribes and Khazalite Holds (223 games over all five parts, then 173 over the last three with the first two on; give or take one standard error):
+
+| Part                          | Games | VP a game  | Wins         |
+| ----------------------------- | ----- | ---------- | ------------ |
+| Abilities of the units        | 223   | +6.2 (2.0) | +12% (6)     |
+| Setting a unit up again       | 223   | +1.7 (2.0) | +5% (6)      |
+| Nexus near the fighting       | 396   | -1.9 (1.5) | **-11%** (4) |
+| Answers to the pack's choices | 396   | -2.5 (1.5) | -5% (4)      |
+| Spells by a fixed order       | 396   | -1.8 (1.5) | -6% (4)      |
+
+The last three are out. The core NPC casts the spells by its own search, and takes the defaults for the rest.
+
+**The version kept**, against no hook at all, on fresh seeds and all eight other armies: 75 pairs of games (96 planned; the run was cut short by a restart). It wins 65% where no hook wins 43% (+23 points, 6), and scores 9.9 VP a game more (2.1).
+
+| Against             | No hook     | With the hook |
+| ------------------- | ----------- | ------------- |
+| Sylvaneth           | 30% (-8.4)  | 30% (-5.8)    |
+| Seraphon            | 0% (-15.7)  | 30% (-9.9)    |
+| Ogor Mawtribes      | 0% (-17.7)  | 30% (-2.9)    |
+| Khazalite Holds     | 50% (-2.4)  | 80% (+9.5)    |
+| Daughters of Khaine | 90% (+14.3) | 100% (+27.2)  |
+| Cities of Sigmar    | 44% (+2.2)  | 90% (+16.5)   |
+| Blades of Khorne    | 50% (+3.6)  | 75% (+12.0)   |
+| Tzeentch            | 88% (+9.9)  | 100% (+18.8)  |
+
+8 to 10 games a cell, so a single line says little.
+
+**No settings of its own.** `targets` on, with and without the GH227b deployment settings, won 9 and 9.5 of 24 games where v5's settings won 12.5, so Nighthaunt has no section in `champion.json`.
