@@ -276,6 +276,36 @@ describe('Blades of Khorne Bloodbound units (BK6b)', () => {
     expect(won && lost && asked).toBe(true);
   });
 
+  it('Bloodfury goes on with the units still in range when the picked one has moved away', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const s = fresh([WRATH, DRYADS, DRYCHA], 'combat', seed);
+      placeNear(s, WRATH, DRYADS, 1);
+      const pick = bloodfuryTargets(scenario, s, 0)[0]!;
+      const m = s.units[DRYADS]!.models[pick.model]!;
+      placeUnit(scenario, s, DRYCHA, m.x, m.y - 3);
+      s.rng = seed;
+      const ctx = ctxOf(s);
+      EXT.turnEndChoices!(ctx, 0);
+      const frame = s.stack.find((f) => f.t === 'packChoice' && f.key === 'khorneBloodfury');
+      if (frame?.t !== 'packChoice' || frame.options.length < 2) continue;
+      // Another end-of-turn ability takes the other unit away before this question is answered.
+      const attacker = String(frame.data?.unit);
+      const gone = attacker === DRYADS ? DRYCHA : DRYADS;
+      expect(frame.options.map((o) => o.id)).toContain(gone);
+      s.units[gone]!.status = 'destroyed';
+      s.stack = s.stack.filter((f) => f !== frame);
+      const events = ctx.events.length;
+      EXT.onChoice!(ctx, frame, [gone]);
+      const note = ctx.events
+        .slice(events)
+        .find((e) => e.t === 'note' && e.text.startsWith('Bloodfury:'));
+      const name = s.units[attacker]!.name;
+      expect(note?.t === 'note' ? note.text : '').toContain(`attacks ${name}`);
+      return;
+    }
+    throw new Error('no seed asked who Bloodfury hits');
+  });
+
   it('Crimson Haze: +1 Attacks for other Bloodbound units wholly within 12" while it is in combat', () => {
     const s = fresh([WRATH, WARRIORS, DRYADS], 'combat');
     placeNear(s, WRATH, DRYADS, 0.5);

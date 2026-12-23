@@ -19,9 +19,9 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: v4, v3 plus the G2 switches it ships (G2)', () => {
+  it('loads the champion: v5, v4 playing for objectives (RG8)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(4);
+    expect(c.version).toBe(5);
     expect(c.features).toEqual({
       targets: false,
       fightOrder: false,
@@ -36,6 +36,15 @@ describe('NpcConfig schema', () => {
       smartIntervention: true,
       tacticSpots: true,
       seraphonPlanner: true,
+      flowMoves: true,
+      frontFirst: true,
+      objectiveAdvance: true,
+    });
+    expect(c.priors).toMatchObject({
+      moveVpPoints: 60,
+      moveDenyWeight: 1,
+      moveMonsterObjectives: 1,
+      moveAdvanceWeight: 0.5,
     });
     expect(c.priors.moveTacticVpWeight).toBe(3);
     expect(c.priors.interventionMinBanishChance).toBe(0.65);

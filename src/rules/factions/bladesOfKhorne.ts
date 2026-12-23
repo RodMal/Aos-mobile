@@ -3007,13 +3007,26 @@ function useBloodfury(ctx: Ctx, player: PlayerId): void {
     note(ctx, `Bloodfury: ${pick.wrath.name} lost the roll-off.`);
     return;
   }
-  const victims = bloodfuryVictims(scenario, s, pick.enemy, pick.model);
+  askBloodfury(ctx, player, pick.enemy, pick.model, pick.weapon);
+}
+
+/** The other player picks who `model` of `enemy` attacks; with one choice it attacks at once. */
+function askBloodfury(
+  ctx: Ctx,
+  player: PlayerId,
+  enemy: UnitState,
+  model: number,
+  weapon: Weapon,
+): void {
+  const { scenario, s } = ctx;
+  const victims = bloodfuryVictims(scenario, s, enemy, model);
+  if (victims.length === 0) return;
   const least = [...victims].sort(
     (a, b) =>
-      oneModelDamage(scenario, s, pick.enemy, pick.model, a, pick.weapon) -
-      oneModelDamage(scenario, s, pick.enemy, pick.model, b, pick.weapon),
+      oneModelDamage(scenario, s, enemy, model, a, weapon) -
+      oneModelDamage(scenario, s, enemy, model, b, weapon),
   )[0]!;
-  const data = { unit: pick.enemy.id, model: pick.model, weapon: pick.weapon.id };
+  const data = { unit: enemy.id, model, weapon: weapon.id };
   if (victims.length === 1) {
     resolveBloodfury(ctx, data.unit, data.model, data.weapon, least.id);
     return;
@@ -3023,7 +3036,7 @@ function useBloodfury(ctx: Ctx, player: PlayerId): void {
     player: opponent(player),
     key: BLOODFURY_KEY,
     title: 'Bloodfury',
-    prompt: `A model from ${pick.enemy.name} must attack with its ${pick.weapon.name}: pick a visible unit of your army within 3" of it to be attacked (it can be its own unit).`,
+    prompt: `A model from ${enemy.name} must attack with its ${weapon.name}: pick a visible unit of your army within 3" of it to be attacked (it can be its own unit).`,
     options: victims.map((u) => ({ id: u.id, label: u.name })),
     min: 1,
     max: 1,
@@ -3047,9 +3060,12 @@ export function resolveBloodfury(
     ? profileOf(scenario, attacker).weapons.find((w) => w.id === weaponId)
     : undefined;
   if (!attacker || !victim || !base || attacker.status !== 'battlefield') return;
-  if (!attacker.models[model]?.alive || victim.status !== 'battlefield') return;
+  if (!attacker.models[model]?.alive) return;
   if (!bloodfuryVictims(scenario, s, attacker, model).some((u) => u.id === victim.id)) {
-    illegal('Bloodfury: pick a visible unit of your army within 3" of the target.');
+    // The question was asked before other end-of-turn abilities were answered, and one of them
+    // destroyed or moved the unit: ask again with the units within 3" now.
+    askBloodfury(ctx, opponent(attacker.owner), attacker, model, base);
+    return;
   }
   const weapon = usedWeapon(scenario, s, attacker, base);
   const champion = profileOf(scenario, attacker).models[model]?.champion ? 1 : 0;
@@ -4638,7 +4654,10 @@ export function useDrawn(ctx: Ctx, player: PlayerId, unitId: string, targetId: s
   const unit = s.units[unitId];
   const target = unit ? drawnTargets(scenario, s, unit).find((u) => u.id === targetId) : undefined;
   if (!unit || !target || usedThisBattle(s, player, DRAWN_BY_BLOOD_ID)) {
-    illegal('Drawn by Blood: pick an enemy Hero that used a Fight ability this turn.');
+    // The question was asked before other end-of-turn abilities were answered, and one of them
+    // destroyed or removed the Hero: ask again with those that can be picked now.
+    askDrawn(ctx, player);
+    return;
   }
   const undo = snapshotPlayer(s, player);
   markUsedThisBattle(s, player, DRAWN_BY_BLOOD_ID);

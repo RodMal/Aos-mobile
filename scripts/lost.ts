@@ -8,6 +8,7 @@
  *   pnpm lost A=/tmp/a.json,/tmp/b.json N=56 FROM=57       # several challengers, other games
  *   pnpm lost A=/tmp/a.json LISTS=ogor-mawtribes,seraphon  # these armies only
  *   pnpm lost A=/tmp/a.json GAMES=games.json               # games players won against the NPC
+ *   pnpm lost A=/tmp/a.json DIGESTS=games/digests.json     # players' games of any rules version
  *
  * `A` is one or more NpcConfig files (or `champion`), `B` the config they are compared with
  * (default `champion`). `N` self-play games rotate over every ordered pair of `LISTS` (default all
@@ -17,7 +18,9 @@
  *
  * With `GAMES` only the players' games that training may use are played (`isHeldOutGame`);
  * `HELD_OUT=1` plays the held-out third instead, for one last check before a challenger ships.
- * Self-play seeds never fall in the gate's range.
+ * `DIGESTS` (RG5, `pnpm games:digest`) plays on, by the same split, from every NPC turn of the
+ * first three rounds of each game, won or lost, that today's engine still accepts. `RIVAL=<config>`
+ * takes the person's seat instead of `B`. Self-play seeds never fall in the gate's range.
  *
  * The result is deterministic. VP is the mean margin gained over `B`, give or take two standard
  * errors over games. Picking the best of many configs here flatters it: check the winner again on
@@ -28,6 +31,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { withCiBudget } from '../src/ai/gate.js';
 import { loadChampion, NpcConfigSchema, type NpcConfig } from '../src/ai/index.js';
 import {
+  carryForward,
   compareGame,
   compareWholeGames,
   everyMatchup,
@@ -39,6 +43,7 @@ import {
   replayGames,
   summariseLost,
   trainingGameSeed,
+  type GameDigest,
   type LostComparison,
 } from '../src/ai/train/index.js';
 import { BUILT_IN_LISTS, SIM_LISTS } from '../src/data/lists.js';
@@ -66,6 +71,7 @@ if (!args.A) throw new Error('pnpm lost: A=<config file>[,<config file>...] is r
 const names = args.A.split(',');
 const challengers = names.map(config);
 const champion = config(args.B ?? 'champion');
+const rival = args.RIVAL ? config(args.RIVAL) : champion;
 const SAMPLES = Number(args.SAMPLES ?? 2);
 const FROM = Number(args.FROM ?? 1);
 const JOBS = Number(args.JOBS ?? 4);
@@ -133,9 +139,32 @@ function playerRows(file: string, shard: number): Row[] {
     });
 }
 
+function digestRows(file: string, shard: number): Row[] {
+  const all = JSON.parse(readFileSync(file, 'utf8')) as (
+    (GameDigest & { heldOut: boolean }) | { error: string }
+  )[];
+  const mine = all.flatMap((d) =>
+    'error' in d || d.heldOut !== (args.HELD_OUT === '1') ? [] : [d],
+  );
+  const games = mine.flatMap((d) => carryForward(d) ?? []);
+  if (shard === 0) {
+    console.error(
+      `players' games: ${all.length}, ${mine.length} of them in this part (${args.HELD_OUT === '1' ? 'held out' : 'training'}), ${games.length} playable today`,
+    );
+  }
+  // One row a game; the positions are what take time, so each job plays its share of the games.
+  return games
+    .filter((_, i) => i % JOBS === shard)
+    .map((g) => ({ kind: 'lost', results: compareGame(g, challengers, champion, SAMPLES, rival) }));
+}
+
 if (args.SHARD !== undefined) {
   const shard = Number(args.SHARD);
-  const rows = args.GAMES ? playerRows(args.GAMES, shard) : selfPlayRows(shard);
+  const rows = args.DIGESTS
+    ? digestRows(args.DIGESTS, shard)
+    : args.GAMES
+      ? playerRows(args.GAMES, shard)
+      : selfPlayRows(shard);
   process.stdout.write(JSON.stringify(rows.filter((r) => r.results.length > 0)));
 } else {
   const shards = await Promise.all(

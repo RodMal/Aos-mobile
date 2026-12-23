@@ -175,6 +175,39 @@ Together 20% to 33%. Khazalite Holds keep the old deployment: terrain at the bac
 
 **Measured again after the charge fix (#270, `RULES_VERSION` 106)**, which lets models without FLY go round each other, on seeds 601-608 (Cities also 701-712), against the settings on `main` before this change: Ogors 59.4% to 71.9% (32 games each), Khorne 34.4% to 46.9%, Daughters 3.1% to 15.6%, Cities 21.9% to 28.1% (80 games each). The gain holds; for Cities it is within the noise on wins, with a better margin (-15.8 to -10.5). The charge fix helped Khorne by itself.
 
+## The first real games, and champion v5 (RG8, 2026-12-22)
+
+Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
+
+**What beats it.** Points alive stay about level until round 3 in most games; the score does not. A game, on average: the person scores 17 VP from Battle Tactics and the NPC 3; "more objectives than the opponent" gives 16 against 3. After round 1 the NPC usually holds one objective, sometimes two, to the person's two to four, and it seldom takes one back. In the real position looked at first (game 2, which later turned out to be held out) it passed by objectives nobody stood on to declare charges, two of which failed: damage outweighed VP in its movement plan, and Monsters were never offered an objective.
+
+**v5** is v4 with, for every army:
+
+- `moveMonsterObjectives` 1: Monsters may go for an objective too.
+- `moveVpPoints` 60 (was 30) and `moveDenyWeight` 1 (was 0.5): VP, the opponent's included, count for more against damage.
+- `flowMoves`, `frontFirst` and `objectiveAdvance` (`moveAdvanceWeight` 0.5): what GH227 gave the newer armies.
+
+Measured against v4 at the CI budget, rules 106, give or take one standard error. The settings were picked on the training games' positions (6 games, before the charge fix), where they gained 10.9 VP (3.0).
+
+| Test                                                                   | Games | v5's result                                    |
+| ---------------------------------------------------------------------- | ----- | ---------------------------------------------- |
+| Sylvaneth against Seraphon, with deployment, both ways round           | 60    | 60.0% (5.6), +9.1 VP (2.8)                     |
+| The same, quick start                                                  | 60    | 69.2% (5.5), +7.8 VP (2.4)                     |
+| Every army against every other, with deployment, both ways round       | 112   | 54.0% (3.9), +2.3 VP (1.4)                     |
+| The same, quick start                                                  | 112   | 52.7% (3.4), +2.9 VP (1.4)                     |
+| Every army, with deployment, against main after GH227b's deployment    | 112   | 58.9% (3.0), +4.8 VP (1.5)                     |
+| Whole games against v4 with the person's list, deployment, no Tzeentch | 40    | wins 65% where v4 wins 45%, +7.7 VP (3.7)      |
+| Real positions in training, new dice                                   | 36    | wins 42% where v4 wins 28%, +6.3 VP (3.3)      |
+| **Real positions held out** (5 games), looked at once                  | 60    | wins 13% where v4 wins 10%, **+0.25 VP (2.1)** |
+
+- **Against the baseline** (the gate's 400 games, `ladder.json`): 351-1-48, 87.8%, +20.0 VP, where v4 has 71.8%; with deployment 316-8-76, 79.0%, +13.0 VP.
+- **What it shows.** v5 beats v4 in whole games. From positions a person had already won, in games it was not tuned on, it does no better. So it is stronger against the computer; that it is stronger against a person is not shown. The standard errors on real positions count positions, not games, and so are too small.
+- **Twelve games cannot settle it.** They come from one list and two devices. Telling a 10-point gain against people takes about 390 games with each version (`docs/NPC-LEARNING.md`).
+- **Tried on the training positions or whole games and left out:** a higher weight for tactics, `targets` for every army, no bonus for the baseline's move, `moveAdvanceWeight` 1, other evaluation weights, sending several units together at an objective none could take alone, counting the VP of later rounds, and setting off for a Battle Tactic spot several turns away (-1.9 VP, 3.0, in 24 games).
+- **Learning from games (M5m).** The learned v5 against the scripted owner: 62 wins of 80 where v5 without memory has 69 (seeds 1001-1040), 130 of 160 against 136 with seeds 3001-3040 added, and 264 of 320 against 277 with 3001-3120 plus 1001-1040: 4.1 points behind.
+- **The gate found two rule errors.** Bloodfury and Drawn by Blood (Khorne) threw when an end-of-turn answer before theirs had taken their pick away, which stops the game in the app too. Both now ask again.
+- **Next.** Battle Tactics are the widest gap and nothing here closes it. The first round decides most of these games, so deployment matters as much. Disciples of Tzeentch did worse with these settings in the first 6 games tried (-10 VP); check them again when DT8's own plan is in.
+
 ## NH8 result (2026-12-23): the NPC plays Nighthaunt
 
 `src/ai/nighthauntNpc.ts` uses the abilities of the army's units and sets a unit up again at an unheld objective it could not walk to. Everything else is the core NPC's. All games below: the owner's Quicksilver Gheists list, a deployment phase, champion v5's settings (#291) on both sides, both seats.
