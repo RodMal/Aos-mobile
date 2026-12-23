@@ -1210,6 +1210,7 @@ function mainAction(
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (staysOutOfCombat(engine, state, unit)) continue;
+        if (opts?.noRoom?.includes(unit.id)) continue;
         const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
         const near = ashBlocked
           ? (() => {

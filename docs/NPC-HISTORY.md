@@ -240,3 +240,12 @@ The last three are out. The core NPC casts the spells by its own search, and tak
 8 to 10 games a cell, so a single line says little.
 
 **No settings of its own.** `targets` on, with and without the GH227b deployment settings, won 9 and 9.5 of 24 games where v5's settings won 12.5, so Nighthaunt has no section in `champion.json`.
+
+## Charges given up on a good roll (2026-12-23)
+
+The owner's game against Khorne (seed 937763) showed two charge rolls that reached an enemy followed by "charge fails". In self-play of champion v5 over every army (71 games) that happened to 276 of 1,357 charges with such a roll (20%). Two causes:
+
+- **Room not found, a quarter of them.** The placements tried only the straight way in and a few angles. `chargeRoom` (`src/ai/chargeRoom.ts`, behind `smartCharge`, the last try in `chargePlacement`) looks for room for one model all round each enemy base in reach, turning a base that is not round, and lets the unit flow in behind it. A much finer search found room in 7 more of 96 such charges, so little is left there.
+- **No room at all, the rest**, the owner's two among them: units that charged before stood in the way. `walledOff` (`champion.ts`) now leaves out of the charge phase a unit with no room even on a 12, and Counter-charge is not paid for (2 CP) when a 9 finds no room (`hasChargeRoom`).
+
+Against main's v5 with the same settings, every army, with deployment, CI budget (86 games, give or take one standard error): charges given up on a good roll 11% where main has 20%; 53.5% wins (5.3), +1.7 VP a game (2.6), so no loss and no gain shown in strength. The rest of those 11% rolled enough for the straight distance but not for the way round.
