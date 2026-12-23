@@ -18,7 +18,7 @@ test('rage dice: the question says when the damage destroys the unit, and what t
   });
   const danger = page.getByTestId('danger').first();
   await expect(danger).toContainText('This destroys');
-  await expect(danger).toContainText(/\d+% chance to save it/);
+  await expect(danger).toContainText(/saves? it (under |over )?\d+% of the time/);
   // The dice are the answer that stands out, not the loss.
   await expect(page.getByTestId('pain-spend')).toHaveClass(/primary/);
   await expect(page.getByTestId('pain-skip')).not.toHaveClass(/primary/);
