@@ -86,8 +86,8 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
   'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
   nighthaunt: withPointsUpdate('nighthaunt', nighthauntJson as unknown as Faction),
-  'lumineth-realm-lords': luminethRealmLordsJson as unknown as Faction,
-  'idoneth-deepkin': idonethDeepkinJson as unknown as Faction,
+  'lumineth-realm-lords': withPointsUpdate('lumineth-realm-lords', luminethRealmLordsJson as unknown as Faction),
+  'idoneth-deepkin': withPointsUpdate('idoneth-deepkin', idonethDeepkinJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

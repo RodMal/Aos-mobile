@@ -156,14 +156,14 @@ describe('built-in lists (I121)', () => {
     ]);
   });
 
-  it('the Idoneth list (ID2) is 1990 points and 47 models from the data', () => {
+  it('the Idoneth list (ID2) is 2000 points and 37 models at the December 2026 points', () => {
     const list = IDONETH_AKHELIAN_BEASTMASTERS;
-    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1950, 20, 0, 20, 0, 1990,
+      1910, 40, 0, 50, 0, 2000,
     ]);
-    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(47);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(37);
   });
 
   it('the Lumineth list (LR2) is 2000 points and 40 models from the data', () => {
