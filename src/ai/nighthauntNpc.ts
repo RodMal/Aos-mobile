@@ -1,34 +1,21 @@
 /**
- * The NPC's Nighthaunt (task NH8): it answers the army's questions, casts its lores, uses the
- * abilities of its units whenever they do something, and sets a unit up again at an objective
- * that nobody holds when walking would not get it there. What it leaves alone is in `LEFT_ALONE`.
- * Everything here is a rule of thumb read from the state; the core NPC decides the rest.
+ * The NPC's Nighthaunt (task NH8): it uses the abilities of its units whenever they do something,
+ * and sets a unit up again at an objective that nobody holds when walking would not get it there.
+ * What it leaves alone is in `LEFT_ALONE`. Its spells, its Nexuses and its answers to the pack's
+ * questions are the core NPC's: rules of thumb for those lost games (`docs/NPC-HISTORY.md`).
  */
 import { effectsOnUnit } from '../engine/abilities/effects.js';
 import { registerNpcHook } from '../engine/extensions.js';
 import type { NpcHook } from '../engine/extensions.js';
 import {
   aliveCount,
-  formPlacement,
   inCombat,
   opponent,
   profileOf,
-  unitCentre,
   unitDistance,
   unitsOf,
-  unitsWithin,
 } from '../engine/query.js';
-import type {
-  Action,
-  Engine,
-  GameState,
-  PackChoiceFrame,
-  Placement,
-  PlayerId,
-  Scenario,
-  UnitOption,
-  UnitState,
-} from '../engine/types.js';
+import type { Action, Engine, GameState, PlayerId, Scenario, UnitState } from '../engine/types.js';
 import { isArmyUnit } from '../rules/factions/khazaliteCore.js';
 import {
   ETHEREAL_TRANSLOCATION_ID,
@@ -43,9 +30,6 @@ import {
   ACTIVATED,
   AURA,
   inAura,
-  isNighthaunt,
-  isWizard,
-  nexusesOf,
   nighthauntUnits,
   NIGHTHAUNT_EXTENSION,
   NIGHTHAUNT_FACTION,
@@ -62,7 +46,6 @@ import {
   PASSAGE_ID,
   SENTENCED_ID,
   SPECTRAL_ALCHEMY_ID,
-  SPECTRAL_TIDES_ID,
   WRAITHSTORM_ID,
 } from '../rules/factions/nighthauntHeroes.js';
 import {
@@ -79,7 +62,7 @@ import {
   UNERRING_HUNTERS_ID,
 } from '../rules/factions/nighthauntUnits.js';
 import { contesting } from './baseline.js';
-import { nearPointPlacement, replacementPlacement, wantedObjectives } from './replacement.js';
+import { replacementPlacement, wantedObjectives } from './replacement.js';
 
 const NEAR = 12;
 
@@ -114,39 +97,6 @@ const useOf = (unit: string, abilityId: string, target?: string): Action => ({
   abilityId,
   ...(target ? { target } : {}),
 });
-
-// ─── Its answers to the pack's questions ──────────────────────────────────────────
-
-/** The answer to a question of the pack, or null to take its default. */
-function npcAnswer(engine: Engine, state: GameState, frame: PackChoiceFrame): Action | null {
-  const { scenario } = engine;
-  const units = unitsAt(
-    state,
-    frame.options.map((o) => o.id),
-  );
-  const pick = (picked: UnitState[]): Action | null =>
-    picked.length > 0 ? { t: 'choose', value: picked.map((u) => u.id).join(',') } : null;
-  switch (frame.key) {
-    case 'nhRancour':
-      return pick(soonest(scenario, state, units).slice(0, frame.max));
-    case 'nhChillingHorde':
-      return pick(units.slice(0, frame.max));
-    case 'nhCowards': {
-      // Out of the fight, but never off an objective.
-      const unit = state.units[String(frame.data?.['unit'])]!;
-      return contesting(engine, unit, state) ? { t: 'pass' } : null;
-    }
-    case 'nhEnd': {
-      const unit = state.units[String(frame.data?.['unit'])]!;
-      if (frame.data?.['ability'] !== SPECTRAL_TIDES_ID) return null;
-      return inCombat(scenario, state, unit) || contesting(engine, unit, state)
-        ? { t: 'pass' }
-        : null;
-    }
-    default:
-      return null;
-  }
-}
 
 // ─── Setting a unit up again ──────────────────────────────────────────────────────
 
@@ -184,53 +134,34 @@ export function npcTranslocates(
   );
 }
 
-/** How far from the middle of a unit a Nexus is tried: past its base, and near enough to help. */
-const NEXUS_REACH = 8;
-
-/** The army's units that no Nexus but `except` is near, those that fight soonest first. */
-const withoutNexus = (scenario: Scenario, state: GameState, except: UnitState): UnitState[] => {
-  const others = nexusesOf(scenario, state, except.owner).filter((n) => n.id !== except.id);
-  return soonest(scenario, state, nighthauntUnits(scenario, state, except.owner)).filter(
-    (u) => !others.some((n) => unitsWithin(scenario, n, u, AURA)),
-  );
-};
-
-/** Steps between the spots tried over the whole battlefield for a Nexus no unit has room for. */
-const NEXUS_STEP = 4;
-
-/**
- * Where a Nexus of Grief goes: near the units that fight soonest and have none; else, for a new
- * one, as near as it can to an objective the army wants. Null with no legal spot.
- */
-export function npcNexusSpot(engine: Engine, state: GameState, nexus: UnitState): Placement | null {
-  const { scenario } = engine;
-  const needy = withoutNexus(scenario, state, nexus);
-  const rest = soonest(scenario, state, nighthauntUnits(scenario, state, nexus.owner));
-  for (const u of [...needy, ...rest.filter((r) => !needy.includes(r))]) {
-    const spot = nearPointPlacement(engine, state, nexus, unitCentre(u), NEXUS_REACH);
-    if (spot) return spot;
-  }
-  const top = state.stack[state.stack.length - 1];
-  if (top?.t !== 'place' || top.relocate?.nearAny) return null;
-  const goal = wantedObjectives(engine, state, nexus.owner, nexus)[0];
-  if (!goal) return null;
-  const { width, height } = scenario.battlefield;
-  const spots: { x: number; y: number }[] = [];
-  for (let x = NEXUS_STEP; x < width; x += NEXUS_STEP) {
-    for (let y = NEXUS_STEP; y < height; y += NEXUS_STEP) spots.push({ x, y });
-  }
-  const far = (p: { x: number; y: number }): number => Math.hypot(p.x - goal.x, p.y - goal.y);
-  for (const p of spots.sort((a, b) => far(a) - far(b))) {
-    const spot = formPlacement(scenario, nexus, p, 0);
-    if (engine.checkPlacement(state, spot).length === 0) return spot;
-  }
-  return null;
-}
-
 // ─── Abilities of its units ───────────────────────────────────────────────────────
 
-/** Abilities the hook never picks: they need a plan for a move, which is the search's to make. */
-export const LEFT_ALONE: readonly string[] = [PASSAGE_ID, VANISH_ID, URN_ID, FETTERS_ID];
+/**
+ * Abilities the hook never picks: they need a plan for a move, which is the search's to make.
+ * Moving the Nexus to the fighting (Hungry Crypts) lost games in self-play.
+ */
+export const LEFT_ALONE: readonly string[] = [
+  PASSAGE_ID,
+  VANISH_ID,
+  URN_ID,
+  FETTERS_ID,
+  HUNGRY_CRYPTS_ID,
+];
+
+const SPELLS: readonly string[] = [
+  WRAITHSTORM_ID,
+  INVOCATION_ID,
+  GRIEF_STRICKEN_ID,
+  WRENCH_SOULS_ID,
+  CHAINS_OF_DEATH_ID,
+  FELL_BLADES_ID,
+  ...SUMMONS.map(([id]) => id),
+];
+/** Whether `wizard` still has a spell of the faction to cast now. */
+const canCast = (engine: Engine, state: GameState, wizard: UnitState): boolean =>
+  engine
+    .unitOptions(state, wizard.id)
+    .some((o) => o.t === 'ability' && SPELLS.includes(o.abilityId));
 
 const fighting = (scenario: Scenario, state: GameState, units: UnitState[]): UnitState[] =>
   units.filter((u) => inCombat(scenario, state, u));
@@ -252,15 +183,6 @@ function npcTarget(
   const nearby = friends.filter((u) => inAura(scenario, user, u));
   const units = unitsAt(state, targets ?? []);
   switch (id) {
-    case HUNGRY_CRYPTS_ID: {
-      // From units that are not fighting to one that is, or soon will be, and has no Nexus.
-      const close = (u: UnitState): boolean => enemyGap(scenario, state, u) <= NEAR;
-      const needy = withoutNexus(scenario, state, user).filter(close);
-      if (needy.length === 0 || needy.some((u) => unitsWithin(scenario, user, u, AURA)))
-        return null;
-      const up = engine.apply(state, useOf(user.id, id)).state;
-      return npcNexusSpot(engine, up, up.units[user.id]!) ? undefined : null;
-    }
     case TOME_ID:
       return enemyGap(scenario, state, user) > AURA ? undefined : null;
     case LIGHTSHARD_ID: {
@@ -299,9 +221,7 @@ function npcTarget(
         units.filter((u) => u.owner !== user.owner),
       )[0];
       if (foe) return foe.id;
-      return state.active === user.owner &&
-        user.damage <= 2 &&
-        spells(engine, state, user).length > 0
+      return state.active === user.owner && user.damage <= 2 && canCast(engine, state, user)
         ? user.id
         : null;
     }
@@ -327,93 +247,6 @@ function npcAbility(engine: Engine, state: GameState, player: PlayerId): Action 
   return null;
 }
 
-// ─── Spells ───────────────────────────────────────────────────────────────────────
-
-type SpellOption = Extract<UnitOption, { t: 'ability' }>;
-
-const SUMMON_IDS: readonly string[] = SUMMONS.map(([id]) => id);
-/** Damage first, then what helps the fights to come, then what is worth having at all. */
-const SPELLS: readonly string[] = [
-  WRAITHSTORM_ID,
-  INVOCATION_ID,
-  GRIEF_STRICKEN_ID,
-  WRENCH_SOULS_ID,
-  CHAINS_OF_DEATH_ID,
-  ...SUMMON_IDS,
-  FELL_BLADES_ID,
-];
-
-/** The faction's spells `wizard` can cast now. */
-const spells = (engine: Engine, state: GameState, wizard: UnitState): SpellOption[] =>
-  engine
-    .unitOptions(state, wizard.id)
-    .filter((o): o is SpellOption => o.t === 'ability' && SPELLS.includes(o.abilityId));
-
-/** The target of a spell (undefined for a summon); null when it would do nothing useful. */
-export function npcSpellTarget(
-  engine: Engine,
-  state: GameState,
-  caster: UnitState,
-  id: string,
-  targets: readonly string[],
-): string | undefined | null {
-  const { scenario } = engine;
-  if (SUMMON_IDS.includes(id)) return undefined;
-  const units = unitsAt(state, targets).filter((u) => !under(state, u, id));
-  const foes = byWorth(
-    scenario,
-    units.filter((u) => u.owner !== caster.owner),
-  );
-  const close = foes.filter((e) =>
-    nighthauntUnits(scenario, state, caster.owner).some((u) => unitsWithin(scenario, e, u, NEAR)),
-  );
-  switch (id) {
-    case WRAITHSTORM_ID:
-      return foes[0]?.id ?? null;
-    case INVOCATION_ID: {
-      const hurt = byWorth(
-        scenario,
-        units.filter((u) => u.owner === caster.owner && u.models.some((m) => !m.alive)),
-      )[0];
-      return hurt?.id ?? foes[0]?.id ?? null;
-    }
-    case GRIEF_STRICKEN_ID:
-    case CHAINS_OF_DEATH_ID:
-      return close[0]?.id ?? null;
-    case WRENCH_SOULS_ID: {
-      // A second move, for a unit that holds nothing and fights nobody.
-      const idle = units.filter(
-        (u) =>
-          !inCombat(scenario, state, u) &&
-          !contesting(engine, u, state) &&
-          enemyGap(scenario, state, u) > NEAR,
-      );
-      return byWorth(scenario, idle)[0]?.id ?? null;
-    }
-    case FELL_BLADES_ID: {
-      const ready = units.filter((u) => enemyGap(scenario, state, u) <= 18);
-      return soonest(scenario, state, ready)[0]?.id ?? null;
-    }
-    default:
-      return null;
-  }
-}
-
-function npcLore(engine: Engine, state: GameState, player: PlayerId): Action | null {
-  const { scenario } = engine;
-  for (const unit of unitsOf(state, player)) {
-    if (!isNighthaunt(scenario, unit) || !isWizard(scenario, unit)) continue;
-    const options = spells(engine, state, unit);
-    for (const id of SPELLS) {
-      const option = options.find((o) => o.abilityId === id);
-      if (!option) continue;
-      const target = npcSpellTarget(engine, state, unit, id, option.targets ?? []);
-      if (target !== null) return useOf(unit.id, id, target);
-    }
-  }
-  return null;
-}
-
 // ─── The hook ─────────────────────────────────────────────────────────────────────
 
 export const NIGHTHAUNT_NPC: NpcHook = {
@@ -422,15 +255,6 @@ export const NIGHTHAUNT_NPC: NpcHook = {
   chooseAction(engine, state, player) {
     const d = engine.decision(state);
     if (!d) return null;
-    const top = state.stack[state.stack.length - 1];
-    if (top?.t === 'packChoice' && top.packId === NIGHTHAUNT_PACK_ID && top.player === player) {
-      return npcAnswer(engine, state, top);
-    }
-    if (d.kind === 'place' && top?.t === 'place' && top.relocate?.kind === 'terrainSetUp') {
-      const nexus = state.units[d.unit]!;
-      const placement = nexus.owner === player ? npcNexusSpot(engine, state, nexus) : null;
-      return placement && { t: 'place', placement };
-    }
     if (d.kind === 'reaction' && d.player === player) {
       for (const o of d.options) {
         if (o.ability !== 'pack' || !o.abilityId) continue;
@@ -441,10 +265,7 @@ export const NIGHTHAUNT_NPC: NpcHook = {
       return null;
     }
     if (d.kind !== 'main' || state.active !== player || state.stack.length !== 0) return null;
-    return (
-      npcAbility(engine, state, player) ??
-      (state.phase === 'hero' ? npcLore(engine, state, player) : null)
-    );
+    return npcAbility(engine, state, player);
   },
 };
 
