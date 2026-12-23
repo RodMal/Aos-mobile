@@ -50,7 +50,7 @@ The owner's default list (2026-12-22): `NIGHTHAUNT_QUICKSILVER_GHEISTS`, "Nighth
 
 Awaiting the owner's ruling; the most literal reading is in the code until then.
 
-- **I900**: the Nexus of Grief has no size in the data ("Use model"). It uses the data's stand-in, about 6" by 4". What does the real piece measure?
+- **I900** (settled 2026-12-22): the Nexus of Grief has no size in the data ("Use model"). The owner sent approximate sizes for the three pieces of the kit: 5.5" by 3.5" (elevated chapel), 4.5" by 3.5" (broken-open mausoleum) and 3.5" by 2.5" (low chapel). The first Nexus is the elevated chapel; each further one is a piece not in use, in that order. All are taken as rectangles.
 - **I901**: the owner's list prints the Krulghast Cruciator at 160 and the Bladegheist Revenants at 190; the pinned data says 150 and 200. The list's prices are used (`src/data/pointsUpdate.ts`), as for Khazalite Holds (I720). The total is the same either way. The rest of the faction keeps November's points.
 - **I902** (settled 2026-12-22): the owner's list names the battle tactic card Scorched Earth, which the pinned data does not have. The owner supplied a picture of the card (December 2026 update) and asked for it: it is in `src/data/extraTactics.ts`, for every army (SE1).
 - **I903**: Ethereal ("ignore negative modifiers to save rolls") also ignores Rend, which is a negative modifier to the save roll.
@@ -67,4 +67,4 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 
 ## What only the owner can provide
 
-1. **The size of a Nexus of Grief**, and rulings on the readings above.
+1. Rulings on the readings above.

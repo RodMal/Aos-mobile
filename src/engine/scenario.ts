@@ -2,7 +2,7 @@ import { UNIVERSAL, factionOf } from '../data/catalog.js';
 import { INTO_THE_FIRE, type Battlefield } from '../data/battlefield.js';
 import { resolveArmy, type ArmyList } from '../data/lists.js';
 import type { Side } from '../data/map-schema.js';
-import { buildProfile, type UnitProfile } from '../data/profile.js';
+import { buildProfile, NEXUS_PIECES, type UnitProfile } from '../data/profile.js';
 import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import { MULTIPLE_PARTS } from './abilities/manifestations.js';
 import { getAbility } from './abilities/effects.js';
@@ -73,8 +73,12 @@ export function createScenario(
     if (army.factionTerrain) {
       const ft = army.factionTerrain;
       profiles[ft.id] = ft;
-      // Further Awakened Wyldwood pieces use the other two traced outlines (src/data/wyldwood.ts).
-      if (ft.name === 'Awakened Wyldwood') {
+      // Further Awakened Wyldwood pieces use the other two traced outlines (src/data/wyldwood.ts),
+      // and further Nexuses of Grief the other two pieces of their kit.
+      const pieces = { 'Awakened Wyldwood': WYLDWOOD_PIECES, 'Nexus of Grief': NEXUS_PIECES }[
+        ft.name
+      ];
+      if (pieces) {
         for (const piece of [2, 3]) {
           profiles[`${ft.id}:piece${piece}`] = {
             ...ft,
@@ -82,7 +86,7 @@ export function createScenario(
             models: [
               {
                 ...ft.models[0]!,
-                base: WYLDWOOD_PIECES[piece - 1]!,
+                base: pieces[piece - 1]!,
               },
             ],
           };

@@ -9,6 +9,7 @@ import {
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import { aliveCount, profileOf } from '../../engine/query.js';
+import { NEXUS_PIECES } from '../../data/profile.js';
 import { placeUnit } from '../../engine/test-helpers.js';
 import type { Frame, GameEvent, GameState } from '../../engine/types.js';
 import { nighthauntKit, notes } from './nighthaunt.fixtures.js';
@@ -146,6 +147,11 @@ describe('Nighthaunt battle traits (NH4)', () => {
     while (kit.question(s) && kit.question(s)!.key !== 'nhApparitions') kit.answer(ctx);
     kit.answer(ctx, '2');
     expect(s.stack).toHaveLength(2);
+    // Each is another piece of the kit (I900): 5.5" by 3.5", 4.5" by 3.5" and 3.5" by 2.5".
+    const sizes = Object.values(s.units)
+      .filter((u) => u.owner === 0 && u.name.startsWith('Nexus'))
+      .map((u) => profileOf(scenario, u).models[0]!.base);
+    expect(sizes).toEqual(NEXUS_PIECES);
     const id = place(s).unit;
     const wrong = (x: number, y: number) => kit.wrong(s, x, y).join(' ');
     expect(wrong(17, 8)).toContain('more than 12"');

@@ -163,10 +163,10 @@ describe('parsing', () => {
     ]);
     for (const name of ['Lore of the Underworlds', 'Infernal Sorceries'])
       expect(LORES.find((l) => l.name === name)?.abilities.length, name).toBe(3);
-    // The data gives the Nexus of Grief no size: its 6" by 4" stand-in is a guess (I900).
+    // The data gives the Nexus of Grief no size: it has the owner's, 5.5" by 3.5" (I900).
     const nexus = f.warscrolls.find((w) => w.name === 'Nexus of Grief')!;
     expect(buildProfile(nexus).models.map((m) => m.base)).toEqual([
-      { kind: 'rect', lengthMm: 152.4, widthMm: 101.6 },
+      { kind: 'rect', lengthMm: 5.5 * 25.4, widthMm: 3.5 * 25.4 },
     ]);
   });
 

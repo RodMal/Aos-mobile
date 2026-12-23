@@ -230,12 +230,29 @@ function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   return null;
 }
 
+const inches = (length: number, width: number): ModelBase => ({
+  kind: 'rect',
+  lengthMm: length * 25.4,
+  widthMm: width * 25.4,
+});
+/**
+ * The three pieces of the Nexus of Grief kit, one for each Nexus an army can have (approximate
+ * sizes from the owner, 2026-12-22, I900): the elevated chapel, the broken-open mausoleum and the
+ * chapel low to the ground.
+ */
+export const NEXUS_PIECES: readonly ModelBase[] = [
+  inches(5.5, 3.5),
+  inches(4.5, 3.5),
+  inches(3.5, 2.5),
+];
+
 /** The owner's approximate sizes (2026-12-22, I653) for pieces whose data says "Use model". */
 const OWNER_TERRAIN_SIZES: Record<string, ModelBase> = {
   // An 80mm octagon with a staircase of about 55mm out of the back, taken as one rectangle.
   'Skull Altar': { kind: 'rect', lengthMm: 135, widthMm: 80 },
   Mawpit: { kind: 'oval', lengthMm: 240, widthMm: 145 },
   'Great Mawpot': { kind: 'oval', lengthMm: 175, widthMm: 100 },
+  'Nexus of Grief': NEXUS_PIECES[0]!,
 };
 
 /**
