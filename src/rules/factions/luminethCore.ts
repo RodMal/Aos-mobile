@@ -45,6 +45,20 @@ export interface LuminethState extends CoreState {
   leaving?: string;
   /** Two units that fight one after the other: `next` fights once `first` has. */
   striking?: { first: string; next: string };
+  /** Rune of Enthlai: the spell it was used on, then the second cast it gives. */
+  enthlai?: { unit: string; spell: string; roll?: number };
+  /** Equal Prodigies: the unit whose power level is 1 higher until the army's next turn. */
+  prodigy?: string;
+  /** Drain Power: the enemy units whose power level is 1 lower until the army's next turn. */
+  drained?: string[];
+  /** Arcane Nullification: the enemy Hero whose artefact of power has no effect until then. */
+  nullified?: string;
+  /** Sudden Translocation: the units whose combat attacks slew enemy models, in `turn`. */
+  slayers?: { turn: string; units: string[] };
+  /** Blinding Bolts: the enemy units each Ballista shot at, in `turn`. */
+  bolts?: { turn: string; at: Record<string, string[]> };
+  /** The Living Gale: the Zephyrites that may move once `target` has been moved. */
+  gale?: { unit: string; target: string };
   /** Elemental Push was declared for a unit in combat: -1 to its casting roll. */
   pushingFree?: boolean;
 }

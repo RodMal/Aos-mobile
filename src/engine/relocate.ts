@@ -546,6 +546,17 @@ export function relocateViolations(
       if (!enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
         out.push({ code: 'TOO_FAR', message: 'Must be set up in combat.', models: all() });
       }
+      const near = relocate.enemyReach;
+      if (
+        near !== undefined &&
+        !enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), near))
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${near}" of an enemy unit.`,
+          models: all(),
+        });
+      }
       break;
     }
     case 'wrath': {

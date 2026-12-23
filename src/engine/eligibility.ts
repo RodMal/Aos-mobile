@@ -242,8 +242,8 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
 export function canRally(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (commandBlocker(scenario, state, unit.owner, 'rally', unit)) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
-  if (inCombat(scenario, state, unit)) return false;
-  return isDamaged(unit);
+  if (!isDamaged(unit)) return false;
+  return !inCombat(scenario, state, unit) || !!unitGrants(scenario, state, unit).rallyInCombat;
 }
 
 export function canRedeploy(scenario: Scenario, state: GameState, unit: UnitState): boolean {

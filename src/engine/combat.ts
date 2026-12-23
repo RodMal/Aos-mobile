@@ -25,6 +25,7 @@ import {
   rerollsFailedHits,
   spendOneRerolls,
   saveCannotFail,
+  saveOf,
   saveRetaliation,
   saveRollRetaliation,
   slainRetaliationDice,
@@ -182,7 +183,6 @@ export function expectedWeaponDamage(
   indices: number[],
   extra: { allOutAttack?: boolean; allOutDefence?: boolean; coveringFire?: boolean } = {},
 ): number {
-  const tp = profileOf(scenario, target);
   const ward = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
     ? null
     : (effectiveWard(scenario, state, target) ?? null);
@@ -193,7 +193,8 @@ export function expectedWeaponDamage(
   );
   const mods = weaponMods(scenario, state, attacker, target, weapon, mode, extra);
   const wardModifier = ward === null ? 0 : wardRollModifier(scenario, state, target);
-  return expectedDamage(weapon, attacks, { save: tp.save, ward, wardModifier }, mods).total;
+  const save = saveOf(scenario, state, target);
+  return expectedDamage(weapon, attacks, { save, ward, wardModifier }, mods).total;
 }
 
 /**

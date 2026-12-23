@@ -144,7 +144,13 @@ export interface EngineExtension {
    */
   castReroll?(ctx: Ctx, caster: UnitState): string | null;
   /** Any unit has successfully cast the spell or summon `abilityId`; its effect comes after. */
-  onSpellCast?(ctx: Ctx, player: PlayerId, caster: UnitState, abilityId: string): void;
+  onSpellCast?(
+    ctx: Ctx,
+    player: PlayerId,
+    caster: UnitState,
+    abilityId: string,
+    roll: number,
+  ): void;
   /** The answer to one of the pack's questions; the frame is already popped. */
   onChoice?(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void;
 }
@@ -351,10 +357,10 @@ export function packEnemyAttackOptions(
 }
 
 /** Tells both armies' packs that `caster` has successfully cast a spell. */
-export function packSpellCast(ctx: Ctx, caster: UnitState, abilityId: string): void {
+export function packSpellCast(ctx: Ctx, caster: UnitState, abilityId: string, roll: number): void {
   if (EXTENSIONS.length === 0) return;
   for (const p of [0, 1] as const) {
-    extensionFor(ctx.scenario, p)?.onSpellCast?.(ctx, p, caster, abilityId);
+    extensionFor(ctx.scenario, p)?.onSpellCast?.(ctx, p, caster, abilityId, roll);
   }
 }
 

@@ -23,6 +23,8 @@ import '../factions/nighthauntUnits.js';
 import '../factions/nighthauntLores.js';
 import '../factions/lumineth.js';
 import '../factions/luminethLores.js';
+import '../factions/luminethHeroes.js';
+import '../factions/luminethUnits.js';
 import '../factions/seraphonExtension.js';
 import '../factions/sylvanethWarscrolls.js';
 import '../factions/sylvanethExtension.js';

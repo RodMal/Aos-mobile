@@ -249,6 +249,17 @@ export interface UnitGrants {
   redeployAfterSetUp?: boolean;
   /** The unit can use the 'Power Through' command though it has not charged (Trick of the Light). */
   powerThroughUncharged?: boolean;
+  /** The unit can use the 'Rally' command even if it is in combat (World Banner). */
+  rallyInCombat?: boolean;
+  /** The unit's Save characteristic is this, when better than its own (Fortitude of the Earth: 3). */
+  saveCharacteristic?: number;
+  /** Fight Through the Pain removes a damage point from this roll, not 3+ (Elemental Endurance: 2). */
+  painRoll?: number;
+  /**
+   * The unit can use Eruption of Fury though the army has used it this turn, and spends 1 rage dice
+   * that counts as 3 (Leashed Fury).
+   */
+  leashedFury?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -1058,6 +1069,14 @@ export interface AbilityDefinition {
    * cannot be unbound; the effect is then used up (Scrolls of Sorcery).
    */
   effectDiceCast?: number;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), its next Spell ability (a summon
+   * too) uses this value in place of a casting roll, and it cannot be modified; the effect is then
+   * used up (Magical Supremacy: 12).
+   */
+  effectFixedCast?: number;
+  /** Other Spell abilities a unit with this ability can use now, by id (Aura of Celennar). */
+  knowsSpells?: (scenario: Scenario, state: GameState, unit: UnitState) => readonly string[];
   /**
    * The units `charger` (an enemy of `source`, a unit on the battlefield whose warscroll has this
    * ability) cannot end a charge move within 1/2" of (Masters of the Silver Towers).

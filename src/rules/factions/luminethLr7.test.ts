@@ -155,10 +155,10 @@ describe('Manifestations of Hysh (LR7)', () => {
     const stones = kit.summon(s, LR.TWINSTONES_WARSCROLL, 20, 25, CATHALLAR);
     const ctx = kit.ctx(s);
     const points = () => LR.chargePoints(s.units[stones]!);
-    EXT.onSpellCast!(ctx, 0, s.units[ENLIGHTENER]!, 'x');
+    EXT.onSpellCast!(ctx, 0, s.units[ENLIGHTENER]!, 'x', 8);
     expect(points()).toBe(0);
-    EXT.onSpellCast!(ctx, 0, s.units[ALARIELLE]!, 'x');
-    for (let i = 0; i < 7; i++) EXT.onSpellCast!(ctx, 0, s.units[CATHALLAR]!, 'x');
+    EXT.onSpellCast!(ctx, 0, s.units[ALARIELLE]!, 'x', 8);
+    for (let i = 0; i < 7; i++) EXT.onSpellCast!(ctx, 0, s.units[CATHALLAR]!, 'x', 8);
     expect(points()).toBe(6);
     const { offer, use } = getAbility(LR.RELEASE_ID)!.rollReaction!;
     const can = (id: string) => offer(scenario, s, s.units[stones]!, s.units[id]!);
@@ -166,7 +166,7 @@ describe('Manifestations of Hysh (LR7)', () => {
     expect(use(ctx, s.units[stones]!, s.units[CATHALLAR]!)).toBe(6);
     expect([points(), can(CATHALLAR)]).toEqual([0, false]);
     // Once per turn, even with new points.
-    EXT.onSpellCast!(ctx, 0, s.units[CATHALLAR]!, 'x');
+    EXT.onSpellCast!(ctx, 0, s.units[CATHALLAR]!, 'x', 8);
     expect(can(CATHALLAR)).toBe(false);
   });
 
