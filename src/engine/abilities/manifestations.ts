@@ -23,6 +23,7 @@ import {
   opponent,
   unitsOf,
 } from '../query.js';
+import type { UnitProfile } from '../../data/profile.js';
 import type { Footprint } from '../../geom/index.js';
 import type { GameState, Scenario, UnitId, UnitState } from '../types.js';
 
@@ -42,6 +43,8 @@ export const RAVENING_HUNGER_ID = '9b8b-617a-3c69-2af9';
 export const DEVOURER_OF_MAGICS_ID = '61af-1ae8-5d5e-d349';
 export const ARCANE_PREDATOR_ID = '9456-22b9-7885-e464';
 export const WILD_FORM_ID = '4f4-6041-9f7e-2585';
+/** Wild Form on the Incarnate of the Deep (Idoneth Deepkin) too. */
+export const WILD_FORM_IDS = [WILD_FORM_ID, 'cf59-e609-1520-5a5c'];
 /** Bounteous Healing reaches friendly units within 3"; Ravening Hunger enemy units within 1". */
 export const BOUNTEOUS_RANGE = 3;
 export const RAVENING_RANGE = 1;
@@ -77,6 +80,13 @@ export function hasManifestationAbility(scenario: Scenario, unit: UnitState, id:
   );
 }
 
+/** Rise from the Depths: faction terrain of two scenery pieces, set up as 1 feature or as 2. */
+export const RISE_FROM_THE_DEPTHS_ID = '85e9-b38c-d016-840b';
+export const hasTwoPieces = (profile: Pick<UnitProfile, 'abilities'>): boolean =>
+  profile.abilities.some((a) => a.id === RISE_FROM_THE_DEPTHS_ID);
+/** The profile of the two pieces of faction terrain `profileId` as 1 feature. */
+export const joinedPiecesId = (profileId: string): string => `${profileId}:joined`;
+
 /**
  * Multiple Parts, by the warscroll's own ability id: how many parts, and how close each part
  * must be to another (the Soulsnare Shackles, I118; the two-part manifestations, I210).
@@ -88,15 +98,17 @@ export const MULTIPLE_PARTS: Readonly<Record<string, { parts: number; range: num
   '676c-91fa-8432-ee8d': { parts: 2, range: 9 }, // Soulscream Bridge
   '86da-767f-a1d7-9b8a': { parts: 2, range: 9 }, // Shards of Valagharr
   '2885-e482-ada4-9ce2': { parts: 2, range: 8 }, // Hexgorger Skulls (Blades of Khorne)
+  [RISE_FROM_THE_DEPTHS_ID]: { parts: 2, range: PARTS_RANGE }, // Gloomtide Shipwreck (I977)
 };
 
-/** The parts of a manifestation with Multiple Parts, else null. */
+/** The parts of a manifestation (or faction terrain) with Multiple Parts, else null. */
 export function partsOf(
   scenario: Scenario,
   unit: UnitState,
 ): { parts: number; range: number } | null {
-  if (unit.isManifestation !== true) return null;
-  for (const a of profileOf(scenario, unit).abilities) {
+  const profile = profileOf(scenario, unit);
+  if (unit.isManifestation !== true && !profile.isFactionTerrain) return null;
+  for (const a of profile.abilities) {
     const parts = MULTIPLE_PARTS[a.id];
     if (parts) return parts;
   }

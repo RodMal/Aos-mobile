@@ -104,8 +104,18 @@ export function unitTrunks(scenario: Scenario, unit: UnitState): Footprint[] {
  * piece models may stand on.
  */
 export function blockingFootprints(scenario: Scenario, unit: UnitState): Footprint[] {
-  return hasTrunk(scenario, unit) ? unitTrunks(scenario, unit) : unitFootprints(scenario, unit);
+  if (hasTrunk(scenario, unit)) return unitTrunks(scenario, unit);
+  return passedThrough(scenario, unit) ? [] : unitFootprints(scenario, unit);
 }
+
+/** Phantasmal Ruin: models can pass through this faction terrain feature. */
+export const PHANTASMAL_RUIN_ID = 'e135-2afc-f787-00c9';
+const passedThrough = (scenario: Scenario, unit: UnitState): boolean => {
+  const profile = profileOf(scenario, unit);
+  return (
+    Boolean(profile.isFactionTerrain) && profile.abilities.some((a) => a.id === PHANTASMAL_RUIN_ID)
+  );
+};
 
 /** The bases as they are drawn: a unit standing on faction terrain keeps its own base. */
 export function drawnFootprints(scenario: Scenario, unit: UnitState): Footprint[] {

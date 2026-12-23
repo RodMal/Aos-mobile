@@ -1048,8 +1048,30 @@ export function pickableToFight(
   for (const a of abilitiesOf(scenario, attacker)) {
     left = REGISTRY.get(a.id)?.fightTargets?.(scenario, state, left) ?? left;
   }
+  for (const eff of effectsOnUnit(state, attacker.id)) {
+    left = REGISTRY.get(eff.id)?.effectFightTargets?.(eff, attacker, left, scenario, state) ?? left;
+  }
   return left;
 }
+
+/** The units of `fighters`, one army's, that can be picked now (Aqshian Sea Nettles). */
+export function fightingFirst(state: GameState, fighters: UnitState[]): UnitState[] {
+  if (!state.effects?.length) return fighters;
+  const first = fighters.filter((u) =>
+    effectsOnUnit(state, u.id).some((eff) => REGISTRY.get(eff.id)?.effectFightsFirst),
+  );
+  return first.length > 0 ? first : fighters;
+}
+
+/** Whether the negative hit and wound modifiers of the attack `sit` are ignored (Adherent of Kir-Nadarr). */
+export const ignoresNegativeHitWound = (
+  scenario: Scenario,
+  state: GameState,
+  sit: AttackSituation,
+): boolean =>
+  (state.effects ?? []).some((eff) =>
+    REGISTRY.get(eff.id)?.effectIgnoresNegativeHitWound?.(eff, sit, scenario, state),
+  );
 
 type RollKind = 'cast' | 'chant' | 'unbind';
 
@@ -1372,6 +1394,13 @@ export function unitGrants(scenario: Scenario, state: GameState, unit: UnitState
     delete grants.chargeRollPenalty;
     delete grants.chargeDiceFewer;
   }
+  // Ironshell Barnacles: negative modifiers to run and charge rolls are ignored.
+  if (grants.ignoreNegativeMoveRolls) {
+    grants.chargeRollModifier -= grants.chargeRollPenalty ?? 0;
+    grants.runRollModifier = (grants.runRollModifier ?? 0) - (grants.runRollPenalty ?? 0);
+    delete grants.chargeRollPenalty;
+    delete grants.runRollPenalty;
+  }
 
   return grants;
 }
@@ -1554,7 +1583,18 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.saveCannotFailOn) {
     into.saveCannotFailOn = Math.min(into.saveCannotFailOn ?? 7, add.saveCannotFailOn);
   }
-  if (add.runRollModifier) into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
+  if (add.runRollModifier) {
+    into.runRollModifier = (into.runRollModifier ?? 0) + add.runRollModifier;
+    if (add.runRollModifier < 0) {
+      into.runRollPenalty = (into.runRollPenalty ?? 0) + add.runRollModifier;
+    }
+  }
+  if (add.runReroll) into.runReroll = add.runReroll;
+  if (add.halvesMoveRolls) into.halvesMoveRolls = add.halvesMoveRolls;
+  if (add.ignoreNegativeMoveRolls) into.ignoreNegativeMoveRolls = true;
+  if (add.shotOnlyWithin) {
+    into.shotOnlyWithin = Math.min(into.shotOnlyWithin ?? Infinity, add.shotOnlyWithin);
+  }
   if (add.notTargetableByEnemyAttacks) into.notTargetableByEnemyAttacks = true;
   if (add.noMiscastDamageFor) {
     into.noMiscastDamageFor = [...(into.noMiscastDamageFor ?? []), ...add.noMiscastDamageFor];

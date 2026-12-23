@@ -260,6 +260,16 @@ export interface UnitGrants {
    * that counts as 3 (Leashed Fury).
    */
   leashedFury?: boolean;
+  /** The ability (by name) that lets the unit re-roll its run rolls: a roll of 1 to 3 is (Surge Forward). */
+  runReroll?: string;
+  /** The unit's run and charge rolls are halved, rounding up, before modifiers (Counter-current). */
+  halvesMoveRolls?: string;
+  /** Negative modifiers to the unit's run and charge rolls are ignored (Ironshell Barnacles). */
+  ignoreNegativeMoveRolls?: boolean;
+  /** The negative part of `runRollModifier` (kept so that `ignoreNegativeMoveRolls` can drop it). */
+  runRollPenalty?: number;
+  /** Shooting attacks can target the unit only from models within this range (Creeping Mist: 12). */
+  shotOnlyWithin?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -634,6 +644,37 @@ export interface AbilityDefinition {
    * index, because the ability needs it on the battlefield (Karthaen, Huntcaller).
    */
   keepsModel?: number;
+  /**
+   * While an ActiveEffect of this id is on `attacker`: the units its combat attacks can target, given
+   * those they could without it (Twin Tides: only enemy units damaged by the first unit).
+   */
+  effectFightTargets?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    targets: UnitState[],
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState[];
+  /**
+   * While an ActiveEffect of this id is on a unit, no other unit of its army can be picked to fight
+   * when it can be (Aqshian Sea Nettles).
+   */
+  effectFightsFirst?: boolean;
+  /**
+   * Whether the negative modifiers to the hit and wound rolls of the attack `sit` are ignored while
+   * an ActiveEffect of this id is in play (Adherent of Kir-Nadarr).
+   */
+  effectIgnoresNegativeHitWound?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * An enemy unit has ended a move that passed through or across `terrain`, a faction terrain
+   * feature whose warscroll has this ability (Phantasmal Ruin).
+   */
+  onPassedAcross?: (ctx: StepCtx, terrain: UnitState, unit: UnitState) => void;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,
