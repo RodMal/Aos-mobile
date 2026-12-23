@@ -15,7 +15,7 @@ import { assignAll } from '../game/attackPlan.js';
 import { moveModel, translateDraft } from '../game/placementEdit.js';
 import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game/uiStore.js';
 import { ArrowLayer } from './ArrowLayer.js';
-import { FollowLayer } from './FollowLayer.js';
+import { FollowLayer, StrikeLabels } from './FollowLayer.js';
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
@@ -23,6 +23,8 @@ import { adjustDrag, hitTest, pick, snapPoint, type HitTarget } from './hitTest.
 import {
   Defs,
   LabelsLayer,
+  AblazeLayer,
+  OptionMarksLayer,
   OvergrowthLayer,
   FlaggedTerrainLayer,
   OvergrowthReachLayer,
@@ -157,7 +159,8 @@ export function Board() {
     }
     const t0 = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / 280);
+      // A late frame can carry a time before t0: never run backwards, it throws the table away.
+      const t = Math.max(0, Math.min(1, (now - t0) / 280));
       const e = 1 - (1 - t) ** 3;
       viewRef.current = lerpView(from, target, e);
       refs.schedule();
@@ -426,12 +429,15 @@ export function Board() {
         <RangeLayer />
         <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
+        <AblazeLayer />
+        <OptionMarksLayer />
         <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
-        <FollowLayer rot={rot} />
+        <FollowLayer />
         <ArrowLayer />
         <LabelsLayer rot={rot} />
+        <StrikeLabels rot={rot} />
         <MeasureLayer rot={rot} />
       </g>
     </svg>

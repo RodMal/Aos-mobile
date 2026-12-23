@@ -25,6 +25,7 @@ export function cloneState(state: GameState): GameState {
     ...(p.usedOncePerTurn ? { usedOncePerTurn: [...p.usedOncePerTurn] } : {}),
     ...(p.usedOncePerBattle ? { usedOncePerBattle: [...p.usedOncePerBattle] } : {}),
     ...(p.furyUsedThisTurn ? { furyUsedThisTurn: [...p.furyUsedThisTurn] } : {}),
+    ...(p.ablaze ? { ablaze: [...p.ablaze] } : {}),
     ...(p.tacticProgress ? { tacticProgress: { ...p.tacticProgress } } : {}),
     ...(p.ext ? { ext: clonePackState(p.ext) } : {}),
   });

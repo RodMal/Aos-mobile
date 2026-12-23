@@ -277,6 +277,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
             };
       }
       case 'turnEnd':
+      case 'setAblaze':
       case 'roundBegin':
         throw new Error(`internal: unresolved ${top.t} frame on top of the stack`);
       case 'resolve':

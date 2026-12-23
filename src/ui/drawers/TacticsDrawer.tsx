@@ -5,15 +5,37 @@ import { useGameState, useHuman } from '../game/hooks.js';
 import { tacticCardsView, type CardView } from '../game/tactics.js';
 import type { GameState, PlayerId } from '../../engine/index.js';
 import { liveTacticCheck } from '../../rules/core/battleTactics.js';
+import { burnableName } from '../../rules/core/setAblaze.js';
+import { burnables } from '../../rules/core/tactics/scorchedEarth.js';
 import { Drawer } from './Drawer.js';
 
-function cardNote(state: GameState, player: PlayerId, card: CardView): string | null {
+function cardNote(
+  state: GameState,
+  player: PlayerId,
+  card: CardView,
+  human: PlayerId,
+): string | null {
   const p = state.players[player];
   if (card.name === 'Burning for Vengeance') {
     const id = p.fugitiveUnit;
     return id ? `Fugitive: ${state.units[id]?.name ?? id}` : 'Fugitive: not picked yet';
   }
+  if (card.name === 'Scorched Earth') {
+    const lit = p.ablaze ?? [];
+    const names = lit.map((id) => burnableName(scenario, id)).join(', ');
+    const { outside, left } = ablazeCount(state, player);
+    return lit.length > 0
+      ? `Ablaze: ${names}. ${outside} outside ${player === human ? 'your' : 'their'} territory, ${left} there still to burn.`
+      : 'Nothing set ablaze yet';
+  }
   return null;
+}
+
+/** How many things outside `player`'s territory are ablaze, and how many are not yet. */
+function ablazeCount(state: GameState, player: PlayerId): { outside: number; left: number } {
+  const all = burnables(scenario, state, player).filter((b) => b.outside);
+  const outside = all.filter((b) => state.players[player].ablaze?.includes(b.id)).length;
+  return { outside, left: all.length - outside };
 }
 
 function Card({ card, note, live }: { card: CardView; note: string | null; live: boolean | null }) {
@@ -80,7 +102,7 @@ export function TacticsPanel({ testId = 'tactics-panel' }: { testId?: string }) 
               <Card
                 key={c.id}
                 card={c}
-                note={cardNote(state, p, c)}
+                note={cardNote(state, p, c, human)}
                 live={liveTacticCheck(scenario, state, p, c.id)?.met ?? null}
               />
             ))}

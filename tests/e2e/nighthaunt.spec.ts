@@ -59,3 +59,25 @@ test('Ethereal Translocation and Hungry Crypts say where the unit can be set up 
   await expect(nexus).toContainText('Within 3" of one of your units');
   await expect(nexus).toContainText('More than 3" from all objectives');
 });
+
+// SE1: Set Ablaze numbers what can be burned on the board, then marks it for the rest of the game.
+test('Scorched Earth sets things ablaze and marks them on the board', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const lists: [string, string] = ['nighthaunt-quicksilver-gheists', 'sylvaneth-lords-of-the-clan'];
+  const asked = `(engine, s, d) =>
+    d.kind === 'packChoice' && d.key === 'setAblaze' && d.player === 0 && d.max >= 2 ? 'ask' : null`;
+  const stop = new Function(`return (${asked})`)() as Stop;
+  await openPosition(page, 1, stop, { lists });
+  const prompt = page.getByTestId('pack-choice');
+  await expect(prompt).toContainText('Set Ablaze');
+  const options = prompt.locator('[data-pack-option]');
+  await expect(page.getByTestId('option-mark')).toHaveCount(await options.count());
+  await options.first().click();
+  const id = await options.first().getAttribute('data-pack-option');
+  await expect(page.locator(`[data-option="${id}"]`)).toHaveClass(/picked/);
+  await page.screenshot({ path: `test-results/se1-ask-${info.project.name}.png` });
+  await prompt.getByTestId('pack-choice-confirm').click();
+  await expect(page.getByTestId('option-mark')).toHaveCount(0);
+  await expect(page.locator(`[data-ablaze="${id}"]`)).toHaveCount(1);
+  await page.screenshot({ path: `test-results/se1-ablaze-${info.project.name}.png` });
+});
