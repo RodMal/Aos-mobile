@@ -2424,6 +2424,15 @@ button {
 .turn-recap p {
   margin: 3px 0;
 }
+/* Whose unit was hurt: the side's colour in the margin. */
+.turn-recap p.friendly,
+.turn-recap p.enemy {
+  padding-left: 9px;
+  border-left: 3px solid var(--friendly);
+}
+.turn-recap p.enemy {
+  border-left-color: var(--enemy);
+}
 .choice-row {
   display: flex;
   align-items: center;
@@ -2809,6 +2818,32 @@ button {
 .label.strike-label {
   font-size: calc(var(--k) * 13px);
   font-weight: 700;
+}
+.label.strike-label.own {
+  fill: #ffe08a;
+}
+/* A unit destroyed this phase: a cross where it stood, in its side's colour. */
+.fall-mark,
+.fall-edge {
+  fill: none;
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
+.fall-edge {
+  stroke: rgba(8, 14, 11, 0.85);
+  stroke-width: 8px;
+}
+.fall-mark.friendly {
+  stroke: var(--friendly);
+}
+.fall-mark.enemy {
+  stroke: var(--enemy);
+}
+.label.fall-label.friendly {
+  fill: #d9ecff;
+}
+.label.fall-label.enemy {
+  fill: #ffd9b5;
 }
 .arrow-head {
   stroke: rgba(8, 14, 11, 0.75);

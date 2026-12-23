@@ -87,7 +87,7 @@ export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: (
   const human = useHuman();
   const history = useGame((s) => s.session.history);
   const did = useMemo(
-    () => (latest.player === human ? [] : recap(history, latest.round, latest.player)),
+    () => recap(history, latest.round, latest.player, human),
     [history, latest, human],
   );
   return (
@@ -102,9 +102,16 @@ export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: (
       </header>
       {did.length > 0 && (
         <div className="turn-recap" data-testid="turn-recap">
-          <h3>What they did</h3>
+          <h3>{latest.player === human ? 'Your attacks and losses' : 'What they did'}</h3>
           {did.map((line, i) => (
-            <p key={i}>{line}</p>
+            <p
+              key={i}
+              className={
+                line.owner === undefined ? '' : line.owner === human ? 'friendly' : 'enemy'
+              }
+            >
+              {line.text}
+            </p>
           ))}
         </div>
       )}
