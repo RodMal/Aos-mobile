@@ -9,7 +9,7 @@ The seventh faction (owner, 2026-12-16: "add a new agent that adds new factions,
 - **No Regiments of Renown**, as for the other factions (the extract prunes them; the Change-cult Uprising, Pyrofane Cult and Oracles of Fate catalogues are not read).
 - **Scourge of Ghyran** warscrolls are pruned on extract (owner, 2026-12-14, I220): Ogroid Thaumaturge (Scourge of Ghyran) and Kairic Acolytes (Scourge of Ghyran) go; the Scourge of Aqshy ones (Ogroid Thaumaturge, Screamers of Tzeentch) stay.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every DT task.
-- **Readings** for Disciples of Tzeentch take I-numbers from I500 up, in the "New factions (I300 onward)" table of `docs/RULES-DECISIONS.md` and under "Awaiting the owner's ruling".
+- **Readings** for Disciples of Tzeentch take I-numbers from I500 up, in `docs/rulings/`, and are listed there under "Awaiting the owner's ruling".
 
 ## What the data holds
 
