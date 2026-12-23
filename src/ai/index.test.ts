@@ -19,9 +19,9 @@ describe('NpcConfig schema', () => {
     expect(NpcConfigSchema.safeParse({ ...ok, features: undefined }).success).toBe(false);
     expect(NpcConfigSchema.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
-  it('loads the champion: v5, v4 playing for objectives (RG8)', () => {
+  it('loads the champion: v6, v5 going for Battle Tactics (RG9)', () => {
     const c = loadChampion();
-    expect(c.version).toBe(5);
+    expect(c.version).toBe(6);
     expect(c.features).toEqual({
       targets: false,
       fightOrder: false,
@@ -45,8 +45,14 @@ describe('NpcConfig schema', () => {
       moveDenyWeight: 1,
       moveMonsterObjectives: 1,
       moveAdvanceWeight: 0.5,
+      moveTacticVpWeight: 6,
+      moveRunway: 1,
+      moveRunwayKeep: 0.7,
+      moveRunwayLate: 0.4,
+      moveDoubleCost: 45,
+      moveRetreatCost: 30,
     });
-    expect(c.priors.moveTacticVpWeight).toBe(3);
+    expect(c.weights.tacticMet).toBe(5);
     expect(c.priors.interventionMinBanishChance).toBe(0.65);
   });
 });

@@ -168,7 +168,6 @@ function priors(config: NpcConfig) {
       weight: p.moveRunway ?? 0,
       keep: p.moveRunwayKeep ?? 0.7,
       late: p.moveRunwayLate ?? 0.5,
-      opens: p.moveTacticOpens ?? 0,
     },
     /** What the command point for At the Double is worth, in points; 0 never uses it (RG9). */
     double: p.moveDoubleCost ?? 0,
@@ -1016,7 +1015,7 @@ function climb(
       }
     }
     // Two moves together gain at most the tactics they complete: anything dearer is not tried.
-    const most = 2 * ctx.tactic!.tacticVp * (1 + ctx.tactic!.opens);
+    const most = 2 * ctx.tactic!.tacticVp;
     const score = (ui: number, k: number): number => units[ui]!.candidates[k]!.score;
     for (let a = 0; a < units.length; a++) {
       for (let b = a + 1; b < units.length; b++) {

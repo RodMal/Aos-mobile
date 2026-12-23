@@ -1,11 +1,12 @@
 {
-  "version": 5,
+  "version": 6,
   "weights": {
     "vpDiff": 1,
     "objectiveVpToCome": 0.8,
     "aliveShare": 15,
     "tacticProgress": 1,
-    "threatBalance": 0.1
+    "threatBalance": 0.1,
+    "tacticMet": 5
   },
   "priors": {
     "attackSamples": 16,
@@ -22,7 +23,12 @@
     "prioritySamples": 1,
     "prioritySecondBias": 3,
     "deployKeepBonus": 3,
-    "moveTacticVpWeight": 3,
+    "moveTacticVpWeight": 6,
+    "moveRunway": 1,
+    "moveRunwayKeep": 0.7,
+    "moveRunwayLate": 0.4,
+    "moveDoubleCost": 45,
+    "moveRetreatCost": 30,
     "interventionMinBanishChance": 0.65,
     "moveVpPoints": 60,
     "moveDenyWeight": 1,

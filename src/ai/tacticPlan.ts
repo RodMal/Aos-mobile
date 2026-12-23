@@ -121,8 +121,6 @@ export interface TacticPlanCtx {
   runwayKeep: number;
   /** What is left of it when it is not scored this turn, however near. */
   runwayLate: number;
-  /** What the next step a tactic opens is worth beside its own VP, with own turns left to score it. */
-  opens: number;
   /** The ways to complete each card's tier, worked out once (`tacticRunway.ts`). */
   runwayWays: Map<string, readonly Way[]>;
 }
@@ -211,7 +209,7 @@ export function buildTacticPlanCtx(
   tacticVpWeight: number,
   spots = false,
   burningHeroes = false,
-  runway = { weight: 0, keep: 0.7, late: 0.5, opens: 0 },
+  runway = { weight: 0, keep: 0.7, late: 0.5 },
 ): TacticPlanCtx | null {
   // Seizing the initiative forfeits battle tactic scoring this turn.
   if (state.seizedThisRound === player && state.turnIndex === 0) return null;
@@ -254,7 +252,6 @@ export function buildTacticPlanCtx(
     runway: runway.weight,
     runwayKeep: runway.keep,
     runwayLate: runway.late,
-    opens: runway.opens,
     runwayWays: new Map(),
     strip:
       spots && cards.some((c) => c.id === SIEGE_OF_ASHES_ID && c.tier === 'affray')
@@ -863,7 +860,6 @@ export function tacticPlanScore(
         const later = tacticVp * tctx.runway * tctx.runwayLate * share;
         worth = chance > 0 ? chance * worth + (1 - chance) * later : Math.max(worth, later);
       }
-      worth *= tierWorth(tctx, card.tier);
     }
     score += worth;
   }
@@ -1085,13 +1081,6 @@ function tierScore(
     }
   }
   return score;
-}
-
-/** A tactic's worth against its own VP: completing it also opens the card's next one, if any. */
-export function tierWorth(tctx: TacticPlanCtx, tier: ActiveTacticTier): number {
-  const left = tctx.engine.scenario.rounds - tctx.state.round;
-  const after = tier === 'affray' ? 2 : tier === 'strike' ? 1 : 0;
-  return 1 + (tctx.opens * Math.min(left, after)) / 2;
 }
 
 /** How often a planned charge onto the outpost comes off: a 7 on 2D6, about. */

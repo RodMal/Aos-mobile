@@ -18,7 +18,7 @@ import { loadChampion, type NpcConfig } from './index.js';
 import { movementCandidates, planDuty } from './movementPlan.js';
 import {
   buildTacticPlanCtx,
-  tierWorth,
+  tacticPlanScore,
   type PlanUnitPos,
   type TacticPlanCtx,
 } from './tacticPlan.js';
@@ -38,6 +38,8 @@ const cfg = (moveRunway: number, more: Record<string, number> = {}): NpcConfig =
     moveRunwayKeep: 0.7,
     moveRunwayLate: 0.8,
     moveTacticVpWeight: 6,
+    moveDoubleCost: 0,
+    moveRetreatCost: 0,
     ...more,
   },
 });
@@ -58,12 +60,11 @@ function moving(at: Record<UnitId, readonly [number, number]>, round = 2): GameS
 
 const QUARTERS = { '0:4': [10, 8], '0:5': [10, 36], '0:7': [48, 8] } as const;
 
-const planCtx = (s: GameState, opens = 0): TacticPlanCtx =>
+const planCtx = (s: GameState): TacticPlanCtx =>
   buildTacticPlanCtx(engine, s, 0, [], 60, 5, true, false, {
     weight: 1,
     keep: 0.7,
     late: 0.8,
-    opens,
   })!;
 
 const standing = (s: GameState, ids: readonly UnitId[]): PlanUnitPos[] =>
@@ -97,14 +98,22 @@ describe('what a tactic still takes', () => {
     expect(share(s, ['0:4', '0:5', '0:7'])).toBe(0);
     expect(share(moving({ ...QUARTERS, '0:6': [26, 30] }, 5), all)).toBe(0);
   });
+});
 
-  it('counts the next step a tactic opens while there are turns to score it', () => {
-    const at = { ...QUARTERS, '0:6': [26, 30] } as const;
-    expect(tierWorth(planCtx(moving(at)), 'affray')).toBe(1);
-    expect(tierWorth(planCtx(moving(at), 0.8), 'affray')).toBeCloseTo(1.8);
-    expect(tierWorth(planCtx(moving(at, 4), 0.8), 'affray')).toBeCloseTo(1.4);
-    expect(tierWorth(planCtx(moving(at, 5), 0.8), 'affray')).toBe(1);
-    expect(tierWorth(planCtx(moving(at), 0.8), 'domination')).toBe(1);
+describe('a tactic that hangs on a run', () => {
+  it('is worth its VP times the odds of the roll, and in full when others stand there too', () => {
+    const s = moving({ ...QUARTERS, '0:6': [46, 34], '0:1': [30, 22] });
+    const at = standing(s, ['0:4', '0:5', '0:6', '0:7', '0:1']);
+    const tctx = { ...planCtx(s), runwayLate: 0 };
+    tctx.cards = tctx.cards.filter((c) => c.id === BURNING_FOR_VENGEANCE_ID);
+    const score = (positions: PlanUnitPos[]): number =>
+      tacticPlanScore(tctx, positions, new Map(), new Map(), false);
+    const full = score(at);
+    expect(full).toBe(tctx.tacticVp);
+    const running = at.map((p) => (p.unit.id === '0:6' ? { ...p, chance: 0.5 } : p));
+    expect(score(running)).toBeCloseTo(full / 2);
+    const also = running.map((p) => (p.unit.id === '0:1' ? { ...p, at: { x: 48, y: 36 } } : p));
+    expect(score(also)).toBe(full);
   });
 });
 
