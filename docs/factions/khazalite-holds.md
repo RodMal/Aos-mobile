@@ -8,7 +8,7 @@ The eighth faction (owner, 2026-12-22: "Khazalite Holds needs to be priority and
 - **Full range** (owner: "fully implemented"): every warscroll, battle trait, formation, enhancement and lore, the Legends unit included, as for the other factions, not only the built-in list's.
 - **Out of scope**, as for the other factions: Regiments of Renown and the Armies of Renown. The fork holds four Armies of Renown as catalogues of their own (Fyrd of Fyrepeak, Lofnir Drothkeepers, Throng of Valankrom, Throngankor Alliance), with their own battle traits; no faction in the app has one yet.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every KH task.
-- **Readings** for Khazalite Holds take I-numbers from I700 up, in the "New factions (I300 onward)" table of `docs/RULES-DECISIONS.md` and under "Awaiting the owner's ruling".
+- **Readings** for Khazalite Holds take I-numbers from I700 up, in `docs/rulings/`, and are listed there under "Awaiting the owner's ruling".
 - **Points** are the pinned data's (November 2026). The December 2026 battlescroll is not in the fork; any change to Khazalite Holds comes with FW1, unless the owner extends the I299 exception to this faction.
 
 ## What the data holds

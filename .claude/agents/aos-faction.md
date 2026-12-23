@@ -17,7 +17,7 @@ You add one piece of a new faction to this repository (a web game: Warhammer Age
 
 - Follow the playbook step for your task. Copy the patterns of the factions already in the app (Daughters of Khaine and Cities of Sigmar are the most recent), not new ones.
 - Every ability is hand-written, keyed by its BSData id, with one test that fails before and passes after. Never generate behaviour from ability text.
-- Where the text is genuinely ambiguous, implement the most literal reading, record it in `docs/RULES-DECISIONS.md` under "Awaiting the owner's ruling" with the next free I-number, and say so in your report.
+- Where the text is genuinely ambiguous, implement the most literal reading, record it in your faction's own file in `docs/rulings/` (`docs/RULES-DECISIONS.md` says how), list it there under "Awaiting the owner's ruling", and say so in your report.
 - Adding a faction never changes the other factions' games: `pnpm game-hashes` must print `IDENTICAL`. Bump `RULES_VERSION` only when an existing replay would change.
 - Never hand-edit `data/`. Never switch off, skip or loosen a test to get green.
 - Update the faction's rows in `docs/ABILITIES.md` (status, test file, I-numbers) and delete your task's section from the faction's part of `docs/BACKLOG.md`.

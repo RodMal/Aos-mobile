@@ -1,0 +1,7 @@
+# Rulings simplifications
+
+- **S6 Targets per weapon:** All of a weapon's attacks go to one target unit; attacks of one weapon cannot be split between targets. | When the UI allocates per model.
+- **S7 Automatic choices:** The engine picks the critical-hit ability of a weapon with several (best expected damage), spends rally points (models first, then healing) and sets up returned models. Endless Growth and Aspect of Heartwood are no longer automatic for the player (I112); the NPC keeps its automatic pick. The targets of the manifestation movement abilities (I115) are the player's choice when there are more than the limit (M4p); the NPC keeps the automatic pick (most models first). | Settled.
+- **S8 Weapon choices:** Every model attacks with every weapon on its warscroll unless the army list entry gives a loadout (`weapons`). The placeholder Seraphon list has none, so its Kroxigor swing both hammer and maul. | Loadouts on every list entry with a choice.
+- **S9 Incoherent casualties:** Casualties are picked to keep the unit coherent. If no choice does, extra models are removed at once until it is coherent (the rule does this at the end of the turn). | Revisit if it ever matters in play.
+- **S13 Manifestation parts:** Summoned manifestations use their resolved warscroll footprint and statline; the Soulsnare Shackles have the three parts it prints (Multiple Parts, I118). Warscroll abilities of manifestations are in (the movement abilities I115, the rest I116 to I118). | M4.
