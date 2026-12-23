@@ -72,6 +72,8 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 - **I995** (Guardians of the Deep): two Shipwrecks near one unit give +1 to its saves, not +2.
 - **I996** (Akhelian Allopex): it has the Razorshell Harpoon unless the list says the Retarius Net Launcher.
 - **I997** (Storm's Wrath): Crit (Mortal) takes the place of a weapon's other Crit ability this turn.
+- **I998** (Storm's Wrath, Torrent of Blows, Akhelian Insights): a weapon ability given to melee weapons reaches Companion weapons too (as I291). More Attacks or Rend, or +1 to hit or wound, does not, unless the text names Companion weapons.
+- **I999** (Concealing Tide): a unit that declared a charge counts as having charged, even when the charge roll failed.
 
 ## What only the owner can provide
 
