@@ -63,10 +63,11 @@ export function missedTactics(
       return next ? [`${next.name} (${c.name})`] : [];
     });
   if (missed.length === 0) return null;
-  const first = history.find(
+  // The turn's last answer: its first can be the priority roll, asked before the turn is seized.
+  const played = history.findLast(
     (h) => h.before.round === turn.round && h.before.active === turn.player,
   );
-  if (first && tacticsBarred(first.before, turn.player))
+  if (played && tacticsBarred(played.before, turn.player))
     return 'No battle tactics: they do not score on the second of two turns in a row.';
   return `Not scored: ${missed.join(' and ')}.`;
 }

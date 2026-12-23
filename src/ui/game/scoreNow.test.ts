@@ -57,6 +57,24 @@ describe('what a turn is worth', () => {
   });
 });
 
+describe('a turn taken by seizing the initiative', () => {
+  it('says that battle tactics do not score, also when the priority roll was asked first', () => {
+    let checked = 0;
+    for (const s of games)
+      for (const t of turnScores(sessionEvents(s))) {
+        const text = missedTactics(scenario, s.state, s.history, t);
+        if (text === null) continue;
+        const seized = s.history.some(
+          ({ before: b }) =>
+            b.round === t.round && b.active === t.player && b.seizedThisRound === t.player,
+        );
+        expect(text.startsWith('No battle tactics')).toBe(seized && !!t.double);
+        if (seized) checked++;
+      }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
 describe('the story of the score as it is told', () => {
   it('finds the second of two turns in a row, until the next round begins', () => {
     const history = (...events: GameEvent[]) => ({ history: events.map((e) => ({ events: [e] })) });
