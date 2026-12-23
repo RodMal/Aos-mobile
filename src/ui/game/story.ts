@@ -11,11 +11,12 @@ import {
   type Scenario,
   type UnitId,
 } from '../../engine/index.js';
+import { controlledCount } from '../../rules/core/objectives.js';
 import { unitNames } from '../board/declutter.js';
 import { everyUnit, harms } from './harm.js';
 import type { Session } from './session.js';
 import { tacticCardsView } from './tactics.js';
-import { sessionEvents, turnScores, type ScoreLineView, type TurnScore } from './turnScores.js';
+import { isTacticLine, sessionEvents, turnScores, type TurnScore } from './turnScores.js';
 
 export interface StoryLine {
   label: string;
@@ -31,16 +32,6 @@ export interface GameStory {
 }
 
 type Pair = [number, number];
-
-/** A battle tactic's score line: "Flanking Firestorm — Affray: Search Every Inch". */
-export function isTacticLine(l: ScoreLineView): boolean {
-  return / — (Affray|Strike|Domination)\b/.test(l.reason);
-}
-
-/** True for the second of two turns in a row by the same player. */
-export function isDoubleTurn(turns: readonly TurnScore[], i: number): boolean {
-  return i > 0 && turns[i - 1]!.player === turns[i]!.player;
-}
 
 const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 
@@ -115,7 +106,7 @@ function objectiveText(session: Session, turns: readonly TurnScore[]): string {
     held.push({
       round: t.round,
       mine: t.player === you,
-      n: after.objectives.filter((o) => o.controller === t.player).length,
+      n: controlledCount(after, t.player),
     });
   }
   const of = (mine: boolean, from: number) =>
@@ -167,7 +158,7 @@ function decided(turns: readonly TurnScore[], state: GameState, you: PlayerId): 
   // Round 1's second turn takes the lead as a matter of course: that decides nothing.
   if (wasBehind && t.round > 1) {
     const whose = t.player === you ? 'your' : 'their';
-    const double = isDoubleTurn(turns, at) ? ', the second of two in a row' : '';
+    const double = t.double ? ', the second of two in a row' : '';
     return [
       {
         label,

@@ -3,7 +3,8 @@ import { chooseAction } from '../../ai/baseline.js';
 import { engine, scenario } from '../../game.js';
 import { harms } from './harm.js';
 import { applyToSession, newSession, type Session } from './session.js';
-import { gameStory, isTacticLine } from './story.js';
+import { gameStory } from './story.js';
+import { isTacticLine } from './turnScores.js';
 
 describe('the story of a finished game', () => {
   let lost: Session;

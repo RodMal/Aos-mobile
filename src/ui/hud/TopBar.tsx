@@ -2,7 +2,7 @@
 import { PHASES, type Phase, type PlayerId } from '../../engine/index.js';
 import { phaseName } from '../game/actions.js';
 import { playerName, scenario } from '../game/engine.js';
-import { useDecision, useGameState, useHuman } from '../game/hooks.js';
+import { useDecision, useDoubleTurn, useGameState, useHuman } from '../game/hooks.js';
 import { deciderLabel } from '../game/decider.js';
 import { useUi } from '../game/uiStore.js';
 import { Icon } from '../components/Icon.js';
@@ -74,6 +74,7 @@ export function TopBar() {
   const yourTurn = state.active === human;
   const decision = useDecision();
   const decider = deciderLabel(decision, state.active, human, playerName);
+  const double = useDoubleTurn() !== null;
   const phaseIndex = PHASES.indexOf(state.phase);
   return (
     <header className="topbar" data-testid="topbar">
@@ -94,7 +95,8 @@ export function TopBar() {
           <span
             className={`turn-chip ${yourTurn ? 'friendly' : 'enemy'}`}
             data-testid="turn"
-            title={playerName(state.active)}
+            data-double={double || undefined}
+            title={`${playerName(state.active)}${double ? ', two turns in a row' : ''}`}
           >
             {yourTurn ? 'Your turn' : 'Their turn'}
           </span>
