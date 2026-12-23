@@ -646,6 +646,43 @@ export const LUMINETH_AELEMENTOR_GUARDIANS: ArmyList = {
   factionTerrain: 'Shrine Luminor',
 };
 
+/**
+ * The default Idoneth Deepkin list (ID2). The owner has none and asked for a strong tournament
+ * list (2026-12-23): this one won its group 4-0 and finished 17th of 325, with 6 wins of 8, at the World
+ * Championships of early December 2026. It is 1990 points in the pinned data: 1950 for the units,
+ * 20 for the formation and 20 for the Ironshell Barnacles.
+ */
+export const IDONETH_AKHELIAN_BEASTMASTERS: ArmyList = {
+  id: 'idoneth-akhelian-beastmasters',
+  title: 'Idoneth Deepkin: Akhelian Beastmasters',
+  faction: 'idoneth-deepkin',
+  formation: 'Akhelian Beastmasters',
+  spellLore: 'Lore of the Deeps',
+  manifestationLore: 'Lore of the Abyss',
+  tacticCards: ['Blazing Onslaught', 'Burning for Vengeance'],
+  units: [
+    { name: 'Mathaela, Oracle of the Abyss', regiment: 0, general: true },
+    {
+      name: 'Akhelian Ishlaen Guard',
+      regiment: 0,
+      reinforced: true,
+      enhancements: ['Ironshell Barnacles'],
+    },
+    { name: 'Akhelian Leviadon', regiment: 0 },
+    { name: 'Akhelian Morrsarr Guard', regiment: 0, reinforced: true },
+    { name: 'Isharann Tidecaster', regiment: 0 },
+    {
+      name: 'Ikon of the Storm',
+      regiment: 1,
+      enhancements: ['Abyssal Dweller', 'Dritchleech'],
+    },
+    { name: 'Akhelian Allopex', regiment: 1, weapons: { 'Razorshell Harpoon': 1 } },
+    { name: 'Namarti Reavers (Scourge of Aqshy)', regiment: 1, reinforced: true },
+    { name: 'Namarti Reavers (Scourge of Aqshy)', regiment: 1 },
+  ],
+  factionTerrain: 'Gloomtide Shipwreck',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -658,6 +695,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   NIGHTHAUNT_QUICKSILVER_GHEISTS,
   LUMINETH_AELEMENTOR_GUARDIANS,
+  IDONETH_AKHELIAN_BEASTMASTERS,
 ];
 
 /**

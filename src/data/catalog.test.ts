@@ -25,6 +25,7 @@ describe('game data', () => {
     expect(FACTIONS['khazalite-holds'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS.nighthaunt.dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['lumineth-realm-lords'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['idoneth-deepkin'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -39,6 +40,7 @@ describe('game data', () => {
       FACTIONS['khazalite-holds'],
       FACTIONS.nighthaunt,
       FACTIONS['lumineth-realm-lords'],
+      FACTIONS['idoneth-deepkin'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -60,6 +62,7 @@ describe('game data', () => {
       FACTIONS['khazalite-holds'],
       FACTIONS.nighthaunt,
       FACTIONS['lumineth-realm-lords'],
+      FACTIONS['idoneth-deepkin'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -146,6 +149,34 @@ describe('parsing', () => {
     expect(base('Thrynn on War Throne')).toEqual(throne);
     expect(base('High Kyng Valankrom')).toEqual(throne);
     expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
+  });
+
+  it('holds the whole Idoneth Deepkin range, its own lores included (ID1)', () => {
+    const f = FACTIONS['idoneth-deepkin'];
+    expect(f.warscrolls.length).toBe(25);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(51);
+    expect(f.battleTraits.map((t) => t.name)).toEqual([
+      'Concealing Tide',
+      'Swift Tide',
+      "Sea's Embrace",
+      'Unpredictable Tide',
+      'Inexorable Tide',
+      "Storm's Wrath",
+      'Twin Tides',
+    ]);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Soul-raid Ambushers',
+      'Namarti Corps',
+      'Isharann Council',
+      'Akhelian Beastmasters',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 6],
+      ['Artefacts of Power', 3],
+      ['Ethersea Companions', 3],
+    ]);
+    expect(LORES.find((l) => l.name === 'Lore of the Deeps')?.abilities.length).toBe(3);
+    expect(LORES.find((l) => l.name === 'Lore of the Abyss')?.abilities.length).toBe(1);
   });
 
   it('holds the whole Lumineth Realm-lords range, its own lores included (LR1)', () => {

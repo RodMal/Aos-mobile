@@ -31,6 +31,7 @@ describe('pack discovery', () => {
         'khazalite-holds',
         'nighthaunt',
         'lumineth-realm-lords',
+        'idoneth-deepkin',
       ]);
   });
 
