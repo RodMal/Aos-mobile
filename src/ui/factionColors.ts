@@ -14,6 +14,7 @@ const COLOURS: Record<string, string> = {
   'disciples-of-tzeentch': '#9b7cf0',
   'khazalite-holds': '#e8743b',
   nighthaunt: '#7fd6d0',
+  'lumineth-realm-lords': '#e9d58c',
 };
 
 export function factionColour(slug: FactionSlug): string {

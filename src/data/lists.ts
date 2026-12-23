@@ -615,6 +615,37 @@ export const NIGHTHAUNT_QUICKSILVER_GHEISTS: ArmyList = {
   factionTerrain: 'Nexus of Grief',
 };
 
+/**
+ * The default Lumineth Realm-lords list (LR2). The owner has none and asked for a strong tournament
+ * list (2026-12-23): this one won a 34-player, five-game event undefeated in late October 2026. It
+ * is 2000 points in the pinned data: 1980 for the units, 10 for the formation and 10 for Perfect Footwork.
+ */
+export const LUMINETH_AELEMENTOR_GUARDIANS: ArmyList = {
+  id: 'lumineth-aelementor-guardians',
+  title: 'Lumineth Realm-lords: Aelementor Guardians',
+  faction: 'lumineth-realm-lords',
+  formation: 'Aelementor Guardians',
+  spellLore: 'Lore of the Awakened Realms',
+  manifestationLore: 'Manifestations of Hysh',
+  tacticCards: ['Siege of Ashes', 'Burning for Vengeance'],
+  units: [
+    { name: 'Sevireth, Lord of the Seventh Wind', regiment: 0, general: true },
+    { name: 'The Light of Eltharion', regiment: 0 },
+    { name: 'Hurakan Spirit of the Wind', regiment: 0 },
+    { name: 'Hurakan Windchargers', regiment: 0, enhancements: ['Perfect Footwork'] },
+    { name: 'Vanari Auralan Wardens', regiment: 0 },
+    { name: 'Ellania and Ellathor, Eclipsian Warsages', regiment: 1 },
+    {
+      name: 'Scinari Calligrave',
+      regiment: 1,
+      enhancements: ['Silver Wand', 'Acolyte of the Runes'],
+    },
+    { name: 'Ydrilan Riverblades', regiment: 1 },
+    { name: 'Ydrilan Riverblades', regiment: 1 },
+  ],
+  factionTerrain: 'Shrine Luminor',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -626,6 +657,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   NIGHTHAUNT_QUICKSILVER_GHEISTS,
+  LUMINETH_AELEMENTOR_GUARDIANS,
 ];
 
 /**
