@@ -270,9 +270,7 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     return;
   }
   if (action.t === 'ability' && action.abilityId === RHYTHM_OF_THE_CHASE_ID) {
-    const opt = reaction.options.find(
-      (o) => o.ability === 'rhythmOfTheChase' && o.unit === action.unit,
-    );
+    const opt = offered.find((o) => o.ability === 'rhythmOfTheChase' && o.unit === action.unit);
     if (!opt || (action.target && !opt.targets?.includes(action.target))) {
       illegal('That reaction is not available.');
     }

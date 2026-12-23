@@ -209,6 +209,18 @@ describe('Rhythm of the Chase (b29c-dd1a-502d-27c4)', () => {
     expect(engine.decision(started)?.kind).not.toBe('reaction');
   });
 
+  it('may be used when an enemy came into combat after the window opened', () => {
+    // As when the other player's ability moves a unit at the start of the phase: the window was
+    // empty when it opened, and shows Rhythm of the Chase now.
+    const s = editable(fighting());
+    const top = s.stack.at(-1);
+    if (top?.t !== 'reaction') throw new Error('no window');
+    top.options = [];
+    expect(engine.decision(s)).toMatchObject({ options: [{ ability: 'rhythmOfTheChase' }] });
+    const r = engine.apply(s, use(s));
+    expect(r.state.players[0].usedOncePerTurn).toContain(RHYTHM_OF_THE_CHASE_ID);
+  });
+
   it('on a 2+ inflicts that much mortal damage, then sets up within 1" of the target', () => {
     const s = fighting();
     const b = named(s, 0, BELTHANOS).id;

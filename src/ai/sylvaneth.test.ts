@@ -63,6 +63,13 @@ describe('NPC: Shadowcreep and Realmroot Guide', () => {
     expect(engine.apply(declared, p).state.units[id]!.status).toBe('battlefield');
   });
 
+  it('Shadowcreep: not used on a unit a Battle Tactic needs where it is (RG9)', () => {
+    const s = arranged(['Spite-Revenants'], 'movement');
+    const id = named(s, 0, 'Spite-Revenants').id;
+    placeUnit(scenario, s, id, WOOD.x, WOOD.y - 5);
+    expect(chooseAction(engine, s, { stay: [id] })).not.toMatchObject({ t: 'ability', unit: id });
+  });
+
   it('Shadowcreep: not used when the unit can simply walk there', () => {
     const s = arranged(['Spite-Revenants'], 'movement');
     const id = named(s, 0, 'Spite-Revenants').id;

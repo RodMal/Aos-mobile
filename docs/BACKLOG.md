@@ -90,13 +90,6 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 - **Touches**: ai, scripts, docs
 - **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
 
-### RG9 The NPC scores Battle Tactics
-
-- **Tier**: opus
-- **Touches**: ai
-- **Read**: `src/ai/tacticPlan.ts`, the RG8 section of `docs/NPC-HISTORY.md`
-- **Done when**: in games with deployment the NPC scores clearly more than its 3 VP a game from Battle Tactics (people score about 17), without losing whole games against the champion over every army. Setting off early for a tactic spot, on its own, did not do it.
-
 ### RG8 Sparring partners from real lists and habits
 
 - **After RG6, RG7**
