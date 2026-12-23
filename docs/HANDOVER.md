@@ -268,3 +268,25 @@ Champion v4 against itself, seeds 1-40, each matchup from both seats, each seed 
 - Worst decision 3.5 s and worst NPC turn 6.6 s (Node, this sandbox, 4 jobs at once with tests running beside them), over the 750 ms per decision budget like v4's own worst decisions.
 
 Khazalite Holds wins 280 of 480 games (58.3%): ahead of Daughters of Khaine, Cities of Sigmar and Blades of Khorne from both seats, behind Seraphon from both, and split by seat against Sylvaneth and Ogor Mawtribes. All 480 games played to the end (at most 766 actions). They were played before main's December 22 changes to Seraphon and to faction terrain, so without the Magmic Battleforge the built-in list has since taken (issue 226). In sample games the hook said every Ancestral Vow but Inghilde once a game, and used both war councils, Let It Be Known!, two of the runes and the three recitations. One crash came out of the first trial games (Cities of Sigmar against Khazalite Holds, seed 4, baseline): the NPC gave All-out Attack to a shooting unit that could not use commands. The baseline and the champion now check `commandBlocker` for a shooting All-out Attack, as the baseline did for a fight's. The champion's parameters are unchanged (`pnpm game-hashes` IDENTICAL).
+
+### DT8 result (2026-12-22): the NPC plays Disciples of Tzeentch
+
+The Disciples of Tzeentch pack hook (`DISCIPLES_OF_TZEENTCH_NPC` in `src/rules/factions/disciplesOfTzeentch.ts`; readings I571 to I574) is registered when the module loads, so `chooseNpcAction`, the worker's `chooseNpcWithBudget` and the UI-thread `packOrFallback` all answer with it for a Tzeentch army, the owner's `DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS` included; tests in `disciplesOfTzeentchDt8.test.ts` and `tests/sim/disciples-of-tzeentch-dt8.test.ts`. `pnpm selfplay` takes `LISTS=tzeentch`. The self-play also found a Cities of Sigmar Form Up pick that an earlier answer (Radiant Transmogrification's mortal damage) left without partners; #266 made the same fix on main (Form Up is asked again), recorded as I575.
+
+Champion v4 against itself, Tzeentch as player 0, each seed once (the side-swapped game is the same game, so `pnpm selfplay` prints these counts doubled). First run, on main before #270 (models without FLY go round what is in their way):
+
+- seeds 1-10: Seraphon 10-0, Sylvaneth 10-0 and Ogor Mawtribes 10-0 against Disciples of Tzeentch.
+- seeds 1-5: Disciples of Tzeentch 4, Blades of Khorne 0, 1 draw; Disciples of Tzeentch 4, Daughters of Khaine 1; Disciples of Tzeentch 3, Cities of Sigmar 2.
+- Worst decision 2.2 s, worst NPC turn 5.5 s.
+
+Second run, seeds 1-5, on main with #270 (one job, this sandbox):
+
+- `LISTS=tzeentch,seraphon`: Disciples of Tzeentch 0, Seraphon 4, 1 draw.
+- `LISTS=tzeentch,sylvaneth`: Disciples of Tzeentch 0, Sylvaneth 5.
+- `LISTS=tzeentch,ogor`: Disciples of Tzeentch 0, Ogor Mawtribes 5.
+- `LISTS=tzeentch,khorne`: Disciples of Tzeentch 0, Blades of Khorne 4, 1 draw.
+- `LISTS=tzeentch,dok`: Disciples of Tzeentch 3, Daughters of Khaine 1, 1 draw.
+- `LISTS=tzeentch,cos`: Disciples of Tzeentch 2, Cities of Sigmar 3.
+- Worst decision 9.8 s and worst NPC turn 21.7 s, far over the 750 ms per decision budget and well up on the first run; the worst turns came in games against Sylvaneth, Ogor Mawtribes and Cities of Sigmar, so it is not yet known whether #270's path-finding or the Tzeentch hook makes them slow. Worth a look before the phone build is played with Tzeentch.
+
+Disciples of Tzeentch is one of the weaker lists: it loses to Seraphon, Sylvaneth and Ogor Mawtribes, and since #270 to Blades of Khorne too; it beats Daughters of Khaine and is about even with Cities of Sigmar. The hook is not the cause: against Seraphon, seeds 1-4 before #270, Tzeentch lost by 15 to 34 VP with it and by 8 to 23 VP with it switched off. Every game played to the end. A full both-seats run of 40 seeds, as OM8 and BK8 did, is left for later. The baseline and champion v4 are unchanged (`pnpm game-hashes` IDENTICAL).
