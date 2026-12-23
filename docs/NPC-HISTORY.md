@@ -229,6 +229,43 @@ Against the owner's own Sylvaneth list, the three armies' new lists win 8.5 of 1
 
 **Shared games.** One had arrived since v5's twelve: the owner's Sylvaneth against Khorne (seed 937763), which the NPC lost 19-58. By its id it is a training game. One game cannot tune anything; it showed the charge and Battle Tactic faults (#300 and the tactics work), and it put Khorne among the armies to find a list for. The owner's list was one of the ten opponents in every test above.
 
+## GH227d result (2026-12-23): two more tournament lists, and Daughters summon first
+
+Owner, 2026-12-23: "Yes, build them" (new battle plans for Daughters of Khaine and Cities of Sigmar). It may go live if it beats the opponent of the day overall and no army gets clearly worse. All games here are played by champion v6 with a deployment phase, both seats; one standard error in brackets.
+
+**Two lists**, unchanged from how they were played, and the first the picker offers for their army:
+
+| List                                          | From                                                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Daughters of Khaine: Twin Bloodwrack Shrines  | Sean Weatherstone, World Championships of Warhammer, Barcelona, December 3-6, 2026 (The Generals Hub; result not looked up) |
+| Disciples of Tzeentch: Mutants and Mad Things | Konrad Opravel, winner of the London GT, September 2026 (The Generals Hub)                                                  |
+
+**Daughters summon first** (`npcSummon` in `daughtersOfKhaine.ts`). The hook cast its buffs before anything else, so the army never summoned Bladewind, Bloodwrack Viper or Heart of Fury. Now it summons whichever is missing, then casts the buffs.
+
+**What it comes to**, on fresh games (seeds 921-923) against twelve opponents: the eleven armies' lists of the day and the owner's Sylvaneth list.
+
+| What changed                                      | Pairs | Wins, new against old | VP a game   |
+| ------------------------------------------------- | ----- | --------------------- | ----------- |
+| **Daughters: new list and summons, v their best** | 72    | **51% v 38%**         | +10.5 (3.5) |
+| The new list alone                                | 72    | 40% v 38%             | +3.5 (3.6)  |
+| Summons first, with the new list                  | 72    | 51% v 40%             | +7.0 (3.2)  |
+| Summons first, with Fervent Ritualists            | 72    | 38% v 38%             | +2.5 (2.8)  |
+| Summons first, with the first Daughters list      | 66    | 9% v 7%               | -1.0 (2.5)  |
+| **Tzeentch: new list, v the list already there**  | 66    | **58% v 32%**         | +16.2 (3.7) |
+
+No other army's play changes.
+
+**Where they lose.** Both armies lose about two thirds of their points by round 3. Their support heroes walk to the front and die early, and many charges cost more than they gain.
+
+**Tried and left out**, in factorial games (E1 126, E2 315, E3 409):
+
+- Support heroes staying back: -6.6 VP (3.0) for both armies.
+- Cities may pass a charge (`chargePass`, +6.5, 3.9) and count threats for more (`threatBalance` 0.3, +6.3, 2.8). Together, on 66 fresh pairs, they won 32% where today's settings won 42% (-2.2 VP, 2.8), so neither is in.
+- For Cities, patience (-9.7, 4.0), deploying safely (-4.9, 4.0) and deploying forward (-5.7, 2.8); for Daughters, everything but the summons was noise.
+- Four other tournament lists for Cities (26% to 46%, their own 50%) and two for Daughters (33% and 25%).
+
+**Cities of Sigmar have gained nothing that can be shown**, so #227 stays open for them.
+
 ## The first real games, and champion v5 (RG8, 2026-12-22)
 
 Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
