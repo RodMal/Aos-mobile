@@ -247,6 +247,8 @@ export interface UnitGrants {
   freeCommands?: CommandId[];
   /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
   redeployAfterSetUp?: boolean;
+  /** The unit can use the 'Power Through' command though it has not charged (Trick of the Light). */
+  powerThroughUncharged?: boolean;
 }
 
 export interface AbilityTargetSpec {
@@ -287,6 +289,8 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Whether this spell has the Unlimited keyword when `caster` uses it (Arcane Focus). */
+  unlimitedFor?: (caster: UnitState, scenario: Scenario) => boolean;
   /** Added to the casting roll of this spell now (Protection Of The Everqueen: in the overgrowth). */
   castingRollBonus?: (caster: UnitState, scenario: Scenario, state: GameState) => number;
   /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */

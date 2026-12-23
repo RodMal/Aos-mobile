@@ -8,6 +8,7 @@ import {
   type Footprint,
   type Polygon,
 } from '../geom/index.js';
+import { objectiveContestedAt } from '../rules/core/objectives.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
   chargeExclusions,
@@ -24,6 +25,7 @@ import {
   CHARGE_END_RANGE,
   COMBAT_RANGE,
   footprintsWithin,
+  isFactionTerrainUnit,
   DIST_EPS,
   footprintWhollyWithin,
   gapToEnemies,
@@ -167,6 +169,10 @@ export interface PlaceRules {
   noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
   /** Vital Rangers: the move must end within the creeping overgrowth. */
   endInOvergrowth?: boolean;
+  /** Perfect Footwork: the move can end in combat with no enemy units but these. */
+  endCombatOnlyWith?: readonly UnitId[];
+  /** Perfect Footwork: every model must end the move contesting this objective. */
+  contesting?: string;
 }
 
 /**
@@ -382,6 +388,8 @@ export function checkMovePlacement(
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;
+    // A Shrine Guardian goes with the faction terrain it stands on.
+    if (other.aboard?.on === unit.id) continue;
     if (!setUp) {
       const b = unitBounds(scenario, other);
       if (Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r > rules.allowance + 1) continue;
@@ -536,6 +544,41 @@ export function checkMovePlacement(
       violations.push({
         code: 'STILL_IN_COMBAT',
         message: `This move must end in combat with ${rules.endInCombatWith.map((id) => state.units[id]?.name ?? id).join(' or ')}.`,
+      });
+    }
+  }
+
+  // Perfect Footwork: in combat only with the units it was in combat with when the move began.
+  if (rules.endCombatOnlyWith) {
+    const only = rules.endCombatOnlyWith;
+    const others = unitsOf(state, opponent(unit.owner)).filter(
+      (e) => !only.includes(e.id) && !isFactionTerrainUnit(scenario, e),
+    );
+    const engaged = placement.models.filter((m) =>
+      others.some((e) =>
+        footprintsWithin([ends.get(m.i)!], unitFootprints(scenario, e), COMBAT_RANGE),
+      ),
+    );
+    if (engaged.length > 0) {
+      violations.push({
+        code: 'ENEMY_COMBAT_RANGE',
+        message: 'This move cannot end in combat with a unit it was not already in combat with.',
+        models: engaged.map((m) => m.i),
+      });
+    }
+  }
+
+  // Perfect Footwork: every model ends the move contesting the same objective.
+  if (rules.contesting) {
+    const id = rules.contesting;
+    const away = placement.models
+      .filter((m) => objectiveContestedAt(scenario, state, ends.get(m.i)!)?.id !== id)
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: 'Every model must end this move contesting the same objective.',
+        models: away,
       });
     }
   }

@@ -7,6 +7,7 @@ import {
   profileOf,
   terrainFeatures,
   unitCentre,
+  drawnFootprints,
   unitFootprints,
   unitTrunks,
   type GameState,
@@ -441,7 +442,7 @@ export function UnitsLayer({ rot, scenery = false }: { rot: Rot; scenery?: boole
         if (unit.status !== 'battlefield') return null;
         const profile = profileOf(scenario, unit);
         if (Boolean(profile.isFactionTerrain) !== scenery) return null;
-        const fps = unitFootprints(scenario, unit);
+        const fps = drawnFootprints(scenario, unit);
         const keywords = profile.isFactionTerrain ? [] : (profile.keywords ?? []);
         const glyph = glyphFor(keywords);
         const alive = unit.models.flatMap((m, i) => (m.alive ? [i] : []));
@@ -631,7 +632,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
       state.unitOrder.flatMap((id) => {
         const unit = state.units[id]!;
         if (unit.status !== 'battlefield') return [];
-        const fps = unitFootprints(scenario, unit);
+        const fps = drawnFootprints(scenario, unit);
         return [
           {
             id,

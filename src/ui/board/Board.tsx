@@ -4,7 +4,7 @@ import {
   isFactionTerrainUnit,
   modelFootprint,
   unitCentre,
-  unitFootprints,
+  drawnFootprints,
   type GameState,
 } from '../../engine/index.js';
 import { scenario, engine } from '../game/engine.js';
@@ -83,7 +83,7 @@ function unitTargets(state: GameState): HitTarget<string>[] {
     .filter((u) => u.status === 'battlefield')
     .map((u) => ({
       key: u.id,
-      footprints: unitFootprints(scenario, u),
+      footprints: drawnFootprints(scenario, u),
       under: isFactionTerrainUnit(scenario, u),
     }));
 }

@@ -548,6 +548,10 @@ function placeRules(
       : {}),
     ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
     ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
+    ...(top?.t === 'place' && top.endCombatOnlyWith
+      ? { endCombatOnlyWith: top.endCombatOnlyWith }
+      : {}),
+    ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   };
