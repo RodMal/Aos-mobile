@@ -1162,7 +1162,7 @@ Audit of 2026-12-22 (NH2) at the pinned data. Counts: **86 implemented, 0 partly
 
 ## Lumineth Realm-lords: the full range
 
-Audit of 2026-12-23 (LR2) at the pinned data. Counts: **35 implemented, 0 partly, 60 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
+Audit of 2026-12-23 (LR2) at the pinned data. Counts: **95 implemented, 0 partly, 0 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
 
 ### Battle traits and the Shrine Luminor
 
@@ -1202,73 +1202,73 @@ Audit of 2026-12-23 (LR2) at the pinned data. Counts: **35 implemented, 0 partly
 
 ### Heroes
 
-| Ability                       | Unit                                         | BSData id           | Status  | Evidence and gaps | Task |
-| ----------------------------- | -------------------------------------------- | ------------------- | ------- | ----------------- | ---- |
-| Strength of Stone             | Alarith Stonemage                            | 900d-e16e-8651-9da4 | Missing |                   | LR5  |
-| Raise the Earth               | Alarith Stonemage                            | 57b3-5b0e-fa2e-7d8c | Missing |                   | LR5  |
-| Elemental Endurance           | Alarith Stonemage (Scourge of Aqshy)         | 9755-b38b-e72b-63e1 | Missing |                   | LR5  |
-| Earth's Grip                  | Alarith Stonemage (Scourge of Aqshy)         | 4e29-54e9-a97d-deb1 | Missing |                   | LR5  |
-| Battle Damaged                | Archmage Teclis and Celennar, Spirit of Hysh | b80d-a5c8-40eb-e907 | Missing |                   | LR5  |
-| Aura of Celennar              | Archmage Teclis and Celennar, Spirit of Hysh | e528-7901-d649-e45a | Missing |                   | LR5  |
-| Archmage                      | Archmage Teclis and Celennar, Spirit of Hysh | 29d1-1e69-16f6-d780 | Missing |                   | LR5  |
-| Discs of the Aelementiri      | Archmage Teclis and Celennar, Spirit of Hysh | 599f-e356-c903-3bf1 | Missing |                   | LR5  |
-| The Light of Truth            | Archmage Teclis and Celennar, Spirit of Hysh | 70fe-927c-e02c-51c8 | Missing |                   | LR5  |
-| Battle Damaged                | Avalenor, the Stoneheart King                | dc5b-fe73-4964-3e30 | Missing |                   | LR5  |
-| Call of the Mountains         | Avalenor, the Stoneheart King                | 144b-b2e8-1747-bfb  | Missing |                   | LR5  |
-| Unbreakable Bulwark           | Avalenor, the Stoneheart King                | 9158-802e-d799-61b6 | Missing |                   | LR5  |
-| With the Force of a Landslide | Avalenor, the Stoneheart King                | 8336-535a-b79f-460e | Missing |                   | LR5  |
-| Total Eclipse                 | Ellania and Ellathor, Eclipsian Warsages     | f3bc-390c-fa13-42f1 | Missing |                   | LR5  |
-| Equal Prodigies               | Ellania and Ellathor, Eclipsian Warsages     | 7554-33eb-d12a-df05 | Missing |                   | LR5  |
-| Sudden Translocation          | Ellania and Ellathor, Eclipsian Warsages     | 819c-d248-d0cc-e6fa | Missing |                   | LR5  |
-| Windleap                      | Hurakan Windmage                             | 7627-b97a-d981-e139 | Missing |                   | LR5  |
-| Transporting Vortex           | Hurakan Windmage                             | 91a9-ff0b-2090-d419 | Missing |                   | LR5  |
-| Focused Fury                  | Lyrior Uthralle, Warden of Ymetrica          | 9488-f9c5-3b53-9c80 | Missing |                   | LR5  |
-| Champion of the Lord Phoenix  | Lyrior Uthralle, Warden of Ymetrica          | 748e-d141-8078-193f | Missing |                   | LR5  |
-| Realmscribe                   | Scinari Calligrave                           | bc86-8dd5-7f16-d5cb | Missing |                   | LR5  |
-| Darkness of the Soul          | Scinari Cathallar                            | e0f9-31c-a32b-adc0  | Missing |                   | LR5  |
-| Rune of Enthlai               | Scinari Enlightener                          | 6c57-5aa5-62dc-3159 | Missing |                   | LR5  |
-| Clarity of Thought            | Scinari Enlightener                          | c834-b51f-1c56-d710 | Missing |                   | LR5  |
-| Arcane Discovery              | Scinari Loreseeker                           | 57de-a9ce-2216-b1ed | Missing |                   | LR5  |
-| Independent Operative         | Scinari Loreseeker                           | bd1-7b93-5cef-da    | Missing |                   | LR5  |
-| Arcane Nullification          | Scinari Loreseeker (Scourge of Aqshy)        | 92d3-dbc4-c430-6bdd | Missing |                   | LR5  |
-| Leashed Fury                  | Scinari Loreseeker (Scourge of Aqshy)        | c7a9-83a3-a796-8d4c | Missing |                   | LR5  |
-| Call of the Winds             | Sevireth, Lord of the Seventh Wind           | c11a-28a1-b9ae-21b3 | Missing |                   | LR5  |
-| Searing Desert Winds          | Sevireth, Lord of the Seventh Wind           | b5d8-e3c9-dc3e-4839 | Missing |                   | LR5  |
-| Spirit of the Wind            | Sevireth, Lord of the Seventh Wind           | a0c0-2a35-9c4e-77c3 | Missing |                   | LR5  |
-| Supreme Swordmaster           | The Light of Eltharion                       | 74ce-4351-6098-e240 | Missing |                   | LR5  |
-| Valorous Intervention         | The Light of Eltharion                       | ad4-642e-e6f1-aa39  | Missing |                   | LR5  |
-| World Banner                  | Vanari Bannerblade                           | 1317-908b-4b7c-985a | Missing |                   | LR5  |
-| Shining Example               | Vanari Lord Regent                           | 6b0c-5e08-a9d0-0b64 | Missing |                   | LR5  |
-| Wall of Blades                | Vanari Lord Regent                           | 58df-0773-db4d-95e3 | Missing |                   | LR5  |
-| Lead the Charge               | Vanari Lord Regent on Lightcourser           | 86ff-4710-5192-752e | Missing |                   | LR5  |
-| Purest Aetherquartz           | Vanari Lord Regent on Lightcourser           | c2bf-62a8-5c30-a94c | Missing |                   | LR5  |
+| Ability                       | Unit                                         | BSData id           | Status            | Evidence and gaps                        | Task |
+| ----------------------------- | -------------------------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Strength of Stone             | Alarith Stonemage                            | 900d-e16e-8651-9da4 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Raise the Earth               | Alarith Stonemage                            | 57b3-5b0e-fa2e-7d8c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Elemental Endurance           | Alarith Stonemage (Scourge of Aqshy)         | 9755-b38b-e72b-63e1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Earth's Grip                  | Alarith Stonemage (Scourge of Aqshy)         | 4e29-54e9-a97d-deb1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Battle Damaged                | Archmage Teclis and Celennar, Spirit of Hysh | b80d-a5c8-40eb-e907 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Aura of Celennar              | Archmage Teclis and Celennar, Spirit of Hysh | e528-7901-d649-e45a | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Archmage                      | Archmage Teclis and Celennar, Spirit of Hysh | 29d1-1e69-16f6-d780 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Discs of the Aelementiri      | Archmage Teclis and Celennar, Spirit of Hysh | 599f-e356-c903-3bf1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| The Light of Truth            | Archmage Teclis and Celennar, Spirit of Hysh | 70fe-927c-e02c-51c8 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Battle Damaged                | Avalenor, the Stoneheart King                | dc5b-fe73-4964-3e30 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Call of the Mountains         | Avalenor, the Stoneheart King                | 144b-b2e8-1747-bfb  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Unbreakable Bulwark           | Avalenor, the Stoneheart King                | 9158-802e-d799-61b6 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| With the Force of a Landslide | Avalenor, the Stoneheart King                | 8336-535a-b79f-460e | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Total Eclipse                 | Ellania and Ellathor, Eclipsian Warsages     | f3bc-390c-fa13-42f1 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Equal Prodigies               | Ellania and Ellathor, Eclipsian Warsages     | 7554-33eb-d12a-df05 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Sudden Translocation          | Ellania and Ellathor, Eclipsian Warsages     | 819c-d248-d0cc-e6fa | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Windleap                      | Hurakan Windmage                             | 7627-b97a-d981-e139 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Transporting Vortex           | Hurakan Windmage                             | 91a9-ff0b-2090-d419 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Focused Fury                  | Lyrior Uthralle, Warden of Ymetrica          | 9488-f9c5-3b53-9c80 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Champion of the Lord Phoenix  | Lyrior Uthralle, Warden of Ymetrica          | 748e-d141-8078-193f | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Realmscribe                   | Scinari Calligrave                           | bc86-8dd5-7f16-d5cb | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Darkness of the Soul          | Scinari Cathallar                            | e0f9-31c-a32b-adc0  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Rune of Enthlai               | Scinari Enlightener                          | 6c57-5aa5-62dc-3159 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Clarity of Thought            | Scinari Enlightener                          | c834-b51f-1c56-d710 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Arcane Discovery              | Scinari Loreseeker                           | 57de-a9ce-2216-b1ed | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Independent Operative         | Scinari Loreseeker                           | bd1-7b93-5cef-da    | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Arcane Nullification          | Scinari Loreseeker (Scourge of Aqshy)        | 92d3-dbc4-c430-6bdd | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Leashed Fury                  | Scinari Loreseeker (Scourge of Aqshy)        | c7a9-83a3-a796-8d4c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Call of the Winds             | Sevireth, Lord of the Seventh Wind           | c11a-28a1-b9ae-21b3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Searing Desert Winds          | Sevireth, Lord of the Seventh Wind           | b5d8-e3c9-dc3e-4839 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Spirit of the Wind            | Sevireth, Lord of the Seventh Wind           | a0c0-2a35-9c4e-77c3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Supreme Swordmaster           | The Light of Eltharion                       | 74ce-4351-6098-e240 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Valorous Intervention         | The Light of Eltharion                       | ad4-642e-e6f1-aa39  | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| World Banner                  | Vanari Bannerblade                           | 1317-908b-4b7c-985a | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Shining Example               | Vanari Lord Regent                           | 6b0c-5e08-a9d0-0b64 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Wall of Blades                | Vanari Lord Regent                           | 58df-0773-db4d-95e3 | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Lead the Charge               | Vanari Lord Regent on Lightcourser           | 86ff-4710-5192-752e | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
+| Purest Aetherquartz           | Vanari Lord Regent on Lightcourser           | c2bf-62a8-5c30-a94c | Implemented (LR5) | `src/rules/factions/luminethLr5.test.ts` | LR5  |
 
 ### Other units
 
-| Ability                           | Unit                           | BSData id           | Status  | Evidence and gaps | Task |
-| --------------------------------- | ------------------------------ | ------------------- | ------- | ----------------- | ---- |
-| Battle Damaged                    | Alarith Spirit of the Mountain | ebe4-5140-d5bd-1f50 | Missing |                   | LR6  |
-| Rain of Stone                     | Alarith Spirit of the Mountain | 6991-4501-7520-7dca | Missing |                   | LR6  |
-| With the Force of a Landslide     | Alarith Spirit of the Mountain | 0405-956c-eb14-4cfe | Missing |                   | LR6  |
-| Fortitude of the Earth            | Alarith Stoneguard             | 5231-14f6-329-5ebf  | Missing |                   | LR6  |
-| Hunters of Majestic Beasts        | Hurakan Spirit of the Wind     | 965b-3fe1-c946-840  | Missing |                   | LR6  |
-| Spirit of the Wind                | Hurakan Spirit of the Wind     | bbae-ee18-f5c3-dcfb | Missing |                   | LR6  |
-| Hurricane Winds                   | Hurakan Spirit of the Wind     | 72a2-7f6c-d0f1-17ab | Missing |                   | LR6  |
-| Guided by the Winds               | Hurakan Windchargers           | 4fe5-37cf-a30c-9ccb | Missing |                   | LR6  |
-| Myari Lightcaller                 | Myari's Purifiers              | 64e8-a333-6ce7-6f27 | Missing |                   | LR6  |
-| Dazzling Light                    | Myari's Purifiers              | e4ce-87d6-131f-0be6 | Missing |                   | LR6  |
-| Masters of the Zephyr             | Thyrielle's Zephyrites         | 7aed-2f34-7736-ff5a | Missing |                   | LR6  |
-| One with the Wind                 | Thyrielle's Zephyrites         | 7f0e-1612-ef0d-39c6 | Missing |                   | LR6  |
-| The Living Gale                   | Thyrielle's Zephyrites         | c870-8a19-5527-46b7 | Missing |                   | LR6  |
-| Lofted Shots                      | Vanari Auralan Sentinels       | 2704-8af1-c649-a984 | Missing |                   | LR6  |
-| Anticipated Strike                | Vanari Auralan Wardens         | b19f-515c-7a11-3fd9 | Missing |                   | LR6  |
-| Masters of Combat                 | Vanari Bladelords              | 5147-da36-b105-675b | Missing |                   | LR6  |
-| Guardians of the Scinari          | Vanari Bladelords              | 3dd8-7bf5-1be7-fdac | Missing |                   | LR6  |
-| Dawnrider Charge                  | Vanari Dawnriders              | 9151-ceda-9ecf-de24 | Missing |                   | LR6  |
-| Blinding Bolts                    | Vanari Starshard Ballista      | 828b-2328-c7a1-20aa | Missing |                   | LR6  |
-| Scryhawks                         | Vanari Starshard Ballista      | c482-2503-bb47-ebe6 | Missing |                   | LR6  |
-| Relentless as the Driving Current | Ydrilan Riverblades            | d2a4-c3b8-7540-3ede | Missing |                   | LR6  |
-| Travel the Waterways              | Ydrilan Riverblades            | dcb0-8779-2edb-4133 | Missing |                   | LR6  |
+| Ability                           | Unit                           | BSData id           | Status            | Evidence and gaps                        | Task |
+| --------------------------------- | ------------------------------ | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Battle Damaged                    | Alarith Spirit of the Mountain | ebe4-5140-d5bd-1f50 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Rain of Stone                     | Alarith Spirit of the Mountain | 6991-4501-7520-7dca | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| With the Force of a Landslide     | Alarith Spirit of the Mountain | 0405-956c-eb14-4cfe | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Fortitude of the Earth            | Alarith Stoneguard             | 5231-14f6-329-5ebf  | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Hunters of Majestic Beasts        | Hurakan Spirit of the Wind     | 965b-3fe1-c946-840  | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Spirit of the Wind                | Hurakan Spirit of the Wind     | bbae-ee18-f5c3-dcfb | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Hurricane Winds                   | Hurakan Spirit of the Wind     | 72a2-7f6c-d0f1-17ab | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Guided by the Winds               | Hurakan Windchargers           | 4fe5-37cf-a30c-9ccb | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Myari Lightcaller                 | Myari's Purifiers              | 64e8-a333-6ce7-6f27 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Dazzling Light                    | Myari's Purifiers              | e4ce-87d6-131f-0be6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Masters of the Zephyr             | Thyrielle's Zephyrites         | 7aed-2f34-7736-ff5a | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| One with the Wind                 | Thyrielle's Zephyrites         | 7f0e-1612-ef0d-39c6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| The Living Gale                   | Thyrielle's Zephyrites         | c870-8a19-5527-46b7 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Lofted Shots                      | Vanari Auralan Sentinels       | 2704-8af1-c649-a984 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Anticipated Strike                | Vanari Auralan Wardens         | b19f-515c-7a11-3fd9 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Masters of Combat                 | Vanari Bladelords              | 5147-da36-b105-675b | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Guardians of the Scinari          | Vanari Bladelords              | 3dd8-7bf5-1be7-fdac | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Dawnrider Charge                  | Vanari Dawnriders              | 9151-ceda-9ecf-de24 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Blinding Bolts                    | Vanari Starshard Ballista      | 828b-2328-c7a1-20aa | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Scryhawks                         | Vanari Starshard Ballista      | c482-2503-bb47-ebe6 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Relentless as the Driving Current | Ydrilan Riverblades            | d2a4-c3b8-7540-3ede | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
+| Travel the Waterways              | Ydrilan Riverblades            | dcb0-8779-2edb-4133 | Implemented (LR6) | `src/rules/factions/luminethLr6.test.ts` | LR6  |
 
 ### Lores and manifestations
 

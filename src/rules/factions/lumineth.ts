@@ -11,6 +11,7 @@ import { rawEligibleFighters } from '../../engine/eligibility.js';
 import {
   aliveIndices,
   COMBAT_RANGE,
+  combatTargets,
   enemiesInCombat,
   footprintWhollyWithin,
   inCombat,
@@ -101,6 +102,16 @@ export const runeTargets = (state: GameState, player: PlayerId, rune: Rune): Uni
   (depictedNow(state, player, rune)?.targets ?? []).flatMap((id) =>
     state.units[id]?.status === 'battlefield' ? [state.units[id]!] : [],
   );
+
+/** Whether `unit` is a target of this battle round's 'Depict Rune', whatever the rune. */
+export const isDepictedOn = (state: GameState, unit: UnitState): boolean => {
+  const now = readState(state, unit.owner).depicted;
+  return now?.round === state.round && now.targets.includes(unit.id);
+};
+
+/** Whether `rune` is the one picked with 'Depict Rune' this battle round. */
+export const pickedThisRound = (state: GameState, player: PlayerId, rune: Rune): boolean =>
+  depictedNow(state, player, rune) !== undefined;
 
 const isRuneTarget = (state: GameState, unit: UnitState, rune: Rune): boolean =>
   depictedNow(state, unit.owner, rune)?.targets.includes(unit.id) ?? false;
@@ -236,12 +247,17 @@ function askRune(ctx: Ctx, player: PlayerId): void {
   if (luminethUnits(ctx.scenario, ctx.s, player).length === 0) return;
   ask(ctx, player, RUNE_KEY, runeQuestion(ctx.s, player));
 }
-/** Brings a waiting 'Depict Rune' question up to date after an earlier answer changed it. */
+/** The questions about the battle scripture, by key: what each asks now. */
+export const SCRIPTURE_QUESTIONS = new Map<
+  string,
+  (state: GameState, player: PlayerId) => ReturnType<typeof runeQuestion>
+>([[RUNE_KEY, runeQuestion]]);
+/** Brings the waiting questions up to date after an earlier answer changed the scripture. */
 export function refreshRuneQuestion(ctx: Ctx, player: PlayerId): void {
-  const waiting = ctx.s.stack.find(
-    (f) => f.t === 'packChoice' && f.key === RUNE_KEY && f.player === player,
-  );
-  if (waiting) Object.assign(waiting, runeQuestion(ctx.s, player));
+  for (const f of ctx.s.stack) {
+    if (f.t !== 'packChoice' || f.player !== player) continue;
+    Object.assign(f, SCRIPTURE_QUESTIONS.get(f.key)?.(ctx.s, player));
+  }
 }
 ANSWERS.set(RUNE_KEY, (ctx, player, ids) => {
   const rune = ids[0] as Rune;
@@ -781,7 +797,7 @@ activated(
     limit: 'unitTurn',
     can: (scenario, _state, unit) => parryingBlade(scenario, unit) !== undefined,
     targets: (scenario, state, unit) =>
-      enemiesInCombat(scenario, state, unit).filter((e) => e.models.length === 1),
+      combatTargets(scenario, state, unit).filter((e) => e.models.length === 1),
     use: (ctx, unit, target) => {
       const blade = parryingBlade(ctx.scenario, unit)!;
       const dice = Array.from({ length: blade.attacks.plus }, () => rollD6(ctx));
@@ -920,7 +936,7 @@ activated({
   phase: 'combat',
   turn: 'enemy',
   limit: 'unitTurn',
-  targets: (scenario, state, unit) => enemiesInCombat(scenario, state, unit),
+  targets: (scenario, state, unit) => combatTargets(scenario, state, unit),
   use: (ctx, unit, target) => {
     const n = modelsWithinRangeOf(ctx.scenario, unit, target, COMBAT_RANGE).length;
     const dice = Array.from({ length: n }, () => rollD6(ctx));

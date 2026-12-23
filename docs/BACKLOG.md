@@ -40,20 +40,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 
 Lumineth Realm-lords (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin", and "Yes, merge on green" for each part; plan `docs/factions/lumineth-realm-lords.md`; LR0 to LR3 are done).
 
-### LR5 Lumineth heroes
-
-- **After LR4**
-- **Tier**: sonnet+review
-- **Touches**: engine, rules
-- **Done when**: the 38 rows marked LR5 are implemented, one test each.
-
-### LR6 Lumineth units
-
-- **After LR4**
-- **Tier**: sonnet+review
-- **Touches**: engine, rules
-- **Done when**: the 22 rows marked LR6 are implemented, one test each.
-
 ### LR8 The NPC plays Lumineth Realm-lords
 
 - **After LR7**

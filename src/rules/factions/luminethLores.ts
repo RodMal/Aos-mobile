@@ -3,7 +3,7 @@
  * Realms and the Manifestations of Hysh.
  */
 import { SANCTUM_INNER } from '../../data/profile.js';
-import { registerAbility, unitGrants } from '../../engine/abilities/effects.js';
+import { registerAbility, saveOf, unitGrants } from '../../engine/abilities/effects.js';
 import { manifestationUnitId } from '../../engine/abilities/magic.js';
 import type { AbilityDefinition, AbilityTargetSpec } from '../../engine/abilities/types.js';
 import { d6s, rollD3 } from '../../engine/ctx.js';
@@ -106,7 +106,7 @@ loreSpell({
     lay(ctx, unit, target.id, OVERWHELMING_HEAT_ID, 'Overwhelming Heat', 'startOfNextTurn');
     note(ctx, `Overwhelming Heat: ${target.name}'s Move is halved until your next turn.`);
     const roll = abilityRoll(ctx, unit.owner, 'Overwhelming Heat');
-    if (roll < profileOf(ctx.scenario, target).save) return;
+    if (roll < saveOf(ctx.scenario, ctx.s, target)) return;
     const mortal = rollD3(ctx, unit.owner, 'Overwhelming Heat: mortal damage');
     inflictMortalDamage(ctx, target, mortal, 'Overwhelming Heat');
   },

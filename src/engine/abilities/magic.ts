@@ -68,6 +68,7 @@ import {
   enemyMagicDeclared,
   extraRollDieEffect,
   diceCastEffect,
+  fixedCastEffect,
   getAbility,
   legalTargetsForSpec,
   spendEffect,
@@ -211,13 +212,23 @@ export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): bo
   );
 }
 
-export function knownSpellAndSummonIds(scenario: Scenario, unit: UnitState): string[] {
+export function knownSpellAndSummonIds(
+  scenario: Scenario,
+  unit: UnitState,
+  /** Given, the spells the unit's abilities let it use now count too (Aura of Celennar). */
+  state?: GameState,
+): string[] {
   const army = scenario.armies[unit.owner];
   const ids: string[] = [];
   for (const a of army.spellLore?.abilities ?? []) ids.push(a.id);
   for (const s of army.manifestationLore?.summons ?? []) ids.push(s.abilityId);
   for (const a of profileOf(scenario, unit).abilities) {
     if (a.kind === 'spell' && !ids.includes(a.id)) ids.push(a.id);
+  }
+  if (!state) return ids;
+  for (const a of profileOf(scenario, unit).abilities) {
+    const more = getAbility(a.id)?.knowsSpells?.(scenario, state, unit) ?? [];
+    for (const id of more) if (!ids.includes(id)) ids.push(id);
   }
   return ids;
 }
@@ -468,7 +479,7 @@ export function magicOptionsForUnit(
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
-    for (const id of only ?? knownSpellAndSummonIds(scenario, unit)) {
+    for (const id of only ?? knownSpellAndSummonIds(scenario, unit, state)) {
       const def = getAbility(id);
       if (!def) continue;
       if (free && def.kind !== 'spell') continue;
@@ -916,6 +927,34 @@ function castSucceeded(
 }
 
 /**
+ * `unit` casts `def` a second time with the casting roll it has made (Rune of Enthlai): the enemy may
+ * unbind it as usual, and it does not count towards the unit's spells.
+ */
+export function castAgain(
+  ctx: StepCtx,
+  unit: UnitState,
+  def: AbilityDefinition,
+  target: UnitState | undefined,
+  roll: number,
+): void {
+  def.onDeclare?.(ctx, unit, target);
+  castSucceeded(ctx, unit, def, target, roll, undefined, null);
+}
+
+/** The legal targets of `unit`'s spell `def` now. */
+export const spellTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  def: AbilityDefinition,
+): UnitState[] =>
+  (def.target ? legalTargetsForSpec(scenario, state, unit, def.target) : []).filter(
+    (u) =>
+      u.owner === unit.owner ||
+      !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
+  );
+
+/**
  * Spellmaster: the caster's own army may unbind a spell that met its casting value and was not
  * unbound. When a unit can, the spell waits under that question (true), else nothing happens.
  */
@@ -1144,6 +1183,27 @@ export function declareAbility(
       });
       if (!ok) return;
       castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
+      return;
+    }
+    // Magical Supremacy: a set value instead of the casting roll, not modified.
+    const supreme = fixedCastEffect(ctx.s, unit);
+    if (supreme) {
+      spendEffect(ctx.s, supreme);
+      const value = getAbility(supreme.id)!.effectFixedCast!;
+      const ok = value >= cv;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: value,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+        fixedBy: supreme.name,
+      });
+      if (ok) castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus);
       return;
     }
     // Scrolls of Sorcery: no casting roll for the next non-Summon spell; a dice instead, and the
@@ -1729,7 +1789,7 @@ export function resolveSpellOrSummon(
 ): void {
   // Necrotic Vortex: a unit has successfully cast a spell (a summon is a spell).
   vortexCast(ctx.scenario, ctx.s, caster);
-  packSpellCast(ctx, caster, def.id);
+  packSpellCast(ctx, caster, def.id, roll);
   if (def.kind === 'summon' && def.summonWarscrollId) {
     setUpManifestation(
       ctx,

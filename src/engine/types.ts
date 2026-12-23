@@ -186,6 +186,8 @@ export interface UnitState {
   replaced?: boolean;
   /** A replacement unit does not keep the enhancements of the unit it replaces (Core 24.2). */
   enhancementsLost?: boolean;
+  /** Its artefact of power has no effect now (Arcane Nullification). */
+  artefactOff?: boolean;
   /**
    * A replacement unit never has more models than it was set up with (owner, 2026-11-20): the
    * models dropped at the replacement cannot be returned. Unset on any other unit.
@@ -388,6 +390,8 @@ export type Frame =
       endCombatOnlyWith?: UnitId[];
       /** Perfect Footwork: every model must end the move contesting this objective. */
       contesting?: string;
+      /** The player who makes the move, when not the unit's own (The Living Gale). */
+      by?: PlayerId;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -778,6 +782,8 @@ export interface Relocation {
   apart?: { units: UnitId[]; range: number };
   /** Within `range` of at least one of these units (Hungry Crypts: a friendly Nighthaunt unit). */
   nearAny?: { units: UnitId[]; range: number };
+  /** `wrath`: also within this of an enemy unit (Valorous Intervention). */
+  enemyReach?: number;
   /** `emerge`: `target` must be wholly within `reach` of the unit too (Passage Through the Underworlds). */
   mutual?: true;
 }
@@ -1170,6 +1176,7 @@ export type CommandId =
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
   | 'summonDaemonsOfTzeentch'
   | 'etherealTranslocation'
+  | 'valorousIntervention'
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */

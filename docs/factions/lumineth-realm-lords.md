@@ -57,6 +57,20 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 - **I958** (Cleansing Rituals): a casting roll that would fail or miscast is re-rolled by itself, the first time each turn (as I156 for In Dark Communion).
 - **I959** (Arcane Focus): "the same unit" is the unit picked as the target. A spell with no target, like Realmshield, can be cast by every Wizard.
 - **I960** (Turn to Stone): a roll of 3 gives Strike-last, whatever the unit's ward then saves.
+- **I961** (Raise the Earth, Dazzling Light): the objective is picked once the spell is cast, not before the casting roll. Raise the Earth hurts a unit that contested the objective as its move began, wherever it ends; Dazzling Light sees every objective within 18".
+- **I962** (Earth's Grip): the dice is rolled when the gripped unit is about to make its move (a charge: once its charge roll is good enough). A failed roll uses the move up. A unit of several models with one left can be gripped.
+- **I963** (Rune of Enthlai): the second cast picks its target again, and the opponent may unbind it like any spell. A reaction used on a spell that fails is used up for the turn.
+- **I964** (Masters of the Zephyr): when the enemy unit Tzul is next to leaves the battlefield, Tzul is back with the Zephyrites.
+- **I965** (The Living Gale): the Lumineth player makes both moves. The enemy unit's move may pass through and end in combat ranges.
+- **I966** (Spirit of the Wind, and the Zephyrites' own move): the move may start in combat and pass through combat ranges, and cannot end in combat.
+- **I967** (Total Eclipse): it is the first command only, and the opponent pays the extra command point whenever they have one (as I907).
+- **I968** (Leashed Fury): only an Eruption of Fury with exactly 1 rage dice counts it as 3, so the app always spends 1.
+- **I969** (Arcane Nullification): the artefact's own ability stops; effects it has already put on units last as they would.
+- **I970** (Wall of Blades): you pick the enemy unit, and the wall of blades is the Wardens unit with the most models within 3" of it.
+- **I971** (Hunters of Majestic Beasts, Fortitude of the Earth): a changed Damage or Save characteristic replaces the printed one; other modifiers still apply on top.
+- **I972** (With the Force of a Landslide while Battle Damaged): the damaged Attacks characteristic first, then 1 more for each rune.
+- **I973** (Realmscribe, Discs of the Aelementiri): both are asked just before this round's rune is picked, the Discs first. The rune a Scholar of the Sigils has taken cannot be picked for either.
+- **I974** (Thyrielle's Zephyrites, Myari's Purifiers): each model has the weapons the warscroll lists beside its name; Senaela has the bow. Thyrielle and Myari are removed last.
 
 ## What only the owner can provide
 

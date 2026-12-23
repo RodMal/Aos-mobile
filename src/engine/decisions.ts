@@ -11,7 +11,7 @@ import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
   canUseEruptionOfFury,
   eruptionOfFuryTargets,
-  MAX_ERUPTION_RAGE_DICE,
+  maxEruptionDice,
 } from '../rules/core/fury.js';
 import { scryOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
@@ -123,7 +123,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
       case 'place':
         return {
           kind: 'place',
-          player: unitById(state, top.unit).owner,
+          player: top.by ?? unitById(state, top.unit).owner,
           unit: top.unit,
           reason: top.reason,
           allowance: cappedAllowance(scenario, state, top),
@@ -479,7 +479,7 @@ export function unitOptionsInner(
           name: 'Eruption of Fury',
           kind: 'activated',
           targets: eruptionOfFuryTargets(scenario, state, unit).map((u) => u.id),
-          maxRageDice: Math.min(MAX_ERUPTION_RAGE_DICE, state.players[unit.owner].rageDice ?? 0),
+          maxRageDice: maxEruptionDice(scenario, state, unit),
           weapons: profileOf(scenario, unit)
             .weapons.filter((w) => w.kind === 'melee')
             .map((w) => ({ id: w.id, name: w.name })),
