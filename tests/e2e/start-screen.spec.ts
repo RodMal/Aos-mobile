@@ -39,7 +39,7 @@ test('the opponent’s picker puts the tournament lists first, and a game starts
   await openNewGame(page);
   const theirs = page.getByTestId('pick-theirs');
   await expect(theirs.locator('optgroup').first()).toHaveAttribute('label', /tournament lists/);
-  await expect(theirs.locator('optgroup').first().locator('option')).toHaveCount(3);
+  await expect(theirs.locator('optgroup').first().locator('option')).toHaveCount(5);
   await expect(page.getByTestId('pick-mine').locator('optgroup')).toHaveCount(0);
   await theirs.selectOption('blades-of-khorne-murderhost');
   await page.screenshot({ path: `test-results/start-toughest-${info.project.name}.png` });
