@@ -320,6 +320,7 @@ What v6 gets with each army against what v5 gets with it (36 pairs each):
 | Lumineth Realm-lords | -1.5 (4.7) | +2.1 (1.3) |
 
 - **What it shows.** v6 beats v5 over all armies by a small margin, and no army is clearly worse. It has not been measured against people, who score about 17 VP from tactics.
+- **The gate** judged a new version against main's only in Sylvaneth against Seraphon, where v6 won 72 of its first 150 deploy games (48%, 4) at +1.9 VP (1.6). It now plays every army (I835).
 - **Trials before it flattered it**: the 60 games it was picked on gave +4.7 VP (1.8) and 61% wins.
 - **Tried and left out:** counting the tactic a step opens as part of its worth (`moveTacticOpens`; -4.1 VP (2.1) over 19 pairs), deploying near the first tactics' places (-3.9 VP (2.9) over 19 pairs).
 - **What is left.** Outpost Territory (Siege of Ashes, Strike) was scored in none of 65 turns it was up; Flanking Firestorm's Strike hardly ever. Khazalite Holds and Nighthaunt gain almost no tactics.
