@@ -1,7 +1,7 @@
 /**
  * GHB 2026-27 "Scourge of Aqshy" Battle Tactics (Advanced Rules, Battle Tactics 2026-27).
  *
- * Each army brings 2 of the season's 6 Battle Tactic cards. Each card has 3 sequential
+ * Each army brings 2 of the season's Battle Tactic cards. Each card has 3 sequential
  * tiers: Affray -> Strike -> Domination, worth 5 VP each. At the end of a player's turn
  * (unless that player seized the initiative this battle round), each of their 2 cards
  * whose current tier condition is met advances one step and scores 5 VP.
@@ -27,6 +27,7 @@ import { evaluateSiegeOfAshes } from './tactics/siegeOfAshes.js';
 import { evaluateLegendOfTheParch } from './tactics/legendOfTheParch.js';
 import { evaluateBlazingOnslaught } from './tactics/blazingOnslaught.js';
 import { evaluateSmokescreen } from './tactics/smokescreen.js';
+import { evaluateScorchedEarth, SCORCHED_EARTH_ID } from './tactics/scorchedEarth.js';
 
 export * from './tactics/shared.js';
 
@@ -51,6 +52,8 @@ export function evaluateBattleTactic(
       return evaluateBlazingOnslaught(scenario, state, player, tier);
     case SMOKESCREEN_ID:
       return evaluateSmokescreen(scenario, state, player, tier);
+    case SCORCHED_EARTH_ID:
+      return evaluateScorchedEarth(scenario, state, player, tier);
     default:
       return false;
   }

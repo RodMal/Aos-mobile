@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Board } from './board/Board.js';
 import { ArmyRules } from './drawers/ArmyRules.js';
+import { BattleplanDrawer } from './drawers/BattleplanDrawer.js';
 import { LogDrawer } from './drawers/LogDrawer.js';
 import { Menu } from './drawers/Menu.js';
 import { Roster } from './drawers/Roster.js';
@@ -11,18 +12,23 @@ import { beginDraft, isChameleon } from './game/draftActions.js';
 import { engine } from './game/engine.js';
 import { useDecision, useGameState, useHuman } from './game/hooks.js';
 import { useGame } from './game/instance.js';
+import { PACE_MS, useSettings } from './game/settings.js';
 import { useUi } from './game/uiStore.js';
 import { StartScreen } from './StartScreen.js';
+import { DoubleTurnBanner } from './hud/DoubleTurnBanner.js';
+import { DiceMoment } from './hud/DiceMoment.js';
+import { LatestActions } from './hud/LatestActions.js';
 import { TopBar } from './hud/TopBar.js';
-import { TurnSummary } from './hud/TurnSummary.js';
+import { TurnSummary, useTurnSummary } from './hud/TurnSummary.js';
 import { useKeyboard } from './hud/useKeyboard.js';
 import { currentGameMemory } from './npc/memory.js';
 import { createNpcClient } from './npc/npcClient.js';
 import { Chooser, ConfirmDialog, DecisionPrompts, GameEnd } from './prompts/Prompts.js';
 import { Sheet } from './sheet/Sheet.js';
 
+/** How long the computer waits for the dice being shown. */
+const DICE_WAIT_MS = 1200;
 const npc = createNpcClient(() => engine, undefined, { memory: currentGameMemory });
-const NPC_DELAY_MS = 550;
 
 /** Keeps drafts and attack panels in step with the engine's decision. */
 function useDecisionSync(): void {
@@ -56,6 +62,7 @@ function useNpc(): void {
   const state = useGameState();
   const human = useHuman();
   const fast = useGame((s) => s.fast);
+  const pace = useSettings((s) => s.pace);
   useEffect(() => {
     const d = engine.decision(state);
     if (!d || d.player === human) return;
@@ -82,14 +89,15 @@ function useNpc(): void {
             useGame.getState().dispatch(engine.defaultAction(state));
           });
       },
-      fast ? 0 : NPC_DELAY_MS,
+      // The dice of a charge or a spell are seen to land before the computer goes on.
+      fast ? 0 : Math.max(PACE_MS[pace], useUi.getState().dice ? DICE_WAIT_MS : 0),
     );
     return () => {
       cancelled = true;
       clearTimeout(timer);
       useUi.getState().setNpcThinking(false);
     };
-  }, [state, human, fast]);
+  }, [state, human, fast, pace]);
 }
 
 /** Follows what the opponent does with the camera. */
@@ -106,6 +114,19 @@ function useNpcCamera(): void {
   }, [focus]);
 }
 
+/** The scores of the turn that just ended first, then whatever the player must answer next. */
+function SummaryThenPrompts() {
+  const { latest, dismiss } = useTurnSummary();
+  if (latest) return <TurnSummary latest={latest} dismiss={dismiss} />;
+  return (
+    <>
+      <DoubleTurnBanner />
+      <DecisionPrompts />
+      <GameEnd />
+    </>
+  );
+}
+
 function Game() {
   useDecisionSync();
   useNpc();
@@ -113,23 +134,26 @@ function Game() {
   useKeyboard();
   const drawer = useUi((s) => s.drawer);
   const gameId = useGame((s) => s.gameId);
+  // "Don't ask again this phase" is about one game's phase.
+  useEffect(() => useUi.setState({ muted: null, painPlan: null }), [gameId]);
   return (
     <main className="app" key={gameId}>
       <TopBar />
+      <LatestActions />
       <div className="stage">
         <Board />
+        <DiceMoment />
         <Sheet />
       </div>
       <Chooser />
-      <DecisionPrompts />
-      <TurnSummary />
-      <GameEnd />
+      <SummaryThenPrompts />
       <ConfirmDialog />
       {drawer === 'roster' && <Roster />}
       {drawer === 'log' && <LogDrawer />}
       {drawer === 'army' && <ArmyRules />}
       {drawer === 'menu' && <Menu />}
       {drawer === 'tactics' && <TacticsDrawer />}
+      {drawer === 'battleplan' && <BattleplanDrawer />}
     </main>
   );
 }

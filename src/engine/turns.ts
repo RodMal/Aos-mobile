@@ -22,10 +22,12 @@ import { applyEverGrowing } from '../rules/factions/sylvaneth.js';
 import {
   burgeoningPick,
   creepingDreadCandidates,
+  creepingDreadHeroRange,
   creepingDreadMax,
   hasCreepingDread,
   seasonsUnit,
 } from '../rules/factions/seasons.js';
+import { hasScorchedEarth } from '../rules/core/tactics/scorchedEarth.js';
 import { morbidDetonations, primalEndOfTurn } from './manifestations.js';
 import { AMBUSH_DESTROYED_ROUND, destroyAmbushUnits } from './reserve.js';
 import { PHASES, type PlayerId, type ReactionOption } from './types.js';
@@ -116,7 +118,7 @@ export function chooseCreepingDread(ctx: Ctx, value: string): void {
   s.creepingDread = { player: frame.player, targets: picked, spent: [] };
   ctx.events.push({
     t: 'note',
-    text: `Creeping Dread: ${picked.map((id) => s.units[id]!.name).join(', ')}; the first command for each this turn costs 1 more CP unless it is wholly within 12" of a Hero.`,
+    text: `Creeping Dread: ${picked.map((id) => s.units[id]!.name).join(', ')}; the first command for each this turn costs 1 more CP unless it is wholly within ${creepingDreadHeroRange(ctx.scenario, frame.player)}" of a Hero.`,
   });
 }
 
@@ -358,6 +360,10 @@ function beginTurnEnd(ctx: Ctx): void {
   s.stack.push({ t: 'turnEnd' });
   // The stack resolves from the top, so the other player's frames go on first.
   for (const player of [opponent(s.active), s.active]) {
+    // Set Ablaze ("End of Your Turn"), after the player's other abilities.
+    if (player === s.active && hasScorchedEarth(scenario, player)) {
+      s.stack.push({ t: 'setAblaze', player });
+    }
     // Huntmaster's Strike ("End of Any Turn"): a unit that charged this turn.
     const options: ReactionOption[] = unitsOf(s, player)
       .filter((u) => canHuntmaster(scenario, s, u))

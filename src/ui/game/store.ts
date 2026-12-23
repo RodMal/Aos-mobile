@@ -10,7 +10,7 @@ import type { BattleplanId } from '../../data/battlefield.js';
 import type { ArmyList } from '../../data/lists.js';
 import { DEFAULT_BATTLEPLAN_ID, DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
 import { beginGameMemory } from '../npc/memory.js';
-import { eventLine, toastLine, type LogLine } from './eventText.js';
+import { eventLine, type LogLine } from './eventText.js';
 import {
   applyToSession,
   canUndo,
@@ -22,7 +22,7 @@ import {
   shouldResume,
   toRecord,
   undo as undoSession,
-  type GameRecord,
+  type SavedGame,
   type Session,
   type UrlOptions,
 } from './session.js';
@@ -75,13 +75,14 @@ let toastId = 0;
 
 function save(session: Session): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(toRecord(session)));
+    const over = session.state.status === 'ended' ? { over: true } : {};
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...toRecord(session), ...over }));
   } catch {
     // Storage can be full or disabled; the game goes on unsaved.
   }
 }
 
-export function loadSaved(): GameRecord | null {
+export function loadSaved(): SavedGame | null {
   try {
     return parseRecord(localStorage.getItem(SAVE_KEY));
   } catch {
@@ -126,8 +127,10 @@ export function initialSession(opts: UrlOptions): Start {
       packNotice: packIssue,
     };
   }
+  // A finished game of an older version is not missed: no notice.
+  const outdated = !record?.over;
   if (resumable && isOutdated(record)) {
-    return { session: placeholder(opts), started: false, canContinue: false, outdated: true };
+    return { session: placeholder(opts), started: false, canContinue: false, outdated };
   }
   if (resumable) {
     try {
@@ -146,7 +149,7 @@ export function initialSession(opts: UrlOptions): Start {
     } catch {
       // The saved actions no longer replay (the engine changed without a version bump): same
       // notice as an older version, never a silent fresh game.
-      return { session: placeholder(opts), started: false, canContinue: false, outdated: true };
+      return { session: placeholder(opts), started: false, canContinue: false, outdated };
     }
   }
   const session = placeholder(opts);
@@ -202,13 +205,9 @@ export function createGameStore(initial: Start, fast: boolean) {
       try {
         const res = applyToSession(engine, session, action);
         save(res.session);
-        const ctx = logContext(res.session.state.units);
-        const lines = res.events.flatMap((e) => eventLine(e, ctx) ?? []);
-        const line = toastLine(lines);
         const unit = focusUnit(res.events);
         set({
           session: res.session,
-          toast: line ? { id: ++toastId, text: line.text, tone: 'info' } : get().toast,
           lastFocus: unit ? { unit, nonce: ++toastId } : get().lastFocus,
         });
         return true;
@@ -279,9 +278,36 @@ export function buildLog(session: Session): LogEntry[] {
       if (line) out.push({ ...line, id: id++, round });
     }
   };
-  push(session.startEvents, session.state.units);
+  // The set-up events announce a first turn that the pre-battle choices can still give to the
+  // other side; the engine announces the real one once they are made.
+  push(
+    session.startEvents.filter((e) => e.t !== 'turnStart' && e.t !== 'phaseStart'),
+    session.state.units,
+  );
   for (const h of session.history) push(h.events, h.before.units);
   logCache.set(session.history, out);
+  return out;
+}
+
+/**
+ * The last `max` things that happened, newest first, for the latest-actions strip: rolls and
+ * actions, without headings and what the top bar shows. Reads the history from its end, so it
+ * costs the same late in a game.
+ */
+export function latestLines(session: Session, max: number): LogLine[] {
+  const out: LogLine[] = [];
+  const take = (events: readonly GameEvent[], units: Session['state']['units']) => {
+    const ctx = logContext(units);
+    for (let i = events.length - 1; i >= 0 && out.length < max; i--) {
+      const line = eventLine(events[i]!, ctx);
+      if (line && line.kind !== 'heading' && !line.quiet) out.push(line);
+    }
+  };
+  for (let i = session.history.length - 1; i >= 0 && out.length < max; i--) {
+    const h = session.history[i]!;
+    take(h.events, h.before.units);
+  }
+  if (out.length < max) take(session.startEvents, session.state.units);
   return out;
 }
 

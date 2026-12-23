@@ -18,13 +18,16 @@ import {
   onCritHits,
   effectiveWard,
   forcedFightTarget,
+  pickableToFight,
   forcedShootTarget,
   hitRetaliation,
   oneRerolls,
   rerollsFailedHits,
   spendOneRerolls,
   saveCannotFail,
+  saveOf,
   saveRetaliation,
+  saveRollRetaliation,
   slainRetaliationDice,
   unitGrants,
   wardRollModifier,
@@ -180,7 +183,6 @@ export function expectedWeaponDamage(
   indices: number[],
   extra: { allOutAttack?: boolean; allOutDefence?: boolean; coveringFire?: boolean } = {},
 ): number {
-  const tp = profileOf(scenario, target);
   const ward = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
     ? null
     : (effectiveWard(scenario, state, target) ?? null);
@@ -191,7 +193,8 @@ export function expectedWeaponDamage(
   );
   const mods = weaponMods(scenario, state, attacker, target, weapon, mode, extra);
   const wardModifier = ward === null ? 0 : wardRollModifier(scenario, state, target);
-  return expectedDamage(weapon, attacks, { save: tp.save, ward, wardModifier }, mods).total;
+  const save = saveOf(scenario, state, target);
+  return expectedDamage(weapon, attacks, { save, ward, wardModifier }, mods).total;
 }
 
 /**
@@ -224,8 +227,7 @@ export function weaponTargets(
     );
     const own = unitBounds(scenario, unit);
     candidates = unitsOf(state, opponent(unit.owner)).filter((e) => {
-      // Faction terrain is a unit only in the combat phase (owner's ruling).
-      if (profileOf(scenario, e).isFactionTerrain) return false;
+      // Enemy faction terrain can be shot at too (owner, I832).
       if (!isUnitVisible(scenario, state, unit, e)) return false;
       const eg = unitGrants(scenario, state, e);
       if (eg.notTargetableByEnemyShootingOrSpells || eg.notTargetableByEnemyAttacks) return false;
@@ -245,6 +247,7 @@ export function weaponTargets(
     candidates = enemiesWithin(scenario, state, unit, COMBAT_RANGE, true).filter(
       (e) => !unitGrants(scenario, state, e).notTargetableByEnemyAttacks,
     );
+    candidates = pickableToFight(scenario, state, unit, candidates);
     // Murderous Duellist: while in combat with the duellist, every attack must target it.
     const forced = forcedFightTarget(scenario, state, unit);
     if (forced && candidates.some((c) => c.id === forced)) {
@@ -259,9 +262,7 @@ export function weaponTargets(
       let allowedRange = range;
       if (mode === 'shoot') {
         allowedRange = effectiveWeaponRange(scenario, state, unit, weapon.range);
-        if (isGuardedHero(scenario, state, target).infantry) {
-          allowedRange = Math.min(allowedRange, 12);
-        }
+        allowedRange = Math.min(allowedRange, targetRange(scenario, state, target, unit));
       }
       const indices = attackingModels(scenario, unit, target, weapon, allowedRange);
       if (indices.length === 0) continue;
@@ -274,6 +275,17 @@ export function weaponTargets(
     if (targets.length > 0) out.push({ weaponId: weapon.id, weaponName: weapon.name, targets });
   }
   return out;
+}
+
+/** The range within which `target` can be shot at: 12" for a guarded Infantry Hero (Creeping Mist too). */
+function targetRange(
+  scenario: Scenario,
+  state: GameState,
+  target: UnitState,
+  attacker: UnitState,
+): number {
+  const guarded = isGuardedHero(scenario, state, target, attacker).infantry ? 12 : Infinity;
+  return Math.min(guarded, unitGrants(scenario, state, target).shotOnlyWithin ?? Infinity);
 }
 
 /** Throws unless every allocation names an offered weapon (once) and one of its targets. */
@@ -313,7 +325,7 @@ export function pendingAttackDamage(
       let range = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
       if (frame.mode === 'shoot') {
         range = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-        if (isGuardedHero(scenario, s, target).infantry) range = Math.min(range, 12);
+        range = Math.min(range, targetRange(scenario, s, target, attacker));
       }
       const indices = attackingModels(scenario, attacker, target, weapon, range);
       if (indices.length > 0) {
@@ -381,9 +393,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     let allowedRange = frame.mode === 'shoot' ? weapon.range : COMBAT_RANGE;
     if (frame.mode === 'shoot') {
       allowedRange = effectiveWeaponRange(scenario, s, attacker, weapon.range);
-      if (isGuardedHero(scenario, s, target).infantry) {
-        allowedRange = Math.min(allowedRange, 12);
-      }
+      allowedRange = Math.min(allowedRange, targetRange(scenario, s, target, attacker));
     }
     const indices = attackingModels(scenario, attacker, target, weapon, allowedRange);
     if (indices.length === 0) continue;
@@ -420,7 +430,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
             ...(extra.wound ? { wound: true } : {}),
           }
         : glamour;
-    const hitFailsUpTo = unitGrants(scenario, s, target).unmodifiedHitsFailUpTo ?? 0;
+    const targetGrants = unitGrants(scenario, s, target);
+    const hitFailsUpTo = targetGrants.unmodifiedHitsFailUpTo ?? 0;
+    const woundFailsUpTo = targetGrants.unmodifiedWoundsFailUpTo ?? 0;
     // Powder Gnoblars: hit rolls of 1 re-rolled in a Shoot ability.
     const hitOneRerolls = frame.mode === 'shoot' ? hitOneRerollsOf(scenario, s, attacker) : 0;
     // Gnoblar Minions: every failed hit roll is re-rolled.
@@ -440,6 +452,7 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
+        ...(woundFailsUpTo > 0 ? { woundFailsUpTo } : {}),
         ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
         ...(rerollHits ? { rerollFailed: { hit: true } } : {}),
         chooseReroll: (kind, die) => {
@@ -534,6 +547,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
     pending.set(target.id, (pending.get(target.id) ?? 0) + ward.taken);
     const back = saveRetaliation(scenario, target, frame.mode, roll.dice.save);
     if (back) retaliation.push(back);
+    if (frame.mode === 'fight') {
+      retaliation.push(...saveRollRetaliation(ctx, target, roll.dice.save));
+    }
     // Tiny Braggarts (Mange) and The Right Motivation: hit rolls of 1 are mortal damage on it.
     retaliation.push(...hitRetaliation(scenario, s, target, attacker, frame.mode, roll.dice.hit));
   }
@@ -689,7 +705,7 @@ function slainRetaliation(ctx: Ctx, targetId: UnitId, attacker: UnitState, slain
     if (attacker.status !== 'battlefield') return;
     const dice = d6s(ctx, r.dice * slain);
     ctx.events.push({ t: 'roll', player: target.owner, label: r.source, dice });
-    const amount = dice.filter((d) => d >= 5).length;
+    const amount = dice.filter((d) => d >= (r.on ?? 5)).length;
     if (amount === 0) continue;
     ctx.events.push({
       t: 'note',

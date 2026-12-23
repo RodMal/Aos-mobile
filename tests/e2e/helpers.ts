@@ -174,6 +174,19 @@ export async function answerOpponentTurnPrompt(page: Page): Promise<boolean> {
 }
 
 /**
+ * Uses a row of the reaction panel. A row for several units opens first (it may be open already):
+ * then `picks` units are tapped and the choice confirmed.
+ */
+export async function takeReaction(page: Page, row: Locator, picks = 1): Promise<void> {
+  const open = await row.getAttribute('data-open');
+  if (open !== 'true') await row.click();
+  if (open === null) return;
+  const units = page.getByTestId('reaction').locator('[data-reaction-unit]');
+  for (let i = 0; i < picks; i++) await units.nth(i).click();
+  await page.getByTestId('reaction-use').click();
+}
+
+/**
  * Answers a pack question if one is showing (the Seraphon Great Plan and asterisms, D1c): an
  * optional one is passed; otherwise the first options are picked until it can be confirmed.
  * True when it answered one.
@@ -283,7 +296,10 @@ export const usable = async (l: Locator): Promise<boolean> =>
  * One step of a minimal player: ends its own phases, answers the priority roll, the fugitive
  * pick, the Seraphon pack questions, skips reactions (taking the damage instead of Fight Through the Pain), and fights back when it must. Returns what it clicked, or null if nothing applied.
  */
-export async function minimalPlayerStep(page: Page): Promise<string | null> {
+export async function minimalPlayerStep(
+  page: Page,
+  { keepSummary = false }: { keepSummary?: boolean } = {},
+): Promise<string | null> {
   if (await answerPackChoice(page)) return 'pack question';
   const controls: [string, Locator][] = [
     ['dismiss turn summary', page.getByTestId('turn-summary-close')],
@@ -318,6 +334,8 @@ export async function minimalPlayerStep(page: Page): Promise<string | null> {
     ['close card', page.getByTestId('unit-panel').getByRole('button', { name: 'Close' })],
   ];
   for (const [name, control] of controls) {
+    // A test that looks at the turn summary dismisses it itself.
+    if (keepSummary && name === 'dismiss turn summary') continue;
     if (await usable(control)) {
       if (name === 'pick unit' && (await usable(page.getByTestId('end-phase')))) continue;
       // A prompt can open between the check and the click and cover the control (its scrim takes

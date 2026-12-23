@@ -7,7 +7,12 @@
  */
 import type { ObjectiveSpec } from '../../data/battlefield.js';
 import { footprintGap, type Footprint } from '../../geom/index.js';
-import { controlOf, controlScoreBonusOf, controlScoreCap } from '../../engine/abilities/effects.js';
+import {
+  controlOf,
+  controlScoreBonusOf,
+  controlScoreCap,
+  getAbility,
+} from '../../engine/abilities/effects.js';
 import { DIST_EPS, modelFootprint, profileOf } from '../../engine/query.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { battleplanRules } from '../battleplans/index.js';
@@ -37,7 +42,15 @@ export function contestedObjective(
   i: number,
   state?: GameState,
 ): ObjectiveSpec | null {
-  const fp = modelFootprint(scenario, unit, i);
+  return objectiveContestedAt(scenario, state, modelFootprint(scenario, unit, i));
+}
+
+/** The objective a model whose base is `fp` contests, or null. */
+export function objectiveContestedAt(
+  scenario: Scenario,
+  state: GameState | undefined,
+  fp: Footprint,
+): ObjectiveSpec | null {
   const objs = state ? activeObjectives(scenario, state) : scenario.battlefield.objectives;
   let best: ObjectiveSpec | null = null;
   let bestDist = Infinity;
@@ -51,12 +64,26 @@ export function contestedObjective(
   return best;
 }
 
+/** The objectives each unit counts as contesting because of an effect (Will of the Slann). */
+function contestProxies(scenario: Scenario, state: GameState): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const eff of state.effects ?? []) {
+    const def = getAbility(eff.id);
+    if (!def?.effectContestProxies) continue;
+    for (const { objective, unit } of def.effectContestProxies(eff, scenario, state)) {
+      out.set(unit, [...(out.get(unit) ?? []), objective]);
+    }
+  }
+  return out;
+}
+
 /** Control scores per active objective id: [player 0, player 1]. */
 export function controlScores(scenario: Scenario, state: GameState): Map<string, [number, number]> {
   const scores = new Map<string, [number, number]>();
   const active = activeObjectives(scenario, state);
   for (const o of active) scores.set(o.id, [0, 0]);
   const bp = battleplanRules(scenario.battlefield.id);
+  const proxies = contestProxies(scenario, state);
   for (const id of state.unitOrder) {
     const unit = state.units[id]!;
     if (unit.status !== 'battlefield') continue;
@@ -78,6 +105,14 @@ export function controlScores(scenario: Scenario, state: GameState): Map<string,
         ownScore.set(o.id, (ownScore.get(o.id) ?? 0) + control);
       }
     });
+    // Will of the Slann: the unit also counts as contesting these objectives, with all its models.
+    for (const objId of proxies.get(unit.id) ?? []) {
+      if (contestingObjectives.has(objId) || !scores.has(objId)) continue;
+      const add = control * unit.models.filter((m) => m.alive).length;
+      contestingObjectives.add(objId);
+      scores.get(objId)![unit.owner] += add;
+      ownScore.set(objId, add);
+    }
     // Ability bonuses (Twin-tailed Comet): added to the unit's control score, once for each
     // objective it contests.
     const extra = contestingObjectives.size > 0 ? controlScoreBonusOf(scenario, state, unit) : 0;

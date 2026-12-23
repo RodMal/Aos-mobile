@@ -24,7 +24,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 - **Tier**: sonnet
 - **Done when**: the remaining new abilities work: Lord Kroak (Dead for Innumerable Ages, Might of the Old Ones), Slann Starmaster (Priestly Attendants, Will of the Slann, Guided by the Stars), Skink Starpriest (Wings of Tepok), Saurus Astrolith Bearer (Cupped Hands of the Old Ones), Sunblood Pack (Venomites, Scaled Protectors), Kroxigor (Thick Scales, Chargebreakers), Hunters of Huanchi (Envenomed and Entangled), Realmshaper Engine (Sacred Edifice, Focused Realmshaping), Saurus Scar-Veteran on Carnosaur (Devour, Enforcer of the Great Plan); and Supreme Master of Order, Revivifying Energies and Starspawned are re-checked against their new text.
-- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
+- **Notes**: Done so far: Thick Scales and Enforcer of the Great Plan (I297, I298), Devour (I600), Wings of Tepok (I601), Envenomed and Entangled (I602), Scaled Protectors on the Sunblood Pack (I603), Venomites (I604), Sacred Edifice (I605), Invigorated by Slaughter and Shredding Charge on the Aggradon Lancers (I606, I607), Cunning Skirmishers on the Skinks (I608), Scorching Splash and Sun Acolytes on the Spawn of Chotec (I609, I610), Fury of the Pack on the Saurus Scar-Veteran on Aggradon (I611), Chargebreakers on the Kroxigor (I612), Priestly Attendants on the Slann Starmaster (I613), Dead for Innumerable Ages on Lord Kroak (I614), Will of the Slann (I615), Guided by the Stars (I616), Cupped Hands of the Old Ones (I617), Might of the Old Ones (I618). Left by D1c (I280): Lord Kroak's Astral Meditations is done (`asterismCount` in `src/rules/factions/seraphon.ts`). Might of the Old Ones (Your Hero Phase, a casting roll of 2D6, 1 effect for each asterism witnessed, `asterismCount`) was not built with D1c: two of its four effects need mechanics the app does not have, Terrifying Presence (enemy commands cost 1 more command point while in combat with the target) and Unwavering Vigilance (+3" to pile-in moves wholly within 6" of a visible friendly Slann); Supreme Fortitude (Ward (5+)) and Relentless Pursuit (+1 to charge rolls) are ordinary effects. The 2026 data now gives it a casting value of 7.
 
 ### M5m2 The NPC that learns the owner wins more than the champion again
 
@@ -36,7 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Order: Ogor Mawtribes (OM), then Blades of Khorne (BK), then Disciples of Tzeentch (DT).
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 
@@ -87,24 +87,40 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Disciples of Tzeentch.
 
+## Learning from real games
+
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
+
+### RG6 The report on what beats the NPC
+
+- **Tier**: sonnet
+- **Touches**: ai, scripts, docs
+- **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
+
+### RG9 The NPC scores Battle Tactics
+
+- **Tier**: opus
+- **Touches**: ai
+- **Read**: `src/ai/tacticPlan.ts`, the RG8 section of `docs/NPC-HISTORY.md`
+- **Done when**: in games with deployment the NPC scores clearly more than its 3 VP a game from Battle Tactics (people score about 17), without losing whole games against the champion over every army. Setting off early for a tactic spot, on its own, did not do it.
+
+### RG8 Sparring partners from real lists and habits
+
+- **After RG6, RG7**
+- **Tier**: opus
+- **Touches**: ai
+- **Done when**: training rotates over real lists and over policies built from groups of winning players, with no device above a quarter of the weight once four devices have sent games; the gate reports the new champion against each partner; a challenger trained this way is measured and ships only if it passes.
+
 ## Waiting on the owner
 
 - The true size of the Awakened Wyldwood pieces: the traced outlines came out 6.6 to 8.5" long and 2.05 to 2.55" wide, below the owner's stated ranges. A real measurement of one piece fixes the scale (`src/data/wyldwood.ts`).
 - Whether a model may end a move on a ruin or outcrop: **Owner ruling (2026-11-22): keep for now** (allowed under the 1" ruling; `LOW_TERRAIN_KINDS` in `src/data/battlefield.ts`). Settled for now; see I53 and I57.
-- M5o needs a free Cloudflare account: the owner creates it and adds `CLOUDFLARE_API_TOKEN` (Workers + D1 edit) and `CLOUDFLARE_ACCOUNT_ID` as GitHub repo secrets; the read secret will be requested in-session when training runs (asked 2026-11-29).
 
 ## Later
 
+- **ART1 Figures for units** (owner, 2026-12-22, tabled): replace the flat circles with original 3D figures made in Blender, not copies of the miniatures, rendered as pictures on top of the bases so the base stays visible for measuring. Trial first: five Sylvaneth units, small to monster, on the real board. About 330 units in all, so build body types and vary them. Needs Blender on the owner's PC.
 - M5: in Ready as M5a–M5n (owner decisions 2026-11-28: one NPC, no difficulty levels; pre-trained by self-play, a challenger ships only by beating the champion; later adapts to the owner's games).
 - M6: more battleplans, list import, more units, data refresh.
-
-### M5o Game store service (Cloudflare Worker + D1), low priority
-
-- **Owner (2026-12-15)**: "lets send the cloudflare game store to backlog". Out of Ready until the owner moves it back; it also needs the Cloudflare account and secrets under "Waiting on the owner".
-- **Tier**: opus
-- **Touches**: infra, ai
-- **Read**: `src/engine/engine.ts`, `src/ai/train/`, `.github/workflows/ci.yml`, `package.json`
-- **Done when**: a Worker under `services/games/`, written in TypeScript, sits in front of a D1 database; `POST /games` takes `{ schemaVersion, rulesVersion, npcVersion, deviceId (random UUID, no personal data), record }` and validates it with zod; size cap of 200 KB; rate limit per IP and per deviceId; the Worker replays the action log through the pure engine and rejects any record that does not replay legally or does not match its stored result; records are deduplicated by a hash of the record; `GET /games?since=` returns the stored games and requires a read secret (a bearer token held as a Worker secret), used only by training; CORS allows only `https://rodmal.github.io`; deploy goes through a GitHub Actions workflow that runs only on changes to `services/games/**` on main, using the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repo secrets, with D1 migrations checked in; `pnpm train` gains `GAMES=remote` (fetches with the read secret) alongside `GAMES=<file>` for fixtures. Tests run the Worker against a local D1 or miniflare and never call the live service: a valid record is stored, a forged record is rejected, a duplicate is ignored, a read without the secret is refused, and an oversize record is refused.
 
 ## Done
 

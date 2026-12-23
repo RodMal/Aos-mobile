@@ -53,7 +53,12 @@ import {
 } from '../engine/index.js';
 import { getAbility, unitGrants } from '../engine/abilities/effects.js';
 import { FURY_OF_THE_FOREST_ID } from '../engine/abilities/commands.js';
-import { fitTargets, priestLevelOf, remainingPowerLevel } from '../engine/abilities/magic.js';
+import {
+  fitTargets,
+  priestLevelOf,
+  remainingPowerLevel,
+  wizardLevelOf,
+} from '../engine/abilities/magic.js';
 import {
   BOUND_FOR_THE_GREAT_OUBLIETTE_ID,
   DETONATION_RANGE,
@@ -98,7 +103,7 @@ import { DECISION_NODES, type StepMeter } from './budget.js';
 import { evaluate, features } from './evaluate.js';
 import { opponentPolicy } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
-import { moveTowards, sweepPlacement } from './placement.js';
+import { hasChargeRoom, moveTowards, sweepPlacement } from './placement.js';
 import {
   forkChance,
   pickBest,
@@ -129,6 +134,9 @@ export const HERO_OFF = {
   powerThrough: 64,
   reactions: 128,
 } as const;
+
+/** The charge roll a Counter-charge must have room for (2D6 rolls this or more 28% of the time). */
+const GOOD_CHARGE_ROLL = 9;
 
 const SALT = {
   magic: 501,
@@ -877,8 +885,7 @@ function magicCandidates(
 
   for (const unit of unitsOf(state, player)) {
     if (unit.status !== 'battlefield') continue;
-    const p = profileOf(scenario, unit);
-    if ((p.wizard ?? 0) === 0 && priestLevelOf(scenario, unit) === 0) continue;
+    if (wizardLevelOf(scenario, unit) === 0 && priestLevelOf(scenario, unit) === 0) continue;
     if (remainingPowerLevel(scenario, unit) <= 0) continue;
     const avoidSpells = nearOwnMaelstrom(scenario, state, unit);
     const opts = engine
@@ -1278,7 +1285,11 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
         livingBatteringRam: LIVING_BATTERING_RAM_ID,
       };
       const abilityId = idMap[o.ability]!;
-      const targets = [...(o.targets ?? [])].sort(
+      // Faction terrain (Rhythm of the Chase, I827) only when it is the only target.
+      const units = (o.targets ?? []).filter(
+        (t) => !profileOf(scenario, state.units[t]!).isFactionTerrain,
+      );
+      const targets = [...(units.length > 0 ? units : (o.targets ?? []))].sort(
         (a, b) =>
           profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
       );
@@ -1290,10 +1301,13 @@ function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOp
       if (!o.abilityId) return [];
       const abilityId = o.abilityId;
       if (!o.targets || o.targets.length === 0) return [{ t: 'ability', unit: o.unit, abilityId }];
-      const targets = [...o.targets].sort(
-        (a, b) =>
-          profileOf(scenario, state.units[b]!).points - profileOf(scenario, state.units[a]!).points,
-      );
+      const targets = o.targets
+        .filter((t) => !profileOf(scenario, state.units[t]!).isFactionTerrain)
+        .sort(
+          (a, b) =>
+            profileOf(scenario, state.units[b]!).points -
+            profileOf(scenario, state.units[a]!).points,
+        );
       return targets
         .slice(0, 2)
         .map((target): Action => ({ t: 'ability', unit: o.unit, abilityId, target }));
@@ -1359,6 +1373,13 @@ function reactionChoice(
   // 2. Counter-charge (2 CP, enemy charge phase): only consider melee units within realistic range.
   if (hasCmd('counterCharge')) {
     if (isOff(config, HERO_OFF.counterCharge)) return baseline;
+    // 2 CP for a charge that other units leave no room for, even on a good roll, is thrown away.
+    const hasRoom = (id: UnitId): boolean =>
+      !opts.smartCharge || hasChargeRoom(engine, state, id, GOOD_CHARGE_ROLL, opts);
+    const base: Action =
+      baseline.t === 'command' && baseline.command === 'counterCharge' && !hasRoom(baseline.unit)
+        ? { t: 'pass' }
+        : baseline;
     const ranked = d.options
       .filter((o) => o.command === 'counterCharge')
       .map((o) => {
@@ -1376,15 +1397,16 @@ function reactionChoice(
         (x) =>
           !x.ranged && !x.unsafeHero && x.dmg > 0 && x.gap <= (opts.tempoCounterCharge ? 10 : 8.5),
       )
+      .filter((x) => hasRoom(x.o.unit))
       .sort((a, b) => b.dmg / Math.max(2, b.gap) - a.dmg / Math.max(2, a.gap));
     // Skip search when no melee unit is in realistic range and baseline already passes.
-    if (ranked.length === 0 && baseline.t === 'pass') return baseline;
+    if (ranked.length === 0 && base.t === 'pass') return base;
     const maxCc = Math.min(3, Math.floor(prior(config, 'chargeCandidates', 5)));
     const cmds = ranked
       .slice(0, 2)
       .map((x): Action => ({ t: 'command', command: 'counterCharge', unit: x.o.unit }));
-    const candidates = dedupe([baseline, { t: 'pass' }, ...cmds], maxCc);
-    if (candidates.length < 2) return baseline;
+    const candidates = dedupe([base, { t: 'pass' }, ...cmds], maxCc);
+    if (candidates.length < 2) return base;
     const ccSamples = Math.max(2, Math.floor(prior(config, 'heroChargeSamples', 2)));
     return searchBest(
       engine,

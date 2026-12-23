@@ -9,14 +9,16 @@ import type {
 } from '../../engine/index.js';
 import { oublietteAssignable } from '../../engine/index.js';
 import type { AttackPlan } from './attackPlan.js';
+import type { DiceMoment } from './diceMoment.js';
 import type { PlacementDraft } from './placementEdit.js';
+import type { Muted, PainPlan } from './reactionSkip.js';
 
-export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | null;
+export type Drawer = 'roster' | 'log' | 'army' | 'menu' | 'tactics' | 'battleplan' | null;
 
 export type CameraRequest =
   | { kind: 'unit'; unit: UnitId; zoom: boolean; onlyIfHidden: boolean }
   /** Show all of these units at once, e.g. an attacker and its targets. */
-  | { kind: 'frame'; units: UnitId[] }
+  | { kind: 'frame'; units: UnitId[]; onlyIfHidden?: boolean }
   | { kind: 'zoom'; factor: number }
   | { kind: 'fit' };
 
@@ -76,6 +78,12 @@ export interface ChooserState {
   y: number;
 }
 
+/** An arrow on the board, from one unit to another. */
+export interface BoardArrow {
+  from: UnitId;
+  to: UnitId;
+}
+
 /** One end of a measurement: a unit (measured base edge to base edge) or a free point. */
 export type MeasureEnd = { kind: 'unit'; id: UnitId } | { kind: 'point'; x: number; y: number };
 
@@ -118,12 +126,36 @@ interface UiStore {
   /** Battlefield terrain features (by ID) a prompt wants pointed out, e.g. for The Burgeoning. */
   flaggedTerrain: string[];
   setFlaggedTerrain(ids: string[]): void;
+  /** Numbers on the board for a question's options (terrain or objective id), and which are picked. */
+  optionMarks: { id: string; n: number; picked: boolean }[];
+  setOptionMarks(marks: { id: string; n: number; picked: boolean }[]): void;
   /**
    * A terrain pick in progress: a tap on one of the `candidates` (battlefield terrain or faction
    * terrain IDs) on the board calls `onPick`. Candidates are outlined via `flagged*`.
    */
   terrainPick: { candidates: string[]; onPick(id: string): void } | null;
   setTerrainPick(p: { candidates: string[]; onPick(id: string): void } | null): void;
+  /** Where the sheet shows a prompt about the board (a reaction), in place of its own content. */
+  promptSlot: HTMLElement | null;
+  setPromptSlot(el: HTMLElement | null): void;
+  /** True while the player has put such a prompt away to use the board; a bar brings it back. */
+  promptHidden: boolean;
+  setPromptHidden(v: boolean): void;
+  /** Such a prompt is showing: a tap on one of `candidates` picks it, on another unit shows it. */
+  promptPick: { candidates: UnitId[]; onPick(id: UnitId): void } | null;
+  setPromptPick(p: { candidates: UnitId[]; onPick(id: UnitId): void } | null): void;
+  /** What the player asked not to be asked about again this phase. */
+  muted: Muted | null;
+  setMuted(m: Muted | null): void;
+  /** Rage dice already chosen for the units whose damage is still to come. */
+  painPlan: PainPlan | null;
+  setPainPlan(p: PainPlan | null): void;
+  /** The roll being shown over the board. */
+  dice: DiceMoment | null;
+  setDice(d: DiceMoment | null): void;
+  /** Who acts on whom, drawn on the board while a prompt asks about it. */
+  arrows: BoardArrow[];
+  setArrows(a: BoardArrow[]): void;
   select(id: UnitId | null): void;
   setSheetExpanded(v: boolean): void;
   /** True while the NPC is choosing an action (shown as "Thinking…"). */
@@ -163,8 +195,24 @@ export const useUi = create<UiStore>((set) => ({
   setFlagged: (ids) => set({ flagged: ids }),
   flaggedTerrain: [],
   setFlaggedTerrain: (ids) => set({ flaggedTerrain: ids }),
+  optionMarks: [],
+  setOptionMarks: (marks) => set({ optionMarks: marks }),
   terrainPick: null,
   setTerrainPick: (p) => set({ terrainPick: p }),
+  promptSlot: null,
+  setPromptSlot: (el) => set({ promptSlot: el }),
+  promptHidden: false,
+  setPromptHidden: (v) => set({ promptHidden: v }),
+  promptPick: null,
+  setPromptPick: (p) => set({ promptPick: p }),
+  muted: null,
+  setMuted: (m) => set({ muted: m }),
+  painPlan: null,
+  setPainPlan: (p) => set({ painPlan: p }),
+  dice: null,
+  setDice: (d) => set({ dice: d }),
+  arrows: [],
+  setArrows: (a) => set({ arrows: a }),
   select: (id) => set({ selected: id, chooser: null, sheetExpanded: false, abilityPick: null }),
   setSheetExpanded: (v) => set({ sheetExpanded: v }),
   npcThinking: false,
@@ -189,6 +237,9 @@ export const useUi = create<UiStore>((set) => ({
       attack: null,
       abilityPick: null,
       terrainPick: null,
+      muted: null,
+      painPlan: null,
+      dice: null,
       confirm: null,
       measure: { on: false, a: null, b: null },
     }),

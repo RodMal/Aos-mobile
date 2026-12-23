@@ -46,6 +46,7 @@ import {
   expectedDamage,
   opponent,
   profileOf,
+  isFactionTerrainUnit,
   unitCentre,
   unitDistance,
   unitFootprints,
@@ -90,7 +91,8 @@ import {
 
 type Point = { x: number; y: number };
 type Kind = 'hold' | 'normal' | 'run';
-type Why = 'hold' | 'default' | 'objective' | 'away' | 'kite' | 'setUp' | 'screen' | 'tactic';
+type Why =
+  'hold' | 'default' | 'objective' | 'advance' | 'away' | 'kite' | 'setUp' | 'screen' | 'tactic';
 
 interface Candidate {
   why: Why;
@@ -106,6 +108,8 @@ interface Candidate {
   control: Map<string, number>;
   /** The baseline's own choice: the baseline then declares and places the move itself. */
   base: boolean;
+  /** An `advance`: the objective it is on its way to and what that is worth, counted once. */
+  goal?: { id: string; worth: number };
 }
 
 interface Planned {
@@ -164,6 +168,13 @@ function priors(config: NpcConfig) {
     focusTeleporters: Boolean(config.features.focusTeleporters),
     /** Deprioritise faction terrain (G2). */
     deprioritiseTerrain: Boolean(config.features.deprioritiseTerrain),
+    /**
+     * Weight of walking towards an objective more than one move away (GH227, `advance`); 0 is
+     * off. With it on, a unit whose move would set up a charge may take an objective instead.
+     */
+    advance: config.features.objectiveAdvance ? (p.moveAdvanceWeight ?? 1) : 0,
+    /** Units move front to back instead of in army order (GH227). */
+    frontFirst: Boolean(config.features.frontFirst),
     opts: behaviourOpts(config),
   };
 }
@@ -495,6 +506,7 @@ function candidates(
     distance: number,
     bonus = 0,
     base = false,
+    goal?: Candidate['goal'],
   ): void => {
     if (pr.off & (OFF_BITS[why] ?? 0)) return;
     const reach = kind === 'run' ? (allowance.run ?? 0) : kind === 'normal' ? allowance.normal : 0;
@@ -522,7 +534,17 @@ function candidates(
       (frail ? pr.threat * threatCost(ctx, m, at) : 0) -
       exposurePenalty +
       bonus;
-    out.push({ why, kind, target, distance, at, score, control: controlAt(ctx, m, at), base });
+    out.push({
+      why,
+      kind,
+      target,
+      distance,
+      at,
+      score,
+      control: controlAt(ctx, m, at),
+      base,
+      ...(goal ? { goal } : {}),
+    });
   };
   const canRun = allowance.run !== null;
   // The baseline's own choice (its move, or holding where it would not move).
@@ -548,7 +570,7 @@ function candidates(
   const unitProf = profileOf(engine.scenario, unit);
   const monster = (unitProf.keywords ?? []).includes('MONSTER');
   const unitMaxControl = aliveCount(unit) * unitProf.control + (ctx.underdog ? 3 : 0);
-  if (!charges && (pr.monsterObjectives || !monster)) {
+  if ((!charges || pr.advance > 0) && (pr.monsterObjectives || !monster)) {
     for (const o of activeObjectives(engine.scenario, state)) {
       if (state.objectives.find((x) => x.id === o.id)?.stable === false) continue;
       if (ashBlocked && !objectiveReachableOutsideNeutral(engine.scenario.battlefield, o)) {
@@ -577,6 +599,18 @@ function candidates(
       if (d - o.radius - m.r <= allowance.normal) add('objective', 'normal', targetPt, d, near);
       else if (canRun && d - o.radius - m.r <= allowance.run!) {
         add('objective', 'run', targetPt, d, near);
+      } else if (pr.advance > 0) {
+        // On the way to it: worth its share of the VP over the turns it takes to arrive.
+        const pace = canRun ? allowance.run! : allowance.normal;
+        const turns = Math.ceil((d - o.radius - m.r) / Math.max(1, pace));
+        const left = engine.scenario.rounds - state.round;
+        if (turns - 1 > left) continue;
+        const held = state.objectives.find((x) => x.id === o.id)?.controller === ctx.player;
+        if (held && (ctx.ownControl.get(o.id) ?? 0) > 0) continue;
+        add('advance', canRun ? 'run' : 'normal', targetPt, d, near, false, {
+          id: o.id,
+          worth: (pr.advance * pr.vpPoints * 4) / turns,
+        });
       }
     }
   }
@@ -778,6 +812,18 @@ function plannedPositions(
   }));
 }
 
+/** What the plan's advances are worth: each objective once, by the unit that gets there first. */
+function goalsWorth(units: readonly Planned[], steps: Node['steps']): number {
+  const best = new Map<string, number>();
+  for (const s of steps) {
+    const goal = units[s.unit]!.candidates[s.cand]!.goal;
+    if (goal) best.set(goal.id, Math.max(best.get(goal.id) ?? 0, goal.worth));
+  }
+  let sum = 0;
+  for (const v of best.values()) sum += v;
+  return sum;
+}
+
 /** Moves `units[forced]` first when given; returns the steps of the best plan. */
 function beam(ctx: Ctx, units: Planned[], forced?: number): Node['steps'] {
   const own = ctx.ownControl;
@@ -824,6 +870,7 @@ function beam(ctx: Ctx, units: Planned[], forced?: number): Node['steps'] {
             const q = units[s.unit]!;
             unitsScore += q.candidates[s.cand]!.score - holdScore(q);
           }
+          unitsScore += goalsWorth(units, steps);
           const tacticScore = ctx.tactic
             ? tacticPlanScore(ctx.tactic, plannedPositions(ctx, units, steps), next, enemy, partial)
             : 0;
@@ -882,6 +929,23 @@ export function plannedMovementAction(
   return nextMove(engine, state, config, player)?.action ?? { t: 'pass' };
 }
 
+/** The army with the units nearest the enemy first, so nobody waits behind one yet to move. */
+function frontFirst(ctx: Ctx): UnitState[] {
+  const { engine, state, player } = ctx;
+  const foes = unitsOf(state, player === 0 ? 1 : 0)
+    .filter((u) => u.status === 'battlefield' && !isFactionTerrainUnit(engine.scenario, u))
+    .map(unitCentre);
+  const gap = (u: UnitState): number => {
+    if (u.status !== 'battlefield') return Infinity;
+    const c = unitCentre(u);
+    return Math.min(Infinity, ...foes.map((f) => Math.hypot(f.x - c.x, f.y - c.y)));
+  };
+  return unitsOf(state, player)
+    .map((unit, i) => ({ unit, i, gap: gap(unit) }))
+    .sort((a, b) => (a.gap === b.gap ? a.i - b.i : a.gap - b.gap))
+    .map((x) => x.unit);
+}
+
 /**
  * The next movement action under the best plan, in army order as the baseline moves: a unit the
  * plan leaves to the baseline (its own choice, or a unit the planner does not move) gets the
@@ -911,7 +975,7 @@ function nextMove(
       chosen.set(pool[s.unit]!.unit.id, pool[s.unit]!.candidates[s.cand]!);
     }
     let retry = false;
-    for (const unit of unitsOf(state, player)) {
+    for (const unit of pr.frontFirst ? frontFirst(ctx) : unitsOf(state, player)) {
       const c = chosen.get(unit.id);
       if (!c || c.base) {
         const action = movementAction(engine, state, unit, pr.opts);
@@ -919,7 +983,7 @@ function nextMove(
         continue;
       }
       if (c.kind === 'hold') continue;
-      const action = declare(engine, state, unit, c);
+      const action = declare(engine, state, unit, c, behaviourOpts(config));
       if (action) return { unit, c, action };
       blocked.add(unit.id);
       retry = true;
@@ -952,11 +1016,17 @@ export function movementCandidates(
 }
 
 /** The move declaration for a planned candidate, or null when no legal placement exists. */
-function declare(engine: Engine, state: GameState, unit: UnitState, c: Candidate): Action | null {
+function declare(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  c: Candidate,
+  opts: BehaviourOpts,
+): Action | null {
   const action: Action = { t: 'move', unit: unit.id, kind: c.kind as 'normal' | 'run' };
   if (c.kind === 'run') return action;
   const declared = engine.apply(state, action).state;
-  return moveTowards(engine, declared, unit.id, c.target, c.distance) ? action : null;
+  return moveTowards(engine, declared, unit.id, c.target, c.distance, opts) ? action : null;
 }
 
 /**
@@ -989,6 +1059,13 @@ export function plannedPlacement(
   }
   const next = nextMove(engine, before, config, d.player);
   if (!next?.c || next.unit.id !== unit.id || next.c.kind !== d.reason) return null;
-  const placement = moveTowards(engine, state, unit.id, next.c.target, next.c.distance);
+  const placement = moveTowards(
+    engine,
+    state,
+    unit.id,
+    next.c.target,
+    next.c.distance,
+    behaviourOpts(config),
+  );
   return placement ? { t: 'place', placement } : null;
 }

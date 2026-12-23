@@ -28,6 +28,10 @@ describe('pack discovery', () => {
         'ogor-mawtribes',
         'blades-of-khorne',
         'disciples-of-tzeentch',
+        'khazalite-holds',
+        'nighthaunt',
+        'lumineth-realm-lords',
+        'idoneth-deepkin',
       ]);
   });
 

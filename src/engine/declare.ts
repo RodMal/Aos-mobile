@@ -2,7 +2,7 @@ import { pileInPrevented } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { allocatePending, checkAllocations, weaponTargets } from './combat.js';
 import { illegal, type Ctx } from './ctx.js';
-import { PILE_IN_DISTANCE } from './movement.js';
+import { pileInDistance } from './movement.js';
 import { opponent } from './query.js';
 import { canUsePlaceOfPower } from './terrain.js';
 import { type Action, type PlayerId, type UnitId } from './types.js';
@@ -12,6 +12,7 @@ import { advancePhase, finishTurn, startTurn } from './turns.js';
 import { startOfCombatOptions, unitOptions } from './decisions.js';
 import { startAttacks } from './placing.js';
 import { offerEndOfPhaseReaction } from './reactions.js';
+import { askSetAblaze } from '../rules/core/setAblaze.js';
 
 export function declareShoot(ctx: Ctx, action: Extract<Action, { t: 'shoot' }>): void {
   const { s } = ctx;
@@ -41,7 +42,7 @@ export function declareFight(ctx: Ctx, player: PlayerId, unitId: UnitId): void {
     t: 'place',
     unit: unitId,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, s, s.units[unitId]!),
     dice: [],
   });
 }
@@ -114,6 +115,12 @@ export function settle(ctx: Ctx): void {
       if ((s.pendingMortal?.length ?? 0) > 0) break;
       if (advanceEndlessGrowth(ctx, top)) break; // waiting for the player's choice
       s.stack.pop();
+      continue;
+    }
+    if (top.t === 'setAblaze') {
+      if ((s.pendingMortal?.length ?? 0) > 0) break;
+      s.stack.pop();
+      askSetAblaze(ctx, top.player);
       continue;
     }
     if (top.t === 'roundBegin') {

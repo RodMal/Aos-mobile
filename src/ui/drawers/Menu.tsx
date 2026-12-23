@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { version as appVersion } from '../../../package.json';
 import { useGame } from '../game/instance.js';
 import { toRecord } from '../game/session.js';
+import { changeSettings, PACES, useSettings } from '../game/settings.js';
 import { rememberedGames } from '../npc/memory.js';
 import { useUi } from '../game/uiStore.js';
 import { About } from './About.js';
 import { Drawer } from './Drawer.js';
 import { HowToPlay } from './HowToPlay.js';
+import { SharedGames } from './SharedGames.js';
 
 export function Menu() {
   const session = useGame((s) => s.session);
@@ -42,6 +44,13 @@ export function Menu() {
       >
         Army rules
       </button>
+      <button
+        className="btn wide"
+        onClick={() => ui.openDrawer('battleplan')}
+        data-testid="open-battleplan"
+      >
+        Battleplan rules
+      </button>
       <button className="btn wide" onClick={() => setHelp(true)} data-testid="open-how-to-play">
         How to play
       </button>
@@ -59,6 +68,7 @@ export function Menu() {
         Start a new game or manage lists from the main menu. This game is saved and can be continued
         from there.
       </p>
+      <SettingsSection />
       <section className="menu-section">
         <h3>Game record</h3>
         <p className="muted small">
@@ -77,6 +87,7 @@ export function Menu() {
           />
         )}
       </section>
+      <SharedGames />
       <button className="btn wide" onClick={() => setAbout(true)} data-testid="open-about">
         About
       </button>
@@ -86,10 +97,6 @@ export function Menu() {
         Game data from the community BSData project. Warhammer Age of Sigmar is © Games Workshop.
         Unofficial fan project.
         <br />
-        <span data-testid="upload-note">
-          Finished games are sent anonymously to improve the computer opponent.
-        </span>
-        <br />
         <span data-testid="npc-memory-note">
           The computer opponent learns from your games on this device
           {remembered > 0 ? ` (${remembered} remembered)` : ''}.
@@ -98,5 +105,62 @@ export function Menu() {
       {help && <HowToPlay onClose={() => setHelp(false)} />}
       {about && <About onClose={() => setAbout(false)} />}
     </Drawer>
+  );
+}
+
+function SettingsSection() {
+  const settings = useSettings();
+  return (
+    <section className="menu-section" data-testid="settings">
+      <h3>Settings</h3>
+      <div className="choice-row" role="radiogroup" aria-label="Opponent's speed">
+        <span>Opponent&apos;s speed</span>
+        {PACES.map((p) => (
+          <button
+            key={p}
+            role="radio"
+            aria-checked={settings.pace === p}
+            className={`btn small-btn ${settings.pace === p ? 'chosen' : ''}`}
+            data-testid={`pace-${p}`}
+            onClick={() => changeSettings({ pace: p })}
+          >
+            {p[0]!.toUpperCase() + p.slice(1)}
+          </button>
+        ))}
+      </div>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={settings.askEvery}
+          data-testid="ask-every"
+          onChange={(e) => changeSettings({ askEvery: e.target.checked })}
+        />
+        Ask about every reaction
+      </label>
+      <p className="muted small">
+        Off, the game asks only when a reaction could change something, and skips All-out Defence
+        when it would save almost nothing.
+      </p>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={settings.dice}
+          data-testid="dice-switch"
+          onChange={(e) => changeSettings({ dice: e.target.checked })}
+        />
+        Roll dice on screen for charges and big spells
+      </label>
+      {settings.dice && 'vibrate' in navigator && (
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={settings.vibrate}
+            data-testid="vibrate-switch"
+            onChange={(e) => changeSettings({ vibrate: e.target.checked })}
+          />
+          Vibrate when they land
+        </label>
+      )}
+    </section>
   );
 }

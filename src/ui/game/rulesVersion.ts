@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 94;
+export const RULES_VERSION = 115;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -34,6 +34,27 @@ export const RULES_VERSION = 94;
 //      this turn cannot Redeploy (I562).
 // 93 — D1g: Priestly Attendants (Slann Starmaster), 2026.
 // 94 — D1g: Dead for Innumerable Ages (Lord Kroak), 2026.
+// 95 — D1g: Will of the Slann (Slann Starmaster), 2026.
+// 96 — Faction terrain has its own base sizes (the Shrine of Dark Tribute, Dawner's Triumph, the
+//      Argent Shard, the Skull Altar, the Mawpit and the Great Mawpot).
+// 97 — KH4 to KH8: Khazalite Holds abilities, lores, manifestations and list.
+// 99 — D1g: Guided by the Stars (Slann Starmaster), 2026.
+// 100 — D1g: Cupped Hands of the Old Ones (Saurus Astrolith Bearer), 2026.
+// 101 — D1g: Might of the Old Ones (Lord Kroak), 2026.
+// 102 — SY1 to SY4: the Sylvaneth abilities outside the built-in list.
+// 105 — SY6: Rhythm of the Chase (Belthanos) can target enemy faction terrain.
+// 106 — I826: models without FLY go round other models, spires and combat ranges, and suggested
+//      charges and pile-ins use each model's whole move.
+// 107 — SY7: the reaches of all overgrown terrain features are one area; Crashing
+//      Impact and Living Battering Ram can target enemy faction terrain.
+// 108 — SY8: enemy faction terrain can be shot at.
+// 109 — SY9: combat phase abilities can pick enemy faction terrain.
+// 110 — NH4 to NH7: the abilities of Nighthaunt.
+// 111 — SE1: the Scorched Earth battle tactic card, in the Nighthaunt list.
+// 112 — NH10: the three Nexuses of Grief have the sizes of the kit's pieces.
+// 113 — LR4, LR7: Lumineth Realm-lords runes, Shrine Luminor, enhancements, lores and manifestations.
+// 114 — LR5, LR6: the abilities of the Lumineth Realm-lords Heroes and units.
+// 115 — ID4 to ID7: the abilities of the Idoneth Deepkin; the Gloomtide Shipwreck has two pieces.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

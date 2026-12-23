@@ -36,8 +36,10 @@ import {
   type Engine,
   type GameState,
   type PlayerId,
+  type UnitId,
   type UnitState,
 } from '../engine/index.js';
+import { commandBlocker } from '../engine/eligibility.js';
 import {
   bestAllocations,
   canAllOutAttack,
@@ -57,6 +59,7 @@ import {
 } from './heuristics.js';
 import { plannedMovementAction, plannedPlacement } from './movementPlan.js';
 import type { NpcConfig } from './params/schema.js';
+import { hasChargeRoom } from './placement.js';
 import { opponentPolicy } from './opponent.js';
 import { forkChance, pickBest, searchBudget, RESOLVE_MAX_ACTIONS, type Policy } from './search.js';
 
@@ -381,7 +384,8 @@ function wholeUnitTargets(
   }
   const rank = (id: string, dmg: number): number => {
     const u = state.units[id]!;
-    if (opts?.deprioritiseTerrain && isFactionTerrainUnit(engine.scenario, u)) return dmg * 0.01;
+    const last = opts?.deprioritiseTerrain || mode === 'shoot';
+    if (last && isFactionTerrainUnit(engine.scenario, u)) return dmg * 0.01;
     if (opts?.focusTeleporters) return dmg * teleportFocusMultiplier(engine.scenario, u);
     return dmg;
   };
@@ -412,7 +416,10 @@ function attackCandidates(
     (baseline.t === 'shoot' || baseline.t === 'targets') && baseline.allOutAttack === true;
   const out: Action[] = [baseline];
   const kinds = ['base'];
-  if (canAllOutAttack(state, unit)) {
+  if (
+    canAllOutAttack(state, unit) &&
+    !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit)
+  ) {
     out.push(make(base.allocations, !baseAoa));
     kinds.push('aoa');
   }
@@ -517,16 +524,38 @@ function fightOrderPlan(
   };
 }
 
+/**
+ * `player`'s units that could reach an enemy with a charge but have no room to end one, even on a
+ * 12: other bases stand in the way. Declaring it would only throw the charge away.
+ */
+export function walledOff(
+  engine: Engine,
+  state: GameState,
+  player: PlayerId,
+  opts: BehaviourOpts,
+): UnitId[] {
+  return unitsOf(state, player)
+    .filter((u) => {
+      if (!engine.unitOptions(state, u.id).some((o) => o.t === 'charge')) return false;
+      if (staysOutOfCombat(engine, state, u)) return false;
+      const gap = nearestEnemy(engine, state, u, true)?.gap ?? Infinity;
+      return gap <= 12.5 && !hasChargeRoom(engine, state, u.id, 12, opts);
+    })
+    .map((u) => u.id);
+}
+
 function chargePlan(
   engine: Engine,
   state: GameState,
   config: NpcConfig,
   player: PlayerId,
   baseline: Action,
+  noRoom: readonly UnitId[] = [],
 ): SearchPlan | null {
   const opts = behaviourOpts(config);
   const max = Math.max(1, Math.floor(prior(config, 'chargeCandidates', 3)));
   const chargers = unitsOf(state, player)
+    .filter((u) => !noRoom.includes(u.id))
     .filter((u) => engine.unitOptions(state, u.id).some((o) => o.t === 'charge'))
     .map((u) => {
       const near = nearestEnemy(engine, state, u, Boolean(opts.deprioritiseTerrain));
@@ -588,6 +617,7 @@ export function searchPlan(
   state: GameState,
   config: NpcConfig,
   baseline: Action,
+  noRoom?: readonly UnitId[],
 ): SearchPlan | null {
   const d = engine.decision(state);
   const on = config.features;
@@ -602,7 +632,7 @@ export function searchPlan(
     return fightOrderPlan(engine, state, config, d, baseline);
   }
   if (on.charges && d.kind === 'main' && d.phase === 'charge') {
-    return chargePlan(engine, state, config, d.player, baseline);
+    return chargePlan(engine, state, config, d.player, baseline, noRoom);
   }
   if (on.charges && d.kind === 'place' && d.reason === 'pileIn') {
     return pileInPlan(d, baseline);
@@ -639,7 +669,11 @@ function championChoice(engine: Engine, state: GameState, config: NpcConfig): Ac
     if (bpAction) return bpAction;
   }
   const opts = behaviourOpts(config);
-  const baseline = chooseAction(engine, state, opts);
+  const noRoom =
+    opts.smartCharge && decision?.kind === 'main' && decision.phase === 'charge'
+      ? walledOff(engine, state, decision.player, opts)
+      : [];
+  const baseline = chooseAction(engine, state, noRoom.length > 0 ? { ...opts, noRoom } : opts);
   if (config.features.deployment) {
     const d = engine.decision(state);
     if (d?.kind === 'place' && d.reason === 'deploy') {
@@ -663,6 +697,6 @@ function championChoice(engine: Engine, state: GameState, config: NpcConfig): Ac
       if (placed) return replyVeto(engine, state, config, d.player, placed, baseline, 'move');
     }
   }
-  const plan = searchPlan(engine, state, config, baseline);
+  const plan = searchPlan(engine, state, config, baseline, noRoom);
   return plan ? searchCandidates(engine, state, config, plan) : baseline;
 }

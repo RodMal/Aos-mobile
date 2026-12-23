@@ -23,6 +23,7 @@ export interface FactionPointsUpdate {
   warscrolls: PointsChange[];
   enhancements: PointsChange[];
   formations: PointsChange[];
+  lores?: PointsChange[];
 }
 
 /** Which battlescroll the prices come from, for the UI and the docs. */
@@ -128,6 +129,64 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
     enhancements: [],
     formations: [],
   },
+  // From the owner's list as the official app prints it (data 514, 2026-12-22): both lores are
+  // free there (RULES-DECISIONS I720). The rest of the faction's December prices are not known.
+  'khazalite-holds': {
+    warscrolls: [],
+    enhancements: [],
+    formations: [],
+    lores: [
+      { id: '312e-0ebd-04c0-f79e', name: 'Resonance of the Runes', was: 10, points: 0 },
+      { id: 'e069-3a9b-743d-d98d', name: 'Ancestor God Recitations', was: 10, points: 0 },
+    ],
+  },
+  // From the owner's list as their list builder prints it (data v44, 2026-12-22): two units have
+  // moved, by the same amount each way (I901). The faction's other December prices are not known.
+  nighthaunt: {
+    warscrolls: [
+      { id: 'd5e7-8080-3243-6c22', name: 'Krulghast Cruciator', was: 150, points: 160 },
+      { id: '4b64-f4ae-a675-d024', name: 'Bladegheist Revenants', was: 200, points: 190 },
+    ],
+    enhancements: [],
+    formations: [],
+  },
+  // On the owner's yes (2026-12-23): both factions whole, checked against every row of GW's tables.
+  'lumineth-realm-lords': {
+    warscrolls: [
+      { id: '2e0b-1a0a-3d2b-8fef', name: 'Vanari Lord Regent on Lightcourser', was: 130, points: 110 },
+      { id: '6c1c-46a5-96d3-3786', name: 'Scinari Loreseeker (Scourge of Aqshy)', was: 140, points: 120 },
+      { id: '8f4-ae60-8a15-6d7d', name: 'Vanari Dawnriders', was: 200, points: 190 },
+      { id: 'a437-24d5-468c-7f1d', name: 'Alarith Stonemage (Scourge of Aqshy)', was: 140, points: 130 },
+      { id: 'b32e-9c8a-a294-9abe', name: 'Vanari Bladelords', was: 140, points: 130 },
+      { id: 'c336-da82-9495-8766', name: 'Archmage Teclis and Celennar, Spirit of Hysh', was: 640, points: 610 },
+      { id: 'f6dc-5ecd-a783-3fa4', name: 'Avalenor, the Stoneheart King', was: 390, points: 370 },
+    ],
+    enhancements: [],
+    formations: [],
+  },
+  'idoneth-deepkin': {
+    warscrolls: [
+      { id: '2f12-e371-2aa-baa2', name: 'Eidolon of Mathlann, Aspect of the Storm', was: 280, points: 260 },
+      { id: '301e-efbe-65c3-bf78', name: 'Volturnos, High King of the Deep', was: 190, points: 170 },
+      { id: '4a97-b100-c4de-f706', name: 'Akhelian Ishlaen Guard', was: 170, points: 160 },
+      { id: '6bd1-ab10-e0f1-5a1b', name: 'Isharann Tidecaster (Scourge of Aqshy)', was: 120, points: 110 },
+      { id: '91f6-6340-d95c-b89d', name: 'Akhelian Allopex', was: 160, points: 150 },
+      { id: '9ca1-3e30-fb7-44c0', name: 'Eidolon of Mathlann, Aspect of the Sea', was: 310, points: 290 },
+      { id: 'b3e9-4dba-c419-550', name: 'Isharann Tidecaster', was: 100, points: 110 },
+      { id: 'bf44-ec35-5b38-b2db', name: 'Mathaela, Oracle of the Abyss', was: 150, points: 180 },
+      { id: 'd246-cc8a-5345-552d', name: 'Namarti Reavers (Scourge of Aqshy)', was: 100, points: 130 },
+      { id: 'ef74-f822-eae2-d57c', name: 'Ikon of the Storm', was: 130, points: 140 },
+      { id: 'f3a8-6043-25e2-51ea', name: 'Akhelian Morrsarr Guard', was: 160, points: 150 },
+      { id: 'f462-e74d-b319-9dbc', name: 'Namarti Reavers', was: 110, points: 130 },
+    ],
+    enhancements: [
+      { id: 'ed84-bc2d-9950-1763', name: 'Abyssal Dweller', was: 0, points: 10 },
+      { id: '69a4-0d65-f178-60e9', name: 'Ironshell Barnacles', was: 20, points: 30 },
+    ],
+    formations: [
+      { id: '774e-d412-d1d8-3925', name: 'Akhelian Beastmasters', was: 20, points: 50 },
+    ],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(
@@ -152,6 +211,7 @@ export function withPointsUpdate(slug: string, faction: Faction): Faction {
   const warscrolls = index(update.warscrolls);
   const enhancements = index(update.enhancements);
   const formations = index(update.formations);
+  const lores = index(update.lores ?? []);
   return {
     ...faction,
     warscrolls: faction.warscrolls.map((w) => priced(w, warscrolls)),
@@ -160,5 +220,6 @@ export function withPointsUpdate(slug: string, faction: Faction): Faction {
       options: t.options.map((o) => priced(o, enhancements)),
     })),
     battleFormations: faction.battleFormations.map((f) => priced(f, formations)),
+    lores: faction.lores.map((l) => priced(l, lores)),
   };
 }

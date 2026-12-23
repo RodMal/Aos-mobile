@@ -7,7 +7,7 @@ import {
   defaultFrontage,
   facingTowards,
   formPlacement,
-  moveCost,
+  moveDistances,
   isFactionTerrainUnit,
   shiftPlacement,
   unitCentre,
@@ -20,6 +20,7 @@ import {
   type Scenario,
   type UnitState,
 } from '../../engine/index.js';
+import { terrainFeatures } from '../../engine/overgrowth.js';
 import { boundingRadius, footprintClosestPoints, footprintGap } from '../../geom/index.js';
 
 export interface PlacementDraft {
@@ -150,30 +151,9 @@ export function moveModel(d: PlacementDraft, i: number, dx: number, dy: number):
   };
 }
 
-/** How far each model moves from where it stands, climbing included, by model index. */
-export function modelDistances(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  p: Placement,
-): Map<number, number> {
-  const out = new Map<number, number>();
-  for (const m of p.models) {
-    out.set(m.i, moveCost(scenario, state, unit, m.i, m).total);
-  }
-  return out;
-}
-
-/** The furthest any model moves. */
-export function maxDistance(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  p: Placement,
-): number {
-  let best = 0;
-  for (const d of modelDistances(scenario, state, unit, p).values()) best = Math.max(best, d);
-  return best;
+/** The furthest any model moves: the way round what it cannot cross, and any climb, included. */
+export function maxDistance(scenario: Scenario, state: GameState, p: Placement): number {
+  return Math.max(0, ...moveDistances(scenario, state, p).values());
 }
 
 /** A set-up measured from a caster (a summoned manifestation): who, how far, and the limit. */
@@ -248,10 +228,36 @@ export function setUpLimits(
   const limits: string[] = [];
   let gap = top.minEnemyGap ?? 9;
   if (top.replacement?.anywhere) limits.push('Anywhere on the battlefield');
-  else if (top.replacement?.edge !== undefined) {
+  else if (top.replacement?.feature) {
+    const { id, range } = top.replacement.feature;
+    const name = terrainFeatures(scenario, state).find((f) => f.id === id)?.name;
+    limits.push(`Wholly within ${fmt(range)} of ${name ?? 'the terrain feature'}`);
+  } else if (top.replacement?.edge !== undefined) {
     limits.push(`Wholly within ${fmt(top.replacement.edge)} of a battlefield edge`);
+  } else if (top.replacement?.near) {
+    const { units, range, wholly } = top.replacement.near;
+    const names = units.map((id) => state.units[id]?.name ?? 'the unit').join(' or ');
+    limits.push(`${wholly ? 'Wholly within' : 'Within'} ${fmt(range)} of ${names}`);
+    const only = top.replacement.combatOnlyWith;
+    if (only) {
+      const foes = only.map((id) => state.units[id]?.name ?? 'the enemy').join(' or ');
+      limits.push(foes ? `In combat with ${foes} only, or with none` : 'Not in combat');
+    }
   } else {
     switch (rel?.kind) {
+      case 'emerge':
+        limits.push(
+          `Wholly within ${fmt(rel.reach ?? 6)} of ${(rel.target && state.units[rel.target]?.name) || 'the unit'}`,
+        );
+        break;
+      case 'terrainSetUp':
+        if (rel.ownTerritory) limits.push('Wholly within your territory');
+        if (rel.outsideEnemyTerritory) limits.push('Wholly outside enemy territory');
+        if (rel.nearAny) limits.push(`Within ${fmt(rel.nearAny.range)} of one of your units`);
+        if (rel.objectiveGap) limits.push(`More than ${fmt(rel.objectiveGap)} from all objectives`);
+        if (rel.terrainGap) limits.push(`More than ${fmt(rel.terrainGap)} from all terrain`);
+        if (rel.apart) limits.push(`More than ${fmt(rel.apart.range)} from your others`);
+        break;
       case 'shadowcreep':
         limits.push('Wholly within 3" of a terrain feature');
         break;
@@ -334,6 +340,10 @@ export function setUpLimits(
       case 'ironHeart':
       case 'shadowLeap':
         limits.push('Anywhere on the battlefield');
+        break;
+      case 'eldritch':
+        limits.push('Anywhere on the battlefield');
+        limits.push('More than 9" from enemy units that are not Wizards or Priests');
         break;
       case 'tunnel':
         limits.push('Wholly within 6" of another terrain feature with a hidden passage token');

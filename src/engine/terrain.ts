@@ -27,6 +27,7 @@ import {
   getAbility,
   hasAnyEffectiveKeyword,
   hasEffectiveKeyword,
+  ignoresGuardedHero,
   passesThroughEnemyModels,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
@@ -57,6 +58,12 @@ export const PLACE_OF_POWER_RANGE = 3;
 export const PLACE_OF_POWER_ID = 'place-of-power';
 
 export type PlaceOfPowerBoon = 'ignite_fury' | 'channelled_wrath' | 'dizzying_rage';
+
+const BOON_NAMES: Record<string, string> = {
+  ignite_fury: 'Ignite Fury',
+  channelled_wrath: 'Channelled Wrath',
+  dizzying_rage: 'Dizzying Rage',
+};
 
 // ─── 1. Terrain distance & overlap helpers ─────────────────────────────────────
 
@@ -210,12 +217,15 @@ function polygonSegmentDistance(poly: Polygon, a: ReadonlyPoint, b: ReadonlyPoin
  * `placement` passes across another unit's model on the battlefield.
  * Units with `FLY` ignore other models along their path. Terrain features permit crossing
  * and only block ending positions (checked via `blockedTerrainViolations`).
+ * Such a model may still go round (`detourFinder` in `route.ts`).
  */
 export function pathBlockedModels(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
   placement: Placement,
+  /** The move can pass through models in enemy units, whatever effects are in play (Graceful Leaps). */
+  passEnemies = false,
 ): number[] {
   if (hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit)) {
     return [];
@@ -231,7 +241,7 @@ export function pathBlockedModels(
   }
 
   // Crushing Onslaught: the unit can pass through models in enemy units.
-  const throughEnemies = passesThroughEnemyModels(state, unit);
+  const throughEnemies = passEnemies || passesThroughEnemyModels(state, unit);
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;
@@ -363,7 +373,7 @@ export function isModelVisibleToModel(
   ) {
     return false;
   }
-  if (target.owner !== attacker.owner && effectHidesUnit(scenario, state, attacker, target)) {
+  if (effectHidesUnit(scenario, state, attacker, target)) {
     return false;
   }
 
@@ -484,8 +494,13 @@ export function isGuardedHero(
   scenario: Scenario,
   state: GameState,
   target: UnitState,
+  /** The unit picking its targets, when an ability lets it ignore this (Grudgebearer's Accusation). */
+  attacker?: UnitState,
 ): { guarded: boolean; infantry: boolean } {
   if (target.status !== 'battlefield') return { guarded: false, infantry: false };
+  if (attacker && ignoresGuardedHero(scenario, state, attacker, target)) {
+    return { guarded: false, infantry: false };
+  }
   if (!hasEffectiveKeyword(scenario, state, target, 'HERO')) {
     return { guarded: false, infantry: false };
   }
@@ -639,7 +654,7 @@ export function resolvePlaceOfPower(
   ctx.events.push({
     t: 'roll',
     player: unit.owner,
-    label: `Place of Power (${choice})`,
+    label: `Place of Power (${BOON_NAMES[choice] ?? choice})`,
     dice: [roll],
   });
 

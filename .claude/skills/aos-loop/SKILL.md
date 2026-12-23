@@ -6,7 +6,7 @@ argument-hint: '[task-id] [--max N]'
 
 # /aos-loop
 
-Arguments: `$ARGUMENTS` (optional task id; `--max N` tasks this session, default 6).
+Arguments: `$ARGUMENTS` (optional task id; `--max N` tasks this session, default 3).
 
 You are the orchestrator. **You do not write code, read source files or run the slow test suites.** You read the backlog, dispatch agents, push branches and open PRs (and merge them only if CLAUDE.md allows). Keep your own context small: every agent reports in a few lines, and the backlog plus git are the durable state, so a fresh session can always resume.
 
@@ -37,7 +37,7 @@ Dispatch by **Tier**, always with `isolation: "worktree"`, and give the agent on
 | `opus`          | `aos-dev` with `model: "opus"`                                                                                  |
 | `agy`           | local Antigravity worker (docs/ANTIGRAVITY.md); the cloud loop does not dispatch it                             |
 
-Each implementer, before handing back, runs `pnpm check` and `pnpm test:sim` (plus the e2e specs it touches, for UI changes only) and deletes its own task section from `## Ready` in `docs/BACKLOG.md`. It does not add anything to `## Done`: the merged PR (`<id>: <title>`) is the record of completion, so parallel PRs do not conflict there. If `docs/BACKLOG.md` still conflicts, keep every other task's section and drop only the finished one.
+Each implementer, before handing back, runs `pnpm check` and the sim or e2e specs its change touches (never the full suites: CI runs them) and deletes its own task section from `## Ready` in `docs/BACKLOG.md`. It does not add anything to `## Done`: the merged PR (`<id>: <title>`) is the record of completion, so parallel PRs do not conflict there. If `docs/BACKLOG.md` still conflicts, keep every other task's section and drop only the finished one.
 
 ## 3. Open the PR
 
@@ -54,7 +54,7 @@ Each implementer, before handing back, runs `pnpm check` and `pnpm test:sim` (pl
 ## Budget rules
 
 - Stops: an owner decision is needed, two failed CI fixes on one PR, or a usage limit.
-- CI is parallel jobs (`static`, 4 `sim` shards, `build`, 3 `e2e` projects) gated by `ci-ok`; wait on the PR's checks, not on single jobs.
+- CI is parallel jobs gated by `ci-ok`; wait on that check, not on single jobs. `scripts/ci/scope.mjs` decides which jobs a change can do without. A draft gets only the short checks (`draft-ok`): marking it ready starts the full ones, and only `ci-ok` counts for a merge.
 - Prefer `aos-chore` (Haiku) whenever a task is mechanical, `aos-dev` (Sonnet) otherwise; `aos-review` (Opus) only reviews diffs or answers a stuck agent's question.
 - If a usage limit stops an agent, its commits are safe in its worktree; when the session resumes, `SendMessage` to the same agent to continue rather than starting over.
 - The owner's new requests during a session: add them to `docs/BACKLOG.md` as tasks (via `aos-chore`, as part of the next PR), do not handle them ad hoc.

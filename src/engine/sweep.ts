@@ -5,6 +5,8 @@
  * the straight-line rule. The mortal damage itself is rolled in `placing.ts`.
  */
 import { footprintGap, footprintsOverlap, type Footprint } from '../geom/index.js';
+import { hasEffectiveKeyword, passesThroughEnemyModels } from './abilities/effects.js';
+import { ensnared } from './abilities/manifestations.js';
 import {
   aliveIndices,
   DIST_EPS,
@@ -28,6 +30,10 @@ export const SCYTHING_REACH = 0.5;
 const SWEEP_STEP = 0.25;
 /** A straight-line move may stray this far (inches) from the blade's axis, for rounding. */
 const AXIS_TOLERANCE = 0.05;
+
+/** True when `unit` moves over other models: it has FLY and nothing takes that away. */
+export const flies = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit);
 
 export function sweepKind(scenario: Scenario, unit: UnitState): SweepKind | null {
   if (!unit.isManifestation) return null;
@@ -90,6 +96,29 @@ export function bladeViolations(unit: UnitState, placement: Placement): Violatio
       ];
 }
 
+/** Whether the move of `unit` crosses `feature`: a base, sampled along its straight path, overlaps it. */
+export function crossesFeature(
+  scenario: Scenario,
+  unit: UnitState,
+  placement: Placement,
+  feature: UnitState,
+): boolean {
+  const fps = unitFootprints(scenario, feature);
+  return placement.models.some((m) => {
+    const from = unit.models[m.i];
+    if (!from) return false;
+    const dist = Math.hypot(m.x - from.x, m.y - from.y);
+    const steps = Math.max(1, Math.ceil(dist / SWEEP_STEP));
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      const at = { x: from.x + (m.x - from.x) * f, y: from.y + (m.y - from.y) * f, rot: m.rot };
+      const fp = modelFootprint(scenario, unit, m.i, at);
+      if (fps.some((o) => footprintsOverlap(fp, o))) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Enemy units whose models the move crosses (a base of `unit`, sampled along its straight
  * path, overlaps one of theirs, at the start, along the way or at the end), plus, when
@@ -104,6 +133,8 @@ export function passedAcross(
   reach = 0,
 ): UnitState[] {
   const out: UnitState[] = [];
+  // A model that cannot cross another goes round it, so it passes across nothing.
+  const crosses = flies(scenario, state, unit) || passesThroughEnemyModels(state, unit);
   const enemies = Object.values(state.units).filter(
     (e) =>
       e.owner === opponent(unit.owner) &&
@@ -119,7 +150,7 @@ export function passedAcross(
       if (!from || hit) continue;
       const dist = Math.hypot(m.x - from.x, m.y - from.y);
       const steps = Math.max(1, Math.ceil(dist / SWEEP_STEP));
-      for (let s = 0; s <= steps && !hit; s++) {
+      for (let s = 0; crosses && s <= steps && !hit; s++) {
         const f = s / steps;
         const at = { x: from.x + (m.x - from.x) * f, y: from.y + (m.y - from.y) * f, rot: m.rot };
         const fp = modelFootprint(scenario, unit, m.i, at);

@@ -12,6 +12,10 @@ const COLOURS: Record<string, string> = {
   'ogor-mawtribes': '#d29a4c',
   'blades-of-khorne': '#d23a2f',
   'disciples-of-tzeentch': '#9b7cf0',
+  'khazalite-holds': '#e8743b',
+  nighthaunt: '#7fd6d0',
+  'lumineth-realm-lords': '#e9d58c',
+  'idoneth-deepkin': '#3f9fc4',
 };
 
 export function factionColour(slug: FactionSlug): string {

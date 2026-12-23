@@ -8,7 +8,12 @@ import {
   ScriptedDice,
   startGame,
 } from '../../engine/test-helpers.js';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_FIXTURE } from '../../data/lists.js';
+import {
+  SERAPHON_PLACEHOLDER,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_FIXTURE,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../../data/lists.js';
 import type { EndGrowthFrame } from '../../engine/types.js';
 import {
   advanceEndlessGrowth,
@@ -56,6 +61,34 @@ describe('Endless Growth', () => {
     const ctx = ctxWith(s, []);
     resolveEndlessGrowth(ctx, 0);
     expect(durthu.damage).toBe(2);
+  });
+
+  it('a hurt Monster standing on overgrown terrain heals at the end of either player’s turn', () => {
+    for (const formation of ['Lords of the Clan', 'Glade Defenders']) {
+      const list = { ...SYLVANETH_LORDS_OF_THE_CLAN, formation };
+      const sc = createScenario([list, SERAPHON_PLACEHOLDER]);
+      const game = createEngine(sc);
+      for (const active of [0, 1] as const) {
+        const s = editable(startGame(game, 1));
+        const durthu = named(s, 'Spirit of Durthu');
+        const foe = Object.values(s.units).find((u) => u.owner === 1)!;
+        keepOnly(s, [durthu.id, foe.id]);
+        const ruin = sc.battlefield.terrain.find((t) => t.id === 'ruin-s')!;
+        placeUnit(sc, s, durthu.id, ruin.polygon[0]![0], ruin.polygon[0]![1]);
+        placeUnit(sc, s, foe.id, 4, 4);
+        Object.assign(s, { overgrown: [['ruin-s'], []], phase: 'end', active, round: 2 });
+        Object.assign(s, { stack: [], turnIndex: active });
+        durthu.damage = 6;
+        const { state, events } = game.apply(s, { t: 'pass' });
+        const healed = 6 - state.units[durthu.id]!.damage;
+        if (formation === 'Lords of the Clan') expect(healed).toBe(3);
+        else expect([1, 2, 3]).toContain(healed);
+        // The turn's summary and the log show it.
+        const shown = events.flatMap((e) => (e.t === 'note' && e.turnEnd === 0 ? [e.text] : []));
+        expect(shown).toHaveLength(1);
+        expect(shown[0]).toContain(`Spirit of Durthu heals ${healed} (${6 - healed} damage left)`);
+      }
+    }
   });
 
   it('rolls a D3 for a non-Monster: returns slain models that fit in the roll, else heals', () => {
@@ -156,7 +189,14 @@ describe('Endless Growth', () => {
     const ctx2 = ctxWith(s2, [3]);
     resolveEndlessGrowth(ctx2, 0);
     expect(bel2.damage).toBe(4);
-    expect(ctx2.events).toEqual([]);
+    // It says why, for the log and the turn's summary.
+    expect(ctx2.events).toEqual([
+      {
+        t: 'note',
+        text: `Endless Growth: ${bel2.name} is not wholly within the creeping overgrowth, so no heal.`,
+        turnEnd: 0,
+      },
+    ]);
   });
 });
 

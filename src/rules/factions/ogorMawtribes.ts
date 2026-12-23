@@ -62,7 +62,7 @@ import {
 } from '../../engine/extensions.js';
 import { commandBlocker, rawEligibleFighters } from '../../engine/eligibility.js';
 import { registerModelWeapons } from '../../engine/modelWeapons.js';
-import { edgeStrips, PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { edgeStrips, pileInDistance } from '../../engine/movement.js';
 import { terrainFeatures, type OvergrowthFeature } from '../../engine/overgrowth.js';
 import {
   COMBAT_RANGE,
@@ -72,6 +72,7 @@ import {
   hasKeyword,
   inCombat,
   isDamaged,
+  isFactionTerrainUnit,
   modelsWithinRangeOf,
   opponent,
   profileOf,
@@ -82,6 +83,7 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { EMERGE_GAP } from '../../engine/relocate.js';
 import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
@@ -678,7 +680,7 @@ function useBullCharge(ctx: Ctx, unitId: string, targetId: string | undefined): 
       t: 'place',
       unit: unit.id,
       reason: 'pileIn',
-      allowance: PILE_IN_DISTANCE,
+      allowance: pileInDistance(ctx.scenario, ctx.s, unit),
       dice: [],
     });
   }
@@ -1194,6 +1196,12 @@ const isArmyUnit = (scenario: Scenario, unit: UnitState): boolean =>
 const enemyUnitsInCombat = (scenario: Scenario, state: GameState, unit: UnitState) =>
   enemiesInCombat(scenario, state, unit).filter((e) => isArmyUnit(scenario, e));
 
+/** The enemies a combat phase ability can pick: those units, then enemy faction terrain (I833). */
+const enemiesToPick = (scenario: Scenario, state: GameState, unit: UnitState) =>
+  combatTargets(scenario, state, unit).filter(
+    (e) => isArmyUnit(scenario, e) || isFactionTerrainUnit(scenario, e),
+  );
+
 /** OM5's per-turn bookkeeping: Power Through and the charge rolls of the player's units. */
 function trackTurn(ctx: Ctx, player: PlayerId): void {
   for (const ev of ctx.events) {
@@ -1560,7 +1568,7 @@ export function crushergutsTargets(
   if (state.phase !== 'combat' || !unit.charged || unit.status !== 'battlefield') return [];
   if (armyUsed(state, unit.owner, THE_CRUSHERGUTS_ID)) return [];
   if (!carries(scenario, unit, THE_CRUSHERGUTS_ID)) return [];
-  return enemyUnitsInCombat(scenario, state, unit);
+  return enemiesToPick(scenario, state, unit);
 }
 
 /** Roll a dice: above the target's Health, 1 model is slain and it cannot pile in this turn. */
@@ -2999,7 +3007,7 @@ function resolveBrawlerguts(ctx: Ctx, player: PlayerId): void {
     t: 'place',
     unit: target.id,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, ctx.s, target),
     dice: [],
   });
 }
@@ -4744,7 +4752,7 @@ export function bellowTargets(scenario: Scenario, state: GameState, unit: UnitSt
       (u.id === unit.id || unitsWithin(scenario, unit, u, COMBAT_RANGE)),
   );
   friends.sort((a, b) => (a.id === unit.id ? -1 : b.id === unit.id ? 1 : 0));
-  return [...friends, ...enemyUnitsInCombat(scenario, state, unit)];
+  return [...friends, ...enemiesToPick(scenario, state, unit)];
 }
 
 function addTurnEffect(ctx: Ctx, id: string, name: string, unit: UnitState, target: UnitState) {
@@ -4837,7 +4845,7 @@ const BEAST_COMBAT: GutActivated[] = [
       carries(scenario, unit, FREEZING_AURA_ID) &&
       onceFree(state, unit, FREEZING_AURA_ID) &&
       !unit.charged
-        ? enemyUnitsInCombat(scenario, state, unit)
+        ? enemiesToPick(scenario, state, unit)
         : null,
     use: (ctx, unit, target) =>
       useRollEffect(
@@ -4860,7 +4868,7 @@ const BEAST_COMBAT: GutActivated[] = [
       carries(scenario, unit, CHILLING_ONSLAUGHT_ID) &&
       onceFree(state, unit, CHILLING_ONSLAUGHT_ID) &&
       unit.charged
-        ? enemyUnitsInCombat(scenario, state, unit)
+        ? enemiesToPick(scenario, state, unit)
         : null,
     use: (ctx, unit, target) =>
       useRollEffect(
@@ -5270,6 +5278,7 @@ function trackBeastTurn(ctx: Ctx, player: PlayerId): void {
     if (ev.t !== 'attacks' || ev.damage <= 0 || ev.mode !== 'shoot') continue;
     const attacker = s.units[ev.attacker];
     if (!attacker || attacker.owner !== player) continue;
+    if (isFactionTerrainUnit(scenario, s.units[ev.target]!)) continue;
     if (ev.weapon === ICE_BLAST && carries(scenario, attacker, WINTERS_CRUELTY_ID)) {
       const beast = beastState(s, player);
       const key = `${s.round}:${s.active}:${s.phase}`;
@@ -5945,6 +5954,7 @@ function trackShots(ctx: Ctx, player: PlayerId): void {
     if (ev.t !== 'attacks' || ev.mode !== 'shoot' || ev.damage <= 0) continue;
     const attacker = s.units[ev.attacker];
     if (!attacker || attacker.owner !== player) continue;
+    if (isFactionTerrainUnit(scenario, s.units[ev.target]!)) continue;
     if (
       !onWarscroll(scenario, attacker, THUNDEROUS_DIVERSION_ID) &&
       !onWarscroll(scenario, attacker, THE_FIRST_SHOTS_MINE_ID)
@@ -6570,7 +6580,7 @@ BEAST_COMBAT.push(
       carries(scenario, unit, SHOCK_AND_GORE_ID) &&
       onceFree(state, unit, SHOCK_AND_GORE_ID) &&
       unit.charged
-        ? enemyUnitsInCombat(scenario, state, unit)
+        ? enemiesToPick(scenario, state, unit)
         : null,
     use: (ctx, unit, target) =>
       useRollEffect(
@@ -6593,7 +6603,7 @@ BEAST_COMBAT.push(
       carries(scenario, unit, GLUTTHORN_STAMPEDE_ID) &&
       onceFree(state, unit, GLUTTHORN_STAMPEDE_ID) &&
       unit.charged
-        ? enemyUnitsInCombat(scenario, state, unit)
+        ? enemiesToPick(scenario, state, unit)
         : null,
     use: (ctx, unit, target) => useStampede(ctx, unit, target!),
   },
@@ -6604,7 +6614,7 @@ BEAST_COMBAT.push(
     needsTarget: true,
     targets: (scenario, state, unit) =>
       carries(scenario, unit, A_LIGHT_SNACK_ID) && onceFree(state, unit, A_LIGHT_SNACK_ID)
-        ? enemyUnitsInCombat(scenario, state, unit)
+        ? enemiesToPick(scenario, state, unit)
         : null,
     use: (ctx, unit, target) => useLightSnack(ctx, unit, target!),
   },
@@ -6794,6 +6804,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: HAILSTORM_HIGH,
+  highChantSecondTarget: true,
   target: ENEMY_IN_RANGE,
   resolve: ({ ctx, target, secondTarget, roll }) => {
     if (target) inflictMortalDamage(ctx, target, HAILSTORM_DAMAGE, 'Pulverising Hailstorm');

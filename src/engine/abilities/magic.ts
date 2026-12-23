@@ -22,7 +22,7 @@ import {
   hasManifestationAbility,
   passagePortal,
   spendPassage,
-  WILD_FORM_ID,
+  WILD_FORM_IDS,
 } from './manifestations.js';
 import { roll2D6, rollD3, rollD6, type Ctx } from '../ctx.js';
 import { boardPolygon } from '../movement.js';
@@ -65,8 +65,10 @@ import {
   addEffect,
   baseRollReactionId,
   ritualPointsBarred,
+  enemyMagicDeclared,
   extraRollDieEffect,
   diceCastEffect,
+  fixedCastEffect,
   getAbility,
   legalTargetsForSpec,
   spendEffect,
@@ -81,15 +83,23 @@ import {
   abilityShruggedOff,
   artefactShruggedOff,
   spellFocus,
+  spellFocusOf,
   spellRelay,
-  spendSpellFocus,
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
+import { packCastReroll, packSpellCast } from '../extensions.js';
 import type { AbilityDefinition } from './types.js';
 
 export const UNBIND_RANGE = 30;
 export const BANISH_RANGE = 30;
+
+/** Whether `def` has the Unlimited keyword when `caster` uses it. */
+export const isUnlimited = (
+  scenario: Scenario,
+  caster: UnitState,
+  def: AbilityDefinition,
+): boolean => def.unlimited === true || (def.unlimitedFor?.(caster, scenario) ?? false);
 
 /** The unit's Priest level: its warscroll's, or more while an ability gives it one. */
 export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
@@ -102,10 +112,21 @@ export function priestLevelOf(scenario: Scenario, unit: UnitState): number {
   return level;
 }
 
-export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
+/** The unit's Wizard level: its warscroll's, or more while an ability gives it one (Ylthari). */
+export function wizardLevelOf(scenario: Scenario, unit: UnitState): number {
   const p = profileOf(scenario, unit);
+  let level = p.wizard ?? 0;
+  for (const a of p.abilities) {
+    const given = getAbility(a.id)?.wizardLevel?.(unit, scenario) ?? 0;
+    if (given > level) level = given;
+  }
+  return level;
+}
+
+export function remainingPowerLevel(scenario: Scenario, unit: UnitState): number {
   const power =
-    Math.max(p.wizard ?? 0, priestLevelOf(scenario, unit)) + (unit.powerLevelBonus ?? 0);
+    Math.max(wizardLevelOf(scenario, unit), priestLevelOf(scenario, unit)) +
+    (unit.powerLevelBonus ?? 0);
   return Math.max(
     0,
     power -
@@ -141,8 +162,17 @@ function channelledWrathBonus(state: GameState, unit: UnitState): number {
 }
 
 /** Runes of Spellbreaking: the unit unbinds as if it had Wizard (1), from its power level. */
-function unbindsAsWizard(scenario: Scenario, unit: UnitState): boolean {
+function unbindsAsWizard(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
+  // Molten Blessing: an effect gives it Wizard (1) for this ability.
+  if (
+    (unit.castsUsed ?? 0) < 1 &&
+    (state.effects ?? []).some(
+      (e) => e.targetUnit === unit.id && getAbility(e.id)?.effectUnbindsAsWizard,
+    )
+  ) {
+    return true;
+  }
   const defs = abilitiesOf(scenario, unit).map((ab) => getAbility(ab.id));
   if (remainingPowerLevel(scenario, unit) > 0 && defs.some((d) => d?.unbindsAsWizard)) return true;
   // Brass Collar of Khorne: unbinds as if it had Wizard (N), with no power level of its own.
@@ -166,8 +196,7 @@ function spendDizzyingRage(state: GameState, unit: UnitState): void {
 
 export function canCastSpells(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
-  return (p.wizard ?? 0) > 0 && remainingPowerLevel(scenario, unit) > 0;
+  return wizardLevelOf(scenario, unit) > 0 && remainingPowerLevel(scenario, unit) > 0;
 }
 
 export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
@@ -177,20 +206,29 @@ export function canChantPrayers(scenario: Scenario, unit: UnitState): boolean {
 
 export function canUsePowerLevelAbility(scenario: Scenario, unit: UnitState): boolean {
   if (unit.status !== 'battlefield') return false;
-  const p = profileOf(scenario, unit);
   return (
-    ((p.wizard ?? 0) > 0 || priestLevelOf(scenario, unit) > 0) &&
+    (wizardLevelOf(scenario, unit) > 0 || priestLevelOf(scenario, unit) > 0) &&
     remainingPowerLevel(scenario, unit) > 0
   );
 }
 
-export function knownSpellAndSummonIds(scenario: Scenario, unit: UnitState): string[] {
+export function knownSpellAndSummonIds(
+  scenario: Scenario,
+  unit: UnitState,
+  /** Given, the spells the unit's abilities let it use now count too (Aura of Celennar). */
+  state?: GameState,
+): string[] {
   const army = scenario.armies[unit.owner];
   const ids: string[] = [];
   for (const a of army.spellLore?.abilities ?? []) ids.push(a.id);
   for (const s of army.manifestationLore?.summons ?? []) ids.push(s.abilityId);
   for (const a of profileOf(scenario, unit).abilities) {
     if (a.kind === 'spell' && !ids.includes(a.id)) ids.push(a.id);
+  }
+  if (!state) return ids;
+  for (const a of profileOf(scenario, unit).abilities) {
+    const more = getAbility(a.id)?.knowsSpells?.(scenario, state, unit) ?? [];
+    for (const id of more) if (!ids.includes(id)) ids.push(id);
   }
   return ids;
 }
@@ -245,13 +283,13 @@ const summonMemo = new WeakMap<Scenario, Map<string, SummonSpot | null>>();
 function summonKey(
   state: GameState,
   caster: UnitState,
-  warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): string {
   const ash =
     state.ashCloudsLowLying !== undefined ? `|ash=${state.ashCloudsLowLying ? 1 : 0}` : '';
-  const parts = `${caster.id}|${caster.owner}|${warscrollId}|${range}|${minEnemyGap}${ash}`;
+  const parts = `${caster.id}|${caster.owner}|${unitId}|${range}|${minEnemyGap}${ash}`;
   let units = '';
   for (const id of state.unitOrder) {
     const u = state.units[id]!;
@@ -270,16 +308,26 @@ export function findSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll. */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): SummonSpot | null {
   let memo = summonMemo.get(scenario);
   if (!memo) {
     memo = new Map();
     summonMemo.set(scenario, memo);
   }
-  const key = summonKey(state, caster, warscrollId, range, minEnemyGap);
+  const key = summonKey(state, caster, range, minEnemyGap, unitId);
   const hit = memo.get(key);
   if (hit !== undefined) return hit ? { ...hit } : null;
-  const found = searchSummonPlacement(scenario, state, caster, warscrollId, range, minEnemyGap);
+  const found = searchSummonPlacement(
+    scenario,
+    state,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (memo.size >= 256) memo.clear();
   memo.set(key, found);
   return found ? { ...found } : null;
@@ -292,6 +340,7 @@ function searchSummonPlacement(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  unitId: UnitId,
 ): SummonSpot | null {
   const profile = scenario.profiles[warscrollId];
   if (!profile || profile.models.length === 0) return null;
@@ -303,9 +352,7 @@ function searchSummonPlacement(
 
   const otherFps = state.unitOrder
     .map((id) => state.units[id]!)
-    .filter(
-      (u) => u.status === 'battlefield' && u.id !== manifestationUnitId(caster.owner, warscrollId),
-    )
+    .filter((u) => u.status === 'battlefield' && u.id !== unitId)
     .flatMap((u) => unitFootprints(scenario, u));
 
   const enemies = unitsOf(state, opponent(caster.owner));
@@ -437,18 +484,20 @@ export function magicOptionsForUnit(
   const usedByUnit = free && !uncounted ? [] : (unit.abilitiesUsed ?? []);
   const usedByArmy = free && !uncounted ? [] : (state.players[unit.owner].spellsAttempted ?? []);
   const canCast = free
-    ? unit.status === 'battlefield' && (profileOf(scenario, unit).wizard ?? 0) > 0
+    ? unit.status === 'battlefield' && wizardLevelOf(scenario, unit) > 0
     : canCastSpells(scenario, unit);
 
   if (canCast && !unit.miscast) {
-    for (const id of only ?? knownSpellAndSummonIds(scenario, unit)) {
+    for (const id of only ?? knownSpellAndSummonIds(scenario, unit, state)) {
       const def = getAbility(id);
       if (!def) continue;
       if (free && def.kind !== 'spell') continue;
       if (!def.repeatSameUnit && usedByUnit.includes(def.id)) continue;
       // Tome of Scorched Insight: the unit cannot use that spell again for the rest of the battle.
       if (unit.barredSpells?.includes(def.id)) continue;
-      if (!def.unlimited && !def.repeatSameUnit && usedByArmy.includes(def.id)) continue;
+      if (!isUnlimited(scenario, unit, def) && !def.repeatSameUnit && usedByArmy.includes(def.id)) {
+        continue;
+      }
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
       if (def.kind === 'summon' && def.summonWarscrollId) {
@@ -589,10 +638,41 @@ export function eligibleUnbinders(
 ): UnitState[] {
   return unitsOf(state, opponent(caster.owner)).filter(
     (u) =>
-      (canCastSpells(scenario, u) || hasDizzyingRage(state, u) || unbindsAsWizard(scenario, u)) &&
+      (canCastSpells(scenario, u) ||
+        hasDizzyingRage(state, u) ||
+        unbindsAsWizard(scenario, state, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
         unitsWithin(scenario, caster, u, UNBIND_RANGE)),
+  );
+}
+
+/** The Spell-eaters rule of `unit`, when it may use it against `caster`'s spell at `targets`. */
+function spellEaterOf(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  targets: readonly UnitState[],
+): AbilityDefinition['unbindsSpellAt'] {
+  if ((unit.castsUsed ?? 0) > 0) return undefined;
+  for (const a of abilitiesOf(scenario, unit)) {
+    const rule = getAbility(a.id)?.unbindsSpellAt;
+    if (rule?.can(scenario, state, unit, targets)) return rule;
+  }
+  return undefined;
+}
+
+/** Enemy units that can unbind this spell only because of whom it targets (Spell-eaters). */
+function spellEaters(
+  scenario: Scenario,
+  state: GameState,
+  caster: UnitState,
+  targets: readonly UnitState[],
+): UnitState[] {
+  if (targets.length === 0) return [];
+  return unitsOf(state, opponent(caster.owner)).filter(
+    (u) =>
+      spellEaterOf(scenario, state, u, targets) && unitsWithin(scenario, caster, u, UNBIND_RANGE),
   );
 }
 
@@ -816,6 +896,7 @@ function castSucceeded(
         ...eligibleUnbinders(ctx.scenario, ctx.s, relay ?? unit),
         ...(portal ? eligibleUnbinders(ctx.scenario, ctx.s, portal) : []),
         ...(focus ? eligibleUnbinders(ctx.scenario, ctx.s, focus) : []),
+        ...spellEaters(ctx.scenario, ctx.s, unit, targets ?? (target ? [target] : [])),
       ].map((u) => [u.id, u]),
     ).values(),
   ];
@@ -853,6 +934,34 @@ function castSucceeded(
     return;
   resolveSpellOrSummon(ctx, unit, def, target, total, targets);
 }
+
+/**
+ * `unit` casts `def` a second time with the casting roll it has made (Rune of Enthlai): the enemy may
+ * unbind it as usual, and it does not count towards the unit's spells.
+ */
+export function castAgain(
+  ctx: StepCtx,
+  unit: UnitState,
+  def: AbilityDefinition,
+  target: UnitState | undefined,
+  roll: number,
+): void {
+  def.onDeclare?.(ctx, unit, target);
+  castSucceeded(ctx, unit, def, target, roll, undefined, null);
+}
+
+/** The legal targets of `unit`'s spell `def` now. */
+export const spellTargets = (
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  def: AbilityDefinition,
+): UnitState[] =>
+  (def.target ? legalTargetsForSpec(scenario, state, unit, def.target) : []).filter(
+    (u) =>
+      u.owner === unit.owner ||
+      !unitGrants(scenario, state, u).notTargetableByEnemyShootingOrSpells,
+  );
 
 /**
  * Spellmaster: the caster's own army may unbind a spell that met its casting value and was not
@@ -1012,7 +1121,7 @@ export function declareAbility(
       targetValue,
       banished,
     });
-    if (banished && hasManifestationAbility(ctx.scenario, target, WILD_FORM_ID)) {
+    if (banished && WILD_FORM_IDS.some((id) => hasManifestationAbility(ctx.scenario, target, id))) {
       // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
       ctx.events.push({ t: 'note', text: `${target.name} is not banished (Wild Form).` });
       allocateDamage(ctx, target, 6, 'Wild Form');
@@ -1027,6 +1136,9 @@ export function declareAbility(
 
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
   if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
+  if (def.kind === 'spell' || def.kind === 'summon' || def.kind === 'prayer') {
+    enemyMagicDeclared(ctx, unit);
+  }
 
   if (def.kind === 'spell' || def.kind === 'summon') {
     // Arcane Passage (I213): the next non-Summon spell this phase, +1 to its casting value.
@@ -1034,19 +1146,20 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
-    const focus = spellFocus(ctx.scenario, ctx.s, unit);
-    if (focus) {
-      spendSpellFocus(ctx.s, unit.owner, focus);
+    const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
+    const focus = focused?.from ?? null;
+    if (focused) {
+      spendEffect(ctx.s, focused.effect);
       ctx.events.push({
         t: 'note',
-        text: `${unit.name}'s spell may be measured from ${focus.name} (Magical Focus).`,
+        text: `${unit.name}'s spell may be measured from ${focused.from.name} (${focused.effect.name}).`,
       });
     }
     markAbilityAttempted(
       ctx.s,
       unit,
       def.id,
-      def.unlimited || (freeCast && !uncountedCast),
+      isUnlimited(ctx.scenario, unit, def) || (freeCast && !uncountedCast),
       !uncountedCast,
     );
     // Conduits of Gut Magic: the relaying unit is treated as the caster for unbinding.
@@ -1079,6 +1192,27 @@ export function declareAbility(
       });
       if (!ok) return;
       castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
+      return;
+    }
+    // Magical Supremacy: a set value instead of the casting roll, not modified.
+    const supreme = fixedCastEffect(ctx.s, unit);
+    if (supreme) {
+      spendEffect(ctx.s, supreme);
+      const value = getAbility(supreme.id)!.effectFixedCast!;
+      const ok = value >= cv;
+      ctx.events.push({
+        t: 'cast',
+        unit: unit.id,
+        ability: def.name,
+        dice: [0, 0],
+        total: value,
+        targetValue: cv,
+        success: ok,
+        miscast: false,
+        fixed: true,
+        fixedBy: supreme.name,
+      });
+      if (ok) castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus);
       return;
     }
     // Scrolls of Sorcery: no casting roll for the next non-Summon spell; a dice instead, and the
@@ -1138,9 +1272,13 @@ export function declareAbility(
     if (def.enemyTurnCastingModifier && ctx.s.active !== unit.owner) {
       penalty += def.enemyTurnCastingModifier;
     }
+    // Arcane Osmosis: a D3 is added to each casting roll.
+    const osmosis = unitGrants(ctx.scenario, ctx.s, unit).castingRollD3;
     const bonus =
       takenBonus(taken) +
       penalty +
+      (osmosis ? rollD3(ctx, unit.owner, `${osmosis} (D3)`) : 0) +
+      (def.castingRollBonus?.(unit, ctx.scenario, ctx.s) ?? 0) +
       channelledWrathBonus(ctx.s, unit) +
       reapingBonus(ctx.scenario, ctx.s, unit) +
       castingBonusOf(ctx.scenario, ctx.s, unit) +
@@ -1167,6 +1305,16 @@ export function declareAbility(
         text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${reroll}).`,
       });
       dice = roll2D6(ctx);
+    } else if (isMiscast(dice) || totalOf(dice) < cv) {
+      // Cleansing Rituals: the army's re-roll of a failed casting roll.
+      const again = packCastReroll(ctx, unit);
+      if (again) {
+        ctx.events.push({
+          t: 'note',
+          text: `${unit.name} re-rolls its casting roll of ${dice[0]} and ${dice[1]} (${again}).`,
+        });
+        dice = roll2D6(ctx);
+      }
     }
     // Arcane Tome: 1 of the casting dice is re-rolled, the lowest, when the casting roll would
     // otherwise fail or be a miscast.
@@ -1228,7 +1376,7 @@ export function declareAbility(
       }
       // Miscast: the spell fails, D3 mortal damage to the caster, and it cannot use more
       // spells this phase. Its power level is not used up: it may still unbind and banish.
-      unit.miscast = true;
+      if (!unitGrants(ctx.scenario, ctx.s, unit).castsAfterMiscast) unit.miscast = true;
       if (unitGrants(ctx.scenario, ctx.s, unit).noMiscastDamageFor?.includes(def.id)) {
         ctx.events.push({ t: 'note', text: `${unit.name} takes no miscast damage.` });
         return;
@@ -1498,12 +1646,18 @@ function resolveChant(
     const otherId = legalTargets.find((id) => id !== target?.id);
     if (otherId) secondTarget = unitById(ctx.s, otherId);
   }
+  // A high chant that takes a second target: the player picks it with the answer (I651).
+  const others =
+    def.highChantSecondTarget && target && currentPoints >= (def.highChantThreshold ?? Infinity)
+      ? legalTargets.filter((id) => id !== target.id)
+      : [];
   ctx.s.stack.push({
     t: 'prayer',
     unit: unit.id,
     abilityId: def.id,
     ...(target ? { target: target.id } : {}),
     ...(secondTarget ? { secondTarget: secondTarget.id } : {}),
+    ...(others.length > 0 ? { secondTargets: others } : {}),
     ...(action.choice ? { choice: action.choice } : {}),
     die,
     points: currentPoints,
@@ -1511,11 +1665,22 @@ function resolveChant(
   return;
 }
 
-/** The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. */
+/**
+ * The answer to a `prayer` decision: `use` answers the prayer now, `bank` keeps the points. A high
+ * chant with a second target also takes `use:<unit ID>` (that second target) and `use:none`.
+ */
 export function choosePrayer(ctx: StepCtx, action: Action): void {
   const frame = ctx.s.stack[ctx.s.stack.length - 1];
   if (frame?.t !== 'prayer') throw new IllegalActionError('There is no prayer to answer.');
-  if (action.t !== 'choose' || (action.value !== 'use' && action.value !== 'bank')) {
+  const value = action.t === 'choose' ? action.value : '';
+  let second = frame.secondTarget;
+  if (value.startsWith('use:') && frame.secondTargets) {
+    const id = value.slice('use:'.length);
+    if (id !== 'none' && !frame.secondTargets.includes(id)) {
+      throw new IllegalActionError('That unit cannot be the second target of this prayer.');
+    }
+    second = id === 'none' ? undefined : id;
+  } else if (value !== 'use' && value !== 'bank') {
     throw new IllegalActionError('Use the prayer now, or bank the ritual points.');
   }
   ctx.s.stack.pop();
@@ -1523,7 +1688,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
   const def = getAbility(frame.abilityId);
   if (!def) return;
   const cv = def.chantingValue ?? 4;
-  if (action.value === 'bank') {
+  if (value === 'bank') {
     if (!ritualPointsBarred(ctx.s, unit)) unit.ritualPoints = frame.points;
     ctx.events.push({
       t: 'chant',
@@ -1554,7 +1719,7 @@ export function choosePrayer(ctx: StepCtx, action: Action): void {
     return u && abilityShruggedOff(ctx, unit, u, def.id) ? undefined : u;
   };
   const prayerTarget = kept(frame.target);
-  const prayerSecond = kept(frame.secondTarget);
+  const prayerSecond = kept(second);
   if (frame.target && !prayerTarget) return;
   def.resolve?.({
     ctx,
@@ -1578,6 +1743,12 @@ export function resolvePendingSpell(
 
   if (unbinderId) {
     const unbinder = unitById(ctx.s, unbinderId);
+    const eater = spellEaterOf(
+      ctx.scenario,
+      ctx.s,
+      unbinder,
+      (frame.targets ?? (frame.target ? [frame.target] : [])).map((id) => unitById(ctx.s, id)),
+    );
     if (hasDizzyingRage(ctx.s, unbinder)) spendDizzyingRage(ctx.s, unbinder);
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
@@ -1587,6 +1758,7 @@ export function resolvePendingSpell(
       dice[1] +
       supremeUnbindBonus(ctx.scenario, unbinder) +
       unbindBonus +
+      (eater?.bonus ?? 0) +
       (unitGrants(ctx.scenario, ctx.s, unbinder).unbindBonus ?? 0);
     const unbound = total > frame.roll;
     ctx.events.push({
@@ -1599,7 +1771,10 @@ export function resolvePendingSpell(
       castTotal: frame.roll,
       unbound,
     });
-    if (unbound) return;
+    if (unbound) {
+      eater?.after(ctx, unbinder, caster);
+      return;
+    }
   }
 
   if (
@@ -1623,6 +1798,7 @@ export function resolveSpellOrSummon(
 ): void {
   // Necrotic Vortex: a unit has successfully cast a spell (a summon is a spell).
   vortexCast(ctx.scenario, ctx.s, caster);
+  packSpellCast(ctx, caster, def.id, roll);
   if (def.kind === 'summon' && def.summonWarscrollId) {
     setUpManifestation(
       ctx,
@@ -1660,11 +1836,20 @@ export function setUpManifestation(
   warscrollId: string,
   range: number,
   minEnemyGap: number,
+  /** The id of the manifestation's unit, for a second one of the same warscroll (Abyssal Tendril). */
+  unitId = manifestationUnitId(caster.owner, warscrollId),
 ): boolean {
-  const pos = findSummonPlacement(ctx.scenario, ctx.s, caster, warscrollId, range, minEnemyGap);
+  const pos = findSummonPlacement(
+    ctx.scenario,
+    ctx.s,
+    caster,
+    warscrollId,
+    range,
+    minEnemyGap,
+    unitId,
+  );
   if (!pos) return false;
   const profile = ctx.scenario.profiles[warscrollId]!;
-  const unitId = manifestationUnitId(caster.owner, warscrollId);
   const unitState: UnitState = {
     id: unitId,
     owner: caster.owner,

@@ -38,6 +38,11 @@ export function Rail() {
   const moveCamera = useUi((s) => s.moveCamera);
   const undoable = useGame((s) => canUndo(s.session));
   const undo = useGame((s) => s.undo);
+  const goBack = () => {
+    // A question gone back to is asked again, even after "Don't ask again this phase".
+    useUi.setState({ muted: null, painPlan: null });
+    undo();
+  };
   const measuring = useUi((s) => s.measure.on);
   const showOvergrowth = useUi((s) => s.showOvergrowth);
   const setShowOvergrowth = useUi((s) => s.setShowOvergrowth);
@@ -51,11 +56,10 @@ export function Rail() {
         <button className="fab" aria-label="Log" onClick={() => openDrawer('log')}>
           <Icon name="log" />
         </button>
-        {undoable && (
-          <button className="fab" aria-label="Undo" onClick={undo}>
-            <Icon name="undo" />
-          </button>
-        )}
+        {/* Always there, greyed out when nothing can be undone, so the other buttons stay put. */}
+        <button className="fab" aria-label="Undo" onClick={goBack} disabled={!undoable}>
+          <Icon name="undo" />
+        </button>
       </div>
       <Toast />
       <div className="rail-col">

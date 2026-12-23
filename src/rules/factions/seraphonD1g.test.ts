@@ -23,7 +23,14 @@ import {
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
-import { rollReactionOptions } from '../../engine/abilities/effects.js';
+import {
+  abilityShruggedOff,
+  commandSurcharge,
+  getAbility,
+  rollReactionOptions,
+} from '../../engine/abilities/effects.js';
+import { pileInDistance } from '../../engine/movement.js';
+import { RngCursor } from '../../engine/rng.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
 import { allocateDamage } from '../../engine/damage.js';
@@ -43,6 +50,7 @@ import {
   CHARGEBREAKERS_EFFECT_ID,
   CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
+  CUPPED_HANDS_ID,
   DEAD_FOR_INNUMERABLE_AGES_EFFECT_ID,
   CUNNING_SKIRMISHERS_ID,
   DEVOUR_ID,
@@ -53,6 +61,9 @@ import {
   FURY_OF_THE_PACK_EFFECT_ID,
   FURY_OF_THE_PACK_ID,
   INVIGORATED_SEEN_ID,
+  MIGHT_EFFECTS,
+  MIGHT_KEY,
+  MIGHT_OF_THE_OLD_ONES_ID,
   PRIESTLY_ATTENDANTS_ID,
   SACRED_EDIFICE_EFFECT_ID,
   SACRED_EDIFICE_ID,
@@ -69,8 +80,16 @@ import {
   hasVenomites,
   venomitesAfterAction,
   WINGS_OF_TEPOK_FLY_ID,
+  WILL_OF_THE_SLANN_ID,
   WINGS_OF_TEPOK_ID,
 } from './seraphonWarscrolls.js';
+import { controlScores } from '../core/objectives.js';
+import {
+  GUIDED_BY_THE_STARS_ID,
+  GUIDED_BY_THE_STARS_KEY,
+  SERAPHON_EXTENSION,
+} from './seraphonExtension.js';
+import { ASTERISMS } from './seraphon.js';
 
 const scenario = createScenario([
   { ...SERAPHON_SUNCLAW_KROAK, manifestationLore: undefined },
@@ -1096,5 +1115,227 @@ describe('Dead for Innumerable Ages, Lord Kroak (ce8a-f543-15c0-eea4; I614)', ()
       dryadsMove(st, -2).some((v) => v.code === 'ENEMY_COMBAT_RANGE');
     expect(close(field())).toBe(true);
     expect(close(kill(field()))).toBe(false);
+  });
+});
+
+describe('Will of the Slann, Slann Starmaster (3a3d-394c-07e9-3488; I615)', () => {
+  const slannScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-slann-test',
+      title: 'Seraphon: Slann test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(slannScenario);
+  const SLANN = '0:0';
+  const SAURUS = '0:1';
+  const obj = slannScenario.battlefield.objectives[0]!;
+  const field = (slannOn = true): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    keepOnly(s, [SLANN, SAURUS]);
+    placeUnit(slannScenario, s, SLANN, obj.x + (slannOn ? 0 : 12), obj.y);
+    placeUnit(slannScenario, s, SAURUS, obj.x + (slannOn ? 0 : 12), obj.y + 7);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    return s;
+  };
+  const willed = (s: GameState): GameState => ({
+    ...s,
+    effects: [
+      ...(s.effects ?? []),
+      {
+        id: WILL_OF_THE_SLANN_ID,
+        name: 'Will of the Slann',
+        sourceUnit: SLANN,
+        targetUnit: SLANN,
+        owner: 0,
+        expires: 'startOfNextTurn',
+      },
+    ],
+  });
+  const score = (s: GameState): number => controlScores(slannScenario, s).get(obj.id)![0];
+
+  it('is the Slann’s spell, cast on a 6 in its hero phase', () => {
+    const o = sEngine
+      .unitOptions(field(), SLANN)
+      .find((x) => x.t === 'ability' && x.abilityId === WILL_OF_THE_SLANN_ID);
+    expect(o && o.t === 'ability' ? [o.kind, o.targets] : null).toEqual(['spell', [SLANN]]);
+  });
+
+  it('while the Slann contests an objective, Seraphon units wholly within 9" contest it too', () => {
+    const s = field();
+    const alone = score(s);
+    const saurus = s.units[SAURUS]!;
+    const control = profileOf(slannScenario, saurus).control;
+    const models = saurus.models.filter((m) => m.alive).length;
+    expect(score(willed(s))).toBe(alone + control * models);
+    // Not while the Slann is off the objective.
+    const off = field(false);
+    expect(score(willed(off))).toBe(score(off));
+  });
+});
+
+describe('Guided by the Stars, Slann Starmaster (52b7-c6ec-1f31-ff0b; I616)', () => {
+  const slannScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-slann-test',
+      title: 'Seraphon: Slann test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Kroxigor', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(slannScenario);
+  const SLANN = '0:0';
+  const SAURUS = '0:1';
+  const KROX = '0:2';
+  const ENEMY = '1:6';
+  const field = (asterisms: number): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    keepOnly(s, [SLANN, SAURUS, KROX, ENEMY]);
+    placeUnit(slannScenario, s, SLANN, 20, 20);
+    placeUnit(slannScenario, s, SAURUS, 30, 20);
+    placeUnit(slannScenario, s, KROX, 40, 40);
+    placeUnit(slannScenario, s, ENEMY, 40, 43.5);
+    s.round = 2;
+    s.stack = [];
+    s.players[0].usedOncePerBattle = [];
+    s.players[0].ext = {
+      seraphon: {
+        asterisms: ASTERISMS.slice(0, asterisms),
+        stages: ['astromatrix', 'leyLines', 'realmshaper'],
+        completed: [],
+        spells: 0,
+        roundUsed: [],
+      },
+    };
+    return s;
+  };
+  const asked = (s: GameState): GameState => {
+    const ctx = { scenario: slannScenario, s, events: [], rng: undefined as never } as Ctx;
+    SERAPHON_EXTENSION.startOfRound!(ctx, 0);
+    return ctx.s;
+  };
+  const question = (s: GameState) => {
+    const top = s.stack[s.stack.length - 1];
+    return top?.t === 'packChoice' && top.key === GUIDED_BY_THE_STARS_KEY ? top : undefined;
+  };
+
+  it('is asked at the start of the battle round with 4 asterisms, for units not in combat', () => {
+    const q = question(asked(field(4)));
+    expect(q?.options.map((o) => o.id).sort()).toEqual([SAURUS, SLANN].sort());
+    expect(q?.max).toBe(2);
+    expect(question(asked(field(3)))).toBeUndefined();
+  });
+
+  it('gives each picked unit a Normal Move, once per battle', () => {
+    const s = asked(field(4));
+    const r = sEngine.apply(s, { t: 'choose', value: SAURUS });
+    expect(r.state.players[0].usedOncePerBattle).toContain(GUIDED_BY_THE_STARS_ID);
+    const d = sEngine.decision(r.state);
+    expect(d?.kind === 'place' && d.reason === 'normal' && d.unit === SAURUS).toBe(true);
+    expect(question(asked({ ...r.state, stack: [] }))).toBeUndefined();
+  });
+});
+
+describe('Cupped Hands of the Old Ones, Saurus Astrolith Bearer (2cad-29f2-e37d-1135; I617)', () => {
+  const ASTRO = '0:8';
+  const field = (asterisms: number, warriorsAt: [number, number] = [30, 28]): GameState =>
+    arena(
+      // Lord Kroak's Astral Meditations counts 1 more asterism.
+      { [ASTRO]: [30, 20], [WARRIORS]: warriorsAt, [BELTHANOS]: [60, 60], '0:0': [10, 60] },
+      'hero',
+      ASTERISMS.slice(0, asterisms),
+    );
+  const shrug = (s: GameState, source: string, target = WARRIORS): boolean => {
+    const ctx = { scenario, s, events: [], rng: new RngCursor(7) } as Ctx;
+    return abilityShruggedOff(ctx, s.units[source]!, s.units[target]!, 'test-spell');
+  };
+
+  it('an enemy ability has no effect on a unit wholly within 12" on a 6+ with asterisms added', () => {
+    // 4 asterisms and Astral Meditations: any roll is a 6+.
+    const s = field(4);
+    expect(shrug(s, BELTHANOS)).toBe(true);
+    expect(s.players[0].usedOncePerTurn).toContain(CUPPED_HANDS_ID);
+    // Once per turn for the army.
+    expect(shrug(s, BELTHANOS)).toBe(false);
+  });
+
+  it('not for a friendly ability, and not for a unit more than 12" away', () => {
+    expect(shrug(field(4), ASTRO)).toBe(false);
+    expect(shrug(field(4, [30, 50]), BELTHANOS)).toBe(false);
+  });
+});
+
+describe('Might of the Old Ones, Lord Kroak (00d9-68ba-7b3f-cf5d; I618)', () => {
+  const KROAK = '0:0';
+  const field = (asterisms: number): GameState =>
+    arena(
+      { [KROAK]: [30, 20], [WARRIORS]: [30, 23], [DRYADS]: [30, 27], [BELTHANOS]: [60, 60] },
+      'hero',
+      ASTERISMS.slice(0, asterisms),
+    );
+  const resolved = (s: GameState): Ctx => {
+    const ctx = { scenario, s, events: [], rng: new RngCursor(3) } as Ctx;
+    getAbility(MIGHT_OF_THE_OLD_ONES_ID)!.resolve!({
+      ctx,
+      unit: s.units[KROAK]!,
+      target: s.units[WARRIORS]!,
+    });
+    return ctx;
+  };
+
+  it('is Kroak’s spell, cast on a 7 at a friendly Seraphon unit wholly within 12"', () => {
+    const s = field(0);
+    s.active = 0;
+    const o = engine
+      .unitOptions(s, KROAK)
+      .find((x) => x.t === 'ability' && x.abilityId === MIGHT_OF_THE_OLD_ONES_ID);
+    expect(o && o.t === 'ability' ? [o.kind, o.targets.includes(WARRIORS)] : null).toEqual([
+      'spell',
+      true,
+    ]);
+    expect(getAbility(MIGHT_OF_THE_OLD_ONES_ID)?.castingValue).toBe(7);
+  });
+
+  it('asks for 1 effect per asterism witnessed (Astral Meditations counts), up to 4', () => {
+    // Kroak's own Astral Meditations: 2 witnessed + 1 = 3 effects.
+    const ctx = resolved(field(2));
+    const top = ctx.s.stack[ctx.s.stack.length - 1];
+    expect(top?.t === 'packChoice' && top.key === MIGHT_KEY ? [top.min, top.max] : null).toEqual([
+      3, 3,
+    ]);
+  });
+
+  it('applies each picked effect to the target until the start of the next turn', () => {
+    const ctx = resolved(field(4));
+    const r = engine.apply(ctx.s, { t: 'choose', value: MIGHT_EFFECTS.map((e) => e.id).join(',') });
+    const s = r.state;
+    const on = (s.effects ?? []).filter((e) => e.targetUnit === WARRIORS).map((e) => e.expires);
+    expect(on).toEqual([
+      'startOfNextTurn',
+      'startOfNextTurn',
+      'startOfNextTurn',
+      'startOfNextTurn',
+    ]);
+    const w = s.units[WARRIORS]!;
+    expect(unitGrants(scenario, s, w).ward).toBe(5);
+    expect(unitGrants(scenario, s, w).chargeRollModifier).toBe(1);
+    // Wholly within 6" of Kroak, a Slann: +3" to pile-in moves.
+    expect(pileInDistance(scenario, s, w)).toBe(6);
+    // The Dryads, in combat with the target, pay 1 more command point; Belthanos does not.
+    expect(commandSurcharge(scenario, s, s.units[DRYADS]!)).toBe(1);
+    expect(commandSurcharge(scenario, s, s.units[BELTHANOS]!)).toBe(0);
   });
 });

@@ -1,12 +1,69 @@
 /** Round, turn, phase track and the score. */
-import { PHASES, type PlayerId } from '../../engine/index.js';
+import { PHASES, type Phase, type PlayerId } from '../../engine/index.js';
 import { phaseName } from '../game/actions.js';
 import { playerName, scenario } from '../game/engine.js';
-import { useDecision, useGameState, useHuman } from '../game/hooks.js';
+import { useDecision, useDoubleTurn, useGameState, useHuman } from '../game/hooks.js';
 import { deciderLabel } from '../game/decider.js';
 import { useUi } from '../game/uiStore.js';
 import { Icon } from '../components/Icon.js';
 import { tacticCardsView } from '../game/tactics.js';
+
+/** A phase in one short word, for a phone. */
+const SHORT_PHASES: Record<Phase, string> = {
+  hero: 'Hero',
+  movement: 'Move',
+  shooting: 'Shoot',
+  charge: 'Charge',
+  combat: 'Fight',
+  end: 'End',
+};
+
+/**
+ * One side at a glance: victory points, a dot for each tier of its battle tactics (a row per
+ * card), command points, fury and rage dice. The side whose turn it is stands out.
+ */
+function SideCard({ player, side }: { player: PlayerId; side: 'you' | 'enemy' }) {
+  const state = useGameState();
+  const p = state.players[player];
+  const mark = side === 'you' ? 'friendly' : 'enemy';
+  return (
+    <span
+      className={`side-card ${mark} ${state.active === player ? 'active' : ''}`}
+      title={playerName(player)}
+    >
+      <span className="side-points">
+        <span className="side-name">
+          <span className={`side-mark ${mark}`} aria-hidden="true" />
+          {side === 'you' ? 'You' : 'Them'}
+        </span>
+        <span className="vp" data-testid={`vp-${side}`}>
+          {p.vp}
+        </span>
+      </span>
+      <span className="side-tactics">
+        <span className="side-caption">Tactics</span>
+        <span className={`tactics-pips ${mark}`}>
+          {tacticCardsView(scenario.armies[player].tacticCards, state, player).map((c) => (
+            <span key={c.id} className="pip-group" title={c.name}>
+              {c.tiers.map((t) => (
+                <span key={t.tier} className={`pip ${t.status}`} />
+              ))}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span className="side-pools">
+        <span title="Command points">{p.cp} CP</span>
+        {p.furyLevel != null && (
+          <span data-testid={`fury-${side}`}>
+            <span title="Fury level">Fury {p.furyLevel}</span>{' '}
+            <span title="Rage dice">Rage {p.rageDice ?? 0}</span>
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
 
 export function TopBar() {
   const state = useGameState();
@@ -17,6 +74,7 @@ export function TopBar() {
   const yourTurn = state.active === human;
   const decision = useDecision();
   const decider = deciderLabel(decision, state.active, human, playerName);
+  const double = useDoubleTurn() !== null;
   const phaseIndex = PHASES.indexOf(state.phase);
   return (
     <header className="topbar" data-testid="topbar">
@@ -29,11 +87,18 @@ export function TopBar() {
         >
           <Icon name="menu" />
         </button>
-        <div className="round" data-testid="round">
-          <span className="round-label">Round {state.round}</span>
-          <span className="round-of">/{scenario.rounds}</span>
-          <span className={`turn-chip ${yourTurn ? 'friendly' : 'enemy'}`} data-testid="turn">
-            {yourTurn ? 'Your turn' : `${playerName(enemy)} turn`}
+        <div className={`round ${decider ? 'deciding' : ''}`} data-testid="round">
+          <span className="round-line">
+            <span className="round-label">Round {state.round}</span>
+            <span className="round-of">/{scenario.rounds}</span>
+          </span>
+          <span
+            className={`turn-chip ${yourTurn ? 'friendly' : 'enemy'}`}
+            data-testid="turn"
+            data-double={double || undefined}
+            title={`${playerName(state.active)}${double ? ', two turns in a row' : ''}`}
+          >
+            {yourTurn ? 'Your turn' : 'Their turn'}
           </span>
           {decider && (
             <span
@@ -45,49 +110,15 @@ export function TopBar() {
           )}
         </div>
         <button
-          className="tactics-btn"
-          aria-label="Battle tactics"
+          className="sides"
+          aria-label="Score and battle tactics"
           title="Battle tactics"
           onClick={() => openDrawer('tactics')}
           data-testid="tactics-button"
         >
-          <span className="tactics-btn-label">Tactics</span>
-          {([human, enemy] as PlayerId[]).map((p) => (
-            <span key={p} className={`tactics-pips ${p === human ? 'friendly' : 'enemy'}`}>
-              {tacticCardsView(scenario.armies[p].tacticCards, state, p).map((c) => (
-                <span key={c.id} className="pip-group" title={c.name}>
-                  {c.tiers.map((t) => (
-                    <span key={t.tier} className={`pip ${t.status}`} />
-                  ))}
-                </span>
-              ))}
-            </span>
-          ))}
+          <SideCard player={human} side="you" />
+          <SideCard player={enemy} side="enemy" />
         </button>
-        <div className="score" aria-label="Score">
-          <div className="score-side friendly" title={playerName(human)}>
-            <span className="side-mark friendly" aria-hidden="true" />
-            <span className="vp" data-testid="vp-you">
-              {state.players[human].vp}
-            </span>
-            <span className="cp">{state.players[human].cp} CP</span>
-            {state.players[human].furyLevel != null && (
-              <span className="cp" data-testid="fury-you" title="Fury level & Rage dice">
-                F{state.players[human].furyLevel} · {state.players[human].rageDice ?? 0}R
-              </span>
-            )}
-          </div>
-          <div className="score-side enemy" title={playerName(enemy)}>
-            <span className="side-mark enemy" aria-hidden="true" />
-            <span className="vp">{state.players[enemy].vp}</span>
-            <span className="cp">{state.players[enemy].cp} CP</span>
-            {state.players[enemy].furyLevel != null && (
-              <span className="cp" data-testid="fury-enemy" title="Fury level & Rage dice">
-                F{state.players[enemy].furyLevel} · {state.players[enemy].rageDice ?? 0}R
-              </span>
-            )}
-          </div>
-        </div>
       </div>
       <ol
         className={`phases ${yourTurn ? 'friendly' : 'enemy'}`}
@@ -104,7 +135,7 @@ export function TopBar() {
               phaseName(p)
             ) : (
               <>
-                <span className="phase-short">{phaseName(p)[0]}</span>
+                <span className="phase-short">{SHORT_PHASES[p]}</span>
                 <span className="phase-long">{phaseName(p)}</span>
               </>
             )}

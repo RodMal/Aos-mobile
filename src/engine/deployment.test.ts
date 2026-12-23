@@ -307,3 +307,83 @@ describe('deployment: quick start sets up faction terrain', () => {
     expect(s.overgrown?.[0]).toHaveLength(1);
   });
 });
+
+describe('deployment: choosing which regiment to deploy (issue 224)', () => {
+  const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
+  const eng = createEngine(scenario);
+
+  /** Deploys whatever is next with the default action until `stop` says so. */
+  function deployUntil(start: GameState, stop: (s: GameState) => boolean): GameState {
+    let s = start;
+    for (let i = 0; i < 60 && !stop(s); i++) s = eng.apply(s, eng.defaultAction(s)).state;
+    return s;
+  }
+  const next = (s: GameState) => {
+    const d = eng.decision(s);
+    if (d?.kind !== 'place') throw new Error('not placing');
+    return d;
+  };
+  const regimentOf = (s: GameState, id: UnitId) =>
+    scenario.armies[s.units[id]!.owner].units[s.units[id]!.armyIndex]!.regiment;
+  const isTerrain = (s: GameState) => next(s).unit.endsWith(':terrain');
+
+  it('offers every regiment of the player whose turn it is, and none for faction terrain', () => {
+    const start = eng.newGame(5, { deploy: true });
+    expect(isTerrain(start)).toBe(true);
+    expect(next(start).deployChoices).toBeUndefined();
+    const s = deployUntil(start, (x) => !isTerrain(x));
+    const d = next(s);
+    const regiments = new Set(
+      scenario.armies[d.player].units.map((u) => u.regiment), // every regiment still waits
+    );
+    expect(d.deployChoices!.map((r) => r.regiment)).toEqual([...regiments].sort((a, b) => a - b));
+    expect(d.deployChoices!.flatMap((r) => r.units)).toHaveLength(
+      scenario.armies[d.player].units.length,
+    );
+  });
+
+  it('deploys the picked unit now, finishes its regiment, then lets the other player go', () => {
+    const s0 = deployUntil(eng.newGame(5, { deploy: true }), (x) => !isTerrain(x));
+    const player = next(s0).player;
+    const waiting = s0.stack.length;
+    const pick = next(s0).deployChoices!.find((r) => r.regiment !== 0 && r.units.length > 1)!;
+    const unit = pick.units[pick.units.length - 1]!;
+    let s = eng.apply(s0, { t: 'choose', value: `deploy:${unit}` }).state;
+    expect(next(s).unit).toBe(unit);
+    expect(s.stack).toHaveLength(waiting);
+    // Until a unit is placed another regiment may still be picked.
+    expect(next(s).deployChoices!.length).toBeGreaterThan(1);
+    s = eng.apply(s, eng.defaultAction(s)).state;
+    // Begun: only the rest of the regiment, and no unit of another one.
+    const rest = next(s);
+    expect(rest.player).toBe(player);
+    expect(regimentOf(s, rest.unit)).toBe(pick.regiment);
+    expect((rest.deployChoices ?? []).every((r) => r.regiment === pick.regiment)).toBe(true);
+    const other = s0.unitOrder.find(
+      (id) =>
+        id.startsWith(`${player}:`) && s.units[id]!.status === 'reserve' && regimentOf(s, id) === 0,
+    )!;
+    expect(() => eng.apply(s, { t: 'choose', value: `deploy:${other}` })).toThrow(/finish/);
+    s = deployUntil(
+      s,
+      (x) => next(x).player !== player || regimentOf(x, next(x).unit) !== pick.regiment,
+    );
+    expect(next(s).player).not.toBe(player);
+  });
+
+  it("refuses the other player's units, and still deploys everyone whatever the order", () => {
+    let s = deployUntil(eng.newGame(5, { deploy: true }), (x) => !isTerrain(x));
+    const enemy = next(s).player === 0 ? '1:0' : '0:0';
+    expect(() => eng.apply(s, { t: 'choose', value: `deploy:${enemy}` })).toThrow();
+    // Always pick the last unit offered.
+    for (let i = 0; i < 60 && eng.decision(s)?.kind === 'place'; i++) {
+      const choices = next(s).deployChoices;
+      const last = choices?.at(-1)?.units.at(-1);
+      if (last) s = eng.apply(s, { t: 'choose', value: `deploy:${last}` }).state;
+      s = eng.apply(s, eng.defaultAction(s)).state;
+    }
+    expect(Object.values(s.units).every((u) => u.status === 'battlefield')).toBe(true);
+    expect(s.deploymentFinishedFirst).not.toBeUndefined();
+    expect(s.deployingRegiment).toBeUndefined();
+  });
+});

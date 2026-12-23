@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
+import {
+  BLADES_OF_KHORNE_KHORNATE_LEGION,
+  SERAPHON_RAPTADON_HUNTERS,
+  SERAPHON_SUNCLAW_STARHOST,
+  SYLVANETH_LORDS_OF_THE_CLAN,
+} from '../data/lists.js';
 import { HIDDEN_HUNTERS_ID } from '../engine/abilities/seraphon.js';
 import {
   createEngine,
   createScenario,
   profileOf,
+  unitCentre,
   unitDistance,
   unitGrants,
   unitsOf,
@@ -215,14 +221,14 @@ describe('deployment planning and first-turn choice (M5k)', () => {
     // State B: round 5, Alarielle is far from objectives (at x=6, y=6) while Kroak is on the
     // central objective (30, 22) and player 0 is ahead on VP (so baseline chooses 'first').
     // Actually let's set a clean tactical trap where going 'second' is strictly better:
-    // Dryads (0:6, 10 models, low damage) at (15, 22) on golden-lions-1 vs Spirit/Kroxigor (1:1,
-    // heavy melee) at (29, 22) — 14" apart (beyond Kroxigor's 5+7.5=12.5" baseline charge,
+    // Dryads (0:6, 10 models, low damage) at (17, 22) on golden-lions-1 vs Spirit/Kroxigor (1:1,
+    // heavy melee) at (31, 22) — 14" apart (beyond Kroxigor's 5+7.5=12.5" baseline charge,
     // within Dryads' walk + Kroxigor's counter-charge). If Dryads go first, baseline walks Dryads
     // into Kroxigor's charge range and Kroxigor kills them and takes the objective; if Dryads go
     // second, Kroxigor walks up first and Dryads either survive/score at the end of the round!
     const wantSecond = editable(startGame(engine, 1));
     keepOnly(wantSecond, ['0:6', '1:1']);
-    placeUnit(scenario, wantSecond, '0:6', 15, 22);
+    placeUnit(scenario, wantSecond, '0:6', 17, 22);
     placeUnit(scenario, wantSecond, '1:1', 31, 22);
     wantSecond.round = 5;
     wantSecond.turnIndex = 0;
@@ -263,6 +269,29 @@ describe('deployment planning and first-turn choice (M5k)', () => {
     const fallback = chooseNpcWithBudget(engine, s, deployOnly, tiny);
     expect(fallback.nodes).toBeLessThanOrEqual(1);
     expect(fallback.action).toEqual(chooseAction(engine, s));
+  });
+
+  it('deployTerrainBack: faction terrain goes behind the army instead of in front of it (GH227b)', () => {
+    const e = createEngine(
+      createScenario([BLADES_OF_KHORNE_KHORNATE_LEGION, SERAPHON_RAPTADON_HUNTERS]),
+    );
+    const s = deployStateAt(e, 1, (st) => {
+      const d = e.decision(st);
+      return (
+        d?.kind === 'place' &&
+        d.reason === 'deploy' &&
+        d.player === 0 &&
+        profileOf(e.scenario, st.units[d.unit]!).isFactionTerrain
+      );
+    });
+    const altar = (s.stack[s.stack.length - 1] as { unit: UnitId }).unit;
+    const toCentre = (features: Record<string, boolean>): number => {
+      const action = championAction(e, s, { ...deployOnly, features });
+      const c = unitCentre(e.apply(s, action).state.units[altar]!);
+      return Math.hypot(c.x - 30, c.y - 22);
+    };
+    expect(toCentre({ deployment: true })).toBeLessThan(10);
+    expect(toCentre({ deployment: true, deployTerrainBack: true })).toBeGreaterThan(20);
   });
 
   it('with the deployment switch off, deploy and priority choices match baseline exactly', () => {

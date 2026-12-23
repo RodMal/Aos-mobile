@@ -4,13 +4,14 @@ import { effectOnlyGrants, getAbility, unitGrants } from './abilities/effects.js
 import { placeOfPowerReplacements } from './terrain.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { mayShoot, weaponTargets } from './combat.js';
-import { checkMovePlacement } from './movement.js';
+import { checkMovePlacement, type PlaceRules } from './movement.js';
+import { travelDistances } from './route.js';
 import { inCombat, isFactionTerrainUnit, opponent, profileOf, unitById } from './query.js';
-import { checkDeployPlacement } from './deployment.js';
+import { checkDeployPlacement, deployChoices } from './deployment.js';
 import {
   canUseEruptionOfFury,
   eruptionOfFuryTargets,
-  MAX_ERUPTION_RAGE_DICE,
+  maxEruptionDice,
 } from '../rules/core/fury.js';
 import { scryOptions } from './seraphonActive.js';
 import { batteringRamOptions, lifebloomOptions } from './sylvanethActive.js';
@@ -44,6 +45,7 @@ import {
   type Decision,
   type GameState,
   type Placement,
+  type PlaceReason,
   type PlayerId,
   type ReactionOption,
   type Scenario,
@@ -87,6 +89,25 @@ export function fightPickerFor(
   return theirs.length > 0 ? { player: other, units: theirs } : null;
 }
 
+/** Moves made with Move abilities that are not charges: what Infested (Latching Paraspites) limits. */
+const LIMITED_MOVES: readonly string[] = ['normal', 'run', 'retreat', 'powerThrough'];
+
+/** How far the unit of a `place` frame may move: its allowance, or less while an effect caps it. */
+function cappedAllowance(
+  scenario: Scenario,
+  state: GameState,
+  frame: Extract<GameState['stack'][number], { t: 'place' }>,
+): number {
+  if (!LIMITED_MOVES.includes(frame.reason)) return frame.allowance;
+  const cap = effectOnlyGrants(scenario, state, unitById(state, frame.unit)).maxMove;
+  return cap === undefined ? frame.allowance : Math.min(cap, frame.allowance);
+}
+
+function withDeployChoices(scenario: Scenario, state: GameState) {
+  const choices = deployChoices(scenario, state);
+  return choices.length > 0 ? { deployChoices: choices } : {};
+}
+
 export function decision(scenario: Scenario, state: GameState): Decision | null {
   if (state.status === 'ended') return null;
   const top = state.stack[state.stack.length - 1];
@@ -102,10 +123,10 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
       case 'place':
         return {
           kind: 'place',
-          player: unitById(state, top.unit).owner,
+          player: top.by ?? unitById(state, top.unit).owner,
           unit: top.unit,
           reason: top.reason,
-          allowance: top.allowance,
+          allowance: cappedAllowance(scenario, state, top),
           dice: top.dice,
           canPass: top.reason !== 'deploy',
           ...(top.reason === 'deploy' &&
@@ -115,6 +136,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
                 ambushAbilityId: reserveDeployAbility(scenario, unitById(state, top.unit), state),
               }
             : {}),
+          ...(top.reason === 'deploy' ? withDeployChoices(scenario, state) : {}),
           ...(top.reason === 'pileIn' && !inCombat(scenario, state, unitById(state, top.unit))
             ? { free: true }
             : {}),
@@ -202,6 +224,8 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
           points: top.points,
           banked: unitById(state, top.unit).ritualPoints ?? 0,
           targetValue: getAbility(top.abilityId)?.chantingValue ?? 4,
+          ...(top.secondTargets ? { secondTargets: top.secondTargets } : {}),
+          ...(top.secondTargets && top.secondTarget ? { secondTarget: top.secondTarget } : {}),
         };
       case 'fugitive':
         return { kind: 'fugitive', player: top.player, units: top.units };
@@ -253,6 +277,7 @@ export function decision(scenario: Scenario, state: GameState): Decision | null 
             };
       }
       case 'turnEnd':
+      case 'setAblaze':
       case 'roundBegin':
         throw new Error(`internal: unresolved ${top.t} frame on top of the stack`);
       case 'resolve':
@@ -454,7 +479,7 @@ export function unitOptionsInner(
           name: 'Eruption of Fury',
           kind: 'activated',
           targets: eruptionOfFuryTargets(scenario, state, unit).map((u) => u.id),
-          maxRageDice: Math.min(MAX_ERUPTION_RAGE_DICE, state.players[unit.owner].rageDice ?? 0),
+          maxRageDice: maxEruptionDice(scenario, state, unit),
           weapons: profileOf(scenario, unit)
             .weapons.filter((w) => w.kind === 'melee')
             .map((w) => ({ id: w.id, name: w.name })),
@@ -477,6 +502,79 @@ export function targetOptions(
   return unit ? weaponTargets(scenario, state, unit, mode) : [];
 }
 
+/** The limits of the move or set-up `moving` is making now, as `checkMovePlacement` reads them. */
+function placeRules(
+  scenario: Scenario,
+  state: GameState,
+  moving: UnitState,
+  d: { reason: PlaceReason; allowance: number },
+): PlaceRules {
+  const top = state.stack[state.stack.length - 1];
+  const chargeLimit = d.reason === 'charge' ? chargeRestriction(scenario, state, moving) : null;
+  return {
+    reason: d.reason,
+    allowance: d.allowance,
+    ...(top?.t === 'place' && top.caster ? { caster: top.caster } : {}),
+    ...(top?.t === 'place' && top.minEnemyGap !== undefined
+      ? { minEnemyGap: top.minEnemyGap }
+      : {}),
+    ...(top?.t === 'place' && top.nearerGap ? { nearerGap: top.nearerGap } : {}),
+    ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
+    ...(top?.t === 'place' && top.replacement?.near
+      ? {
+          replacement: {
+            near: top.replacement.near,
+            ...(top.replacement.combatOnlyWith
+              ? { combatOnlyWith: top.replacement.combatOnlyWith }
+              : {}),
+          },
+        }
+      : {}),
+    ...(top?.t === 'place' && top.replacement?.edge !== undefined
+      ? { replacement: { edge: top.replacement.edge } }
+      : {}),
+    ...(top?.t === 'place' && top.replacement?.anywhere ? { replacement: { anywhere: true } } : {}),
+    ...(top?.t === 'place' && top.replacement?.feature
+      ? { replacement: { feature: top.replacement.feature } }
+      : {}),
+    ...(top?.t === 'place' && top.endInOvergrowth ? { endInOvergrowth: true } : {}),
+    ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
+      ? { allowLeaveCombat: true }
+      : {}),
+    ...(top?.t === 'place' && top.neverInCombat ? { neverInCombat: true } : {}),
+    ...(top?.t === 'place' && top.throughCombat ? { throughCombat: true } : {}),
+    ...(top?.t === 'place' && top.stayInCombatWith
+      ? { stayInCombatWith: top.stayInCombatWith }
+      : {}),
+    ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
+    ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
+    ...(top?.t === 'place' && top.endCombatOnlyWith
+      ? { endCombatOnlyWith: top.endCombatOnlyWith }
+      : {}),
+    ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
+    ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
+    ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
+  };
+}
+
+/**
+ * How far each model travels in `placement`, by model index: straight and climbing what is in the
+ * way, or the way round other models, spires and combat ranges where it has to go round.
+ */
+export function moveDistances(
+  scenario: Scenario,
+  state: GameState,
+  placement: Placement,
+): Map<number, number> {
+  const d = decision(scenario, state);
+  const unit = unitById(state, placement.unit);
+  const rules: PlaceRules =
+    d?.kind === 'place' && d.unit === unit.id
+      ? placeRules(scenario, state, unit, d)
+      : { reason: 'normal', allowance: 0 };
+  return travelDistances(scenario, state, unit, placement, rules);
+}
+
 export function checkPlacement(
   scenario: Scenario,
   state: GameState,
@@ -497,36 +595,13 @@ export function checkPlacement(
   }
   const top = state.stack[state.stack.length - 1];
   const moving = unitById(state, d.unit);
-  const chargeLimit = d.reason === 'charge' ? chargeRestriction(scenario, state, moving) : null;
-  const base = checkMovePlacement(scenario, state, moving, placement, {
-    reason: d.reason,
-    allowance: d.allowance,
-    ...(top?.t === 'place' && top.caster ? { caster: top.caster } : {}),
-    ...(top?.t === 'place' && top.minEnemyGap !== undefined
-      ? { minEnemyGap: top.minEnemyGap }
-      : {}),
-    ...(top?.t === 'place' && top.nearerGap ? { nearerGap: top.nearerGap } : {}),
-    ...(top?.t === 'place' && top.engagedWith ? { engagedWith: top.engagedWith } : {}),
-    ...(top?.t === 'place' && top.replacement?.near
-      ? { replacement: { near: top.replacement.near } }
-      : {}),
-    ...(top?.t === 'place' && top.replacement?.edge !== undefined
-      ? { replacement: { edge: top.replacement.edge } }
-      : {}),
-    ...(top?.t === 'place' && top.replacement?.anywhere ? { replacement: { anywhere: true } } : {}),
-    ...(top?.t === 'place' && (top.battleplanMove === 'search-the-ruin' || top.leaveCombat)
-      ? { allowLeaveCombat: true }
-      : {}),
-    ...(top?.t === 'place' && top.neverInCombat ? { neverInCombat: true } : {}),
-    ...(top?.t === 'place' && top.throughCombat ? { throughCombat: true } : {}),
-    ...(top?.t === 'place' && top.stayInCombatWith
-      ? { stayInCombatWith: top.stayInCombatWith }
-      : {}),
-    ...(top?.t === 'place' && top.noFurtherFrom ? { noFurtherFrom: top.noFurtherFrom } : {}),
-    ...(top?.t === 'place' && top.endInCombat ? { endInCombat: true } : {}),
-    ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
-    ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
-  });
+  const base = checkMovePlacement(
+    scenario,
+    state,
+    moving,
+    placement,
+    placeRules(scenario, state, moving, d),
+  );
   if (top?.t === 'place' && top.relocate && !base.some((v) => v.code === 'WRONG_MODELS')) {
     return [...base, ...relocateViolations(scenario, state, moving, placement, top.relocate)];
   }

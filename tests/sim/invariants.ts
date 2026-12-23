@@ -92,9 +92,11 @@ export class InvariantChecker {
     const blocking = new Map<UnitId, Footprint[]>(
       [...fps.keys()].map((id) => [id, blockingFootprints(scenario, state.units[id]!)]),
     );
+    // A Shrine Guardian stands on its Shrine: only the Shrine's own footprint counts.
+    for (const id of blocking.keys()) if (state.units[id]!.aboard) blocking.delete(id);
     const all = [...blocking.entries()].flatMap(([id, list]) => list.map((fp) => ({ id, fp })));
     for (const id of changed) {
-      const mine = blocking.get(id)!;
+      const mine = blocking.get(id) ?? [];
       for (let a = 0; a < mine.length; a++) {
         const fa = mine[a]!;
         const ra = boundingRadius(fa);
@@ -122,7 +124,10 @@ export class InvariantChecker {
           o.ability === 'vengefulForestSpirits' ||
           (o.ability === 'pack' &&
             profile.abilities.some((a) => a.id === (o.abilityId ?? '').split('#')[0]));
-        expect(profile.isFactionTerrain && !ownAbility, `reaction for ${u.name}`).toBe(false);
+        expect(
+          profile.isFactionTerrain && !ownAbility,
+          `reaction for ${u.name}: ${o.name ?? o.ability}`,
+        ).toBe(false);
       }
       expect(() => this.engine.apply(state, this.engine.defaultAction(state))).not.toThrow();
     }

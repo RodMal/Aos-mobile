@@ -5,6 +5,7 @@ import { climbHeight } from '../data/battlefield.js';
 import { footprintDistanceToPolygon } from '../geom/index.js';
 import { createEngine, createScenario, formPlacement, modelFootprint, profileOf } from './index.js';
 import { checkMovePlacement } from './movement.js';
+import { moveCost } from './terrain.js';
 import { hasEffectiveKeyword } from './abilities/effects.js';
 import { editable, keepOnly, placeUnit, startGame } from './test-helpers.js';
 import type { GameState, Placement, UnitId } from './types.js';
@@ -57,10 +58,19 @@ describe('climbing terrain (Core 15.2)', () => {
   it('a walker crossing a spire pays the climb up and down', () => {
     const { walker } = pick();
     const c = crossing(walker);
-    const climb = 2 * climbHeight(spire);
+    const cost = moveCost(scenario, c.s, c.s.units[walker]!, 0, c.p.models[0]!);
+    expect(cost.climb).toBe(2 * climbHeight(spire));
+    expect(cost.total).toBeCloseTo(c.flat + cost.climb, 6);
     expect(codes(c, walker, c.flat + 0.01)).toContain('TOO_FAR');
-    expect(codes(c, walker, c.flat + climb - 0.01)).toContain('TOO_FAR');
-    expect(codes(c, walker, c.flat + climb + 0.01)).not.toContain('TOO_FAR');
+  });
+
+  it('a walker may go round the spire instead, for the length of the way round (I826)', () => {
+    const { walker } = pick();
+    const c = crossing(walker);
+    // The spire is 5" square and the way starts 3" from it, so going round adds a few inches at
+    // most; climbing over adds 8".
+    expect(codes(c, walker, c.flat + 0.5)).toContain('TOO_FAR');
+    expect(codes(c, walker, c.flat + 7)).not.toContain('TOO_FAR');
   });
 
   it('a flyer crossing a spire pays nothing', () => {
@@ -161,10 +171,12 @@ describe('climbing terrain (Core 15.2)', () => {
       const p = formPlacement(scenario, s.units['1:7']!, { x, y: 10 }, 0);
       return { s, p };
     };
-    const climb = 2 * climbHeight(spire);
     const clip = make(57);
-    expect(codes(clip, '1:7', 15 + climb - 0.1)).toContain('TOO_FAR');
-    expect(codes(clip, '1:7', 15 + climb + 0.01)).not.toContain('TOO_FAR');
+    const cost = moveCost(scenario, clip.s, clip.s.units['1:7']!, 0, clip.p.models[0]!);
+    expect(cost.climb).toBe(2 * climbHeight(spire));
+    expect(codes(clip, '1:7', 15.01)).toContain('TOO_FAR');
+    // Bowing out to clear it is much shorter than the climb (I826).
+    expect(codes(clip, '1:7', 16)).not.toContain('TOO_FAR');
     // Far enough east that the base clears the spire: no climb.
     const clear = make(59.5);
     expect(codes(clear, '1:7', 15.01)).not.toContain('TOO_FAR');

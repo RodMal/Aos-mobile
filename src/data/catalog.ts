@@ -1,9 +1,14 @@
+import { EXTRA_TACTIC_CARDS } from './extraTactics.js';
 import loresJson from '../../data/lores.json';
 import rulesetJson from '../../data/ruleset.json';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import bladesOfKhorneJson from '../../data/factions/blades-of-khorne.json';
 import disciplesOfTzeentchJson from '../../data/factions/disciples-of-tzeentch.json';
+import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
+import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
+import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
+import nighthauntJson from '../../data/factions/nighthaunt.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
@@ -22,7 +27,11 @@ export type CoreFactionSlug =
   | 'cities-of-sigmar'
   | 'ogor-mawtribes'
   | 'blades-of-khorne'
-  | 'disciples-of-tzeentch';
+  | 'disciples-of-tzeentch'
+  | 'khazalite-holds'
+  | 'nighthaunt'
+  | 'lumineth-realm-lords'
+  | 'idoneth-deepkin';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -39,6 +48,10 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'ogor-mawtribes',
   'blades-of-khorne',
   'disciples-of-tzeentch',
+  'khazalite-holds',
+  'nighthaunt',
+  'lumineth-realm-lords',
+  'idoneth-deepkin',
 ];
 
 export interface Lore {
@@ -71,6 +84,10 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
   'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
+  'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
+  nighthaunt: withPointsUpdate('nighthaunt', nighthauntJson as unknown as Faction),
+  'lumineth-realm-lords': withPointsUpdate('lumineth-realm-lords', luminethRealmLordsJson as unknown as Faction),
+  'idoneth-deepkin': withPointsUpdate('idoneth-deepkin', idonethDeepkinJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */
@@ -89,9 +106,13 @@ export const UNIVERSAL = universalJson as unknown as Faction;
 
 export const LORES: Lore[] = (loresJson as unknown as { lores: Lore[] }).lores;
 
-export const TACTIC_CARDS: BattleTacticCard[] = (
-  rulesetJson as unknown as { battleTacticCards: { pool: BattleTacticCard[] } }
-).battleTacticCards.pool;
+const POOL = (rulesetJson as unknown as { battleTacticCards: { pool: BattleTacticCard[] } })
+  .battleTacticCards.pool;
+/** The season's cards: the pinned data's, then those printed since (`extraTactics.ts`). */
+export const TACTIC_CARDS: BattleTacticCard[] = [
+  ...POOL,
+  ...EXTRA_TACTIC_CARDS.filter((x) => !POOL.some((c) => c.name === x.name)),
+];
 
 /** The BSData commit the data was generated from. */
 export const DATA_VERSION: string = (sylvanethJson as { dataVersion: string }).dataVersion;
@@ -199,11 +220,19 @@ export function matchFaction(name: string): FactionSlug | null {
   return null;
 }
 
+/** A normalised name with the plural "s" of each word dropped. */
+const singular = (name: string): string => name.replace(/s\b/g, '');
+
 /** Finds a warscroll in one faction by name, or null when not present. */
 export function matchWarscroll(faction: FactionSlug, name: string): Warscroll | null {
   const want = normalizeName(name);
   if (!want) return null;
-  return factionOf(faction).warscrolls.find((w) => normalizeName(w.name) === want) ?? null;
+  const { warscrolls } = factionOf(faction);
+  const exact = warscrolls.find((w) => normalizeName(w.name) === want);
+  if (exact) return exact;
+  // The app and the data can differ by a plural ("Rune Axe and Shields", "Rune Axes and Shields").
+  const loose = warscrolls.filter((w) => singular(normalizeName(w.name)) === singular(want));
+  return loose.length === 1 ? loose[0]! : null;
 }
 
 /** Finds a battle formation in one faction by name, or null when not present. */

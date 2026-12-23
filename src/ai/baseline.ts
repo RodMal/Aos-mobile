@@ -61,6 +61,10 @@ import {
   TEACHINGS_OF_TEPOK_ID,
 } from '../rules/factions/seraphonLores.js';
 import { isCoreSeraphonArmy } from '../rules/factions/seraphon.js';
+import {
+  WILL_OF_THE_SLANN_ID,
+  willOfTheSlannProxies,
+} from '../rules/factions/seraphonWarscrolls.js';
 import { huanchiHelps, seraphonMagicAction, seraphonUnbind } from './seraphonMagic.js';
 import {
   DEFAULT_MIN_BANISH_CHANCE,
@@ -407,8 +411,14 @@ function anyPhaseReaction(
         : base;
     };
     const mortal = o.ability !== 'groundshaker';
+    // Enemy faction terrain (I831, I833) only when it is the only target.
+    const terrain = (id: string) => Number(isFactionTerrainUnit(engine.scenario, state.units[id]!));
     const ranked = [...(o.targets ?? [])].sort(
-      (a, b) => (mortal ? left(a) - left(b) : 0) || pts(b) - pts(a) || (a < b ? -1 : 1),
+      (a, b) =>
+        terrain(a) - terrain(b) ||
+        (mortal ? left(a) - left(b) : 0) ||
+        pts(b) - pts(a) ||
+        (a < b ? -1 : 1),
     );
     // Free, and Vengeful Forest Spirits hits every enemy within 3 inches (no choice).
     if (o.ability === 'lifebloom' || o.ability === 'vengefulForestSpirits') {
@@ -504,7 +514,8 @@ export function bestAllocations(
 ): { allocations: Allocation[]; value: number } {
   const allocations: Allocation[] = [];
   let value = 0;
-  const deprio = Boolean(opts?.deprioritiseTerrain);
+  // Shots go at faction terrain only when there is nothing better to shoot (I832).
+  const deprio = Boolean(opts?.deprioritiseTerrain) || mode === 'shoot';
   const focusTele = Boolean(opts?.focusTeleporters);
   for (const w of engine.targetOptions(state, unit.id, mode)) {
     const scoreOf = (t: (typeof w.targets)[number]): number => {
@@ -771,14 +782,14 @@ function placeAction(
       const e = unitCentre(near.enemy);
       const len = Math.hypot(c.x - e.x, c.y - e.y) || 1;
       const away = { x: c.x + ((c.x - e.x) / len) * 20, y: c.y + ((c.y - e.y) / len) * 20 };
-      placement = moveTowards(engine, state, d.unit, away);
+      placement = moveTowards(engine, state, d.unit, away, Infinity, opts);
     }
   } else if (d.reason === 'normal' && sweepKind(engine.scenario, unit)) {
     // Scything Blade, End Given Form, Pulled to the Grave: move across enemy units.
     placement = sweepPlacement(engine, state, d.unit);
   } else {
     const goal = destination(engine, state, unit, opts);
-    if (goal) placement = moveTowards(engine, state, d.unit, goal, goal.distance);
+    if (goal) placement = moveTowards(engine, state, d.unit, goal, goal.distance, opts);
   }
   return placement ? { t: 'place', placement } : null;
 }
@@ -1065,7 +1076,10 @@ function chooseHeroAbilityAction(
           (opt.abilityId !== TEACHINGS_OF_TEPOK_ID ||
             contestsControlledObjective(engine.scenario, state, state.units[tid]!, unit.owner)) &&
           (opt.abilityId !== SPEED_OF_HUANCHI_ID ||
-            huanchiHelps(engine.scenario, state, state.units[tid]!)),
+            huanchiHelps(engine.scenario, state, state.units[tid]!)) &&
+          // Will of the Slann only once the Slann contests an objective with friends nearby (I615).
+          (opt.abilityId !== WILL_OF_THE_SLANN_ID ||
+            willOfTheSlannProxies(engine.scenario, state, state.units[tid]!).length > 0),
       );
       if (useful.length === 0) continue;
       const unbuffedTargets = useful.filter(
@@ -1149,7 +1163,10 @@ function mainAction(
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'shoot')) continue;
         const { allocations, value } = bestAllocations(engine, state, unit, 'shoot', opts);
         if (allocations.length === 0) continue;
-        const allOutAttack = value >= 2 && canAllOutAttack(state, unit);
+        const allOutAttack =
+          value >= 2 &&
+          canAllOutAttack(state, unit) &&
+          !commandBlocker(engine.scenario, state, unit.owner, 'allOutAttack', unit);
         return {
           t: 'shoot',
           unit: unit.id,
@@ -1193,6 +1210,7 @@ function mainAction(
       for (const unit of units) {
         if (!engine.unitOptions(state, unit.id).some((o) => o.t === 'charge')) continue;
         if (staysOutOfCombat(engine, state, unit)) continue;
+        if (opts?.noRoom?.includes(unit.id)) continue;
         const ashBlocked = ashCloudsBlocksEntry(engine.scenario, state, unit);
         const near = ashBlocked
           ? (() => {
@@ -1295,13 +1313,13 @@ export function movementAction(
     if (!near || near.gap > move + CHARGE_GAP) {
       if (ashCloudsBlocksEntry(engine.scenario, state, unit)) {
         const probe = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
-        if (!moveTowards(engine, probe, unit.id, goal, goal.distance)) return null;
+        if (!moveTowards(engine, probe, unit.id, goal, goal.distance, opts)) return null;
       }
       return { t: 'move', unit: unit.id, kind: 'run' };
     }
   }
   const declared = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
-  return moveTowards(engine, declared, unit.id, goal, goal.distance)
+  return moveTowards(engine, declared, unit.id, goal, goal.distance, opts)
     ? { t: 'move', unit: unit.id, kind: 'normal' }
     : null;
 }

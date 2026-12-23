@@ -8,6 +8,7 @@ import { dispatch, optionLabel, runOption } from '../game/actions.js';
 import { findAbility } from '../game/engine.js';
 import { COMMAND_NAMES } from '../game/eventText.js';
 import { useGameState, useHumanDecision } from '../game/hooks.js';
+import { unitLabels } from '../game/unitNames.js';
 import { canAddAbilityTarget, toggleAbilityTarget, useUi } from '../game/uiStore.js';
 import { AbilityView } from '../components/AbilityView.js';
 import { tapWord } from '../components/pointer.js';
@@ -73,19 +74,15 @@ export function AbilityPanel() {
   const kind = option.t === 'ability' ? option.kind : 'command';
   const needsTarget = targets.length > 0;
   // "Pick up to 3": toggle targets; the cast needs at least one.
-  const maxTargets = option.t === 'ability' ? (option.maxTargets ?? 1) : 1;
+  const most = option.t === 'ability' ? (option.maxTargets ?? 1) : 1;
+  // "Any number of targets" (The Light of Truth) reads as the number there are.
+  const maxTargets = option.t === 'ability' && most > 9 ? Math.max(2, option.targets.length) : most;
   const multi = needsTarget && maxTargets > 1;
   const chosen = pick.targets ?? [];
   const ready = !needsTarget || (multi ? chosen.length > 0 : !!pick.target);
 
   // Two units with the same name get a number, in the order they stand in the army list.
-  const names = targets.map((id) => state.units[id]?.name ?? id);
-  const label = (id: string, k: number): string => {
-    const name = names[k]!;
-    if (names.filter((n) => n === name).length < 2) return name;
-    const same = targets.filter((_, j) => names[j] === name);
-    return `${name} ${same.indexOf(id) + 1}`;
-  };
+  const labels = unitLabels(state, targets);
 
   const maxRage = option.t === 'ability' ? (option.maxRageDice ?? 0) : 0;
   const weapons = option.t === 'ability' ? (option.weapons ?? []) : [];
@@ -121,9 +118,7 @@ export function AbilityPanel() {
           {needsTarget &&
             (multi
               ? ` · ${chosen.length} of up to ${maxTargets} targets`
-              : pick.target
-                ? ' · target chosen'
-                : ` · ${tapWord().toLowerCase()} a highlighted unit or a name`)}
+              : ` · ${tapWord().toLowerCase()} a highlighted unit or a name`)}
         </p>
       </header>
       <div className="ability-text">
@@ -151,7 +146,7 @@ export function AbilityPanel() {
             role={multi ? 'group' : 'radiogroup'}
             aria-label={multi ? `Targets, up to ${maxTargets}` : 'Target'}
           >
-            {targets.map((id, k) => {
+            {targets.map((id) => {
               const on = multi ? chosen.includes(id) : pick.target === id;
               return (
                 <button
@@ -169,7 +164,7 @@ export function AbilityPanel() {
                     setPick(multi ? toggleAbilityTarget(pick, id) : { ...pick, target: id })
                   }
                 >
-                  {label(id, k)}
+                  {labels.get(id)}
                 </button>
               );
             })}

@@ -109,7 +109,7 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
 
   // ─── 2. Charge placement: re-forming and obstacle routing ───────────────────
 
-  it('2. smartCharge: succeeds around a blocking model where straight-line sliding fails', () => {
+  it('2. smartCharge: succeeds around a blocking model', () => {
     const s = editable(startGame(engine, 1));
     // Kroxigor (6 models, 50mm bases) charging Dryads ~9" east, with a friendly Astrolith Bearer
     // sitting right on the straight line between them (blocking rigid ±20° slides).
@@ -121,8 +121,8 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     s.phase = 'charge';
     s.stack = [{ t: 'place', unit: '1:1', reason: 'charge', allowance: 12, dice: [6, 6] }];
 
-    // Baseline rigid straight-line slide fails because of the blocking model.
-    expect(chargePlacement(engine, s, '1:1')).toBeNull();
+    // The plain slide gets there too: models without FLY go round the one in the way (I826).
+    expect(engine.checkPlacement(s, chargePlacement(engine, s, '1:1')!)).toEqual([]);
 
     // smartCharge re-forms / routes around the blocking model and finds a legal charge placement!
     const smart = chargePlacement(engine, s, '1:1', { smartCharge: true });
@@ -130,11 +130,10 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     expect(engine.checkPlacement(s, smart!)).toEqual([]);
   });
 
-  it('2b. smartCharge: succeeds around a tall terrain piece (spire) where straight-line sliding fails', () => {
+  it('2b. smartCharge: succeeds around a tall terrain piece (spire)', () => {
     const s = editable(startGame(engine, 1));
     // Place Kroxigor just south-west of spire-e (x=53, y=17, 5x5) and Dryads north-west of it,
-    // so straight-line sliding clips the spire (failing climb/overlap) while re-forming along the
-    // open west side of the spire succeeds legally within 12".
+    // so the straight way clips the spire while the way along its open west side is within 12".
     const spire = scenario.battlefield.terrain.find((t) => t.id === 'spire-e')!;
     const [sx, sy] = spire.centre;
     keepOnly(s, ['1:1', '0:6']);
@@ -144,7 +143,7 @@ describe('G2 NPC behaviours (each behind its switch)', () => {
     s.phase = 'charge';
     s.stack = [{ t: 'place', unit: '1:1', reason: 'charge', allowance: 12, dice: [6, 6] }];
 
-    expect(chargePlacement(engine, s, '1:1')).toBeNull();
+    expect(engine.checkPlacement(s, chargePlacement(engine, s, '1:1')!)).toEqual([]);
     const smart = chargePlacement(engine, s, '1:1', { smartCharge: true });
     expect(smart).not.toBeNull();
     expect(engine.checkPlacement(s, smart!)).toEqual([]);

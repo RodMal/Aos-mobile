@@ -337,6 +337,20 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
     expect(effectsOnUnit(high2.state, TZAANGORS)).toEqual([]);
   });
 
+  it('Inevitable Ending asks again when the unit was destroyed while the question waited', () => {
+    const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+    const s = fresh([B_LORD, B_TZAANGORS, DRYADS, DURTHU]);
+    EXT.startOfTurn!(ctxOf(s), 0);
+    destroyUnit(ctxOf(s), s.units[DRYADS]!, 'test');
+    const again = engine.apply(s, { t: 'choose', value: DRYADS }).state;
+    const q = top(again) as PackChoiceFrame;
+    expect(q).toMatchObject({ t: 'packChoice', key: 'inevitable-ending' });
+    expect(q.options.map((o) => o.id)).not.toContain(DRYADS);
+    expect(q.defaults).toEqual([DURTHU]);
+    expect(st(again).ending).toBeUndefined();
+    expect(again.players[0].usedOncePerTurn ?? []).not.toContain(INEVITABLE_ENDING_ID);
+  });
+
   it('Inevitable Ending: a unit picked at the start of a turn, 1 fate point if it is destroyed (I508)', () => {
     const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
     const s = fresh([B_LORD, B_TZAANGORS, DRYADS, DURTHU]);

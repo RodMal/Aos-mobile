@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
+import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
+import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
+import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
+import nighthauntJson from '../../data/factions/nighthaunt.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
 import { FACTIONS } from './catalog.js';
@@ -13,15 +17,22 @@ const RAW: Record<string, Faction> = {
   seraphon: seraphonJson as unknown as Faction,
   'daughters-of-khaine': daughtersOfKhaineJson as unknown as Faction,
   'cities-of-sigmar': citiesOfSigmarJson as unknown as Faction,
+  'khazalite-holds': khazaliteHoldsJson as unknown as Faction,
+  nighthaunt: nighthauntJson as unknown as Faction,
+  'lumineth-realm-lords': luminethRealmLordsJson as unknown as Faction,
+  'idoneth-deepkin': idonethDeepkinJson as unknown as Faction,
 };
 
 type Priced = { id: string; points?: number | null };
 
-function items(f: Faction): Record<'warscrolls' | 'enhancements' | 'formations', Priced[]> {
+const KINDS = ['warscrolls', 'enhancements', 'formations', 'lores'] as const;
+
+function items(f: Faction): Record<(typeof KINDS)[number], Priced[]> {
   return {
     warscrolls: f.warscrolls,
     enhancements: f.enhancements.flatMap((t) => t.options),
     formations: f.battleFormations,
+    lores: f.lores,
   };
 }
 
@@ -29,8 +40,8 @@ describe('December 2026 battlescroll points (I299)', () => {
   for (const [slug, update] of Object.entries(POINTS_UPDATE)) {
     const raw = items(RAW[slug]!);
     const live = items(FACTIONS[slug]!);
-    for (const kind of ['warscrolls', 'enhancements', 'formations'] as const) {
-      for (const c of update![kind] as PointsChange[]) {
+    for (const kind of KINDS) {
+      for (const c of update![kind] ?? []) {
         it(`${slug}: ${c.name} is ${c.points} (was ${c.was})`, () => {
           const before = raw[kind].find((x) => x.id === c.id);
           // A failure here means a data refresh moved the price: drop the entry.
@@ -54,7 +65,7 @@ describe('December 2026 battlescroll points (I299)', () => {
       );
       const a = items(raw);
       const b = items(updated);
-      for (const kind of ['warscrolls', 'enhancements', 'formations'] as const) {
+      for (const kind of KINDS) {
         a[kind].forEach((x, i) => {
           if (!changed.has(x.id)) expect(b[kind][i]).toBe(x);
         });

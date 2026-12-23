@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { startGame } from './helpers.js';
 
 const KEY = 'aos-mobile:game';
 
@@ -85,4 +86,25 @@ test('picking Hidden Under Ash-Clouds reaches its battlefield with objectives an
   await expect(page.locator('[data-objective]')).toHaveCount(5);
   await expect(page.locator('[data-objective="scions-of-the-comet"]')).toBeVisible();
   await expect(page.locator('[data-terrain]')).toHaveCount(8);
+});
+
+test('the battleplan rules and the type of every objective can be read in the game', async ({
+  page,
+}, info) => {
+  await startGame(page, 'seed=5&side=0&fast=1&new=1&battleplan=curse-of-the-gnaw');
+  // Each objective is named by its type on the board (issue 225).
+  await expect(page.locator('[data-objective-name="golden-lions"] text')).toHaveText(
+    'Golden Lions',
+  );
+  await expect(page.locator('[data-objective-name="heldenhain"] text')).toHaveText('Heldenhain');
+  await page.screenshot({ path: info.outputPath(`objectives-${info.project.name}.png`) });
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('open-battleplan').click();
+  const drawer = page.getByTestId('battleplan');
+  await expect(drawer).toContainText('Curse of the Gnaw');
+  await expect(drawer).toContainText('3 VP if you control the Golden Lions objective');
+  await expect(drawer).toContainText('Echoes of Blight City');
+  await expect(drawer.getByTestId('battleplan-now')).toContainText('Instability level: 1');
+  await expect(drawer.getByTestId('objective-list').locator('li')).toHaveCount(4);
+  await page.screenshot({ path: info.outputPath(`battleplan-${info.project.name}.png`) });
 });

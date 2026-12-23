@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
   BUILT_IN_LISTS,
+  TOURNAMENT_LISTS,
   CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS,
   OGOR_MAWTRIBES_LVO_2026,
+  IDONETH_AKHELIAN_BEASTMASTERS,
+  KHAZALITE_HOLDS_BOATS_AND_HOES,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  LUMINETH_AELEMENTOR_GUARDIANS,
+  NIGHTHAUNT_QUICKSILVER_GHEISTS,
   listPoints,
   LORE_POINTS_COUNTED,
   resolveArmy,
@@ -35,7 +40,7 @@ const withUnits = (list: ArmyList, edit: (units: ArmyListUnit[]) => ArmyListUnit
 
 describe('built-in lists (I121)', () => {
   // Fails the build when a BSData update makes any built-in list illegal (points or rules).
-  for (const list of BUILT_IN_LISTS) {
+  for (const list of [...BUILT_IN_LISTS, ...TOURNAMENT_LISTS]) {
     it(`${list.title} is legal under the current data`, () => {
       expect(messages(list)).toEqual([]);
       expect(checkList(list).points).toBeLessThanOrEqual(2000);
@@ -150,6 +155,52 @@ describe('built-in lists (I121)', () => {
       ['Burning Chariot of Tzeentch', ['Vision of Arcane Sacrifice']],
     ]);
   });
+
+  it('the Idoneth list (ID2) is 2000 points and 37 models at the December 2026 points', () => {
+    const list = IDONETH_AKHELIAN_BEASTMASTERS;
+    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1910, 40, 0, 50, 0, 2000,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(37);
+  });
+
+  it('the Lumineth list (LR2) is 2000 points and 40 models from the data', () => {
+    const list = LUMINETH_AELEMENTOR_GUARDIANS;
+    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1980, 10, 0, 10, 0, 2000,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);
+  });
+
+  it("the owner's Nighthaunt list (NH3) is 1960 points and 82 models from the data", () => {
+    const list = NIGHTHAUNT_QUICKSILVER_GHEISTS;
+    expect(checkList(list)).toEqual({ points: 1960, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1930, 10, 0, 20, 0, 1960,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(82);
+  });
+
+  it("the owner's Khazalite Holds list is legal, and resolves to 46 models from the data", () => {
+    const list = KHAZALITE_HOLDS_BOATS_AND_HOES;
+    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1970, 10, 10, 0, 0, 1990,
+    ]);
+    const army = resolveArmy(list);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(46);
+    expect(
+      army.units
+        .filter((u) => u.enhancements.length > 0)
+        .map((u) => [u.profile.name, u.enhancements.map((e) => e.ability.name)]),
+    ).toEqual([['Thrynn on War Throne', ['Flamescale Rune Cloak', 'Innate Resonance']]]);
+  });
 });
 
 describe('a no-points unit that comes with its leader (DK3)', () => {
@@ -230,6 +281,24 @@ describe('regiments', () => {
     expect(messages(two)).toContain(
       "Skink Starseer can't take Saurus Scar-Veteran in its regiment.",
     );
+  });
+
+  it('a hero group the data caps at 0 is any number (Kromdron Nobles, I701)', () => {
+    const nobles = withUnits(KHAZALITE_HOLDS_BOATS_AND_HOES, (u) => [
+      u[0]!,
+      { name: 'Runewright', regiment: 0 },
+      { name: 'Thrynn', regiment: 0 },
+      { name: 'Hjulda Drakkblud', regiment: 0 },
+      ...u.slice(5, -1),
+    ]);
+    expect(messages(nobles)).toEqual([]);
+    // Thrynn on foot takes no Kromdron Nobles.
+    const onFoot = withUnits(nobles, (u) => [
+      { name: 'Thrynn', regiment: 0, general: true },
+      u[1]!,
+      ...u.slice(4),
+    ]);
+    expect(messages(onFoot)).toContain("Thrynn can't take Runewright in its regiment.");
   });
 
   it('a regiment has at most 4 units, the general’s 5', () => {

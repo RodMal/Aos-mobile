@@ -2,7 +2,7 @@
  * The home screen, what loading the page shows: continue the saved game, set up a new one, build
  * and manage army lists, how to play and about. The new-game setup is a screen of its own.
  */
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { factionLabel, factionSlugs } from '../data/catalog.js';
 import { About } from './drawers/About.js';
 import { HowToPlay } from './drawers/HowToPlay.js';
@@ -11,6 +11,7 @@ import { factionColour } from './factionColors.js';
 import { useGame } from './game/instance.js';
 import { Icon } from './components/Icon.js';
 import { ArmyLists } from './lists/ArmyLists.js';
+import { checkForUpdate, installUpdate, useUpdate } from './update.js';
 
 /** "Sylvaneth against Seraphon, round 2": what Continue picks up. */
 function useSavedGameLine(): string {
@@ -71,6 +72,21 @@ function HomeLink({
   );
 }
 
+/** A new version is waiting behind an unfinished game: the player may bring it in now. */
+function UpdateNotice() {
+  return (
+    <div className="start-notice" role="status" data-testid="update-notice">
+      <p>
+        A new version is ready. It goes in when your game is finished. Updating now can end your
+        saved game.
+      </p>
+      <button className="btn" onClick={() => void installUpdate()} data-testid="update-now">
+        Update anyway
+      </button>
+    </div>
+  );
+}
+
 export function StartScreen() {
   const canContinue = useGame((s) => s.canContinue);
   const resume = useGame((s) => s.resume);
@@ -81,6 +97,14 @@ export function StartScreen() {
   const [help, setHelp] = useState(false);
   const [about, setAbout] = useState(false);
   const [lists, setLists] = useState(false);
+  const unfinished = useGame((s) => s.canContinue && s.session.state.status !== 'ended');
+  const update = useUpdate((s) => s.status);
+  const idle = view === 'home' && !help && !about && !lists;
+  useEffect(() => void checkForUpdate(), []);
+  // With no game to lose, a new version goes in by itself; never over a form being filled in.
+  useEffect(() => {
+    if (update === 'ready' && !unfinished && idle) void installUpdate();
+  }, [update, unfinished, idle]);
 
   if (view === 'new') {
     return (
@@ -99,6 +123,15 @@ export function StartScreen() {
           </header>
           <NewGameForm initialSide={canContinue ? humanPlayer : 0} screen />
         </div>
+      </main>
+    );
+  }
+
+  if (update === 'installing') {
+    // Nothing to press: a game started now would be cut off by the reload.
+    return (
+      <main className="start-screen updating" data-testid="updating">
+        <p role="status">Getting the new version…</p>
       </main>
     );
   }
@@ -126,6 +159,7 @@ export function StartScreen() {
               {packNotice} Start a new game?
             </p>
           )}
+          {update === 'ready' && unfinished && <UpdateNotice />}
           {canContinue ? (
             <button className="tape" onClick={resume} data-testid="continue-game">
               <span className="tape-title">Continue</span>

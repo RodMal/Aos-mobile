@@ -140,6 +140,8 @@ function stripTrailingPoints(s: string): { text: string; points: number | null }
       /\s*(?:[-–—]\s*)?\[\s*(\d+)\s*(?:pts?|points?)?\s*\]$/i,
       // "(410 pts)" or "(410)"
       /\s*(?:[-–—]\s*)?\(\s*(\d+)\s*(?:pts?|points?)?\s*\)$/i,
+      // "(10) Points", as the app writes an enhancement's price
+      /\s*(?:[-–—]\s*)?\(\s*(\d+)\s*\)\s*(?:pts?|points?)$/i,
       // "- 410 pts" or "410 pts"
       /\s+(?:[-–—]\s*)?(\d+)\s*(?:pts?|points?)$/i,
     ];
@@ -168,6 +170,7 @@ function isBoilerplate(clean: string): boolean {
   if (/^created with\b/i.test(h)) return true;
   if (/^exported (?:from|with|by)\b/i.test(h)) return true;
   if (/^app\s*:\s*[\d.]+/i.test(h)) return true;
+  if (/^(?:app|server|data)\s+version\s*:/i.test(h)) return true;
   if (/^https?:\/\//i.test(h)) return true;
   if (/^general'?s?\s+handbook\b/i.test(h)) return true;
   if (/^grand\s+alliance\s*[:-]/i.test(h)) return true;

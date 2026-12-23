@@ -8,19 +8,24 @@ import {
   type Footprint,
   type Polygon,
 } from '../geom/index.js';
+import { objectiveContestedAt } from '../rules/core/objectives.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
 import {
   chargeExclusions,
+  coherencyRangeOf,
   effectOnlyGrants,
-  hasEffectiveKeyword,
+  pileInBonusOf,
   pileInPrevented,
   pileInTarget,
   setUpExclusionTest,
+  unitGrants,
 } from './abilities/effects.js';
 import {
   aliveIndices,
   CHARGE_END_RANGE,
   COMBAT_RANGE,
+  footprintsWithin,
+  isFactionTerrainUnit,
   DIST_EPS,
   footprintWhollyWithin,
   gapToEnemies,
@@ -35,9 +40,15 @@ import {
   unitsOf,
   unitsWithin,
 } from './query.js';
-import { modelsOutsideOvergrowth } from './overgrowth.js';
-import { ensnared, partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
-import { bladeViolations, mayEndMoveInCombat, mustMoveAlongBlade } from './sweep.js';
+import {
+  footprintsInOvergrowth,
+  modelsOutsideOvergrowth,
+  terrainFeatures,
+  whollyWithinFeature,
+} from './overgrowth.js';
+import { partsOf, soulDrainBarsSetUp } from './abilities/manifestations.js';
+import { bladeViolations, mustMoveAlongBlade } from './sweep.js';
+import { detourFinder, keepsOutOfCombat, passesCombatRange, pilesThroughEnemies } from './route.js';
 import { blockedTerrainViolations, moveCost, pathBlockedModels } from './terrain.js';
 import type {
   GameState,
@@ -48,9 +59,6 @@ import type {
   UnitState,
   Violation,
 } from './types.js';
-
-/** How finely a model's straight-line path is sampled, in inches. */
-const PATH_STEP = 0.5;
 
 export function boardPolygon(scenario: Scenario): Polygon {
   const { width, height } = scenario.battlefield;
@@ -125,8 +133,12 @@ export interface PlaceRules {
   /** A replacement set up within `near.range` of one of `near.units` (Two Bodies, One Soul). */
   replacement?: {
     near?: { units: readonly UnitId[]; range: number; wholly?: boolean };
+    /** Evocation of Death: in combat with no enemy units but these. */
+    combatOnlyWith?: readonly UnitId[];
     edge?: number;
     anywhere?: boolean;
+    /** Awaken Slumbering Spirits: wholly within `range` of this terrain feature. */
+    feature?: { id: string; range: number };
   };
   /**
    * Power Through: enemy units the unit was in combat with when it started the move. It may
@@ -155,6 +167,12 @@ export interface PlaceRules {
    * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
    */
   noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
+  /** Vital Rangers: the move must end within the creeping overgrowth. */
+  endInOvergrowth?: boolean;
+  /** Perfect Footwork: the move can end in combat with no enemy units but these. */
+  endCombatOnlyWith?: readonly UnitId[];
+  /** Perfect Footwork: every model must end the move contesting this objective. */
+  contesting?: string;
 }
 
 /**
@@ -184,6 +202,9 @@ export function checkMovePlacement(
   const board = boardPolygon(scenario);
   const ends = new Map<number, Footprint>();
   for (const m of placement.models) ends.set(m.i, modelFootprint(scenario, unit, m.i, m));
+  // A model whose straight line is barred may go round, if the whole way round is in its move.
+  const detour = detourFinder(scenario, state, unit, rules);
+  const goesRound = (m: Placement['models'][number]): boolean => detour(m) !== null;
 
   const offBoard = placement.models
     .filter((m) => !footprintInsidePolygon(ends.get(m.i)!, board))
@@ -229,6 +250,19 @@ export function checkMovePlacement(
         code: 'TOO_FAR',
         message: `Must be set up wholly within ${formatInches(rules.replacement.edge)} of a battlefield edge.`,
         models: placement.models.map((m) => m.i),
+      });
+    }
+  } else if (rules.reason === 'replacement' && rules.replacement?.feature) {
+    const { id, range } = rules.replacement.feature;
+    const feature = terrainFeatures(scenario, state).find((f) => f.id === id);
+    const away = placement.models
+      .filter((m) => !feature || !whollyWithinFeature(scenario, feature, [ends.get(m.i)!], range))
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: `Must be set up wholly within ${formatInches(range)} of ${feature?.name ?? 'the terrain feature'}.`,
+        models: away,
       });
     }
   } else if (rules.reason === 'replacement' && !rules.replacement?.anywhere) {
@@ -281,6 +315,23 @@ export function checkMovePlacement(
         models: drained,
       });
     }
+    // Evocation of Death: in combat with no enemy units but those named.
+    const only = rules.replacement?.combatOnlyWith;
+    if (only) {
+      const others = unitsOf(state, opponent(unit.owner)).filter((e) => !only.includes(e.id));
+      const engaged = placement.models.filter((m) =>
+        others.some((e) =>
+          footprintsWithin([ends.get(m.i)!], unitFootprints(scenario, e), COMBAT_RANGE),
+        ),
+      );
+      if (engaged.length > 0) {
+        violations.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message: `Can only be set up in combat with ${only.map((id) => state.units[id]?.name ?? id).join(' or ') || 'no enemy unit'}.`,
+          models: engaged.map((m) => m.i),
+        });
+      }
+    }
     const minGapReq = rules.minEnemyGap ?? 9;
     if (minGapReq > 0) {
       const ignorable = ignorableEnemies(scenario, state, unit);
@@ -313,6 +364,7 @@ export function checkMovePlacement(
       .filter((m) => {
         const c = moveCost(scenario, state, unit, m.i, m);
         if (c.total <= rules.allowance + DIST_EPS) return false;
+        if (c.flat <= rules.allowance + DIST_EPS && goesRound(m)) return false;
         climbed = Math.max(climbed, c.climb);
         return true;
       })
@@ -336,6 +388,8 @@ export function checkMovePlacement(
   for (const id of state.unitOrder) {
     const other = state.units[id]!;
     if (other.id === unit.id || other.status !== 'battlefield') continue;
+    // A Shrine Guardian goes with the faction terrain it stands on.
+    if (other.aboard?.on === unit.id) continue;
     if (!setUp) {
       const b = unitBounds(scenario, other);
       if (Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r > rules.allowance + 1) continue;
@@ -373,20 +427,19 @@ export function checkMovePlacement(
   // Multiple Parts: each part within 3" (Soulsnare Shackles) or 9" (the two-part manifestations)
   // of at least 1 other part, not the unit's ½".
   const parts = partsOf(scenario, unit);
-  const coherency = parts
-    ? checkCoherencyFootprints(
-        alive.map((i) => ends.get(i)!),
-        parts.range,
-      )
-    : checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
+  const range = parts ? parts.range : coherencyRangeOf(scenario, unit);
+  const coherency = checkCoherencyFootprints(
+    alive.map((i) => ends.get(i)!),
+    range,
+  );
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message: parts
         ? `Each part must be within ${parts.range}" of at least 1 other part.`
         : coherency.required === 2
-          ? 'Each model must be within ½" of two others in its unit.'
-          : 'Each model must be within ½" of another model in its unit.',
+          ? `Each model must be within ${formatCoherency(range)} of two others in its unit.`
+          : `Each model must be within ${formatCoherency(range)} of another model in its unit.`,
       models: coherency.lacking.map((k) => alive[k]!),
     });
   }
@@ -495,6 +548,52 @@ export function checkMovePlacement(
     }
   }
 
+  // Perfect Footwork: in combat only with the units it was in combat with when the move began.
+  if (rules.endCombatOnlyWith) {
+    const only = rules.endCombatOnlyWith;
+    const others = unitsOf(state, opponent(unit.owner)).filter(
+      (e) => !only.includes(e.id) && !isFactionTerrainUnit(scenario, e),
+    );
+    const engaged = placement.models.filter((m) =>
+      others.some((e) =>
+        footprintsWithin([ends.get(m.i)!], unitFootprints(scenario, e), COMBAT_RANGE),
+      ),
+    );
+    if (engaged.length > 0) {
+      violations.push({
+        code: 'ENEMY_COMBAT_RANGE',
+        message: 'This move cannot end in combat with a unit it was not already in combat with.',
+        models: engaged.map((m) => m.i),
+      });
+    }
+  }
+
+  // Perfect Footwork: every model ends the move contesting the same objective.
+  if (rules.contesting) {
+    const id = rules.contesting;
+    const away = placement.models
+      .filter((m) => objectiveContestedAt(scenario, state, ends.get(m.i)!)?.id !== id)
+      .map((m) => m.i);
+    if (away.length > 0) {
+      violations.push({
+        code: 'TOO_FAR',
+        message: 'Every model must end this move contesting the same objective.',
+        models: away,
+      });
+    }
+  }
+
+  // Vital Rangers: the move must end within the creeping overgrowth.
+  if (
+    rules.endInOvergrowth &&
+    !footprintsInOvergrowth(scenario, state, unit.owner, [...ends.values()])
+  ) {
+    violations.push({
+      code: 'OUTSIDE_TERRITORY',
+      message: 'This move must end within your creeping overgrowth.',
+    });
+  }
+
   // The Maw Opens: the move cannot end further from the nearest visible enemy unit.
   if (rules.noFurtherFrom) {
     const e = state.units[rules.noFurtherFrom.unit];
@@ -528,7 +627,12 @@ export function checkMovePlacement(
     const enemies =
       toward && toward.status === 'battlefield' && unitsWithin(scenario, unit, toward, COMBAT_RANGE)
         ? unitFootprints(scenario, toward)
-        : nearbyEnemyFootprints(scenario, state, unit, PILE_IN_DISTANCE + COMBAT_RANGE * 4);
+        : nearbyEnemyFootprints(
+            scenario,
+            state,
+            unit,
+            pileInDistance(scenario, state, unit) + COMBAT_RANGE * 4,
+          );
     const further: number[] = [];
     for (const m of placement.models) {
       const before = minGap(modelFootprint(scenario, unit, m.i), enemies);
@@ -549,52 +653,13 @@ export function checkMovePlacement(
     violations.push(...bladeViolations(unit, placement));
   }
 
-  if (
-    (rules.reason === 'normal' ||
-      rules.reason === 'run' ||
-      rules.reason === 'retreat' ||
-      rules.reason === 'powerThrough') &&
-    // Scything Blade: the move can end in combat.
-    !(rules.reason === 'normal' && mayEndMoveInCombat(scenario, unit)) &&
-    !rules.throughCombat
-  ) {
-    const enemies = nearbyEnemyFootprints(scenario, state, unit, rules.allowance + COMBAT_RANGE, [
-      ...(rules.reason === 'powerThrough' ? (rules.engagedWith ?? []) : []),
-      ...ignorableEnemies(scenario, state, unit),
-    ]);
-    const fly =
-      !rules.neverInCombat &&
-      hasEffectiveKeyword(scenario, state, unit, 'FLY') &&
-      !ensnared(scenario, state, unit);
-    const inRange = (fp: Footprint): boolean =>
-      enemies.some((e) => !footprintGapAtLeast(fp, e, COMBAT_RANGE + DIST_EPS));
+  if (keepsOutOfCombat(scenario, unit, rules)) {
+    const range = passesCombatRange(scenario, state, unit, rules);
     const endsInRange: number[] = [];
     const passesRange: number[] = [];
     for (const m of placement.models) {
-      if (inRange(ends.get(m.i)!)) {
-        endsInRange.push(m.i);
-        continue;
-      }
-      // A retreating, Power Through, or leave-combat move may start inside combat range, and a
-      // flying unit ignores it on the way, so only the end position matters for them.
-      if (
-        rules.reason === 'retreat' ||
-        rules.reason === 'powerThrough' ||
-        rules.allowLeaveCombat ||
-        fly
-      )
-        continue;
-      const from = unit.models[m.i]!;
-      const dist = Math.hypot(m.x - from.x, m.y - from.y);
-      const steps = Math.floor(dist / PATH_STEP);
-      for (let s = 1; s <= steps; s++) {
-        const f = (s * PATH_STEP) / dist;
-        const at = { x: from.x + (m.x - from.x) * f, y: from.y + (m.y - from.y) * f, rot: m.rot };
-        if (inRange(modelFootprint(scenario, unit, m.i, at))) {
-          passesRange.push(m.i);
-          break;
-        }
-      }
+      if (range.at(ends.get(m.i)!)) endsInRange.push(m.i);
+      else if (range.onTheWay(m) && !goesRound(m)) passesRange.push(m.i);
     }
     if (endsInRange.length > 0) {
       const startedInCombat = rules.reason === 'retreat';
@@ -631,11 +696,23 @@ export function checkMovePlacement(
   }
 
   if (!setUp) {
-    const blocked = pathBlockedModels(scenario, state, unit, placement);
+    const barred = new Set(
+      pathBlockedModels(
+        scenario,
+        state,
+        unit,
+        placement,
+        pilesThroughEnemies(scenario, unit, rules),
+      ),
+    );
+    const blocked = placement.models
+      .filter((m) => barred.has(m.i) && !goesRound(m))
+      .map((m) => m.i)
+      .sort((a, b) => a - b);
     if (blocked.length > 0) {
       violations.push({
         code: 'BLOCKED',
-        message: 'Non-flying models cannot move across other models.',
+        message: `Models without Fly must go round other models, and the way round is more than ${formatInches(rules.allowance)}.`,
         models: blocked,
       });
     }
@@ -667,8 +744,21 @@ export function trunkViolations(
     .sort((a, b) => a - b);
 }
 
+/** A coherency range as printed: ½" or 2". */
+export const formatCoherency = (range: number): string => (range === 0.5 ? '½"' : `${range}"`);
+
 /** Pile-in moves are up to 3". */
 export const PILE_IN_DISTANCE = 3;
+
+/**
+ * How far `unit` can pile in now: 3", more with an ability that says so (Graceful Leaps,
+ * Unwavering Vigilance), less what an ability takes off, to a minimum of 1".
+ */
+export const pileInDistance = (scenario: Scenario, state: GameState, unit: UnitState): number => {
+  const g = unitGrants(scenario, state, unit);
+  const bonus = pileInBonusOf(scenario, unit) + (g.pileInBonus ?? 0);
+  return Math.max(1, PILE_IN_DISTANCE + bonus - (g.pileInPenalty ?? 0));
+};
 
 /**
  * Footprints of enemy models that could matter for a unit moving up to `reach` inches:
@@ -678,13 +768,13 @@ export const PILE_IN_DISTANCE = 3;
  * The enemy units whose combat range `unit` can ignore for its moves, and that it can ignore when
  * it is set up (Dead for Innumerable Ages, I614).
  */
-function ignorableEnemies(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
+export function ignorableEnemies(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
   return unitsOf(state, opponent(unit.owner))
     .filter((e) => effectOnlyGrants(scenario, state, e).ignorableByEnemies)
     .map((e) => e.id);
 }
 
-function nearbyEnemyFootprints(
+export function nearbyEnemyFootprints(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,

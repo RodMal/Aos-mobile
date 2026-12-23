@@ -1,4 +1,5 @@
 import { COMMANDS } from '../rules/core/commands.js';
+import { packEndOfShootingOptions } from './extensions.js';
 import {
   answerCastReaction,
   answerChantReroll,
@@ -223,7 +224,13 @@ export function answerReaction(ctx: Ctx, action: Action): void {
       if (!Number.isInteger(dice) || dice < 1 || dice > max) {
         illegal(`Spend between 1 and ${max} rage dice on Fight Through the Pain.`);
       }
-      amount -= spendRageToNegateDamage(ctx, reaction.player, incoming, dice).damageNegated;
+      amount -= spendRageToNegateDamage(
+        ctx,
+        reaction.player,
+        incoming,
+        dice,
+        s.units[option.unit],
+      ).damageNegated;
     } else if (action.t !== 'pass') {
       illegal('Spend rage dice on Fight Through the Pain, or take the damage.');
     }
@@ -237,7 +244,12 @@ export function answerReaction(ctx: Ctx, action: Action): void {
   // 4. Phase / move command reactions (rally, redeploy, coveringFire, counterCharge, magicalIntervention, powerThrough)
   s.stack.pop(); // pop reaction frame (leaving `endPhase` on the stack if present)
   if (action.t === 'pass') {
-    if (under?.t === 'endPhase') {
+    // No Covering Fire: the pack's own shooting phase abilities are still to come.
+    const packShots =
+      reaction.trigger === 'phase:shooting' &&
+      reaction.options.some((o) => o.command === 'coveringFire') &&
+      packEndOfShootingOptions(ctx.scenario, s, reaction.player).length > 0;
+    if (under?.t === 'endPhase' && !packShots) {
       s.reactionsOffered = [...(s.reactionsOffered ?? []), 'endPhasePassed'];
     }
     return;
@@ -419,6 +431,16 @@ export function offerEndOfPhaseReaction(ctx: Ctx): boolean {
         });
         return true;
       }
+    }
+  }
+
+  // Any Shooting Phase abilities of the pack army, after Covering Fire (Ghostly Howl).
+  if (s.phase === 'shooting') {
+    const options = packEndOfShootingOptions(ctx.scenario, s, nonActive);
+    if (options.length > 0) {
+      if (s.stack[s.stack.length - 1]?.t !== 'endPhase') s.stack.push({ t: 'endPhase' });
+      s.stack.push({ t: 'reaction', player: nonActive, options, trigger: 'phase:shooting' });
+      return true;
     }
   }
 

@@ -216,21 +216,79 @@ export function buildProfile(warscroll: Warscroll, reinforced = false): UnitProf
   };
 }
 
+/** The radii of the Sanctum of Amyntok's ring, in inches: its inside and its outside. */
+export const SANCTUM_INNER = 2.75;
+export const SANCTUM_OUTER = 3.5;
+
+const RING_STEPS = 24;
+
+/**
+ * The three parts of the Sanctum of Amyntok form a ring, which is one piece here: an outline that
+ * goes round the outside and back round the inside. Its size is a guess (I957).
+ */
+const SANCTUM_RING: ModelBase = {
+  kind: 'outline',
+  points: [
+    ...ringPoints(SANCTUM_OUTER, (k) => k),
+    ...ringPoints(SANCTUM_INNER, (k) => RING_STEPS - k),
+  ],
+};
+function ringPoints(r: number, step: (k: number) => number): [number, number][] {
+  return Array.from({ length: RING_STEPS + 1 }, (_, k) => {
+    const a = (2 * Math.PI * step(k)) / RING_STEPS;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+}
+
+const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
+
 /**
  * Base of a manifestation whose data gives none ("Use model"), from the owner's figures: the
- * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212).
+ * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212). The Runic
+ * Fyrewall, also a wall, uses the same figure until the owner measures one (I700).
  */
 function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
-  if (warscroll.isManifestation && warscroll.name === 'Prismatic Palisade') {
+  if (warscroll.isManifestation && warscroll.name === 'Sanctum of Amyntok') {
+    return [{ base: SANCTUM_RING, champion: false }];
+  }
+  if (warscroll.isManifestation && WALL_MANIFESTATIONS.includes(warscroll.name)) {
     return [{ base: { kind: 'rect', lengthMm: 177.8, widthMm: 38.1 }, champion: false }];
   }
   return null;
 }
 
+const inches = (length: number, width: number): ModelBase => ({
+  kind: 'rect',
+  lengthMm: length * 25.4,
+  widthMm: width * 25.4,
+});
+/**
+ * The three pieces of the Nexus of Grief kit, one for each Nexus an army can have (approximate
+ * sizes from the owner, 2026-12-22, I900): the elevated chapel, the broken-open mausoleum and the
+ * chapel low to the ground.
+ */
+export const NEXUS_PIECES: readonly ModelBase[] = [
+  inches(5.5, 3.5),
+  inches(4.5, 3.5),
+  inches(3.5, 2.5),
+];
+
+/** The owner's approximate sizes (2026-12-22, I653) for pieces whose data says "Use model". */
+const OWNER_TERRAIN_SIZES: Record<string, ModelBase> = {
+  // An 80mm octagon with a staircase of about 55mm out of the back, taken as one rectangle.
+  'Skull Altar': { kind: 'rect', lengthMm: 135, widthMm: 80 },
+  Mawpit: { kind: 'oval', lengthMm: 240, widthMm: 145 },
+  'Great Mawpot': { kind: 'oval', lengthMm: 175, widthMm: 100 },
+  'Nexus of Grief': NEXUS_PIECES[0]!,
+};
+
 /**
  * Footprint of a faction terrain piece (owner's figures, 2026-11-11, approximate): the
  * Awakened Wyldwood is the first crescent traced from the owner's template, the Realmshaper
- * Engine a 6" square. Other faction terrain uses its curated `terrainFootprint`.
+ * Engine a 6" square. A piece whose data gives a base size (the Shrine of Dark Tribute's 130mm,
+ * Dawner's Triumph's 100mm, the Argent Shard's 80mm) uses it (issue 226, I653). The rest, whose
+ * data says "Use model", have the owner's approximate sizes (I653), and one without those the
+ * data's 6" x 4" `terrainFootprint`.
  */
 function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProfile[] | null {
   if (!keywords.includes('FACTION TERRAIN')) return null;
@@ -239,8 +297,8 @@ function factionTerrainBase(warscroll: Warscroll, keywords: string[]): ModelProf
     base = WYLDWOOD_PIECES[0]!;
   } else if (warscroll.name === 'Realmshaper Engine') {
     base = { kind: 'rect', lengthMm: 152.4, widthMm: 152.4 };
-  } else {
-    base = warscroll.terrainFootprint?.shape;
+  } else if (warscroll.models.some((m) => m.base.parts.some((b) => b.shape.kind === 'useModel'))) {
+    base = OWNER_TERRAIN_SIZES[warscroll.name] ?? warscroll.terrainFootprint?.shape;
   }
   return base ? [{ base, champion: false }] : null;
 }

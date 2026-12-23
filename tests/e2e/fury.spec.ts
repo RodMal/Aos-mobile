@@ -37,7 +37,7 @@ test('Eruption of Fury: choose how many rage dice and the target, then spend the
   await panel.locator('[data-target]').last().click();
   await page.screenshot({ path: info.outputPath(`eruption-${info.project.name}.png`) });
   await panel.getByTestId('ability-confirm').click();
-  await expect(page.getByTestId('fury-you')).toContainText(`${rageBefore - 1}R`);
+  await expect(page.getByTestId('fury-you')).toContainText(`Rage ${rageBefore - 1}`);
 });
 
 test('Fight Through the Pain: the prompt shows the incoming damage and spends rage dice', async ({
@@ -63,7 +63,7 @@ test('Fight Through the Pain: the prompt shows the incoming damage and spends ra
   await expect(prompt).toBeVisible();
   const dice = Number(await page.getByTestId('pain-dice').textContent());
   await page.getByTestId('pain-spend').click();
-  await expect(page.getByTestId('fury-you')).toContainText(`${rageBefore - dice}R`);
+  await expect(page.getByTestId('fury-you')).toContainText(`Rage ${rageBefore - dice}`);
 });
 
 test('Place of Power: offered at the start of a turn and answered with a boon', async ({

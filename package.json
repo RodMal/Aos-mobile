@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.core.json --noEmit && tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
-    "test": "vitest run",
+    "test": "pnpm test:hooks && vitest run",
+    "test:hooks": "node --test --test-reporter=dot scripts/hooks/rules.test.mjs scripts/hooks/git.test.mjs",
     "test:watch": "vitest",
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "test:strength": "vitest run --config vitest.strength.config.ts",
@@ -23,10 +24,14 @@
     "test:e2e": "playwright test",
     "selfplay": "tsx scripts/selfplay.ts",
     "train": "tsx scripts/train.ts",
+    "lost": "tsx scripts/lost.ts",
     "data:extract": "node scripts/extract-data.mjs",
+    "prepare": "node scripts/hooks/install.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",
-    "game-hashes": "tsx scripts/game-hashes.ts"
+    "game-hashes": "tsx scripts/game-hashes.ts",
+    "games:fetch": "tsx scripts/games-fetch.ts",
+    "games:digest": "tsx scripts/games-digest.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -35,7 +40,9 @@
     "zustand": "5.0.16"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@eslint/js": "^10.0.1",
+    "@neondatabase/serverless": "1.2.2",
     "@playwright/test": "1.63.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

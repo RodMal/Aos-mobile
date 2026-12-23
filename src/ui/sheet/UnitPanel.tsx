@@ -1,11 +1,15 @@
 /** A selected unit: compact card, actions from the engine, and the expandable warscroll. */
 import { useMemo } from 'react';
+import type { UnitOption } from '../../engine/index.js';
 import { engine, playerName } from '../game/engine.js';
 import { endPhase, optionLabel, phaseName, runOption } from '../game/actions.js';
 import { useGameState, useHuman, useHumanDecision } from '../game/hooks.js';
 import { useUi } from '../game/uiStore.js';
 import { fightWord } from '../game/fightStatus.js';
 import { WYLDWOOD_OUTLINES } from '../../data/wyldwood.js';
+import { grudgeMarks } from '../../rules/factions/khazaliteHolds.js';
+import { tidesOf } from '../../rules/factions/idonethHeroes.js';
+import { scriptureOf } from '../../rules/factions/luminethCore.js';
 import { Icon } from '../components/Icon.js';
 import { FullCard, StatLine } from '../components/UnitCard.js';
 import { ReadyUnits } from './DecisionPanel.js';
@@ -36,6 +40,45 @@ function PieceShape({ piece }: { piece: number }) {
   );
 }
 
+function OptionButton({
+  unitId,
+  o,
+  className,
+}: {
+  unitId: string;
+  o: UnitOption;
+  className: string;
+}) {
+  const setAbilityPick = useUi((s) => s.setAbilityPick);
+  const moveCamera = useUi((s) => s.moveCamera);
+  const opens = o.t === 'ability' || (o.t === 'command' && (o.targets?.length ?? 0) > 0);
+  return (
+    <button
+      className={`btn ${className}`}
+      onClick={() => {
+        // Abilities and targeted commands open a panel with their text and targets;
+        // everything else acts at once.
+        if (opens) {
+          const targets = o.targets ?? [];
+          setAbilityPick({
+            unit: unitId,
+            option: o,
+            target: targets.length === 1 ? targets[0]! : null,
+          });
+          if (targets.length > 0) moveCamera({ kind: 'frame', units: [unitId, ...targets] });
+        } else runOption(unitId, o);
+      }}
+      data-action={o.t === 'move' ? o.kind : o.t}
+      data-ability={o.t === 'ability' ? o.abilityId : undefined}
+    >
+      {o.t === 'ability' && o.abilityId === 'awakened-wyldwood-setup' && o.choice && (
+        <PieceShape piece={Number(o.choice)} />
+      )}
+      {optionLabel(unitId, o)}
+    </button>
+  );
+}
+
 export function UnitPanel({ unitId }: { unitId: string }) {
   const state = useGameState();
   const human = useHuman();
@@ -43,18 +86,22 @@ export function UnitPanel({ unitId }: { unitId: string }) {
   const expanded = useUi((s) => s.sheetExpanded);
   const setExpanded = useUi((s) => s.setSheetExpanded);
   const select = useUi((s) => s.select);
-  const setAbilityPick = useUi((s) => s.setAbilityPick);
-  const moveCamera = useUi((s) => s.moveCamera);
   const unit = state.units[unitId];
   const options = useMemo(
     () => (decision ? engine.unitOptions(state, unitId) : []),
     [decision, state, unitId],
   );
   if (!unit) return null;
+  // Moves and attacks are buttons; spells, abilities and commands are a list below them.
+  const basic = options.filter((o) => o.t !== 'ability' && o.t !== 'command');
+  const special = options.filter((o) => o.t === 'ability' || o.t === 'command');
   const mine = unit.owner === human;
   const effects = state.effects?.filter((e) => e.targetUnit === unit.id) ?? [];
   const ritualPoints = unit.ritualPoints ?? 0;
   const slivers = state.emberstoneSlivers?.[unit.id] ?? 0;
+  const grudges = grudgeMarks(engine.scenario, state, unit);
+  const scripture = scriptureOf(engine.scenario, state, unit);
+  const tides = tidesOf(engine.scenario, state, unit);
   const status =
     unit.status !== 'battlefield'
       ? unit.status === 'destroyed'
@@ -84,14 +131,45 @@ export function UnitPanel({ unitId }: { unitId: string }) {
             {status ? ` · ${status}` : ''}
           </p>
         </div>
+        <button
+          className="btn small-btn details-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          data-testid="details-toggle"
+        >
+          Warscroll
+          <span className={`chev ${expanded ? 'up' : ''}`}>
+            <Icon name="chevron" size={16} />
+          </span>
+        </button>
         <button className="icon-btn" aria-label="Close" onClick={() => select(null)}>
           <Icon name="close" />
         </button>
       </header>
       <StatLine unit={unit} />
-      {(ritualPoints > 0 || slivers > 0 || effects.length > 0) && (
-        <div className="ready" data-testid="unit-effects">
+      {(ritualPoints > 0 ||
+        slivers > 0 ||
+        grudges > 0 ||
+        scripture !== '' ||
+        tides.length > 0 ||
+        effects.length > 0) && (
+        <div className="ready tags" data-testid="unit-effects">
           {ritualPoints > 0 && <span className="chip">Ritual {ritualPoints}</span>}
+          {grudges > 0 && (
+            <span className="chip" data-testid="grudge-marks">
+              {grudges === 1 ? '1 grudge mark' : `${grudges} grudge marks`}
+            </span>
+          )}
+          {scripture && (
+            <span className="chip" data-testid="battle-scripture">
+              Runes: {scripture}
+            </span>
+          )}
+          {tides.map((t) => (
+            <span key={t} className="chip" data-testid="tides">
+              {t}
+            </span>
+          ))}
           {slivers > 0 && <span className="chip">Emberstone {slivers}</span>}
           {effects.map((eff, i) => (
             <span key={`${eff.id}-${i}`} className="chip">
@@ -101,34 +179,21 @@ export function UnitPanel({ unitId }: { unitId: string }) {
         </div>
       )}
       {mine && options.length > 0 && (
-        <div className="actions" data-testid="unit-actions">
-          {options.map((o, k) => (
-            <button
-              key={k}
-              className={`btn ${k === 0 ? 'primary' : ''}`}
-              onClick={() => {
-                // Abilities and targeted commands open a panel with their text and targets;
-                // everything else acts at once.
-                if (o.t === 'ability' || (o.t === 'command' && (o.targets?.length ?? 0) > 0)) {
-                  const targets = o.targets ?? [];
-                  setAbilityPick({
-                    unit: unitId,
-                    option: o,
-                    target: targets.length === 1 ? targets[0]! : null,
-                  });
-                  if (targets.length > 0)
-                    moveCamera({ kind: 'frame', units: [unitId, ...targets] });
-                } else runOption(unitId, o);
-              }}
-              data-action={o.t === 'move' ? o.kind : o.t}
-              data-ability={o.t === 'ability' ? o.abilityId : undefined}
-            >
-              {o.t === 'ability' && o.abilityId === 'awakened-wyldwood-setup' && o.choice && (
-                <PieceShape piece={Number(o.choice)} />
-              )}
-              {optionLabel(unitId, o)}
-            </button>
-          ))}
+        <div className="unit-actions" data-testid="unit-actions">
+          {basic.length > 0 && (
+            <div className="actions">
+              {basic.map((o, k) => (
+                <OptionButton key={k} unitId={unitId} o={o} className={k === 0 ? 'primary' : ''} />
+              ))}
+            </div>
+          )}
+          {special.length > 0 && (
+            <div className="option-list">
+              {special.map((o, k) => (
+                <OptionButton key={k} unitId={unitId} o={o} className="option-row" />
+              ))}
+            </div>
+          )}
         </div>
       )}
       {/* This unit has nothing to do: point at the ones that do, so the prompt is not hidden. */}
@@ -143,17 +208,6 @@ export function UnitPanel({ unitId }: { unitId: string }) {
           End {phaseName(decision.phase).toLowerCase()} phase
         </button>
       )}
-      <button
-        className="btn ghost-btn wide details-toggle"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-        data-testid="details-toggle"
-      >
-        {expanded ? 'Hide warscroll' : 'Warscroll and abilities'}
-        <span className={`chev ${expanded ? 'up' : ''}`}>
-          <Icon name="chevron" size={18} />
-        </span>
-      </button>
       {expanded && <FullCard unit={unit} />}
     </div>
   );

@@ -1,5 +1,5 @@
 /** The placement being edited: allowance rings, a measuring line and ghost bases. */
-import { modelFootprint, unitCentre, unitFootprints } from '../../engine/index.js';
+import { modelFootprint, profileOf, unitCentre, unitFootprints } from '../../engine/index.js';
 import { scenario } from '../game/engine.js';
 import { useDecision, useGameState } from '../game/hooks.js';
 import { inches } from '../game/eventText.js';
@@ -35,7 +35,7 @@ export function GhostLayer({ rot }: { rot: Rot }) {
     decision.reason === 'replacement' ||
     decision.reason === 'relocate'
       ? 0
-      : maxDistance(scenario, state, unit, draft.placement);
+      : maxDistance(scenario, state, draft.placement);
   const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
   const tooFar = dist > allowance + 1e-6;
   const active = draft.adjust ? draft.activeModel : null;
@@ -44,6 +44,9 @@ export function GhostLayer({ rot }: { rot: Rot }) {
   return (
     <g className={`layer-ghost ${draft.violations.length > 0 ? 'has-violations' : ''}`}>
       {showZones && <EnemyZones owner={unit.owner} />}
+      {decision.reason === 'deploy' && (
+        <DeployZone owner={unit.owner} terrain={!!profileOf(scenario, unit).isFactionTerrain} />
+      )}
       <g className="allowance-area">
         {draft.placement.models.map((m) => {
           const from = unit.models[m.i]!;
@@ -119,6 +122,51 @@ export function GhostLayer({ rot }: { rot: Rot }) {
           </text>
         </g>
       )}
+    </g>
+  );
+}
+
+/**
+ * Where a unit may be deployed: the player's own territory less everything too close to the
+ * enemy's (9", or 3" for faction terrain, which also keeps 3" from objectives). Every base must
+ * be wholly inside the shaded area.
+ */
+function DeployZone({ owner, terrain }: { owner: 0 | 1; terrain: boolean }) {
+  const { battlefield, sides } = scenario;
+  const gap = terrain ? 3 : battlefield.deployGapFromEnemyTerritory;
+  const pts = (poly: readonly (readonly [number, number])[]) =>
+    poly.map((p) => `${p[0]},${p[1]}`).join(' ');
+  const enemy = battlefield.territories[sides[owner === 0 ? 1 : 0]];
+  return (
+    <g className="deploy-zone" data-testid="deploy-zone" data-gap={gap}>
+      <mask
+        id="deploy-zone-mask"
+        maskUnits="userSpaceOnUse"
+        x={0}
+        y={0}
+        width={battlefield.width}
+        height={battlefield.height}
+      >
+        {battlefield.territories[sides[owner]].map((poly, i) => (
+          <polygon key={i} points={pts(poly)} fill="#fff" />
+        ))}
+        {/* A stroke twice the gap wide, with round joins, covers exactly the points within it. */}
+        {enemy.map((poly, i) => (
+          <polygon
+            key={`e${i}`}
+            points={pts(poly)}
+            fill="#000"
+            stroke="#000"
+            strokeWidth={gap * 2}
+            strokeLinejoin="round"
+          />
+        ))}
+        {terrain &&
+          battlefield.objectives.map((o) => (
+            <circle key={o.id} cx={o.x} cy={o.y} r={gap} fill="#000" />
+          ))}
+      </mask>
+      <rect width={battlefield.width} height={battlefield.height} mask="url(#deploy-zone-mask)" />
     </g>
   );
 }

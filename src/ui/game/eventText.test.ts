@@ -3,7 +3,6 @@ import {
   eventLine,
   objectiveLabel,
   reactionText,
-  toastLine,
   triggerUnit,
   type LogContext,
 } from './eventText.js';
@@ -23,6 +22,25 @@ describe('eventLine', () => {
     expect(
       eventLine({ t: 'moved', unit: 'a', kind: 'run', dice: [4], distance: 9 }, ctx)?.text,
     ).toBe('Dryads ran 9" (rolled 4)');
+  });
+
+  it('gives no distance for a set-up: nothing moved', () => {
+    for (const [kind, text] of [
+      ['deploy', 'Dryads deployed'],
+      ['summon', 'Dryads is summoned'],
+      ['relocate', 'Dryads is set up again'],
+    ] as const)
+      expect(eventLine({ t: 'moved', unit: 'a', kind, dice: [], distance: 0 }, ctx)?.text).toBe(
+        text,
+      );
+  });
+
+  it('calls the sides by their army in notes', () => {
+    const note = (text: string) => eventLine({ t: 'note', text }, ctx)?.text;
+    expect(note('Player 1 picks Kroak as the fugitive.')).toBe(
+      'Sylvaneth picks Kroak as the fugitive.',
+    );
+    expect(note('Player 2 seizes the initiative.')).toBe('Seraphon seizes the initiative.');
   });
 
   it('summarises attacks and keeps the dice for the detail view', () => {
@@ -176,26 +194,29 @@ describe('eventLine', () => {
     ).toBe('Belthanos banishes Saurus Warriors (3+3+2=8 vs 7+).');
   });
 
-  it('picks the last major line for a toast', () => {
-    const a = eventLine({ t: 'moved', unit: 'a', kind: 'normal', dice: [], distance: 3 }, ctx)!;
-    const b = eventLine({ t: 'phaseStart', phase: 'shooting', player: 0 }, ctx)!;
-    expect(toastLine([a, b])).toBe(a);
-    expect(toastLine([b])).toBe(b);
-    expect(toastLine([])).toBeNull();
-  });
-
-  it('prefers destroyed units and attack summaries for the toast', () => {
-    const dmg = eventLine(
-      { t: 'damage', unit: 'b', amount: 2, slain: 0, destroyed: false, source: 'x' },
+  it('has a short form of an attack with the damage first, and marks what the top bar shows', () => {
+    const attack = eventLine(
+      {
+        t: 'attacks',
+        attacker: 'a',
+        target: 'b',
+        weapon: 'w',
+        mode: 'shoot',
+        attacks: 5,
+        hits: 4,
+        crits: 0,
+        wounds: 3,
+        unsaved: 2,
+        warded: 0,
+        mortal: 0,
+        damage: 4,
+        dice: { hit: [], wound: [], save: [], ward: [] },
+      },
       ctx,
     )!;
-    const moved = eventLine({ t: 'moved', unit: 'a', kind: 'normal', dice: [], distance: 3 }, ctx)!;
-    const dead = eventLine(
-      { t: 'damage', unit: 'b', amount: 9, slain: 5, destroyed: true, source: 'x' },
-      ctx,
-    )!;
-    expect(toastLine([moved, dmg])).toBe(moved);
-    expect(toastLine([dead, moved])).toBe(dead);
+    expect(attack.short).toContain(': 4 damage (5 attacks, 4 hit, 3 wound, 1 saved)');
+    expect(eventLine({ t: 'phaseStart', phase: 'shooting', player: 0 }, ctx)!.quiet).toBe(true);
+    expect(eventLine({ t: 'commandPoints', player: 0, cp: 4 }, ctx)!.quiet).toBe(true);
   });
 
   it('describes reaction triggers', () => {
@@ -210,6 +231,9 @@ describe('eventLine', () => {
     );
     expect(reactionText('start:combat', ctx)).toMatch(/Combat phase is starting/);
     expect(reactionText('move:a', ctx)).toBe('Dryads finished a move nearby.');
+    expect(reactionText('move:0:3', ctx)).toBe('0:3 finished a move nearby.');
+    expect(reactionText('pain:0:3:2', ctx)).toMatch(/^0:3 is about to take 2 damage/);
+    expect(reactionText('ownCharge:0:3', ctx)).toMatch(/^0:3 is about to charge/);
     expect(reactionText('phase:movement', ctx)).toContain('Movement phase');
   });
 
@@ -222,6 +246,10 @@ describe('eventLine', () => {
     expect(triggerUnit('declare:m:0:abc-1:Pendulum')).toBe('m:0:abc-1');
     expect(triggerUnit('chant:0:5:Song Of War')).toBe('0:5');
     expect(triggerUnit('pain:b:3')).toBe('b');
+    for (const kind of ['shoot', 'fight', 'charge', 'ownCharge', 'move', 'ambush'])
+      expect(triggerUnit(`${kind}:1:5`), kind).toBe('1:5');
+    expect(triggerUnit('pain:1:5:3')).toBe('1:5');
+    expect(triggerUnit('shoot:m:0:abc-1')).toBe('m:0:abc-1');
     expect(triggerUnit('phase:hero')).toBeNull();
   });
 });

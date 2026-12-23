@@ -186,6 +186,8 @@ export interface UnitState {
   replaced?: boolean;
   /** A replacement unit does not keep the enhancements of the unit it replaces (Core 24.2). */
   enhancementsLost?: boolean;
+  /** Its artefact of power has no effect now (Arcane Nullification). */
+  artefactOff?: boolean;
   /**
    * A replacement unit never has more models than it was set up with (owner, 2026-11-20): the
    * models dropped at the replacement cannot be returned. Unset on any other unit.
@@ -223,6 +225,12 @@ export interface UnitState {
   oublietteTargets?: UnitId[];
   /** Per-unit state owned by private faction packs (P1), by pack id. */
   ext?: PackStateByPack;
+  /**
+   * The faction terrain feature this one-model unit stands on (a Shrine Guardian on the Shrine
+   * Luminor): it is at the feature's position, and ranges and visibility to it are measured to
+   * the feature (`profileId` is the feature's profile), not to its own base.
+   */
+  aboard?: { on: UnitId; profileId: string };
 }
 
 export type TacticTier = 'affray' | 'strike' | 'domination' | 'completed';
@@ -254,6 +262,8 @@ export interface PlayerState {
   fugitiveUnit?: UnitId | null;
   /** `round:turnIndex` of the turn in which this player last set up a further Awakened Wyldwood. */
   wyldwoodSetUpTurn?: string;
+  /** Terrain features and objectives this player has set ablaze (Scorched Earth), by id. */
+  ablaze?: string[];
   /** Terrain feature ID chosen as the enemy hideout for Blazing Onslaught. */
   hideoutTerrain?: string | null;
   /** Per-army state owned by private faction packs (P1), by pack id. */
@@ -328,10 +338,17 @@ export type Frame =
          * the Sylvaneth creeping overgrowth. `wholly`: wholly within (Celestial Reinforcements).
          */
         near?: { units: UnitId[]; range: number; wholly?: boolean };
+        /** Evocation of Death: in combat with no enemy units but these. */
+        combatOnlyWith?: UnitId[];
         /** Gift of Foresight: every model is set up wholly within `edge` of one battlefield edge. */
         edge?: number;
         /** The Slaughterborn: anywhere on the battlefield, in place of the creeping overgrowth. */
         anywhere?: true;
+        /**
+         * Awaken Slumbering Spirits: wholly within `range` of this terrain feature, in place of the
+         * creeping overgrowth; the feature then loses its friendly overgrown token.
+         */
+        feature?: { id: string; range: number };
       };
       /** For `reason: 'relocate'`: which ability set the unit up again, and its limits. */
       relocate?: Relocation;
@@ -367,6 +384,14 @@ export type Frame =
        * one when the move began) than `gap`, its distance then.
        */
       noFurtherFrom?: { unit: UnitId; gap: number; closer?: true };
+      /** Vital Rangers: the move must end within the unit's side's creeping overgrowth. */
+      endInOvergrowth?: true;
+      /** Perfect Footwork: the move can end in combat with no enemy units but these. */
+      endCombatOnlyWith?: UnitId[];
+      /** Perfect Footwork: every model must end the move contesting this objective. */
+      contesting?: string;
+      /** The player who makes the move, when not the unit's own (The Living Gale). */
+      by?: PlayerId;
     }
   | { t: 'targets'; unit: UnitId; mode: AttackMode }
   | {
@@ -576,6 +601,7 @@ export type Frame =
    * abilities so it resolves first (I111).
    */
   | EndGrowthFrame
+  | SetAblazeFrame
   /**
    * Vengeance of Azyr. `pick`: `player` picks up to 3 units. Then for each unit in `queue` (the
    * first is current): `pile` is its pile-in (a `place` frame is pushed on top), `strike` its
@@ -592,6 +618,8 @@ export type Frame =
       abilityId: string;
       target?: UnitId;
       secondTarget?: UnitId;
+      /** The units the player may pick as the second target of a high chant. */
+      secondTargets?: UnitId[];
       choice?: string;
       die: number;
       points: number;
@@ -605,6 +633,12 @@ export type Frame =
       player: PlayerId;
       units: UnitId[];
     };
+
+/** End of `player`'s turn: Set Ablaze is asked once their other end-of-turn abilities are done. */
+export interface SetAblazeFrame {
+  t: 'setAblaze';
+  player: PlayerId;
+}
 
 /**
  * End of a turn: `player`'s Endless Growth. `settle` runs it target by target (`advanceEndlessGrowth`)
@@ -715,7 +749,14 @@ export interface Relocation {
      * Wrath of the Thaumaturge: within 1" of `target` (a friendly unit) and in combat; the unit has
      * charged once it is set up.
      */
-    | 'wrath';
+    | 'wrath'
+    /** Strike And Fade: wholly within the creeping overgrowth, more than 9" from all enemy units. */
+    | 'fade'
+    /**
+     * Eldritch Hunters (Gladewyrm): more than 3" from enemy Wizards and Priests and more than 9"
+     * from every other enemy unit.
+     */
+    | 'eldritch';
   undo?: PlayerState;
   /** Merciless Ambush: the charge roll, X. */
   reach?: number;
@@ -725,6 +766,8 @@ export interface Relocation {
   allowedTerrains?: string[];
   /** Deathly Passage: the model index of the Bridge part to set up near. */
   part?: number;
+  /** `frosts`: also within `range` of this unit (Inghilde: the 2 targets within 3" of each other). */
+  near?: { unit: UnitId; range: number };
   /** The Sphere Celestial: the point to set up within 1" of. */
   point?: { x: number; y: number };
   /** `terrainSetUp`: more than this from all other terrain features. */
@@ -733,6 +776,16 @@ export interface Relocation {
   objectiveGap?: number;
   /** `terrainSetUp`: wholly within the owner's territory. */
   ownTerritory?: boolean;
+  /** `terrainSetUp`: wholly outside the enemy's territory (Sepulchral Apparitions). */
+  outsideEnemyTerritory?: true;
+  /** More than `range` from each of these units (Nexuses of Grief: 12" apart). */
+  apart?: { units: UnitId[]; range: number };
+  /** Within `range` of at least one of these units (Hungry Crypts: a friendly Nighthaunt unit). */
+  nearAny?: { units: UnitId[]; range: number };
+  /** `wrath`: also within this of an enemy unit (Valorous Intervention). */
+  enemyReach?: number;
+  /** `emerge`: `target` must be wholly within `reach` of the unit too (Passage Through the Underworlds). */
+  mutual?: true;
 }
 
 export type PlaceReason =
@@ -764,7 +817,9 @@ export type MortalFollowUp =
       nearby: UnitId[];
     }
   /** If any model was slain, `amount` more mortal damage on the same unit (Exsanguinating Glare). */
-  | { kind: 'ifSlain'; amount: number; source: string };
+  | { kind: 'ifSlain'; amount: number; source: string }
+  /** If any model was slain, this effect is laid on the same unit (Ghostly Howl). */
+  | { kind: 'ifSlainEffect'; effect: ActiveEffect };
 
 export interface GameState {
   /** The seed the game started from; `rng` is the current generator state. */
@@ -799,6 +854,8 @@ export interface GameState {
   seizedBy?: PlayerId | null;
   /** The player who finished deploying first (chooses who takes the first turn of round 1). */
   deploymentFinishedFirst?: PlayerId;
+  /** Deployment: the regiment ("player:regiment") the last unit deployed came from. */
+  deployingRegiment?: string;
   /** The player who seized the initiative in the current round (bars scoring Battle Tactics on their first turn). */
   seizedThisRound?: PlayerId | null;
   /** Timed effects currently in play. */
@@ -815,6 +872,11 @@ export interface GameState {
    * implicitly and are not listed.
    */
   overgrown?: [string[], string[]];
+  /**
+   * Awakened Wyldwoods whose implicit token was removed (Awaken Slumbering Spirits), by unit ID. One
+   * given a token again is listed in `overgrown`.
+   */
+  bareWyldwoods?: UnitId[];
   /** Terrain feature IDs whose Place of Power ability has been used in the current turn. */
   usedPlacesOfPower?: string[];
   /** Players who have activated a Place of Power this turn (once per turn per army). */
@@ -922,6 +984,12 @@ export type Decision =
       ambushAbilityId?: string;
       /** A pile-in by a unit that is no longer in combat: up to 3" in any direction. */
       free?: boolean;
+      /**
+       * Deployment: the units that may be set up now in place of `unit`, by regiment (any
+       * regiment, or the rest of one already begun). `choose` with `deploy:<unit ID>` picks one.
+       * Absent when there is nothing to choose.
+       */
+      deployChoices?: { regiment: number; units: UnitId[] }[];
     }
   /** Pick the next unit to fight. `pass` is only legal when `canPass`. */
   | { kind: 'fightPick'; player: PlayerId; canPass: boolean }
@@ -1027,6 +1095,12 @@ export type Decision =
       /** What it had banked before this roll. */
       banked: number;
       targetValue: number;
+      /**
+       * A high chant that takes a second target: the units it may be, and the one a plain `use`
+       * takes. `use:<unit ID>` picks another of them, `use:none` picks no second target.
+       */
+      secondTargets?: UnitId[];
+      secondTarget?: UnitId;
     }
   /** Burning for Vengeance: pick the enemy fugitive (answer with `choose` and a unit ID). */
   | { kind: 'fugitive'; player: PlayerId; units: UnitId[] }
@@ -1101,6 +1175,8 @@ export type CommandId =
   | 'silverSummoner'
   /** Summon Daemons of Tzeentch (the Lord of Change), used as a pack ability. */
   | 'summonDaemonsOfTzeentch'
+  | 'etherealTranslocation'
+  | 'valorousIntervention'
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
@@ -1401,7 +1477,8 @@ export type GameEvent =
   | { t: 'objective'; objective: string; controller: PlayerId | null }
   | { t: 'score'; player: PlayerId; vp: number; reason: string }
   | { t: 'gameEnd'; winner: PlayerId | 'draw'; vp: [number, number] }
-  | { t: 'note'; text: string };
+  /** `turnEnd`: also listed in the turn's summary, as something that happened to that player's army. */
+  | { t: 'note'; text: string; turnEnd?: PlayerId };
 
 // ─── Engine ─────────────────────────────────────────────────────────────────────
 

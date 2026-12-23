@@ -97,7 +97,7 @@ import {
   slayOneModel,
 } from '../../engine/damage.js';
 import { rawEligibleFighters } from '../../engine/eligibility.js';
-import { PILE_IN_DISTANCE } from '../../engine/movement.js';
+import { pileInDistance } from '../../engine/movement.js';
 import { BEAST_ID } from './ogorMawtribes.js';
 import { battleDamaged } from '../../engine/abilities/sylvaneth.js';
 import {
@@ -130,6 +130,7 @@ import {
   unitsOf,
   unitsWithin,
   unitWhollyWithin,
+  combatTargets,
 } from '../../engine/query.js';
 import { terrainFeatures } from '../../engine/overgrowth.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -797,8 +798,8 @@ export function pacifists(scenario: Scenario, state: GameState, player: PlayerId
     .filter(
       (u) =>
         u.status === 'battlefield' &&
-        !isFactionTerrainUnit(scenario, u) &&
-        (!u.isManifestation || u.owner !== player) &&
+        // Friendly manifestations and terrain are never targets; the enemy's are (I406, I833).
+        (u.owner !== player || (!u.isManifestation && !isFactionTerrainUnit(scenario, u))) &&
         !inCombat(scenario, state, u),
     );
 }
@@ -1795,7 +1796,7 @@ export function scorpionTargets(
 ): UnitState[] {
   if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
   if (!carries(scenario, unit, SCORPION_TAILS_ID) || usedByUnit(unit, SCORPION_TAILS_ID)) return [];
-  return enemiesInCombat(scenario, state, unit).filter((e) => !isFactionTerrainUnit(scenario, e));
+  return combatTargets(scenario, state, unit);
 }
 
 export function useScorpionTails(ctx: Ctx, unitId: string, targetId: string | undefined): void {
@@ -2597,9 +2598,7 @@ function bk6CombatOptions(
   }
   if (!armyUsed(state, player, BONE_CRUSHING_STRIKES_ID)) {
     for (const g of withAbility(scenario, state, player, BONE_CRUSHING_STRIKES_ID)) {
-      const targets = enemiesInCombat(scenario, state, g).filter(
-        (e) => !isFactionTerrainUnit(scenario, e),
-      );
+      const targets = combatTargets(scenario, state, g);
       if (targets.length === 0) continue;
       out.push({
         ability: 'pack',
@@ -2820,9 +2819,7 @@ function bk6bCombatOptions(
   if (state.phase !== 'combat' || armyUsed(state, player, HORRIFIC_PREDATORS_ID)) return [];
   const out: ReactionOption[] = [];
   for (const k of withAbility(scenario, state, player, HORRIFIC_PREDATORS_ID)) {
-    const targets = enemiesInCombat(scenario, state, k).filter(
-      (e) => !isFactionTerrainUnit(scenario, e),
-    );
+    const targets = combatTargets(scenario, state, k);
     if (targets.length === 0) continue;
     out.push({
       ability: 'pack',
@@ -3010,13 +3007,26 @@ function useBloodfury(ctx: Ctx, player: PlayerId): void {
     note(ctx, `Bloodfury: ${pick.wrath.name} lost the roll-off.`);
     return;
   }
-  const victims = bloodfuryVictims(scenario, s, pick.enemy, pick.model);
+  askBloodfury(ctx, player, pick.enemy, pick.model, pick.weapon);
+}
+
+/** The other player picks who `model` of `enemy` attacks; with one choice it attacks at once. */
+function askBloodfury(
+  ctx: Ctx,
+  player: PlayerId,
+  enemy: UnitState,
+  model: number,
+  weapon: Weapon,
+): void {
+  const { scenario, s } = ctx;
+  const victims = bloodfuryVictims(scenario, s, enemy, model);
+  if (victims.length === 0) return;
   const least = [...victims].sort(
     (a, b) =>
-      oneModelDamage(scenario, s, pick.enemy, pick.model, a, pick.weapon) -
-      oneModelDamage(scenario, s, pick.enemy, pick.model, b, pick.weapon),
+      oneModelDamage(scenario, s, enemy, model, a, weapon) -
+      oneModelDamage(scenario, s, enemy, model, b, weapon),
   )[0]!;
-  const data = { unit: pick.enemy.id, model: pick.model, weapon: pick.weapon.id };
+  const data = { unit: enemy.id, model, weapon: weapon.id };
   if (victims.length === 1) {
     resolveBloodfury(ctx, data.unit, data.model, data.weapon, least.id);
     return;
@@ -3026,7 +3036,7 @@ function useBloodfury(ctx: Ctx, player: PlayerId): void {
     player: opponent(player),
     key: BLOODFURY_KEY,
     title: 'Bloodfury',
-    prompt: `A model from ${pick.enemy.name} must attack with its ${pick.weapon.name}: pick a visible unit of your army within 3" of it to be attacked (it can be its own unit).`,
+    prompt: `A model from ${enemy.name} must attack with its ${weapon.name}: pick a visible unit of your army within 3" of it to be attacked (it can be its own unit).`,
     options: victims.map((u) => ({ id: u.id, label: u.name })),
     min: 1,
     max: 1,
@@ -3050,9 +3060,12 @@ export function resolveBloodfury(
     ? profileOf(scenario, attacker).weapons.find((w) => w.id === weaponId)
     : undefined;
   if (!attacker || !victim || !base || attacker.status !== 'battlefield') return;
-  if (!attacker.models[model]?.alive || victim.status !== 'battlefield') return;
+  if (!attacker.models[model]?.alive) return;
   if (!bloodfuryVictims(scenario, s, attacker, model).some((u) => u.id === victim.id)) {
-    illegal('Bloodfury: pick a visible unit of your army within 3" of the target.');
+    // The question was asked before other end-of-turn abilities were answered, and one of them
+    // destroyed or moved the unit: ask again with the units within 3" now.
+    askBloodfury(ctx, opponent(attacker.owner), attacker, model, base);
+    return;
   }
   const weapon = usedWeapon(scenario, s, attacker, base);
   const champion = profileOf(scenario, attacker).models[model]?.champion ? 1 : 0;
@@ -3124,7 +3137,7 @@ const frameMentions = (frame: unknown, id: string): boolean => {
 
 /** Returns up to `n` slain models to `unit`; how many came back. */
 function returnSlain(ctx: Ctx, unit: UnitState, n: number): number {
-  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit)) return 0;
+  if (unit.status !== 'battlefield' || healingPrevented(ctx.s, unit, ctx.scenario)) return 0;
   const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
   let back = 0;
   for (const i of dead.slice(0, n)) {
@@ -3245,7 +3258,7 @@ function resolveFlow(ctx: Ctx, player: PlayerId): void {
     t: 'place',
     unit: target.id,
     reason: 'pileIn',
-    allowance: PILE_IN_DISTANCE,
+    allowance: pileInDistance(ctx.scenario, ctx.s, target),
     dice: [],
   });
 }
@@ -3647,6 +3660,7 @@ function gruesomeBombardment(ctx: Ctx, player: PlayerId): void {
     const target = s.units[ev.target];
     if (!cannon || !target || cannon.owner !== player || target.owner === player) continue;
     if (!hasAbilityId(scenario, cannon, GRUESOME_BOMBARDMENT_ID)) continue;
+    if (isFactionTerrainUnit(scenario, target)) continue;
     if (effectsOnUnit(s, target.id).some((e) => e.id === GRUESOME_EFFECT_ID)) continue;
     addEffect(s, {
       id: GRUESOME_EFFECT_ID,
@@ -4224,7 +4238,7 @@ registerAbility({
 /** Roar of Total Rage's targets: enemy units in combat with Skarbrand. */
 export function roarTargets(sc: Scenario, state: GameState, unit: UnitState): UnitState[] {
   if (usedRampage(sc, unit)) return [];
-  return enemiesInCombat(sc, state, unit).filter((e) => !isFactionTerrainUnit(sc, e));
+  return combatTargets(sc, state, unit);
 }
 
 export function useRoar(ctx: Ctx, unitId: string, targetId: string | undefined): void {
@@ -4640,7 +4654,10 @@ export function useDrawn(ctx: Ctx, player: PlayerId, unitId: string, targetId: s
   const unit = s.units[unitId];
   const target = unit ? drawnTargets(scenario, s, unit).find((u) => u.id === targetId) : undefined;
   if (!unit || !target || usedThisBattle(s, player, DRAWN_BY_BLOOD_ID)) {
-    illegal('Drawn by Blood: pick an enemy Hero that used a Fight ability this turn.');
+    // The question was asked before other end-of-turn abilities were answered, and one of them
+    // destroyed or removed the Hero: ask again with those that can be picked now.
+    askDrawn(ctx, player);
+    return;
   }
   const undo = snapshotPlayer(s, player);
   markUsedThisBattle(s, player, DRAWN_BY_BLOOD_ID);
@@ -5913,6 +5930,7 @@ registerAbility({
   bsdata: true,
   chantingValue: 4,
   highChantThreshold: FETTERS_HIGH,
+  highChantSecondTarget: true,
   target: ENEMY_TARGET,
   canUse: khornePriest,
   resolve: ({ ctx, unit, target, secondTarget, roll }) => {

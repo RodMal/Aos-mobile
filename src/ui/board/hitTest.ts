@@ -26,23 +26,27 @@ export function distanceToFootprint(fp: Footprint, p: Pt): number {
 export interface HitTarget<K> {
   key: K;
   footprints: readonly Footprint[];
+  /** Drawn under the others (faction terrain): a tap inside both means the one on top. */
+  under?: boolean;
 }
 
 export interface Hit<K> {
   key: K;
   /** Inches from the point to the nearest base of this target (0 when inside one). */
   distance: number;
+  under?: boolean;
 }
 
-/** Targets with a base within `slop` inches of `p`, nearest first. */
+/** Targets with a base within `slop` inches of `p`, nearest first, the one on top at a tie. */
 export function hitTest<K>(targets: readonly HitTarget<K>[], p: Pt, slop: number): Hit<K>[] {
   const hits: Hit<K>[] = [];
   for (const t of targets) {
     let best = Infinity;
     for (const fp of t.footprints) best = Math.min(best, distanceToFootprint(fp, p));
-    if (best <= slop) hits.push({ key: t.key, distance: best });
+    if (best <= slop)
+      hits.push({ key: t.key, distance: best, ...(t.under ? { under: true } : {}) });
   }
-  return hits.sort((a, b) => a.distance - b.distance);
+  return hits.sort((a, b) => a.distance - b.distance || Number(!!a.under) - Number(!!b.under));
 }
 
 export type AdjustDrag<K> = { kind: 'model'; key: K } | { kind: 'pan' };
@@ -60,13 +64,17 @@ export type PickResult<K> = { t: 'none' } | { t: 'one'; key: K } | { t: 'choose'
 
 /**
  * What a tap means: nothing, one target, or several to choose between. A tap squarely
- * inside exactly one target's base picks it even when others are within the slop.
+ * inside exactly one target's base picks it even when others are within the slop, and a model
+ * standing on faction terrain is picked over the terrain.
  */
 export function pick<K>(hits: readonly Hit<K>[]): PickResult<K> {
   if (hits.length === 0) return { t: 'none' };
   if (hits.length === 1) return { t: 'one', key: hits[0]!.key };
   const inside = hits.filter((h) => h.distance === 0);
-  if (inside.length === 1) return { t: 'one', key: inside[0]!.key };
+  const onTop = inside.filter((h) => !h.under);
+  if (inside.length === 1 || onTop.length === 1) {
+    return { t: 'one', key: (onTop[0] ?? inside[0]!).key };
+  }
   return { t: 'choose', keys: hits.map((h) => h.key) };
 }
 

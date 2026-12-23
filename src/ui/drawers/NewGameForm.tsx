@@ -6,9 +6,10 @@
  */
 import { useMemo, useState, type CSSProperties } from 'react';
 import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../data/battlefield.js';
-import type { ArmyList } from '../../data/lists.js';
+import { TOUGHEST_LIST_IDS, type ArmyList } from '../../data/lists.js';
 import type { PlayerId } from '../../engine/index.js';
 import { checkList } from '../../rules/army/legality.js';
+import { BattleplanRules } from '../battleplans/BattleplanRules.js';
 import { effectiveDeployMode, listHasDeployReserve } from '../game/deployMode.js';
 import { useGame } from '../game/instance.js';
 import { randomSeed } from '../game/store.js';
@@ -24,15 +25,25 @@ function ListSelect({
   testId,
   lists,
   value,
+  toughest,
   onChange,
 }: {
   label: string;
   testId: string;
   lists: ArmyList[];
   value: string;
+  /** The lists the computer plays best, offered first (the opponent's picker). */
+  toughest?: ReadonlySet<string>;
   onChange(id: string): void;
 }) {
   const chosen = lists.find((l) => l.id === value);
+  const option = (l: ArmyList) => (
+    <option key={l.id} value={l.id}>
+      {l.title}
+      {checkList(l).legal ? '' : ' (not legal)'}
+    </option>
+  );
+  const first = lists.filter((l) => toughest?.has(l.id));
   return (
     <label
       className="field army-field"
@@ -46,12 +57,16 @@ function ListSelect({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        {lists.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.title}
-            {checkList(l).legal ? '' : ' (not legal)'}
-          </option>
-        ))}
+        {first.length === 0 ? (
+          lists.map(option)
+        ) : (
+          <>
+            <optgroup label="Tougher: tournament lists">{first.map(option)}</optgroup>
+            <optgroup label="Other lists">
+              {lists.filter((l) => !first.includes(l)).map(option)}
+            </optgroup>
+          </>
+        )}
       </select>
     </label>
   );
@@ -130,6 +145,10 @@ export function NewGameForm({
             ))}
           </select>
         </label>
+        <details className="battleplan-details" data-testid="battleplan-details">
+          <summary>How this battleplan works</summary>
+          <BattleplanRules id={battleplan} />
+        </details>
       </div>
       <div className="setup-group">
         {screen && <h2 className="setup-group-title">Armies</h2>}
@@ -151,6 +170,7 @@ export function NewGameForm({
             testId="pick-theirs"
             lists={lists}
             value={theirs.id}
+            toughest={TOUGHEST_LIST_IDS}
             onChange={setTheirs}
           />
         </div>

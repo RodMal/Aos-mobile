@@ -82,8 +82,10 @@ export function overgrownTokenIds(
 ): string[] {
   const features = terrainFeatures(scenario, state);
   const ids = new Set<string>();
+  const bare = state.bareWyldwoods ?? [];
   for (const f of features) {
-    if (f.unit && f.unit.owner === player && isAwakenedWyldwood(scenario, f.unit)) ids.add(f.id);
+    if (!f.unit || f.unit.owner !== player || bare.includes(f.id)) continue;
+    if (isAwakenedWyldwood(scenario, f.unit)) ids.add(f.id);
   }
   const stored = state.overgrown?.[player] ?? [];
   for (const id of stored) if (features.some((f) => f.id === id)) ids.add(id);
@@ -108,6 +110,25 @@ export function giveOvergrownToken(state: GameState, player: PlayerId, featureId
   ];
   if (!both[player].includes(featureId)) both[player].push(featureId);
   state.overgrown = both;
+}
+
+/** Removes `player`'s overgrown token from `featureId`, an Awakened Wyldwood's own included. */
+export function removeOvergrownToken(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  featureId: string,
+): void {
+  const both: [string[], string[]] = [
+    [...(state.overgrown?.[0] ?? [])],
+    [...(state.overgrown?.[1] ?? [])],
+  ];
+  both[player] = both[player].filter((id) => id !== featureId);
+  state.overgrown = both;
+  const unit = state.units[featureId];
+  if (unit && isAwakenedWyldwood(scenario, unit) && !state.bareWyldwoods?.includes(featureId)) {
+    state.bareWyldwoods = [...(state.bareWyldwoods ?? []), featureId];
+  }
 }
 
 /** Creeping overgrowth range for a number of friendly tokens (Infinity: whole battlefield). */
@@ -169,6 +190,32 @@ function pointToFeature(
   return best;
 }
 
+/** Corners of the outline used when the usual 24 cannot settle it (0.001" outside any base). */
+const FINE_OUTLINE = 192;
+
+/**
+ * The outline of a base for "wholly within". The usual outline has its corners up to 0.03" outside
+ * a large round base, so a monster wholly within by a hair was refused (a real game, Alarielle
+ * 8.99" out with a 9" reach). When a corner is out of reach by no more than that, use a finer outline.
+ */
+function outlineToMeasure(
+  fp: Footprint,
+  distance: (p: readonly [number, number]) => number,
+  limit: number,
+): ReturnType<typeof footprintPolygon> {
+  const coarse = footprintPolygon(fp);
+  if (fp.kind === 'rect' || fp.kind === 'polygon') return coarse;
+  const radius = fp.kind === 'circle' ? fp.r : Math.max(fp.rx, fp.ry);
+  const excess = radius * (1 / Math.cos(Math.PI / coarse.length) - 1) + DIST_EPS;
+  let near = false;
+  for (const p of coarse) {
+    const d = distance(p);
+    if (d > limit + excess) return coarse;
+    near ||= d > limit;
+  }
+  return near ? footprintPolygon(fp, FINE_OUTLINE) : coarse;
+}
+
 /** True when every part of every base in `fps` is within `range` of the feature. */
 export function whollyWithinFeature(
   scenario: Scenario,
@@ -177,14 +224,74 @@ export function whollyWithinFeature(
   range: number,
 ): boolean {
   if (fps.length === 0) return false;
-  return fps.every((fp) =>
-    footprintPolygon(fp).every((p) => pointToFeature(scenario, feature, p) <= range + DIST_EPS),
+  const limit = range + DIST_EPS;
+  const distance = (p: readonly [number, number]): number => pointToFeature(scenario, feature, p);
+  return fps.every(
+    (fp) =>
+      footprintPolygon(fp).every((p) => distance(p) <= limit) ||
+      outlineToMeasure(fp, distance, limit).every((p) => distance(p) <= limit),
   );
+}
+
+/** Pieces of a base smaller than this (inches) are judged by their centre alone. */
+const AREA_STEP = 0.02;
+
+/**
+ * True when every part of the base `fp` is within `range` of at least one of the features, which
+ * need not be the same one for every part (owner ruling I829: the reaches are one joined area).
+ * The base is cut into triangles around its centre. A triangle is covered when its middle is at
+ * least its own radius inside a reach, and is cut in four when that cannot be told yet.
+ */
+function whollyWithinArea(
+  scenario: Scenario,
+  features: readonly OvergrowthFeature[],
+  fp: Footprint,
+  range: number,
+): boolean {
+  const limit = range + DIST_EPS;
+  const reach = (p: readonly [number, number]): number =>
+    Math.min(...features.map((f) => pointToFeature(scenario, f, p)));
+  let outline = footprintPolygon(fp);
+  // The outline first, starting from the feature that covered the last corner: most bases are
+  // settled here, wholly in one reach or with a corner in none.
+  let last: OvergrowthFeature | undefined;
+  let several = false;
+  for (const p of outline) {
+    if (last && pointToFeature(scenario, last, p) <= limit) continue;
+    const next = features.find((f) => f !== last && pointToFeature(scenario, f, p) <= limit);
+    if (!next) {
+      outline = outlineToMeasure(fp, reach, limit);
+      if (!outline.every((q) => reach(q) <= limit)) return false;
+      several = true;
+      break;
+    }
+    several ||= last !== undefined;
+    last = next;
+  }
+  if (!several) return last !== undefined;
+  if (features.some((f) => whollyWithinFeature(scenario, f, [fp], range))) return true;
+  type P = readonly [number, number];
+  const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const covered = (a: P, b: P, c: P): boolean => {
+    const m: P = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+    const radius = Math.max(...[a, b, c].map((p) => Math.hypot(p[0] - m[0], p[1] - m[1])));
+    const d = reach(m);
+    if (d > limit) return false;
+    if (d + radius <= limit || radius < AREA_STEP) return true;
+    const [ab, bc, ca] = [mid(a, b), mid(b, c), mid(c, a)];
+    return covered(a, ab, ca) && covered(ab, b, bc) && covered(ca, bc, c) && covered(ab, bc, ca);
+  };
+  const n = outline.length;
+  const centre: P = [
+    outline.reduce((sum, p) => sum + p[0], 0) / n,
+    outline.reduce((sum, p) => sum + p[1], 0) / n,
+  ];
+  return outline.every((p, i) => covered(centre, p, outline[(i + 1) % n]!));
 }
 
 /**
  * True when `unit` is within (or, with `wholly`, wholly within) `player`'s creeping
- * overgrowth.
+ * overgrowth: the reaches of all the features with a friendly token, as one area (I829).
  */
 export function inCreepingOvergrowth(
   scenario: Scenario,
@@ -199,21 +306,37 @@ export function inCreepingOvergrowth(
   const range = creepingOvergrowthRange(ids.length);
   if (range === Infinity) return true;
   const fps = unitFootprints(scenario, unit);
-  for (const f of terrainFeatures(scenario, state)) {
-    if (!ids.includes(f.id) || f.unit?.id === unit.id) continue;
-    if (wholly) {
-      if (whollyWithinFeature(scenario, f, fps, range)) return true;
-    } else if (featureDistance(scenario, f, fps) <= range + DIST_EPS) {
-      return true;
-    }
+  const features = terrainFeatures(scenario, state).filter(
+    (f) => ids.includes(f.id) && f.unit?.id !== unit.id,
+  );
+  if (wholly) {
+    return fps.length > 0 && fps.every((fp) => whollyWithinArea(scenario, features, fp, range));
   }
-  return false;
+  return features.some((f) => featureDistance(scenario, f, fps) <= range + DIST_EPS);
+}
+
+/** True when a unit standing on `fps` would be within `player`'s creeping overgrowth. */
+export function footprintsInOvergrowth(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+  fps: readonly Footprint[],
+): boolean {
+  const ids = overgrownTokenIds(scenario, state, player);
+  if (ids.length === 0) return false;
+  const range = creepingOvergrowthRange(ids.length);
+  return (
+    range === Infinity ||
+    terrainFeatures(scenario, state).some(
+      (f) => ids.includes(f.id) && featureDistance(scenario, f, fps) <= range + DIST_EPS,
+    )
+  );
 }
 
 /**
  * The models of a placement that are not wholly within `player`'s creeping overgrowth: every
- * model if there is no token, none under a whole-battlefield range, otherwise the failures
- * measured from the one feature that fits the most models (as `inCreepingOvergrowth` does).
+ * model if there is no token, none under a whole-battlefield range, otherwise those with a part of
+ * their base outside every reach (as `inCreepingOvergrowth` does).
  */
 export function modelsOutsideOvergrowth(
   scenario: Scenario,
@@ -225,15 +348,8 @@ export function modelsOutsideOvergrowth(
   if (ids.length === 0) return models.map((m) => m.i);
   const range = creepingOvergrowthRange(ids.length);
   if (range === Infinity) return [];
-  let best: number[] | null = null;
-  for (const f of terrainFeatures(scenario, state)) {
-    if (!ids.includes(f.id)) continue;
-    const failing = models
-      .filter((m) => !whollyWithinFeature(scenario, f, [m.fp], range))
-      .map((m) => m.i);
-    if (best === null || failing.length < best.length) best = failing;
-  }
-  return best ?? models.map((m) => m.i);
+  const features = terrainFeatures(scenario, state).filter((f) => ids.includes(f.id));
+  return models.filter((m) => !whollyWithinArea(scenario, features, m.fp, range)).map((m) => m.i);
 }
 
 /**

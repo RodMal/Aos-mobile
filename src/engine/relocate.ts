@@ -16,7 +16,7 @@ import {
 } from '../geom/index.js';
 import { activeObjectives } from '../rules/core/objectives.js';
 import { cornerRegions, edgeStrips } from './movement.js';
-import { abilitiesOf, effectsOnUnit } from './abilities/effects.js';
+import { abilitiesOf, effectsOnUnit, unitGrants } from './abilities/effects.js';
 import {
   arcanePredatorPrey,
   DEATHLY_PASSAGE_GAP,
@@ -46,6 +46,7 @@ import {
   COMBAT_RANGE,
   DIST_EPS,
   enemiesInCombat,
+  enemiesOrTerrainWithin,
   enemiesWithin,
   footprintsWithin,
   footprintWhollyWithin,
@@ -87,6 +88,9 @@ export const CHAMELEON_GAP = 9;
 /** Navigate the Tunnels (Caverns of Slaughter): "wholly within 6\" of a different terrain feature with a token" and > 9" from enemies. */
 export const TUNNEL_RANGE = 6;
 export const TUNNEL_GAP = 9;
+/** Eldritch Hunters: from enemy Wizards and Priests, and from every other enemy unit. */
+export const ELDRITCH_NEAR_GAP = 3;
+export const ELDRITCH_FAR_GAP = 9;
 /** Rhythm of the Chase: "within 1\" of the target". */
 export const RHYTHM_RANGE = 1;
 
@@ -96,6 +100,10 @@ export function hasSylvanethAbility(scenario: Scenario, unit: UnitState, id: str
 
 const usable = (scenario: Scenario, unit: UnitState): boolean =>
   unit.status === 'battlefield' && !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
+
+/** Whether an ability in play keeps `unit` from being set up elsewhere (Arcane Osmosis). */
+const mayBeSetUpAgain = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  !unitGrants(scenario, state, unit).cannotBeSetUpElsewhere;
 
 export function usedThisTurn(state: GameState, unit: UnitState, id: string): boolean {
   return (state.players[unit.owner].usedOncePerTurn ?? []).includes(id);
@@ -114,16 +122,20 @@ export function canHuntmaster(scenario: Scenario, state: GameState, unit: UnitSt
     usable(scenario, unit) &&
     unit.charged &&
     hasSylvanethAbility(scenario, unit, HUNTMASTERS_STRIKE_ID) &&
-    !usedThisTurn(state, unit, HUNTMASTERS_STRIKE_ID)
+    !usedThisTurn(state, unit, HUNTMASTERS_STRIKE_ID) &&
+    mayBeSetUpAgain(scenario, state, unit)
   );
 }
 
-/** Rhythm of the Chase: enemy units in combat with `unit`, in a combat phase before any unit has fought; empty if unusable. */
+/**
+ * Rhythm of the Chase: enemy units in combat with `unit`, in a combat phase before any unit has
+ * fought; empty if unusable. Enemy faction terrain within combat range counts (I827), listed last.
+ */
 export function rhythmTargets(scenario: Scenario, state: GameState, unit: UnitState): UnitId[] {
   if (state.phase !== 'combat' || !usable(scenario, unit)) return [];
   if (!hasSylvanethAbility(scenario, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
   if (usedThisTurn(state, unit, RHYTHM_OF_THE_CHASE_ID)) return [];
-  return enemiesInCombat(scenario, state, unit).map((e) => e.id);
+  return enemiesOrTerrainWithin(scenario, state, unit, COMBAT_RANGE).map((e) => e.id);
 }
 
 /**
@@ -143,7 +155,8 @@ export function canShadowcreep(scenario: Scenario, state: GameState, unit: UnitS
     !hasMovedThisPhase(unit) &&
     hasSylvanethAbility(scenario, unit, SHADOWCREEP_ID) &&
     !usedThisTurn(state, unit, SHADOWCREEP_ID) &&
-    inCreepingOvergrowth(scenario, state, unit, unit.owner, true)
+    inCreepingOvergrowth(scenario, state, unit, unit.owner, true) &&
+    mayBeSetUpAgain(scenario, state, unit)
   );
 }
 
@@ -164,6 +177,7 @@ export function realmrootCompanions(
   if (!hasSylvanethAbility(scenario, unit, REALMROOT_GUIDE_ID)) return null;
   if (usedThisBattle(state, unit, REALMROOT_GUIDE_ID)) return null;
   if (!inCreepingOvergrowth(scenario, state, unit, unit.owner, true)) return null;
+  if (!mayBeSetUpAgain(scenario, state, unit)) return null;
   return unitsOf(state, unit.owner)
     .filter(
       (o) =>
@@ -171,7 +185,8 @@ export function realmrootCompanions(
         usable(scenario, o) &&
         !hasMovedThisPhase(o) &&
         hasKeyword(scenario, o, 'SYLVANETH') &&
-        unitsWithin(scenario, unit, o, COMBAT_RANGE),
+        unitsWithin(scenario, unit, o, COMBAT_RANGE) &&
+        mayBeSetUpAgain(scenario, state, o),
     )
     .map((o) => o.id);
 }
@@ -232,6 +247,7 @@ export function canMercilessAmbush(scenario: Scenario, state: GameState, unit: U
   if (unit.chargeDeclared || unit.charged) return false;
   if (unit.moved === 'run' || unit.moved === 'retreat') return false;
   if (inCombat(scenario, state, unit)) return false;
+  if (!mayBeSetUpAgain(scenario, state, unit)) return false;
   if (overgrownTokenIds(scenario, state, unit.owner).length === 0) return false;
   return unitsOf(state, opponent(unit.owner)).some((e) => !isFactionTerrainUnit(scenario, e));
 }
@@ -318,7 +334,8 @@ export function relocateViolations(
   const all = (): number[] => list.map((m) => m.i);
   switch (relocate.kind) {
     case 'huntmaster':
-    case 'realmroot': {
+    case 'realmroot':
+    case 'fade': {
       const outside = modelsOutsideOvergrowth(scenario, state, unit.owner, list);
       if (outside.length > 0) {
         out.push({
@@ -529,6 +546,17 @@ export function relocateViolations(
       if (!enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), COMBAT_RANGE))) {
         out.push({ code: 'TOO_FAR', message: 'Must be set up in combat.', models: all() });
       }
+      const near = relocate.enemyReach;
+      if (
+        near !== undefined &&
+        !enemies.some((e) => footprintsWithin(fps, unitFootprints(scenario, e), near))
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${near}" of an enemy unit.`,
+          models: all(),
+        });
+      }
       break;
     }
     case 'wrath': {
@@ -564,6 +592,13 @@ export function relocateViolations(
           message: `Must be set up wholly within ${range}" of ${anchor?.name ?? 'the target'}.`,
           models: all(),
         });
+      } else if (relocate.mutual && !anchorFps.every((a) => footprintWhollyWithin(a, fps, range))) {
+        // Passage Through the Underworlds: wholly within 6" of each other.
+        out.push({
+          code: 'TOO_FAR',
+          message: `${anchor!.name} must be wholly within ${range}" of it too.`,
+          models: all(),
+        });
       }
       break;
     }
@@ -597,6 +632,29 @@ export function relocateViolations(
       }
       break;
     }
+    case 'eldritch': {
+      // Eldritch Hunters: the 3" from Wizards and Priests is the frame's own gap.
+      const near = unitsOf(state, opponent(unit.owner)).filter(
+        (e) =>
+          e.status === 'battlefield' &&
+          !isFactionTerrainUnit(scenario, e) &&
+          !hasKeyword(scenario, e, 'WIZARD') &&
+          !hasKeyword(scenario, e, 'PRIEST'),
+      );
+      const others = near.flatMap((e) => unitFootprints(scenario, e));
+      const close = list
+        .filter((m) => others.some((o) => footprintGap(m.fp, o) <= ELDRITCH_FAR_GAP + DIST_EPS))
+        .map((m) => m.i);
+      if (close.length > 0) {
+        out.push({
+          code: 'ENEMY_COMBAT_RANGE',
+          message:
+            'Must be set up more than 9" from all enemy units that are not Wizards or Priests.',
+          models: close,
+        });
+      }
+      break;
+    }
     case 'maw': {
       // Step Away from the Maw: wholly within 3" of the Mawpit, from where it stands or stood
       // (a demolished Mawpit's models keep their place) (I305).
@@ -621,6 +679,19 @@ export function relocateViolations(
         out.push({
           code: 'TOO_FAR',
           message: `Must be set up wholly within ${range}" of a terrain feature.`,
+          models: all(),
+        });
+      }
+      // Inghilde, Our Light in the Darkness: the 2 targets within 3" of each other.
+      const other = relocate.near ? state.units[relocate.near.unit] : undefined;
+      if (
+        relocate.near &&
+        other?.status === 'battlefield' &&
+        !footprintsWithin(fps, unitFootprints(scenario, other), relocate.near.range)
+      ) {
+        out.push({
+          code: 'TOO_FAR',
+          message: `Must be set up within ${relocate.near.range}" of ${other.name}.`,
           models: all(),
         });
       }
@@ -776,6 +847,42 @@ function terrainSetUpViolations(
       });
     }
   }
+  if (relocate.outsideEnemyTerritory) {
+    const enemy = scenario.battlefield.territories[scenario.sides[opponent(unit.owner)]];
+    if (!fps.every((fp) => enemy.every((poly) => footprintDistanceToPolygon(fp, poly) > 0))) {
+      out.push({
+        code: 'OUTSIDE_TERRITORY',
+        message: 'Must be set up wholly outside enemy territory.',
+        models,
+      });
+    }
+  }
+  const standing = (ids: readonly UnitId[]): UnitState[] =>
+    ids.flatMap((id) => (state.units[id]?.status === 'battlefield' ? [state.units[id]!] : []));
+  if (relocate.apart) {
+    const { units, range } = relocate.apart;
+    for (const other of standing(units)) {
+      if (other.id === unit.id) continue;
+      if (footprintsWithin(fps, unitFootprints(scenario, other), range)) {
+        out.push({
+          code: 'OVERLAP',
+          message: `Must be set up more than ${range}" from ${other.name}.`,
+          models,
+        });
+        break;
+      }
+    }
+  }
+  if (relocate.nearAny) {
+    const { units, range } = relocate.nearAny;
+    if (!standing(units).some((u) => footprintsWithin(fps, unitFootprints(scenario, u), range))) {
+      out.push({
+        code: 'TOO_FAR',
+        message: `Must be set up within ${range}" of a friendly unit.`,
+        models,
+      });
+    }
+  }
   const anchor = relocate.target ? state.units[relocate.target] : undefined;
   if (anchor && relocate.reach !== undefined) {
     const anchorFps = anchor.models.map((_, i) => modelFootprint(scenario, anchor, i));
@@ -827,7 +934,10 @@ export function relocateGap(kind: Relocation['kind']): number {
       return HUNTMASTER_GAP;
     case 'shadowcreep':
     case 'realmroot':
+    case 'fade':
       return OVERGROWTH_SET_UP_GAP;
+    case 'eldritch':
+      return ELDRITCH_NEAR_GAP;
     case 'chameleon':
       return CHAMELEON_GAP;
     case 'tunnel':

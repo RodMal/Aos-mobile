@@ -18,7 +18,9 @@ import {
   type Polygon,
 } from '../geom/index.js';
 import { battleplanRules, hasBattleplanRules } from '../rules/battleplans/index.js';
-import { boardPolygon, trunkViolations } from './movement.js';
+import { boardPolygon, formatCoherency, trunkViolations } from './movement.js';
+import { coherencyRangeOf } from './abilities/effects.js';
+import { hasTwoPieces } from './abilities/manifestations.js';
 import { canStandOn } from '../data/battlefield.js';
 import {
   aliveIndices,
@@ -82,7 +84,7 @@ function initialModelsAt(
 
 /**
  * Creates all `UnitState`s for both armies (`[0, 1]`), plus each army's `factionTerrain`
- * (if non-null, with `id: "${player}:terrain"`, `armyIndex: -1`) in `status: 'reserve'`,
+ * (if non-null, with `id: "${player}:terrain"`, and `terrain2` for a second piece, `armyIndex: -1`) in `status: 'reserve'`,
  * with initial model coordinates positioned around their home territory centroid.
  */
 export function createReserveUnits(scenario: Scenario): UnitState[] {
@@ -99,23 +101,26 @@ export function createReserveUnits(scenario: Scenario): UnitState[] {
     if (army.factionTerrain) {
       const terrainProfile = army.factionTerrain;
       const bases = terrainProfile.models.map((m) => m.base);
-      units.push({
-        id: `${player}:terrain`,
-        owner: player,
-        profileId: terrainProfile.id,
-        name: terrainProfile.name,
-        armyIndex: -1,
-        models: initialModelsAt(bases, home, facing),
-        damage: 0,
-        status: 'reserve',
-        moved: null,
-        charged: false,
-        shot: false,
-        fought: false,
-        chargeDeclared: false,
-        commandUsed: null,
-        allOutAttack: false,
-      });
+      // A Gloomtide Shipwreck is two scenery pieces, set up one after the other.
+      for (const piece of hasTwoPieces(terrainProfile) ? ['terrain', 'terrain2'] : ['terrain']) {
+        units.push({
+          id: `${player}:${piece}`,
+          owner: player,
+          profileId: terrainProfile.id,
+          name: `${terrainProfile.name}${piece === 'terrain2' ? ' (second piece)' : ''}`,
+          armyIndex: -1,
+          models: initialModelsAt(bases, home, facing),
+          damage: 0,
+          status: 'reserve',
+          moved: null,
+          charged: false,
+          shot: false,
+          fought: false,
+          chargeDeclared: false,
+          commandUsed: null,
+          allOutAttack: false,
+        });
+      }
     }
 
     for (const armyUnit of army.units) {
@@ -212,6 +217,100 @@ export function buildDeploymentFrames(
 
   // Reverse so that top-of-stack (`stack[stack.length - 1]`) is the first unit to deploy.
   return frames.reverse();
+}
+
+/** Prefix of the `choose` value that picks the unit to deploy next. */
+export const DEPLOY_CHOICE = 'deploy:';
+
+function regimentOf(scenario: Scenario, unit: UnitState): number {
+  return scenario.armies[unit.owner].units[unit.armyIndex]?.regiment ?? 0;
+}
+
+interface DeployBlock {
+  owner: PlayerId;
+  regiment: number;
+  /** In stack order: the last frame is the next unit of the block. */
+  frames: Frame[];
+}
+
+/**
+ * The waiting deployment frames cut into one block per regiment, the next to deploy last (stack
+ * order), and the frames under them. Null unless a unit of a regiment is the next to deploy.
+ */
+function deployBlocks(
+  scenario: Scenario,
+  state: GameState,
+): { below: Frame[]; blocks: DeployBlock[] } | null {
+  const blocks: DeployBlock[] = [];
+  const below: Frame[] = [];
+  for (const f of state.stack) {
+    if (f.t !== 'place' || f.reason !== 'deploy') {
+      if (blocks.length > 0) return null; // Something else is to be answered first.
+      below.push(f);
+      continue;
+    }
+    const unit = state.units[f.unit]!;
+    if (profileOf(scenario, unit).isFactionTerrain) return null;
+    const regiment = regimentOf(scenario, unit);
+    const last = blocks[blocks.length - 1];
+    if (last && last.owner === unit.owner && last.regiment === regiment) last.frames.push(f);
+    else blocks.push({ owner: unit.owner, regiment, frames: [f] });
+  }
+  return blocks.length > 0 ? { below, blocks } : null;
+}
+
+/**
+ * The units the deploying player may set up now, by regiment: a player picks any of their
+ * regiments when it is their turn to deploy one, and a regiment that has been begun is finished
+ * before another. Empty when there is only one unit to deploy.
+ */
+export function deployChoices(
+  scenario: Scenario,
+  state: GameState,
+): { regiment: number; units: UnitId[] }[] {
+  const waiting = deployBlocks(scenario, state);
+  if (!waiting) return [];
+  const { blocks } = waiting;
+  const top = blocks[blocks.length - 1]!;
+  const begun = state.deployingRegiment === `${top.owner}:${top.regiment}`;
+  const open = begun ? [top] : blocks.filter((b) => b.owner === top.owner);
+  const out = open
+    .map((b) => ({
+      regiment: b.regiment,
+      units: b.frames.flatMap((f) => (f.t === 'place' ? [f.unit] : [])).reverse(),
+    }))
+    .sort((a, b) => a.regiment - b.regiment);
+  return out.reduce((n, r) => n + r.units.length, 0) > 1 ? out : [];
+}
+
+/**
+ * Makes `unitId` the next unit to deploy: its regiment takes the deploying player's current
+ * turn, and that player's other regiments keep their order in the turns after it. The other
+ * player's order does not change. Returns false when the unit cannot be picked now.
+ */
+export function chooseDeploy(scenario: Scenario, state: GameState, unitId: UnitId): boolean {
+  if (!deployChoices(scenario, state).some((r) => r.units.includes(unitId))) return false;
+  const { below, blocks } = deployBlocks(scenario, state)!;
+  const player = blocks[blocks.length - 1]!.owner;
+  const own = blocks.filter((b) => b.owner === player);
+  const isPick = (f: Frame) => f.t === 'place' && f.unit === unitId;
+  const picked = own.find((b) => b.frames.some(isPick))!;
+  const order = [...own.filter((b) => b !== picked), picked];
+  picked.frames = [...picked.frames.filter((f) => !isPick(f)), picked.frames.find(isPick)!];
+  state.stack = [
+    ...below,
+    ...blocks.flatMap((b) => (b.owner === player ? order.shift()! : b).frames),
+  ];
+  return true;
+}
+
+/** Notes that `unit` has been deployed, so that its regiment is finished before another. */
+export function noteDeployed(scenario: Scenario, state: GameState, unit: UnitState): void {
+  if (!state.stack.some((f) => f.t === 'place' && f.reason === 'deploy')) {
+    delete state.deployingRegiment;
+  } else if (!profileOf(scenario, unit).isFactionTerrain) {
+    state.deployingRegiment = `${unit.owner}:${regimentOf(scenario, unit)}`;
+  }
 }
 
 function footprintToPoint(fp: Footprint, x: number, y: number): number {
@@ -346,14 +445,18 @@ export function checkDeployPlacement(
     });
   }
 
-  const coherency = checkCoherencyFootprints(alive.map((i) => ends.get(i)!));
+  const range = coherencyRangeOf(scenario, unit);
+  const coherency = checkCoherencyFootprints(
+    alive.map((i) => ends.get(i)!),
+    range,
+  );
   if (!coherency.coherent) {
     violations.push({
       code: 'COHERENCY',
       message:
         coherency.required === 2
-          ? 'Each model must be within ½" of two others in its unit.'
-          : 'Each model must be within ½" of another model in its unit.',
+          ? `Each model must be within ${formatCoherency(range)} of two others in its unit.`
+          : `Each model must be within ${formatCoherency(range)} of another model in its unit.`,
       models: coherency.lacking.map((k) => alive[k]!),
     });
   }

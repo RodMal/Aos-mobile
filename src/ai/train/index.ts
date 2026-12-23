@@ -24,8 +24,33 @@ import type { NpcConfig } from '../params/schema.js';
 import { fitLogistic, scaleTo } from './fit.js';
 import { selfPlay, type OrderCounts, type Position, type SelfPlayOptions } from './positions.js';
 
+export { carryForward } from './carry.js';
+export type { GameDigest } from './digest.js';
 export { everyMatchup, matchupEngine, matchupOf, type ListPair } from './engines.js';
-export { ownerGamePositions, parseOwnerGames, type OwnerRecord, type SkipReason } from './games.js';
+export {
+  ownerGamePositions,
+  parseOwnerGames,
+  replayGames,
+  type OwnerRecord,
+  type ReplayedGame,
+  type SkipReason,
+} from './games.js';
+export {
+  compareGame,
+  compareWholeGames,
+  isHeldOutGame,
+  lostGame,
+  lostSelfPlayGame,
+  playOn,
+  summariseLost,
+  turningPoints,
+  turnStarts,
+  withNewDice,
+  type LostComparison,
+  type LostGame,
+  type LostPosition,
+  type LostSummary,
+} from './lost.js';
 export {
   selfPlay,
   selfPlayPositions,
