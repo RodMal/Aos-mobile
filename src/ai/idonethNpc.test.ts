@@ -23,11 +23,12 @@ describe('the NPC plays Idoneth Deepkin (ID8)', () => {
         s = own.apply(s, packOrFallback(own, s, chooseAction)).state;
       }
       expect(s.winner ?? 'none').not.toBe('none');
-      expect([1, 2, 3].map((round) => tideOf(s, 0, round))).toEqual([
+      expect([1, 2].map((round) => tideOf(s, 0, round))).toEqual([
         CONCEALING_TIDE_ID,
         SWIFT_TIDE_ID,
-        SEAS_EMBRACE_ID,
       ]);
+      // With the second turn it begins Concealing Tide at once: Sea's Embrace is for its own turn.
+      expect([SEAS_EMBRACE_ID, CONCEALING_TIDE_ID]).toContain(tideOf(s, 0, 3));
     }
     expect(used.size).toBeGreaterThanOrEqual(5);
   }, 60_000);

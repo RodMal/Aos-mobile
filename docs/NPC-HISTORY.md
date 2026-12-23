@@ -342,7 +342,7 @@ Only the first is settled. The others are within the noise; they stay because th
 
 ## ID8 result (2026-12-23): the NPC plays Idoneth Deepkin
 
-`src/ai/idonethNpc.ts` uses the abilities of the army's units, takes the best target the rules offer first, holds an objective the enemy stands on with the Abyssal Dweller, gives the Scourge of Aqshy Tidecaster's effect to a unit about to fight, and plans the tides: Concealing, Swift, Sea's Embrace, Unpredictable, Inexorable. When the enemy has the first turn of a battle round it begins that round's tide in their hero phase. Everything else is the core NPC's. All games below: the Akhelian Beastmasters list, a deployment phase, champion v5's settings on both sides, both seats, all ten other armies.
+`src/ai/idonethNpc.ts` uses the abilities of the army's units, takes the best target the rules offer first, holds an objective the enemy stands on with the Abyssal Dweller, gives the Scourge of Aqshy Tidecaster's effect to a unit about to fight, and plans the tides: Concealing, Swift, Sea's Embrace, Unpredictable, Inexorable. When the enemy has the first turn of a battle round it begins that round's tide in their hero phase, or Concealing Tide where the plan's tide is for its own turn only. Everything else is the core NPC's. All games below: the Akhelian Beastmasters list (with the ten Namarti Reavers it lost on 2026-12-23 for the December points), a deployment phase, champion v5's settings on both sides, both seats, all ten other armies.
 
 **Which parts help.** 180 games over all the settings in a balanced design (give or take one standard error; positive means better with the part):
 
