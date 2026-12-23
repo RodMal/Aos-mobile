@@ -334,7 +334,9 @@ export function powerThroughTargets(
   unit: UnitState,
 ): UnitId[] {
   if (state.searchTheRuinBlocked?.includes(unit.id)) return [];
-  if (!unit.charged || commandBlocker(scenario, state, unit.owner, 'powerThrough', unit)) return [];
+  // Trick of the Light: the command can be used without having charged.
+  if (!unit.charged && !unitGrants(scenario, state, unit).powerThroughUncharged) return [];
+  if (commandBlocker(scenario, state, unit.owner, 'powerThrough', unit)) return [];
   const myHealth = profileOf(scenario, unit).health;
   const engaged = enemiesInCombat(scenario, state, unit);
   if (engaged.length === 0) return [];

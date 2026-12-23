@@ -251,6 +251,7 @@ export function setUpLimits(
         );
         break;
       case 'terrainSetUp':
+        if (rel.ownTerritory) limits.push('Wholly within your territory');
         if (rel.outsideEnemyTerritory) limits.push('Wholly outside enemy territory');
         if (rel.nearAny) limits.push(`Within ${fmt(rel.nearAny.range)} of one of your units`);
         if (rel.objectiveGap) limits.push(`More than ${fmt(rel.objectiveGap)} from all objectives`);

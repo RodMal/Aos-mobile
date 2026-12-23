@@ -1535,6 +1535,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
     into.freeCommands = [...new Set([...(into.freeCommands ?? []), ...add.freeCommands])];
   }
   if (add.redeployAfterSetUp) into.redeployAfterSetUp = true;
+  if (add.powerThroughUncharged) into.powerThroughUncharged = true;
   if (add.castingBonus) into.castingBonus = (into.castingBonus ?? 0) + add.castingBonus;
   if (add.castOrChantReroll) into.castOrChantReroll = add.castOrChantReroll;
   if (add.chargeReroll) into.chargeReroll = add.chargeReroll;

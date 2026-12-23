@@ -1162,43 +1162,43 @@ Audit of 2026-12-22 (NH2) at the pinned data. Counts: **86 implemented, 0 partly
 
 ## Lumineth Realm-lords: the full range
 
-Audit of 2026-12-23 (LR2) at the pinned data. Counts: **0 implemented, 0 partly, 95 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
+Audit of 2026-12-23 (LR2) at the pinned data. Counts: **35 implemented, 0 partly, 60 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
 
 ### Battle traits and the Shrine Luminor
 
-| Ability           | Source         | BSData id           | Status  | Evidence and gaps | Task |
-| ----------------- | -------------- | ------------------- | ------- | ----------------- | ---- |
-| Depict Rune       |                | d178-fd0d-9ed5-3975 | Missing |                   | LR4  |
-| Shrine Guardian   | Shrine Luminor | 6eb5-ae9d-ad09-61fb | Missing |                   | LR4  |
-| Enter the Shrine  | Shrine Luminor | a2ab-632-ce34-d7e2  | Missing |                   | LR4  |
-| Cleansing Rituals | Shrine Luminor | 31ea-1ccc-4a0-fdc6  | Missing |                   | LR4  |
-| Exit the Shrine   | Shrine Luminor | ed5c-5b99-b41-a9f1  | Missing |                   | LR4  |
+| Ability           | Source         | BSData id           | Status            | Evidence and gaps                        | Task |
+| ----------------- | -------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Depict Rune       |                | d178-fd0d-9ed5-3975 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Shrine Guardian   | Shrine Luminor | 6eb5-ae9d-ad09-61fb | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Enter the Shrine  | Shrine Luminor | a2ab-632-ce34-d7e2  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Cleansing Rituals | Shrine Luminor | 31ea-1ccc-4a0-fdc6  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Exit the Shrine   | Shrine Luminor | ed5c-5b99-b41-a9f1  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
 
 ### Battle formations
 
-| Ability            | Formation            | BSData id           | Status  | Evidence and gaps | Task |
-| ------------------ | -------------------- | ------------------- | ------- | ----------------- | ---- |
-| Arcane Focus       | Scinari Council      | 4593-d3fc-f5bb-b4e3 | Missing |                   | LR4  |
-| Trick of the Light | Pilgrims of Haixiah  | c5c1-9ee-b41e-e2bb  | Missing |                   | LR4  |
-| Strike as One      | Warhost of Duality   | 58e9-8167-aa44-b500 | Missing |                   | LR4  |
-| Ancient Spirits    | Aelementor Guardians | 7b6f-1ed6-7be5-a3e5 | Missing |                   | LR4  |
+| Ability            | Formation            | BSData id           | Status            | Evidence and gaps                        | Task |
+| ------------------ | -------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Arcane Focus       | Scinari Council      | 4593-d3fc-f5bb-b4e3 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Trick of the Light | Pilgrims of Haixiah  | c5c1-9ee-b41e-e2bb  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Strike as One      | Warhost of Duality   | 58e9-8167-aa44-b500 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Ancient Spirits    | Aelementor Guardians | 7b6f-1ed6-7be5-a3e5 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
 
 ### Enhancements
 
-| Ability               | Table               | BSData id           | Status  | Evidence and gaps | Task |
-| --------------------- | ------------------- | ------------------- | ------- | ----------------- | ---- |
-| Flawless Commander    | Heroic Traits       | 424f-ecb-4817-2eb5  | Missing |                   | LR4  |
-| Masterful Tactician   | Heroic Traits       | c2ad-fd41-13a4-5261 | Missing |                   | LR4  |
-| Acolyte of the Runes  | Heroic Traits       | 2bcf-44e6-e1e8-a4ff | Missing |                   | LR4  |
-| Scholar of the Sigils | Heroic Traits       | 4724-42c4-96b8-2c45 | Missing |                   | LR4  |
-| Peerless Swordsman    | Heroic Traits       | 8512-bd9a-1660-d32d | Missing |                   | LR4  |
-| Dispassionate Soul    | Heroic Traits       | db00-c65d-3234-fd9c | Missing |                   | LR4  |
-| Silver Wand           | Artefacts of Power  | cd4e-d13b-7f73-c2f6 | Missing |                   | LR4  |
-| Waystone              | Artefacts of Power  | bf55-c85d-6f2e-3371 | Missing |                   | LR4  |
-| Phoenix Stone         | Artefacts of Power  | 7cdd-1a67-41c3-1518 | Missing |                   | LR4  |
-| Perfect Footwork      | Flawless Manoeuvres | a3a5-6862-7d17-a3b4 | Missing |                   | LR4  |
-| Patient Strike        | Flawless Manoeuvres | af99-e3d6-969e-cef5 | Missing |                   | LR4  |
-| Dazzling Phalanx      | Flawless Manoeuvres | 643b-c2ac-cf89-82bc | Missing |                   | LR4  |
+| Ability               | Table               | BSData id           | Status            | Evidence and gaps                        | Task |
+| --------------------- | ------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Flawless Commander    | Heroic Traits       | 424f-ecb-4817-2eb5  | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Masterful Tactician   | Heroic Traits       | c2ad-fd41-13a4-5261 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Acolyte of the Runes  | Heroic Traits       | 2bcf-44e6-e1e8-a4ff | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Scholar of the Sigils | Heroic Traits       | 4724-42c4-96b8-2c45 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Peerless Swordsman    | Heroic Traits       | 8512-bd9a-1660-d32d | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Dispassionate Soul    | Heroic Traits       | db00-c65d-3234-fd9c | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Silver Wand           | Artefacts of Power  | cd4e-d13b-7f73-c2f6 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Waystone              | Artefacts of Power  | bf55-c85d-6f2e-3371 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Phoenix Stone         | Artefacts of Power  | 7cdd-1a67-41c3-1518 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Perfect Footwork      | Flawless Manoeuvres | a3a5-6862-7d17-a3b4 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Patient Strike        | Flawless Manoeuvres | af99-e3d6-969e-cef5 | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
+| Dazzling Phalanx      | Flawless Manoeuvres | 643b-c2ac-cf89-82bc | Implemented (LR4) | `src/rules/factions/luminethLr4.test.ts` | LR4  |
 
 ### Heroes
 
@@ -1272,22 +1272,22 @@ Audit of 2026-12-23 (LR2) at the pinned data. Counts: **0 implemented, 0 partly,
 
 ### Lores and manifestations
 
-| Ability                      | Source                      | BSData id           | Status  | Evidence and gaps | Task |
-| ---------------------------- | --------------------------- | ------------------- | ------- | ----------------- | ---- |
-| Overwhelming Heat            | Lore of Hysh                | 9f07-7aba-d200-7a8b | Missing |                   | LR7  |
-| Piercing Refraction          | Lore of Hysh                | f9f0-b8e9-fb88-492f | Missing |                   | LR7  |
-| Beacon of Hysh               | Lore of Hysh                | 140b-bb5e-46e-b863  | Missing |                   | LR7  |
-| Elemental Push               | Lore of the Awakened Realms | 3342-08e9-3f0e-8618 | Missing |                   | LR7  |
-| Realmshield                  | Lore of the Awakened Realms | 2902-8773-bf13-1d72 | Missing |                   | LR7  |
-| Focused Erosion              | Lore of the Awakened Realms | 25bd-1411-50ad-55f5 | Missing |                   | LR7  |
-| Summon Hyshian Twinstones    | Manifestations of Hysh      | 5485-9ccc-165a-8cb0 | Missing |                   | LR7  |
-| Summon Rune of Petrification | Manifestations of Hysh      | 58a2-484d-c4f4-e82  | Missing |                   | LR7  |
-| Summon Sanctum of Amyntok    | Manifestations of Hysh      | 9afc-11e3-b867-b8f5 | Missing |                   | LR7  |
-| Reservoir of Power           | Hyshian Twinstones          | bcc3-492a-e846-cab3 | Missing |                   | LR7  |
-| Release Arcane Charge        | Hyshian Twinstones          | de6f-2a80-b2af-97d0 | Missing |                   | LR7  |
-| Turn to Stone                | Rune of Petrification       | 8d31-9528-3294-eb2f | Missing |                   | LR7  |
-| Multiple Parts               | Sanctum of Amyntok          | b3e9-77f2-4a1c-8d05 | Missing |                   | LR7  |
-| Sigil of Yngra               | Sanctum of Amyntok          | 124f-cb83-7925-536d | Missing |                   | LR7  |
+| Ability                      | Source                      | BSData id           | Status            | Evidence and gaps                        | Task |
+| ---------------------------- | --------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Overwhelming Heat            | Lore of Hysh                | 9f07-7aba-d200-7a8b | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Piercing Refraction          | Lore of Hysh                | f9f0-b8e9-fb88-492f | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Beacon of Hysh               | Lore of Hysh                | 140b-bb5e-46e-b863  | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Elemental Push               | Lore of the Awakened Realms | 3342-08e9-3f0e-8618 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Realmshield                  | Lore of the Awakened Realms | 2902-8773-bf13-1d72 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Focused Erosion              | Lore of the Awakened Realms | 25bd-1411-50ad-55f5 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Hyshian Twinstones    | Manifestations of Hysh      | 5485-9ccc-165a-8cb0 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Rune of Petrification | Manifestations of Hysh      | 58a2-484d-c4f4-e82  | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Summon Sanctum of Amyntok    | Manifestations of Hysh      | 9afc-11e3-b867-b8f5 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Reservoir of Power           | Hyshian Twinstones          | bcc3-492a-e846-cab3 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Release Arcane Charge        | Hyshian Twinstones          | de6f-2a80-b2af-97d0 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Turn to Stone                | Rune of Petrification       | 8d31-9528-3294-eb2f | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Multiple Parts               | Sanctum of Amyntok          | b3e9-77f2-4a1c-8d05 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
+| Sigil of Yngra               | Sanctum of Amyntok          | 124f-cb83-7925-536d | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
 
 ## Summoned manifestations
 
