@@ -72,7 +72,7 @@ All 12 GHB 2026-27 battleplans are implemented (`into-the-fire`, `bloodstained-c
 pnpm install
 pnpm check                  # lint, typecheck, unit tests
 SIM_SEEDS=200 pnpm test:sim # full games with invariants
-pnpm test:strength # the champion gate (M5f), about 5 min unsharded while the champion is v0 (400 games)
+pnpm test:strength # the champion gate (M5f), hours unsharded on a version bump: 2,000 games and every army against every other; CI splits it 12 ways (up to 90 min each)
 pnpm test:e2e -- --trace off
 pnpm format
 pnpm dev                    # http://localhost:5173
