@@ -1160,6 +1160,135 @@ Audit of 2026-12-22 (NH2) at the pinned data. Counts: **86 implemented, 0 partly
 | Siphon Souls               | Vault of Souls          | e9c3-54ad-5080-a0f5 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
 | Soul Eruption              | Vault of Souls          | baa8-76f2-219a-5778 | Implemented (NH7)       | `src/rules/factions/nighthauntNh7.test.ts` | NH7  |
 
+## Lumineth Realm-lords: the full range
+
+Audit of 2026-12-23 (LR2) at the pinned data. Counts: **0 implemented, 0 partly, 95 missing** (95 rows; not in the Counts line at the top). Readings from I950 are in `docs/factions/lumineth-realm-lords.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Shrine Luminor
+
+| Ability           | Source         | BSData id           | Status  | Evidence and gaps | Task |
+| ----------------- | -------------- | ------------------- | ------- | ----------------- | ---- |
+| Depict Rune       |                | d178-fd0d-9ed5-3975 | Missing |                   | LR4  |
+| Shrine Guardian   | Shrine Luminor | 6eb5-ae9d-ad09-61fb | Missing |                   | LR4  |
+| Enter the Shrine  | Shrine Luminor | a2ab-632-ce34-d7e2  | Missing |                   | LR4  |
+| Cleansing Rituals | Shrine Luminor | 31ea-1ccc-4a0-fdc6  | Missing |                   | LR4  |
+| Exit the Shrine   | Shrine Luminor | ed5c-5b99-b41-a9f1  | Missing |                   | LR4  |
+
+### Battle formations
+
+| Ability            | Formation            | BSData id           | Status  | Evidence and gaps | Task |
+| ------------------ | -------------------- | ------------------- | ------- | ----------------- | ---- |
+| Arcane Focus       | Scinari Council      | 4593-d3fc-f5bb-b4e3 | Missing |                   | LR4  |
+| Trick of the Light | Pilgrims of Haixiah  | c5c1-9ee-b41e-e2bb  | Missing |                   | LR4  |
+| Strike as One      | Warhost of Duality   | 58e9-8167-aa44-b500 | Missing |                   | LR4  |
+| Ancient Spirits    | Aelementor Guardians | 7b6f-1ed6-7be5-a3e5 | Missing |                   | LR4  |
+
+### Enhancements
+
+| Ability               | Table               | BSData id           | Status  | Evidence and gaps | Task |
+| --------------------- | ------------------- | ------------------- | ------- | ----------------- | ---- |
+| Flawless Commander    | Heroic Traits       | 424f-ecb-4817-2eb5  | Missing |                   | LR4  |
+| Masterful Tactician   | Heroic Traits       | c2ad-fd41-13a4-5261 | Missing |                   | LR4  |
+| Acolyte of the Runes  | Heroic Traits       | 2bcf-44e6-e1e8-a4ff | Missing |                   | LR4  |
+| Scholar of the Sigils | Heroic Traits       | 4724-42c4-96b8-2c45 | Missing |                   | LR4  |
+| Peerless Swordsman    | Heroic Traits       | 8512-bd9a-1660-d32d | Missing |                   | LR4  |
+| Dispassionate Soul    | Heroic Traits       | db00-c65d-3234-fd9c | Missing |                   | LR4  |
+| Silver Wand           | Artefacts of Power  | cd4e-d13b-7f73-c2f6 | Missing |                   | LR4  |
+| Waystone              | Artefacts of Power  | bf55-c85d-6f2e-3371 | Missing |                   | LR4  |
+| Phoenix Stone         | Artefacts of Power  | 7cdd-1a67-41c3-1518 | Missing |                   | LR4  |
+| Perfect Footwork      | Flawless Manoeuvres | a3a5-6862-7d17-a3b4 | Missing |                   | LR4  |
+| Patient Strike        | Flawless Manoeuvres | af99-e3d6-969e-cef5 | Missing |                   | LR4  |
+| Dazzling Phalanx      | Flawless Manoeuvres | 643b-c2ac-cf89-82bc | Missing |                   | LR4  |
+
+### Heroes
+
+| Ability                       | Unit                                         | BSData id           | Status  | Evidence and gaps | Task |
+| ----------------------------- | -------------------------------------------- | ------------------- | ------- | ----------------- | ---- |
+| Strength of Stone             | Alarith Stonemage                            | 900d-e16e-8651-9da4 | Missing |                   | LR5  |
+| Raise the Earth               | Alarith Stonemage                            | 57b3-5b0e-fa2e-7d8c | Missing |                   | LR5  |
+| Elemental Endurance           | Alarith Stonemage (Scourge of Aqshy)         | 9755-b38b-e72b-63e1 | Missing |                   | LR5  |
+| Earth's Grip                  | Alarith Stonemage (Scourge of Aqshy)         | 4e29-54e9-a97d-deb1 | Missing |                   | LR5  |
+| Battle Damaged                | Archmage Teclis and Celennar, Spirit of Hysh | b80d-a5c8-40eb-e907 | Missing |                   | LR5  |
+| Aura of Celennar              | Archmage Teclis and Celennar, Spirit of Hysh | e528-7901-d649-e45a | Missing |                   | LR5  |
+| Archmage                      | Archmage Teclis and Celennar, Spirit of Hysh | 29d1-1e69-16f6-d780 | Missing |                   | LR5  |
+| Discs of the Aelementiri      | Archmage Teclis and Celennar, Spirit of Hysh | 599f-e356-c903-3bf1 | Missing |                   | LR5  |
+| The Light of Truth            | Archmage Teclis and Celennar, Spirit of Hysh | 70fe-927c-e02c-51c8 | Missing |                   | LR5  |
+| Battle Damaged                | Avalenor, the Stoneheart King                | dc5b-fe73-4964-3e30 | Missing |                   | LR5  |
+| Call of the Mountains         | Avalenor, the Stoneheart King                | 144b-b2e8-1747-bfb  | Missing |                   | LR5  |
+| Unbreakable Bulwark           | Avalenor, the Stoneheart King                | 9158-802e-d799-61b6 | Missing |                   | LR5  |
+| With the Force of a Landslide | Avalenor, the Stoneheart King                | 8336-535a-b79f-460e | Missing |                   | LR5  |
+| Total Eclipse                 | Ellania and Ellathor, Eclipsian Warsages     | f3bc-390c-fa13-42f1 | Missing |                   | LR5  |
+| Equal Prodigies               | Ellania and Ellathor, Eclipsian Warsages     | 7554-33eb-d12a-df05 | Missing |                   | LR5  |
+| Sudden Translocation          | Ellania and Ellathor, Eclipsian Warsages     | 819c-d248-d0cc-e6fa | Missing |                   | LR5  |
+| Windleap                      | Hurakan Windmage                             | 7627-b97a-d981-e139 | Missing |                   | LR5  |
+| Transporting Vortex           | Hurakan Windmage                             | 91a9-ff0b-2090-d419 | Missing |                   | LR5  |
+| Focused Fury                  | Lyrior Uthralle, Warden of Ymetrica          | 9488-f9c5-3b53-9c80 | Missing |                   | LR5  |
+| Champion of the Lord Phoenix  | Lyrior Uthralle, Warden of Ymetrica          | 748e-d141-8078-193f | Missing |                   | LR5  |
+| Realmscribe                   | Scinari Calligrave                           | bc86-8dd5-7f16-d5cb | Missing |                   | LR5  |
+| Darkness of the Soul          | Scinari Cathallar                            | e0f9-31c-a32b-adc0  | Missing |                   | LR5  |
+| Rune of Enthlai               | Scinari Enlightener                          | 6c57-5aa5-62dc-3159 | Missing |                   | LR5  |
+| Clarity of Thought            | Scinari Enlightener                          | c834-b51f-1c56-d710 | Missing |                   | LR5  |
+| Arcane Discovery              | Scinari Loreseeker                           | 57de-a9ce-2216-b1ed | Missing |                   | LR5  |
+| Independent Operative         | Scinari Loreseeker                           | bd1-7b93-5cef-da    | Missing |                   | LR5  |
+| Arcane Nullification          | Scinari Loreseeker (Scourge of Aqshy)        | 92d3-dbc4-c430-6bdd | Missing |                   | LR5  |
+| Leashed Fury                  | Scinari Loreseeker (Scourge of Aqshy)        | c7a9-83a3-a796-8d4c | Missing |                   | LR5  |
+| Call of the Winds             | Sevireth, Lord of the Seventh Wind           | c11a-28a1-b9ae-21b3 | Missing |                   | LR5  |
+| Searing Desert Winds          | Sevireth, Lord of the Seventh Wind           | b5d8-e3c9-dc3e-4839 | Missing |                   | LR5  |
+| Spirit of the Wind            | Sevireth, Lord of the Seventh Wind           | a0c0-2a35-9c4e-77c3 | Missing |                   | LR5  |
+| Supreme Swordmaster           | The Light of Eltharion                       | 74ce-4351-6098-e240 | Missing |                   | LR5  |
+| Valorous Intervention         | The Light of Eltharion                       | ad4-642e-e6f1-aa39  | Missing |                   | LR5  |
+| World Banner                  | Vanari Bannerblade                           | 1317-908b-4b7c-985a | Missing |                   | LR5  |
+| Shining Example               | Vanari Lord Regent                           | 6b0c-5e08-a9d0-0b64 | Missing |                   | LR5  |
+| Wall of Blades                | Vanari Lord Regent                           | 58df-0773-db4d-95e3 | Missing |                   | LR5  |
+| Lead the Charge               | Vanari Lord Regent on Lightcourser           | 86ff-4710-5192-752e | Missing |                   | LR5  |
+| Purest Aetherquartz           | Vanari Lord Regent on Lightcourser           | c2bf-62a8-5c30-a94c | Missing |                   | LR5  |
+
+### Other units
+
+| Ability                           | Unit                           | BSData id           | Status  | Evidence and gaps | Task |
+| --------------------------------- | ------------------------------ | ------------------- | ------- | ----------------- | ---- |
+| Battle Damaged                    | Alarith Spirit of the Mountain | ebe4-5140-d5bd-1f50 | Missing |                   | LR6  |
+| Rain of Stone                     | Alarith Spirit of the Mountain | 6991-4501-7520-7dca | Missing |                   | LR6  |
+| With the Force of a Landslide     | Alarith Spirit of the Mountain | 0405-956c-eb14-4cfe | Missing |                   | LR6  |
+| Fortitude of the Earth            | Alarith Stoneguard             | 5231-14f6-329-5ebf  | Missing |                   | LR6  |
+| Hunters of Majestic Beasts        | Hurakan Spirit of the Wind     | 965b-3fe1-c946-840  | Missing |                   | LR6  |
+| Spirit of the Wind                | Hurakan Spirit of the Wind     | bbae-ee18-f5c3-dcfb | Missing |                   | LR6  |
+| Hurricane Winds                   | Hurakan Spirit of the Wind     | 72a2-7f6c-d0f1-17ab | Missing |                   | LR6  |
+| Guided by the Winds               | Hurakan Windchargers           | 4fe5-37cf-a30c-9ccb | Missing |                   | LR6  |
+| Myari Lightcaller                 | Myari's Purifiers              | 64e8-a333-6ce7-6f27 | Missing |                   | LR6  |
+| Dazzling Light                    | Myari's Purifiers              | e4ce-87d6-131f-0be6 | Missing |                   | LR6  |
+| Masters of the Zephyr             | Thyrielle's Zephyrites         | 7aed-2f34-7736-ff5a | Missing |                   | LR6  |
+| One with the Wind                 | Thyrielle's Zephyrites         | 7f0e-1612-ef0d-39c6 | Missing |                   | LR6  |
+| The Living Gale                   | Thyrielle's Zephyrites         | c870-8a19-5527-46b7 | Missing |                   | LR6  |
+| Lofted Shots                      | Vanari Auralan Sentinels       | 2704-8af1-c649-a984 | Missing |                   | LR6  |
+| Anticipated Strike                | Vanari Auralan Wardens         | b19f-515c-7a11-3fd9 | Missing |                   | LR6  |
+| Masters of Combat                 | Vanari Bladelords              | 5147-da36-b105-675b | Missing |                   | LR6  |
+| Guardians of the Scinari          | Vanari Bladelords              | 3dd8-7bf5-1be7-fdac | Missing |                   | LR6  |
+| Dawnrider Charge                  | Vanari Dawnriders              | 9151-ceda-9ecf-de24 | Missing |                   | LR6  |
+| Blinding Bolts                    | Vanari Starshard Ballista      | 828b-2328-c7a1-20aa | Missing |                   | LR6  |
+| Scryhawks                         | Vanari Starshard Ballista      | c482-2503-bb47-ebe6 | Missing |                   | LR6  |
+| Relentless as the Driving Current | Ydrilan Riverblades            | d2a4-c3b8-7540-3ede | Missing |                   | LR6  |
+| Travel the Waterways              | Ydrilan Riverblades            | dcb0-8779-2edb-4133 | Missing |                   | LR6  |
+
+### Lores and manifestations
+
+| Ability                      | Source                      | BSData id           | Status  | Evidence and gaps | Task |
+| ---------------------------- | --------------------------- | ------------------- | ------- | ----------------- | ---- |
+| Overwhelming Heat            | Lore of Hysh                | 9f07-7aba-d200-7a8b | Missing |                   | LR7  |
+| Piercing Refraction          | Lore of Hysh                | f9f0-b8e9-fb88-492f | Missing |                   | LR7  |
+| Beacon of Hysh               | Lore of Hysh                | 140b-bb5e-46e-b863  | Missing |                   | LR7  |
+| Elemental Push               | Lore of the Awakened Realms | 3342-08e9-3f0e-8618 | Missing |                   | LR7  |
+| Realmshield                  | Lore of the Awakened Realms | 2902-8773-bf13-1d72 | Missing |                   | LR7  |
+| Focused Erosion              | Lore of the Awakened Realms | 25bd-1411-50ad-55f5 | Missing |                   | LR7  |
+| Summon Hyshian Twinstones    | Manifestations of Hysh      | 5485-9ccc-165a-8cb0 | Missing |                   | LR7  |
+| Summon Rune of Petrification | Manifestations of Hysh      | 58a2-484d-c4f4-e82  | Missing |                   | LR7  |
+| Summon Sanctum of Amyntok    | Manifestations of Hysh      | 9afc-11e3-b867-b8f5 | Missing |                   | LR7  |
+| Reservoir of Power           | Hyshian Twinstones          | bcc3-492a-e846-cab3 | Missing |                   | LR7  |
+| Release Arcane Charge        | Hyshian Twinstones          | de6f-2a80-b2af-97d0 | Missing |                   | LR7  |
+| Turn to Stone                | Rune of Petrification       | 8d31-9528-3294-eb2f | Missing |                   | LR7  |
+| Multiple Parts               | Sanctum of Amyntok          | b3e9-77f2-4a1c-8d05 | Missing |                   | LR7  |
+| Sigil of Yngra               | Sanctum of Amyntok          | 124f-cb83-7925-536d | Missing |                   | LR7  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

@@ -31,7 +31,7 @@ describe('no real player names (I123)', () => {
   it('built-in lists are named for their army', () => {
     for (const list of BUILT_IN_LISTS)
       expect(list.title).toMatch(
-        /^(Sylvaneth|Seraphon|Daughters of Khaine|Cities of Sigmar|Ogor Mawtribes|Blades of Khorne|Disciples of Tzeentch|Khazalite Holds|Nighthaunt)\b/,
+        /^(Sylvaneth|Seraphon|Daughters of Khaine|Cities of Sigmar|Ogor Mawtribes|Blades of Khorne|Disciples of Tzeentch|Khazalite Holds|Nighthaunt|Lumineth Realm-lords)\b/,
       );
   });
 });
