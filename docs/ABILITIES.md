@@ -1289,6 +1289,118 @@ Audit of 2026-12-23 (LR2) at the pinned data. Counts: **95 implemented, 0 partly
 | Multiple Parts               | Sanctum of Amyntok          | b3e9-77f2-4a1c-8d05 | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
 | Sigil of Yngra               | Sanctum of Amyntok          | 124f-cb83-7925-536d | Implemented (LR7) | `src/rules/factions/luminethLr7.test.ts` | LR7  |
 
+## Idoneth Deepkin: the full range
+
+Audit of 2026-12-23 (ID2) at the pinned data. Counts: **0 implemented, 0 partly, 78 missing** (78 rows; not in the Counts line at the top). Readings from I975 are in `docs/factions/idoneth-deepkin.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Gloomtide Shipwreck
+
+| Ability               | Source              | BSData id           | Status  | Evidence and gaps | Task |
+| --------------------- | ------------------- | ------------------- | ------- | ----------------- | ---- |
+| Concealing Tide       |                     | be04-5479-f37e-a203 | Missing |                   | ID4  |
+| Swift Tide            |                     | 0656-4279-7aec-d19b | Missing |                   | ID4  |
+| Sea's Embrace         |                     | 12ed-8fb6-93d4-18ac | Missing |                   | ID4  |
+| Unpredictable Tide    |                     | ad82-dde8-cdb2-9eb5 | Missing |                   | ID4  |
+| Inexorable Tide       |                     | 6721-3e17-45cb-be45 | Missing |                   | ID4  |
+| Storm's Wrath         |                     | 5c7e-29d4-002d-d8f9 | Missing |                   | ID4  |
+| Twin Tides            |                     | 1fbe-750e-1ee9-8f54 | Missing |                   | ID4  |
+| Rise from the Depths  | Gloomtide Shipwreck | 85e9-b38c-d016-840b | Missing |                   | ID4  |
+| Guardians of the Deep | Gloomtide Shipwreck | f97b-a741-5349-16e4 | Missing |                   | ID4  |
+| Phantasmal Ruin       | Gloomtide Shipwreck | e135-2afc-f787-00c9 | Missing |                   | ID4  |
+
+### Battle formations
+
+| Ability             | Formation             | BSData id           | Status  | Evidence and gaps | Task |
+| ------------------- | --------------------- | ------------------- | ------- | ----------------- | ---- |
+| Fade Like Mist      | Soul-raid Ambushers   | 75ec-ad60-112f-f8d5 | Missing |                   | ID4  |
+| Surge Forward       | Namarti Corps         | f4cc-a442-af58-79e3 | Missing |                   | ID4  |
+| Wisdom of the Deep  | Isharann Council      | f7d1-e7a5-a821-195c | Missing |                   | ID4  |
+| Ferocious Predators | Akhelian Beastmasters | d772-f817-c14b-cc40 | Missing |                   | ID4  |
+
+### Enhancements
+
+| Ability                | Table               | BSData id           | Status  | Evidence and gaps | Task |
+| ---------------------- | ------------------- | ------------------- | ------- | ----------------- | ---- |
+| Form of the Fangmora   | Heroic Traits       | 747c-225e-79b5-2c16 | Missing |                   | ID4  |
+| Nightmare Legacy       | Heroic Traits       | aa8e-356f-d05e-c83  | Missing |                   | ID4  |
+| Hunter of Souls        | Heroic Traits       | dd1b-63d0-f7bb-a019 | Missing |                   | ID4  |
+| Abyssal Dweller        | Heroic Traits       | 833d-c45f-18dd-7233 | Missing |                   | ID4  |
+| Cursed Lineage         | Heroic Traits       | 9509-14ba-a28f-9fb0 | Missing |                   | ID4  |
+| Adherent of Kir-Nadarr | Heroic Traits       | 5184-cf50-543b-115c | Missing |                   | ID4  |
+| Lifekelp Pod           | Artefacts of Power  | d09c-a1b3-e4bc-6a34 | Missing |                   | ID4  |
+| Dritchleech            | Artefacts of Power  | e5f2-76b5-1f9f-147  | Missing |                   | ID4  |
+| Armour of the Cythai   | Artefacts of Power  | 22dd-2e7f-97b6-7ecd | Missing |                   | ID4  |
+| Ironshell Barnacles    | Ethersea Companions | 32a8-214e-708a-8f7c | Missing |                   | ID4  |
+| Stonefoot Anemone      | Ethersea Companions | 91d1-e6ed-19c3-869c | Missing |                   | ID4  |
+| Aqshian Sea Nettles    | Ethersea Companions | ed84-ee53-0b23-db94 | Missing |                   | ID4  |
+
+### Heroes
+
+| Ability                         | Unit                                     | BSData id           | Status  | Evidence and gaps | Task |
+| ------------------------------- | ---------------------------------------- | ------------------- | ------- | ----------------- | ---- |
+| Wave Rider                      | Akhelian King                            | df2f-c342-ce81-6eb9 | Missing |                   | ID5  |
+| Crest of the Wave               | Akhelian King                            | b5af-fe01-6e8c-7afd | Missing |                   | ID5  |
+| Thrallmaster                    | Akhelian Thrallmaster                    | 288-aa7c-ea43-2b67  | Missing |                   | ID5  |
+| Akhelian Insights               | Akhelian Thrallmaster                    | 25-a26-e82a-5d1a    | Missing |                   | ID5  |
+| Dormant Energies                | Eidolon of Mathlann, Aspect of the Sea   | ea29-2d7a-119b-1f55 | Missing |                   | ID5  |
+| Tranquillity of the Abyss       | Eidolon of Mathlann, Aspect of the Sea   | bdc5-8eff-df89-9964 | Missing |                   | ID5  |
+| Vengeful Waves                  | Eidolon of Mathlann, Aspect of the Sea   | e4e4-d59c-32a1-ed71 | Missing |                   | ID5  |
+| Tsunami of Terror               | Eidolon of Mathlann, Aspect of the Sea   | d4b3-bede-2080-6771 | Missing |                   | ID5  |
+| Drench With Hate                | Eidolon of Mathlann, Aspect of the Storm | b507-23d7-e519-69a0 | Missing |                   | ID5  |
+| Crashing Upon the Foe           | Eidolon of Mathlann, Aspect of the Storm | 3e12-4a6f-5779-f168 | Missing |                   | ID5  |
+| Pulled Into the Depths          | Eidolon of Mathlann, Aspect of the Storm | 916b-d72b-8ac8-efa3 | Missing |                   | ID5  |
+| The Surging Sea                 | Ikon of the Sea                          | ce62-bd37-6e12-5a87 | Missing |                   | ID5  |
+| Rapid Approach                  | Ikon of the Sea                          | a726-0d53-4693-99cc | Missing |                   | ID5  |
+| Storm of Blades                 | Ikon of the Storm                        | 20f6-1028-da75-9e2b | Missing |                   | ID5  |
+| Whirlpool's Fury                | Ikon of the Storm                        | 2ebc-7312-3b2a-5b80 | Missing |                   | ID5  |
+| Lurelight                       | Isharann Soulrender                      | 6822-231b-cd10-d7f0 | Missing |                   | ID5  |
+| Hangman's Knot                  | Isharann Soulrender                      | 15ce-dda6-8aec-5f94 | Missing |                   | ID5  |
+| Finder of Ways                  | Isharann Soulscryer                      | 56b0-5ffe-baa0-cc9f | Missing |                   | ID5  |
+| Master of the Ethersea          | Isharann Tidecaster                      | f8b2-2fb-40e5-2523  | Missing |                   | ID5  |
+| Master of the Ethersea          | Isharann Tidecaster (Scourge of Aqshy)   | 09c1-5b91-87c6-292c | Missing |                   | ID5  |
+| Fount of Willpower              | Lotann, Warden of the Soul Ledgers       | 9b53-a348-d9e3-1988 | Missing |                   | ID5  |
+| Catalogue of Souls              | Lotann, Warden of the Soul Ledgers       | 2bdb-3ae0-8d10-2ab0 | Missing |                   | ID5  |
+| Empowered by Memory             | Lotann, Warden of the Soul Ledgers       | 8df6-a78f-8299-c7c6 | Missing |                   | ID5  |
+| Siren Song of The Abyss         | Mathaela, Oracle of the Abyss            | 50e1-8aa1-f3a6-c6c5 | Missing |                   | ID5  |
+| Crushing Pressure               | Mathaela, Oracle of the Abyss            | ac62-c51d-02e8-6c17 | Missing |                   | ID5  |
+| First Among Akhelians           | Volturnos, High King of the Deep         | 97b1-a57f-b683-7dcb | Missing |                   | ID5  |
+| Cealith, the High King's Shield | Volturnos, High King of the Deep         | 349-2ec8-553b-a79f  | Missing |                   | ID5  |
+| Supreme Lord of Tides           | Volturnos, High King of the Deep         | 4a58-cfb1-b050-ea5f | Missing |                   | ID5  |
+
+### Other units
+
+| Ability                | Unit                               | BSData id           | Status  | Evidence and gaps | Task |
+| ---------------------- | ---------------------------------- | ------------------- | ------- | ----------------- | ---- |
+| Bloodthirsty Predators | Akhelian Allopex                   | 18ca-bbfb-252e-5c71 | Missing |                   | ID6  |
+| Ensnared               | Akhelian Allopex                   | cfad-ba76-9875-dd41 | Missing |                   | ID6  |
+| Biovoltaic Barrier     | Akhelian Ishlaen Guard             | 67fa-3db5-3c43-c34f | Missing |                   | ID6  |
+| Galv-shields           | Akhelian Ishlaen Guard             | 4274-ed8e-5815-d0fe | Missing |                   | ID6  |
+| Battle Damaged         | Akhelian Leviadon                  | 83ec-58bc-6d33-84ac | Missing |                   | ID6  |
+| Crushing Charge        | Akhelian Leviadon                  | 7cb3-9008-5a96-65a7 | Missing |                   | ID6  |
+| Void Drum              | Akhelian Leviadon                  | 90b2-7571-4a7c-ab17 | Missing |                   | ID6  |
+| Biovoltaic Blast       | Akhelian Morrsarr Guard            | d3ed-4483-2a5c-a44a | Missing |                   | ID6  |
+| Phase Ink              | Cyreni's Razors                    | ce1e-533b-1fb6-8082 | Missing |                   | ID6  |
+| Cyreni of the Abyss    | Cyreni's Razors                    | 70c4-30c9-c5eb-247b | Missing |                   | ID6  |
+| Elathain's Lurelight   | Elathain's Soulraid                | b043-a50b-d1ab-a517 | Missing |                   | ID6  |
+| Soulnet                | Elathain's Soulraid                | 8c00-1552-e3f6-0e35 | Missing |                   | ID6  |
+| Strike On the Move     | Namarti Reavers                    | da90-35ac-6d74-ccf4 | Missing |                   | ID6  |
+| Merciless Hunters      | Namarti Reavers (Scourge of Aqshy) | 2963-3dad-2499-f244 | Missing |                   | ID6  |
+| Sweeping Blows         | Namarti Thralls                    | 3782-7a87-8350-a8d8 | Missing |                   | ID6  |
+
+### Lores and manifestations
+
+| Ability                      | Source                | BSData id           | Status  | Evidence and gaps | Task |
+| ---------------------------- | --------------------- | ------------------- | ------- | ----------------- | ---- |
+| Counter-current              | Lore of the Deeps     | 778c-2469-85cc-1214 | Missing |                   | ID7  |
+| Pressure of the Deep         | Lore of the Deeps     | d6cf-bfd1-e0eb-86fb | Missing |                   | ID7  |
+| Steed of Tides               | Lore of the Deeps     | 87cb-8bfd-ab34-9bc3 | Missing |                   | ID7  |
+| Summon Incarnate of the Deep | Lore of the Abyss     | a3c1-5eef-3417-080f | Missing |                   | ID7  |
+| Crushing Coil                | Abyssal Tendril       | 3998-27ac-3099-5966 | Missing |                   | ID7  |
+| Watery Clutch                | Abyssal Tendril       | 6024-5e68-fd77-b0d2 | Missing |                   | ID7  |
+| Surrender to the Sea         | Incarnate of the Deep | 32a1-55c0-e4b3-fe71 | Missing |                   | ID7  |
+| Grasping Tendrils            | Incarnate of the Deep | 7496-ba44-98bd-da2f | Missing |                   | ID7  |
+| Wild Form                    | Incarnate of the Deep | cf59-e609-1520-5a5c | Missing |                   | ID7  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

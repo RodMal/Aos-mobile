@@ -5,6 +5,7 @@ import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import bladesOfKhorneJson from '../../data/factions/blades-of-khorne.json';
 import disciplesOfTzeentchJson from '../../data/factions/disciples-of-tzeentch.json';
+import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
 import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
 import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
 import nighthauntJson from '../../data/factions/nighthaunt.json';
@@ -29,7 +30,8 @@ export type CoreFactionSlug =
   | 'disciples-of-tzeentch'
   | 'khazalite-holds'
   | 'nighthaunt'
-  | 'lumineth-realm-lords';
+  | 'lumineth-realm-lords'
+  | 'idoneth-deepkin';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -49,6 +51,7 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'khazalite-holds',
   'nighthaunt',
   'lumineth-realm-lords',
+  'idoneth-deepkin',
 ];
 
 export interface Lore {
@@ -84,6 +87,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
   'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
   nighthaunt: withPointsUpdate('nighthaunt', nighthauntJson as unknown as Faction),
   'lumineth-realm-lords': luminethRealmLordsJson as unknown as Faction,
+  'idoneth-deepkin': idonethDeepkinJson as unknown as Faction,
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

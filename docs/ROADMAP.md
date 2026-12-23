@@ -30,6 +30,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 12. Khazalite Holds, the eighth faction (owner, 2026-12-22: "needs to be priority and fully implemented"): plan in `docs/factions/khazalite-holds.md`, tasks KH1 to KH9, ahead of the other faction work. **Done 2026-12-22**: all 129 audited abilities implemented, the owner's Boats and Hoes list built in, the NPC plays it (KH8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 13. Nighthaunt, the ninth faction (owner, 2026-12-22: "Add nighthaunt as the next faction"): plan in `docs/factions/nighthaunt.md`, tasks NH1 to NH9, beside Seraphon. **Done 2026-12-22**: all 86 audited abilities implemented, the owner's Quicksilver Gheists list built in, the NPC plays it (NH8). With it came the battle tactic card Scorched Earth (December 2026 update, SE1), for every army. The owner plays one game with it on a phone; each issue becomes a backlog task.
 14. Lumineth Realm-lords, the tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"): plan in `docs/factions/lumineth-realm-lords.md`, tasks LR1 to LR9. **Done 2026-12-23**: all 95 audited abilities implemented, a tournament winner's Aelementor Guardians list built in, the NPC plays it (LR8). The owner plays one game with it on a phone; each issue becomes a backlog task.
+15. Idoneth Deepkin, the eleventh faction (owner, 2026-12-23: "followed by Idoneth Deepkin"): plan in `docs/factions/idoneth-deepkin.md`, tasks ID1 to ID8.
 
 ## Army lists
 
@@ -40,3 +41,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Khazalite Holds:** the owner's Boats and Hoes list (1990 points, 46 models). In `src/data/lists.ts`.
 - **Nighthaunt:** the owner's Quicksilver Gheists list (1960 points, 82 models). In `src/data/lists.ts`.
 - **Lumineth Realm-lords:** Aelementor Guardians, an undefeated tournament list of late October 2026 (2000 points, 40 models). In `src/data/lists.ts`.
+- **Idoneth Deepkin:** Akhelian Beastmasters, 6 wins of 8 at the World Championships of early December 2026 (1990 points, 47 models). In `src/data/lists.ts`.
