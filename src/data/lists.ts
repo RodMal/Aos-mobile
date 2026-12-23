@@ -649,8 +649,8 @@ export const LUMINETH_AELEMENTOR_GUARDIANS: ArmyList = {
 /**
  * The default Idoneth Deepkin list (ID2). The owner has none and asked for a strong tournament
  * list (2026-12-23): this one won its group 4-0 and finished 17th of 325, with 6 wins of 8, at the World
- * Championships of early December 2026. It is 1990 points in the pinned data: 1950 for the units,
- * 20 for the formation and 20 for the Ironshell Barnacles.
+ * Championships of early December 2026. At the December 2026 points it would be 130 over, so it is
+ * without its unit of ten Namarti Reavers (the owner's pick, 2026-12-23), and exactly 2000.
  */
 export const IDONETH_AKHELIAN_BEASTMASTERS: ArmyList = {
   id: 'idoneth-akhelian-beastmasters',
@@ -678,7 +678,6 @@ export const IDONETH_AKHELIAN_BEASTMASTERS: ArmyList = {
     },
     { name: 'Akhelian Allopex', regiment: 1, weapons: { 'Razorshell Harpoon': 1 } },
     { name: 'Namarti Reavers (Scourge of Aqshy)', regiment: 1, reinforced: true },
-    { name: 'Namarti Reavers (Scourge of Aqshy)', regiment: 1 },
   ],
   factionTerrain: 'Gloomtide Shipwreck',
 };

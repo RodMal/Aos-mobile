@@ -8,7 +8,7 @@ The tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Id
 - **Full range**: every warscroll (the two Legends units included), the battle trait, formations, enhancements and lores. No Regiments of Renown and no Armies of Renown (Aelementiri Conclave, Vanari Paragons), as for the other factions.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every LR task.
 - **Readings** take I-numbers I950 to I999. Until the rulings file is split (PR 261) they are kept in this file, under "Readings".
-- **Points** are the pinned data's (November 2026). December's come with FW1.
+- **Points** are the pinned data's (November 2026), with December's on top in `src/data/pointsUpdate.ts` (owner, 2026-12-23: "Yes, do both"; I299). The built-in list costs the same.
 
 ## What the data holds
 
