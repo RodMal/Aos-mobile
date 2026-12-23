@@ -36,6 +36,7 @@ import {
 import { mustMoveAlongBlade, passedAcross, SCYTHING_REACH, sweepKind } from '../engine/sweep.js';
 import { coherencyRangeOf } from '../engine/abilities/effects.js';
 import { chargeRestriction } from '../engine/relocate.js';
+import { chargeRoom } from './chargeRoom.js';
 import { FLOW_MIN_MODELS, flowPlacement } from './flow.js';
 import type { BehaviourOpts } from './heuristics.js';
 
@@ -737,11 +738,50 @@ export function chargePlacement(
   const chargeOnly = only
     ? only.filter((id) => !restricted || restricted.includes(id))
     : restricted;
-  const whole = opts?.smartCharge
-    ? (smartChargePlacement(engine, state, unitId, info.allowance, chargeOnly) ??
-      (opts.flowMoves ? flowCharge(engine, state, unit, info.allowance, chargeOnly) : null))
-    : slideIntoCharge(engine, state, unitId, info.allowance, chargeOnly, only, opts);
+  const whole = wholeCharge(engine, state, unit, info.allowance, chargeOnly, only, opts);
   return whole && closeUp(engine, state, unitId, whole, info.allowance, chargeOnly);
+}
+
+/** A legal charge move of the whole unit, before its models close up; null when none is found. */
+function wholeCharge(
+  engine: Engine,
+  state: GameState,
+  unit: UnitState,
+  allowance: number,
+  chargeOnly: readonly UnitId[] | undefined,
+  only: readonly UnitId[] | undefined,
+  opts: BehaviourOpts | undefined,
+): Placement | null {
+  if (!opts?.smartCharge) {
+    return slideIntoCharge(engine, state, unit.id, allowance, chargeOnly, only, opts);
+  }
+  return (
+    smartChargePlacement(engine, state, unit.id, allowance, chargeOnly) ??
+    (opts.flowMoves ? flowCharge(engine, state, unit, allowance, chargeOnly) : null) ??
+    chargeRoom(engine, state, unit, allowance, chargeOnly)
+  );
+}
+
+/**
+ * Whether `unitId` finds room to end a charge on a roll of `roll`, from where the battlefield
+ * stands now: an enemy in reach may be walled off by other units.
+ */
+export function hasChargeRoom(
+  engine: Engine,
+  state: GameState,
+  unitId: UnitId,
+  roll: number,
+  opts?: BehaviourOpts,
+): boolean {
+  const unit = state.units[unitId];
+  if (!unit) return false;
+  const chargeOnly = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  const dice = [Math.floor(roll / 2), Math.ceil(roll / 2)];
+  const rolled: GameState = {
+    ...state,
+    stack: [...state.stack, { t: 'place', unit: unitId, reason: 'charge', allowance: roll, dice }],
+  };
+  return wholeCharge(engine, rolled, unit, roll, chargeOnly, undefined, opts) !== null;
 }
 
 /** The whole unit slid, without re-forming, until it is within 1/2" of an enemy model. */

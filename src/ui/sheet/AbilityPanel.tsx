@@ -74,7 +74,9 @@ export function AbilityPanel() {
   const kind = option.t === 'ability' ? option.kind : 'command';
   const needsTarget = targets.length > 0;
   // "Pick up to 3": toggle targets; the cast needs at least one.
-  const maxTargets = option.t === 'ability' ? (option.maxTargets ?? 1) : 1;
+  const most = option.t === 'ability' ? (option.maxTargets ?? 1) : 1;
+  // "Any number of targets" (The Light of Truth) reads as the number there are.
+  const maxTargets = option.t === 'ability' && most > 9 ? Math.max(2, option.targets.length) : most;
   const multi = needsTarget && maxTargets > 1;
   const chosen = pick.targets ?? [];
   const ready = !needsTarget || (multi ? chosen.length > 0 : !!pick.target);

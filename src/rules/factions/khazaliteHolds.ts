@@ -918,7 +918,7 @@ const HEARTHFLARES_CONTROL = 5;
 const HEARTHFLARES_KEY = 'khHearthflares';
 const RUNIC_KEY = 'khRunicWeapon';
 
-const objectivesNear = (
+export const objectivesNear = (
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
@@ -931,7 +931,7 @@ const objectivesNear = (
   );
 
 /** "north-east-hills-2" as "North East Hills 2", like the rest of the app. */
-const objectiveName = (id: string): string =>
+export const objectiveName = (id: string): string =>
   id
     .split('-')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))

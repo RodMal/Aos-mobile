@@ -204,6 +204,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Once per turn for the army, a friendly Nighthaunt unit that is not in combat is removed from the battlefield and set up again more than 9" from all enemy units.',
   },
+  valorousIntervention: {
+    id: 'valorousIntervention',
+    name: 'Valorous Intervention',
+    cost: 1,
+    phases: ['combat'],
+    turn: 'any',
+    implemented: true,
+    effect:
+      'The Light of Eltharion, when not in combat: it is set up again within 1" of a friendly Lumineth Realm-lords unit that is in combat, in combat itself, and counts as having charged.',
+  },
   imbuedWithArcaneFire: {
     id: 'imbuedWithArcaneFire',
     name: 'Imbued with Arcane Fire',
