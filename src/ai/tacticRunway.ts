@@ -21,6 +21,7 @@ import {
   objectiveWhollyOutsideFriendlyTerritory,
 } from '../rules/core/tactics/shared.js';
 import {
+  homeGap,
   insideAny,
   isTacticUnit,
   minDistToPolys,
@@ -211,7 +212,7 @@ function waysTo(
     if (card.tier === 'affray') {
       const strip: Place = (p) => {
         if (p.r > 2.8) return Infinity;
-        const d = minDistToPolys([p.at.x, p.at.y], tctx.ownPolys);
+        const d = homeGap(tctx, p);
         if (d === 0) return toEdge(tctx, p.at) + p.r + 0.2;
         if (d < p.r + 0.1) return p.r + 0.1 - d;
         return Math.max(0, d + p.r - 5.9);
@@ -239,7 +240,7 @@ function waysTo(
           .filter((t) => outside(t, 2))
           .map((t) => within(t, 4.4)),
       ].map((place): Place => (p) => {
-        const short = 6.1 + p.r - minDistToPolys([p.at.x, p.at.y], tctx.ownPolys);
+        const short = 6.1 + p.r - homeGap(tctx, p);
         return Math.max(place(p), short);
       });
       // Only the five places someone is nearest to.
@@ -258,7 +259,7 @@ function waysTo(
         { x: 0, y: h },
       ].map((c): Place => (p) => {
         // The unit must be wholly outside its own territory.
-        const inside = p.r + 0.1 - minDistToPolys([p.at.x, p.at.y], tctx.ownPolys);
+        const inside = p.r + 0.1 - homeGap(tctx, p);
         return Math.max(gap(p.at, c) - p.r - 8.8, inside);
       });
       return [[set(corners, 2)]];

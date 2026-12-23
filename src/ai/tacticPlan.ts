@@ -121,6 +121,8 @@ export interface TacticPlanCtx {
   runwayKeep: number;
   /** What is left of it when it is not scored this turn, however near. */
   runwayLate: number;
+  /** `homeGap` of each planned position, worked out once: a plan is scored thousands of times. */
+  homeGaps: WeakMap<PlanUnitPos, number>;
   /** The ways to complete each card's tier, worked out once (`tacticRunway.ts`). */
   runwayWays: Map<string, readonly Way[]>;
 }
@@ -134,6 +136,16 @@ export function minDistToPolys(pt: ReadonlyPoint, polys: readonly Polygon[]): nu
     best = Math.min(best, distancePointToBoundary(pt, poly));
   }
   return best;
+}
+
+/** Inches from the middle of a planned unit to friendly territory, 0 inside it. */
+export function homeGap(tctx: TacticPlanCtx, p: PlanUnitPos): number {
+  let gap = tctx.homeGaps.get(p);
+  if (gap === undefined) {
+    gap = minDistToPolys([p.at.x, p.at.y], tctx.ownPolys);
+    tctx.homeGaps.set(p, gap);
+  }
+  return gap;
 }
 
 export function insideAny(pt: ReadonlyPoint, polys: readonly Polygon[]): boolean {
@@ -252,6 +264,7 @@ export function buildTacticPlanCtx(
     runway: runway.weight,
     runwayKeep: runway.keep,
     runwayLate: runway.late,
+    homeGaps: new WeakMap(),
     runwayWays: new Map(),
     strip:
       spots && cards.some((c) => c.id === SIEGE_OF_ASHES_ID && c.tier === 'affray')
@@ -866,6 +879,14 @@ export function tacticPlanScore(
   return score;
 }
 
+/** The most `tacticPlanScore` can come to for a whole plan. */
+export function tacticCeiling(tctx: TacticPlanCtx): number {
+  // Scorched Earth counts what burns towards its next tactic on top of the tactic itself.
+  const most = (card: ActiveCard): number => (card.id === SCORCHED_EARTH_ID ? 2.5 : 1);
+  const cards = tctx.cards.reduce((n, card) => n + most(card), 0);
+  return cards * tctx.tacticVp * Math.max(1, tctx.runway * tctx.runwayLate);
+}
+
 /** How likely `positions` meet `met`: every run it takes must roll high enough. */
 function likely(
   positions: readonly PlanUnitPos[],
@@ -941,7 +962,11 @@ function tierScore(
     }
   } else if (card.id === SIEGE_OF_ASHES_ID) {
     if (card.tier === 'affray') {
-      const wallers = positions.filter((p) => inWallStrip(p.at, p.r, tctx.ownPolys));
+      const wallers = positions.filter((p) => {
+        // As `inWallStrip`.
+        const d = homeGap(tctx, p);
+        return d >= p.r + 0.1 && d + p.r <= 5.95;
+      });
       let paired = false;
       for (let i = 0; i < wallers.length && !paired; i++) {
         for (let j = i + 1; j < wallers.length; j++) {
@@ -971,9 +996,7 @@ function tierScore(
     }
   } else if (card.id === FLANKING_FIRESTORM_ID) {
     if (card.tier === 'affray') {
-      const far = positions.filter(
-        (p) => !p.unit.setUpThisTurn && minDistToPolys([p.at.x, p.at.y], tctx.ownPolys) > 6 + p.r,
-      );
+      const far = positions.filter((p) => !p.unit.setUpThisTurn && homeGap(tctx, p) > 6 + p.r);
       const usedUnits = new Set<UnitId>();
       let count = 0;
       for (const o of activeObjectives(scenario, state)) {
@@ -1006,10 +1029,7 @@ function tierScore(
         { x: 0, y: h },
       ];
       const elig = positions.filter(
-        (p) =>
-          !p.unit.setUpThisTurn &&
-          !insideAny([p.at.x, p.at.y], tctx.ownPolys) &&
-          minDistToPolys([p.at.x, p.at.y], tctx.ownPolys) > p.r + DIST_EPS,
+        (p) => !p.unit.setUpThisTurn && homeGap(tctx, p) > p.r + DIST_EPS,
       );
       const used = new Set<UnitId>();
       let matched = 0;

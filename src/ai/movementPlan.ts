@@ -85,6 +85,7 @@ import { twoDiceChance } from './sylvaneth.js';
 import {
   buildTacticPlanCtx,
   tacticCandidates,
+  tacticCeiling,
   tacticPlanScore,
   type MoveReach,
   type PlanUnitPos,
@@ -979,7 +980,9 @@ function climb(
   const pick = units.map((_, ui) => start.find((s) => s.unit === ui)?.cand ?? -1);
   if (pick.includes(-1)) return null;
   const steps = (): Node['steps'] => pick.map((cand, unit) => ({ unit, cand }));
-  const value = (): number => {
+  const ceiling = tacticCeiling(ctx.tactic!);
+  /** The plan's whole score, or -Infinity when no tactic could lift it above `floor`. */
+  const value = (floor = -Infinity): number => {
     const own = new Map(ctx.ownControl);
     let sum = 0;
     units.forEach((p, ui) => {
@@ -989,12 +992,10 @@ function climb(
       sum += c.score;
     });
     const plan = steps();
-    return (
-      sum +
-      goalsWorth(units, plan) +
-      objectiveTerm(ctx, own, ctx.enemyControl) +
-      tacticPlanScore(ctx.tactic!, plannedPositions(ctx, units, plan), own, ctx.enemyControl, false)
-    );
+    sum += goalsWorth(units, plan) + objectiveTerm(ctx, own, ctx.enemyControl);
+    if (sum + ceiling <= floor) return -Infinity;
+    const at = plannedPositions(ctx, units, plan);
+    return sum + tacticPlanScore(ctx.tactic!, at, own, ctx.enemyControl, false);
   };
   const joint = units.map((p) =>
     p.candidates.flatMap((c, k) =>
@@ -1009,7 +1010,7 @@ function climb(
         const was = pick[a]!;
         if (k === was) continue;
         pick[a] = k;
-        const v = value();
+        const v = value(best);
         if (v > best + 1e-6) best = v;
         else pick[a] = was;
       }
@@ -1027,7 +1028,7 @@ function climb(
             if (score(a, i) + score(b, j) < score(a, kept[0]) + score(b, kept[1]) - most) continue;
             pick[a] = i;
             pick[b] = j;
-            const v = value();
+            const v = value(best);
             if (v > best + 1e-6) {
               best = v;
               kept = [i, j];
@@ -1200,7 +1201,32 @@ function nextMove(
   state: GameState,
   config: NpcConfig,
   player: PlayerId,
-): { unit: UnitState; c: Candidate | null; action: Action } | null {
+): NextMove | null {
+  if ((config.priors.moveRunway ?? 0) <= 0) return findMove(engine, state, config, player);
+  // Nothing here reads the dice, so the plan does not hang on them.
+  const { rng: _rng, stack: _stack, ...rest } = state;
+  const key = JSON.stringify(rest);
+  if (last?.engine !== engine || last.config !== config || last.key !== key) {
+    last = { engine, config, key, move: findMove(engine, state, config, player) };
+  }
+  return last.move;
+}
+
+interface NextMove {
+  unit: UnitState;
+  c: Candidate | null;
+  action: Action;
+}
+
+/** The last plan: a move is planned when it is declared and again, the same, when it is placed. */
+let last: { engine: Engine; config: NpcConfig; key: string; move: NextMove | null } | null = null;
+
+function findMove(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  player: PlayerId,
+): NextMove | null {
   const pr = priors(config);
   const ctx = context(engine, state, player, pr);
   const free = new Map(plannedUnits(ctx).map((p) => [p.unit.id, p]));
