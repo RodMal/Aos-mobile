@@ -73,13 +73,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: engine, rules
 - **Done when**: Master of Destiny (`632c-3ca6-184a-3150`, once per battle round, a casting, unbinding, banishment, hit, wound or save roll for a friendly unit nearby is replaced by an unmodifiable 6, or 9 for a 2D6 roll) needs a hook in each of those rolls, with the player asked before rolling; and Arch-Deceiver (`1c6b-97d0-ebea-f49c`, the Changeling masked by illusion casts a spell measured from a model of another friendly unit, which counts as the caster for Unbind) needs a cast by a unit in reserve. Both rows are Missing in `docs/ABILITIES.md` until then.
 
-### DT8 The NPC plays Disciples of Tzeentch
-
-- **After DT7** (DT4 to DT7 are done but for DT6f and DT6g; DT7 added the Lore of Fate, the Lore of Change and the Manifestations of Tzeentch, with a spell's own hook on its declaration and a free cast, from a list of spells, that does not count toward the caster's spells. The baseline NPC already casts the summons and the targeted spells, but never Wyrdflame Haze or Fold Reality, which pick no target; it takes the default of each question, the higher Radiant Transmogrification die included)
-- **Tier**: sonnet+review
-- **Touches**: ai
-- **Done when**: playbook step 5 (plan, The NPC).
-
 ### DT9 Seven factions everywhere
 
 - **After DT8**
