@@ -13,7 +13,7 @@ import {
   type Scenario,
   type UnitId,
 } from '../../engine/index.js';
-import type { Footprint } from '../../geom/index.js';
+import { boundingRadius, type Footprint } from '../../geom/index.js';
 import { unitNames } from '../board/declutter.js';
 import { phaseKey } from './reactionSkip.js';
 import type { HistoryEntry } from './session.js';
@@ -78,8 +78,9 @@ export function follow(
         const a = before.units[e.unit]!;
         const b = after.units[e.unit];
         if (a.status !== 'battlefield' || b?.status !== 'battlefield') continue;
-        const [from, to] = [unitCentre(a), unitCentre(b)];
-        if (Math.hypot(to.x - from.x, to.y - from.y) < 0.25) continue;
+        const from = unitCentre(a);
+        const to = stopAtBase(from, unitCentre(b), unitFootprints(scenario, b));
+        if (!to) continue;
         trails.push({ key: `${i}:${e.unit}`, unit: e.unit, kind: e.kind, from, to, latest: false });
         last = i;
         strikes = [];
@@ -105,6 +106,22 @@ export function follow(
   }
   for (const t of trails) t.latest = t.key.startsWith(`${last}:`);
   return { trails, strikes };
+}
+
+/**
+ * Where a trail ends: at the edge of a lone model's base, so its head leaves the unit's code free.
+ * A unit of several models has room in its middle. Null for a move too short to draw.
+ */
+function stopAtBase(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  bases: readonly Footprint[],
+): { x: number; y: number } | null {
+  const d = Math.hypot(to.x - from.x, to.y - from.y);
+  if (d < 0.25) return null;
+  const short = bases.length === 1 ? Math.min(boundingRadius(bases[0]!), d / 2) : 0;
+  const k = (d - short) / d;
+  return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
 }
 
 /** "A", "A and B", or "A, B and 3 more". */
