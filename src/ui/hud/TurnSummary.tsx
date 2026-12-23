@@ -6,11 +6,12 @@
  */
 import { useMemo, useState } from 'react';
 import type { PlayerId } from '../../engine/index.js';
-import { playerName } from '../game/engine.js';
+import { playerName, scenario } from '../game/engine.js';
 import { recap } from '../game/follow.js';
 import { useHuman } from '../game/hooks.js';
 import { useGame } from '../game/instance.js';
-import { sessionEvents, turnScores, type TurnScore } from '../game/turnScores.js';
+import { missedTactics } from '../game/scoreNow.js';
+import { leadChange, sessionEvents, turnScores, type TurnScore } from '../game/turnScores.js';
 
 /** The finished turns of the current game, oldest first. */
 export function useTurnScores(): TurnScore[] {
@@ -65,7 +66,7 @@ export function TurnScoreView({ turn, human }: { turn: TurnScore; human: PlayerI
 }
 
 export function turnTitle(turn: TurnScore, human: PlayerId): string {
-  return `Round ${turn.round} · ${turn.player === human ? 'your' : `${playerName(turn.player)}`} turn`;
+  return `Round ${turn.round} · ${turn.player === human ? 'your' : `${playerName(turn.player)}`} turn${turn.double ? ', second in a row' : ''}`;
 }
 
 /**
@@ -85,11 +86,13 @@ export function useTurnSummary(): { latest: TurnScore | null; dismiss: () => voi
 
 export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: () => void }) {
   const human = useHuman();
-  const history = useGame((s) => s.session.history);
+  const { history, state } = useGame((s) => s.session);
   const did = useMemo(
     () => recap(history, latest.round, latest.player, human),
     [history, latest, human],
   );
+  const missed = latest.player === human ? missedTactics(scenario, state, history, latest) : null;
+  const lead = leadChange(latest, human);
   return (
     <section
       className="turn-summary"
@@ -115,7 +118,20 @@ export function TurnSummary({ latest, dismiss }: { latest: TurnScore; dismiss: (
           ))}
         </div>
       )}
+      {lead && (
+        <p
+          className={`lead-change ${latest.running[human] < latest.running[human === 0 ? 1 : 0] ? 'enemy' : 'friendly'}`}
+          data-testid="lead-change"
+        >
+          {lead}
+        </p>
+      )}
       <TurnScoreView turn={latest} human={human} />
+      {missed && (
+        <p className="turn-missed" data-testid="turn-missed">
+          {missed}
+        </p>
+      )}
       <button className="btn primary wide" data-testid="turn-summary-close" onClick={dismiss}>
         OK
       </button>
