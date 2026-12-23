@@ -1,12 +1,15 @@
 /** Place of Power boon. */
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
+import { healthLeft } from '../game/danger.js';
+import { scenario } from '../game/engine.js';
 import { useGameState } from '../game/hooks.js';
 import { Modal } from './Modal.js';
 
 export function PlaceOfPowerPrompt({ d }: { d: Extract<Decision, { kind: 'placeOfPower' }> }) {
   const state = useGameState();
   const heroName = state.units[d.hero]?.name ?? 'Hero';
+  const left = healthLeft(scenario, state.units[d.hero]!);
   return (
     <Modal title="Place of Power" testId="place-of-power">
       <p>
@@ -17,6 +20,14 @@ export function PlaceOfPowerPrompt({ d }: { d: Extract<Decision, { kind: 'placeO
         Roll 1D6: on a 1, {heroName} suffers D3 mortal damage backfire. On a 2+, the chosen boon is
         granted.
       </p>
+      {left <= 3 && (
+        <p className="danger-line" data-testid="danger">
+          <strong>
+            {heroName} has {left} health left.
+          </strong>{' '}
+          A backfire could destroy it.
+        </p>
+      )}
       <div className="stack">
         <button
           className="btn wide"

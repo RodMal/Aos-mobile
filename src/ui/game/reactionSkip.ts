@@ -91,6 +91,14 @@ function defenceOdds(
   return { taken, saved: taken - average(true) };
 }
 
+/** True when the attacks waiting under a reaction, at several times their average, destroy `unit`. */
+export function attackEndangers(scenario: Scenario, s: GameState, unit: UnitState): boolean {
+  const under = s.stack[s.stack.length - 2];
+  if (under?.t !== 'resolve') return false;
+  const left = aliveCount(unit) * profileOf(scenario, unit).health - unit.damage;
+  return defenceOdds(scenario, s, under, unit).taken * DANGER >= left;
+}
+
 /** False when using `o` could change nothing that matters: see each case for what that means. */
 export function couldMatter(
   scenario: Scenario,
