@@ -1977,13 +1977,54 @@ button {
 }
 .vp-table th,
 .vp-table td {
-  padding: 7px;
+  padding: 7px 4px;
   text-align: center;
   border-bottom: 1px solid #2a3d36;
 }
-.vp-table .total td {
+.vp-table th:first-child {
+  text-align: left;
+}
+.vp-table tr.friendly th,
+.end-score .friendly {
+  color: var(--friendly);
+}
+.vp-table tr.enemy th,
+.end-score .enemy {
+  color: var(--enemy);
+}
+.vp-table .total {
   font-weight: 800;
-  border-bottom: none;
+}
+.end-headline {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* Why the game went that way: a label with its points, and a sentence under it. */
+.end-story {
+  margin: 0 0 14px;
+}
+.end-story > div {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.end-story dt {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.end-story dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.end-score {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .chooser {
