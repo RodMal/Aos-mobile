@@ -56,6 +56,7 @@ import {
   type Engine,
   type GameState,
   type PlayerId,
+  type UnitId,
   type UnitState,
 } from '../engine/index.js';
 import { sweepKind } from '../engine/sweep.js';
@@ -84,13 +85,15 @@ import { twoDiceChance } from './sylvaneth.js';
 import {
   buildTacticPlanCtx,
   tacticCandidates,
+  tacticCeiling,
   tacticPlanScore,
+  type MoveReach,
   type PlanUnitPos,
   type TacticPlanCtx,
 } from './tacticPlan.js';
 
 type Point = { x: number; y: number };
-type Kind = 'hold' | 'normal' | 'run';
+type Kind = 'hold' | 'normal' | 'run' | 'retreat';
 type Why =
   'hold' | 'default' | 'objective' | 'advance' | 'away' | 'kite' | 'setUp' | 'screen' | 'tactic';
 
@@ -110,6 +113,12 @@ interface Candidate {
   base: boolean;
   /** An `advance`: the objective it is on its way to and what that is worth, counted once. */
   goal?: { id: string; worth: number };
+  /** The unit standing at `at` (`plannedPositions`). */
+  position?: PlanUnitPos;
+  /** A run that may fall short of `at`: how likely it does not (RG9). */
+  chance?: number;
+  /** The run uses At the Double (RG9). */
+  double?: boolean;
 }
 
 interface Planned {
@@ -155,6 +164,16 @@ function priors(config: NpcConfig) {
     tacticVpWeight: p.moveTacticVpWeight ?? 5,
     /** Reliable affray tactic spots (nearest qualifying spots and pairing; needs `tacticMovement`). */
     tacticSpots: Boolean(config.features.tacticSpots),
+    /** Setting up for tactics that take more than this turn (RG9, needs `tacticMovement`). */
+    runway: {
+      weight: p.moveRunway ?? 0,
+      keep: p.moveRunwayKeep ?? 0.7,
+      late: p.moveRunwayLate ?? 0.5,
+    },
+    /** What the command point for At the Double is worth, in points; 0 never uses it (RG9). */
+    double: p.moveDoubleCost ?? 0,
+    /** What a Retreat to a tactic's place costs beside its damage, in points; 0 is never (RG9). */
+    retreat: p.moveRetreatCost ?? 0,
     /** Quick Pursuit spots for support heroes (M5z, needs `tacticMovement`). */
     burningHeroes: Boolean(config.features.burningHeroes),
     /**
@@ -322,6 +341,8 @@ interface Ctx {
   underdog: boolean;
   /** Active battle-tactic planning context when `tacticMovement` is enabled. */
   tactic: TacticPlanCtx | null;
+  /** `positionsNow`, made once. */
+  positions?: Map<string, PlanUnitPos>;
 }
 
 function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors): Ctx {
@@ -358,11 +379,17 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
         engine,
         state,
         player,
-        foes.map((f) => ({ at: f.c, r: f.r, reach: f.engaged ? 0 : f.move + CHARGE_GAP })),
+        foes.map((f) => ({
+          at: f.c,
+          r: f.r,
+          reach: f.engaged ? 0 : f.move + CHARGE_GAP,
+          control: aliveCount(f.unit) * profileOf(engine.scenario, f.unit).control,
+        })),
         pr.vpPoints,
         pr.tacticVpWeight,
         pr.tacticSpots,
         pr.burningHeroes,
+        pr.runway,
       )
     : null;
   return {
@@ -486,12 +513,7 @@ function reachTowards(from: Point, target: Point, distance: number, reach: numbe
   };
 }
 
-function candidates(
-  ctx: Ctx,
-  m: Side,
-  fixed: boolean,
-  allowance: { normal: number; run: number | null },
-): Candidate[] {
+function candidates(ctx: Ctx, m: Side, fixed: boolean, allowance: MoveReach): Candidate[] {
   const { engine, state, pr } = ctx;
   const unit = m.unit;
   const frail = fragile(engine, unit);
@@ -507,9 +529,12 @@ function candidates(
     bonus = 0,
     base = false,
     goal?: Candidate['goal'],
+    dice: Pick<Candidate, 'chance' | 'double'> = {},
   ): void => {
     if (pr.off & (OFF_BITS[why] ?? 0)) return;
-    const reach = kind === 'run' ? (allowance.run ?? 0) : kind === 'normal' ? allowance.normal : 0;
+    const sure = dice.double || dice.chance !== undefined;
+    const run = sure ? allowance.roll!.base + 6 : (allowance.run ?? 0);
+    const reach = kind === 'run' ? run : kind === 'normal' ? allowance.normal : 0;
     const at = kind === 'hold' ? m.c : reachTowards(m.c, target, distance, reach);
     if (kind !== 'hold' && dist(at, m.c) < 0.5) return;
     if (
@@ -544,6 +569,7 @@ function candidates(
       control: controlAt(ctx, m, at),
       base,
       ...(goal ? { goal } : {}),
+      ...dice,
     });
   };
   const canRun = allowance.run !== null;
@@ -722,7 +748,10 @@ function candidates(
       control: aliveCount(x.unit) * profileOf(engine.scenario, x.unit).control,
     }));
     for (const spot of tacticCandidates(ctx.tactic, unit, m.c, m.r, allowance, allPos)) {
-      add('tactic', spot.kind, spot.target, spot.distance, spot.bonus);
+      const { chance, double } = spot;
+      const dice = { ...(chance ? { chance } : {}), ...(double ? { double } : {}) };
+      const bonus = spot.bonus - (double ? pr.double : 0);
+      add('tactic', spot.kind, spot.target, spot.distance, bonus, false, undefined, dice);
     }
   }
   return out;
@@ -777,11 +806,7 @@ function objectiveTerm(ctx: Ctx, own: Map<string, number>, enemy: Map<string, nu
 }
 
 /** Kept per unit while planning: its candidates and what it contributes now. */
-function planned(
-  ctx: Ctx,
-  unit: UnitState,
-  allowance: { normal: number; run: number | null },
-): Planned {
+function planned(ctx: Ctx, unit: UnitState, allowance: MoveReach): Planned {
   const m = ctx.mine.find((x) => x.unit.id === unit.id) ?? side(ctx.engine, ctx.state, unit);
   const fixed = fixedByPlan(ctx.engine, ctx.state, unit, ctx.pr);
   return {
@@ -792,34 +817,63 @@ function planned(
   };
 }
 
-/** Builds the joint planned unit positions for battle-tactic scoring in `beam`. */
+/** Where each unit stands now, for battle-tactic scoring: the same objects for one plan. */
+function positionsNow(ctx: Ctx): Map<string, PlanUnitPos> {
+  ctx.positions ??= new Map(
+    ctx.mine.map((m) => [
+      m.unit.id,
+      {
+        unit: m.unit,
+        at: m.c,
+        r: m.r,
+        engaged: m.engaged,
+        control: aliveCount(m.unit) * profileOf(ctx.engine.scenario, m.unit).control,
+      },
+    ]),
+  );
+  return ctx.positions;
+}
+
+/**
+ * The joint planned unit positions for battle-tactic scoring. A candidate's position is made
+ * once, so what is worked out for it (`tacticRunway.ts`) is worked out once too.
+ */
 function plannedPositions(
   ctx: Ctx,
   units: readonly Planned[],
   steps: readonly { unit: number; cand: number }[],
 ): PlanUnitPos[] {
-  const overrides = new Map<string, Point>();
+  const now = positionsNow(ctx);
+  const moved = new Map<string, PlanUnitPos>();
   for (const s of steps) {
     const p = units[s.unit]!;
-    overrides.set(p.unit.id, p.candidates[s.cand]!.at);
+    const c = p.candidates[s.cand]!;
+    const stands = now.get(p.unit.id);
+    if (stands)
+      moved.set(
+        p.unit.id,
+        (c.position ??= {
+          ...stands,
+          at: c.at,
+          engaged: stands.engaged && c.kind !== 'retreat',
+          ...(c.chance ? { chance: c.chance } : {}),
+        }),
+      );
   }
-  return ctx.mine.map((m) => ({
-    unit: m.unit,
-    at: overrides.get(m.unit.id) ?? m.c,
-    r: m.r,
-    engaged: m.engaged,
-    control: aliveCount(m.unit) * profileOf(ctx.engine.scenario, m.unit).control,
-  }));
+  return ctx.mine.map((m) => moved.get(m.unit.id) ?? now.get(m.unit.id)!);
 }
 
 /** What the plan's advances are worth: each objective once, by the unit that gets there first. */
 function goalsWorth(units: readonly Planned[], steps: Node['steps']): number {
   const best = new Map<string, number>();
+  let doubles = 0;
   for (const s of steps) {
-    const goal = units[s.unit]!.candidates[s.cand]!.goal;
+    const { goal, double } = units[s.unit]!.candidates[s.cand]!;
+    if (double) doubles++;
     if (goal) best.set(goal.id, Math.max(best.get(goal.id) ?? 0, goal.worth));
   }
-  let sum = 0;
+  // A command once a phase: two units cannot both use At the Double.
+  let sum = doubles > 1 ? -1e6 : 0;
   for (const v of best.values()) sum += v;
   return sum;
 }
@@ -887,7 +941,187 @@ function beam(ctx: Ctx, units: Planned[], forced?: number): Node['steps'] {
     children.sort((a, b) => b.score - a.score);
     frontier = children.slice(0, ctx.pr.beam);
   }
-  return frontier[0]?.steps ?? [];
+  const steps = frontier[0]?.steps ?? [];
+  return ctx.tactic && ctx.pr.runway.weight > 0 && forced === undefined
+    ? improve(ctx, units, steps)
+    : steps;
+}
+
+/** How much dearer tactics are while looking for a plan that completes one. */
+const EAGER = 4;
+
+/**
+ * The beam plans one unit after the other, so it misses a tactic that only several moves together
+ * complete (RG9). Climbs from its plan, then from the plan found by prizing tactics more, and
+ * keeps the better of the two at what tactics are really worth.
+ */
+function improve(ctx: Ctx, units: readonly Planned[], start: Node['steps']): Node['steps'] {
+  const plain = climb(ctx, units, start);
+  if (!plain) return start;
+  const tactic = { ...ctx.tactic!, tacticVp: ctx.tactic!.tacticVp * EAGER };
+  const eager = climb({ ...ctx, tactic }, units, plain.steps)!;
+  if (eager.steps.every((s, i) => s.cand === plain.steps[i]!.cand)) return plain.steps;
+  const back = climb(ctx, units, eager.steps)!;
+  return back.value > plain.value ? back.steps : plain.steps;
+}
+
+/** Passes over the plan: changing one unit's move, then two together, while that gains. */
+const IMPROVE_PASSES = 3;
+
+/**
+ * From `start`, changes one unit's candidate at a time, then the candidates of two units at once
+ * (those that go for a tactic or an objective, or stay), as long as the plan's whole score rises.
+ */
+function climb(
+  ctx: Ctx,
+  units: readonly Planned[],
+  start: Node['steps'],
+): { steps: Node['steps']; value: number } | null {
+  const pick = units.map((_, ui) => start.find((s) => s.unit === ui)?.cand ?? -1);
+  if (pick.includes(-1)) return null;
+  const steps = (): Node['steps'] => pick.map((cand, unit) => ({ unit, cand }));
+  const ceiling = tacticCeiling(ctx.tactic!);
+  /** The plan's whole score, or -Infinity when no tactic could lift it above `floor`. */
+  const value = (floor = -Infinity): number => {
+    const own = new Map(ctx.ownControl);
+    let sum = 0;
+    units.forEach((p, ui) => {
+      const c = p.candidates[pick[ui]!]!;
+      for (const [id, v] of p.current) own.set(id, (own.get(id) ?? 0) - v);
+      for (const [id, v] of c.control) own.set(id, (own.get(id) ?? 0) + v);
+      sum += c.score;
+    });
+    const plan = steps();
+    sum += goalsWorth(units, plan) + objectiveTerm(ctx, own, ctx.enemyControl);
+    if (sum + ceiling <= floor) return -Infinity;
+    const at = plannedPositions(ctx, units, plan);
+    return sum + tacticPlanScore(ctx.tactic!, at, own, ctx.enemyControl, false);
+  };
+  const joint = units.map((p) =>
+    p.candidates.flatMap((c, k) =>
+      c.why === 'tactic' || c.why === 'objective' || c.why === 'hold' ? [k] : [],
+    ),
+  );
+  let best = value();
+  for (let pass = 0; pass < IMPROVE_PASSES; pass++) {
+    const before = best;
+    for (let a = 0; a < units.length; a++) {
+      for (let k = 0; k < units[a]!.candidates.length; k++) {
+        const was = pick[a]!;
+        if (k === was) continue;
+        pick[a] = k;
+        const v = value(best);
+        if (v > best + 1e-6) best = v;
+        else pick[a] = was;
+      }
+    }
+    // Two moves together gain at most the tactics they complete: anything dearer is not tried.
+    const most = 2 * ctx.tactic!.tacticVp;
+    const score = (ui: number, k: number): number => units[ui]!.candidates[k]!.score;
+    for (let a = 0; a < units.length; a++) {
+      for (let b = a + 1; b < units.length; b++) {
+        const was = [pick[a]!, pick[b]!] as const;
+        let kept: readonly [number, number] = was;
+        for (const i of joint[a]!) {
+          for (const j of joint[b]!) {
+            if (i === kept[0] || j === kept[1]) continue;
+            if (score(a, i) + score(b, j) < score(a, kept[0]) + score(b, kept[1]) - most) continue;
+            pick[a] = i;
+            pick[b] = j;
+            const v = value(best);
+            if (v > best + 1e-6) {
+              best = v;
+              kept = [i, j];
+            }
+          }
+        }
+        [pick[a], pick[b]] = kept;
+      }
+    }
+    if (best <= before + 1e-6) break;
+  }
+  return { steps: steps(), value: best };
+}
+
+/** Wounds a Retreat takes off, on average (D3). */
+const RETREAT_DAMAGE = 2;
+
+/**
+ * A unit in combat: it stays and fights, or retreats to a place a Battle Tactic needs (RG9). That
+ * costs the damage of the Retreat and what the unit would have dealt more than it takes.
+ */
+function retreating(ctx: Ctx, unit: UnitState): Planned | null {
+  const { engine, state, pr } = ctx;
+  if (!ctx.tactic || pr.runway.weight <= 0 || pr.retreat <= 0) return null;
+  const { scenario } = engine;
+  const p = profileOf(scenario, unit);
+  if (unit.isManifestation || p.isManifestation || p.isFactionTerrain) return null;
+  if (sweepKind(scenario, unit) || fixedByPlan(engine, state, unit, pr)) return null;
+  const move = engine
+    .unitOptions(state, unit.id)
+    .find((o) => o.t === 'move' && o.kind === 'retreat');
+  const m = ctx.mine.find((x) => x.unit.id === unit.id);
+  if (!m || move?.t !== 'move') return null;
+  const foes = enemiesInCombat(scenario, state, unit);
+  let dealt = 0;
+  let taken = 0;
+  for (const f of ctx.foes) {
+    if (!foes.some((e) => e.id === f.unit.id)) continue;
+    const out = ctx.out.get(unit.id)!.get(f.unit.id)!;
+    dealt = Math.max(dealt, Math.min(out.melee, f.woundsLeft) * f.perWound);
+    taken += Math.min(ctx.into.get(unit.id)!.get(f.unit.id)!.melee, m.woundsLeft) * m.perWound;
+  }
+  const cost =
+    pr.retreat +
+    Math.min(RETREAT_DAMAGE, m.woundsLeft) * m.perWound +
+    pr.attack * Math.max(0, dealt - Math.min(taken, m.woundsLeft * m.perWound));
+  const current = controlNow(ctx, unit);
+  const stay: Candidate = {
+    why: 'hold',
+    kind: 'hold',
+    target: m.c,
+    distance: 0,
+    at: m.c,
+    score: 0,
+    control: current,
+    base: true,
+  };
+  const reach = { normal: move.allowance, run: null };
+  const spots = tacticCandidates(ctx.tactic, unit, m.c, m.r, reach, [...positionsNow(ctx).values()])
+    .filter((x) => x.distance <= move.allowance && dist(m.c, x.target) <= move.allowance)
+    .map((x): Candidate => {
+      const { target } = x;
+      const control = controlAt(ctx, m, target);
+      const score = x.bonus - cost;
+      const at = target;
+      return {
+        why: 'tactic',
+        kind: 'retreat',
+        target,
+        distance: x.distance,
+        at,
+        score,
+        control,
+        base: false,
+      };
+    });
+  return spots.length > 0 ? { unit, fixed: false, candidates: [stay, ...spots], current } : null;
+}
+
+/** The units the plan moves, with what each may do; `rolled` has its run roll already. */
+function plannedUnits(ctx: Ctx, rolled?: { id: UnitId; reach: number }): Planned[] {
+  const { engine, state, pr } = ctx;
+  return unitsOf(state, ctx.player).flatMap((unit): Planned[] => {
+    if (!plannable(engine, state, unit)) {
+      const out = retreating(ctx, unit);
+      return out ? [out] : [];
+    }
+    const allowance =
+      unit.id === rolled?.id
+        ? { normal: 0, run: rolled.reach }
+        : allowanceOf(engine, state, unit, pr);
+    return allowance ? [planned(ctx, unit, allowance)] : [];
+  });
 }
 
 function allowanceOf(
@@ -895,7 +1129,7 @@ function allowanceOf(
   state: GameState,
   unit: UnitState,
   pr: Priors,
-): { normal: number; run: number | null } | null {
+): MoveReach | null {
   const opts = engine.unitOptions(state, unit.id);
   const normal = opts.find((o) => o.t === 'move' && o.kind === 'normal');
   if (!normal || normal.t !== 'move') return null;
@@ -903,6 +1137,15 @@ function allowanceOf(
   return {
     normal: normal.allowance,
     run: run && run.t === 'move' ? run.allowance + pr.run : null,
+    ...(run && run.t === 'move' && pr.runway.weight > 0
+      ? {
+          roll: {
+            base: run.allowance,
+            double:
+              pr.double > 0 && opts.some((o) => o.t === 'command' && o.command === 'atTheDouble'),
+          },
+        }
+      : {}),
   };
 }
 
@@ -958,15 +1201,35 @@ function nextMove(
   state: GameState,
   config: NpcConfig,
   player: PlayerId,
-): { unit: UnitState; c: Candidate | null; action: Action } | null {
+): NextMove | null {
+  if ((config.priors.moveRunway ?? 0) <= 0) return findMove(engine, state, config, player);
+  // Nothing here reads the dice, so the plan does not hang on them.
+  const { rng: _rng, stack: _stack, ...rest } = state;
+  const key = JSON.stringify(rest);
+  if (last?.engine !== engine || last.config !== config || last.key !== key) {
+    last = { engine, config, key, move: findMove(engine, state, config, player) };
+  }
+  return last.move;
+}
+
+interface NextMove {
+  unit: UnitState;
+  c: Candidate | null;
+  action: Action;
+}
+
+/** The last plan: a move is planned when it is declared and again, the same, when it is placed. */
+let last: { engine: Engine; config: NpcConfig; key: string; move: NextMove | null } | null = null;
+
+function findMove(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  player: PlayerId,
+): NextMove | null {
   const pr = priors(config);
   const ctx = context(engine, state, player, pr);
-  const free = new Map<string, Planned>();
-  for (const unit of unitsOf(state, player)) {
-    if (!plannable(engine, state, unit)) continue;
-    const allowance = allowanceOf(engine, state, unit, pr);
-    if (allowance) free.set(unit.id, planned(ctx, unit, allowance));
-  }
+  const free = new Map(plannedUnits(ctx).map((p) => [p.unit.id, p]));
   const blocked = new Set<string>();
   for (let tries = 0; tries <= free.size; tries++) {
     const pool = [...free.values()].filter((p) => !blocked.has(p.unit.id));
@@ -975,7 +1238,12 @@ function nextMove(
       chosen.set(pool[s.unit]!.unit.id, pool[s.unit]!.candidates[s.cand]!);
     }
     let retry = false;
-    for (const unit of pr.frontFirst ? frontFirst(ctx) : unitsOf(state, player)) {
+    const order = pr.frontFirst ? frontFirst(ctx) : unitsOf(state, player);
+    // A tactic that hangs on a run roll: roll first, so that the others can still plan for it.
+    const rolls = (u: UnitState): number =>
+      chosen.get(u.id)?.double || (chosen.get(u.id)?.chance ?? 1) < 1 ? 0 : 1;
+    if (pr.runway.weight > 0) order.sort((a, b) => rolls(a) - rolls(b));
+    for (const unit of order) {
       const c = chosen.get(unit.id);
       if (!c || c.base) {
         const action = movementAction(engine, state, unit, pr.opts);
@@ -994,6 +1262,39 @@ function nextMove(
   return null;
 }
 
+/**
+ * The units the best plan needs where it puts them for a Battle Tactic it completes this turn
+ * (RG9): an ability that takes one of them elsewhere would throw the tactic away.
+ */
+export function planDuty(
+  engine: Engine,
+  state: GameState,
+  config: NpcConfig,
+  player: PlayerId,
+): UnitId[] {
+  const pr = priors(config);
+  if (pr.runway.weight <= 0) return [];
+  const ctx = context(engine, state, player, pr);
+  const { tactic } = ctx;
+  if (!tactic) return [];
+  const units = plannedUnits(ctx);
+  const steps = beam(ctx, units);
+  const own = new Map(ctx.ownControl);
+  for (const s of steps) {
+    const p = units[s.unit]!;
+    for (const [id, v] of p.current) own.set(id, (own.get(id) ?? 0) - v);
+    for (const [id, v] of p.candidates[s.cand]!.control) own.set(id, (own.get(id) ?? 0) + v);
+  }
+  const positions = plannedPositions(ctx, units, steps);
+  const met = (at: readonly PlanUnitPos[]): number =>
+    tacticPlanScore({ ...tactic, runway: 0 }, at, own, ctx.enemyControl, false);
+  const all = met(positions);
+  if (all < tactic.tacticVp) return [];
+  return positions
+    .filter((p) => met(positions.filter((q) => q !== p)) <= all - tactic.tacticVp * 0.9)
+    .map((p) => p.unit.id);
+}
+
 /** Each free unit's candidates and scores at a movement decision (for tests and tuning). */
 export function movementCandidates(
   engine: Engine,
@@ -1004,11 +1305,8 @@ export function movementCandidates(
   const pr = priors(config);
   const ctx = context(engine, state, player, pr);
   const out: { unit: string; why: Why; kind: Kind; score: number; at: Point }[] = [];
-  for (const unit of unitsOf(state, player)) {
-    if (!plannable(engine, state, unit)) continue;
-    const allowance = allowanceOf(engine, state, unit, pr);
-    if (!allowance) continue;
-    for (const c of planned(ctx, unit, allowance).candidates) {
+  for (const { unit, candidates } of plannedUnits(ctx)) {
+    for (const c of candidates) {
       out.push({ unit: unit.id, why: c.why, kind: c.kind, score: c.score, at: c.at });
     }
   }
@@ -1023,10 +1321,28 @@ function declare(
   c: Candidate,
   opts: BehaviourOpts,
 ): Action | null {
-  const action: Action = { t: 'move', unit: unit.id, kind: c.kind as 'normal' | 'run' };
+  const action: Action = { t: 'move', unit: unit.id, kind: c.kind as 'normal' | 'run' | 'retreat' };
+  if (c.double) return { ...action, atTheDouble: true };
   if (c.kind === 'run') return action;
   const declared = engine.apply(state, action).state;
   return moveTowards(engine, declared, unit.id, c.target, c.distance, opts) ? action : null;
+}
+
+/** Where the best plan takes `id` now that its run is rolled and it can go `reach` (RG9). */
+function afterRoll(
+  engine: Engine,
+  before: GameState,
+  config: NpcConfig,
+  player: PlayerId,
+  id: UnitId,
+  reach: number,
+): Candidate | null {
+  const pr = priors(config);
+  const ctx = context(engine, before, player, pr);
+  const pool = plannedUnits(ctx, { id, reach });
+  const step = beam(ctx, pool).find((s) => pool[s.unit]!.unit.id === id);
+  const c = step ? pool[step.unit]!.candidates[step.cand]! : null;
+  return c && !c.base && c.kind === 'run' ? c : null;
 }
 
 /**
@@ -1042,11 +1358,12 @@ export function plannedPlacement(
   config: NpcConfig,
   d: Extract<Decision, { kind: 'place' }>,
 ): Action | null {
-  if (d.reason !== 'normal' && d.reason !== 'run') return null;
+  const retreats = d.reason === 'retreat' && (config.priors.moveRetreatCost ?? 0) > 0;
+  if (d.reason !== 'normal' && d.reason !== 'run' && !retreats) return null;
   // Only the moves the planner declared: its own movement phase (a Redeploy is the baseline's).
   if (state.phase !== 'movement' || state.active !== d.player) return null;
   const unit = state.units[d.unit]!;
-  if (!plannable(engine, state, unit)) return null;
+  if (!retreats && !plannable(engine, state, unit)) return null;
   const before: GameState = {
     ...state,
     stack: state.stack.slice(0, -1),
@@ -1056,6 +1373,14 @@ export function plannedPlacement(
   const again = engine.decision(before);
   if (again?.kind !== 'main' || again.phase !== 'movement' || again.player !== d.player) {
     return null;
+  }
+  if (d.reason === 'run' && (config.priors.moveRunway ?? 0) > 0) {
+    const c = afterRoll(engine, before, config, d.player, unit.id, d.allowance);
+    if (c) {
+      const opts = behaviourOpts(config);
+      const placement = moveTowards(engine, state, unit.id, c.target, c.distance, opts);
+      return placement ? { t: 'place', placement } : null;
+    }
   }
   const next = nextMove(engine, before, config, d.player);
   if (!next?.c || next.unit.id !== unit.id || next.c.kind !== d.reason) return null;

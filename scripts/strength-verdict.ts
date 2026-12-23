@@ -6,15 +6,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import {
   ALL_MATCHUPS,
+  CLEARLY_AHEAD,
+  CLEARLY_WORSE,
   GATE_SEEDS,
   MIN_WIN_RATE_VS_MAIN,
-  NO_WORSE_MIN_WIN_RATE,
   judge,
+  marginByArmy,
+  pairedMargin,
   summariseJobs,
   tally,
   type GameResult,
   type LadderEntry,
   type LostResult,
+  type Margin,
 } from '../src/ai/gate.js';
 import ladder from '../src/ai/params/ladder.json';
 
@@ -50,10 +54,18 @@ for (const m of ALL_MATCHUPS) {
   const t = tally(sub);
   if (t.games) {
     console.log(`${m} (${GATE_SEEDS} seeds x 2 sides): ${JSON.stringify(t)}`);
-    console.log(
-      `  as Sylvaneth: ${fmtArmy(sub.filter((r) => !r.swapped))} | as Seraphon: ${fmtArmy(sub.filter((r) => r.swapped))}`,
-    );
+    // Main's champion is played with every army; the baseline on Sylvaneth against Seraphon.
+    if (m !== 'vsMain' && m !== 'vsMainDeploy')
+      console.log(
+        `  as Sylvaneth: ${fmtArmy(sub.filter((r) => !r.swapped))} | as Seraphon: ${fmtArmy(sub.filter((r) => r.swapped))}`,
+      );
   }
+}
+const against = results.filter((r) => r.matchup === 'vsMain' || r.matchup === 'vsMainDeploy');
+if (against.length) {
+  const fmt = (m: Margin) => `${m.mean.toFixed(2)} VP (${m.se.toFixed(2)}), ${m.seeds} seeds`;
+  console.log(`against main's over all armies: ${fmt(pairedMargin(against))}`);
+  for (const [army, m] of marginByArmy(against)) console.log(`  with ${army}: ${fmt(m)}`);
 }
 if (lost.length) {
   console.log(`every army: ${JSON.stringify(summariseJobs(lost))}`);
@@ -65,8 +77,8 @@ const verdict = judge({
   lost,
   ladder: ladder.entries as LadderEntry[],
 });
-const minRate = verdict.rule === 'noWorse' ? NO_WORSE_MIN_WIN_RATE : MIN_WIN_RATE_VS_MAIN;
-const ruleInfo = `rule: ${verdict.rule} (>=${(100 * minRate).toFixed(0)}%, meanVpMargin > 0)`;
+const ahead = verdict.rule === 'noWorse' ? '' : `, over all ahead by ${CLEARLY_AHEAD} SE`;
+const ruleInfo = `rule: ${verdict.rule} (>=${(100 * MIN_WIN_RATE_VS_MAIN).toFixed(0)}% and meanVpMargin > 0${ahead}, no army behind by ${CLEARLY_WORSE} SE)`;
 if (!verdict.ok) {
   console.error(
     `gate failed (champion v${branchVersion}${bumped ? ', version bump' : ''}, ${ruleInfo})`,

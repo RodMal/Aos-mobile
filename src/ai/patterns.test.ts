@@ -20,7 +20,12 @@ import { chargePlacement } from './placement.js';
 
 const scenario = createScenario([SYLVANETH_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
 const engine = createEngine(scenario);
-const cfg = (features: Record<string, boolean>): NpcConfig => ({ ...loadChampion(), features });
+// Each switch on its own: with `moveRunway` (RG9) support heroes are offered tactic spots anyway.
+const cfg = (features: Record<string, boolean>): NpcConfig => ({
+  ...loadChampion(),
+  priors: { ...loadChampion().priors, moveRunway: 0 },
+  features,
+});
 const centreOf = (p: Placement): { x: number; y: number } => ({
   x: p.models.reduce((n, m) => n + m.x, 0) / p.models.length,
   y: p.models.reduce((n, m) => n + m.y, 0) / p.models.length,

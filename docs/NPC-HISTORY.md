@@ -373,3 +373,44 @@ The two tide orders are each against Concealing, Swift, Sea's Embrace, Concealin
 12 games a cell, so a single line says little.
 
 **Not tried:** picking what each ability is worth instead of using every one, Steed of Tides and Finder of Ways as part of a plan (the core NPC casts the spell and passes on the Soulscryer), and settings of its own in `champion.json`.
+
+## The NPC goes for Battle Tactics: champion v6 (RG9, 2026-12-23)
+
+Most tactics ask several units to stand in different places at the end of one turn. v5's movement plan only saw a tactic it could finish in that turn with one unit planned after the other, so it hardly ever did: in self-play Burning for Vengeance (a unit in each quarter) never got past its first step in 87 of 96 tries. When a tactic was met as movement ended it was nearly always scored, so the loss was all in the movement phase. Each part below is off without its prior or weight, which only v6 sets.
+
+- **Setting up over several turns** (`src/ai/tacticRunway.ts`, `moveRunway`, `moveRunwayKeep` 0.7): counts the turns of walking the units nearest each empty place still have, and gives a plan that shortens them a share of the tactic's VP. The tactic is worth at most `moveRunwayLate` (0.4) of its VP until it is scored: at 0.8 the NPC kept waiting in place instead of finishing.
+- **Moves together** (`improve` in `movementPlan.ts`): after the beam, changes one or two units' moves at a time, and tries once more from a plan that prizes tactics four times as high.
+- **Runs**: half the plans that completed a tactic failed because a run rolled short. A plan now counts the odds of the roll, makes such runs first, plans again with the distance rolled, and may pay for At the Double (`moveDoubleCost`), which the NPC never used before.
+- **Retreats** to a place a tactic needs (`moveRetreatCost`).
+- **Holding on to it**: a unit a met tactic needs does not charge (`onTacticDuty`), no ability moves a unit the plan completes a tactic with (`planDuty`), and the look-ahead counts a tactic that would score now (`tacticMet`).
+
+Against main's v5 on seeds not used for choosing, every army against every other, both seats, with deployment, CI budget. 360 games, planned as two batches of 180 (the second was added after the first, +1.9 VP (1.1), did not settle it), give or take one standard error:
+
+|                         | v6              | v5        |
+| ----------------------- | --------------- | --------- |
+| Battle Tactic VP a game | **7.0** (0.3)   | 4.4 (0.2) |
+| Games won               | **54.3%** (2.1) | 45.7%     |
+| VP a game               | +2.4 (0.9)      |           |
+
+What v6 gets with each army against what v5 gets with it (36 pairs each):
+
+| Army                 | VP a game  | Tactic VP  |
+| -------------------- | ---------- | ---------- |
+| Tzeentch             | +9.2 (4.6) | +5.0 (1.4) |
+| Seraphon             | +6.7 (3.2) | +4.9 (1.4) |
+| Daughters of Khaine  | +6.5 (4.2) | +1.8 (0.9) |
+| Ogor Mawtribes       | +6.3 (3.5) | +3.3 (1.2) |
+| Blades of Khorne     | +6.1 (4.0) | +2.5 (0.7) |
+| Cities of Sigmar     | +5.9 (3.4) | +2.9 (1.2) |
+| Sylvaneth            | +4.8 (4.4) | +2.9 (1.0) |
+| Khazalite Holds      | +2.0 (3.4) | +0.1 (0.9) |
+| Nighthaunt           | +1.3 (3.7) | +0.8 (0.4) |
+| Lumineth Realm-lords | -1.5 (4.7) | +2.1 (1.3) |
+
+- **What it shows.** v6 beats v5 over all armies by a small margin, and no army is clearly worse. It has not been measured against people, who score about 17 VP from tactics.
+- **The gate** judged a new version against main's only in Sylvaneth against Seraphon, where v6 won 72 of its first 150 deploy games (48%, 4) at +1.9 VP (1.6). It now plays every army (I835).
+- **What the gate found** (CI run 51367756151, 800 games, with the lists, points and computer play of the day, #246 and #312 to #315 included): +2.67 VP a game (0.59) over all armies; 53.8% wins and +2.6 VP in quick start, 54.0% and +2.7 VP with deployment. By army: Seraphon +5.8 (1.4), Idoneth Deepkin +4.2 (1.3), Cities of Sigmar +4.1 (1.4), Tzeentch +3.3 (1.5), Sylvaneth +2.4 (1.5), Daughters +2.4 (1.5), Khazalite Holds +2.4 (1.4), Nighthaunt +1.9 (1.2), Khorne +1.8 (1.4), Lumineth +1.4 (1.4), Ogor Mawtribes -0.1 (1.2). From lost positions +1.5 VP (0.5).
+- **Time.** No single movement choice took more than 0.2 s with the app's budget (28 first turns of Khorne), far below the 3 s after which the app plays a simpler choice. Tzeentch's slowest whole turn took 31 s against v5's 20 s, four games at a time on one machine; why its turns are slow at all is not known.
+- **Trials before it flattered it**: the 60 games it was picked on gave +4.7 VP (1.8) and 61% wins.
+- **Tried and left out:** counting the tactic a step opens as part of its worth (`moveTacticOpens`; -4.1 VP (2.1) over 19 pairs), deploying near the first tactics' places (-3.9 VP (2.9) over 19 pairs).
+- **What is left.** Outpost Territory (Siege of Ashes, Strike) was scored in none of 65 turns it was up; Flanking Firestorm's Strike hardly ever. Khazalite Holds and Nighthaunt gain almost no tactics.

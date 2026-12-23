@@ -17,14 +17,19 @@ export const GATE_SEEDS = 200;
 export const LOST_SAMPLES = 2;
 /** Champion-versus-champion games under `InvariantChecker`. */
 export const INVARIANT_SEEDS = 4;
-/** A new champion version must win at least this share of its games against main's champion. */
-export const MIN_WIN_RATE_VS_MAIN = 0.55;
 /**
- * Per-version "no worse" win-rate bar (owner ruling): a version whose own `ladder.json` entry
- * carries `shipRule: 'noWorse'` passes against main at >= 50% with a positive mean VP margin in
- * both quick-start and deploy games. Every other version keeps `MIN_WIN_RATE_VS_MAIN`.
+ * A new champion version must win at least this share of its games against main's champion, in
+ * quick-start and in deploy games. Those games are played with every army against every other
+ * (`mainMatchup`, owner ruling I835).
  */
-export const NO_WORSE_MIN_WIN_RATE = 0.5;
+export const MIN_WIN_RATE_VS_MAIN = 0.5;
+/** Standard errors its VP margin over all those games must be ahead by (default rule). */
+export const CLEARLY_AHEAD = 2;
+/**
+ * Standard errors behind main's champion in the games of one army that count as clearly worse.
+ * With eleven armies, 2 would fail about one equal version in five by luck; 2.5 about one in 15.
+ */
+export const CLEARLY_WORSE = 2.5;
 /** The branch's win rate against the baseline may fall this far below `ladder.json`. */
 export const LADDER_TOLERANCE = 0.05;
 /**
@@ -90,6 +95,50 @@ export interface GameResult {
   winner: 'A' | 'B' | 'draw';
   /** A's VP minus B's VP. */
   margin: number;
+  /** The factions of player 0 and player 1, in the games against main's champion. */
+  armies?: [string, string];
+}
+
+/**
+ * The lists of game `seed` (1 to `GATE_SEEDS`) against main's champion: every built-in army
+ * against every other in turn, the deploy games going on where the quick-start games stop.
+ */
+export function mainMatchup(seed: number, deploy: boolean): ListPair {
+  const pairs = everyMatchup(BUILT_IN_LISTS);
+  // A step that shares no factor with the number of matchups visits them all, armies mixed.
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  let step = 7;
+  while (gcd(step, pairs.length) !== 1) step++;
+  const n = seed - 1 + (deploy ? GATE_SEEDS : 0);
+  return pairs[(n * step) % pairs.length]!;
+}
+
+/** A mean VP margin with its standard error; each seed's two games, sides swapped, count as one. */
+export interface Margin {
+  seeds: number;
+  mean: number;
+  se: number;
+}
+
+export function pairedMargin(results: readonly GameResult[]): Margin {
+  const bySeed = new Map<string, number[]>();
+  for (const r of results) {
+    const key = `${r.matchup}:${r.seed}`;
+    bySeed.set(key, [...(bySeed.get(key) ?? []), r.margin]);
+  }
+  const each = [...bySeed.values()].map((m) => m.reduce((a, b) => a + b, 0) / m.length);
+  const n = each.length;
+  const mean = n ? each.reduce((a, b) => a + b, 0) / n : 0;
+  const variance = each.reduce((a, x) => a + (x - mean) ** 2, 0) / Math.max(1, n - 1);
+  return { seeds: n, mean, se: n > 1 ? Math.sqrt(variance / n) : Infinity };
+}
+
+/** The new champion against main's in the games of each army, whichever side played it. */
+export function marginByArmy(results: readonly GameResult[]): Map<string, Margin> {
+  const armies = [...new Set(results.flatMap((r) => r.armies ?? []))].sort();
+  return new Map(
+    armies.map((army) => [army, pairedMargin(results.filter((r) => r.armies?.includes(army)))]),
+  );
 }
 
 export interface Tally {
@@ -156,7 +205,10 @@ export function summariseJobs(results: readonly LostResult[]) {
   };
 }
 
-/** Optional per-version ship rule recorded on a `ladder.json` entry. */
+/**
+ * Optional per-version ship rule recorded on a `ladder.json` entry. `noWorse` (I146): the version
+ * need not be clearly ahead of main's champion, nor better from lost positions.
+ */
 export type ShipRule = 'noWorse';
 
 /** Gate rule applied to a version bump against main. */
@@ -201,7 +253,7 @@ export function judge(input: {
   }
   const recorded = ladder.find((e) => e.version === branchVersion);
   const rule: GateRule = recorded?.shipRule === 'noWorse' ? 'noWorse' : 'default';
-  const minWinRate = rule === 'noWorse' ? NO_WORSE_MIN_WIN_RATE : MIN_WIN_RATE_VS_MAIN;
+  const minWinRate = MIN_WIN_RATE_VS_MAIN;
 
   if (!recorded) {
     problems.push(`ladder.json has no entry for champion version ${branchVersion}`);
@@ -241,6 +293,22 @@ export function judge(input: {
       problems.push(
         `mean VP margin against main's champion (deploy) is ${mainDeploy.meanVpMargin.toFixed(2)}`,
       );
+    }
+
+    // Over all of them clearly ahead, and with no army clearly behind (I835).
+    const against = results.filter((r) => r.matchup === 'vsMain' || r.matchup === 'vsMainDeploy');
+    const all = pairedMargin(against);
+    if (rule === 'default' && !(all.mean > CLEARLY_AHEAD * all.se)) {
+      problems.push(
+        `over all armies the new champion is not clearly ahead of main's: ${all.mean.toFixed(2)} VP a game, ${CLEARLY_AHEAD} standard errors of ${all.se.toFixed(2)} needed`,
+      );
+    }
+    for (const [army, m] of marginByArmy(against)) {
+      if (m.mean < -CLEARLY_WORSE * m.se) {
+        problems.push(
+          `in games with ${army} the new champion is clearly worse: ${m.mean.toFixed(2)} VP a game (standard error ${m.se.toFixed(2)}, ${m.seeds} seeds)`,
+        );
+      }
     }
 
     // Lost positions (RG7): better than main's champion, or under `noWorse` not clearly worse;
