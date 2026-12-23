@@ -83,6 +83,31 @@ describe('following the battle', () => {
     expect(follow(scenario, at(n), 1)).toEqual({ trails: [], strikes: [], falls: [] });
   });
 
+  it('keeps a shot fired back at the end of a phase until something else happens', () => {
+    const n = after((e, s) => e.t === 'attacks' && s.units[e.attacker]!.owner !== s.active);
+    // Without such a shot in the game played, take an attack and hand its turn to the other side.
+    const i = n > 0 ? n - 1 : history.findIndex((h) => h.events.some((e) => e.t === 'attacks'));
+    const shot = history[i]!;
+    const attack = shot.events.find((e) => e.t === 'attacks') as { attacker: string };
+    const owner = shot.before.units[attack.attacker]!.owner;
+    const before: GameState = { ...shot.before, active: owner === 0 ? 1 : 0, phase: 'shooting' };
+    const state: GameState = { ...states[i]!, active: before.active, phase: 'charge', stack: [] };
+    const fired = { ...shot, before };
+    const seen = follow(scenario, { history: [fired], state }, before.active);
+    expect(seen.strikes.map((s) => s.attacker)).toContain(attack.attacker);
+    // The same shot in the shooter's own turn goes with its phase.
+    const own = { ...fired, before: { ...before, active: owner } };
+    expect(follow(scenario, { history: [own], state }, before.active).strikes).toEqual([]);
+    // The next move wipes it.
+    const moved: HistoryEntry = {
+      action: { t: 'pass' },
+      actor: before.active,
+      before: state,
+      events: [{ t: 'moved', unit: attack.attacker, kind: 'charge', dice: [1, 2], distance: 3 }],
+    };
+    expect(follow(scenario, { history: [fired, moved], state }, before.active).strikes).toEqual([]);
+  });
+
   it('tells a turn in a few lines, naming every unit destroyed', () => {
     for (const round of [1, 2])
       for (const player of [0, 1] as const) {

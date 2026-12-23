@@ -75,9 +75,25 @@ function fightKey(s: GameState): string {
 }
 
 /**
+ * Shooting back at the end of a phase ends that phase, so its marks would go before anyone saw them.
+ * Where the phase before `start` ended on an attack by the side whose turn it is not, the index of
+ * that attack; otherwise `start`.
+ */
+function answeringShot(history: readonly HistoryEntry[], start: number): number {
+  const ended = history[start - 1]?.before;
+  if (!ended) return start;
+  for (let i = start - 1; i >= 0 && phaseKey(history[i]!.before) === phaseKey(ended); i--) {
+    const { before, events } = history[i]!;
+    const attack = events.find((e) => e.t === 'attacks');
+    if (attack) return before.units[attack.attacker]?.owner === before.active ? start : i;
+  }
+  return start;
+}
+
+/**
  * What the phase being played has done so far: a trail for each move of `opponent`, a line for each
  * unit hit by the last attacks of either side, and the units destroyed. Nothing once the next phase
- * begins.
+ * begins, but for a shot that answered the phase before.
  */
 export function follow(
   scenario: Scenario,
@@ -88,6 +104,7 @@ export function follow(
   const fight = fightKey(state);
   let start = history.length;
   while (start > 0 && fightKey(history[start - 1]!.before) === fight) start--;
+  start = answeringShot(history, start);
   const recent = history.slice(start);
   const done = harms(recent);
   const trails: Trail[] = [];
