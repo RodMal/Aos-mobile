@@ -39,6 +39,10 @@ test('two turns in a row are announced, and marked in the top bar', async ({ pag
   );
   await expect(page.getByTestId('double-turn')).toContainText('take two turns in a row');
   await expect(page.getByTestId('turn')).toHaveAttribute('data-double', 'true');
+  const mark = await page
+    .getByTestId('turn')
+    .evaluate((el) => getComputedStyle(el, '::after').content);
+  expect(mark).toBe('" ×2"');
   await page.screenshot({ path: `test-results/double-turn-${info.project.name}.png` });
   // It goes by itself; the mark in the top bar stays for the turn.
   await expect(page.getByTestId('double-turn')).toHaveCount(0, { timeout: 8000 });

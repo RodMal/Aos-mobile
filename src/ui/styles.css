@@ -194,7 +194,7 @@ button {
 }
 /* The second of two turns in a row. */
 .turn-chip[data-double]::after {
-  content: ' \00d72';
+  content: ' ×2';
   font-weight: 700;
 }
 /* Said once as it starts, over the top bar; prompts and taps go on under it. */
