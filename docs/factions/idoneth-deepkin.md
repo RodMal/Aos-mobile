@@ -8,7 +8,7 @@ The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by
 - **Full range**: every warscroll (the two Legends units included), the battle traits, formations, enhancements and lores. No Regiments of Renown and no Armies of Renown (The First Phalanx of Ionrach, Wardens of the Chorrileum), as for the other factions.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every ID task.
 - **Readings** take I-numbers from I975. Until the rulings file is split (PR 261) they are kept in this file, under "Readings".
-- **Points** are the pinned data's (November 2026). December's come with FW1, or on the owner's yes.
+- **Points** are the pinned data's (November 2026), with December's on top in `src/data/pointsUpdate.ts` (owner, 2026-12-23: "Yes, do both"; I299).
 
 ## What the data holds
 
@@ -25,13 +25,11 @@ The eleventh faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by
 
 ## The list
 
-`IDONETH_AKHELIAN_BEASTMASTERS`, "Idoneth Deepkin: Akhelian Beastmasters". The owner has no list and asked for a top tournament result (2026-12-23). This one won its group 4-0 and finished 17th of 325 players, with 6 wins of 8, at the World Championships of 3 to 6 December 2026; four of the event's five other Idoneth lists are nearly the same. `checkList`: legal, 1990/2000 points, 47 models.
+`IDONETH_AKHELIAN_BEASTMASTERS`, "Idoneth Deepkin: Akhelian Beastmasters". The owner has no list and asked for a top tournament result (2026-12-23). This one won its group 4-0 and finished 17th of 325 players, with 6 wins of 8, at the World Championships of 3 to 6 December 2026; four of the event's five other Idoneth lists are nearly the same. At the December 2026 points it would be 130 over, so it goes without its unit of ten Namarti Reavers (owner, 2026-12-23: "Yes, do both"). `checkList`: legal, 2000/2000 points, 37 models. The ID8 games were played with the Reavers.
 
-- Akhelian Beastmasters (20); Lore of the Deeps; Lore of the Abyss; Blazing Onslaught and Burning for Vengeance; the free Gloomtide Shipwreck.
-- General's Regiment: Mathaela, Oracle of the Abyss (General); six Akhelian Ishlaen Guard (Ironshell Barnacles, 20); Akhelian Leviadon; six Akhelian Morrsarr Guard; Isharann Tidecaster.
-- Regiment 1: Ikon of the Storm (Abyssal Dweller, Dritchleech); Akhelian Allopex (Razorshell Harpoon); twenty and ten Namarti Reavers (Scourge of Aqshy).
-
-At the December 2026 prices it is 130 points over; without the ten Reavers it is exactly 2000.
+- Akhelian Beastmasters (50); Lore of the Deeps; Lore of the Abyss; Blazing Onslaught and Burning for Vengeance; the free Gloomtide Shipwreck.
+- General's Regiment: Mathaela, Oracle of the Abyss (General); six Akhelian Ishlaen Guard (Ironshell Barnacles, 30); Akhelian Leviadon; six Akhelian Morrsarr Guard; Isharann Tidecaster.
+- Regiment 1: Ikon of the Storm (Abyssal Dweller, Dritchleech); Akhelian Allopex (Razorshell Harpoon); twenty Namarti Reavers (Scourge of Aqshy).
 
 ## Phases
 
