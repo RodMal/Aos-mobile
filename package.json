@@ -24,12 +24,14 @@
     "test:e2e": "playwright test",
     "selfplay": "tsx scripts/selfplay.ts",
     "train": "tsx scripts/train.ts",
+    "lost": "tsx scripts/lost.ts",
     "data:extract": "node scripts/extract-data.mjs",
     "prepare": "node scripts/hooks/install.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "e2e:port": "tsx scripts/e2e-port.ts",
     "game-hashes": "tsx scripts/game-hashes.ts",
-    "games:fetch": "tsx scripts/games-fetch.ts"
+    "games:fetch": "tsx scripts/games-fetch.ts",
+    "games:digest": "tsx scripts/games-digest.ts"
   },
   "dependencies": {
     "react": "19.3.1",

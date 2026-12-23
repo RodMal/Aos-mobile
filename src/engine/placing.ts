@@ -20,6 +20,7 @@ import {
 } from './query.js';
 import {
   autoSweepPicks,
+  crossesFeature,
   passedAcross,
   SCYTHING_REACH,
   sweepKind,
@@ -36,6 +37,7 @@ import {
   type UnitState,
 } from './types.js';
 import { commandBlocker } from './eligibility.js';
+import { removeOvergrownToken } from './overgrowth.js';
 import { startRound } from './turns.js';
 import { checkPlacement, unitOptions } from './decisions.js';
 import {
@@ -50,6 +52,15 @@ import {
   packEnemyChargeOptions,
   packOwnChargeOptions,
 } from './extensions.js';
+
+/** Placements that set a unit up rather than move it. */
+const SET_UPS: ReadonlySet<string> = new Set([
+  'summon',
+  'deploy',
+  'setUp',
+  'replacement',
+  'relocate',
+]);
 
 export function place(ctx: Ctx, placement: Placement): void {
   const { s } = ctx;
@@ -75,6 +86,20 @@ export function place(ctx: Ctx, placement: Placement): void {
   const crossed =
     frame.crossDamage && unit.status === 'battlefield'
       ? passedAcross(ctx.scenario, s, unit, placement)
+      : [];
+  // Phantasmal Ruin: the enemy faction terrain a move (not a set-up) passes across.
+  const features =
+    unit.status === 'battlefield' && !SET_UPS.has(frame.reason)
+      ? s.unitOrder
+          .map((id) => s.units[id]!)
+          .filter(
+            (t) =>
+              t.owner !== unit.owner &&
+              t.status === 'battlefield' &&
+              isFactionTerrainUnit(ctx.scenario, t) &&
+              abilitiesOf(ctx.scenario, t).some((a) => getAbility(a.id)?.onPassedAcross) &&
+              crossesFeature(ctx.scenario, unit, placement, t),
+          )
       : [];
   // Guild Bombs: the enemy units a MOVE or charge passes across this turn, found before it moves.
   if (
@@ -169,9 +194,15 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (damage > 0) {
       // "Ward rolls cannot be made for those damage points": allocated as they are.
       const health = profileOf(ctx.scenario, unit).health;
-      if (damage >= health) allocateDamage(ctx, unit, damage, 'The Goddess Of Life');
+      const source = frame.replacement?.feature
+        ? 'Awaken Slumbering Spirits'
+        : 'The Goddess Of Life';
+      if (damage >= health) allocateDamage(ctx, unit, damage, source);
       else unit.damage = damage;
     }
+    // Awaken Slumbering Spirits: the terrain feature loses its overgrown token.
+    const feature = frame.replacement?.feature;
+    if (feature) removeOvergrownToken(ctx.scenario, s, unit.owner, feature.id);
     ctx.events.push({
       t: 'note',
       text: `${unit.name} is set up as a replacement unit${damage > 0 ? ` with ${damage} damage points` : ''}.`,
@@ -194,6 +225,11 @@ export function place(ctx: Ctx, placement: Placement): void {
     if (enemy.status !== 'battlefield') continue;
     const roll = rollD3(ctx, unit.owner, `${frame.crossDamage} on ${enemy.name}`);
     if (roll >= 2) inflictMortalDamage(ctx, enemy, roll, frame.crossDamage!);
+  }
+  for (const terrain of features) {
+    for (const a of abilitiesOf(ctx.scenario, terrain)) {
+      if (unit.status === 'battlefield') getAbility(a.id)?.onPassedAcross?.(ctx, terrain, unit);
+    }
   }
   if (frame.reason === 'retreat' && dwindling(ctx.scenario, s, unit)) {
     ctx.events.push({ t: 'note', text: `The Dwindling: ${unit.name} retreats unharmed.` });

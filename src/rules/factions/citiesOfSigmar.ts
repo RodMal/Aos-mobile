@@ -76,10 +76,10 @@ import {
 } from '../../engine/extensions.js';
 import {
   enemiesInCombat,
-  enemiesWithin,
   hasKeyword,
   inCombat,
   isDamaged,
+  isFactionTerrainUnit,
   modelFootprint,
   opponent,
   profileOf,
@@ -90,6 +90,8 @@ import {
   unitWhollyWithin,
   aliveIndices,
   unitFootprints,
+  combatTargets,
+  enemiesOrTerrainWithin,
 } from '../../engine/query.js';
 import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
 import { EMERGE_GAP } from '../../engine/relocate.js';
@@ -246,9 +248,12 @@ function askFormUp(ctx: Ctx, player: PlayerId): void {
 }
 
 function askPartners(ctx: Ctx, player: PlayerId, leadId: string): void {
-  const lead = ctx.s.units[leadId];
-  if (!lead || !formUpLeads(ctx.scenario, ctx.s, player).some((u) => u.id === leadId)) {
-    illegal('That unit cannot use Form Up now.');
+  const lead = formUpLeads(ctx.scenario, ctx.s, player).find((u) => u.id === leadId);
+  if (!lead) {
+    // The question was asked before other start-of-round abilities were answered, and one of them
+    // killed or moved a unit it counted on: ask again with the units that can use it now.
+    askFormUp(ctx, player);
+    return;
   }
   const partners = formUpPartners(ctx.scenario, ctx.s, lead);
   pushPackChoice(ctx, {
@@ -1896,6 +1901,7 @@ function noteBombarded(ctx: Ctx, player: PlayerId): void {
     const cannon = ctx.s.units[e.attacker];
     if (!cannon || cannon.owner !== player) continue;
     if (!carries(ctx.scenario, cannon, RELENTLESS_BOMBARDMENT_ID)) continue;
+    if (isFactionTerrainUnit(ctx.scenario, ctx.s.units[e.target]!)) continue;
     const known = (ctx.s.effects ?? []).some(
       (x) => x.id === BOMBARDED_ID && x.sourceUnit === cannon.id && x.targetUnit === e.target,
     );
@@ -2906,7 +2912,7 @@ function bloodroarOption(scenario: Scenario, state: GameState, unit: UnitState):
   if (state.phase !== 'combat' || unit.status !== 'battlefield') return [];
   if (!carries(scenario, unit, PIERCING_BLOODROAR_ID)) return [];
   if (armyUsed(state, unit.owner, PIERCING_BLOODROAR_ID)) return [];
-  const foes = enemiesInCombat(scenario, state, unit);
+  const foes = combatTargets(scenario, state, unit);
   if (foes.length === 0) return [];
   return [
     {
@@ -2954,7 +2960,7 @@ export function cs8aUseCombat(ctx: Ctx, action: Extract<Action, { t: 'ability' }
       illegal('Piercing Bloodroar cannot be used now.');
     }
     markArmyUsed(ctx.s, unit.owner, PIERCING_BLOODROAR_ID);
-    for (const foe of enemiesInCombat(ctx.scenario, ctx.s, unit).slice(0, 3)) {
+    for (const foe of combatTargets(ctx.scenario, ctx.s, unit).slice(0, 3)) {
       const die = rollD6(ctx);
       ctx.events.push({
         t: 'roll',
@@ -3481,7 +3487,7 @@ function grapeshot(ctx: Ctx, player: PlayerId): void {
     const targets = new Set(shots.filter((e) => e.attacker === attacker).map((e) => e.target));
     if (targets.size !== 1) continue;
     const target = ctx.s.units[[...targets][0]!];
-    if (!target) continue;
+    if (!target || isFactionTerrainUnit(ctx.scenario, target)) continue;
     const near = unitsOf(ctx.s, opponent(player)).filter(
       (e) =>
         e.id !== target.id &&
@@ -3641,7 +3647,7 @@ const COMBAT_ACTIVATED: CombatActivated[] = [
     id: PARALYSING_VENOM_ID,
     name: 'Paralysing Venom',
     perUnit: true,
-    targets: enemiesInCombat,
+    targets: combatTargets,
     use: (ctx, unit, target) => {
       const die = rollD6(ctx);
       ctx.events.push({ t: 'roll', player: unit.owner, label: 'Paralysing Venom', dice: [die] });
@@ -3666,7 +3672,7 @@ const COMBAT_ACTIVATED: CombatActivated[] = [
   {
     id: WORD_OF_PAIN_ID,
     name: 'Word of Pain',
-    targets: enemiesInCombat,
+    targets: combatTargets,
     use: (ctx, unit, target) => {
       if (target && passes(ctx, unit, 'Word of Pain (3+)')) {
         lay(ctx, WORD_OF_PAIN_ID, 'Word of Pain', unit, target, 'startOfNextTurn');
@@ -3676,7 +3682,7 @@ const COMBAT_ACTIVATED: CombatActivated[] = [
   {
     id: SIX_HEADED_STRIKE_ID,
     name: 'Six-headed Strike',
-    targets: enemiesInCombat,
+    targets: combatTargets,
     use: (ctx, unit, target) => {
       const dice = Array.from({ length: 6 }, () => rollD6(ctx));
       ctx.events.push({ t: 'roll', player: unit.owner, label: 'Six-headed Strike (3+)', dice });
@@ -3701,7 +3707,7 @@ function slaughterTargets(scenario: Scenario, state: GameState, unit: UnitState)
       u.status === 'battlefield' &&
       !u.isManifestation &&
       aliveIndices(u).length > 0 &&
-      !profileOf(scenario, u).isFactionTerrain &&
+      (u.owner !== unit.owner || !profileOf(scenario, u).isFactionTerrain) &&
       unitsWithin(scenario, unit, u, 3),
   );
 }
@@ -4408,7 +4414,7 @@ COMBAT_ACTIVATED.push({
   id: STEEL_OF_HELM_ID,
   name: 'Steel of Helm and Heart',
   ok: (_scenario, _state, unit) => aliveIndices(unit).length >= 5,
-  targets: (scenario, state, unit) => enemiesInCombat(scenario, state, unit),
+  targets: combatTargets,
   use: (ctx, unit, target) => {
     if (!target) return;
     let ok = underOrders(ctx.s, unit);
@@ -4936,7 +4942,7 @@ COMBAT_ACTIVATED.push({
   name: 'Prowling Ash Panther',
   perUnit: true,
   ok: (_scenario, state, unit) => !thexaOn(state, unit),
-  targets: (scenario, state, unit) => enemiesInCombat(scenario, state, unit),
+  targets: combatTargets,
   use: (ctx, unit, target) => {
     if (!target) return;
     ctx.s.effects = (ctx.s.effects ?? []).filter(
@@ -5617,8 +5623,8 @@ COMBAT_ACTIVATED.push({
   name: 'Fury of the Faithful',
   perUnit: true,
   targets: (scenario, state, unit) =>
-    enemiesWithin(scenario, state, unit, FURY_RANGE).filter(
-      (e) => !profileOf(scenario, e).isFactionTerrain && isUnitVisible(scenario, state, unit, e),
+    enemiesOrTerrainWithin(scenario, state, unit, FURY_RANGE).filter((e) =>
+      isUnitVisible(scenario, state, unit, e),
     ),
   use: (ctx, unit, target) => {
     if (!target) return;

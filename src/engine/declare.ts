@@ -9,9 +9,10 @@ import { type Action, type PlayerId, type UnitId } from './types.js';
 import { currentFightTier, eligibleFighters } from './eligibility.js';
 import { advanceEndlessGrowth } from '../rules/factions/sylvaneth.js';
 import { advancePhase, finishTurn, startTurn } from './turns.js';
-import { startOfCombatOptions, unitOptions } from './decisions.js';
+import { reactionOptions, unitOptions } from './decisions.js';
 import { startAttacks } from './placing.js';
 import { offerEndOfPhaseReaction } from './reactions.js';
+import { askSetAblaze } from '../rules/core/setAblaze.js';
 
 export function declareShoot(ctx: Ctx, action: Extract<Action, { t: 'shoot' }>): void {
   const { s } = ctx;
@@ -116,6 +117,12 @@ export function settle(ctx: Ctx): void {
       s.stack.pop();
       continue;
     }
+    if (top.t === 'setAblaze') {
+      if ((s.pendingMortal?.length ?? 0) > 0) break;
+      s.stack.pop();
+      askSetAblaze(ctx, top.player);
+      continue;
+    }
     if (top.t === 'roundBegin') {
       if ((s.pendingMortal?.length ?? 0) > 0) break;
       s.stack.pop();
@@ -131,10 +138,10 @@ export function settle(ctx: Ctx): void {
     }
     if (
       top.t === 'reaction' &&
-      top.trigger === 'start:combat' &&
-      startOfCombatOptions(ctx.scenario, s, top).length === 0
+      (top.trigger === 'start:combat' || top.trigger.startsWith('phase:')) &&
+      reactionOptions(ctx.scenario, s, top).length === 0
     ) {
-      // An earlier ability used in this window left nothing for this one to do.
+      // What was resolved since it opened left nothing for this one to do.
       s.stack.pop();
       continue;
     }

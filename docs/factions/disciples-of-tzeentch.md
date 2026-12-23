@@ -9,7 +9,7 @@ The seventh faction (owner, 2026-12-16: "add a new agent that adds new factions,
 - **No Regiments of Renown**, as for the other factions (the extract prunes them; the Change-cult Uprising, Pyrofane Cult and Oracles of Fate catalogues are not read).
 - **Scourge of Ghyran** warscrolls are pruned on extract (owner, 2026-12-14, I220): Ogroid Thaumaturge (Scourge of Ghyran) and Kairic Acolytes (Scourge of Ghyran) go; the Scourge of Aqshy ones (Ogroid Thaumaturge, Screamers of Tzeentch) stay.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every DT task.
-- **Readings** for Disciples of Tzeentch take I-numbers from I500 up, in the "New factions (I300 onward)" table of `docs/RULES-DECISIONS.md` and under "Awaiting the owner's ruling".
+- **Readings** for Disciples of Tzeentch take I-numbers from I500 up, in `docs/rulings/`, and are listed there under "Awaiting the owner's ruling".
 
 ## What the data holds
 
@@ -66,6 +66,8 @@ The owner's tournament list (2026-12-16), from the GW app (General's Handbook 20
 ## The NPC
 
 DT8 adds a pack hook like `BLADES_OF_KHORNE_NPC`: when to spend fate points (Destined to Serve before a unit would be destroyed, Destined Arcana when a cast would otherwise fail, Destined for Battle when a charge would otherwise fail), which units to mask by illusion at deployment and when to bring them back (Smoke and Mirrors, Hideous Unpredictability, Bound Retinue, Fold Reality), and the spells, Argent Shard and warscroll abilities of the built-in list first.
+
+Done in DT8 (2026-12-17): `DISCIPLES_OF_TZEENTCH_NPC` in `src/rules/factions/disciplesOfTzeentch.ts`, readings I571 to I574, tests in `disciplesOfTzeentchDt8.test.ts` and `tests/sim/disciples-of-tzeentch-dt8.test.ts`; `pnpm selfplay` takes `LISTS=tzeentch`, and the self-play against each faction is recorded in `docs/HANDOVER.md` (DT8 result).
 
 ## What only the owner can provide
 

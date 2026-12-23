@@ -143,6 +143,21 @@ describe('Living Battering Ram (5abd-6507-dbee-ed76)', () => {
     expect(total).toBe(die);
   });
 
+  it('can target enemy faction terrain within 1", after any other enemy unit (owner, I831)', () => {
+    const terrain = '1:terrain';
+    const s = arena({ [ALARIELLE]: [30, 30, 90], [terrain]: [37, 30, 0] }, 'charge');
+    standNear(s, ALARIELLE, terrain, 0.9);
+    s.units[ALARIELLE]!.charged = true;
+    expect(option(s, ALARIELLE, LIVING_BATTERING_RAM_ID)).toMatchObject({ targets: [terrain] });
+    const r = applyUntil(
+      engine,
+      s,
+      { ...use(ALARIELLE, LIVING_BATTERING_RAM_ID), target: terrain } as Action,
+      (x) => rolls(x.events, 'Living Battering Ram')[0]! >= 3,
+    );
+    expect(r.state.units[terrain]!.damage).toBe(rolls(r.events, 'Living Battering Ram')[0]!);
+  });
+
   it('on a 1 or 2 does nothing, and is once per turn', () => {
     const s = charged();
     const r = applyUntil(

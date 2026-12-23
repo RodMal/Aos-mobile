@@ -13,6 +13,7 @@ export function Sheet() {
   const ref = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const setSheetHeight = useUi((s) => s.setSheetHeight);
+  const setPromptSlot = useUi((s) => s.setPromptSlot);
   const draft = useUi((s) => s.draft);
   const attack = useUi((s) => s.attack);
   const abilityPick = useUi((s) => s.abilityPick);
@@ -54,7 +55,9 @@ export function Sheet() {
     <div ref={ref} className={`sheet ${expanded ? 'expanded' : ''}`} data-testid="sheet">
       <Rail />
       <div ref={bodyRef} className="sheet-body">
-        {content}
+        {/* A prompt about the board (a reaction) shows here; the CSS then hides the rest. */}
+        <div ref={setPromptSlot} className="sheet-prompt" />
+        <div className="sheet-own">{content}</div>
       </div>
     </div>
   );

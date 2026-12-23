@@ -63,6 +63,13 @@ describe('NPC: Shadowcreep and Realmroot Guide', () => {
     expect(engine.apply(declared, p).state.units[id]!.status).toBe('battlefield');
   });
 
+  it('Shadowcreep: not used on a unit a Battle Tactic needs where it is (RG9)', () => {
+    const s = arranged(['Spite-Revenants'], 'movement');
+    const id = named(s, 0, 'Spite-Revenants').id;
+    placeUnit(scenario, s, id, WOOD.x, WOOD.y - 5);
+    expect(chooseAction(engine, s, { stay: [id] })).not.toMatchObject({ t: 'ability', unit: id });
+  });
+
   it('Shadowcreep: not used when the unit can simply walk there', () => {
     const s = arranged(['Spite-Revenants'], 'movement');
     const id = named(s, 0, 'Spite-Revenants').id;
@@ -131,6 +138,24 @@ describe("NPC: Huntmaster's Strike and Rhythm of the Chase", () => {
     const start = engine.apply(s, { t: 'pass' }).state;
     const a = chooseAction(engine, start);
     expect(a).toEqual({ t: 'ability', unit: b, abilityId: RHYTHM_OF_THE_CHASE_ID, target: krox });
+  });
+
+  it('Rhythm of the Chase: not spent on faction terrain while an enemy unit is in combat', () => {
+    const s = editable(startGame(engine, 1));
+    const b = named(s, 0, BELTHANOS).id;
+    const krox = named(s, 1, 'Kroxigor').id;
+    keepOnly(s, [b, krox, '1:terrain']);
+    placeUnit(scenario, s, '1:terrain', 44, 22);
+    placeUnit(scenario, s, b, 37, 22, 90);
+    placeUnit(scenario, s, krox, 33, 22, 90);
+    // The terrain has the fewest wounds left.
+    s.units['1:terrain']!.damage = 14;
+    Object.assign(s, { active: 0, phase: 'charge', stack: [] });
+    const start = engine.apply(s, { t: 'pass' }).state;
+    expect(chooseAction(engine, start)).toMatchObject({
+      abilityId: RHYTHM_OF_THE_CHASE_ID,
+      target: krox,
+    });
   });
 
   it('Groundshaker (R14): used in the start-of-combat window against the enemy in combat', () => {

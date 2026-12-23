@@ -39,7 +39,7 @@ const PATHS: Record<GlyphKind, string> = {
 };
 
 /** Half the size a mark may take on a base. */
-function room(fp: Footprint): number {
+export function markRoom(fp: Footprint): number {
   if (fp.kind === 'circle') return fp.r;
   if (fp.kind === 'ellipse') return Math.min(fp.rx, fp.ry);
   if (fp.kind === 'rect') return Math.min(fp.hw, fp.hh);
@@ -57,7 +57,7 @@ export function UnitGlyph({
   hero: boolean;
   rot: Rot;
 }) {
-  const size = Math.min(1.1, room(fp) * 0.58);
+  const size = Math.min(1.1, markRoom(fp) * 0.58);
   if (size <= 0) return null;
   return (
     <path

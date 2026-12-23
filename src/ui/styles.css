@@ -145,10 +145,21 @@ button {
 
 .round {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   flex: 1;
   min-width: 0;
+}
+.round-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.1;
+}
+/* On a phone there is room for one chip: whose choice it is matters more than whose turn. */
+.round.deciding .turn-chip:not(.decider) {
+  display: none;
 }
 
 .round-label {
@@ -165,6 +176,7 @@ button {
 }
 
 .turn-chip {
+  max-width: 100%;
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 999px;
@@ -180,6 +192,46 @@ button {
   color: var(--enemy);
   border-style: dashed;
 }
+/* The second of two turns in a row. */
+.turn-chip[data-double]::after {
+  content: ' ×2';
+  font-weight: 700;
+}
+/* Said once as it starts, over the top bar; prompts and taps go on under it. */
+.double-turn {
+  position: fixed;
+  z-index: 45;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 8px;
+  right: 8px;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 10px 14px;
+  border: 2px solid var(--friendly);
+  border-radius: 10px;
+  background: rgba(12, 22, 18, 0.97);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: toast-in 0.18s ease-out;
+}
+.double-turn.enemy {
+  border-color: var(--enemy);
+}
+.double-turn strong {
+  display: block;
+  font-family: var(--display);
+  font-size: 22px;
+  line-height: 1.1;
+}
+.double-turn.friendly strong {
+  color: var(--friendly);
+}
+.double-turn.enemy strong {
+  color: var(--enemy);
+}
+.double-turn span {
+  font-size: 14px;
+}
 /* F2: whose decision it is, when it is not the player whose turn it is. */
 .turn-chip.decider {
   font-weight: 600;
@@ -191,36 +243,96 @@ button {
   display: none;
 }
 
-/* Battle tactics: a pip per tier, grouped by card, one row per side; opens the tracker. */
-.tactics-btn {
-  display: grid;
-  grid-auto-flow: row;
-  gap: 3px;
-  align-items: center;
-  min-height: 40px;
-  padding: 4px 6px;
-  border-radius: 8px;
-  border: 1px solid #2b3e37;
-  background: #181d23;
+/* Both sides: points, tactics (a dot per tier, a row per card) and pools; opens the tracker. */
+.sides {
+  display: flex;
+  gap: 5px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   cursor: pointer;
 }
-.tactics-btn-label {
-  display: none;
+.side-card {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  border: 1px solid #2b3e37;
+  background: #16211d;
+  text-align: left;
+}
+.side-card.friendly.active {
+  border-color: var(--friendly);
+}
+.side-card.enemy.active {
+  border-color: var(--enemy);
+}
+.side-points,
+.side-tactics,
+.side-pools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.side-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.side-name .side-mark {
+  width: 8px;
+  height: 8px;
+}
+.side-card.friendly .side-name {
+  color: var(--friendly);
+}
+.side-card.enemy .side-name {
+  color: var(--enemy);
+}
+.side-card .vp {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+.side-tactics {
+  gap: 4px;
+}
+.side-caption {
+  font-family: var(--display);
   font-size: 12px;
+  line-height: 1;
   color: var(--muted);
+}
+.side-pools {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.side-pools > span > span {
+  display: block;
 }
 .tactics-pips {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 3px;
 }
 .pip-group {
   display: flex;
-  gap: 1px;
+  gap: 3px;
 }
 .pip {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   border: 1px solid #56606b;
 }
@@ -326,35 +438,6 @@ button {
   padding-left: 8px;
 }
 
-.score {
-  display: flex;
-  gap: 10px;
-}
-
-.score-side {
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-rows: auto auto;
-  column-gap: 5px;
-  align-items: center;
-  line-height: 1;
-}
-
-.score-side .side-mark {
-  grid-row: 1 / 3;
-}
-
-.score-side .vp {
-  font-family: var(--display);
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.score-side .cp {
-  font-size: 11px;
-  color: var(--muted);
-}
-
 /* Friendly is a round blue mark, enemy a diamond orange mark: never colour alone. */
 .side-mark {
   display: inline-block;
@@ -409,7 +492,7 @@ button {
 }
 
 .phases li.current {
-  flex: 3.2;
+  flex: 1.7;
   font-weight: 700;
   color: var(--accent-ink);
   background: linear-gradient(#ffd84a, #e6b212);
@@ -655,6 +738,39 @@ button {
 .overgrown.enemy .overgrown-outline {
   stroke: #c9a24a;
 }
+.option-mark circle {
+  fill: #1b1f27;
+  stroke: #fff;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.option-mark.picked circle {
+  fill: #c2410c;
+}
+.option-mark text {
+  fill: #fff;
+  font-size: 1.7px;
+  font-weight: 700;
+}
+.ablaze-outline {
+  fill: rgba(255, 110, 40, 0.1);
+  stroke: #ff7a33;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+}
+.ablaze-badge {
+  fill: rgba(48, 16, 6, 0.9);
+  stroke: var(--friendly);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.ablaze.enemy .ablaze-badge {
+  stroke: var(--enemy);
+}
+.ablaze-flame {
+  fill: #ff9a3d;
+}
 .terrain-flag {
   fill: rgba(255, 210, 74, 0.18);
   stroke: #ffd24a;
@@ -854,6 +970,22 @@ button {
 .glyph.hero {
   fill: #ffe27a;
 }
+/* A lone model's code, in place of its mark until the board is zoomed in. */
+.base-code {
+  pointer-events: none;
+}
+.base-code text {
+  font-family: var(--display);
+  font-weight: 700;
+  fill: #fff;
+  stroke: rgba(10, 14, 20, 0.85);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.base-code.hero text {
+  fill: #ffe27a;
+}
 /* The Awakened Wyldwood's tree trunk, which models cannot stand on: a dark bark mark. */
 .trunk {
   fill: #3b2a1a;
@@ -872,7 +1004,8 @@ button {
 }
 .unit.drafting .base-shade,
 .unit.drafting .base-shadow,
-.unit.drafting .glyph {
+.unit.drafting .glyph,
+.unit.drafting .base-code {
   opacity: 0.2;
 }
 .halo {
@@ -894,6 +1027,7 @@ button {
 }
 .unit.fought .model,
 .unit.fought .glyph,
+.unit.fought .base-code,
 .unit.fought .trunk {
   opacity: 0.4;
 }
@@ -927,6 +1061,30 @@ button {
   stroke-width: calc(var(--k) * 3.2px);
   stroke-linejoin: round;
   pointer-events: none;
+}
+/* Undoes the zoom, so what is inside is drawn in screen pixels. */
+.px {
+  transform: scale(var(--k));
+}
+.pill {
+  fill: rgba(10, 20, 16, 0.9);
+  stroke-width: 1.5px;
+}
+.label-group.friendly .pill {
+  stroke: var(--friendly);
+}
+.label-group.enemy .pill {
+  stroke: var(--enemy);
+}
+.pill-text {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  fill: #f4efe4;
+}
+.pill-text .badge {
+  font-weight: 500;
+  fill: #ffc9a8;
 }
 .label .badge {
   font-weight: 500;
@@ -1255,30 +1413,50 @@ button {
 }
 
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 .stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 6px 2px 5px;
-  background: #182521;
-  border: 1px solid #2a3d36;
-  border-radius: 6px;
+  white-space: nowrap;
 }
 .stat-value {
-  font-family: var(--display);
-  font-size: 20px;
   font-weight: 700;
-  line-height: 1.1;
 }
 .stat-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--muted);
+}
+.unit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Spells, abilities and commands: about three rows, then it scrolls. */
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.btn.option-row {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 4px 12px;
+  text-align: left;
+  font-size: 14.5px;
+}
+.tags {
+  padding: 0;
+}
+.tags .chip {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12.5px;
 }
 
 .actions {
@@ -1363,9 +1541,11 @@ button {
   color: var(--muted);
 }
 
-.details-toggle {
-  justify-content: space-between;
-  padding: 0 4px;
+.btn.details-toggle {
+  gap: 4px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
 }
 .chev {
   display: inline-grid;
@@ -1837,13 +2017,54 @@ button {
 }
 .vp-table th,
 .vp-table td {
-  padding: 7px;
+  padding: 7px 4px;
   text-align: center;
   border-bottom: 1px solid #2a3d36;
 }
-.vp-table .total td {
+.vp-table th:first-child {
+  text-align: left;
+}
+.vp-table tr.friendly th,
+.end-score .friendly {
+  color: var(--friendly);
+}
+.vp-table tr.enemy th,
+.end-score .enemy {
+  color: var(--enemy);
+}
+.vp-table .total {
   font-weight: 800;
-  border-bottom: none;
+}
+.end-headline {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* Why the game went that way: a label with its points, and a sentence under it. */
+.end-story {
+  margin: 0 0 14px;
+}
+.end-story > div {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.end-story dt {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.end-story dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.end-score {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .chooser {
@@ -2072,6 +2293,14 @@ button {
   .phase-long {
     display: inline;
   }
+  .round.deciding .turn-chip:not(.decider) {
+    display: inline-block;
+  }
+  .round {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
 
   .desktop-tactics {
     display: block;
@@ -2080,17 +2309,21 @@ button {
     padding-top: 8px;
   }
 
-  .tactics-btn {
-    grid-template-columns: auto auto auto;
-    grid-auto-flow: column;
+  .side-card {
+    gap: 12px;
+    padding: 4px 12px;
+  }
+  .tactics-pips {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .side-pools {
+    flex-direction: row;
     gap: 10px;
   }
-  .tactics-btn-label {
+  .side-pools > span > span {
     display: inline;
-  }
-  .pip {
-    width: 9px;
-    height: 9px;
+    margin-right: 6px;
   }
 
   /* Chips wrap instead of scrolling sideways; there is room, and a mouse cannot swipe. */
@@ -2101,6 +2334,10 @@ button {
   }
   .ready-label {
     flex-basis: 100%;
+  }
+
+  .option-list {
+    max-height: none;
   }
 
   /* The printed ability text gets the sheet's height instead of a small scroll box. */
@@ -2114,6 +2351,11 @@ button {
   }
   .chip {
     min-height: 36px;
+  }
+
+  /* Over the board, not the panel beside it. */
+  .dice-moment {
+    left: 35%;
   }
 
   .stage {
@@ -2169,6 +2411,7 @@ button {
   }
 
   .sheet-body,
+  .sheet-body:has(.prompt-panel),
   .sheet.expanded .sheet-body {
     flex: 1;
     max-height: none;
@@ -2180,6 +2423,9 @@ button {
 
   .sheet-body::before {
     display: none;
+  }
+  .react-units .row-chips {
+    max-height: none;
   }
 }
 
@@ -2242,6 +2488,46 @@ button {
   margin: 0 0 8px;
   font-size: 16px;
 }
+.turn-recap {
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.turn-recap h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-recap p {
+  margin: 3px 0;
+}
+/* Whose unit was hurt: the side's colour in the margin. */
+.turn-recap p.friendly,
+.turn-recap p.enemy {
+  padding-left: 9px;
+  border-left: 3px solid var(--friendly);
+}
+.turn-recap p.enemy {
+  border-left-color: var(--enemy);
+}
+.choice-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+}
+.choice-row > span {
+  flex: 1 0 auto;
+}
+.btn.chosen {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .turn-score-lines {
   list-style: none;
   margin: 0 0 8px;
@@ -2265,6 +2551,19 @@ button {
   font-weight: 700;
   white-space: nowrap;
 }
+.turn-score-notes {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+}
+.turn-score-notes p {
+  margin: 4px 0;
+}
+.turn-score-notes .friendly {
+  color: var(--friendly);
+}
+.turn-score-notes .enemy {
+  color: var(--enemy);
+}
 .turn-score-total,
 .turn-score-running {
   margin: 4px 0;
@@ -2275,6 +2574,27 @@ button {
 }
 .turn-score-running .enemy {
   color: var(--enemy);
+}
+.lead-change {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.lead-change.friendly {
+  color: var(--friendly);
+}
+.lead-change.enemy {
+  color: var(--enemy);
+}
+.turn-missed {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.score-now {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.35;
 }
 .turn-summary .btn {
   margin-top: 8px;
@@ -2339,11 +2659,313 @@ button {
     animation: none;
   }
 }
-.modal .row-chips {
+/* Over a drawer it sits at the bottom, clear of the drawer's own buttons. */
+.peek-bar.low {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+.app:has(.peek-bar.low) .drawer-body {
+  padding-bottom: 84px;
+}
+.modal .row-chips,
+.prompt-panel .row-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 8px 0;
+}
+
+/* A prompt about the board (a reaction) takes the sheet's place while it waits. */
+.sheet-prompt:not(:empty) + .sheet-own {
+  display: none;
+}
+.prompt-panel p {
+  margin: 0;
+}
+.prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prompt-head .btn {
+  gap: 4px;
+  flex: none;
+}
+.prompt-head .panel-title {
+  font-size: 19px;
+}
+/* On a phone the board keeps more than half of the screen: a long list scrolls in the panel. */
+.sheet-body:has(.prompt-panel) {
+  max-height: 46dvh;
+}
+.btn.mute-btn {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 4px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* The answers stay in view while a long list scrolls. */
+.prompt-foot {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  gap: 8px;
+  margin: 0 -14px -12px;
+  padding: 8px 14px 12px;
+  background: #15231e;
+}
+.prompt-foot .btn {
+  padding: 0 10px;
+}
+.prompt-text {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.react-row.open {
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.react-btn {
+  justify-content: space-between;
+  padding: 6px 14px;
+  text-align: left;
+  line-height: 1.25;
+}
+.react-who {
+  font-weight: 500;
+  color: var(--muted);
+}
+.react-cost {
+  flex: none;
+  font-size: 13.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.prompt-panel .react-effect {
+  margin: 4px 2px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.prompt-panel .react-hint {
+  margin-top: 8px;
+  font-size: 13.5px;
+}
+.prompt-panel .react-units .row-chips {
+  margin-bottom: 0;
+}
+.prompt-panel .react-only {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.react-units .row-chips {
+  max-height: 94px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Beside the board there is room for the whole list. */
+@media (min-width: 820px) {
+  .react-units .row-chips {
+    max-height: none;
+  }
+}
+.react-units .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A choice that could cost a unit. */
+p.danger-line {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-left: 4px solid var(--bad);
+  border-radius: 4px;
+  background: rgba(255, 79, 123, 0.13);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.pain-unit + .pain-unit {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.pain-unit .stepper {
+  margin-top: 6px;
+}
+
+/* A charge or a big spell: dice over the board for a moment. Taps go through it. */
+.dice-moment {
+  position: absolute;
+  z-index: 6;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 190px;
+  max-width: calc(100% - 32px);
+  padding: 12px 20px 10px;
+  border: 2px solid var(--friendly);
+  border-radius: 12px;
+  background: rgba(12, 22, 18, 0.95);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  pointer-events: none;
+  animation: toast-in 0.12s ease-out;
+}
+.dice-moment.enemy {
+  border-color: var(--enemy);
+}
+.dice-moment p {
+  margin: 0;
+}
+.moment-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.moment-dice {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin: 10px 0 6px;
+}
+.moment-die {
+  width: 54px;
+  height: 54px;
+}
+.moment-die rect {
+  fill: #f4efe4;
+  stroke: #b9b19c;
+}
+.moment-die circle {
+  fill: #1b1a12;
+}
+.dice-moment.rolling .moment-die {
+  animation: moment-tumble 0.25s linear infinite;
+}
+.dice-moment.rolling .moment-die:nth-child(2) {
+  animation-direction: reverse;
+}
+.dice-moment.landed .moment-die {
+  animation: moment-land 0.16s ease-out;
+}
+.moment-verdict {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 700;
+}
+.moment-verdict.good {
+  color: var(--ok);
+}
+.moment-verdict.bad {
+  color: var(--bad);
+}
+@keyframes moment-tumble {
+  0% {
+    transform: rotate(0) translateY(0);
+  }
+  50% {
+    transform: rotate(180deg) translateY(-6px);
+  }
+  100% {
+    transform: rotate(360deg) translateY(0);
+  }
+}
+@keyframes moment-land {
+  from {
+    transform: scale(1.25);
+  }
+}
+/* Until the dice land, nothing else gives the result away. */
+.app:has(.dice-moment.rolling) .latest-lines,
+.app:has(.dice-moment.rolling) .toast,
+.app:has(.dice-moment.rolling) .sheet-body > * {
+  visibility: hidden;
+}
+
+/* Who acts on whom while a reaction waits: a line with a dark edge, so it reads on any ground. */
+.arrow,
+.arrow-edge {
+  stroke-width: calc(var(--k) * 4px);
+}
+.arrow-edge {
+  stroke: rgba(8, 14, 11, 0.75);
+  stroke-width: calc(var(--k) * 7px);
+}
+.arrow.friendly {
+  stroke: var(--friendly);
+}
+.arrow.enemy {
+  stroke: var(--enemy);
+}
+/* The opponent's moves this phase: faint, the last one bright. */
+.trail {
+  opacity: 0.4;
+}
+.trail.latest {
+  opacity: 1;
+}
+.trail-line {
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 3px);
+  stroke-dasharray: calc(var(--k) * 7px) calc(var(--k) * 5px);
+}
+.trail-start {
+  r: calc(var(--k) * 4px);
+  fill: none;
+  stroke: var(--enemy);
+  stroke-width: calc(var(--k) * 2px);
+}
+.arrow.strike {
+  stroke: var(--bad);
+}
+.arrow-head.strike {
+  fill: var(--bad);
+}
+.label.strike-label {
+  font-size: calc(var(--k) * 13px);
+  font-weight: 700;
+}
+.label.strike-label.own {
+  fill: #ffe08a;
+}
+/* A unit destroyed this phase: a cross where it stood, in its side's colour. */
+.fall-mark,
+.fall-edge {
+  fill: none;
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
+.fall-edge {
+  stroke: rgba(8, 14, 11, 0.85);
+  stroke-width: 8px;
+}
+.fall-mark.friendly {
+  stroke: var(--friendly);
+}
+.fall-mark.enemy {
+  stroke: var(--enemy);
+}
+.label.fall-label.friendly {
+  fill: #d9ecff;
+}
+.label.fall-label.enemy {
+  fill: #ffd9b5;
+}
+.arrow-head {
+  stroke: rgba(8, 14, 11, 0.75);
+  stroke-width: 1px;
+}
+.arrow-head.friendly {
+  fill: var(--friendly);
+}
+.arrow-head.enemy {
+  fill: var(--enemy);
 }
 
 /* The Burgeoning's tap-to-pick bar: the board stays free for the tap. */
@@ -2393,6 +3015,13 @@ button {
   padding: 10px 12px;
   border: 1px solid currentColor;
   border-radius: 6px;
+}
+.start-notice p {
+  margin: 0 0 10px;
+}
+.updating {
+  display: grid;
+  place-items: center;
 }
 
 .home-grid {

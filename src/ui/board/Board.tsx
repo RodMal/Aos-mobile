@@ -1,6 +1,12 @@
 /** The battlefield: one SVG, one view transform, touch gestures and the camera. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { modelFootprint, unitCentre, unitFootprints, type GameState } from '../../engine/index.js';
+import {
+  isFactionTerrainUnit,
+  modelFootprint,
+  unitCentre,
+  drawnFootprints,
+  type GameState,
+} from '../../engine/index.js';
 import { scenario, engine } from '../game/engine.js';
 import { editDraft } from '../game/draftActions.js';
 import { useGame } from '../game/instance.js';
@@ -8,6 +14,8 @@ import { useHuman } from '../game/hooks.js';
 import { assignAll } from '../game/attackPlan.js';
 import { moveModel, translateDraft } from '../game/placementEdit.js';
 import { measureTap, toggleAbilityTarget, useUi, type MeasureEnd } from '../game/uiStore.js';
+import { ArrowLayer } from './ArrowLayer.js';
+import { FollowLayer, StrikeLabels } from './FollowLayer.js';
 import { GhostLayer } from './GhostLayer.js';
 import { zoomBucket } from './declutter.js';
 import type { Footprint } from '../../geom/index.js';
@@ -15,6 +23,8 @@ import { adjustDrag, hitTest, pick, snapPoint, type HitTarget } from './hitTest.
 import {
   Defs,
   LabelsLayer,
+  AblazeLayer,
+  OptionMarksLayer,
   OvergrowthLayer,
   FlaggedTerrainLayer,
   OvergrowthReachLayer,
@@ -66,12 +76,21 @@ function terrainFootprint(polygon: readonly (readonly [number, number])[]): Foot
   return { kind: 'polygon', cx, cy, rotation: 0, outline: polygon };
 }
 
-/** What a measuring tap picks: a unit under it, else an objective or corner nearby, else the point. */
-function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
-  const units: HitTarget<string>[] = state.unitOrder
+/** Every unit on the board as a hit-test target; faction terrain lies under the models. */
+function unitTargets(state: GameState): HitTarget<string>[] {
+  return state.unitOrder
     .map((id) => state.units[id]!)
     .filter((u) => u.status === 'battlefield')
-    .map((u) => ({ key: u.id, footprints: unitFootprints(scenario, u) }));
+    .map((u) => ({
+      key: u.id,
+      footprints: drawnFootprints(scenario, u),
+      under: isFactionTerrainUnit(scenario, u),
+    }));
+}
+
+/** What a measuring tap picks: a unit under it, else an objective or corner nearby, else the point. */
+function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
+  const units = unitTargets(state);
   const hit = hitTest(units, at, slop)[0];
   if (hit) return { kind: 'unit', id: hit.key };
   const activeObjs = state.removedObjectives?.length
@@ -140,7 +159,8 @@ export function Board() {
     }
     const t0 = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / 280);
+      // A late frame can carry a time before t0: never run backwards, it throws the table away.
+      const t = Math.max(0, Math.min(1, (now - t0) / 280));
       const e = 1 - (1 - t) ** 3;
       viewRef.current = lerpView(from, target, e);
       refs.schedule();
@@ -219,10 +239,7 @@ export function Board() {
           if (hits.length > 0) ui.setDraft({ ...draft, activeModel: hits[0]!.key });
           return;
         }
-        const units: HitTarget<string>[] = state.unitOrder
-          .map((id) => state.units[id]!)
-          .filter((u) => u.status === 'battlefield')
-          .map((u) => ({ key: u.id, footprints: unitFootprints(scenario, u) }));
+        const units = unitTargets(state);
         if (ui.terrainPick) {
           // Tap-to-pick terrain (The Burgeoning): faction terrain is a unit, the rest is authored.
           const wanted = new Set(ui.terrainPick.candidates);
@@ -234,6 +251,25 @@ export function Board() {
           ];
           const hit = hitTest(targets, at, slop)[0];
           if (hit) ui.terrainPick.onPick(hit.key);
+          return;
+        }
+        if (ui.promptPick && !ui.promptHidden) {
+          // A reaction waits in the sheet: a unit it offers is picked, any other one is shown.
+          const wanted = new Set(ui.promptPick.candidates);
+          const hit = hitTest(
+            units.filter((u) => wanted.has(u.key)),
+            at,
+            slop,
+          )[0];
+          if (hit) {
+            ui.promptPick.onPick(hit.key);
+            return;
+          }
+          const other = hitTest(units, at, slop)[0];
+          if (other) {
+            ui.select(other.key);
+            ui.setPromptHidden(true);
+          }
           return;
         }
         if (ui.attack) {
@@ -354,6 +390,7 @@ export function Board() {
         return u && u.status === 'battlefield' ? u.models.filter((m) => m.alive) : [];
       });
       if (points.length === 0) return;
+      if (camera.onlyIfHidden && points.every((p) => isVisible(v, p, vp))) return;
       userMoved.current = true;
       const framed = frameView(v, points, vp, FOCUS_SCALE);
       const scale = clampScale(framed.scale, vp, table, rot);
@@ -390,11 +427,17 @@ export function Board() {
         <OvergrowthReachLayer />
         <OvergrowthLayer />
         <RangeLayer />
-        <UnitsLayer rot={rot} />
+        <UnitsLayer rot={rot} scenery />
         <OvergrowthLayer onUnits />
+        <AblazeLayer />
+        <OptionMarksLayer />
+        <UnitsLayer rot={rot} />
         <FlaggedTerrainLayer />
         <GhostLayer rot={rot} />
+        <FollowLayer />
+        <ArrowLayer />
         <LabelsLayer rot={rot} />
+        <StrikeLabels rot={rot} />
         <MeasureLayer rot={rot} />
       </g>
     </svg>

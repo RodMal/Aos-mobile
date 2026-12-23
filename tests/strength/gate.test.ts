@@ -3,7 +3,11 @@
  *
  * - the branch's champion against the baseline (always), 200 held-out seeds x 2 sides;
  * - when `version` in champion.json differs from origin/main's: main's champion against the
- *   baseline, and the branch's champion against main's (also 200 held-out seeds x 2 sides);
+ *   baseline, and the branch's champion against main's (also 200 held-out seeds x 2 sides, with
+ *   every built-in army against every other in turn, `mainMatchup`); and
+ *   from positions where main's champion lost to itself, every built-in army against every other,
+ *   the branch's champion against main's in the loser's seat, and both in whole games
+ *   on the same lists (`lostJobs`, RG7);
  * - 4 seeds of champion against champion under `InvariantChecker`.
  *
  * Games depend only on seeds, never on the clock. `STRENGTH_SHARD=i/n` plays every n-th game and,
@@ -25,16 +29,24 @@ import {
   GATE_SEEDS,
   INVARIANT_SEEDS,
   judge,
+  LOST_SAMPLES,
+  lostJobs,
+  mainMatchup,
   resolveMainChampion,
+  summariseJobs,
   tally,
   versionBumped,
   withCiBudget,
   type GameResult,
   type LadderEntry,
+  type LostJob,
+  type LostResult,
   type Matchup,
 } from '../../src/ai/gate.js';
-import { heldOutSeed } from '../../src/ai/seeds.js';
+import { HELD_OUT_SEED_START, heldOutSeed } from '../../src/ai/seeds.js';
 import { playMatch } from '../../src/ai/selfplay.js';
+import { matchupEngine } from '../../src/ai/train/engines.js';
+import { compareGame, compareWholeGames, lostSelfPlayGame } from '../../src/ai/train/lost.js';
 import ladderJson from '../../src/ai/params/ladder.json';
 import { SIM_LISTS } from '../../src/data/lists.js';
 import { createEngine, createScenario } from '../../src/engine/index.js';
@@ -114,8 +126,10 @@ describe('champion gate', () => {
       job.kind === 'vsMain' || job.kind === 'vsMainDeploy'
         ? withCiBudget(main!)
         : ('baseline' as const);
+    const against = job.kind === 'vsMain' || job.kind === 'vsMainDeploy';
+    const lists = against ? mainMatchup(job.seed - HELD_OUT_SEED_START + 1, deploy) : null;
     const r = playMatch(
-      engine,
+      lists ? matchupEngine(lists) : engine,
       job.seed,
       job.swapped ? [other, a] : [a, other],
       deploy ? { deploy: true } : undefined,
@@ -128,6 +142,19 @@ describe('champion gate', () => {
       swapped: job.swapped,
       winner: r.winner === 'draw' ? 'draw' : r.winner === side ? 'A' : 'B',
       margin: r.sides[side]!.vp - r.sides[1 - side]!.vp,
+      ...(lists ? { armies: [lists[0].faction, lists[1].faction] } : {}),
+    };
+  }
+
+  const lostMine = bumped ? lostJobs().filter((_, i) => i % SHARDS === SHARD - 1) : [];
+
+  function playLost(job: LostJob): LostResult {
+    const [b, m] = [withCiBudget(branch), withCiBudget(main!)];
+    const on = matchupEngine(job.lists);
+    const game = lostSelfPlayGame(on, job.seed, m, { deploy: job.deploy });
+    return {
+      lost: (game && compareGame(game, [b], m, LOST_SAMPLES)[0]) ?? null,
+      whole: compareWholeGames(on, job.seed, [b], m, LOST_SAMPLES, { deploy: job.deploy })[0]!,
     };
   }
 
@@ -137,11 +164,15 @@ describe('champion gate', () => {
       const t = tally(results.filter((r) => r.matchup === m));
       if (t.games) console.log(`${m}: ${JSON.stringify(t)}`);
     }
+    const lost = lostMine.map(playLost);
+    if (lost.length) {
+      console.log(`every army: ${JSON.stringify(summariseJobs(lost))}`);
+    }
     if (OUT) {
       mkdirSync(OUT, { recursive: true });
       writeFileSync(
         `${OUT}/shard-${SHARD}.json`,
-        JSON.stringify({ branchVersion: branch.version, bumped, results }),
+        JSON.stringify({ branchVersion: branch.version, bumped, results, lost }),
       );
       return;
     }
@@ -150,6 +181,7 @@ describe('champion gate', () => {
       branchVersion: branch.version,
       bumped,
       results,
+      lost,
       ladder: ladderJson.entries as LadderEntry[],
     });
     expect(verdict.problems).toEqual([]);

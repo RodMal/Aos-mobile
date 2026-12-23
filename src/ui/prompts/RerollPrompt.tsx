@@ -1,19 +1,19 @@
 /** Glamourweave: re-roll a failed hit, wound or save roll, or keep the re-roll for a later one. */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { ReactionOption } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
 import { useGame } from '../game/instance.js';
 import { rerollDeclined } from '../game/rerolls.js';
 import { useUi } from '../game/uiStore.js';
-import { Modal, PeekBar } from './Modal.js';
+import { SheetPrompt } from './Modal.js';
 
 const ROLL_NAMES = { hit: 'hit roll', wound: 'wound roll', save: 'save roll' } as const;
 
 export function RerollPrompt({ option }: { option: ReactionOption }) {
   const state = useGameState();
-  const [peek, setPeek] = useState(false);
   const setFlagged = useUi((s) => s.setFlagged);
+  const setPromptPick = useUi((s) => s.setPromptPick);
   const roll = option.reroll!;
   // Asked once per kind of roll in a phase: a later one is kept too, without asking.
   const declined = useGame((s) => rerollDeclined(s.session.history, s.session.state, option));
@@ -24,10 +24,13 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
   useEffect(() => {
     if (declined) return;
     setFlagged([option.unit]);
-    return () => setFlagged([]);
-  }, [declined, option.unit, setFlagged]);
+    setPromptPick({ candidates: [], onPick: () => {} });
+    return () => {
+      setFlagged([]);
+      setPromptPick(null);
+    };
+  }, [declined, option.unit, setFlagged, setPromptPick]);
   if (declined) return null;
-  if (peek) return <PeekBar onReopen={() => setPeek(false)} />;
   const name = state.units[option.unit]?.name ?? option.unit;
   const target = state.units[roll.target]?.name ?? roll.target;
   const source = roll.source ?? 'Glamourweave';
@@ -35,7 +38,7 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
   // (Calculate Firing Solution) stay once per phase.
   const period = source === 'Glamourweave' ? 'turn' : 'phase';
   return (
-    <Modal title={source} testId="reaction">
+    <SheetPrompt title={source} testId="reaction">
       <p data-testid="reroll-text">
         {roll.kind === 'save' ? (
           <>
@@ -55,9 +58,6 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
         {period === 'turn' ? '; the re-roll is still there in a later phase' : ''}.
       </p>
       <div className="stack">
-        <button className="btn wide" data-testid="reaction-see-map" onClick={() => setPeek(true)}>
-          See the map
-        </button>
         <button
           className="btn wide"
           data-testid="reroll-use"
@@ -73,6 +73,6 @@ export function RerollPrompt({ option }: { option: ReactionOption }) {
           Keep it
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

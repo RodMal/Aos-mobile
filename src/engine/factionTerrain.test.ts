@@ -5,8 +5,9 @@ import {
   SERAPHON_SUNCLAW_STARHOST,
   SYLVANETH_LORDS_OF_THE_CLAN,
 } from '../data/lists.js';
-import { buildProfile } from '../data/profile.js';
+import { buildProfile, NEXUS_PIECES } from '../data/profile.js';
 import { factionTerrainOf } from '../rules/army/legality.js';
+import { bestAllocations } from '../ai/baseline.js';
 import { coveringFireAllocations } from './eligibility.js';
 import {
   createEngine,
@@ -80,6 +81,7 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     const oval = (lengthMm: number, widthMm: number) => [{ kind: 'oval', lengthMm, widthMm }];
     expect(base('ogor-mawtribes', 'Mawpit')).toEqual(oval(240, 145));
     expect(base('ogor-mawtribes', 'Great Mawpot')).toEqual(oval(175, 100));
+    expect(base('nighthaunt', 'Nexus of Grief')).toEqual([NEXUS_PIECES[0]]);
   });
 
   it('every built-in list with room for its faction terrain takes it (issue 226)', () => {
@@ -248,6 +250,76 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     expect([...seenFailed].sort((a, b) => a - b)).toEqual([5, 6, 7, 8, 9, 10]);
     expect(sawTwelveSuccess).toBe(true);
   });
+
+  it('can be shot at, by a player and by the computer only when nothing better is in range (I832)', () => {
+    const s = editable(startGame(engine, 1));
+    const alarielle = named(s, 'Alarielle the Everqueen');
+    keepOnly(s, [alarielle.id, WYLDWOOD, REALMSHAPER, '1:1']);
+    placeUnit(scenario, s, WYLDWOOD, 4, 4);
+    placeUnit(scenario, s, alarielle.id, 24, 22);
+    placeUnit(scenario, s, REALMSHAPER, 32, 22);
+    placeUnit(scenario, s, '1:1', 12, 22);
+    s.active = 0;
+    s.phase = 'shooting';
+    s.stack = [];
+    expect(engine.unitOptions(s, alarielle.id)).toContainEqual({ t: 'shoot' });
+    const targets = engine.targetOptions(s, alarielle.id, 'shoot');
+    expect(targets.length).toBeGreaterThan(0);
+    for (const w of targets) {
+      expect(w.targets.map((t) => t.unit).sort()).toEqual(['1:1', REALMSHAPER].sort());
+    }
+    const picks = (st: GameState) =>
+      bestAllocations(engine, st, st.units[alarielle.id]!, 'shoot').allocations.map(
+        (a) => a.target,
+      );
+    expect(new Set(picks(s))).toEqual(new Set(['1:1']));
+    // With the other unit out of range the terrain is the only target, and it takes the damage.
+    const alone = editable(s);
+    placeUnit(scenario, alone, '1:1', 57, 41);
+    expect(new Set(picks(alone))).toEqual(new Set([REALMSHAPER]));
+    let hurt = 0;
+    for (let rng = 1; rng <= 10; rng++) {
+      const after = engine.apply(
+        { ...alone, rng },
+        {
+          t: 'shoot',
+          unit: alarielle.id,
+          allocations: targets.map((w) => ({ weaponId: w.weaponId, target: REALMSHAPER })),
+        },
+      ).state;
+      hurt += after.units[REALMSHAPER]!.damage;
+    }
+    expect(hurt).toBeGreaterThan(0);
+  });
+
+  it("every army's faction terrain can be shot at (I832)", () => {
+    const byFaction = new Map(
+      builtInLists().map((l) => [
+        l.faction,
+        { ...l, factionTerrain: factionTerrainOf(l.faction)!.name },
+      ]),
+    );
+    expect(byFaction.size).toBeGreaterThanOrEqual(8);
+    for (const list of byFaction.values()) {
+      const sc = createScenario([SYLVANETH_LORDS_OF_THE_CLAN, list]);
+      const game = createEngine(sc);
+      const s = editable(startGame(game, 1));
+      const alarielle = named(s, 'Alarielle the Everqueen');
+      if (!s.units['1:terrain']) {
+        s.units['1:terrain'] = game.newGame(1, { deploy: true }).units['1:terrain']!;
+        s.unitOrder.push('1:terrain');
+      }
+      s.units['1:terrain'].status = 'battlefield';
+      keepOnly(s, [alarielle.id, '1:terrain']);
+      placeUnit(sc, s, alarielle.id, 24, 22);
+      placeUnit(sc, s, '1:terrain', 33, 22);
+      s.active = 0;
+      s.phase = 'shooting';
+      s.stack = [];
+      const hit = game.targetOptions(s, alarielle.id, 'shoot').flatMap((w) => w.targets);
+      expect(new Set(hit.map((t) => t.unit)), list.faction).toEqual(new Set(['1:terrain']));
+    }
+  }, 30_000);
 
   it('Covering Fire ignores enemy faction terrain when picking the closest enemy target', () => {
     const s = editable(startGame(engine, 1));

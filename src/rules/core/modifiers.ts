@@ -5,7 +5,11 @@
  * `attackModifiers`.
  */
 import type { Weapon } from '../../data/profile.js';
-import { abilityAttackModifiers, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  abilityAttackModifiers,
+  ignoresNegativeHitWound,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
 import '../../engine/abilities/commands.js';
 import '../../engine/abilities/sylvaneth.js';
 import '../../engine/abilities/seraphon.js';
@@ -17,7 +21,21 @@ import '../factions/bladesOfKhorne.js';
 import '../factions/disciplesOfTzeentch.js';
 import '../factions/khazaliteHolds.js';
 import '../factions/khazaliteNpc.js';
+import '../factions/nighthaunt.js';
+import '../factions/nighthauntHeroes.js';
+import '../factions/nighthauntUnits.js';
+import '../factions/nighthauntLores.js';
+import '../factions/lumineth.js';
+import '../factions/luminethLores.js';
+import '../factions/luminethHeroes.js';
+import '../factions/luminethUnits.js';
+import '../factions/idoneth.js';
+import '../factions/idonethHeroes.js';
+import '../factions/idonethUnits.js';
+import '../factions/idonethLores.js';
 import '../factions/seraphonExtension.js';
+import '../factions/sylvanethWarscrolls.js';
+import '../factions/sylvanethExtension.js';
 import type { AttackMods } from '../../engine/expected.js';
 import { hasKeyword } from '../../engine/query.js';
 import { isGuardedHero, unitHasCover } from '../../engine/terrain.js';
@@ -118,7 +136,8 @@ export function attackModifiers(
   if (
     (grants.ignoreNegativeHitWound && !companion) ||
     (grants.ignoreNegativeCombatHitWound && a.mode === 'fight') ||
-    (grants.ignoreNegativeShootingHitWound && a.mode === 'shoot')
+    (grants.ignoreNegativeShootingHitWound && a.mode === 'shoot') ||
+    ignoresNegativeHitWound(scenario, state, a)
   ) {
     kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value < 0));
   }
@@ -126,6 +145,7 @@ export function attackModifiers(
   if (grants.ignorePositiveHitWound) {
     kept = kept.filter((m) => !((m.stat === 'hit' || m.stat === 'wound') && m.value > 0));
   }
+  if (grants.ignorePositiveHit) kept = kept.filter((m) => m.stat !== 'hit' || m.value <= 0);
   return kept;
 }
 

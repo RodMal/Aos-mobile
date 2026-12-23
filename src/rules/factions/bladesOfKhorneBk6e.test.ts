@@ -326,6 +326,27 @@ describe('Blades of Khorne named heroes (BK6e)', () => {
     expect(packChoice(again, 'Drawn by Blood')).toBeUndefined();
   });
 
+  it('Drawn by Blood asks again when the Hero is gone by the time it is answered', () => {
+    const s = fresh([SKULLTAKER, DURTHU, DRYADS], 'combat');
+    s.active = 1;
+    placeUnit(scenario, s, SKULLTAKER, 10, 8);
+    placeUnit(scenario, s, DURTHU, 40, 30);
+    s.units[DURTHU]!.fought = true;
+    s.stack = [];
+    EXT.turnEndChoices!(ctxOf(s), 0);
+    const waiting = editable(s);
+    // Another end-of-turn ability destroys Durthu before this question is answered.
+    waiting.units[DURTHU]!.status = 'destroyed';
+    const ctx = ctxOf(waiting);
+    answer(ctx, 'Drawn by Blood', [DURTHU]);
+    expect(packChoice(waiting, 'Drawn by Blood')).toBeUndefined();
+    expect(waiting.stack).toEqual([]);
+    // It was not used: another Hero that fought can still be picked.
+    waiting.units[DURTHU]!.status = 'battlefield';
+    EXT.turnEndChoices!(ctx, 0);
+    expect(packChoice(waiting, 'Drawn by Blood')!.options.map((o) => o.id)).toEqual([DURTHU]);
+  });
+
   it('Borne on Wings of Blood: set up in reserve soaring above the battlefield', () => {
     const s = fresh([VALKIA, DURTHU], 'hero');
     const def = reserveDeployDef(BORNE_ON_WINGS_OF_BLOOD_ID)!;

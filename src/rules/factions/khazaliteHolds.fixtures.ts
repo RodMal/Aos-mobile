@@ -17,13 +17,9 @@ import type {
   UnitId,
   UnitState,
 } from '../../engine/types.js';
+import type { EngineExtension } from '../../engine/extensions.js';
 import { attackModifiers } from '../core/modifiers.js';
-import {
-  KHAZALITE_HOLDS_EXTENSION as EXT,
-  KHAZALITE_PACK_ID,
-  layStanding,
-  useActivated,
-} from './khazaliteHolds.js';
+import { KHAZALITE_HOLDS_EXTENSION, layStanding, useActivated } from './khazaliteHolds.js';
 
 /** Rolls the given dice first, then goes on with the state's own. */
 class FirstDice extends RngCursor {
@@ -64,6 +60,13 @@ export interface Kit {
   mods(s: GameState, attacker: UnitId, target: UnitId, mode?: 'fight' | 'shoot'): string[];
 }
 
+/** What the kit needs of a faction built on the khazaliteCore pattern. */
+export interface KitPack {
+  extension: EngineExtension;
+  layStanding: (ctx: Ctx, player: 0 | 1) => void;
+  useActivated: (ctx: Ctx, unit: UnitId, id: string, target?: UnitId) => boolean;
+}
+
 /** The given units as one army (the list need not be legal), against Sylvaneth or `foe`. */
 export function khazaliteKit(
   units: ArmyList['units'],
@@ -82,7 +85,17 @@ export function khazaliteKit(
     units,
     ...extra,
   };
-  const scenario = createScenario([list, foe ?? SYLVANETH_LORDS_OF_THE_CLAN]);
+  return packKit(
+    { extension: KHAZALITE_HOLDS_EXTENSION, layStanding, useActivated },
+    list,
+    foe ?? SYLVANETH_LORDS_OF_THE_CLAN,
+  );
+}
+
+/** The kit of `list`'s faction, whose rules are `pack`, against `foe`. */
+export function packKit(pack: KitPack, list: ArmyList, foe: ArmyList): Kit {
+  const EXT = pack.extension;
+  const scenario = createScenario([list, foe]);
   const engine = createEngine(scenario);
   const unit = (s: GameState, id: UnitId): UnitState => s.units[id]!;
   const kit: Kit = {
@@ -103,7 +116,7 @@ export function khazaliteKit(
         p.cp = 4;
         p.usedOncePerTurn = [];
         p.usedOncePerBattle = [];
-        if (p.ext?.[KHAZALITE_PACK_ID]) p.ext[KHAZALITE_PACK_ID] = {};
+        if (p.ext?.[EXT.packId]) p.ext[EXT.packId] = {};
       }
       for (const u of Object.values(s.units)) {
         u.fought = false;
@@ -113,7 +126,7 @@ export function khazaliteKit(
         delete u.ext;
       }
       for (const o of s.objectives) o.controller = null;
-      layStanding(kit.ctx(s), 0);
+      pack.layStanding(kit.ctx(s), 0);
       return s;
     },
     ctx: (s, dice = [], events = []) => ({
@@ -143,7 +156,8 @@ export function khazaliteKit(
     },
     use(s, id, abilityId, target, dice) {
       const ctx = kit.ctx(s, dice);
-      if (!useActivated(ctx, id, abilityId, target)) throw new Error(`${abilityId} is not known`);
+      if (!pack.useActivated(ctx, id, abilityId, target))
+        throw new Error(`${abilityId} is not known`);
       return ctx;
     },
     answer(ctx, ...ids) {
@@ -190,9 +204,9 @@ export const notes = (events: GameEvent[]): string[] =>
   events.flatMap((e) => (e.t === 'note' ? [e.text] : []));
 
 /** Every ability of the named warscrolls is registered with its BSData id and name. */
-export function registersWarscrolls(names: readonly string[]): void {
+export function registersWarscrolls(names: readonly string[], faction = 'khazalite-holds'): void {
   it('registers each ability with its BSData id and name', () => {
-    const sheets = FACTIONS['khazalite-holds']!.warscrolls.filter((w) => names.includes(w.name));
+    const sheets = FACTIONS[faction]!.warscrolls.filter((w) => names.includes(w.name));
     expect(sheets).toHaveLength(names.length);
     for (const a of sheets.flatMap((w) => w.abilities)) {
       expect([a.name, getAbility(a.id)?.name, getAbility(a.id)?.bsdata]).toEqual([

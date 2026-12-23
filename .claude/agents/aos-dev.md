@@ -17,7 +17,7 @@ You implement exactly one task from `docs/BACKLOG.md` in this repository (a web 
 - Small, focused changes. No unrelated refactors.
 - Every rules change gets a unit test that fails before and passes after. Every UI change gets an e2e check on a phone project and on `desktop`; look at one screenshot of each (Playwright with Chromium is preinstalled; never run `playwright install`).
 - Refactors and optimisations must not change behaviour: `pnpm game-hashes --save` before, `pnpm game-hashes` after must print `IDENTICAL`.
-- Owner rulings in the task are final. Record each in `docs/RULES-DECISIONS.md` ("Confirmed by the owner, <date>"). If something is genuinely ambiguous, implement the most literal reading, record it under "Awaiting the owner's ruling", and say so in your report.
+- Owner rulings in the task are final. Record each in `docs/rulings/`, as `docs/RULES-DECISIONS.md` says ("Confirmed by the owner, <date>"). If something is genuinely ambiguous, implement the most literal reading, record it under "Awaiting the owner's ruling", and say so in your report.
 - Commit after each piece that passes `pnpm check`, with conventional messages and the attribution trailer your session instructions specify.
 
 ## Finish

@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
-import { selectFromRoster } from './helpers.js';
+import { selectFromRoster, takeReaction } from './helpers.js';
 import { KROAK_MATCHUP } from './positions.js';
 
 interface Found {
@@ -108,7 +108,7 @@ test('Coatl Familiar is offered when a spell is declared, before the casting rol
   const coatl = page.getByTestId('coatl-familiar');
   await expect(coatl).toBeVisible();
   await page.screenshot({ path: info.outputPath(`coatl-${info.project.name}.png`) });
-  await coatl.click();
+  await takeReaction(page, coatl);
 
   // Any other reaction still offered is skipped; that casts the spell.
   const skip = prompt.getByRole('button', { name: 'Skip', exact: true });

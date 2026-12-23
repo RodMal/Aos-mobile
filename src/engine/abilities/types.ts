@@ -41,6 +41,8 @@ export interface UnitGrants {
   ignorePositiveSaveModifiers?: boolean;
   /** The unit cannot use Move abilities: normal moves, runs, retreats or Redeploy (an Invoker). */
   cannotMove?: boolean;
+  /** The unit cannot move more than this with Move abilities that are not charges (Infested). */
+  maxMove?: number;
   /** Added to the unit's chanting rolls only (Words of Hate). */
   chantingBonus?: number;
   /** Negative modifiers to the unit's control score are ignored (Icon of Grimnir). */
@@ -142,6 +144,16 @@ export interface UnitGrants {
   chantRerollOnes?: string;
   /** An unmodified hit roll up to this value for an attack that targets the unit fails (The Croneseer). */
   unmodifiedHitsFailUpTo?: number;
+  /** An unmodified wound roll up to this value for an attack that targets the unit fails (Mortarch of Grief). */
+  unmodifiedWoundsFailUpTo?: number;
+  /** Positive modifiers to the unit's control score are ignored (Cacophony of Sorrow, Grief-stricken). */
+  ignorePositiveControlScore?: boolean;
+  /** The unit cannot be healed or have slain models returned to it (Harrowing Shrieks). */
+  cannotBeHealed?: boolean;
+  /** Added to the rally points of each 'Rally' the unit uses (Spectral Attendants: Unholy Grail). */
+  extraRallyPoints?: number;
+  /** A miscast does not stop the unit from casting more spells this turn (The Staff of Power). */
+  castsAfterMiscast?: boolean;
   /** The unit cannot use commands. */
   cannotUseCommands?: boolean;
   /**
@@ -169,6 +181,8 @@ export interface UnitGrants {
   ignoreNegativeShootingHitWound?: boolean;
   /** Positive modifiers to hit and wound rolls for the unit's attacks are ignored (Scorching Splash). */
   ignorePositiveHitWound?: boolean;
+  /** Positive modifiers to hit rolls for the unit's attacks are ignored (Terrifying Spectres). */
+  ignorePositiveHit?: boolean;
   /**
    * Negative modifiers to the unit's charge rolls, and to the number of dice rolled for them,
    * are ignored (Dreaded Far and Wide).
@@ -227,10 +241,35 @@ export interface UnitGrants {
    * highest once they are rolled (Mastery of Magic).
    */
   castMatchHighest?: string;
+  /** The ability (by name) that adds a D3 to each of the unit's casting rolls (Arcane Osmosis). */
+  castingRollD3?: string;
   /** Commands the unit can use for no command points (Beacon of Sorcery: Magical Intervention). */
   freeCommands?: CommandId[];
   /** The unit can use the 'Redeploy' command even if it was set up this turn (Puckish Misdirection). */
   redeployAfterSetUp?: boolean;
+  /** The unit can use the 'Power Through' command though it has not charged (Trick of the Light). */
+  powerThroughUncharged?: boolean;
+  /** The unit can use the 'Rally' command even if it is in combat (World Banner). */
+  rallyInCombat?: boolean;
+  /** The unit's Save characteristic is this, when better than its own (Fortitude of the Earth: 3). */
+  saveCharacteristic?: number;
+  /** Fight Through the Pain removes a damage point from this roll, not 3+ (Elemental Endurance: 2). */
+  painRoll?: number;
+  /**
+   * The unit can use Eruption of Fury though the army has used it this turn, and spends 1 rage dice
+   * that counts as 3 (Leashed Fury).
+   */
+  leashedFury?: boolean;
+  /** The ability (by name) that lets the unit re-roll its run rolls: a roll of 1 to 3 is (Surge Forward). */
+  runReroll?: string;
+  /** The unit's run and charge rolls are halved, rounding up, before modifiers (Counter-current). */
+  halvesMoveRolls?: string;
+  /** Negative modifiers to the unit's run and charge rolls are ignored (Ironshell Barnacles). */
+  ignoreNegativeMoveRolls?: boolean;
+  /** The negative part of `runRollModifier` (kept so that `ignoreNegativeMoveRolls` can drop it). */
+  runRollPenalty?: number;
+  /** Shooting attacks can target the unit only from models within this range (Creeping Mist: 12). */
+  shotOnlyWithin?: number;
 }
 
 export interface AbilityTargetSpec {
@@ -243,6 +282,8 @@ export interface AbilityTargetSpec {
   allowCreepingOvergrowth?: boolean;
   /** Whether the creeping overgrowth alternative needs "wholly within" (default: `whollyWithin`). */
   creepingOvergrowthWholly?: boolean;
+  /** Faction terrain can be picked too (Jade Abjuration: an Awakened Wyldwood). */
+  allowFactionTerrain?: boolean;
   filter?: (scenario: Scenario, state: GameState, source: UnitState, target: UnitState) => boolean;
 }
 
@@ -269,6 +310,10 @@ export interface AbilityDefinition {
   /** True when the same caster can cast this spell more than once per phase (e.g. Celestial Deliverance). */
   repeatSameUnit?: boolean;
   castingValue?: number;
+  /** Whether this spell has the Unlimited keyword when `caster` uses it (Arcane Focus). */
+  unlimitedFor?: (caster: UnitState, scenario: Scenario) => boolean;
+  /** Added to the casting roll of this spell now (Protection Of The Everqueen: in the overgrowth). */
+  castingRollBonus?: (caster: UnitState, scenario: Scenario, state: GameState) => number;
   /** Added to the casting roll when the spell is cast in the enemy turn (Celestial Reinforcements: -1). */
   enemyTurnCastingModifier?: number;
   chantingValue?: number;
@@ -586,6 +631,50 @@ export interface AbilityDefinition {
   powerLevelPenalty?: (unit: UnitState) => number;
   /** The Priest level this ability gives `unit` now, when its profile has the ability (Morgwaeth the Bloodied). */
   priestLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The Wizard level this ability gives `unit` now, when its profile has the ability (Ylthari). */
+  wizardLevel?: (unit: UnitState, scenario: Scenario) => number;
+  /** The coherency range of a unit whose warscroll has this ability, in place of 1/2" (Forest Fighters). */
+  coherencyRange?: number;
+  /** Added to the distance a unit whose warscroll has this ability can pile in (Graceful Leaps). */
+  pileInBonus?: number;
+  /** A unit whose warscroll has this ability pile-in moves through models in enemy units (Graceful Leaps). */
+  pilesInThroughEnemyModels?: boolean;
+  /**
+   * The model of a unit whose warscroll has this ability that the engine removes last, by its
+   * index, because the ability needs it on the battlefield (Karthaen, Huntcaller).
+   */
+  keepsModel?: number;
+  /**
+   * While an ActiveEffect of this id is on `attacker`: the units its combat attacks can target, given
+   * those they could without it (Twin Tides: only enemy units damaged by the first unit).
+   */
+  effectFightTargets?: (
+    effect: ActiveEffect,
+    attacker: UnitState,
+    targets: UnitState[],
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState[];
+  /**
+   * While an ActiveEffect of this id is on a unit, no other unit of its army can be picked to fight
+   * when it can be (Aqshian Sea Nettles).
+   */
+  effectFightsFirst?: boolean;
+  /**
+   * Whether the negative modifiers to the hit and wound rolls of the attack `sit` are ignored while
+   * an ActiveEffect of this id is in play (Adherent of Kir-Nadarr).
+   */
+  effectIgnoresNegativeHitWound?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * An enemy unit has ended a move that passed through or across `terrain`, a faction terrain
+   * feature whose warscroll has this ability (Phantasmal Ruin).
+   */
+  onPassedAcross?: (ctx: StepCtx, terrain: UnitState, unit: UnitState) => void;
   effectForcedFightTarget?: (
     effect: ActiveEffect,
     attacker: UnitState,
@@ -788,6 +877,17 @@ export interface AbilityDefinition {
    * 'Eruption of Fury' (Rusty Grater).
    */
   afterEruptionOfFury?: (ctx: StepCtx, unit: UnitState) => void;
+  /**
+   * Called once `unit`, a unit with this ability (warscroll or enhancement), has had `spent` rage
+   * dice spent on it with 'Fight Through the Pain' (Amulet of Resonance).
+   */
+  afterFightThroughThePain?: (ctx: StepCtx, unit: UnitState, spent: number) => void;
+  /**
+   * Whether the dice of 'Fight Through the Pain' that fail for `unit`, a unit with this ability,
+   * are re-rolled now (Aspect of Ironbark); `afterPainRerolls` gets the total of the re-rolls.
+   */
+  rerollsPainDice?: (unit: UnitState, scenario: Scenario, state: GameState) => boolean;
+  afterPainRerolls?: (ctx: StepCtx, unit: UnitState, total: number) => void;
   /** A unit with an ActiveEffect of this id cannot make pile-in moves (The Crusherguts). */
   effectPreventsPileIn?: boolean;
   /** No ritual points can be given to a unit with an ActiveEffect of this id (Hunters of Mystics). */
@@ -838,7 +938,27 @@ export interface AbilityDefinition {
    * well as from the caster, and the opponent may measure to it for unbinding. The effect is then
    * used up.
    */
-  effectSpellFocus?: (scenario: Scenario, state: GameState, caster: UnitState) => boolean;
+  effectSpellFocus?: (
+    scenario: Scenario,
+    state: GameState,
+    caster: UnitState,
+    effect: ActiveEffect,
+  ) => boolean;
+  /** The spell focus is another place than the effect's `sourceUnit` (Hands Of The Everqueen). */
+  effectSpellFocusFrom?: (
+    effect: ActiveEffect,
+    scenario: Scenario,
+    state: GameState,
+  ) => UnitState | null;
+  /** The spell focus is for a non-Summon spell: a summon neither uses it nor uses it up. */
+  effectSpellFocusNotSummons?: boolean;
+  /**
+   * While an ActiveEffect of this id is in play: within this range of its `targetUnit`, units
+   * ignore the effects of the Spell abilities of the enemies of the effect's owner, and the
+   * weapons of those enemies' manifestations have an Attacks characteristic of 1 at most (Jade
+   * Abjuration).
+   */
+  effectSpellShield?: number;
   /**
    * `self` (a unit with this ability) was picked as a target of the spell or prayer `abilityId`
    * used by `source`: true when that ability has no effect on it (Been There, Done That). The
@@ -873,6 +993,37 @@ export interface AbilityDefinition {
   afterHitOneRerolls?: (ctx: StepCtx, self: UnitState, rerolled: number, missed: number) => void;
   /** Once a unit with this ability has resolved a Shoot ability's attacks (Powder Gnoblars). */
   afterShoot?: (ctx: StepCtx, self: UnitState) => void;
+  /**
+   * Like `effectNegatesCommand`, for a command used by any unit, not only the effect's target: the
+   * definition decides which (If I Cannot Rule, None Shall Rule!).
+   */
+  effectAuraNegatesCommand?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    unit: UnitState,
+    command?: CommandId,
+  ) => boolean;
+  /**
+   * `holder`, a unit whose abilities (warscroll or enhancement) include this one: an enemy unit
+   * (`caster`) has declared a Spell, Summon or Prayer ability, before its roll (Mirror of Echoing
+   * Failures). It must not ask questions.
+   */
+  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => void;
+  /**
+   * Whether `unit`, a unit whose warscroll has this ability, can use 'Unbind' as if it had Wizard
+   * (1) against the enemy spell just cast at `targets`, and what it then adds to the roll
+   * (Spell-eaters). `after` runs when that attempt unbound the spell.
+   */
+  unbindsSpellAt?: {
+    can: (
+      scenario: Scenario,
+      state: GameState,
+      unit: UnitState,
+      targets: readonly UnitState[],
+    ) => boolean;
+    bonus: number;
+    after: (ctx: StepCtx, unit: UnitState, caster: UnitState) => void;
+  };
   /**
    * While an ActiveEffect of this id is on a unit, each time that unit uses a command: true when
    * the command has no effect (it is still paid for and counts as used; Mantle of Entrails).
@@ -959,6 +1110,14 @@ export interface AbilityDefinition {
    * cannot be unbound; the effect is then used up (Scrolls of Sorcery).
    */
   effectDiceCast?: number;
+  /**
+   * While an ActiveEffect of this id is on a Wizard (`targetUnit`), its next Spell ability (a summon
+   * too) uses this value in place of a casting roll, and it cannot be modified; the effect is then
+   * used up (Magical Supremacy: 12).
+   */
+  effectFixedCast?: number;
+  /** Other Spell abilities a unit with this ability can use now, by id (Aura of Celennar). */
+  knowsSpells?: (scenario: Scenario, state: GameState, unit: UnitState) => readonly string[];
   /**
    * The units `charger` (an enemy of `source`, a unit on the battlefield whose warscroll has this
    * ability) cannot end a charge move within 1/2" of (Masters of the Silver Towers).

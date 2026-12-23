@@ -7,6 +7,11 @@
 import { useEffect } from 'react';
 import { useUi } from '../game/uiStore.js';
 
+/** A prompt about the board (a reaction) is showing in the sheet and needs a real answer. */
+function promptShowing(): boolean {
+  return !!document.querySelector('.sheet-prompt:not(:empty)');
+}
+
 /** Backs out of the topmost layer; returns false when there was nothing to close. */
 export function closeTopmost(): boolean {
   const ui = useUi.getState();
@@ -24,6 +29,12 @@ export function closeTopmost(): boolean {
     ui.openDrawer(null);
     return true;
   }
+  // Looking at the board with a reaction waiting: back to the reaction.
+  if (ui.promptHidden) {
+    document.querySelector<HTMLButtonElement>('[data-testid="reaction-reopen"]')?.click();
+    return true;
+  }
+  if (promptShowing()) return false;
   if (ui.abilityPick) {
     ui.setAbilityPick(null);
     return true;
@@ -65,6 +76,7 @@ export function useKeyboard(): void {
       const ui = useUi.getState();
       if (ui.confirm || ui.drawer || ui.chooser || document.querySelector('[aria-modal="true"]'))
         return;
+      if (promptShowing()) return;
       const button = document.querySelector<HTMLButtonElement>(PRIMARY);
       if (button && !button.disabled) {
         e.preventDefault();

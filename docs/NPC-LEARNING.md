@@ -1,6 +1,6 @@
 # Learning from real players' games
 
-**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is live since 2026-12-22; the rest is to be built.
+**Owner (2026-12-21):** "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Hosting, same day: "Use Vercel and Neon". This replaces the Cloudflare plan (M5o). Tasks: RG in `docs/BACKLOG.md`. Step 1 (collect) is merged since 2026-12-22, lost positions (RG7) are in training and in the gate, and games of every rules version replay (RG5); the rest is to be built.
 
 ## In short
 
@@ -43,7 +43,8 @@ Not stored: a name, an email, a location, an account, or the title a player type
 
 - **Keep the raw game, and replay it with the code it was played on.** The version is raised in the same PR as any change that alters a replay, so the last commit on `main` with version N replays every game of version N. No old build needs to be kept: `pnpm games:digest` (RG5) checks that commit out in its own folder and replays there.
 - **Write down what does not depend on the rules.** The replay gives a digest: for each main decision, the evaluation features from both sides; for each choice, what kinds of option there were and which was taken; VP by round; which units died when; the result. Digests from different versions can be added up.
-- **Carry positions forward where they still fit.** A state saved from an old version is used as a starting position only if today's engine accepts it and today's lists are legal; otherwise only its digest counts.
+  Built (`src/ai/train/digest.ts`, `scripts/games-digest.ts`): the digest code is copied into the old commit and runs there, so it imports only what the first stored games' version had. The first 12 games, from rules 38 to 102, all replay, in about 15 seconds.
+- **Carry positions forward where they still fit.** A state saved from an old version is used as a starting position only if today's engine accepts it and today's lists are legal; otherwise only its digest counts. `pnpm lost A=<config> DIGESTS=games/digests.json` plays on from them (`src/ai/train/carry.ts`): every turn of the NPC in the first three rounds, with `HELD_OUT=1` for the held-out third.
 
 Replaying at training time, not in the service, also means the service never has to be deployed again when the rules change.
 
@@ -57,6 +58,13 @@ Replaying at training time, not in the service, also means the service never has
 
 1. **The report (RG6).** The NPC's results by its army, the player's army and list, battleplan, side and champion version, with the uncertainty of each; the round and phase where its evaluation fell most in the games it lost; what the winners did there more often than the losers. It is written for the owner to read, and it picks what to train on.
 2. **The lost positions (RG7).** From each lost game, the NPC's own decisions just before the evaluation fell. Each position is played on many times with new dice, with the old and the new champion making the NPC's choices, so one lost game gives dozens of comparisons. Games are split once, by hash: two thirds to train on, one third only for the gate.
+   Built (`src/ai/train/lost.ts`), with self-play losses until real ones exist:
+   - A lost position is the start of one of the loser's own turns, before anything in it was decided. The two turns after which its evaluation fell most (by 1 VP or more) are kept.
+   - Each is played on twice by each champion, on the same dice, against main's champion. The result is the VP and wins gained, averaged over games, with a standard error over games. The searches' own look-ahead dice are new too: with the old ones the champion repeats the very choice that lost, and any other config looks better for it.
+   - Whole games with the same armies are the control, because a config can mend lost positions and still play worse from the start.
+   - `pnpm lost A=<config>` prints both for any configs; `pnpm train --lost N` adds training games that start from lost positions.
+   - The gate plays both for a new champion: every built-in army against every other from both seats, once in quick start and once with deployment, on seeds only the gate may use. So it now sees every army, not only Sylvaneth against Seraphon. From lost positions the new champion must gain VP over main's (under `noWorse`: not be clearly worse), and in whole games it must not be clearly worse (two standard errors).
+   - Players' games are never committed, so CI cannot play them: `pnpm lost ... GAMES=<file> HELD_OUT=1` checks the held-out third by hand before a champion ships.
 3. **Sparring partners (RG8).** Real lists join the lists training rotates over. Real habits become policies for the other side: `modelPolicy` (`src/ai/opponent.ts`) already turns counts of charges, targets and commands into a player. Group the winners by habit and army, and train against each group and against older champions, so the NPC does not trade one weakness for another.
 4. **The gate.** Everything it checks today, plus: over the held-out lost positions the new champion does better than the old one, and against no sparring partner does it do worse by more than the ladder's 5 points.
 5. **New behaviour, not only new numbers.** The report will show plays the search never tries. Those need a new candidate or a plan in `src/ai`, written by hand and switched on only through the gate, as the Seraphon plan was.

@@ -7,6 +7,7 @@ import {
 import {
   commandSurcharge,
   effectOnlyGrants,
+  fightingFirst,
   strikeOrder,
   unitGrants,
 } from './abilities/effects.js';
@@ -121,12 +122,15 @@ export function moveOptions(scenario: Scenario, state: GameState, unit: UnitStat
   const grants = unitGrants(scenario, state, unit);
   // An Invoker on a Skull Altar cannot use Move abilities (Words of Hate).
   if (grants.cannotMove) return [];
+  const cap = grants.maxMove ?? Infinity;
   if (inCombat(scenario, state, unit)) {
     // Manifestations cannot use their move from combat (owner, 2026-11-27, I115).
     if (unit.isManifestation || grants.cannotRetreat) return [];
-    return [{ t: 'move', kind: 'retreat', allowance: moveOf(scenario, state, unit) }];
+    return [
+      { t: 'move', kind: 'retreat', allowance: Math.min(cap, moveOf(scenario, state, unit)) },
+    ];
   }
-  const move = moveOf(scenario, state, unit);
+  const move = Math.min(cap, moveOf(scenario, state, unit));
   const out: UnitOption[] = [{ t: 'move', kind: 'normal', allowance: move }];
   if (!grants.cannotRun && !unit.isManifestation) {
     out.push({ t: 'move', kind: 'run', allowance: move });
@@ -212,7 +216,10 @@ export function eligibleFrom(
   tier = fightTierOf(scenario, state, fighters),
 ): UnitState[] {
   if (!tier) return [];
-  return fighters[player].filter((u) => strikeOrder(scenario, state, u) === tier);
+  return fightingFirst(
+    state,
+    fighters[player].filter((u) => strikeOrder(scenario, state, u) === tier),
+  );
 }
 
 export function canCharge(scenario: Scenario, state: GameState, unit: UnitState): boolean {
@@ -239,8 +246,8 @@ export function canCharge(scenario: Scenario, state: GameState, unit: UnitState)
 export function canRally(scenario: Scenario, state: GameState, unit: UnitState): boolean {
   if (commandBlocker(scenario, state, unit.owner, 'rally', unit)) return false;
   if (isFactionTerrainUnit(scenario, unit)) return false;
-  if (inCombat(scenario, state, unit)) return false;
-  return isDamaged(unit);
+  if (!isDamaged(unit)) return false;
+  return !inCombat(scenario, state, unit) || !!unitGrants(scenario, state, unit).rallyInCombat;
 }
 
 export function canRedeploy(scenario: Scenario, state: GameState, unit: UnitState): boolean {
@@ -331,7 +338,9 @@ export function powerThroughTargets(
   unit: UnitState,
 ): UnitId[] {
   if (state.searchTheRuinBlocked?.includes(unit.id)) return [];
-  if (!unit.charged || commandBlocker(scenario, state, unit.owner, 'powerThrough', unit)) return [];
+  // Trick of the Light: the command can be used without having charged.
+  if (!unit.charged && !unitGrants(scenario, state, unit).powerThroughUncharged) return [];
+  if (commandBlocker(scenario, state, unit.owner, 'powerThrough', unit)) return [];
   const myHealth = profileOf(scenario, unit).health;
   const engaged = enemiesInCombat(scenario, state, unit);
   if (engaged.length === 0) return [];

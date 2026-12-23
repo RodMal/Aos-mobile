@@ -480,7 +480,7 @@ export function createEngine(scenario: Scenario): Engine {
         s.alarielleSeasonPlayer = frame.player;
         ctx.events.push({
           t: 'note',
-          text: `Alarielle proclaims the Season of War: ${season}.`,
+          text: `Alarielle proclaims the Season of War: ${season[0]!.toUpperCase()}${season.slice(1)}.`,
         });
         continueRound(ctx);
         break;
