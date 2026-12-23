@@ -8,15 +8,17 @@ import { useUi } from '../game/uiStore.js';
 import { arrowBetween } from './arrows.js';
 import type { Rot } from './view.js';
 
-export function FollowLayer({ rot }: { rot: Rot }) {
+function useFollow() {
   const session = useGame((s) => s.session);
   const human = useHuman();
   // A prompt's own arrows (who is about to attack whom) take over while it asks.
   const asking = useUi((s) => s.arrows.length > 0);
-  const { trails, strikes } = useMemo(
-    () => follow(scenario, session, human === 0 ? 1 : 0),
-    [session, human],
-  );
+  const done = useMemo(() => follow(scenario, session, human === 0 ? 1 : 0), [session, human]);
+  return { ...done, asking };
+}
+
+export function FollowLayer() {
+  const { trails, strikes, asking } = useFollow();
   return (
     <g className="layer-follow" pointerEvents="none">
       {trails.map((t) => (
@@ -39,26 +41,48 @@ export function FollowLayer({ rot }: { rot: Rot }) {
       {!asking &&
         strikes.map((s) => {
           const seg = arrowBetween(s.from, s.to);
-          if (!seg) return null;
-          // The number goes past the head: below it when the line runs down the screen.
-          const a = (rot * Math.PI) / 180;
-          const down = (seg.x2 - seg.x1) * Math.sin(a) + (seg.y2 - seg.y1) * Math.cos(a) >= 0;
           return (
-            <g key={s.key} data-strike={`${s.attacker}>${s.target}`}>
-              <line {...seg} className="arrow-edge" />
-              <line {...seg} className="arrow strike" markerEnd="url(#arrow-strike)" />
-              <g transform={`translate(${seg.x2} ${seg.y2}) rotate(${-rot})`}>
-                <text
-                  className="label dmg strike-label"
-                  textAnchor="middle"
-                  dy={down ? '1.4em' : '-0.8em'}
-                >
-                  {s.damage > 0 ? `${s.damage} damage` : 'No damage'}
-                </text>
+            seg && (
+              <g key={s.key} data-strike={`${s.attacker}>${s.target}`}>
+                <line {...seg} className="arrow-edge" />
+                <line {...seg} className="arrow strike" markerEnd="url(#arrow-strike)" />
               </g>
-            </g>
+            )
           );
         })}
+    </g>
+  );
+}
+
+/** What each of those attacks did, over the units' labels so that none covers it. */
+export function StrikeLabels({ rot }: { rot: Rot }) {
+  const { strikes, asking } = useFollow();
+  if (asking) return null;
+  return (
+    <g className="layer-strikes" pointerEvents="none">
+      {strikes.map((s) => {
+        const seg = arrowBetween(s.from, s.to);
+        if (!seg) return null;
+        // Halfway along and beside the line, so it covers neither the arrow nor a unit's label.
+        const turn = (rot * Math.PI) / 180;
+        const [dx, dy] = [seg.x2 - seg.x1, seg.y2 - seg.y1];
+        const across = Math.abs(dx * Math.cos(turn) - dy * Math.sin(turn));
+        const flat = across > Math.abs(dx * Math.sin(turn) + dy * Math.cos(turn));
+        const [x, y] = [(seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2];
+        return (
+          <g key={s.key} transform={`translate(${x} ${y}) rotate(${-rot})`}>
+            <text
+              className="label dmg strike-label"
+              textAnchor={flat ? 'middle' : 'start'}
+              dx={flat ? 0 : '0.7em'}
+              dy={flat ? '-0.8em' : '0.35em'}
+              data-strike-damage={s.target}
+            >
+              {s.damage > 0 ? `${s.damage} damage` : 'No damage'}
+            </text>
+          </g>
+        );
+      })}
     </g>
   );
 }
