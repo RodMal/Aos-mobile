@@ -6,6 +6,7 @@ import { buildProfile, NEXUS_PIECES, type UnitProfile } from '../data/profile.js
 import { WYLDWOOD_PIECES } from '../data/wyldwood.js';
 import { hasTwoPieces, joinedPiecesId, MULTIPLE_PARTS } from './abilities/manifestations.js';
 import { getAbility } from './abilities/effects.js';
+import { addedModelProfiles } from './addedModels.js';
 import type { Scenario } from './types.js';
 
 /** Manifestations a faction's units set up outside its manifestation lore (the Avatar of Khaine). */
@@ -71,7 +72,10 @@ export function createScenario(
         if (enhance) unit.profile = { ...enhance(unit.profile), id: `${unit.profile.id}:enhanced` };
       }
     }
-    for (const unit of army.units) profiles[unit.profile.id] = unit.profile;
+    for (const unit of army.units) {
+      profiles[unit.profile.id] = unit.profile;
+      for (const p of addedModelProfiles(unit.profile)) profiles[p.id] = p;
+    }
     if (army.factionTerrain) {
       const ft = army.factionTerrain;
       profiles[ft.id] = ft;

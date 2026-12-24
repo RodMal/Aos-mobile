@@ -14,6 +14,7 @@ import {
   type UnitState,
 } from '../../engine/index.js';
 import { boundingRadius, footprintPolygon, type Footprint } from '../../geom/index.js';
+import { startingSize } from '../../engine/addedModels.js';
 import { engine, scenario } from '../game/engine.js';
 import { useDecision, useGameState, useHuman } from '../game/hooks.js';
 import { moveOf } from '../../rules/factions/seraphon.js';
@@ -682,7 +683,7 @@ export function LabelsLayer({ rot }: { rot: Rot }) {
         (flagged.length <= NAMED_FLAGS && flagged.includes(l.id));
       const options: LabelRequest<Placed>['options'][number][] = [];
       if (named) {
-        const badge = [l.count && `${l.count}/${state.units[l.id]!.models.length}`, l.badge]
+        const badge = [l.count && `${l.count}/${startingSize(state.units[l.id]!)}`, l.badge]
           .filter(Boolean)
           .join(' · ');
         const w = estimateTextWidth(badge ? `${l.name}  ${badge}` : l.name, NAME_PX);

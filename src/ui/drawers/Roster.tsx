@@ -1,5 +1,6 @@
 /** Both armies; tapping a unit selects it and flies the camera to it. */
 import { aliveCount, type PlayerId } from '../../engine/index.js';
+import { startingSize } from '../../engine/addedModels.js';
 import { playerName, scenario } from '../game/engine.js';
 import { useGameState, useHuman } from '../game/hooks.js';
 import { useUi } from '../game/uiStore.js';
@@ -60,7 +61,7 @@ export function Roster() {
                           ? 'destroyed'
                           : u.inAmbush
                             ? 'in ambush'
-                            : `${alive}/${u.models.length}${u.damage ? ` · ${u.damage} dmg` : ''}${flags ? ` · ${flags}` : ''}`}
+                            : `${alive}/${startingSize(u)}${u.damage ? ` · ${u.damage} dmg` : ''}${flags ? ` · ${flags}` : ''}`}
                       </span>
                     </button>
                   </li>

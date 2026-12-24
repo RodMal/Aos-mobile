@@ -650,6 +650,43 @@ export function dropPreventedRampage<T>(
   });
 }
 
+/** The effect that lets `wizard`, in reserve, cast from another unit's place (Arch-Deceiver), if any. */
+export function reserveCast(state: GameState, wizard: UnitState): ActiveEffect | null {
+  if (wizard.status !== 'reserve') return null;
+  const eff = (state.effects ?? []).find(
+    (e) => e.targetUnit === wizard.id && REGISTRY.get(e.id)?.effectCastsFromReserve,
+  );
+  return eff && state.units[eff.sourceUnit] ? eff : null;
+}
+
+/**
+ * `caster` as its spell is measured: itself, or, for a Wizard in reserve casting from another
+ * unit's place (`reserveCast`), standing where that unit's model stands, on its base (every living
+ * model of it for `data.model` -1). A stand-in for ranges and visibility only: what the cast does
+ * to the caster is done to the unit itself.
+ */
+export function castPoint(state: GameState, caster: UnitState): UnitState {
+  const eff = reserveCast(state, caster);
+  if (!eff) return caster;
+  const from = state.units[eff.sourceUnit]!;
+  const model = Number(eff.data?.model ?? -1);
+  return {
+    ...caster,
+    status: 'battlefield',
+    aboard: { on: from.id, profileId: from.profileId },
+    models: from.models.map((m, i) => ({ ...m, alive: model < 0 ? m.alive : i === model })),
+  };
+}
+
+/**
+ * The unit other abilities treat as the caster of `caster`'s spell: itself, or the unit it casts
+ * from while it is in reserve (Arch-Deceiver).
+ */
+export function treatedAsCaster(state: GameState, caster: UnitState): UnitState {
+  const eff = reserveCast(state, caster);
+  return eff ? state.units[eff.sourceUnit]! : caster;
+}
+
 /** The unit `wizard`'s next non-Summon spell is measured from (Conduits of Gut Magic), if any. */
 export function spellRelay(state: GameState, wizard: UnitState): UnitState | null {
   const eff = (state.effects ?? []).find(
@@ -776,6 +813,14 @@ export function ownUnbindOptions(
       const def = REGISTRY.get(a.id);
       if (!def?.ownUnbind?.offer(scenario, state, holder, caster)) continue;
       out.push({ ability: 'pack', abilityId: def.id, name: def.name, unit: holder.id, cost: 0 });
+      // With a reaction to its unbinding roll (Master of Destiny): `ability>reaction`.
+      for (const r of unbindReactionOptions(scenario, state, holder)) {
+        out.push({
+          ...r,
+          abilityId: `${def.id}>${r.abilityId}`,
+          name: `${def.name} with ${REGISTRY.get(r.abilityId!)!.name}`,
+        });
+      }
     }
   }
   return out;
@@ -1164,7 +1209,7 @@ export const ignoresNegativeHitWound = (
     REGISTRY.get(eff.id)?.effectIgnoresNegativeHitWound?.(eff, sit, scenario, state),
   );
 
-type RollKind = 'cast' | 'chant' | 'unbind';
+type RollKind = 'cast' | 'chant' | 'unbind' | 'banish';
 
 /** Units of `actor`'s army that may react to its roll with each roll reaction, by ability. */
 function rollReactors(
@@ -1202,12 +1247,14 @@ export function rollReactionOptions(
   scenario: Scenario,
   state: GameState,
   actor: UnitState,
-  kind: 'cast' | 'chant',
+  kind: 'cast' | 'chant' | 'banish',
   taken: readonly { abilityId?: string }[] = [],
   /** The Spell or Prayer ability declared. */
   declared?: string,
 ): ReactionOption[] {
   const seen = new Set(taken.map((t) => baseRollReactionId(t.abilityId ?? '')));
+  // A roll set to a value cannot be modified or re-rolled: nothing more is offered for it.
+  if ([...seen].some((id) => rollSetTo(id) !== undefined)) return [];
   const out: ReactionOption[] = [];
   for (const { def, holder } of rollReactors(scenario, state, actor, kind, declared)) {
     if (seen.has(def.id)) continue;
@@ -1239,6 +1286,10 @@ export function baseRollReactionId(id: string): string {
   const i = id.indexOf(AMOUNT_SEP);
   return i < 0 ? id : id.slice(0, i);
 }
+
+/** The value roll reaction `id` sets the roll to (Tome of Scorched Insight: 12), if it does. */
+export const rollSetTo = (id: string): number | undefined =>
+  REGISTRY.get(baseRollReactionId(id))?.rollReaction?.fixedRoll;
 
 /** The roll reactions an unbinder may take with its unbind (`unit` is the unbinder). */
 export function unbindReactionOptions(

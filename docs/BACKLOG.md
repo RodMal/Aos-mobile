@@ -59,20 +59,6 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: data, rules, lists
 - **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
-### DT6f Blue Horrors and Brimstone Horrors: Split Again and Immolation
-
-- **After DT6**
-- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
-- **Touches**: engine, rules
-- **Done when**: the Blue Horrors and Brimstone Horrors unit holds two kinds of model, and Brimstone Horrors can be added beyond the models it has now. The engine keeps one model slot (and base) per starting model, so Split Again (`4f6d-2336-aa0a-8434`, a Brimstone Horror added for each slain Blue Horror on a 3+, up to the starting number of Brimstone Horrors) and Immolation (`c224-674c-4a9e-5cf0`, slain Brimstone Horrors cannot be returned, and a replacement unit has none) need models of a kind to be added and counted by kind first. Both rows are Missing in `docs/ABILITIES.md` until then. The Pink Horrors' Lunatic Demise (`3d6c-2e8b-dd95-ce35`: each slain Pink Horror returns up to 2 slain Blue Horrors to a friendly Blue Horrors and Brimstone Horrors unit within 12", or Petty Vengeance, 1 mortal damage on a 5+) waits on the same work, since Split needs Blue Horror models counted by kind; it is kept whole rather than shipped with Petty Vengeance alone.
-
-### DT6g Kairos Fateweaver and the Changeling: Master of Destiny and Arch-Deceiver
-
-- **After DT6e**
-- **Tier**: sonnet+review (agent `aos-faction`, then `aos-review`)
-- **Touches**: engine, rules
-- **Done when**: Master of Destiny (`632c-3ca6-184a-3150`, once per battle round, a casting, unbinding, banishment, hit, wound or save roll for a friendly unit nearby is replaced by an unmodifiable 6, or 9 for a 2D6 roll) needs a hook in each of those rolls, with the player asked before rolling; and Arch-Deceiver (`1c6b-97d0-ebea-f49c`, the Changeling masked by illusion casts a spell measured from a model of another friendly unit, which counts as the caster for Unbind) needs a cast by a unit in reserve. Both rows are Missing in `docs/ABILITIES.md` until then.
-
 ### DT9 Seven factions everywhere
 
 - **After DT8**

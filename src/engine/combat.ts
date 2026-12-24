@@ -449,6 +449,8 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       weapon,
       mode: frame.mode,
     });
+    // Master of Destiny: rolls of this allocation set to 6 before they are made.
+    const sets = (frame.setRolls ?? []).filter((r) => r.at === at);
     let roll: ReturnType<typeof rollAttackSequence>;
     try {
       roll = rollAttackSequence(ctx.rng, {
@@ -458,6 +460,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         target: saveCannotFail({ save: tp.save, ward: targetWard }, scenario, s, target),
         critOn: critOnOf(scenario, s, { attacker, target, weapon, mode: frame.mode }),
         rerolls,
+        ...(sets.length > 0
+          ? { setRolls: Object.fromEntries(sets.map((r) => [r.kind, true])) }
+          : {}),
         ...(hitFailsUpTo > 0 ? { hitFailsUpTo } : {}),
         ...(woundFailsUpTo > 0 ? { woundFailsUpTo } : {}),
         ...(hitOneRerolls > 0 ? { hitOneRerolls } : {}),
@@ -501,6 +506,9 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
         trigger: `reroll:${holder.id}:${e.kind}`,
       });
       return;
+    }
+    for (const r of sets) {
+      if (roll.wasSet[r.kind]) getAbility(r.ability)?.onSetRoll?.(ctx, s.units[r.unit]!, r.kind);
     }
     const spent = roll.rerolled;
     if (spent.hit || spent.wound || spent.save) {

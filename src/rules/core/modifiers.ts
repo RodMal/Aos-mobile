@@ -19,6 +19,8 @@ import '../factions/citiesOfSigmar.js';
 import '../factions/ogorMawtribes.js';
 import '../factions/bladesOfKhorne.js';
 import '../factions/disciplesOfTzeentch.js';
+import '../factions/tzeentchHorrors.js';
+import '../factions/tzeentchDestiny.js';
 import '../factions/khazaliteHolds.js';
 import '../factions/khazaliteNpc.js';
 import '../factions/nighthaunt.js';

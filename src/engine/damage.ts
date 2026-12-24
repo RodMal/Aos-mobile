@@ -32,6 +32,7 @@ import {
   wardsSaved,
 } from './abilities/effects.js';
 import { hasMultipleParts, vortexSlain } from './abilities/manifestations.js';
+import { countModels, startingSize } from './addedModels.js';
 import { rollWard } from './attack.js';
 import { rollD3, type Ctx } from './ctx.js';
 import { damagePoolHookFor } from './damagePool.js';
@@ -250,8 +251,7 @@ export const applyMortalDamage = inflictMortalDamage;
 
 /** How many slain models `unit` may still get back: a replacement unit is capped (`maxModels`). */
 export function modelRoom(unit: UnitState): number {
-  const alive = unit.models.filter((m) => m.alive).length;
-  return Math.max(0, (unit.maxModels ?? unit.models.length) - alive);
+  return Math.max(0, startingSize(unit) - countModels(unit, 'started'));
 }
 
 /** Heals up to `amount` damage points allocated to `unit`. */
@@ -367,7 +367,10 @@ export function casualtyOrder(scenario: Scenario, state: GameState, unit: UnitSt
   const profile = profileOf(scenario, unit);
   const dist = enemyDistances(scenario, state, unit);
   const kept = keptModelsOf(scenario, unit);
-  const rank = (i: number): number => (profile.models[i]!.champion || kept.includes(i) ? 1 : 0);
+  // Added models last (Split Again): the slain Blue Horrors are the ones that can come back.
+  const from = unit.addedFrom ?? Infinity;
+  const rank = (i: number): number =>
+    profile.models[i]!.champion || kept.includes(i) || i >= from ? 1 : 0;
   return aliveIndices(unit).sort((a, b) => {
     const ca = rank(a);
     const cb = rank(b);

@@ -755,7 +755,7 @@ export interface AbilityDefinition {
     state: GameState,
   ) => { dice: number; on: number };
   rollReaction?: {
-    kinds: readonly ('cast' | 'chant' | 'unbind')[];
+    kinds: readonly ('cast' | 'chant' | 'unbind' | 'banish')[];
     /** `abilityId` is the Spell or Prayer ability declared, when the roll is a casting or chanting roll. */
     offer: (
       scenario: Scenario,
@@ -776,8 +776,8 @@ export interface AbilityDefinition {
       abilityId?: string,
     ) => number;
     /**
-     * A casting roll reaction that changes the casting roll to this value, which cannot be
-     * modified (Tome of Scorched Insight: 12); no dice are rolled.
+     * A casting, unbinding or banishment roll reaction that changes the roll to this value, which
+     * cannot be modified (Tome of Scorched Insight: 12, Master of Destiny: 9); no dice are rolled.
      */
     fixedRoll?: number;
     /** A casting roll reaction after which the spell cannot be unbound (Tome of Scorched Insight). */
@@ -809,6 +809,11 @@ export interface AbilityDefinition {
     ) => readonly number[];
     amountLabel?: (amount: number) => string;
   };
+  /**
+   * `holder`'s ability set a hit, wound or save roll of attacks to 6 (`SetRoll`), and that roll has
+   * now been made (Master of Destiny).
+   */
+  onSetRoll?: (ctx: StepCtx, holder: UnitState, kind: 'hit' | 'wound' | 'save') => void;
   /**
    * A battle trait with a `rollReaction` is used by the unit making the roll (Destined Arcana:
    * "Used By: the unit using that Spell ability"): the actor is its holder, for an army that has
@@ -1180,6 +1185,12 @@ export interface AbilityDefinition {
    * used up (Magical Supremacy: 12).
    */
   effectFixedCast?: number;
+  /**
+   * While an ActiveEffect of this id is on a Wizard in reserve (`targetUnit`), it can cast one spell
+   * as if it stood where model `data.model` of `sourceUnit` stands, which is treated as the caster
+   * (Arch-Deceiver). `data.ready` is true until the spell is declared.
+   */
+  effectCastsFromReserve?: true;
   /** Other Spell abilities a unit with this ability can use now, by id (Aura of Celennar). */
   knowsSpells?: (scenario: Scenario, state: GameState, unit: UnitState) => readonly string[];
   /**
