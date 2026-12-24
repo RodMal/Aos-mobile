@@ -80,6 +80,8 @@ export interface AttackInput {
   hitFailsUpTo?: number;
   /** An unmodified wound roll up to this value fails and the sequence ends (Mortarch of Grief: 4). */
   woundFailsUpTo?: number;
+  /** The first roll of these kinds is a 6 that cannot be modified, no dice rolled (Master of Destiny). */
+  setRolls?: { hit?: boolean; wound?: boolean; save?: boolean };
   chooseReroll?: (kind: 'hit' | 'wound' | 'save', die: number) => boolean;
   /** Up to this many unmodified hit rolls of 1 are re-rolled (Powder Gnoblars). */
   hitOneRerolls?: number;
@@ -110,6 +112,8 @@ export interface AttackRoll {
   dice: { hit: number[]; wound: number[]; save: number[] };
   /** Which of the offered re-rolls were spent. */
   rerolled: { hit: boolean; wound: boolean; save: boolean };
+  /** Which of `setRolls` were made. */
+  wasSet: { hit: boolean; wound: boolean; save: boolean };
   /** With `hitOneRerolls`: how many hit rolls of 1 were re-rolled, and how many of those missed. */
   hitOnes?: { rerolled: number; missed: number };
 }
@@ -124,8 +128,16 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
     save: input.rerolls?.save ?? false,
   };
   const rerolled = { hit: false, wound: false, save: false };
+  const wasSet = { hit: false, wound: false, save: false };
+  // The roll just made was set to a 6 that cannot be modified: only a target above 6 fails it.
+  let setNow = false;
   // Rolls `die`; a failed one is rolled again when a re-roll of `kind` is left.
   const roll = (kind: 'hit' | 'wound' | 'save', failed: (die: number) => boolean): number => {
+    setNow = !!input.setRolls?.[kind] && !wasSet[kind];
+    if (setNow) {
+      wasSet[kind] = true;
+      return 6;
+    }
     let die = rng.int(1, 6);
     if (
       avail[kind] &&
@@ -163,7 +175,7 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
     hitDice.push(die);
     if (die <= failsUpTo) continue;
     if (die >= critOn && crit !== null) crits++;
-    else if (hitSucceeds(die, weapon.hit, mods.hit)) hits++;
+    else if (hitSucceeds(die, weapon.hit, setNow ? 0 : mods.hit)) hits++;
   }
   let toWound = hits;
   let autoWounds = 0;
@@ -185,7 +197,7 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
   for (let i = 0; i < toWound; i++) {
     const die = roll('wound', (d) => !wounded(d));
     woundDice.push(die);
-    if (wounded(die)) wounds++;
+    if (setNow ? weapon.wound <= 6 : wounded(die)) wounds++;
   }
 
   // 3. Save rolls, one per wound (none at all for a unit without a save).
@@ -203,7 +215,7 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
       saveSucceeds(d, target.save, rend, mods.save);
     const die = roll('save', (d) => !saved(d));
     saveDice.push(die);
-    if (!saved(die)) unsaved++;
+    if (!setNow && !saved(die)) unsaved++;
   }
 
   // 4. Damage: rolled per unsaved wound for a variable Damage characteristic.
@@ -221,6 +233,7 @@ export function rollAttackSequence(rng: RngCursor, input: AttackInput): AttackRo
     crit,
     dice: { hit: hitDice, wound: woundDice, save: saveDice },
     rerolled,
+    wasSet,
     ...(input.hitOneRerolls ? { hitOnes } : {}),
   };
 }

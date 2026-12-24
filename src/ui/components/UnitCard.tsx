@@ -1,5 +1,6 @@
 /** Unit cards: a compact stat line and the full warscroll. */
 import { aliveCount, type UnitState } from '../../engine/index.js';
+import { countModels, startingSize } from '../../engine/addedModels.js';
 import { diceText, type UnitProfile, type Weapon } from '../../data/profile.js';
 import { displayKeyword } from '../../data/markup.js';
 import { profileFor, scenario } from '../game/engine.js';
@@ -34,7 +35,13 @@ export function StatLine({ unit }: { unit: UnitState }) {
       <Stat label="Save" value={p.save >= 7 ? '–' : `${p.save}+`} />
       <Stat label="Control" value={String(p.control)} />
       {ward !== undefined && <Stat label="Ward" value={`${ward}+`} />}
-      {unit.models.length > 1 && <Stat label="Models" value={`${alive}/${unit.models.length}`} />}
+      {unit.models.length > 1 && <Stat label="Models" value={`${alive}/${startingSize(unit)}`} />}
+      {unit.addedFrom !== undefined && (
+        <Stat
+          label="Horrors"
+          value={`${countModels(unit, 'started')} Blue, ${countModels(unit, 'added')} Brimstone`}
+        />
+      )}
       {unit.damage > 0 && <Stat label="Damage" value={String(unit.damage)} />}
     </div>
   );

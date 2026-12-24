@@ -198,7 +198,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
       };
     case 'unbind':
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.unbound ? 'unbinds' : 'fails to unbind'} ${ev.ability} (${rollExpr(ev.dice, ev.total)} vs ${ev.castTotal}).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.unbound ? 'unbinds' : 'fails to unbind'} ${ev.ability} (${ev.fixedBy ? `${ev.fixedBy}: ${ev.total}` : rollExpr(ev.dice, ev.total)} vs ${ev.castTotal}).`,
         kind: 'major',
       };
     case 'chant':
@@ -214,7 +214,7 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
       };
     case 'banish':
       return {
-        text: `${ctx.unitName(ev.unit)} ${ev.banished ? 'banishes' : 'fails to banish'} ${ctx.unitName(ev.target)} (${rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
+        text: `${ctx.unitName(ev.unit)} ${ev.banished ? 'banishes' : 'fails to banish'} ${ctx.unitName(ev.target)} (${ev.fixedBy ? `${ev.fixedBy}: ${ev.total}` : rollExpr(ev.dice, ev.total)} vs ${ev.targetValue}+).`,
         kind: 'major',
       };
     case 'roll':
@@ -263,7 +263,7 @@ const SPELL_TRIGGER = /^(?:declare|spell|chant|ownUnbind):(m:\d+:[^:]+|\d+:[^:]+
 
 /** The same for a trigger that names a unit and no spell, with what follows the unit's id. */
 const UNIT_TRIGGER =
-  /^(spell|move|pain|shoot|fight|charge|ownCharge|ambush):(m:\d+:[^:]+|\d+:[^:]+|[^:]+)(?::(.*))?$/;
+  /^(spell|move|pain|shoot|fight|charge|ownCharge|ownAttack|ambush):(m:\d+:[^:]+|\d+:[^:]+|[^:]+)(?::(.*))?$/;
 
 /** The unit that caused a reaction (the caster, mover, shooter or fighter), if there is one. */
 export function triggerUnit(trigger: string): string | null {
@@ -312,6 +312,9 @@ export function reactionText(
   }
   if (trigger.startsWith('ownCharge:')) {
     return `${ctx.unitName(triggerUnit(trigger)!)} is about to charge. You may use an ability before the charge roll.`;
+  }
+  if (trigger.startsWith('ownAttack:')) {
+    return `${ctx.unitName(triggerUnit(trigger)!)} is about to attack${at ? ` ${at}` : ''}. You may use an ability before the dice are rolled.`;
   }
   if (trigger === 'end:turn') {
     return 'The turn is ending. You may set up a unit that charged again.';

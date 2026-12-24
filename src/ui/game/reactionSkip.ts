@@ -16,6 +16,7 @@ import {
 } from '../../engine/index.js';
 import { painDefinitions, unitGrants } from '../../engine/abilities/effects.js';
 import { supremeUnbindBonus } from '../../rules/factions/kroak.js';
+import { destinyGain } from '../../rules/factions/tzeentchDestiny.js';
 import { reactionGroups } from './reactionGroups.js';
 
 type Reaction = Extract<Decision, { kind: 'reaction' }>;
@@ -57,7 +58,7 @@ export function mute(muted: Muted | null, s: GameState, d: Reaction): Muted {
 
 /** True when a reaction of this kind can come again in the same phase. */
 export function mayRepeat(trigger: string): boolean {
-  return /^(shoot|fight|charge|move|spell|pain):/.test(trigger);
+  return /^(shoot|fight|ownAttack|charge|move|spell|pain):/.test(trigger);
 }
 
 /** All-out Defence: the average damage it must save to be worth a question on its own... */
@@ -117,6 +118,9 @@ export function couldMatter(
     // question; nor is a save the bonus cannot better.
     return saved >= WORTH_ASKING || (saved > 1e-9 && taken * DANGER >= left);
   }
+  // Master of Destiny on attacks: a 6 worth less than half a point of damage is not asked about.
+  const gain = o.ability === 'pack' ? destinyGain(scenario, s, o) : null;
+  if (gain !== null) return gain >= WORTH_ASKING;
   if (o.ability === 'unbind' && under?.t === 'spell') {
     // The most this unit can roll must beat the casting roll.
     const bonus =

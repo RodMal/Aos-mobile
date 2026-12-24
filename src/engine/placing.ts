@@ -49,6 +49,7 @@ import {
 import { rollAndPushCharge, useCommandOn } from './commands.js';
 import {
   packEnemyAttackOptions,
+  packOwnAttackOptions,
   packEnemyChargeOptions,
   packOwnChargeOptions,
 } from './extensions.js';
@@ -495,11 +496,24 @@ export function startAttacks(
     }
   }
   // The defender's pack reactions to the declared attacks (Throngs of the Faithful).
-  options.push(...packEnemyAttackOptions(ctx.scenario, s, unit, mode));
+  options.push(...packEnemyAttackOptions(ctx.scenario, s, unit, mode, allocations));
   if (options.length > 0) {
     s.stack.push(frame);
     s.stack.push({ t: 'reaction', player: defender, options, trigger: `${mode}:${unit.id}` });
   } else {
-    resolveAttacks(ctx, frame);
+    beginAttacks(ctx, frame);
   }
+}
+
+/** The defender has answered: the attacker's army may react to its own attacks, then they are rolled. */
+export function beginAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>): void {
+  const { s } = ctx;
+  const unit = s.units[frame.unit]!;
+  const options = packOwnAttackOptions(ctx.scenario, s, unit, frame.mode, frame.allocations);
+  if (options.length === 0) {
+    resolveAttacks(ctx, frame);
+    return;
+  }
+  s.stack.push(frame);
+  s.stack.push({ t: 'reaction', player: unit.owner, options, trigger: `ownAttack:${unit.id}` });
 }

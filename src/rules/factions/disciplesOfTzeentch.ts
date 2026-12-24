@@ -48,7 +48,7 @@
  * Acolytes' Driven by Destiny (4789-4b73-3cfb-5eca); the Fateskimmer's Fuel for the Flames
  * (3950-53af-2a88-b1a5) and Spread the Inferno (179f-c740-2a6a-44fb); the Burning Chariot's Fiery
  * Death From Above (905d-414-b123-f570); the Screamers' Imperilling Slashes (f1f1-2fc8-fbe1-71c3).
- * The Blue Horrors' Split Again and Immolation wait for models of two kinds (DT6f).
+ * The Blue Horrors' Split Again and Immolation are in `tzeentchHorrors.ts` (DT6f).
  *
  * Arcanite heroes (task DT6b, I533 to I542): the Magisters' Spellmaster (1a76-ffdf-fbdf-53e4,
  * ecf1-d6ea-5105-440e) and Imbued with Arcane Fire (3e6f-da68-d94c-4f51, a command); Fates
@@ -76,8 +76,8 @@
  * Exalted Flamer's Unnatural Heat (d88d-41d0-d5a6-7a7a) and Heart of the Inferno
  * (5a44-65da-9087-8d85); the Screamers' Drawn to Magic (c684-62c5-67a7-5254, with Beast); the
  * Ephilim's Pandaemonium's Power Leech (e145-3ad5-f780-3624) and Keeper of the Pandaemonium
- * (eacf-6ed8-4f05-6617). Master of Destiny and Arch-Deceiver wait for DT6g, Lunatic Demise for
- * DT6f.
+ * (eacf-6ed8-4f05-6617). Master of Destiny and Arch-Deceiver are in `tzeentchDestiny.ts` (DT6g),
+ * Lunatic Demise in `tzeentchHorrors.ts` (DT6f).
  *
  * Lores and manifestations (task DT7), I563 to I570: the Lore of Fate's Shield of Fate
  * (4312-c1f4-bd9-b99f), Wyrdflame Haze (bb2c-e4ec-f732-bfe8) and Infernal Gateway
@@ -96,11 +96,14 @@ import type { Weapon } from '../../data/profile.js';
 import {
   abilitiesOf,
   addEffect,
+  castPoint,
   effectsOnUnit,
   getAbility,
   registerAbility,
+  treatedAsCaster,
   unitGrants,
 } from '../../engine/abilities/effects.js';
+import { dropAddedModels } from '../../engine/addedModels.js';
 import { useCommandOn } from '../../engine/commands.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { d6s, illegal, rollD3, rollD6 } from '../../engine/ctx.js';
@@ -275,17 +278,21 @@ export interface TzeentchState {
   rising?: string;
   /** Transformed to Spawn: the target whose damage is waiting to be allocated. */
   spawn?: { turn: number; target: string; caster: string };
+  /** Lunatic Demise: the living models of each Pink Horrors unit after the last action. */
+  pinks?: Record<string, number[]>;
+  /** Master of Destiny: the round each Kairos last engineered the outcome in. */
+  engineered?: Record<string, number>;
   /** Radiant Transmogrification: the turn (`turnSerial`) each Burning Sigil last used it in. */
   sigil?: Record<string, number>;
 }
 
-const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
+export const stateOf = (s: GameState, player: PlayerId): TzeentchState => {
   const p = s.players[player];
   p.ext ??= {};
   return (p.ext[TZEENTCH_PACK_ID] ??= {}) as TzeentchState;
 };
 
-const readState = (s: GameState, player: PlayerId): TzeentchState =>
+export const readState = (s: GameState, player: PlayerId): TzeentchState =>
   (s.players[player].ext?.[TZEENTCH_PACK_ID] ?? {}) as TzeentchState;
 
 /** The player's fate points. */
@@ -298,7 +305,7 @@ const isTzeentchArmy = (scenario: Scenario, player: PlayerId): boolean =>
 const hasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
   scenario.armies[player].battleTraits.some((t) => t.id === id);
 
-const isTzeentch = (scenario: Scenario, unit: UnitState): boolean =>
+export const isTzeentch = (scenario: Scenario, unit: UnitState): boolean =>
   hasKeyword(scenario, unit, DOT);
 
 /** True for an Argent Shard (the army's first or one set up later). */
@@ -308,10 +315,10 @@ export const isArgentShard = (unit: UnitState): boolean => unit.profileId === AR
 export const shardsOf = (state: GameState, player: PlayerId): UnitState[] =>
   unitsOf(state, player).filter(isArgentShard);
 
-const armyUsed = (state: GameState, player: PlayerId, id: string): boolean =>
+export const armyUsed = (state: GameState, player: PlayerId, id: string): boolean =>
   (state.players[player].usedOncePerTurn ?? []).includes(id);
 
-function markArmyUsed(state: GameState, player: PlayerId, id: string): void {
+export function markArmyUsed(state: GameState, player: PlayerId, id: string): void {
   const p = state.players[player];
   p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), id];
 }
@@ -322,15 +329,20 @@ function unmarkArmyUsed(state: GameState, player: PlayerId, id: string): void {
 }
 
 /** Each turn of the battle, numbered in order (round 1's first turn is 2). */
-const turnSerial = (s: GameState): number => s.round * 2 + s.turnIndex;
+export const turnSerial = (s: GameState): number => s.round * 2 + s.turnIndex;
 
-const note = (ctx: Ctx, text: string): void => {
+export const note = (ctx: Ctx, text: string): void => {
   ctx.events.push({ t: 'note', text });
 };
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const ownMain = (state: GameState, player: PlayerId, decision: Decision, phase: string): boolean =>
+export const ownMain = (
+  state: GameState,
+  player: PlayerId,
+  decision: Decision,
+  phase: string,
+): boolean =>
   decision.kind === 'main' &&
   decision.phase === phase &&
   state.active === player &&
@@ -1097,16 +1109,16 @@ function carriersOf(scenario: Scenario, state: GameState, player: PlayerId, id: 
 }
 
 /** A unit of an army: not faction terrain and not a manifestation. */
-const isArmyUnit = (scenario: Scenario, unit: UnitState): boolean =>
+export const isArmyUnit = (scenario: Scenario, unit: UnitState): boolean =>
   !isFactionTerrainUnit(scenario, unit) && !unit.isManifestation;
 
 const isCompanion = (weapon: Weapon): boolean => weapon.abilities.some((a) => a.t === 'companion');
 
 /** `id` used by `unit` in the current phase (an ability used once per phase by each unit). */
 const phaseKey = (state: GameState, id: string): string => `${id}:${state.phase}`;
-const usedThisPhase = (state: GameState, unit: UnitState, id: string): boolean =>
+export const usedThisPhase = (state: GameState, unit: UnitState, id: string): boolean =>
   (unit.abilitiesUsed ?? []).includes(phaseKey(state, id));
-function markPhaseUsed(state: GameState, unit: UnitState, id: string): void {
+export function markPhaseUsed(state: GameState, unit: UnitState, id: string): void {
   unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), phaseKey(state, id)];
 }
 
@@ -1198,7 +1210,7 @@ export const endingTargets = (scenario: Scenario, state: GameState): UnitState[]
     .filter((u) => u.status === 'battlefield' && !isFactionTerrainUnit(scenario, u));
 
 /** The health a unit has left: its models' Health less the damage points allocated. */
-function healthLeft(scenario: Scenario, unit: UnitState): number {
+export function healthLeft(scenario: Scenario, unit: UnitState): number {
   return aliveCount(unit) * profileOf(scenario, unit).health - unit.damage;
 }
 
@@ -2043,11 +2055,11 @@ const FIERY_RETREAT_ID = `${FIERY_DEATH_ID}:retreat`;
 const WITH_SPELL_AND_SWORD = 'With Spell and Sword';
 
 /** Whether `unit`'s own warscroll has the ability `id` (a cheap check, no enhancements). */
-const onWarscroll = (scenario: Scenario, unit: UnitState, id: string): boolean =>
+export const onWarscroll = (scenario: Scenario, unit: UnitState, id: string): boolean =>
   profileOf(scenario, unit).abilities.some((a) => a.id === id);
 
 /** `target` is `unit` itself, or visible to it. */
-const seenBy = (scenario: Scenario, state: GameState, unit: UnitState, target: UnitState) =>
+export const seenBy = (scenario: Scenario, state: GameState, unit: UnitState, target: UnitState) =>
   target.id === unit.id || isUnitVisible(scenario, state, unit, target);
 
 // Battle Damaged (Lord of Change), Passive: -1 to its power level at 10 or more damage points.
@@ -2132,6 +2144,8 @@ function useSummonDaemons(ctx: Ctx, lordId: string, targetId: string | undefined
     return;
   }
   markArmyUsed(s, lord.owner, SUMMON_DAEMONS_ID);
+  // Immolation: the Brimstone Horrors do not count, and none are set up.
+  dropAddedModels(target);
   const keep = Math.ceil(target.models.length / 2);
   target.models.forEach((m, i) => {
     m.alive = i < keep;
@@ -3434,7 +3448,7 @@ function askHunger(ctx: Ctx, player: PlayerId): void {
       e.t === 'cast' && s.units[e.unit]?.owner === opponent(player),
   );
   if (casts.length === 0) return;
-  const caster = s.units[casts[casts.length - 1]!.unit]!;
+  const caster = treatedAsCaster(s, s.units[casts[casts.length - 1]!.unit]!);
   if (caster.status !== 'battlefield') return;
   for (const unit of unitsOf(s, player)) {
     if (!onWarscroll(scenario, unit, THAUMATURGIC_HUNGER_ID)) continue;
@@ -4010,6 +4024,8 @@ export const ARCANE_IMPRISONMENT_ID = 'bfd6-8c94-ffde-524c';
 export const LOCUS_OF_COMMAND_ID = '11e7-b989-4a01-aa77';
 export const WEAPON_CURSE_ID = '47c4-4f07-320b-2374';
 export const ARCANE_TOME_ID = 'a74a-3a6a-39a9-e0f1';
+export const MASTER_OF_DESTINY_ID = '632c-3ca6-184a-3150';
+export const ARCH_DECEIVER_ID = '1c6b-97d0-ebea-f49c';
 export const PUCKISH_MISDIRECTION_ID = '2d39-8af0-b6f3-567e';
 export const WHISPERS_OF_TREACHERY_ID = '1b63-b0b4-f62b-d5be';
 export const TREACHEROUS_BOND_ID = '447e-48cc-0bee-0e9c';
@@ -4045,11 +4061,11 @@ const SCROLLS_EFFECT_ID = `${SCROLLS_OF_SORCERY_ID}:next`;
 const ALL_BELONGS_KEY = 'all-belongs-to-tzeentch';
 const ALL_BELONGS_USED = 'all-belongs-to-tzeentch';
 
-const isWizard = (scenario: Scenario, unit: UnitState): boolean =>
+export const isWizard = (scenario: Scenario, unit: UnitState): boolean =>
   hasKeyword(scenario, unit, 'WIZARD');
 
 /** `unit` is a friendly Disciples of Tzeentch unit of `source`'s army, wholly within `range`. */
-const tzeentchNear = (
+export const tzeentchNear = (
   scenario: Scenario,
   source: UnitState,
   unit: UnitState,
@@ -5373,7 +5389,9 @@ export function foldTargets(scenario: Scenario, state: GameState, caster: UnitSt
 
 /** Where Fold Reality can set a masked unit up: by the caster, or by a friendly Argent Shard. */
 function foldAnchors(state: GameState, caster: UnitState): UnitState[] {
-  return [...(caster.status === 'battlefield' ? [caster] : []), ...shardsOf(state, caster.owner)];
+  // Arch-Deceiver: the unit the caster in reserve casts from stands in for it.
+  const from = caster.aboard ? state.units[caster.aboard.on] : caster;
+  return [...(from?.status === 'battlefield' ? [from] : []), ...shardsOf(state, caster.owner)];
 }
 
 registerAbility({
@@ -5410,8 +5428,9 @@ function askFoldMask(ctx: Ctx, caster: UnitState): void {
 }
 
 function answerFoldMask(ctx: Ctx, casterId: string, pick: string | undefined): void {
-  const caster = ctx.s.units[casterId];
-  if (!caster) return;
+  const unit = ctx.s.units[casterId];
+  if (!unit) return;
+  const caster = castPoint(ctx.s, unit);
   if (pick) {
     const target = foldTargets(ctx.scenario, ctx.s, caster).find((u) => u.id === pick);
     if (!target) illegal(`Fold Reality: pick a unit wholly within ${FOLD_RANGE}" of the caster.`);
@@ -5443,8 +5462,9 @@ function askFoldSetUp(ctx: Ctx, caster: UnitState): void {
 
 function answerFoldSetUp(ctx: Ctx, casterId: string, pick: string | undefined): void {
   const { s } = ctx;
-  const caster = s.units[casterId];
-  if (!pick || !caster) return;
+  const by = s.units[casterId];
+  if (!pick || !by) return;
+  const caster = castPoint(s, by);
   const [unitId, anchorId] = pick.split('>');
   const unit = maskedUnits(s, caster.owner).find((u) => u.id === unitId);
   const anchor = foldAnchors(s, caster).find((u) => u.id === anchorId);
@@ -5826,7 +5846,7 @@ function dt7Options(
 // ─── The extension ────────────────────────────────────────────────────────────────
 
 /** `abilityId#suffix` (an amount or a choice offered as a reaction). */
-function splitId(id: string): [string, string | undefined] {
+export function splitId(id: string): [string, string | undefined] {
   const i = id.indexOf('#');
   return i < 0 ? [id, undefined] : [id.slice(0, i), id.slice(i + 1)];
 }
@@ -6100,6 +6120,7 @@ export const NPC_PLANNING_THREAT = 12;
 
 /** Abilities the NPC leaves alone, or uses only through its own rules below (I571 to I574). */
 const NPC_OWN_RULES: readonly string[] = [
+  ARCH_DECEIVER_ID,
   SMOKE_AND_MIRRORS_ID,
   SORCEROUS_DUPLICATION_ID,
   MAGICAL_FOCUS_ID,
@@ -6109,10 +6130,10 @@ const NPC_OWN_RULES: readonly string[] = [
   GRAND_ILLUSIONIST_ID,
 ];
 
-const npcPoints = (scenario: Scenario, unit: UnitState): number =>
+export const npcPoints = (scenario: Scenario, unit: UnitState): number =>
   profileOf(scenario, unit).points ?? 0;
 
-const npcByPoints =
+export const npcByPoints =
   (scenario: Scenario) =>
   (a: UnitState, b: UnitState): number =>
     npcPoints(scenario, b) - npcPoints(scenario, a) || (a.id < b.id ? -1 : 1);
@@ -6150,7 +6171,7 @@ function npcNeedsRescue(scenario: Scenario, state: GameState, unit: UnitState): 
 }
 
 /** How much the NPC wants `target` for an ability: enemy points; a friend in combat first. */
-function npcTargetScore(scenario: Scenario, state: GameState, player: PlayerId, id: string) {
+export function npcTargetScore(scenario: Scenario, state: GameState, player: PlayerId, id: string) {
   const target = state.units[id];
   if (!target) return 0;
   const pts = npcPoints(scenario, target);
@@ -6188,8 +6209,15 @@ export function npcIllusionPicks(
     .map((id) => state.units[id]!)
     .filter((u) => carries(scenario, u, BOUND_RETINUE_ID))
     .sort(npcByPoints(scenario))[0];
-  return leader ? [leader.id] : [];
+  // The Changeling casts from reserve (Arch-Deceiver) and is safe there.
+  const deceiver = NPC_MASKS.changeling
+    ? ids.find((id) => onWarscroll(scenario, state.units[id]!, ARCH_DECEIVER_ID))
+    : undefined;
+  return [...(leader ? [leader.id] : []), ...(deceiver ? [deceiver] : [])];
 }
+
+/** Which units the NPC masks at deployment, for measuring it. */
+export const NPC_MASKS = { changeling: true };
 
 /**
  * Destined to Serve (I571): the fate points that keep the unit from being destroyed by the damage
@@ -6382,7 +6410,7 @@ function npcPlanningTarget(
 
 /** Whether the NPC uses a pack ability by its general rule now (the others' own rules aside). */
 function npcGeneralUse(scenario: Scenario, state: GameState, unit: UnitState, id: string): boolean {
-  if (NPC_OWN_RULES.includes(id)) return false;
+  if (NPC_OWN_RULES.includes(splitId(id)[0])) return false;
   if (getAbility(id)?.rollReaction) return false;
   if (id === DEFIANT_SUPREMACY_ID) {
     return inCombat(scenario, state, unit) || npcEnemyGap(scenario, state, unit) <= 12;
@@ -6495,7 +6523,7 @@ function npcSpot(engine: Engine, state: GameState, player: PlayerId): Action | n
  * the same option is not offered again afterwards: so that the NPC never takes an ability that
  * then lapses and is offered again, over and over.
  */
-function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
+export function npcTakes(engine: Engine, state: GameState, action: Action): boolean {
   if (action.t !== 'ability') return false;
   const player = state.units[action.unit]?.owner;
   if (player === undefined) return false;
