@@ -76,6 +76,10 @@
  *   Turn, used for you: Heal (D3); 1 ritual point within 6" of the centre, once per turn (I623, I624).
  * - Noxious Roar (Skink Oracle on Troglodon), Once Per Turn (Army), Any Combat Phase: D6 (+1 vs 10+
  *   models), on 3+ critical hits on 5+ against the target this turn (I625).
+ * - Dispersed Formation (Ripperdactyl and Terradon Riders): coherency range 2" (I626).
+ * - Blot Toad (Ripperdactyl Riders), asked at the start of the first round; Scent of Blot Toad
+ *   (Ripperdactyl Chief), your shooting phase; Toad Rage, +1 Attacks and Rend for the Jaws and
+ *   Talons against a unit with a Blot Toad (I627, I628).
  */
 import {
   abilitiesOf,
@@ -2104,4 +2108,173 @@ registerAbility({
   kind: 'passive',
   effectCritOn: (eff, sit) =>
     sit.attacker.id === eff.sourceUnit && sit.target.id === eff.targetUnit ? 5 : undefined,
+});
+
+// ─── Ripperdactyl and Terradon Riders, Ripperdactyl Chief ─────────────────────
+
+/** Dispersed Formation (Ripperdactyl Riders, Terradon Riders): a coherency range of 2" (I626). */
+export const DISPERSED_FORMATION_IDS = ['2a4a-fc23-c6f9-1c38', '69d8-ac46-c1c8-a464'] as const;
+for (const id of DISPERSED_FORMATION_IDS) {
+  registerAbility({
+    id,
+    name: 'Dispersed Formation',
+    kind: 'passive',
+    bsdata: true,
+    coherencyRange: 2,
+  });
+}
+
+export const BLOT_TOAD_ID = 'e96a-443-8349-b1cd';
+export const SCENT_OF_BLOT_TOAD_ID = 'a789-4a3d-2c3e-c4eb';
+/** A Blot Toad token on an enemy unit, for the rest of the battle. */
+export const BLOT_TOAD_TOKEN_ID = 'e96a-443-8349-b1cd:token';
+export const TOAD_RAGE_IDS = ['b5fb-c29c-1140-d1c5', '2432-1343-4a55-3210'] as const;
+export const BLOT_TOAD_KEY = 'seraphon:blotToad';
+const TOAD_RAGE_WEAPON = "Ripperdactyl's Jaws and Talons";
+const SCENT_RANGE = 12;
+
+/** Whether `unit` has a Blot Toad token. */
+export const hasBlotToad = (state: GameState, unit: UnitState): boolean =>
+  (state.effects ?? []).some((e) => e.id === BLOT_TOAD_TOKEN_ID && e.targetUnit === unit.id);
+
+function giveBlotToad(ctx: Ctx, player: PlayerId, target: UnitState, source: UnitState): void {
+  addEffect(ctx.s, {
+    id: BLOT_TOAD_TOKEN_ID,
+    name: 'Blot Toad',
+    sourceUnit: source.id,
+    targetUnit: target.id,
+    owner: player,
+    expires: 'battle',
+  });
+  ctx.events.push({ t: 'note', text: `Blot Toad: ${target.name} has a Blot Toad token.` });
+}
+
+const blotToadUsed = (state: GameState, player: PlayerId, id: string): boolean =>
+  (state.players[player].usedOncePerBattle ?? []).includes(id);
+
+const markBlotToad = (state: GameState, player: PlayerId, id: string): void => {
+  const p = state.players[player];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), id];
+};
+
+/**
+ * Blot Toad (Ripperdactyl Riders), Once Per Battle (Army), Deployment Phase: asked at the start of
+ * the first battle round, once the armies are set up (as Tempered by Fury, I420). The default is
+ * the enemy unit worth the most points (I627).
+ */
+export function askBlotToad(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.round !== 1 || blotToadUsed(s, player, BLOT_TOAD_ID)) return;
+  const riders = unitsOf(s, player).find(
+    (u) => u.status === 'battlefield' && hasAbility(scenario, u, BLOT_TOAD_ID),
+  );
+  if (!riders) return;
+  const enemies = unitsOf(s, player === 0 ? 1 : 0).filter(
+    (u) => u.status === 'battlefield' && !isFactionTerrainUnit(scenario, u),
+  );
+  if (enemies.length === 0) return;
+  const points = (u: UnitState): number => profileOf(scenario, u).points ?? 0;
+  const best = [...enemies].sort((a, b) => points(b) - points(a))[0]!;
+  markBlotToad(s, player, BLOT_TOAD_ID);
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player,
+    key: BLOT_TOAD_KEY,
+    title: 'Blot Toad',
+    prompt: 'Pick an enemy unit to get a Blot Toad token for the rest of the battle.',
+    options: enemies.map((e) => ({ id: e.id, label: e.name })),
+    min: 0,
+    max: 1,
+    defaults: [best.id],
+    data: { unit: riders.id },
+  });
+}
+
+export function answerBlotToad(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const riders = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ctx.s.units[ids[0] ?? ''];
+  if (!riders || !target || target.status !== 'battlefield') return;
+  giveBlotToad(ctx, frame.player, target, riders);
+}
+
+/** Scent of Blot Toad's options in your shooting phase: visible enemy units within 12". */
+export function scentOfBlotToadOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'shooting' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    blotToadUsed(state, unit.owner, SCENT_OF_BLOT_TOAD_ID) ||
+    !hasAbility(scenario, unit, SCENT_OF_BLOT_TOAD_ID)
+  ) {
+    return [];
+  }
+  const targets = unitsOf(state, unit.owner === 0 ? 1 : 0).filter(
+    (e) =>
+      e.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, e) &&
+      unitsWithin(scenario, unit, e, SCENT_RANGE) &&
+      isUnitVisible(scenario, state, unit, e),
+  );
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: SCENT_OF_BLOT_TOAD_ID,
+          name: 'Scent of Blot Toad',
+          kind: 'activated',
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useScentOfBlotToad(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = scentOfBlotToadOptions(ctx.scenario, ctx.s, unit, {
+    kind: 'main',
+    player: unit.owner,
+    phase: 'shooting',
+  })[0];
+  const target = ctx.s.units[targetId ?? ''];
+  if (!option || option.t !== 'ability' || !target || !option.targets.includes(target.id)) {
+    illegal('Scent of Blot Toad: pick a visible enemy unit within 12".');
+  }
+  markBlotToad(ctx.s, unit.owner, SCENT_OF_BLOT_TOAD_ID);
+  giveBlotToad(ctx, unit.owner, target, unit);
+}
+
+registerAbility({ id: BLOT_TOAD_ID, name: 'Blot Toad', kind: 'activated', bsdata: true });
+registerAbility({
+  id: SCENT_OF_BLOT_TOAD_ID,
+  name: 'Scent of Blot Toad',
+  kind: 'activated',
+  bsdata: true,
+});
+for (const id of TOAD_RAGE_IDS) {
+  registerAbility({ id, name: 'Toad Rage', kind: 'passive', bsdata: true });
+}
+registerAbility({
+  id: BLOT_TOAD_TOKEN_ID,
+  name: 'Blot Toad',
+  kind: 'passive',
+  // Toad Rage: +1 Attacks and +1 Rend for the bearer's Jaws and Talons against the token's unit
+  // (I628). It is the unit's own ability naming the weapon, so the Companion rule does not cancel it.
+  effectWeaponAgainst: (eff, sit, scenario) =>
+    sit.target.id === eff.targetUnit &&
+    sit.weapon.name === TOAD_RAGE_WEAPON &&
+    abilitiesOf(scenario, sit.attacker).some((a) =>
+      (TOAD_RAGE_IDS as readonly string[]).includes(a.id),
+    )
+      ? {
+          ...sit.weapon,
+          attacks: { ...sit.weapon.attacks, plus: sit.weapon.attacks.plus + 1 },
+          rend: sit.weapon.rend + 1,
+        }
+      : undefined,
 });

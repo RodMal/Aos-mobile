@@ -180,6 +180,12 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Troglodon Regeneration        | Skink Oracle on Troglodon        | d3ec-2018-cb91-2257 | Implemented | `seraphonD1g.test.ts`; I623                                  | D1g  |
 | Geomantic Divination          | Skink Oracle on Troglodon        | d88a-19dc-9425-6395 | Implemented | `seraphonD1g.test.ts`; I624                                  | D1g  |
 | Noxious Roar                  | Skink Oracle on Troglodon        | b0fb-1c1d-b6db-22ff | Implemented | `seraphonD1g.test.ts`; I625                                  | D1g  |
+| Dispersed Formation           | Ripperdactyl Riders              | 2a4a-fc23-c6f9-1c38 | Implemented | `seraphonD1g.test.ts`; I626                                  | D1g  |
+| Dispersed Formation           | Terradon Riders                  | 69d8-ac46-c1c8-a464 | Implemented | `seraphonD1g.test.ts`; I626                                  | D1g  |
+| Blot Toad                     | Ripperdactyl Riders              | e96a-443-8349-b1cd  | Implemented | `seraphonD1g.test.ts`; I627                                  | D1g  |
+| Toad Rage                     | Ripperdactyl Riders              | b5fb-c29c-1140-d1c5 | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
+| Toad Rage                     | Ripperdactyl Chief               | 2432-1343-4a55-3210 | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
+| Scent of Blot Toad            | Ripperdactyl Chief               | a789-4a3d-2c3e-c4eb | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
