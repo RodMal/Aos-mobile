@@ -173,6 +173,8 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Guided by the Stars           | Slann Starmaster                 | 52b7-c6ec-1f31-ff0b | Implemented | `seraphonD1g.test.ts`; I616                                  | D1g  |
 | Cupped Hands of the Old Ones  | Saurus Astrolith Bearer          | 2cad-29f2-e37d-1135 | Implemented | `seraphonD1g.test.ts`; I617                                  | D1g  |
 | Might of the Old Ones         | Lord Kroak                       | 00d9-68ba-7b3f-cf5d | Implemented | `seraphonD1g.test.ts`; I618                                  | D1g  |
+| Focused Realmshaping          | Realmshaper Engine               | 83f4-174c-3046-e642 | Implemented | `seraphonD1g.test.ts`; I619                                  | D1g  |
+| Leaping Horror                | Saurus Scar-Veteran on Aggradon  | 26bd-f1e8-795f-dabf | Implemented | `seraphonD1g.test.ts`; I620                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |

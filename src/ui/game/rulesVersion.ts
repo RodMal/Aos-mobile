@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 115;
+export const RULES_VERSION = 116;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -55,6 +55,8 @@ export const RULES_VERSION = 115;
 // 113 — LR4, LR7: Lumineth Realm-lords runes, Shrine Luminor, enhancements, lores and manifestations.
 // 114 — LR5, LR6: the abilities of the Lumineth Realm-lords Heroes and units.
 // 115 — ID4 to ID7: the abilities of the Idoneth Deepkin; the Gloomtide Shipwreck has two pieces.
+// 116 — D1g: Focused Realmshaping (Realmshaper Engine) and Leaping Horror (Scar-Veteran on
+//       Aggradon), 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

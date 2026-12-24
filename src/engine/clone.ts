@@ -83,6 +83,7 @@ export function cloneState(state: GameState): GameState {
     ...(state.emberstoneSlivers ? { emberstoneSlivers: { ...state.emberstoneSlivers } } : {}),
     ...(state.covetedPairOverride ? { covetedPairOverride: { ...state.covetedPairOverride } } : {}),
     ...(state.removedObjectives ? { removedObjectives: [...state.removedObjectives] } : {}),
+    ...(state.obscuringAdded ? { obscuringAdded: [...state.obscuringAdded] } : {}),
     ...(state.hiddenPassageTerrain
       ? { hiddenPassageTerrain: [...state.hiddenPassageTerrain] }
       : {}),

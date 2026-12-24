@@ -316,7 +316,8 @@ export function isUnitObscured(scenario: Scenario, state: GameState, unit: UnitS
   }
   return scenario.battlefield.terrain.some(
     (t) =>
-      t.traits.includes('obscuring') && unitWithinTerrain(scenario, unit, t, OBSCURING_RANGE, true),
+      (t.traits.includes('obscuring') || (state.obscuringAdded ?? []).includes(t.id)) &&
+      unitWithinTerrain(scenario, unit, t, OBSCURING_RANGE, true),
   );
 }
 

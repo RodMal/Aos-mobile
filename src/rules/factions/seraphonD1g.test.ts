@@ -60,7 +60,9 @@ import {
   ENVENOMED_ID,
   FURY_OF_THE_PACK_EFFECT_ID,
   FURY_OF_THE_PACK_ID,
+  FOCUSED_REALMSHAPING_ID,
   INVIGORATED_SEEN_ID,
+  LEAPING_HORROR_ID,
   MIGHT_EFFECTS,
   MIGHT_KEY,
   MIGHT_OF_THE_OLD_ONES_ID,
@@ -1337,5 +1339,91 @@ describe('Might of the Old Ones, Lord Kroak (00d9-68ba-7b3f-cf5d; I618)', () => 
     // The Dryads, in combat with the target, pay 1 more command point; Belthanos does not.
     expect(commandSurcharge(scenario, s, s.units[DRYADS]!)).toBe(1);
     expect(commandSurcharge(scenario, s, s.units[BELTHANOS]!)).toBe(0);
+  });
+});
+
+describe('Focused Realmshaping and Leaping Horror (83f4-174c-3046-e642, 26bd-f1e8-795f-dabf; I619, I620)', () => {
+  const pScenario = createScenario([SERAPHON_PLACEHOLDER, SYLVANETH_LORDS_OF_THE_CLAN]);
+  const pEngine = createEngine(pScenario);
+  const KROAK = '0:0';
+  const SCARVET = '0:3';
+  const ENEMY_HERO = '1:1';
+  const base = editable(startGame(pEngine, 1));
+  const ENGINE = Object.values(base.units).find(
+    (u) => u.owner === 0 && profileOf(pScenario, u).isFactionTerrain,
+  )!.id;
+  const field = (at: Record<string, [number, number]>, phase: GameState['phase']): GameState => {
+    const s = editable(startGame(pEngine, 1));
+    keepOnly(s, [...Object.keys(at)]);
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(pScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const rolled = (r: StepResult, label: string): number[] =>
+    r.events.flatMap((e) => (e.t === 'roll' && e.label === label ? e.dice : []));
+
+  it('Focused Realmshaping: a Wizard within 3" of the engine, then a 3+ makes a feature Obscuring', () => {
+    const at = pScenario.battlefield.terrain[0]!.centre;
+    const s = field({ [ENGINE]: [at[0], at[1] + 10], [KROAK]: [at[0] + 4, at[1] + 10] }, 'hero');
+    const opts = pEngine
+      .unitOptions(s, ENGINE)
+      .filter((o) => o.t === 'ability' && o.abilityId === FOCUSED_REALMSHAPING_ID);
+    expect(opts.length).toBeGreaterThan(0);
+    const pick = opts[0]!;
+    const choice = pick.t === 'ability' ? pick.choice! : '';
+    const act: Action = { t: 'ability', unit: ENGINE, abilityId: FOCUSED_REALMSHAPING_ID, choice };
+    const hit = applyUntil(
+      pEngine,
+      s,
+      act,
+      (r) => (rolled(r, 'Focused Realmshaping')[0] ?? 0) >= 3,
+    );
+    expect(hit.state.obscuringAdded).toContain(choice);
+    const miss = applyUntil(pEngine, s, act, (r) => rolled(r, 'Focused Realmshaping')[0] === 1);
+    expect(miss.state.obscuringAdded ?? []).not.toContain(choice);
+    // Not without a Wizard near the engine.
+    const alone = field(
+      { [ENGINE]: [at[0], at[1] + 10], [KROAK]: [at[0] + 20, at[1] + 10] },
+      'hero',
+    );
+    expect(
+      pEngine
+        .unitOptions(alone, ENGINE)
+        .some((o) => o.t === 'ability' && o.abilityId === FOCUSED_REALMSHAPING_ID),
+    ).toBe(false);
+  });
+
+  it('Leaping Horror: after a charge, a 2D6 move that must end in combat with an enemy Hero', () => {
+    const s = field({ [SCARVET]: [30, 20], [ENEMY_HERO]: [30, 30] }, 'combat');
+    expect(
+      startOfCombatAbilities(pScenario, s, 0).some((o) => o.abilityId === LEAPING_HORROR_ID),
+    ).toBe(false);
+    s.units[SCARVET]!.charged = true;
+    const offer = startOfCombatAbilities(pScenario, s, 0).find(
+      (o) => o.abilityId === LEAPING_HORROR_ID,
+    );
+    expect(offer?.targets).toEqual([ENEMY_HERO]);
+    s.stack = [{ t: 'reaction', player: 0, options: [offer!], trigger: 'phase:combat' }];
+    const r = pEngine.apply(s, {
+      t: 'ability',
+      unit: SCARVET,
+      abilityId: LEAPING_HORROR_ID,
+      target: ENEMY_HERO,
+    });
+    const dice = rolled(r, 'Leaping Horror');
+    expect(dice).toHaveLength(2);
+    const d = pEngine.decision(r.state);
+    expect(d?.kind === 'place' && d.unit === SCARVET).toBe(true);
+    expect(r.state.players[0].usedOncePerTurn).toContain(LEAPING_HORROR_ID);
+    // Staying 10" away does not end in combat with the Hero.
+    expect(
+      pEngine
+        .checkPlacement(r.state, currentPlacement(r.state.units[SCARVET]!))
+        .some((v) => v.code === 'STILL_IN_COMBAT'),
+    ).toBe(true);
   });
 });
