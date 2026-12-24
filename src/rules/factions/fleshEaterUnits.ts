@@ -2,7 +2,7 @@
  * Flesh-eater Courts: the warscrolls of the units that are not Heroes. Readings are I1000 onward
  * (`docs/factions/flesh-eater-courts.md`).
  */
-import { unitGrants } from '../../engine/abilities/effects.js';
+import { effectsOnUnit, unitGrants } from '../../engine/abilities/effects.js';
 import { rollD3, rollD6 } from '../../engine/ctx.js';
 import { healUnit, inflictMortalDamage, registerDamageFollowUp } from '../../engine/damage.js';
 import { registerModelWeapons } from '../../engine/modelWeapons.js';
@@ -52,6 +52,7 @@ import { mortalOn } from './idoneth.js';
 import { addTo, has, lay, note, turnKey } from './khazaliteCore.js';
 import { abilityRoll, part } from './khazaliteWarscrolls.js';
 import { byPoints } from './nighthaunt.js';
+import { BEAST_ID } from './ogorMawtribes.js';
 
 const AURA = 12;
 
@@ -308,7 +309,7 @@ standing(HUNTERS_INSTINCTS_ID, "Hunter's Instincts", {
 // ─── FE6: Varghulf Courtiers ──────────────────────────────────────────────────────
 
 export const VICTORY_FEAST_ID = 'c391-9ffc-ac7a-a713';
-export const VARGHULF_BEAST_ID = '8e01-c681-8a44-8f44';
+export const VARGHULF_BEAST_ID = BEAST_ID;
 export const SOA_BEAST_ID = 'be82-468c-a7c1-dfdb';
 export const HOWLING_SAINT_ID = 'dd31-22bb-6160-61a4';
 const FEAST_MOVE = 10;
@@ -359,15 +360,17 @@ activated({
   },
 });
 
-for (const id of [VARGHULF_BEAST_ID, SOA_BEAST_ID]) {
-  standing(id, 'Beast', {
-    effectAuraMaxControlScore: (eff, unit, scenario, state) =>
-      unit.owner === eff.owner &&
-      carriers(scenario, state, eff.owner, id).some((u) => u.id === unit.id)
-        ? 1
-        : undefined,
-  });
-}
+// The two Varghulfs print Beast under two ids; the shared one's effect caps the control score.
+passive(SOA_BEAST_ID, 'Beast');
+HOOKS.startOfRound.push((ctx, player) => {
+  const { scenario, s } = ctx;
+  for (const unit of [VARGHULF_BEAST_ID, SOA_BEAST_ID].flatMap((id) =>
+    carriers(scenario, s, player, id),
+  )) {
+    if (effectsOnUnit(s, unit.id).some((e) => e.id === VARGHULF_BEAST_ID)) continue;
+    lay(ctx, unit, unit.id, VARGHULF_BEAST_ID, 'Beast', 'battle');
+  }
+});
 
 activated(
   {

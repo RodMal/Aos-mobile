@@ -224,6 +224,12 @@ export const delusionNow = (state: GameState, player: PlayerId): Delusion | unde
   return now?.turn === turnKey(state) ? DELUSIONS.find((d) => d.id === now.id) : undefined;
 };
 
+/** The name of the Delusion that affects `unit` now, for its panel: the turn's. */
+export const delusionsOf = (scenario: Scenario, state: GameState, unit: UnitState): string[] => {
+  const now = delusionNow(state, unit.owner);
+  return now && deluded(scenario, unit.owner, unit) ? [now.name] : [];
+};
+
 // ─── What happened this turn ──────────────────────────────────────────────────────
 
 HOOKS.afterAction.push((ctx, player) => {

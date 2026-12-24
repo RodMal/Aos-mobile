@@ -12,7 +12,7 @@ import { aliveCount, profileOf } from '../../engine/query.js';
 import { placeUnit } from '../../engine/test-helpers.js';
 import type { Frame, GameEvent, GameState } from '../../engine/types.js';
 import { courtKit, registersWarscrolls } from './fleshEater.fixtures.js';
-import { stateOf } from './fleshEaterCore.js';
+import { FLESH_EATER_EXTENSION, stateOf } from './fleshEaterCore.js';
 import { DRAGON_CLAWS, TERRORGHEIST_TALONS, TO_OUR_LIEGE_ID } from './fleshEaterHeroes.js';
 import * as FU from './fleshEaterUnits.js';
 
@@ -230,6 +230,7 @@ describe('Flesh-eater Courts units (FE6)', () => {
 
   it('Beast: a maximum control score of 1', () => {
     const s = kit.fresh([VARGHULF, SAINT, GHOULS]);
+    FLESH_EATER_EXTENSION.startOfRound!(kit.ctx(s), 0);
     expect(controlScoreCap(s, s.units[VARGHULF]!, scenario)).toBe(1);
     expect(controlScoreCap(s, s.units[SAINT]!, scenario)).toBe(1);
     expect(controlScoreCap(s, s.units[GHOULS]!, scenario)).toBeGreaterThan(1);
