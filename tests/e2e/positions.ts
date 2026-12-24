@@ -4,6 +4,7 @@
  * until a condition holds, and the test then opens the result as a saved game.
  */
 import type { Page } from '@playwright/test';
+import type { ArmyList } from '../../src/data/lists.js';
 import type { Action, Decision, Engine, GameState } from '../../src/engine/index.js';
 import { RULES_VERSION } from '../../src/ui/game/rulesVersion.js';
 
@@ -11,7 +12,7 @@ interface Hooks {
   __aosTest?: {
     engine: Engine;
     chooseAction: (engine: Engine, state: GameState) => Action;
-    playBuiltIn: (ids: [string, string]) => unknown;
+    playBuiltIn: (ids: [string, string]) => [ArmyList, ArmyList];
   };
 }
 
@@ -42,6 +43,8 @@ export interface PositionOptions {
   seeds?: number;
   /** Built-in list ids to play, player 0 first, instead of the default matchup. */
   lists?: [string, string];
+  /** Changes to player 0's list of `lists`, for a unit no built-in list has. */
+  army?: Partial<ArmyList>;
 }
 
 /**
@@ -59,13 +62,15 @@ export async function openPosition(
   const deploy = options.deploy === true;
   const seeds = options.seeds ?? 20;
   const lists = options.lists ?? null;
+  const army = options.army ?? null;
   // The searching page always opens as player 0, who decides first, so the computer never
   // plays (and saves over the record written below) before the page is reloaded.
   await page.goto(`./?e2e=1&seed=${seed}&side=0&fast=1&new=1`);
   await page.waitForFunction(() => !!(window as unknown as Hooks).__aosTest);
   const position = await page.evaluate(
-    ({ seed, stopSource, rules, side, deploy, seeds, lists }) => {
+    ({ seed, stopSource, rules, side, deploy, seeds, lists, army }) => {
       const hooks = (window as unknown as Hooks).__aosTest!;
+      if (lists && army) Object.assign(hooks.playBuiltIn(lists)[0], army);
       const played = lists ? hooks.playBuiltIn(lists) : null;
       const { engine, chooseAction } = hooks;
       const stopFn = new Function(`return (${stopSource})`)() as (
@@ -104,7 +109,7 @@ export async function openPosition(
       }
       throw new Error(`seeds ${seed} to ${seed + seeds - 1}: the position was never reached`);
     },
-    { seed, stopSource: stop.toString(), rules: RULES_VERSION, side, deploy, seeds, lists },
+    { seed, stopSource: stop.toString(), rules: RULES_VERSION, side, deploy, seeds, lists, army },
   );
   await page.goto(`./?seed=${position.seed}&side=${side}&fast=1`);
   return position;
