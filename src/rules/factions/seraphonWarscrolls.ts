@@ -92,6 +92,8 @@
  *   or Ripperdactyl Riders unit set up again wholly within 6" of it, more than 9" from enemies (I634).
  * - Residual Shocks (Raptadon Chargers), once its Fight is resolved: -1 to hit for the combat
  *   attacks of an enemy unit it damaged, for the rest of the turn (I635).
+ * - Enhancements: Arcane Determination, +10 control score near a friendly Manifestation (I636);
+ *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637).
  */
 import {
   abilitiesOf,
@@ -2438,6 +2440,9 @@ export function layBattleEffects(ctx: Ctx, player: PlayerId): void {
     if (hasAbility(scenario, unit, COSMIC_ENGINE_ID)) {
       lay(unit, COSMIC_ENGINE_EFFECT_ID, 'Cosmic Engine');
     }
+    if (hasAbility(scenario, unit, CHAMELEONIC_CAMOUFLAGE_ID)) {
+      lay(unit, CAMOUFLAGE_EFFECT_ID, 'Chameleonic Camouflage');
+    }
   }
 }
 
@@ -2762,4 +2767,49 @@ registerAbility({
     sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
       ? [{ stat: 'hit', value: -1, source: 'Residual Shocks' }]
       : [],
+});
+
+// ─── Enhancements: Arcane Determination, Chameleonic Camouflage ───────────────
+
+export const ARCANE_DETERMINATION_ID = '2a28-4f56-456c-33b9';
+export const CHAMELEONIC_CAMOUFLAGE_ID = '0bac-bb8e-5b6d-57be';
+/** Chameleonic Camouflage, laid on its bearer for the battle. */
+export const CAMOUFLAGE_EFFECT_ID = '0bac-bb8e-5b6d-57be:hide';
+const ARCANE_DETERMINATION_RANGE = 12;
+const CAMOUFLAGE_RANGE = 12;
+
+registerAbility({
+  id: ARCANE_DETERMINATION_ID,
+  name: 'Arcane Determination',
+  kind: 'passive',
+  bsdata: true,
+  // +10 to the bearer's control score while wholly within 12" of a friendly Manifestation (I636).
+  controlScoreBonus: (unit, scenario, state) =>
+    unitsOf(state, unit.owner).some(
+      (m) =>
+        m.status === 'battlefield' &&
+        profileOf(scenario, m).isManifestation &&
+        unitWhollyWithin(scenario, m, unit, ARCANE_DETERMINATION_RANGE),
+    )
+      ? 10
+      : 0,
+});
+
+registerAbility({
+  id: CHAMELEONIC_CAMOUFLAGE_ID,
+  name: 'Chameleonic Camouflage',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: CAMOUFLAGE_EFFECT_ID,
+  name: 'Chameleonic Camouflage',
+  kind: 'passive',
+  // Not visible to enemy units more than 12" away while the bearer has not used a Move ability
+  // this turn (I637).
+  effectHidesUnit: (eff, attacker, target, scenario) =>
+    target.id === eff.targetUnit &&
+    attacker.owner !== target.owner &&
+    target.moved === null &&
+    unitDistance(scenario, attacker, target) > CAMOUFLAGE_RANGE,
 });
