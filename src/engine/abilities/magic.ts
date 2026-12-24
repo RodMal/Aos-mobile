@@ -1137,7 +1137,12 @@ export function declareAbility(
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
   if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
   if (def.kind === 'spell' || def.kind === 'summon' || def.kind === 'prayer') {
-    enemyMagicDeclared(ctx, unit);
+    // Infected: the spell or prayer fails, with no roll.
+    if (enemyMagicDeclared(ctx, unit)) {
+      markAbilityAttempted(ctx.s, unit, def.id, isUnlimited(ctx.scenario, unit, def));
+      ctx.events.push({ t: 'note', text: `${unit.name}'s ${def.name} fails.` });
+      return;
+    }
   }
 
   if (def.kind === 'spell' || def.kind === 'summon') {

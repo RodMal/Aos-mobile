@@ -419,6 +419,8 @@ export type Frame =
       defended: UnitId[];
       /** Set when the attack is made via Covering Fire (-1 to hit). */
       coveringFire?: boolean;
+      /** The only models of the unit that make these attacks (Glimpse of Delusion). */
+      onlyModels?: number[];
       /**
        * Progress while a Glamourweave re-roll is asked about (the frame waits under a `reaction`):
        * `at` is the allocation being rolled, `pending` the damage rolled for the earlier ones, and

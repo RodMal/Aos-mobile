@@ -3,7 +3,12 @@
  * formations and the enhancements. Readings are I1000 onward (`docs/factions/flesh-eater-courts.md`).
  */
 import { warscrollById } from '../../data/catalog.js';
-import { pileInPrevented, unitGrants } from '../../engine/abilities/effects.js';
+import {
+  isRampageAbility,
+  pileInPrevented,
+  rampagePrevented,
+  unitGrants,
+} from '../../engine/abilities/effects.js';
 import { useCommandOn } from '../../engine/commands.js';
 import { rollD3, type Ctx } from '../../engine/ctx.js';
 import { destroyUnit, healUnit, inflictMortalDamage } from '../../engine/damage.js';
@@ -23,7 +28,14 @@ import {
 } from '../../engine/query.js';
 import type { GameState, PlayerId, PlayerState, Scenario, UnitState } from '../../engine/types.js';
 import { contestedObjective } from '../core/objectives.js';
-import { carriers, isHurt, isWarscroll, layTurn, pushMove } from './factionCore.js';
+import {
+  carriers,
+  isWarscroll,
+  layTurn,
+  markUsedThisTurn,
+  pushMove,
+  usedThisTurn,
+} from './factionCore.js';
 import {
   ABHORRANT,
   activated,
@@ -48,6 +60,7 @@ import {
   isMenagerie,
   isSerfs,
   KNIGHTS,
+  moreAttacks,
   nearHero,
   NOBLE,
   openDelusions,
@@ -69,7 +82,6 @@ import {
   isArmyUnit,
   lay,
   note,
-  plusAttacks,
   spendRage,
   turnKey,
   unitChoices,
@@ -264,7 +276,7 @@ activated(
       unit.owner === eff.owner &&
       weapon.kind === 'melee' &&
       inAura(scenario, state.units[eff.targetUnit]!, unit)
-        ? plusAttacks(weapon, 1)
+        ? moreAttacks(scenario, unit, weapon, 1)
         : weapon,
   },
 );
@@ -583,7 +595,7 @@ export const isIndulged = (scenario: Scenario, state: GameState, unit: UnitState
   isMenagerie(scenario, unit) &&
   nearHero(scenario, state, unit);
 
-// The Rampage half is in `rampage` (`fleshEaterUnits.ts`), which asks `isIndulged`.
+// The other half, on RAMPAGE abilities, is in `rampage` below.
 standing(INDULGE_ID, 'Indulge, My Pretties', {
   effectAuraGrants: (eff, unit, scenario, state) =>
     unit.owner === eff.owner &&
@@ -592,6 +604,32 @@ standing(INDULGE_ID, 'Indulge, My Pretties', {
       ? { keywords: ['STRIKE-FIRST'] }
       : {},
 });
+
+/**
+ * A RAMPAGE ability: once per turn for the army, but for a Monster the Royal Menagerie indulges;
+ * a unit uses 1 such ability a turn at most (as I437).
+ */
+export function rampage(
+  def: Omit<Parameters<typeof activated>[0], 'limit'>,
+  extra: Parameters<typeof activated>[1] = {},
+): void {
+  activated(
+    {
+      ...def,
+      limit: 'unitTurn',
+      can: (scenario, state, unit) =>
+        (def.can?.(scenario, state, unit) ?? true) &&
+        !rampagePrevented(scenario, state, unit) &&
+        !(unit.abilitiesUsed ?? []).some((id) => isRampageAbility(scenario, unit, id)) &&
+        (!usedThisTurn(state, unit.owner, def.id) || isIndulged(scenario, state, unit)),
+      use: (ctx, unit, target) => {
+        markUsedThisTurn(ctx.s, unit.owner, def.id);
+        def.use(ctx, unit, target);
+      },
+    },
+    extra,
+  );
+}
 
 standing(SOUND_THE_CHARGE_ID, 'Sound the Charge', {
   effectWeaponFor: (eff, unit, weapon, scenario, state) =>
@@ -752,7 +790,7 @@ export const savagery = (state: GameState, unit: UnitState): number => {
 standing(SAVAGE_ID, 'Savage Beyond Reason', {
   effectWeaponFor: (eff, unit, weapon, scenario, state) =>
     unit.owner === eff.owner && weapon.kind === 'melee' && carries(scenario, state, unit, SAVAGE_ID)
-      ? plusAttacks(weapon, savagery(state, unit))
+      ? moreAttacks(scenario, unit, weapon, savagery(state, unit))
       : weapon,
 });
 

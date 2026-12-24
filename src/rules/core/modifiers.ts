@@ -34,6 +34,7 @@ import '../factions/idonethHeroes.js';
 import '../factions/idonethUnits.js';
 import '../factions/idonethLores.js';
 import '../factions/fleshEater.js';
+import '../factions/fleshEaterHeroes.js';
 import '../factions/seraphonExtension.js';
 import '../factions/sylvanethWarscrolls.js';
 import '../factions/sylvanethExtension.js';

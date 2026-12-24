@@ -673,6 +673,16 @@ export interface AbilityDefinition {
     state: GameState,
   ) => boolean;
   /**
+   * While an ActiveEffect of this id is in play: ward rolls cannot be made for damage points
+   * inflicted by the attack `sit` (Winged Reconnoitrer).
+   */
+  effectIgnoresWards?: (
+    effect: ActiveEffect,
+    sit: AttackSituation,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
    * An enemy unit has ended a move that passed through or across `terrain`, a faction terrain
    * feature whose warscroll has this ability (Phantasmal Ruin).
    */
@@ -1019,8 +1029,9 @@ export interface AbilityDefinition {
    * `holder`, a unit whose abilities (warscroll or enhancement) include this one: an enemy unit
    * (`caster`) has declared a Spell, Summon or Prayer ability, before its roll (Mirror of Echoing
    * Failures). It must not ask questions.
+   * Returning true makes the declared ability fail, with no roll (Infected).
    */
-  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => void;
+  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => boolean | void;
   /**
    * Whether `unit`, a unit whose warscroll has this ability, can use 'Unbind' as if it had Wizard
    * (1) against the enemy spell just cast at `targets`, and what it then adds to the roll

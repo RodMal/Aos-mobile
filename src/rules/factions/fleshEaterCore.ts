@@ -11,7 +11,15 @@ import type { AbilityDefinition } from '../../engine/abilities/types.js';
 import type { Ctx } from '../../engine/ctx.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import { armyHas, carriers, createFactionCore, type CoreState } from './factionCore.js';
-import { has, isGeneral, lay, returnModels, turnKey } from './khazaliteCore.js';
+import {
+  has,
+  isGeneral,
+  lay,
+  plusAttacks,
+  returnModels,
+  turnEventsFrom,
+  turnKey,
+} from './khazaliteCore.js';
 
 export const FLESH_EATER_PACK_ID = 'flesh-eater-courts';
 export const FLESH_EATER_FACTION = 'flesh-eater-courts';
@@ -43,8 +51,12 @@ export interface FleshEaterState extends CoreState {
   mustered?: { turn: string; units: string[] };
   /** Raise the Banners: the models each unit had when last counted. */
   models?: Record<string, number>;
-  /** A unit that fights straight after another has, and what it gets for it. */
+  /** A unit that fights straight after another has, and the effect it gets for it. */
   follow?: { after: string; next: string; effect: string; name: string };
+  /** The friendly units that had damage points allocated to them in `turn`. */
+  wounded?: { turn: string; units: string[] };
+  /** The Gorewarden and the units patrolling the borders with it, itself first. */
+  patrol?: string[];
 }
 
 const core = createFactionCore<FleshEaterState>({
@@ -119,6 +131,21 @@ export const plusRend = (weapon: Weapon, n: number): Weapon =>
 
 /** The turns of the battle, counted from 1. */
 export const turnNumber = (state: GameState): number => (state.round - 1) * 2 + state.turnIndex + 1;
+
+/** The most Attacks a weapon can have, by its warscroll and name (Necromantic Limits). */
+export const ATTACK_LIMITS = new Map<string, number>();
+
+/** `unit`'s `weapon` with `n` more Attacks, within its limit. */
+export function moreAttacks(
+  scenario: Scenario,
+  unit: UnitState,
+  weapon: Weapon,
+  n: number,
+): Weapon {
+  const { warscrollId } = scenario.profiles[unit.profileId]!;
+  const most = ATTACK_LIMITS.get(`${warscrollId}:${weapon.name}`) ?? Infinity;
+  return plusAttacks(weapon, Math.max(0, Math.min(n, most - weapon.attacks.plus)));
+}
 
 /** Returns up to `n` slain models to `unit`; how many came back. */
 export const returnUpTo = (ctx: Ctx, unit: UnitState, n: number): number =>
@@ -200,6 +227,23 @@ HOOKS.afterAction.push((ctx, player) => {
 export const chargeRollOf = (state: GameState, unit: UnitState): number => {
   const now = readState(state, unit.owner).charges;
   return unit.charged && now?.turn === turnKey(state) ? (now.rolls[unit.id] ?? 0) : 0;
+};
+
+HOOKS.afterAction.push((ctx, player) => {
+  const { s } = ctx;
+  const turn = turnKey(s);
+  for (const ev of ctx.events.slice(turnEventsFrom(ctx))) {
+    if (ev.t !== 'damage' || ev.amount <= 0 || s.units[ev.unit]?.owner !== player) continue;
+    const st = stateOf(s, player);
+    if (st.wounded?.turn !== turn) st.wounded = { turn, units: [] };
+    if (!st.wounded.units.includes(ev.unit)) st.wounded.units.push(ev.unit);
+  }
+});
+
+/** Whether `unit` had any damage points allocated to it this turn. */
+export const isWounded = (state: GameState, unit: UnitState): boolean => {
+  const now = readState(state, unit.owner).wounded;
+  return now?.turn === turnKey(state) && now.units.includes(unit.id);
 };
 
 FIGHT_DONE.push((ctx, player, unit) => {
