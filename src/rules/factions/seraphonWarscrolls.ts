@@ -104,7 +104,8 @@
  *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646);
  *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648);
  *   its Arcane Aureole, rage dice for a Manifestation's melee Damage (I649);
- *   the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush (I850, I851).
+ *   the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush (I850, I851);
+ *   its Reptilian Instincts, a reaction to an enemy Shoot ability (I852).
  */
 import {
   abilitiesOf,
@@ -4341,3 +4342,168 @@ function pushSaurianFrames(ctx: Ctx, targets: UnitState[]): void {
 }
 
 registerAbility({ id: SAURIAN_AMBUSH_ID, name: 'Saurian Ambush', kind: 'activated', bsdata: true });
+
+// ─── Saurus Scar-Veteran on Aggradon (Scourge of Aqshy): Reptilian Instincts ──
+
+export const REPTILIAN_INSTINCTS_ID = 'c670-c497-9b7f-c7ef';
+const REPTILIAN_KEY = 'reptilianInstincts';
+const REPTILIAN_RAGE_KEY = 'reptilianRage';
+const REPTILIAN_REACH = 18;
+const REPTILIAN_ENEMY_GAP = 9;
+const REPTILIAN_MAX_DICE = 3;
+
+/** Where Reptilian Instincts stands for `player`. */
+interface ReptilianState {
+  hero: string;
+  shooter: string;
+  stage: 'shooting' | 'placing';
+  targets?: string[];
+}
+
+function reptilianOf(state: GameState, player: PlayerId): ReptilianState | undefined {
+  const v = state.players[player].ext?.[SERAPHON_PACK_ID]?.reptilian;
+  return v && typeof v === 'object' && !Array.isArray(v)
+    ? (v as unknown as ReptilianState)
+    : undefined;
+}
+
+function setReptilian(state: GameState, player: PlayerId, next: ReptilianState | undefined): void {
+  const p = state.players[player];
+  const rest: Record<string, PackJson> = { ...p.ext?.[SERAPHON_PACK_ID] };
+  if (next) rest.reptilian = { ...next } as unknown as PackJson;
+  else delete rest.reptilian;
+  p.ext = { ...p.ext, [SERAPHON_PACK_ID]: rest };
+}
+
+registerAbility({
+  id: REPTILIAN_INSTINCTS_ID,
+  name: 'Reptilian Instincts',
+  kind: 'activated',
+  bsdata: true,
+  // A reaction to an enemy Shoot ability, usable in reserve: remembered, and asked once that Shoot
+  // ability has been resolved (I852).
+  onEnemyShootDeclared: (ctx, holder, shooter) => {
+    const { scenario, s } = ctx;
+    if (
+      !hasAbility(scenario, holder, REPTILIAN_INSTINCTS_ID) ||
+      (holder.abilitiesUsed ?? []).includes(REPTILIAN_INSTINCTS_ID) ||
+      reptilianOf(s, holder.owner) ||
+      !armyUnits(s, holder.owner).some(stalkingThePrey)
+    ) {
+      return;
+    }
+    setReptilian(s, holder.owner, { hero: holder.id, shooter: shooter.id, stage: 'shooting' });
+  },
+});
+
+/** Followed after each action: the question once the Shoot ability is over, then the rage dice. */
+export function watchReptilianInstincts(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  const st = reptilianOf(s, player);
+  if (!st) return;
+  const shooter = s.units[st.shooter];
+  if (st.stage === 'shooting') {
+    if (aboutUnit(s, st.shooter)) return;
+    const stalking = armyUnits(s, player).filter(stalkingThePrey);
+    if (!shooter || shooter.status !== 'battlefield' || stalking.length === 0) {
+      setReptilian(s, player, undefined);
+      return;
+    }
+    // Asked once: a pass ends it.
+    setReptilian(s, player, { ...st, stage: 'placing', targets: [] });
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: REPTILIAN_KEY,
+      title: 'Reptilian Instincts',
+      prompt: `${shooter.name} has shot. Set up ${stalking.map((u) => u.name).join(' and ')} now, wholly within 18" of it and more than 9" from all enemy units?`,
+      options: [{ id: 'yes', label: 'Set them up' }],
+      min: 0,
+      max: 1,
+      defaults: [],
+      data: { unit: st.hero },
+    });
+    return;
+  }
+  const targets = st.targets ?? [];
+  if (targets.length === 0 || targets.some((id) => aboutUnit(s, id))) return;
+  setReptilian(s, player, undefined);
+  const rage = s.players[player].rageDice ?? 0;
+  const placed = targets.filter((id) => s.units[id]?.status === 'battlefield');
+  if (rage < 1 || placed.length === 0 || !shooter || shooter.status !== 'battlefield') return;
+  const most = Math.min(REPTILIAN_MAX_DICE, rage);
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player,
+    key: REPTILIAN_RAGE_KEY,
+    title: 'Reptilian Instincts',
+    prompt: `Spend up to ${most} rage dice: each unit just set up can move that many inches, ending no further from ${shooter.name}.`,
+    options: Array.from({ length: most }, (_, i) => ({
+      id: String(i + 1),
+      label: `${i + 1} rage dice`,
+    })),
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { shooter: shooter.id, targets: placed.join(',') },
+  });
+}
+
+export function answerReptilianInstincts(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { s } = ctx;
+  const st = reptilianOf(s, frame.player);
+  const hero = s.units[String(frame.data?.unit ?? '')];
+  if (!st || !hero || ids[0] !== 'yes') {
+    setReptilian(s, frame.player, undefined);
+    return;
+  }
+  hero.abilitiesUsed = [...(hero.abilitiesUsed ?? []), REPTILIAN_INSTINCTS_ID];
+  const targets = armyUnits(s, frame.player).filter(stalkingThePrey);
+  setReptilian(s, frame.player, { ...st, targets: targets.map((u) => u.id) });
+  ctx.events.push({
+    t: 'note',
+    text: `Reptilian Instincts: ${targets.map((u) => u.name).join(' and ')} strike back.`,
+  });
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i]!;
+    markStalking(t, false);
+    s.stack.push({
+      t: 'place',
+      unit: t.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: REPTILIAN_ENEMY_GAP,
+      relocate: { kind: 'emerge', target: st.shooter, reach: REPTILIAN_REACH },
+    });
+  }
+}
+
+export function answerReptilianRage(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const me = s.players[frame.player];
+  const n = Math.min(Number(ids[0] ?? 0), REPTILIAN_MAX_DICE, me.rageDice ?? 0);
+  const shooter = s.units[String(frame.data?.shooter ?? '')];
+  if (!Number.isInteger(n) || n < 1 || !shooter) return;
+  me.rageDice = (me.rageDice ?? 0) - n;
+  const them = s.players[opponent(frame.player)];
+  if ((them.furyLevel ?? 0) < (me.furyLevel ?? 0)) {
+    them.furyLevel = clampFury((them.furyLevel ?? 0) + 1);
+  }
+  const targets = String(frame.data?.targets ?? '')
+    .split(',')
+    .map((id) => s.units[id])
+    .filter((u): u is UnitState => u !== undefined && u.status === 'battlefield');
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i]!;
+    s.stack.push({
+      t: 'place',
+      unit: t.id,
+      reason: 'normal',
+      allowance: n,
+      dice: [],
+      extraMove: true,
+      noFurtherFrom: { unit: shooter.id, gap: unitDistance(scenario, t, shooter) },
+    });
+  }
+}
