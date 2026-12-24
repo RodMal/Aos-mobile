@@ -86,6 +86,8 @@ import {
   answerDeadlyCohesion,
   askSwoopingAssault,
   watchInspireCarnage,
+  cometaryAlignment,
+  answerCometaryAlignment,
   answerInspireCarnage,
   answerInspireCarnageEnemy,
   answerSwoopingAssault,
@@ -933,6 +935,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askGuidedByTheStars(ctx, player);
     askBlotToad(ctx, player);
     askChosenHunter(ctx, player);
+    cometaryAlignment(ctx, player);
   },
   startOfPhase(ctx, player) {
     askStealthyStalkers(ctx, player);
@@ -1138,6 +1141,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'swoopingAssault') answerSwoopingAssault(ctx, frame, ids);
     else if (frame.key === 'inspireCarnage') answerInspireCarnage(ctx, frame, ids);
     else if (frame.key === 'inspireCarnageEnemy') answerInspireCarnageEnemy(ctx, frame, ids);
+    else if (frame.key === 'cometaryAlignment') answerCometaryAlignment(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
