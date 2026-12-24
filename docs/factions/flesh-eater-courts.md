@@ -8,7 +8,7 @@ The twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have 
 - **Full range**: every warscroll (the three Legends units included), the battle traits, formations, enhancements and lores. No Regiments of Renown and no Armies of Renown (New Summercourt, The Equinox Feast), as for the other factions.
 - **No change to existing games**: `pnpm game-hashes` IDENTICAL after every FE task.
 - **Readings** take I-numbers from I1000 and are kept in this file, under "Readings".
-- **Points** are the pinned data's (November 2026) until the owner extends the I299 exception to this faction.
+- **Points** are the December 2026 battlescroll's (I299; owner, 2026-12-23: "Put them live", to going live at December prices), in `src/data/pointsUpdate.ts`.
 
 ## What the data holds
 
@@ -25,10 +25,10 @@ The twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have 
 
 ## The list
 
-`FLESH_EATER_COURTS_ROYAL_HUNT`, "Flesh-eater Courts: The Royal Hunt". The owner has no list; as for Lumineth and Idoneth it is a top tournament result. This one won its group 4-0 and finished 18th of 325 players, with 6 wins of 8, at the World Championships of 3 to 6 December 2026, the best of the event's eight Flesh-eater Courts lists. `checkList`: legal, 2000/2000 points, 130 models.
+`FLESH_EATER_COURTS_ROYAL_HUNT`, "Flesh-eater Courts: The Royal Hunt". The owner has no list; as for Lumineth and Idoneth it is a top tournament result. This one won its group 4-0 and finished 18th of 325 players, with 6 wins of 8, at the World Championships of 3 to 6 December 2026, the best of the event's eight Flesh-eater Courts lists. `checkList`: legal, 1920 points at the December 2026 prices (2000 when it was played), 130 models.
 
-- The Royal Hunt; Lore of Madness; Rites of Delusion; Manifested Insanity; Siege of Ashes and Burning for Vengeance; the Charnel Throne (10).
-- General's Regiment: Ushoran, Mortarch of Delusion (General); forty Crypt Ghouls (Homage and Fealty, 10); three Morbheg Knights; three Morbheg Knights; Royal Decapitator (Scourge of Aqshy; Charnel Vestments, 20).
+- The Royal Hunt; Lore of Madness; Rites of Delusion; Manifested Insanity; Siege of Ashes and Burning for Vengeance; the Charnel Throne.
+- General's Regiment: Ushoran, Mortarch of Delusion (General); forty Crypt Ghouls (Homage and Fealty, 10); three Morbheg Knights; three Morbheg Knights; Royal Decapitator (Scourge of Aqshy; Charnel Vestments, 10).
 - Regiment 1: Abhorrant Cardinal; Abhorrant Gorewarden (Cruel Taskmaster); forty Crypt Ghouls; forty Crypt Ghouls.
 
 ## Phases

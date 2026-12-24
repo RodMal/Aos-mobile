@@ -43,4 +43,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Nighthaunt:** the owner's Quicksilver Gheists list (1960 points, 82 models). In `src/data/lists.ts`.
 - **Lumineth Realm-lords:** Aelementor Guardians, an undefeated tournament list of late October 2026 (2000 points, 40 models). In `src/data/lists.ts`.
 - **Idoneth Deepkin:** Akhelian Beastmasters, 6 wins of 8 at the World Championships of early December 2026, less ten Namarti Reavers to fit the December 2026 points (2000 points, 37 models). In `src/data/lists.ts`.
-- **Flesh-eater Courts:** The Royal Hunt, 6 wins of 8 at the World Championships of early December 2026 (2000 points, 130 models). In `src/data/lists.ts`.
+- **Flesh-eater Courts:** The Royal Hunt, 6 wins of 8 at the World Championships of early December 2026 (1920 points at the December 2026 prices, 130 models). In `src/data/lists.ts`.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
+import fleshEaterCourtsJson from '../../data/factions/flesh-eater-courts.json';
 import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
 import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
 import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
@@ -21,6 +22,7 @@ const RAW: Record<string, Faction> = {
   nighthaunt: nighthauntJson as unknown as Faction,
   'lumineth-realm-lords': luminethRealmLordsJson as unknown as Faction,
   'idoneth-deepkin': idonethDeepkinJson as unknown as Faction,
+  'flesh-eater-courts': fleshEaterCourtsJson as unknown as Faction,
 };
 
 type Priced = { id: string; points?: number | null };
