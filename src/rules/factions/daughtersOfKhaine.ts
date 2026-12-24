@@ -729,8 +729,8 @@ export const DAUGHTERS_OF_KHAINE_NPC: NpcHook = {
       // Only with a legal spot, so it never declares a use it then takes back.
       if (nearReplacementPlacement(engine, engine.apply(state, action).state)) return action;
     }
-    // DK8: the buff spells and prayers the core NPC does not cast.
-    return npcBuffSpell(engine, state, player, d);
+    // DK8: the buff spells and prayers the core NPC does not cast, after the summons.
+    return npcSummon(engine, state, player) ?? npcBuffSpell(engine, state, player, d);
   },
 };
 
@@ -3537,6 +3537,22 @@ function nearFight(scenario: Scenario, state: GameState, unit: UnitState): boole
       (e) => unitDistance(scenario, unit, e) <= WARSCROLL_RANGE,
     )
   );
+}
+
+/**
+ * Bladewind, Bloodwrack Viper or Heart of Fury, whichever is not on the battlefield yet (GH227d).
+ * They stay until they are banished, and a buff lasts a turn, so they come before the buffs.
+ */
+function npcSummon(engine: Engine, state: GameState, player: PlayerId): Action | null {
+  for (const abilityId of [SUMMON_BLADEWIND_ID, SUMMON_VIPER_ID, SUMMON_HEART_ID]) {
+    for (const caster of unitsOf(state, player)) {
+      const option = engine
+        .unitOptions(state, caster.id)
+        .some((o) => o.t === 'ability' && o.abilityId === abilityId);
+      if (option) return { t: 'ability', unit: caster.id, abilityId };
+    }
+  }
+  return null;
 }
 
 /**

@@ -797,10 +797,77 @@ export const NIGHTHAUNT_DEATH_STALKERS: ArmyList = {
   factionTerrain: 'Nexus of Grief',
 };
 
+/**
+ * Sean Weatherstone's Daughters of Khaine from the World Championships of Warhammer 2026 in
+ * Barcelona, December 3-6, as registered (list: The Generals Hub). It suits summoning first: the two
+ * together win half their games where the list above won three in eight (GH227d).
+ */
+export const DAUGHTERS_OF_KHAINE_BLOODWRACK_SHRINES: ArmyList = {
+  id: 'daughters-of-khaine-bloodwrack-shrines',
+  title: 'Daughters of Khaine: Twin Bloodwrack Shrines',
+  faction: 'daughters-of-khaine',
+  formation: 'Fervent Ritualists',
+  spellLore: 'Lore of Shadows',
+  manifestationLore: 'Manifestations of Khaine',
+  tacticCards: ['Flanking Firestorm', 'Burning for Vengeance'],
+  units: [
+    { name: 'Bloodwrack Shrine', regiment: 0, general: true, enhancements: ['Witchbrew'] },
+    { name: 'Blood Sisters', regiment: 0, reinforced: true },
+    { name: 'Blood Stalkers', regiment: 0 },
+    { name: 'Bloodwrack Shrine', regiment: 1 },
+    { name: 'Blood Sisters', regiment: 1, reinforced: true },
+    { name: 'Bloodwrack Medusa', regiment: 2 },
+    { name: 'Khinerai Heartrenders', regiment: 2 },
+    { name: 'Khinerai Heartrenders', regiment: 2 },
+    { name: 'Khinerai Lifetakers', regiment: 2 },
+    { name: 'Melusai Ironscale', regiment: 3, enhancements: ['Honoured Among Sects'] },
+  ],
+  factionTerrain: 'Shrine of Dark Tribute',
+};
+
+/**
+ * Konrad Opravel's Disciples of Tzeentch, winner of the London GT, September 2026, as played
+ * (list: The Generals Hub). The computer wins 58% with it, 32% with the other list (GH227d).
+ */
+export const DISCIPLES_OF_TZEENTCH_MUTANTS_AND_MAD_THINGS: ArmyList = {
+  id: 'disciples-of-tzeentch-mutants-and-mad-things',
+  title: 'Disciples of Tzeentch: Mutants and Mad Things',
+  faction: 'disciples-of-tzeentch',
+  formation: 'Mutants and Mad Things',
+  spellLore: 'Lore of Change',
+  manifestationLore: 'Manifestations of Tzeentch',
+  tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
+  units: [
+    {
+      name: 'Lord of Change',
+      regiment: 0,
+      general: true,
+      enhancements: ['Silver Summoner', 'Cloaked in Wyrdflame'],
+    },
+    {
+      name: 'Exalted Flamer of Tzeentch',
+      regiment: 0,
+      enhancements: ['Vision of Arcane Sacrifice'],
+    },
+    { name: 'Flamers of Tzeentch', regiment: 0 },
+    { name: 'Flamers of Tzeentch', regiment: 0 },
+    { name: 'Screamers of Tzeentch', regiment: 0 },
+    { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
+    { name: 'Chaos Spawn of Tzeentch', regiment: 1 },
+    { name: 'Tzaangor Enlightened', regiment: 1, reinforced: true },
+    { name: 'The Changeling', regiment: 2 },
+    { name: 'Blue Horrors and Brimstone Horrors', regiment: 2, reinforced: true },
+    { name: 'Burning Chariot of Tzeentch', regiment: 2 },
+  ],
+  factionTerrain: 'Argent Shard',
+};
+
 export const TOURNAMENT_LISTS: ArmyList[] = [
+  DAUGHTERS_OF_KHAINE_BLOODWRACK_SHRINES,
   DAUGHTERS_OF_KHAINE_FERVENT_RITUALISTS,
   BLADES_OF_KHORNE_MURDERHOST,
   NIGHTHAUNT_DEATH_STALKERS,
+  DISCIPLES_OF_TZEENTCH_MUTANTS_AND_MAD_THINGS,
 ];
 
 /** The lists the computer plays better than its army's other list (`docs/NPC-HISTORY.md`). */

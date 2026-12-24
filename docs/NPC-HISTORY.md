@@ -229,6 +229,43 @@ Against the owner's own Sylvaneth list, the three armies' new lists win 8.5 of 1
 
 **Shared games.** One had arrived since v5's twelve: the owner's Sylvaneth against Khorne (seed 937763), which the NPC lost 19-58. By its id it is a training game. One game cannot tune anything; it showed the charge and Battle Tactic faults (#300 and the tactics work), and it put Khorne among the armies to find a list for. The owner's list was one of the ten opponents in every test above.
 
+## GH227d result (2026-12-23): two more tournament lists, and Daughters summon first
+
+Owner, 2026-12-23: "Yes, build them" (new battle plans for Daughters of Khaine and Cities of Sigmar). It may go live if it beats the opponent of the day overall and no army gets clearly worse. All games here are played by champion v6 with a deployment phase, both seats; one standard error in brackets.
+
+**Two lists**, unchanged from how they were played, and the first the picker offers for their army:
+
+| List                                          | From                                                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Daughters of Khaine: Twin Bloodwrack Shrines  | Sean Weatherstone, World Championships of Warhammer, Barcelona, December 3-6, 2026 (The Generals Hub; result not looked up) |
+| Disciples of Tzeentch: Mutants and Mad Things | Konrad Opravel, winner of the London GT, September 2026 (The Generals Hub)                                                  |
+
+**Daughters summon first** (`npcSummon` in `daughtersOfKhaine.ts`). The hook cast its buffs before anything else, so the army never summoned Bladewind, Bloodwrack Viper or Heart of Fury. Now it summons whichever is missing, then casts the buffs.
+
+**What it comes to**, on fresh games (seeds 921-923) against twelve opponents: the eleven armies' lists of the day and the owner's Sylvaneth list.
+
+| What changed                                      | Pairs | Wins, new against old | VP a game   |
+| ------------------------------------------------- | ----- | --------------------- | ----------- |
+| **Daughters: new list and summons, v their best** | 72    | **51% v 38%**         | +10.5 (3.5) |
+| The new list alone                                | 72    | 40% v 38%             | +3.5 (3.6)  |
+| Summons first, with the new list                  | 72    | 51% v 40%             | +7.0 (3.2)  |
+| Summons first, with Fervent Ritualists            | 72    | 38% v 38%             | +2.5 (2.8)  |
+| Summons first, with the first Daughters list      | 66    | 9% v 7%               | -1.0 (2.5)  |
+| **Tzeentch: new list, v the list already there**  | 66    | **58% v 32%**         | +16.2 (3.7) |
+
+No other army's play changes.
+
+**Where they lose.** Both armies lose about two thirds of their points by round 3. Their support heroes walk to the front and die early, and many charges cost more than they gain.
+
+**Tried and left out**, in factorial games (E1 126, E2 315, E3 409):
+
+- Support heroes staying back: -6.6 VP (3.0) for both armies.
+- Cities may pass a charge (`chargePass`, +6.5, 3.9) and count threats for more (`threatBalance` 0.3, +6.3, 2.8). Together, on 66 fresh pairs, they won 32% where today's settings won 42% (-2.2 VP, 2.8), so neither is in.
+- For Cities, patience (-9.7, 4.0), deploying safely (-4.9, 4.0) and deploying forward (-5.7, 2.8); for Daughters, everything but the summons was noise.
+- Four other tournament lists for Cities (26% to 46%, their own 50%) and two for Daughters (33% and 25%).
+
+**Cities of Sigmar have gained nothing that can be shown**, so #227 stays open for them.
+
 ## The first real games, and champion v5 (RG8, 2026-12-22)
 
 Twelve games from two devices, the person playing the same Sylvaneth list each time, the NPC v4 with Seraphon (3), Khazalite Holds (3), Ogor Mawtribes (2), Cities of Sigmar (2), Tzeentch (1) and Sylvaneth (1). All replay with their own rules (RG5). The NPC won 1, drew 1 and lost 10.
@@ -259,8 +296,10 @@ Measured against v4 at the CI budget, rules 106, give or take one standard error
 - **Twelve games cannot settle it.** They come from one list and two devices. Telling a 10-point gain against people takes about 390 games with each version (`docs/NPC-LEARNING.md`).
 - **Tried on the training positions or whole games and left out:** a higher weight for tactics, `targets` for every army, no bonus for the baseline's move, `moveAdvanceWeight` 1, other evaluation weights, sending several units together at an objective none could take alone, counting the VP of later rounds, and setting off for a Battle Tactic spot several turns away (-1.9 VP, 3.0, in 24 games).
 - **Learning from games (M5m).** The learned v5 against the scripted owner: 62 wins of 80 where v5 without memory has 69 (seeds 1001-1040), 130 of 160 against 136 with seeds 3001-3040 added, and 264 of 320 against 277 with 3001-3120 plus 1001-1040: 4.1 points behind.
+- **The gate's result** (#291, 2026-12-23, rules with SE1 and the Nighthaunt hook): v5 won 63.8% of 400 quick games against v4 (+7.8 VP) and 60.8% of 400 with deployment (+3.6 VP), Sylvaneth against Seraphon. Every army against every other, 144 matchups: from lost positions +0.95 VP (0.57); in whole games +1.2 VP (1.2) and no more wins than v4 (-0.3 points, 3.0). So the 58.9% above did not hold up on fresh seeds: v5 is clearly stronger with Sylvaneth and Seraphon and about even with v4 across all nine armies.
+- **Tzeentch, measured again with DT8 (2026-12-23):** the settings v5 brought suit them. Champion v6 against v6 with v4's movement settings for Tzeentch only (`moveVpPoints` 30, `moveDenyWeight` 0.5, no `moveMonsterObjectives`, `flowMoves`, `frontFirst` or `objectiveAdvance`), against the ten other armies from both seats, deployment, CI budget, seeds 7001-7320, same seed for both: +12.2 VP a game (2.9), 48% wins against 26%, in 75 pairs of games (80 planned; a restart cut the last five). So they get no section in `champion.json`. The -10 VP in 6 early games was before DT8, and too few to trust.
 - **The gate found two rule errors.** Bloodfury and Drawn by Blood (Khorne) threw when an end-of-turn answer before theirs had taken their pick away, which stops the game in the app too. Both now ask again.
-- **Next.** Battle Tactics are the widest gap and nothing here closes it. The first round decides most of these games, so deployment matters as much. Disciples of Tzeentch did worse with these settings in the first 6 games tried (-10 VP); check them again when DT8's own plan is in.
+- **Next.** Battle Tactics are the widest gap and nothing here closes it. The first round decides most of these games, so deployment matters as much. Disciples of Tzeentch did worse with these settings in the first 6 games tried (-10 VP).
 
 ## NH8 result (2026-12-23): the NPC plays Nighthaunt
 
