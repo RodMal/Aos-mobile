@@ -9,9 +9,9 @@ async function ownModelsInView(page: Page): Promise<{ seen: number; all: number 
     const board = document.querySelector('[data-testid="board"]')!.getBoundingClientRect();
     const sheet = document.querySelector('.sheet-body')!.getBoundingClientRect();
     const bottom = desktop ? board.bottom : sheet.top;
-    const models = [
-      ...document.querySelectorAll('.layer-units:not(.layer-scenery) [data-unit-id^="0:"] .model'),
-    ];
+    const models = Array.from(
+      document.querySelectorAll('.layer-units:not(.layer-scenery) [data-unit-id^="0:"] .model'),
+    );
     const seen = models.filter((m) => {
       const r = m.getBoundingClientRect();
       const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
