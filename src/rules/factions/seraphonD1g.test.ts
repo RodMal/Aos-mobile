@@ -50,6 +50,8 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  askResidualShocks,
+  RESIDUAL_SHOCKS_KEY,
   COMMANDER_OF_THE_SKIES_ID,
   askDeadlyCargo,
   CHIEFS_CARGO_NO_RUN_ID,
@@ -2074,5 +2076,86 @@ describe('Commander of the Skies, Terradon Chief (bfbb-42c0-2e30-f694; I634)', (
         .unitOptions(after, CHIEF)
         .some((x) => x.t === 'ability' && x.abilityId === COMMANDER_OF_THE_SKIES_ID),
     ).toBe(false);
+  });
+});
+
+describe('Residual Shocks, Raptadon Chargers (6160-1086-1c7c-31c0; I635)', () => {
+  const rsScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-chargers-test',
+      title: 'Seraphon: Raptadon Chargers test',
+      units: [
+        { name: 'Skink Starpriest', regiment: 0, general: true },
+        { name: 'Raptadon Chargers', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const rsEngine = createEngine(rsScenario);
+  const CHARGERS = '0:1';
+  const DRYADS_RS = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(rsEngine, 1));
+    const at: Record<string, [number, number]> = { [CHARGERS]: [20, 20], [DRYADS_RS]: [20, 26] };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(rsScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'combat';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  // The Chargers' Fight has just been resolved, with `damage` damage points on the Dryads.
+  const fought = (s: GameState, damage: number): Ctx =>
+    ({
+      scenario: rsScenario,
+      s,
+      events: [
+        {
+          t: 'attacks',
+          attacker: CHARGERS,
+          target: DRYADS_RS,
+          weapon: 'Tepok Lance',
+          mode: 'fight',
+          attacks: 4,
+          hits: 3,
+          crits: 0,
+          wounds: 2,
+          unsaved: damage,
+          mortal: 0,
+          damage,
+          warded: 0,
+          dice: { hit: [], wound: [], save: [], ward: [] },
+        },
+      ],
+      rng: new RngCursor(1),
+    }) as Ctx;
+
+  it('after a Fight that damaged an enemy unit, -1 to hit for its combat attacks this turn', () => {
+    const none = field();
+    askResidualShocks(fought(none, 0), 0);
+    expect(none.stack).toHaveLength(0);
+    const s = field();
+    askResidualShocks(fought(s, 2), 0);
+    const top = s.stack[s.stack.length - 1];
+    expect(
+      top?.t === 'packChoice' && top.key === RESIDUAL_SHOCKS_KEY
+        ? top.options.map((o) => o.id)
+        : null,
+    ).toEqual([DRYADS_RS]);
+    const r = rsEngine.apply(s, { t: 'choose', value: DRYADS_RS });
+    const dryads = r.state.units[DRYADS_RS]!;
+    const melee = profileOf(rsScenario, dryads).weapons.find((w) => w.kind === 'melee')!;
+    const hit = (st: GameState) =>
+      weaponMods(rsScenario, st, st.units[DRYADS_RS]!, st.units[CHARGERS]!, melee, 'fight').hit;
+    expect(hit(r.state)).toBe(hit(field()) - 1);
+    // Once per turn.
+    const again = editable(r.state);
+    askResidualShocks(fought(again, 2), 0);
+    expect(again.stack.some((f) => f.t === 'packChoice' && f.key === RESIDUAL_SHOCKS_KEY)).toBe(
+      false,
+    );
   });
 });

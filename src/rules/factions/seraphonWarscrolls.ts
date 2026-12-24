@@ -90,6 +90,8 @@
  *   ability, mortal damage on an enemy unit it passed across, once per phase each (I633).
  * - Commander of the Skies (Terradon Chief), once per battle in your movement phase: a Terradon
  *   or Ripperdactyl Riders unit set up again wholly within 6" of it, more than 9" from enemies (I634).
+ * - Residual Shocks (Raptadon Chargers), once its Fight is resolved: -1 to hit for the combat
+ *   attacks of an enemy unit it damaged, for the rest of the turn (I635).
  */
 import {
   abilitiesOf,
@@ -2678,4 +2680,86 @@ registerAbility({
   name: 'Commander of the Skies',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── Raptadon Chargers: Residual Shocks ───────────────────────────────────────
+
+export const RESIDUAL_SHOCKS_ID = '6160-1086-1c7c-31c0';
+/** Residual Shocks: -1 to hit for the target's combat attacks for the rest of the turn. */
+export const RESIDUAL_SHOCKS_EFFECT_ID = '6160-1086-1c7c-31c0:shock';
+export const RESIDUAL_SHOCKS_KEY = 'seraphon:residualShocks';
+
+/**
+ * After each action: once a bearer's Fight has been resolved (its combat attacks are in the
+ * action's events), it may pick an enemy unit those attacks inflicted damage on, once per turn
+ * for the army (I635). Damage is counted after wards.
+ */
+export function askResidualShocks(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if ((s.players[player].usedOncePerTurn ?? []).includes(RESIDUAL_SHOCKS_ID)) return;
+  const hurt = new Map<UnitId, UnitId[]>();
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'fight' || ev.damage <= 0) continue;
+    const unit = s.units[ev.attacker];
+    if (!unit || unit.owner !== player || !hasAbility(scenario, unit, RESIDUAL_SHOCKS_ID)) continue;
+    const list = hurt.get(unit.id) ?? [];
+    if (!list.includes(ev.target)) list.push(ev.target);
+    hurt.set(unit.id, list);
+  }
+  for (const [unitId, ids] of hurt) {
+    const targets = ids.flatMap((id) =>
+      s.units[id]?.status === 'battlefield' ? [s.units[id]!] : [],
+    );
+    if (targets.length === 0) continue;
+    const unit = s.units[unitId]!;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: RESIDUAL_SHOCKS_KEY,
+      title: 'Residual Shocks',
+      prompt: `Pick an enemy unit ${unit.name} damaged: -1 to hit for its combat attacks this turn.`,
+      options: targets.map((e) => ({ id: e.id, label: e.name })),
+      min: 0,
+      max: 1,
+      defaults: [targets[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+}
+
+export function answerResidualShocks(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const unit = ctx.s.units[String(frame.data?.unit ?? '')];
+  const target = ctx.s.units[ids[0] ?? ''];
+  if (!unit || !target || target.status !== 'battlefield') return;
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), RESIDUAL_SHOCKS_ID];
+  addEffect(ctx.s, {
+    id: RESIDUAL_SHOCKS_EFFECT_ID,
+    name: 'Residual Shocks',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Residual Shocks: -1 to hit for ${target.name}'s combat attacks this turn.`,
+  });
+}
+
+registerAbility({
+  id: RESIDUAL_SHOCKS_ID,
+  name: 'Residual Shocks',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: RESIDUAL_SHOCKS_EFFECT_ID,
+  name: 'Residual Shocks',
+  kind: 'passive',
+  effectModifiers: (eff, sit) =>
+    sit.mode === 'fight' && sit.attacker.id === eff.targetUnit
+      ? [{ stat: 'hit', value: -1, source: 'Residual Shocks' }]
+      : [],
 });
