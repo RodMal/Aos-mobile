@@ -379,7 +379,7 @@ export function relocateViolations(
       ) {
         out.push({
           code: 'TOO_FAR',
-          message: `Must be set up wholly within ${reach}" of a terrain feature that has your overgrown token.`,
+          message: `Must be set up wholly within ${reach}" (your charge roll) of a terrain feature that has your overgrown token.`,
           models: all(),
         });
       }

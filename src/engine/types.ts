@@ -221,6 +221,11 @@ export interface UnitState {
    * once only. Cleared at the start of each turn.
    */
   chargeRerolled?: boolean;
+  /**
+   * The unit's charge roll this turn was made for Merciless Ambush, so a re-roll of it is one too
+   * (a new X), not a charge. Cleared at the start of each turn.
+   */
+  ambushRolled?: boolean;
   /** One dice of the unit's charge roll was re-rolled this turn (Pitiless Warlord). */
   chargeDieRerolled?: boolean;
   /**
@@ -1447,6 +1452,8 @@ export type GameEvent =
       dice: [number, number];
       success: boolean;
       oneDie?: boolean;
+      /** Merciless Ambush: X, how far from the overgrown terrain the unit may be set up. */
+      ambushReach?: number;
     }
   | {
       t: 'attacks';

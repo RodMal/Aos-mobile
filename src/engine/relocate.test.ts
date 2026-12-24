@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/lists.js';
-import { unitGrants } from './abilities/effects.js';
+import { chooseAction } from '../ai/baseline.js';
+import { addEffect, unitGrants } from './abilities/effects.js';
+import { MECHANISMS_OF_TIME_ID } from './abilities/manifestations.js';
+import { COUNTER_CURRENT_ID } from '../rules/factions/idonethLores.js';
 import {
   GUARDIAN_OF_THE_GLADES_ID,
   HUNTMASTERS_STRIKE_ID,
@@ -15,7 +18,7 @@ import {
   RHYTHM_OF_THE_CHASE_ID,
   SHADOWCREEP_ID,
 } from './abilities/sylvaneth.js';
-import { createEngine, createScenario, type GameState } from './index.js';
+import { createEngine, createScenario, TIME_FLOW_REROLL_ID, type GameState } from './index.js';
 import { footprintGap } from '../geom/geometry.js';
 import { formPlacement, modelFootprint, unitFootprints } from './query.js';
 import type { Action, Placement, StepResult, UnitId } from './types.js';
@@ -411,6 +414,120 @@ describe('Merciless Ambush (77b2-7e2-ba0c-83a1)', () => {
     const done = engine.apply(r.state, { t: 'place', placement: good! });
     expect(done.state.units[d]!.charged).toBe(true);
     expect(done.state.units[d]!.moved).toBeNull();
+  });
+
+  describe('re-rolled with Increase Time Flow (owner report, 2026-12-24)', () => {
+    const reroll = (s: GameState): Action => ({
+      t: 'ability',
+      unit: named(s, 0, DRYCHA).id,
+      abilityId: TIME_FLOW_REROLL_ID,
+    });
+
+    /** A roll of 3 beside the Kroxigor, and a spot there that needs more than 3 and at most 6. */
+    function short(): { state: GameState; spot: Placement } {
+      const s = ambush({ x: 40, y: 22 });
+      const d = named(s, 0, DRYCHA).id;
+      const cogs = 'm:0:1aba-bc38-e988-d79f';
+      s.units[cogs] = {
+        ...structuredClone(s.units[d]!),
+        id: cogs,
+        profileId: '1aba-bc38-e988-d79f',
+        name: 'Chronomantic Cogs',
+        armyIndex: 99,
+        models: [{ x: 24, y: 32, rot: 0, alive: true }],
+        isManifestation: true,
+        summonedBy: d,
+      };
+      s.unitOrder.push(cogs);
+      addEffect(s, {
+        id: MECHANISMS_OF_TIME_ID,
+        name: 'Increase Time Flow',
+        sourceUnit: cogs,
+        targetUnit: cogs,
+        owner: 0,
+        expires: 'startOfNextTurn',
+        data: { mode: 'increase' },
+      });
+      const asked = engine.apply(s, use(s)).state;
+      const state = applyUntil(engine, asked, confirm(s), (x) => chargeDice(x) === 3).state;
+      const reaching = (reach: number): GameState => {
+        const e = editable(state);
+        const top = e.stack[e.stack.length - 1];
+        if (top?.t === 'place') top.relocate = { kind: 'ambush', reach };
+        return e;
+      };
+      const six = reaching(6);
+      const k = centreOf(state, named(state, 1, 'Kroxigor').id);
+      for (let x = k.x - 8; x <= k.x + 8; x += 0.25) {
+        for (let y = k.y - 8; y <= k.y + 8; y += 0.25) {
+          const p = at(state, d, x, y);
+          if (codes(state, p).join() === 'TOO_FAR' && codes(six, p).length === 0) {
+            return { state, spot: p };
+          }
+        }
+      }
+      throw new Error('no such spot');
+    }
+
+    it('a 3 is too short, and a re-roll of 6 accepts the same spot', () => {
+      const { state, spot } = short();
+      const d = named(state, 0, DRYCHA).id;
+      expect(engine.checkPlacement(state, spot)[0]!.message).toContain('3" (your charge roll)');
+      const r = applyUntil(engine, state, reroll(state), (x) => chargeDice(x) === 6);
+      expect(engine.decision(r.state)).toMatchObject({
+        kind: 'place',
+        reason: 'relocate',
+        unit: d,
+      });
+      expect(r.state.stack).toHaveLength(1);
+      expect(r.state.players[0].cp).toBe(3); // the command is not paid again
+      const done = engine.apply(r.state, { t: 'place', placement: spot }).state;
+      expect(done.units[d]!.charged).toBe(true);
+    });
+
+    it('is also a new ambush after the first set-up was cancelled, and only once', () => {
+      const { state, spot } = short();
+      const d = named(state, 0, DRYCHA).id;
+      const back = engine.apply(state, { t: 'pass' }).state;
+      expect(engine.unitOptions(back, d)).toContainEqual(
+        expect.objectContaining({ name: 'Re-roll Merciless Ambush (Increase Time Flow)' }),
+      );
+      const r = applyUntil(engine, back, reroll(back), (x) => chargeDice(x) === 6).state;
+      expect(engine.decision(r)).toMatchObject({ kind: 'place', reason: 'relocate', unit: d });
+      expect(codes(r, spot)).toEqual([]);
+      expect(() => engine.apply(r, reroll(r))).toThrow();
+      const over = engine.apply(r, { t: 'pass' }).state;
+      expect(hasOption(over, d, TIME_FLOW_REROLL_ID)).toBe(false);
+      expect(engine.unitOptions(over, d).some((o) => o.t === 'charge')).toBe(false);
+    });
+
+    it('the computer re-rolls an ambush with no legal spot into another ambush', () => {
+      const { state } = short();
+      // The Kroxigor is too far from the Wyldwood for a 3.
+      const far = editable(state);
+      placeUnit(scenario, far, named(far, 1, 'Kroxigor').id, 42, 22);
+      expect(chooseAction(engine, far)).toEqual({ t: 'pass' });
+      const back = engine.apply(far, { t: 'pass' }).state;
+      expect(chooseAction(engine, back)).toEqual(reroll(back));
+      const r = applyUntil(engine, back, reroll(back), (x) => chargeDice(x) >= 11).state;
+      expect(engine.decision(r)).toMatchObject({ kind: 'place', reason: 'relocate' });
+      expect(chooseAction(engine, r)).toMatchObject({ t: 'place' });
+    });
+  });
+
+  it('Counter-current halves X, rounding up (I990)', () => {
+    const s = ambush({ x: 40, y: 22 });
+    addEffect(s, {
+      id: COUNTER_CURRENT_ID,
+      name: 'Counter-current',
+      sourceUnit: named(s, 1, 'Kroxigor').id,
+      targetUnit: named(s, 0, DRYCHA).id,
+      owner: 1,
+      expires: 'startOfNextTurn',
+    });
+    const asked = engine.apply(s, use(s)).state;
+    const r = applyUntil(engine, asked, confirm(s), (x) => chargeDice(x) === 7).state;
+    expect(r.stack.at(-1)).toMatchObject({ relocate: { kind: 'ambush', reach: 4 } });
   });
 });
 

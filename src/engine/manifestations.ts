@@ -51,6 +51,7 @@ import {
 } from './query.js';
 import { rollAndPushCharge } from './commands.js';
 import { relocateGap } from './relocate.js';
+import { rollAndPushAmbush, settingUpAmbush } from './relocating.js';
 import type { Action, GameState, Scenario, UnitId, UnitOption, UnitState } from './types.js';
 
 /** The ability actions of these manifestations that are one `ability` action by the unit itself. */
@@ -170,7 +171,9 @@ export function timeFlowRerollOptions(
         {
           t: 'ability',
           abilityId: TIME_FLOW_REROLL_ID,
-          name: 'Re-roll the charge (Increase Time Flow)',
+          name: unit.ambushRolled
+            ? 'Re-roll Merciless Ambush (Increase Time Flow)'
+            : 'Re-roll the charge (Increase Time Flow)',
           kind: 'activated',
           targets: [],
         },
@@ -180,7 +183,8 @@ export function timeFlowRerollOptions(
 
 /**
  * Re-rolls the charge roll of `unitId` (the place frame of a successful roll is taken back first,
- * as Forward to Victory does).
+ * as Forward to Victory does). The roll of a Merciless Ambush is re-rolled as one: the unit may be
+ * set up again with the new X, also after the player cancelled the first set-up.
  */
 export function rerollCharge(ctx: Ctx, unitId: UnitId): void {
   const { s, scenario } = ctx;
@@ -190,12 +194,18 @@ export function rerollCharge(ctx: Ctx, unitId: UnitId): void {
   }
   unit.chargeRerolled = true;
   const top = s.stack[s.stack.length - 1];
-  if (top?.t === 'place' && top.unit === unitId && top.reason === 'charge') s.stack.pop();
+  if (
+    (top?.t === 'place' && top.unit === unitId && top.reason === 'charge') ||
+    settingUpAmbush(s, unitId)
+  ) {
+    s.stack.pop();
+  }
   ctx.events.push({
     t: 'note',
     text: `${unit.name} re-rolls its charge roll (Increase Time Flow).`,
   });
-  rollAndPushCharge(ctx, unit);
+  if (unit.ambushRolled) rollAndPushAmbush(ctx, unit);
+  else rollAndPushCharge(ctx, unit);
 }
 
 // ─── Bound for the Great Oubliette ──────────────────────────────────────────────

@@ -142,7 +142,8 @@ export function PlacePanel() {
     !state.players[d.player].commandsUsed?.includes('forwardToVictory');
 
   // Increase Time Flow: the charge roll may be re-rolled once (free).
-  const canReroll = d.reason === 'charge' && timeFlowReroll(scenario, state, unit);
+  const ambush = top?.t === 'place' && top.relocate?.kind === 'ambush';
+  const canReroll = (d.reason === 'charge' || ambush) && timeFlowReroll(scenario, state, unit);
 
   const confirm = () => {
     if (draft.violations.length > 0) return;
@@ -294,16 +295,18 @@ export function PlacePanel() {
       )}
       {canReroll && (
         <button
-          className="btn wide with-odds"
+          className={`btn wide ${ambush ? '' : 'with-odds'}`}
           onClick={() => {
             if (dispatch({ t: 'ability', unit: d.unit, abilityId: TIME_FLOW_REROLL_ID })) {
-              setDraft(null);
+              // An ambush keeps the spot the player picked, checked against the new roll.
+              if (ambush) editDraft((x) => x);
+              else setDraft(null);
             }
           }}
           data-testid="time-flow-reroll"
         >
-          Re-roll the charge · Increase Time Flow
-          <RerollOdds unit={unit} />
+          {`Re-roll the ${ambush ? 'ambush' : 'charge'} · Increase Time Flow`}
+          {!ambush && <RerollOdds unit={unit} />}
         </button>
       )}
       {d.reason === 'deploy' && d.canAmbush && (

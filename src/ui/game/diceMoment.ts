@@ -37,10 +37,17 @@ export function diceMoment(
       const needs = e.success ? null : (chargeNeeds?.(e.unit) ?? null);
       const short = needs?.dice === dice.length && total < needs.need;
       return {
-        title: `${unit.name}: charge`,
+        title: `${unit.name}: ${e.ambushReach === undefined ? 'charge' : 'Merciless Ambush'}`,
         dice,
         total,
-        verdict: e.success ? 'In range' : `Charge failed${short ? `, needed ${needs!.need}` : ''}`,
+        verdict:
+          e.ambushReach !== undefined
+            ? e.success
+              ? `Set up within ${e.ambushReach}"`
+              : 'No set-up'
+            : e.success
+              ? 'In range'
+              : `Charge failed${short ? `, needed ${needs!.need}` : ''}`,
         good: e.success,
         player: unit.owner,
       };

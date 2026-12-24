@@ -22,7 +22,15 @@ import {
   rhythmTargets,
   SET_UP_ABILITY_IDS,
 } from './relocate.js';
-import type { Action, Frame, PlayerState, Relocation, UnitId, UnitState } from './types.js';
+import type {
+  Action,
+  Frame,
+  GameState,
+  PlayerState,
+  Relocation,
+  UnitId,
+  UnitState,
+} from './types.js';
 
 type AbilityAction = Extract<Action, { t: 'ability' }>;
 
@@ -142,17 +150,39 @@ export function mercilessAmbush(ctx: Ctx, unitId: UnitId): void {
     illegal('That unit cannot use Merciless Ambush now.');
   }
   if (!useCommandOn(ctx, 'mercilessAmbush', unit)) return;
-  const { dice, oneDie } = rollChargeDice(ctx, unit);
-  const mod = unitGrants(ctx.scenario, s, unit).chargeRollModifier;
-  const roll = Math.max(0, dice[0] + dice[1] + mod);
   unit.chargeDeclared = true;
+  unit.ambushRolled = true;
+  rollAndPushAmbush(ctx, unit);
+}
+
+/** True while `unit` is being set up by Merciless Ambush. */
+export function settingUpAmbush(state: GameState, unitId: UnitId): boolean {
+  const top = state.stack[state.stack.length - 1];
+  return top?.t === 'place' && top.unit === unitId && top.relocate?.kind === 'ambush';
+}
+
+/** Rolls X for Merciless Ambush and asks where to set `unit` up; also the re-roll of X. */
+export function rollAndPushAmbush(ctx: Ctx, unit: UnitState): void {
+  const { s } = ctx;
+  const { dice, oneDie } = rollChargeDice(ctx, unit);
+  const grants = unitGrants(ctx.scenario, s, unit);
+  // Counter-current: the roll is halved, rounding up, before modifiers (I990), as a charge's is.
+  const sum = grants.halvesMoveRolls ? Math.ceil((dice[0] + dice[1]) / 2) : dice[0] + dice[1];
+  const roll = Math.max(0, sum + grants.chargeRollModifier);
   ctx.events.push({
     t: 'chargeRoll',
     unit: unit.id,
     dice,
     success: roll > 0,
+    ambushReach: roll,
     ...(oneDie ? { oneDie: true } : {}),
   });
+  if (grants.halvesMoveRolls) {
+    ctx.events.push({
+      t: 'note',
+      text: `${grants.halvesMoveRolls}: ${unit.name}'s charge roll is halved to ${sum}.`,
+    });
+  }
   if (roll > 0) pushSetUp(ctx, unit, { kind: 'ambush', reach: roll });
 }
 

@@ -43,7 +43,12 @@ import {
 import { burgeoningOptions, seasonsAllowed } from '../rules/factions/seasons.js';
 import { friendlyWyldwoods } from './overgrowth.js';
 import { WYLDWOOD_SETUP_ID } from './wyldwood.js';
-import { declareMercilessAmbush, undoRelocation, useSetUpAbility } from './relocating.js';
+import {
+  declareMercilessAmbush,
+  settingUpAmbush,
+  undoRelocation,
+  useSetUpAbility,
+} from './relocating.js';
 import { VENGEFUL_FOREST_SPIRITS_ID } from './factionTerrainActive.js';
 import { SERAPHON_ACTIVATED_IDS, chooseScry, useSeraphonAbility } from './seraphonActive.js';
 import { SYLVANETH_ACTIVATED_IDS, useSylvanethAbility } from './sylvanethActive.js';
@@ -368,7 +373,7 @@ export function createEngine(scenario: Scenario): Engine {
         } else if (
           action.t === 'ability' &&
           action.abilityId === TIME_FLOW_REROLL_ID &&
-          d.reason === 'charge' &&
+          (d.reason === 'charge' || settingUpAmbush(s, d.unit)) &&
           action.unit === d.unit
         ) {
           rerollCharge(ctx, action.unit);

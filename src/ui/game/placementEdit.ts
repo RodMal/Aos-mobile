@@ -264,7 +264,7 @@ export function setUpLimits(
       case 'ambush':
         limits.push('Within ½" of an enemy unit');
         limits.push(
-          `Wholly within ${fmt(rel.reach ?? 0)} of a terrain feature with your overgrown token`,
+          `Wholly within ${fmt(rel.reach ?? 0)} (your charge roll) of a terrain feature with your overgrown token`,
         );
         gap = 0;
         break;
