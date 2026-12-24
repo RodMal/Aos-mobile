@@ -55,6 +55,7 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   valorousIntervention: 'Valorous Intervention',
   imbuedWithArcaneFire: 'Imbued with Arcane Fire',
   furyOfThePack: 'Fury of the Pack',
+  summonLoyalSubjects: 'Summon Loyal Subjects',
 };
 
 export function inches(n: number): string {

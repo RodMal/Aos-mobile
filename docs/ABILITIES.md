@@ -1425,6 +1425,144 @@ Audit of 2026-12-23 (ID2) at the pinned data. Counts: **78 implemented, 0 partly
 | Grasping Tendrils            | Incarnate of the Deep | 7496-ba44-98bd-da2f | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
 | Wild Form                    | Incarnate of the Deep | cf59-e609-1520-5a5c | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
 
+## Flesh-eater Courts: the full range
+
+Audit of 2026-12-23 (FE2) at the pinned data. Counts: **104 implemented, 0 partly, 0 missing** (104 rows; not in the Counts line at the top). Readings from I1000 are in `docs/factions/flesh-eater-courts.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Charnel Throne
+
+| Ability                  | Source         | BSData id           | Status            | Evidence and gaps                          | Task |
+| ------------------------ | -------------- | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Royal Blood              |                | 553c-b735-f1c2-3160 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Summon Loyal Subjects    |                | 90f3-2f42-7021-6c34 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Muster Guard             |                | 4800-bf55-2c3e-a583 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Feeding Frenzy           |                | 1e44-2af5-e615-9adc | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| A Kingdom Deluded        |                | 616a-b307-3551-d5ee | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| A Glorious Banquet       |                | c124-d108-88cd-cc6f | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| A Splendid Pageant       |                | b76f-37ac-6e07-8d4e | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Steward of the Realm     | Charnel Throne | 823-22aa-15ae-dab6  | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Reigning Champion        | Charnel Throne | f90d-bef0-ea99-cb32 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Ruler of All They Survey | Charnel Throne | 80a3-549f-ab42-bda6 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Duty Calls               | Charnel Throne | d97e-2959-16ca-7c7f | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+
+### Battle formations
+
+| Ability              | Formation          | BSData id           | Status            | Evidence and gaps                          | Task |
+| -------------------- | ------------------ | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Indulge, My Pretties | Royal Menagerie    | 251-e2-1282-4e44    | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Sound the Charge     | Knightly Echelon   | ef22-66e4-2c51-1883 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Like Snapping Hounds | The Royal Hunt     | dd54-f265-45a3-561d | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Raise the Banners    | Lords of the Manor | 26f0-7ab2-5f8e-28fa | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+
+### Enhancements
+
+| Ability                     | Table              | BSData id           | Status            | Evidence and gaps                          | Task |
+| --------------------------- | ------------------ | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Cruel Taskmaster            | Heroic Traits      | 1e2e-6527-227e-9c12 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Stronger in Madness         | Heroic Traits      | a16b-19c-cacb-2d6e  | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Savage Beyond Reason        | Heroic Traits      | 16fd-e79c-b264-dc22 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Fool's Cap                  | Artefacts of Power | 786b-14e0-c9d8-c0bf | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Flayed Flags                | Artefacts of Power | 7737-007a-f7f3-443e | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Ring of Nightmarish Visions | Artefacts of Power | 4feb-2469-ed59-7494 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Charnel Vestments           | Artefacts of Power | 7118-9953-dcb9-ec3  | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| The Grisly Pennant          | Artefacts of Power | 1afe-7b26-f6c5-ab1d | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| The Splintered Femur        | Artefacts of Power | 96b4-989e-8ca0-5867 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Homage and Fealty           | Noble Pursuits     | bad6-4fb5-e79a-2c36 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Defenders of Chivalry       | Noble Pursuits     | 3ffa-8f3c-9827-5c77 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+| Loyal Squires               | Noble Pursuits     | 3062-722d-a4c7-9db0 | Implemented (FE4) | `src/rules/factions/fleshEaterFe4.test.ts` | FE4  |
+
+### Lores and manifestations
+
+| Ability                     | Source               | BSData id           | Status            | Evidence and gaps                          | Task |
+| --------------------------- | -------------------- | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Summon Cadaverous Barricade | Manifested Insanity  | 4d2d-a175-8501-8810 | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Summon Chalice of Ushoran   | Manifested Insanity  | 4025-9e6d-8230-449b | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Summon Corpsemare Stampede  | Manifested Insanity  | e8dd-a418-d240-fa51 | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Excommunication             | Rites of Delusion    | c515-4f1c-c283-d27c | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Charnel Conviction          | Rites of Delusion    | a24f-fea1-66c8-3df  | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| The Summerking's Favour     | Rites of Delusion    | a51c-6b0e-b9d6-e4ab | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Charnel Feast               | Lore of Madness      | c331-211f-d9d-887b  | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Deranged Transformation     | Lore of Madness      | a80d-5b7e-37bb-e246 | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Miasma of Madness           | Lore of Madness      | 2f2b-8132-cfae-f92d | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Grasping Hands              | Cadaverous Barricade | 3c2b-4cd7-d9eb-21a0 | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Trampled Underfoot          | Corpsemare Stampede  | 62af-fefd-b71-618f  | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+| Overflowing Gore            | Chalice of Ushoran   | 7f32-94af-b73d-8879 | Implemented (FE7) | `src/rules/factions/fleshEaterFe7.test.ts` | FE7  |
+
+### Heroes
+
+| Ability                    | Warscroll                                   | BSData id           | Status            | Evidence and gaps                          | Task |
+| -------------------------- | ------------------------------------------- | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| Countless Servants         | Abhorrant Archregent                        | 4ced-13a-f87-f2e4   | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Musicians, Play!           | Abhorrant Archregent                        | 3bf4-5bf0-6739-68ff | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Insular Contemplations     | Abhorrant Cardinal                          | 2856-e35e-d2dc-9241 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Banishing Liturgy          | Abhorrant Cardinal                          | d5d4-b625-9673-80ba | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Vassals, to Arms!          | Abhorrant Ghoul King                        | 85af-67ff-23e7-b2fb | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Code of Honour             | Abhorrant Ghoul King                        | 8a5d-ac8-6b1-4248   | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Necromantic Limits         | Abhorrant Ghoul King on Royal Terrorgheist  | 5094-3614-8694-7a1e | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Wicked Predator            | Abhorrant Ghoul King on Royal Terrorgheist  | e85d-bb17-3072-5e55 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Ferocious Hunger           | Abhorrant Ghoul King on Royal Terrorgheist  | bf1b-63f8-a773-7305 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| A Majestic Menagerie       | Abhorrant Ghoul King on Royal Terrorgheist  | eaea-c407-37ea-0dd2 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Necromantic Limits         | Abhorrant Ghoul King on Royal Zombie Dragon | b2a-6b78-4f3c-50e9  | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Monstrous Hunger           | Abhorrant Ghoul King on Royal Zombie Dragon | 1c3-f4fe-657a-d595  | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Draconic Terror            | Abhorrant Ghoul King on Royal Zombie Dragon | 9d6b-e632-39f1-4b1b | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| For the Kingdom!           | Abhorrant Ghoul King on Royal Zombie Dragon | a76d-9719-4405-b0ce | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Lord of the Marches        | Abhorrant Gorewarden                        | 7577-bbdc-9dfd-5860 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Trespassers!               | Abhorrant Gorewarden                        | 4b69-8151-5ae5-a8f4 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Defenders of the Kingdom   | Abhorrant Gorewarden                        | 6d29-f54b-6066-392c | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Marshal of the Peasantry   | Crypt Ghast Courtier                        | 8bd9-8cd1-5095-df2a | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Knightly Exemplar          | Crypt Haunter Courtier                      | dbf8-5058-73b6-b674 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Blessed Blood              | Crypt Haunter Courtier                      | fd68-a431-db8f-6b77 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Mind-shattering Cacophony  | Crypt Infernal Courtier                     | eec2-25e0-52dd-c54d | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| On Winged Steeds           | Crypt Infernal Courtier                     | e681-b2b3-a842-597d | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Arrest those Miscreants    | Grand Justice Gormayne                      | 6eb7-28db-b87-d03   | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Accusations of Regicide    | Grand Justice Gormayne                      | 4922-0ec9-fac1-4b3f | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Be Mine Eyes               | High Falconer Felgryn                       | 5771-7434-855d-8d3c | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Winged Reconnoitrer        | High Falconer Felgryn                       | 4cba-3e08-1919-7290 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Sir Felgryn is Abroad!     | High Falconer Felgryn                       | 0bb1-dd2e-dad0-f89f | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Infected                   | Marrowscroll Herald                         | 1a3a-7639-c04-2aa8  | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| The King's Entreaty        | Marrowscroll Herald                         | a8fc-646f-b789-c54c | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Battle Damaged             | Nagash, Supreme Lord of the Undead          | e8cf-1618-d6be-a884 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| The Staff of Power         | Nagash, Supreme Lord of the Undead          | bfb8-ece1-f289-7057 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Hand of Dust               | Nagash, Supreme Lord of the Undead          | ed1e-5b4b-7b3d-133f | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Supreme Lord of the Undead | Nagash, Supreme Lord of the Undead          | c1ea-3098-8940-1e15 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Invocation of Nagash       | Nagash, Supreme Lord of the Undead          | 8a56-829c-c47b-40ec | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Utter Contempt             | Nagash, Supreme Lord of the Undead          | 0bf6-04e5-5a8c-d2e8 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Executioner's Entourage    | Royal Decapitator                           | c380-6fdd-ca11-1f5  | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Off With Their Head!       | Royal Decapitator                           | 770f-2e90-da03-17fa | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Executioner and Enforcer   | Royal Decapitator (Scourge of Aqshy)        | 9df6-3720-c64a-3adb | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Heads on Pikes             | Royal Decapitator (Scourge of Aqshy)        | 97d5-fb09-a091-6598 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Battle Damaged             | Ushoran, Mortarch of Delusion               | ad57-f96d-b74c-32ef | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Shroudcage Fragment        | Ushoran, Mortarch of Delusion               | f4e7-62d2-5c6-97ff  | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Epicentre of Delusion      | Ushoran, Mortarch of Delusion               | 83d6-2d7e-fbe8-1e41 | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| Glimpse of Delusion        | Ushoran, Mortarch of Delusion               | 510c-b21a-1880-adfd | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+| The One True King          | Ushoran, Mortarch of Delusion               | f935-33a5-da35-3c7c | Implemented (FE5) | `src/rules/factions/fleshEaterFe5.test.ts` | FE5  |
+
+### Other units
+
+| Ability                   | Warscroll                            | BSData id           | Status            | Evidence and gaps                          | Task |
+| ------------------------- | ------------------------------------ | ------------------- | ----------------- | ------------------------------------------ | ---- |
+| To Our Liege              | Crypt Flayers                        | fe3f-6a86-5416-d351 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Royal Approval            | Crypt Ghouls                         | e9d9-c567-6a24-2531 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Holy Blades of Bone       | Crypt Horrors                        | 4afc-66af-5f93-93c6 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Royal Bodyguard           | Cryptguard                           | 592d-2d0-99bd-35cf  | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Elite Guardians           | Cryptguard                           | 1773-34d0-98c0-2136 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Predator Knights          | Morbheg Knights                      | 330c-8364-7d14-c770 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Hunter's Instincts        | Royal Beastflayers                   | 9c71-857a-1816-a766 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Shriek of Terror          | Royal Terrorgheist                   | ec49-1863-79f7-85f0 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Necromantic Limits        | Royal Terrorgheist                   | 81d8-888e-2a03-d4e6 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Wicked Predator           | Royal Terrorgheist                   | 8e6b-51f9-5c2e-9ea8 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Soaring Terror            | Royal Zombie Dragon                  | 375-ad1a-c0ec-cb9   | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| On Rotten Wings           | Royal Zombie Dragon                  | 3cc-184-3478-d347   | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Necromantic Limits        | Royal Zombie Dragon                  | 6888-4b30-b09c-17e6 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Quest to Slay the Monster | The Grymwatch                        | 007e-84e1-ce35-4324 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Prime Cuts                | The Skinnerkin                       | 178e-757b-e058-20ef | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Dinner is Served          | The Skinnerkin                       | 7c44-def8-c312-d5c8 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Victory Feast             | Varghulf Courtier                    | c391-9ffc-ac7a-a713 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Beast                     | Varghulf Courtier                    | 8e01-c681-8a44-8f44 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| The Howling Saint         | Varghulf Courtier (Scourge of Aqshy) | dd31-22bb-6160-61a4 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Beast                     | Varghulf Courtier (Scourge of Aqshy) | be82-468c-a7c1-dfdb | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+| Beast                     | Varghulf Courtier (Scourge of Aqshy) | 8e01-c681-8a44-8f44 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

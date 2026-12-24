@@ -513,7 +513,8 @@ function placeRules(
   d: { reason: PlaceReason; allowance: number },
 ): PlaceRules {
   const top = state.stack[state.stack.length - 1];
-  const chargeLimit = d.reason === 'charge' ? chargeRestriction(scenario, state, moving) : null;
+  const chargeLimit =
+    d.reason === 'charge' ? chargeRestriction(scenario, state, moving, d.allowance) : null;
   return {
     reason: d.reason,
     allowance: d.allowance,
@@ -555,6 +556,7 @@ function placeRules(
       ? { endCombatOnlyWith: top.endCombatOnlyWith }
       : {}),
     ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
+    ...(top?.t === 'place' && top.combatOnlyTouching ? { combatOnlyTouching: true } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   };

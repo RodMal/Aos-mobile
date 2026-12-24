@@ -682,6 +682,39 @@ export const IDONETH_AKHELIAN_BEASTMASTERS: ArmyList = {
   factionTerrain: 'Gloomtide Shipwreck',
 };
 
+/**
+ * The default Flesh-eater Courts list (FE2). The owner has none, so it is a strong tournament list,
+ * as for Lumineth and Idoneth: it won its group 4-0 and finished 18th of 325, with 6 wins of 8,
+ * at the World Championships of early December 2026. It is 2000 points in the pinned data: 1960
+ * for the units, 20 for the Charnel Vestments, 10 for Homage and Fealty, 10 for the Charnel Throne.
+ */
+export const FLESH_EATER_COURTS_ROYAL_HUNT: ArmyList = {
+  id: 'flesh-eater-courts-royal-hunt',
+  title: 'Flesh-eater Courts: The Royal Hunt',
+  faction: 'flesh-eater-courts',
+  formation: 'The Royal Hunt',
+  spellLore: 'Lore of Madness',
+  prayerLore: 'Rites of Delusion',
+  manifestationLore: 'Manifested Insanity',
+  tacticCards: ['Siege of Ashes', 'Burning for Vengeance'],
+  units: [
+    { name: 'Ushoran, Mortarch of Delusion', regiment: 0, general: true },
+    { name: 'Crypt Ghouls', regiment: 0, reinforced: true, enhancements: ['Homage and Fealty'] },
+    { name: 'Morbheg Knights', regiment: 0 },
+    { name: 'Morbheg Knights', regiment: 0 },
+    {
+      name: 'Royal Decapitator (Scourge of Aqshy)',
+      regiment: 0,
+      enhancements: ['Charnel Vestments'],
+    },
+    { name: 'Abhorrant Cardinal', regiment: 1 },
+    { name: 'Abhorrant Gorewarden', regiment: 1, enhancements: ['Cruel Taskmaster'] },
+    { name: 'Crypt Ghouls', regiment: 1, reinforced: true },
+    { name: 'Crypt Ghouls', regiment: 1, reinforced: true },
+  ],
+  factionTerrain: 'Charnel Throne',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -695,6 +728,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   NIGHTHAUNT_QUICKSILVER_GHEISTS,
   LUMINETH_AELEMENTOR_GUARDIANS,
   IDONETH_AKHELIAN_BEASTMASTERS,
+  FLESH_EATER_COURTS_ROYAL_HUNT,
 ];
 
 /**

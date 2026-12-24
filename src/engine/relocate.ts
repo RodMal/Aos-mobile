@@ -221,19 +221,29 @@ export function canGuardian(scenario: Scenario, state: GameState, unit: UnitStat
 
 /**
  * While Guardian Of The Glades is on the unit, the only enemy units its charge may reach;
- * null when the unit has no such restriction.
+ * null when the unit has no such restriction. `roll` is the charge roll, once it is known.
  */
 export function chargeRestriction(
   scenario: Scenario,
   state: GameState,
   unit: UnitState,
+  roll?: number,
 ): UnitId[] | null {
   // Arcane Predator: the Krondspine's charge with a third die must reach an enemy manifestation.
   const prey = arcanePredatorPrey(scenario, state, unit);
   if (prey) return prey;
   // Storm of Steel: a charge from combat must end in combat with the enemy target.
   const only = effectsOnUnit(state, unit.id).find((e) => typeof e.data?.chargeOnly === 'string');
-  if (only) return [only.data!.chargeOnly as UnitId];
+  if (only) {
+    const target = only.data!.chargeOnly as UnitId;
+    // Fool's Cap: "if possible", so a roll that cannot reach that unit is not bound by it.
+    const near = state.units[target];
+    const free =
+      only.data!.ifPossible === true &&
+      (near?.status !== 'battlefield' ||
+        (roll !== undefined && !unitsWithin(scenario, unit, near, roll + CHARGE_END_RANGE)));
+    return free ? null : [target];
+  }
   if (!effectsOnUnit(state, unit.id).some((e) => e.id === GUARDIAN_OF_THE_GLADES_ID)) return null;
   return guardianTargets(scenario, state, unit);
 }

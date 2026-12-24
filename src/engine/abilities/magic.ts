@@ -82,6 +82,7 @@ import {
   useRollReaction,
   abilityShruggedOff,
   artefactShruggedOff,
+  prayerFocuses,
   spellFocus,
   spellFocusOf,
   spellRelay,
@@ -576,10 +577,17 @@ export function magicOptionsForUnit(
       if (!def.unlimited && usedByArmy.includes(def.id)) continue;
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
-      const targets = def.target
-        ? legalTargetsForSpec(scenario, state, unit, def.target).map((u) => u.id)
+      const { target: spec } = def;
+      const targets = spec
+        ? [
+            ...new Set(
+              [unit, ...prayerFocuses(state, unit)].flatMap((from) =>
+                legalTargetsForSpec(scenario, state, from, spec).map((u) => u.id),
+              ),
+            ),
+          ]
         : [];
-      if (def.target && targets.length === 0) continue;
+      if (spec && targets.length === 0) continue;
       out.push({
         t: 'ability',
         abilityId: def.id,
@@ -1137,7 +1145,12 @@ export function declareAbility(
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
   if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
   if (def.kind === 'spell' || def.kind === 'summon' || def.kind === 'prayer') {
-    enemyMagicDeclared(ctx, unit);
+    // Infected: the spell or prayer fails, with no roll.
+    if (enemyMagicDeclared(ctx, unit)) {
+      markAbilityAttempted(ctx.s, unit, def.id, isUnlimited(ctx.scenario, unit, def));
+      ctx.events.push({ t: 'note', text: `${unit.name}'s ${def.name} fails.` });
+      return;
+    }
   }
 
   if (def.kind === 'spell' || def.kind === 'summon') {

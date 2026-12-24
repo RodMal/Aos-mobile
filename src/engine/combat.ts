@@ -13,6 +13,7 @@ import {
   clearExpiredEffects,
   critOnOf,
   weaponAgainst,
+  wardsIgnored,
   effectsOnUnit,
   getAbility,
   onCritHits,
@@ -183,9 +184,11 @@ export function expectedWeaponDamage(
   indices: number[],
   extra: { allOutAttack?: boolean; allOutDefence?: boolean; coveringFire?: boolean } = {},
 ): number {
-  const ward = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID)
-    ? null
-    : (effectiveWard(scenario, state, target) ?? null);
+  const ward =
+    hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID) ||
+    wardsIgnored(scenario, state, { attacker, target, weapon, mode })
+      ? null
+      : (effectiveWard(scenario, state, target) ?? null);
   const attacks = expectedAttacks(
     weapon,
     indices.length,
@@ -395,11 +398,15 @@ export function resolveAttacks(ctx: Ctx, frame: Extract<Frame, { t: 'resolve' }>
       allowedRange = effectiveWeaponRange(scenario, s, attacker, weapon.range);
       allowedRange = Math.min(allowedRange, targetRange(scenario, s, target, attacker));
     }
-    const indices = attackingModels(scenario, attacker, target, weapon, allowedRange);
+    const indices = attackingModels(scenario, attacker, target, weapon, allowedRange).filter(
+      (i) => !frame.onlyModels || frame.onlyModels.includes(i),
+    );
     if (indices.length === 0) continue;
     const tp = profileOf(scenario, target);
     // Dancing Blades: no ward rolls against the damage of a Quicksilver Swords attack.
-    const noWards = hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID);
+    const noWards =
+      hasManifestationAbility(scenario, attacker, DANCING_BLADES_ID) ||
+      wardsIgnored(scenario, s, { attacker, target, weapon, mode: frame.mode });
     let targetWard = noWards ? null : (effectiveWard(scenario, s, target) ?? null);
     // Blood Marked: a better ward against the damage of a manifestation's attacks.
     if (!noWards && attacker.isManifestation) {

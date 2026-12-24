@@ -101,8 +101,13 @@ export function declareMove(ctx: Ctx, unitId: UnitId, kind: MoveKind, atTheDoubl
     }
     dice.push(roll);
     const mod = grants.runRollModifier ?? 0;
+    // A Splendid Pageant: a roll of 1-3 can be used as 4.
+    const used = Math.max(roll, grants.runMinimum ?? 0);
+    if (used > roll) {
+      ctx.events.push({ t: 'note', text: `${unit.name} uses ${used} for its run roll.` });
+    }
     // Counter-current: the roll is halved, rounding up, before modifiers.
-    const base = grants.halvesMoveRolls ? Math.ceil(roll / 2) : roll;
+    const base = grants.halvesMoveRolls ? Math.ceil(used / 2) : used;
     allowance += Math.max(0, base + mod);
     // A run is committed once the die is rolled, whether or not the unit then moves.
     unit.moved = 'run';
@@ -294,7 +299,7 @@ export function chargeReaches(
   unit: UnitState,
   roll: number,
 ): boolean {
-  const only = chargeRestriction(scenario, state, unit);
+  const only = chargeRestriction(scenario, state, unit, roll);
   return (
     roll > 0 &&
     unitsOf(state, opponent(unit.owner))

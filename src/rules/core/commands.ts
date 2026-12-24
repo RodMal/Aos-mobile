@@ -234,6 +234,16 @@ export const COMMANDS: Record<CommandId, CommandDefinition> = {
     effect:
       'Saurus Scar-Veteran on Aggradon: a visible friendly Aggradon Lancers unit wholly within 12" gets, for the rest of the turn, +1 Attacks for its Companion weapons for each of its models that is slain; it cannot use commands for the rest of the phase.',
   },
+  summonLoyalSubjects: {
+    id: 'summonLoyalSubjects',
+    name: 'Summon Loyal Subjects',
+    cost: 1,
+    phases: ['movement'],
+    turn: 'your',
+    implemented: true,
+    effect:
+      'Once per turn for the army, an Abhorrant: a destroyed friendly Serfs or Knights unit comes back as a replacement unit with half its models (rounding up), set up wholly within 6" of a battlefield edge and more than 9" from all enemy units.',
+  },
 };
 
 /**

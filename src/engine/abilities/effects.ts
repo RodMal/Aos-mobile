@@ -337,6 +337,19 @@ export function weaponAgainst(scenario: Scenario, state: GameState, sit: AttackS
   return weapon;
 }
 
+/** The other units `unit`'s prayers may be measured from (The Howling Saint). */
+export const prayerFocuses = (state: GameState, unit: UnitState): UnitState[] =>
+  effectsOnUnit(state, unit.id).flatMap((eff) => {
+    const from = state.units[eff.sourceUnit];
+    return REGISTRY.get(eff.id)?.effectPrayerFocus && from?.status === 'battlefield' ? [from] : [];
+  });
+
+/** Whether an effect stops ward rolls against the damage of the attack `sit` (Winged Reconnoitrer). */
+export const wardsIgnored = (scenario: Scenario, state: GameState, sit: AttackSituation): boolean =>
+  (state.effects ?? []).some((eff) =>
+    REGISTRY.get(eff.id)?.effectIgnoresWards?.(eff, sit, scenario, state),
+  );
+
 const oneRerollSpentId = (id: string, kind: 'hit' | 'wound'): string => `${id}:spent:${kind}`;
 
 /**
@@ -835,13 +848,19 @@ export function commandNegated(ctx: StepCtx, unit: UnitState, command?: CommandI
   return false;
 }
 
-/** An enemy unit has declared a Spell, Summon or Prayer: `caster`'s enemies may react to it. */
-export function enemyMagicDeclared(ctx: StepCtx, caster: UnitState): void {
+/**
+ * An enemy unit has declared a Spell, Summon or Prayer: `caster`'s enemies may react to it. True
+ * when a reaction makes the ability fail.
+ */
+export function enemyMagicDeclared(ctx: StepCtx, caster: UnitState): boolean {
+  let failed = false;
   for (const holder of unitsOf(ctx.s, caster.owner === 0 ? 1 : 0)) {
     for (const a of abilitiesOf(ctx.scenario, holder)) {
-      REGISTRY.get(a.id)?.onEnemyMagicDeclared?.(ctx, holder, caster);
+      if (failed) continue;
+      failed = REGISTRY.get(a.id)?.onEnemyMagicDeclared?.(ctx, holder, caster) === true;
     }
   }
+  return failed;
 }
 
 /** Runs the abilities of `unit` that act once it has resolved 'Eruption of Fury' (Rusty Grater). */
@@ -1626,6 +1645,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.redeployMinimum) {
     into.redeployMinimum = Math.max(into.redeployMinimum ?? 0, add.redeployMinimum);
   }
+  if (add.runMinimum) into.runMinimum = Math.max(into.runMinimum ?? 0, add.runMinimum);
   if (add.chargeDiceFewer) {
     into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
   }

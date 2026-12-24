@@ -50,6 +50,7 @@ describe('without a pack', () => {
       'nighthaunt',
       'lumineth-realm-lords',
       'idoneth-deepkin',
+      'flesh-eater-courts',
     ]);
     expect(isKnownFaction('testlings')).toBe(false);
     expect(packRefsFor([SERAPHON_SUNCLAW_STARHOST, SERAPHON_SUNCLAW_STARHOST])).toEqual([]);
@@ -95,6 +96,7 @@ describe('with the fake pack', () => {
       'nighthaunt',
       'lumineth-realm-lords',
       'idoneth-deepkin',
+      'flesh-eater-courts',
       'testlings',
     ]);
     expect(factionSlugs().map(factionLabel)).toEqual([
@@ -109,6 +111,7 @@ describe('with the fake pack', () => {
       'Nighthaunt',
       'Lumineth Realm-lords',
       'Idoneth Deepkin',
+      'Flesh-eater Courts',
       'Testlings (fake test pack)',
     ]);
     const titles = pickableLists([]).map((l) => l.title);

@@ -181,6 +181,19 @@ export function inflictMortalDamage(
   return res;
 }
 
+type DamageFollowUp = (
+  ctx: Ctx,
+  res: DamageResult,
+  unit: UnitState,
+  data: Readonly<Record<string, string>>,
+) => void;
+const FOLLOW_UPS = new Map<string, DamageFollowUp>();
+
+/** What the ability `id` does once its mortal damage has been allocated. */
+export function registerDamageFollowUp(id: string, run: DamageFollowUp): void {
+  FOLLOW_UPS.set(id, run);
+}
+
 /** The follow-up of mortal damage that has just been allocated (see `MortalFollowUp`). */
 export function runMortalFollowUp(
   ctx: Ctx,
@@ -196,6 +209,10 @@ export function runMortalFollowUp(
   }
   if (followUp.kind === 'ifSlainEffect') {
     if (res.slain > 0 && unit.status === 'battlefield') addEffect(ctx.s, followUp.effect);
+    return;
+  }
+  if (followUp.kind === 'ability') {
+    FOLLOW_UPS.get(followUp.id)?.(ctx, res, unit, followUp.data);
     return;
   }
   if (!res.destroyed) return;

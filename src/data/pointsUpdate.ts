@@ -8,7 +8,7 @@ import type { Faction } from './schema/index.js';
  * it replaces: `pointsUpdate.test.ts` fails when the data no longer has that price (a refresh
  * landed), so the entry can be dropped instead of silently doing nothing.
  *
- * `points: 0` means free: the entry's `points` key is removed, as the schema omits 0.
+ * `points: 0` means free: the entry's `points` key is removed, as the schema omits 0 (not for warscrolls).
  */
 export interface PointsChange {
   id: string;
@@ -187,16 +187,47 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
       { id: '774e-d412-d1d8-3925', name: 'Akhelian Beastmasters', was: 20, points: 50 },
     ],
   },
+  'flesh-eater-courts': {
+    warscrolls: [
+      { id: '2f4b-8632-d9fe-ac87', name: 'Abhorrant Cardinal', was: 130, points: 120 },
+      { id: '3a7-f618-ba4d-9f6f', name: 'Abhorrant Gorewarden', was: 140, points: 120 },
+      { id: '40ae-fea8-d025-4a21', name: 'Crypt Infernal Courtier', was: 140, points: 120 },
+      { id: '483a-7f4e-15c1-de78', name: 'Crypt Flayers', was: 140, points: 120 },
+      { id: '490b-968d-8f29-a26f', name: 'Crypt Haunter Courtier', was: 120, points: 100 },
+      { id: '52f6-b3c0-7891-bb69', name: 'Grand Justice Gormayne', was: 110, points: 100 },
+      { id: '61ff-6e69-0f1f-5444', name: 'Royal Decapitator (Scourge of Aqshy)', was: 100, points: 90 },
+      { id: '766f-2e05-b46a-4aa', name: 'Charnel Throne', was: 10, points: 0 },
+      { id: '7f54-ad67-e5ae-972d', name: 'Royal Decapitator', was: 100, points: 80 },
+      { id: '9246-4272-bb2c-513d', name: 'High Falconer Felgryn', was: 120, points: 110 },
+      { id: '9840-3911-50d4-532d', name: 'Varghulf Courtier', was: 100, points: 80 },
+      { id: 'a128-61d2-15ef-31d9', name: 'Varghulf Courtier (Scourge of Aqshy)', was: 110, points: 90 },
+      { id: 'a8f1-a33f-35de-8e08', name: 'Royal Beastflayers', was: 120, points: 110 },
+      { id: 'b0a4-76e1-de3-9384', name: 'Ushoran, Mortarch of Delusion', was: 450, points: 430 },
+      { id: 'bda3-d9b7-ac69-2c8a', name: 'Crypt Horrors', was: 150, points: 140 },
+      { id: 'c3e8-13a9-161d-1573', name: 'Abhorrant Ghoul King on Royal Terrorgheist', was: 400, points: 390 },
+      { id: 'e3c-b6aa-e6eb-d03f', name: 'Abhorrant Ghoul King', was: 100, points: 90 },
+      { id: 'eac0-ccfe-4b67-34a', name: 'Abhorrant Ghoul King on Royal Zombie Dragon', was: 400, points: 390 },
+    ],
+    enhancements: [
+      { id: 'fc56-d61d-3c54-e2fb', name: 'Stronger in Madness', was: 10, points: 0 },
+      { id: '71b-ae31-9725-b6a0', name: 'Savage Beyond Reason', was: 40, points: 20 },
+      { id: 'f6cf-5f0e-94d4-de67', name: 'Charnel Vestments', was: 20, points: 10 },
+      { id: '2f1e-638e-7ac8-61e7', name: 'The Grisly Pennant', was: 10, points: 0 },
+    ],
+    formations: [],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(
   item: T,
   byId: Map<string, PointsChange>,
+  /** Warscrolls keep a price of 0. */
+  keepsZero = false,
 ): T {
   const change = byId.get(item.id);
   if (!change) return item;
   const copy = { ...item };
-  if (change.points > 0) copy.points = change.points;
+  if (change.points > 0 || keepsZero) copy.points = change.points;
   else Reflect.deleteProperty(copy, 'points');
   return copy;
 }
@@ -214,7 +245,7 @@ export function withPointsUpdate(slug: string, faction: Faction): Faction {
   const lores = index(update.lores ?? []);
   return {
     ...faction,
-    warscrolls: faction.warscrolls.map((w) => priced(w, warscrolls)),
+    warscrolls: faction.warscrolls.map((w) => priced(w, warscrolls, true)),
     enhancements: faction.enhancements.map((t) => ({
       ...t,
       options: t.options.map((o) => priced(o, enhancements)),

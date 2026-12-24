@@ -377,6 +377,8 @@ export type Frame =
       stayInCombatWith?: UnitId[];
       /** Ceaseless Violence: the move must end in combat (with any enemy unit). */
       endInCombat?: true;
+      /** Trampled Underfoot: the move cannot end in combat unless within 1/2" of an enemy unit. */
+      combatOnlyTouching?: true;
       /** Chargebreakers: the move must end in combat with at least one of these enemy units. */
       endInCombatWith?: UnitId[];
       /**
@@ -419,6 +421,8 @@ export type Frame =
       defended: UnitId[];
       /** Set when the attack is made via Covering Fire (-1 to hit). */
       coveringFire?: boolean;
+      /** The only models of the unit that make these attacks (Glimpse of Delusion). */
+      onlyModels?: number[];
       /**
        * Progress while a Glamourweave re-roll is asked about (the frame waits under a `reaction`):
        * `at` is the allocation being rolled, `pending` the damage rolled for the earlier ones, and
@@ -819,7 +823,9 @@ export type MortalFollowUp =
   /** If any model was slain, `amount` more mortal damage on the same unit (Exsanguinating Glare). */
   | { kind: 'ifSlain'; amount: number; source: string }
   /** If any model was slain, this effect is laid on the same unit (Ghostly Howl). */
-  | { kind: 'ifSlainEffect'; effect: ActiveEffect };
+  | { kind: 'ifSlainEffect'; effect: ActiveEffect }
+  /** An ability's own follow-up, registered with `registerDamageFollowUp` (Charnel Feast). */
+  | { kind: 'ability'; id: string; data: Record<string, string> };
 
 export interface GameState {
   /** The seed the game started from; `rng` is the current generator state. */
@@ -1182,7 +1188,9 @@ export type CommandId =
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
-  | 'furyOfThePack';
+  | 'furyOfThePack'
+  /** Summon Loyal Subjects (Flesh-eater Courts battle trait), used as a pack ability. */
+  | 'summonLoyalSubjects';
 
 export interface ReactionOption {
   command?: CommandId;
