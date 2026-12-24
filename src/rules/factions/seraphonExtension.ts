@@ -85,6 +85,9 @@ import {
   askDeadlyCohesion,
   answerDeadlyCohesion,
   askSwoopingAssault,
+  watchInspireCarnage,
+  answerInspireCarnage,
+  answerInspireCarnageEnemy,
   answerSwoopingAssault,
   answerStarlightPriests,
   answerStarlightReturn,
@@ -952,6 +955,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askDeadlyCargo(ctx, player);
     askResidualShocks(ctx, player);
     askDeadlyCohesion(ctx, player);
+    watchInspireCarnage(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -1132,6 +1136,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'starlightSummonsReturn') answerStarlightReturn(ctx, frame, ids);
     else if (frame.key === 'deadlyCohesion') answerDeadlyCohesion(ctx, frame, ids);
     else if (frame.key === 'swoopingAssault') answerSwoopingAssault(ctx, frame, ids);
+    else if (frame.key === 'inspireCarnage') answerInspireCarnage(ctx, frame, ids);
+    else if (frame.key === 'inspireCarnageEnemy') answerInspireCarnageEnemy(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
