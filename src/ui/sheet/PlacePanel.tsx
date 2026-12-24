@@ -1,11 +1,13 @@
 /** Placing a unit (move, run, retreat, charge, pile-in): status, re-form tools, confirm. */
+import { useMemo } from 'react';
 import { HIDDEN_HUNTERS_ID } from '../../engine/abilities/seraphon.js';
 import { reserveDeployDef } from '../../engine/reserve.js';
 import { commandBlocker } from '../../rules/core/commands.js';
-import { TIME_FLOW_REROLL_ID, timeFlowReroll } from '../../engine/index.js';
+import { TIME_FLOW_REROLL_ID, timeFlowReroll, type UnitState } from '../../engine/index.js';
 import { DEPLOY_CHOICE } from '../../engine/deployment.js';
 import { dispatch } from '../game/actions.js';
 import { beginDraft, editDraft, engageDraft, isChameleon } from '../game/draftActions.js';
+import { chargeOdds, oddsText } from '../game/chargeOdds.js';
 import { scenario } from '../game/engine.js';
 import { inches } from '../game/eventText.js';
 import { useDecision, useGameState } from '../game/hooks.js';
@@ -56,6 +58,17 @@ function Tool({
       <Icon name={icon} />
       <span>{label}</span>
     </button>
+  );
+}
+
+/** A re-roll can also fail a charge that is in range now, so its odds stand on the button. */
+function RerollOdds({ unit }: { unit: UnitState }) {
+  const state = useGameState();
+  const text = useMemo(() => oddsText(chargeOdds(scenario, state, unit, true)), [state, unit]);
+  return (
+    <span className="odds" data-testid="charge-odds">
+      {text}
+    </span>
   );
 }
 
@@ -267,7 +280,7 @@ export function PlacePanel() {
       </div>
       {canForwardToVictory && (
         <button
-          className="btn wide"
+          className="btn wide with-odds"
           onClick={() => {
             if (dispatch({ t: 'command', command: 'forwardToVictory', unit: d.unit })) {
               setDraft(null);
@@ -276,11 +289,12 @@ export function PlacePanel() {
           data-testid="forward-to-victory"
         >
           Forward to Victory · 1 CP
+          <RerollOdds unit={unit} />
         </button>
       )}
       {canReroll && (
         <button
-          className="btn wide"
+          className="btn wide with-odds"
           onClick={() => {
             if (dispatch({ t: 'ability', unit: d.unit, abilityId: TIME_FLOW_REROLL_ID })) {
               setDraft(null);
@@ -289,6 +303,7 @@ export function PlacePanel() {
           data-testid="time-flow-reroll"
         >
           Re-roll the charge · Increase Time Flow
+          <RerollOdds unit={unit} />
         </button>
       )}
       {d.reason === 'deploy' && d.canAmbush && (

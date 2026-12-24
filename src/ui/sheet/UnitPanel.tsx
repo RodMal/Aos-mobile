@@ -1,7 +1,9 @@
 /** A selected unit: compact card, actions from the engine, and the expandable warscroll. */
 import { useMemo } from 'react';
-import type { UnitOption } from '../../engine/index.js';
-import { engine, playerName } from '../game/engine.js';
+import { TIME_FLOW_REROLL_ID, type UnitOption } from '../../engine/index.js';
+import { useUnitNames } from '../board/layers.js';
+import { chargeOdds, oddsText, reachText } from '../game/chargeOdds.js';
+import { engine, playerName, scenario } from '../game/engine.js';
 import { endPhase, optionLabel, phaseName, runOption } from '../game/actions.js';
 import { useGameState, useHuman, useHumanDecision } from '../game/hooks.js';
 import { useUi } from '../game/uiStore.js';
@@ -41,21 +43,33 @@ function PieceShape({ piece }: { piece: number }) {
   );
 }
 
+/** A charge roll, or the re-roll of one that failed. */
+function rollsCharge(o: UnitOption): boolean {
+  return (
+    o.t === 'charge' ||
+    (o.t === 'command' && o.command === 'forwardToVictory') ||
+    (o.t === 'ability' && o.abilityId === TIME_FLOW_REROLL_ID)
+  );
+}
+
 function OptionButton({
   unitId,
   o,
   className,
+  odds,
 }: {
   unitId: string;
   o: UnitOption;
   className: string;
+  /** What the roll needs and its chance, for a charge. */
+  odds?: string;
 }) {
   const setAbilityPick = useUi((s) => s.setAbilityPick);
   const moveCamera = useUi((s) => s.moveCamera);
   const opens = o.t === 'ability' || (o.t === 'command' && (o.targets?.length ?? 0) > 0);
   return (
     <button
-      className={`btn ${className}`}
+      className={`btn ${className} ${odds ? 'with-odds' : ''}`}
       onClick={() => {
         // Abilities and targeted commands open a panel with their text and targets;
         // everything else acts at once.
@@ -76,6 +90,11 @@ function OptionButton({
         <PieceShape piece={Number(o.choice)} />
       )}
       {optionLabel(unitId, o)}
+      {odds && (
+        <span className="odds" data-testid="charge-odds">
+          {odds}
+        </span>
+      )}
     </button>
   );
 }
@@ -92,6 +111,13 @@ export function UnitPanel({ unitId }: { unitId: string }) {
     () => (decision ? engine.unitOptions(state, unitId) : []),
     [decision, state, unitId],
   );
+  const names = useUnitNames(state);
+  const roll = options.find(rollsCharge);
+  const odds = useMemo(
+    () => (roll && unit ? chargeOdds(scenario, state, unit, roll.t !== 'charge') : null),
+    [roll, state, unit],
+  );
+  const oddsFor = (o: UnitOption) => (odds && rollsCharge(o) ? oddsText(odds) : undefined);
   if (!unit) return null;
   // Moves and attacks are buttons; spells, abilities and commands are a list below them.
   const basic = options.filter((o) => o.t !== 'ability' && o.t !== 'command');
@@ -191,14 +217,31 @@ export function UnitPanel({ unitId }: { unitId: string }) {
           {basic.length > 0 && (
             <div className="actions">
               {basic.map((o, k) => (
-                <OptionButton key={k} unitId={unitId} o={o} className={k === 0 ? 'primary' : ''} />
+                <OptionButton
+                  key={k}
+                  unitId={unitId}
+                  o={o}
+                  className={k === 0 ? 'primary' : ''}
+                  odds={oddsFor(o)}
+                />
               ))}
             </div>
+          )}
+          {odds && (
+            <p className="charge-reach" data-testid="charge-reach">
+              {`${odds.dice}D6. ${reachText(odds, (id) => names.get(id) ?? id)}`}
+            </p>
           )}
           {special.length > 0 && (
             <div className="option-list">
               {special.map((o, k) => (
-                <OptionButton key={k} unitId={unitId} o={o} className="option-row" />
+                <OptionButton
+                  key={k}
+                  unitId={unitId}
+                  o={o}
+                  className="option-row"
+                  odds={oddsFor(o)}
+                />
               ))}
             </div>
           )}

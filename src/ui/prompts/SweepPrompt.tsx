@@ -3,7 +3,9 @@ import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
-import { Modal } from './Modal.js';
+import { useUnitNames } from '../board/layers.js';
+import { SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 const NAMES = {
   scything: 'Scything Blade',
@@ -18,14 +20,16 @@ export function SweepPrompt({ d }: { d: Extract<Decision, { kind: 'sweep' }> }) 
     setPicked((p) =>
       p.includes(id) ? p.filter((x) => x !== id) : p.length < d.max ? [...p, id] : p,
     );
+  const names = useUnitNames(state);
+  useBoardPrompt(d.units, toggle);
   const name = NAMES[d.sweep];
   return (
-    <Modal title={name} testId="sweep-targets">
+    <SheetPrompt title={name} testId="sweep-targets" label="Choice">
       <p>
         {state.units[d.unit]?.name ?? 'The manifestation'} passed across {d.units.length} enemy
         units. Pick {d.max === 1 ? 'one' : `up to ${d.max}`} to take mortal damage.
       </p>
-      <div className="ready" role="group" aria-label="Targets">
+      <div className="row-chips" role="group" aria-label="Targets">
         {d.units.map((id) => (
           <button
             key={id}
@@ -34,13 +38,13 @@ export function SweepPrompt({ d }: { d: Extract<Decision, { kind: 'sweep' }> }) 
             data-sweep={id}
             onClick={() => toggle(id)}
           >
-            {state.units[id]?.name ?? id}
+            {names.get(id) ?? id}
           </button>
         ))}
       </div>
-      <div className="stack">
+      <div className="prompt-foot">
         <button
-          className="btn primary wide"
+          className="btn primary grow"
           data-testid="sweep-confirm"
           disabled={picked.length === 0}
           onClick={() => dispatch({ t: 'choose', value: picked.join(',') })}
@@ -48,6 +52,6 @@ export function SweepPrompt({ d }: { d: Extract<Decision, { kind: 'sweep' }> }) 
           Strike
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

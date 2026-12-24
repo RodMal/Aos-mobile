@@ -62,6 +62,12 @@ const tableSize = () => ({ w: scenario.battlefield.width, h: scenario.battlefiel
 const SLOP_PX = 22;
 /** Zoom used when the camera flies to a unit. */
 const FOCUS_SCALE = 34;
+/** The closest the camera comes when it brings the player's units back into view. */
+const HOME_SCALE = 20;
+/** Below this many times the whole-table scale, the whole table is the better picture. */
+const NEARLY_FIT = 1.25;
+/** How far inside the board, in pixels, a model counts as seen at all. */
+const SEEN_PAD = 6;
 
 function placingNow(): boolean {
   const { session } = useGame.getState();
@@ -98,6 +104,15 @@ function measureEndAt(state: GameState, at: Pt, slop: number): MeasureEnd {
     : scenario.battlefield.objectives;
   const p = snapPoint(tableSize(), activeObjs, at, slop * 1.5);
   return { kind: 'point', x: p.x, y: p.y };
+}
+
+/** Where the models of these units stand, for the camera; units off the board have none. */
+function modelsOf(ids: readonly string[]): Pt[] {
+  const { units } = useGame.getState().session.state;
+  return ids.flatMap((id) => {
+    const u = units[id];
+    return u?.status === 'battlefield' ? u.models.filter((m) => m.alive) : [];
+  });
 }
 
 export function Board() {
@@ -384,18 +399,24 @@ export function Board() {
       userMoved.current = true;
       setView(zoomAbout(v, camera.factor, visibleCentre(vp), vp, table), true);
     } else if (camera.kind === 'frame') {
-      const units = useGame.getState().session.state.units;
-      const points = camera.units.flatMap((id) => {
-        const u = units[id];
-        return u && u.status === 'battlefield' ? u.models.filter((m) => m.alive) : [];
-      });
+      const points = modelsOf(camera.units);
       if (points.length === 0) return;
-      if (camera.onlyIfHidden && points.every((p) => isVisible(v, p, vp))) return;
+      // On a wide window the whole table is big enough to pick from: nothing to zoom in for.
+      if ((camera.onlyIfHidden || rot === 0) && points.every((p) => isVisible(v, p, vp, SEEN_PAD)))
+        return;
       userMoved.current = true;
       const framed = frameView(v, points, vp, FOCUS_SCALE);
       const scale = clampScale(framed.scale, vp, table, rot);
       // Clamping can only zoom in (to the minimum scale); re-centre on the same middle point.
       setView(scale === framed.scale ? framed : frameView(v, points, vp, scale, 0), true);
+    } else if (camera.kind === 'home') {
+      const own = modelsOf(camera.units);
+      const seen = own.filter((p) => isVisible(v, p, vp, SEEN_PAD)).length;
+      if (camera.enough === 'one' ? seen > 0 : seen === own.length) return;
+      const framed = frameView(v, [...own, ...modelsOf(camera.near)], vp, HOME_SCALE);
+      const nearlyFit = framed.scale < fitScale(vp, table, rot) * NEARLY_FIT;
+      userMoved.current = !nearlyFit;
+      setView(nearlyFit ? fitView(vp, table, rot) : framed, true);
     } else {
       const unit = useGame.getState().session.state.units[camera.unit];
       if (!unit || unit.status !== 'battlefield') return;

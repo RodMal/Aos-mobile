@@ -45,7 +45,7 @@ export function optionLabel(unitId: UnitId, o: UnitOption): string {
     case 'shoot':
       return 'Shoot';
     case 'charge':
-      return 'Charge 2D6';
+      return 'Charge';
     case 'fight':
       return 'Fight';
     case 'command':

@@ -19,6 +19,11 @@ export type CameraRequest =
   | { kind: 'unit'; unit: UnitId; zoom: boolean; onlyIfHidden: boolean }
   /** Show all of these units at once, e.g. an attacker and its targets. */
   | { kind: 'frame'; units: UnitId[]; onlyIfHidden?: boolean }
+  /**
+   * Bring `units` into view, with the enemies in `near` beside them. Nothing moves while they are
+   * all in view already or, with `enough: 'one'`, while one of them is.
+   */
+  | { kind: 'home'; units: UnitId[]; near: UnitId[]; enough: 'all' | 'one' }
   | { kind: 'zoom'; factor: number }
   | { kind: 'fit' };
 

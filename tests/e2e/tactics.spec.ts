@@ -40,9 +40,9 @@ test('Burning for Vengeance asks the player to pick the fugitive, and the tracke
   const choices = prompt.locator('[data-fugitive]');
   expect(await choices.count()).toBeGreaterThan(1);
   await page.screenshot({ path: info.outputPath(`fugitive-${info.project.name}.png`) });
-  // The candidates on the table are outlined, and the prompt can be collapsed to see them.
+  // The candidates on the table are outlined, and the question can be put away for the whole board.
   await expect(page.locator('.unit.flagged').first()).toBeAttached();
-  await page.getByTestId('fugitive-see-map').click();
+  await prompt.getByTestId('reaction-see-map').click();
   await expect(prompt).toBeHidden();
   await page.getByTestId('reaction-reopen').click();
   await expect(prompt).toBeVisible();

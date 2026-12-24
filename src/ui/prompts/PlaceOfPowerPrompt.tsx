@@ -4,14 +4,16 @@ import { dispatch } from '../game/actions.js';
 import { healthLeft } from '../game/danger.js';
 import { scenario } from '../game/engine.js';
 import { useGameState } from '../game/hooks.js';
-import { Modal } from './Modal.js';
+import { SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 export function PlaceOfPowerPrompt({ d }: { d: Extract<Decision, { kind: 'placeOfPower' }> }) {
   const state = useGameState();
   const heroName = state.units[d.hero]?.name ?? 'Hero';
+  useBoardPrompt([d.hero]);
   const left = healthLeft(scenario, state.units[d.hero]!);
   return (
-    <Modal title="Place of Power" testId="place-of-power">
+    <SheetPrompt title="Place of Power" testId="place-of-power" label="Choice">
       <p>
         <strong>{heroName}</strong> is within 3&quot; of a Place of Power at the start of the turn.
         Choose a boon for this turn (once per turn for your army), or pass.
@@ -64,10 +66,12 @@ export function PlaceOfPowerPrompt({ d }: { d: Extract<Decision, { kind: 'placeO
             <span className="muted small block">{r.text}</span>
           </button>
         ))}
-        <button className="btn primary wide" onClick={() => dispatch({ t: 'pass' })}>
+      </div>
+      <div className="prompt-foot">
+        <button className="btn grow" onClick={() => dispatch({ t: 'pass' })}>
           Pass
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

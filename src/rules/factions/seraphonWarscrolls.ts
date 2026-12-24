@@ -84,6 +84,10 @@
  *   objective: +1 Attacks for its melee weapons this turn (I629). Beast (Terrawings): maximum
  *   control score 1 (I630). Wrath of the Seraphon (Saurus Scar-Veteran): saves of 6 nearby hit
  *   back (I631).
+ * - Cosmic Engine (Engine of the Gods): an aura for each witnessed asterism over friendly Seraphon
+ *   units wholly within 12" (I632).
+ * - Deadly Cargo (Terradon Riders) and Chief's Deadly Cargo (Terradon Chief): after a Move
+ *   ability, mortal damage on an enemy unit it passed across, once per phase each (I633).
  */
 import {
   abilitiesOf,
@@ -102,6 +106,7 @@ import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage
 import { healingPrevented } from '../../engine/abilities/effects.js';
 import {
   aliveIndices,
+  COMBAT_RANGE,
   enemiesInCombat,
   footprintsDistance,
   hasKeyword,
@@ -119,7 +124,9 @@ import { isUnitVisible, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
 import type { Footprint } from '../../geom/index.js';
+import type { UnitGrants } from '../../engine/abilities/types.js';
 import type {
+  ActiveEffect,
   Decision,
   GameState,
   ReactionOption,
@@ -128,7 +135,7 @@ import type {
   UnitOption,
   UnitState,
 } from '../../engine/types.js';
-import { asterismCount } from './seraphon.js';
+import { asterismCount, witnessedAsterisms, type Asterism } from './seraphon.js';
 import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame } from '../../engine/types.js';
@@ -2424,5 +2431,169 @@ export function layBattleEffects(ctx: Ctx, player: PlayerId): void {
     if (hasAbility(scenario, unit, WRATH_OF_THE_SERAPHON_ID)) {
       lay(unit, WRATH_EFFECT_ID, 'Wrath of the Seraphon');
     }
+    if (hasAbility(scenario, unit, COSMIC_ENGINE_ID)) {
+      lay(unit, COSMIC_ENGINE_EFFECT_ID, 'Cosmic Engine');
+    }
   }
 }
+
+// ─── Engine of the Gods ───────────────────────────────────────────────────────
+
+export const COSMIC_ENGINE_ID = '69ed-2417-8e40-5d51';
+/** Cosmic Engine's aura, laid on each Engine of the Gods for the battle. */
+export const COSMIC_ENGINE_EFFECT_ID = '69ed-2417-8e40-5d51:aura';
+const COSMIC_RANGE = 12;
+
+/**
+ * Whether Cosmic Engine's aura `eff` reaches `unit` with asterism `asterism` witnessed: a friendly
+ * Seraphon unit wholly within 12" of the Engine, the Engine included (I632).
+ */
+function cosmicReaches(
+  eff: ActiveEffect,
+  unit: UnitState,
+  scenario: Scenario,
+  state: GameState,
+  asterism: Asterism,
+): boolean {
+  const engine = state.units[eff.sourceUnit];
+  return (
+    !!engine &&
+    engine.status === 'battlefield' &&
+    unit.status === 'battlefield' &&
+    unit.owner === eff.owner &&
+    witnessedAsterisms(state, eff.owner).includes(asterism) &&
+    hasKeyword(scenario, unit, 'SERAPHON') &&
+    (unit.id === engine.id || unitWhollyWithin(scenario, engine, unit, COSMIC_RANGE))
+  );
+}
+
+registerAbility({ id: COSMIC_ENGINE_ID, name: 'Cosmic Engine', kind: 'passive', bsdata: true });
+registerAbility({
+  id: COSMIC_ENGINE_EFFECT_ID,
+  name: 'Cosmic Engine',
+  kind: 'passive',
+  // Coils of Sotek: +3 to the control scores of those units.
+  effectAuraControlScoreBonus: (eff, unit, scenario, state) =>
+    cosmicReaches(eff, unit, scenario, state, 'Coils of Sotek') ? 3 : 0,
+  // Rays of Chotec: +1 to run rolls. Eye of Tepok: +1 to unbinding rolls.
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const out: Partial<UnitGrants> = {};
+    if (cosmicReaches(eff, unit, scenario, state, 'Rays of Chotec')) out.runRollModifier = 1;
+    if (cosmicReaches(eff, unit, scenario, state, 'Eye of Tepok')) out.unbindBonus = 1;
+    return out;
+  },
+  // Jaws of Itzl: +1 to wound rolls for combat attacks while the unit has not charged this turn.
+  effectModifiers: (eff, sit, scenario, state) =>
+    sit.mode === 'fight' &&
+    !sit.attacker.charged &&
+    cosmicReaches(eff, sit.attacker, scenario, state, 'Jaws of Itzl')
+      ? [{ stat: 'wound', value: 1, source: 'Cosmic Engine' }]
+      : [],
+});
+
+// ─── Terradon Riders and Terradon Chief: Deadly Cargo ─────────────────────────
+
+export const DEADLY_CARGO_ID = 'f229-e28-bdb0-34f7';
+export const CHIEFS_DEADLY_CARGO_ID = '23d3-573b-9a-2491';
+/** Chief's Deadly Cargo: the target cannot use Run abilities until the start of your next turn. */
+export const CHIEFS_CARGO_NO_RUN_ID = '23d3-573b-9a-2491:noRun';
+export const DEADLY_CARGO_KEY = 'seraphon:deadlyCargo';
+const MOVE_KINDS = new Set(['normal', 'run', 'retreat']);
+
+/** "Once Per Phase (Army)": kept in usedOncePerTurn with the phase, since a turn has one of each. */
+const cargoKey = (state: GameState, id: string): string => `${id}@${state.phase}`;
+
+/**
+ * After each action: a Terradon Riders unit or Terradon Chief whose Move ability (a Normal Move,
+ * Run or Retreat) just ended asks for an enemy unit it passed across, once per phase for each of
+ * the two abilities (I633). The units passed across are kept per move: the record is cleared
+ * once it has been read.
+ */
+export function askDeadlyCargo(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  for (const ev of ctx.events) {
+    if (ev.t !== 'moved' || !MOVE_KINDS.has(ev.kind)) continue;
+    const unit = s.units[ev.unit];
+    if (!unit || unit.owner !== player || unit.status !== 'battlefield') continue;
+    const id = [DEADLY_CARGO_ID, CHIEFS_DEADLY_CARGO_ID].find((a) => hasAbility(scenario, unit, a));
+    if (!id) continue;
+    const crossed = (unit.passedAcross ?? []).flatMap((u) =>
+      s.units[u]?.status === 'battlefield' && s.units[u]!.owner !== player ? [s.units[u]!] : [],
+    );
+    unit.passedAcross = [];
+    const p = s.players[player];
+    if (crossed.length === 0 || (p.usedOncePerTurn ?? []).includes(cargoKey(s, id))) continue;
+    const most = [...crossed].sort((a, b) => aliveIndices(b).length - aliveIndices(a).length)[0]!;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: DEADLY_CARGO_KEY,
+      title: id === DEADLY_CARGO_ID ? 'Deadly Cargo' : "Chief's Deadly Cargo",
+      prompt: `Pick an enemy unit that ${unit.name} passed across to drop its cargo on.`,
+      options: crossed.map((e) => ({ id: e.id, label: e.name })),
+      min: 0,
+      max: 1,
+      defaults: [most.id],
+      data: { unit: unit.id, ability: id },
+    });
+    return;
+  }
+}
+
+export function answerDeadlyCargo(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[String(frame.data?.unit ?? '')];
+  const id = String(frame.data?.ability ?? '');
+  const target = s.units[ids[0] ?? ''];
+  if (!unit || !target || target.status !== 'battlefield') return;
+  const p = s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), cargoKey(s, id)];
+  if (id === DEADLY_CARGO_ID) {
+    const dice = d6s(ctx, 2 * aliveIndices(unit).length);
+    ctx.events.push({ t: 'roll', player: unit.owner, label: 'Deadly Cargo', dice });
+    const n = dice.filter((d) => d >= 5).length;
+    if (n > 0) inflictMortalDamage(ctx, target, n, 'Deadly Cargo');
+    else ctx.events.push({ t: 'note', text: 'Deadly Cargo: no 5+.' });
+    return;
+  }
+  const near = unitsOf(s, unit.owner).some(
+    (u) =>
+      u.status === 'battlefield' &&
+      hasAbility(scenario, u, DEADLY_CARGO_ID) &&
+      unitsWithin(scenario, unit, u, COMBAT_RANGE),
+  );
+  const roll = d6(ctx);
+  ctx.events.push({ t: 'roll', player: unit.owner, label: "Chief's Deadly Cargo", dice: [roll] });
+  if (roll + (near ? 2 : 0) < 5) {
+    ctx.events.push({ t: 'note', text: "Chief's Deadly Cargo: no effect." });
+    return;
+  }
+  const dealt = inflictMortalDamage(ctx, target, rollD3(ctx, unit.owner), "Chief's Deadly Cargo");
+  if (dealt.taken > 0 && !hasKeyword(scenario, target, 'FLY')) {
+    addEffect(s, {
+      id: CHIEFS_CARGO_NO_RUN_ID,
+      name: "Chief's Deadly Cargo",
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Chief's Deadly Cargo: ${target.name} cannot use Run abilities until the start of your next turn.`,
+    });
+  }
+}
+
+for (const [id, name] of [
+  [DEADLY_CARGO_ID, 'Deadly Cargo'],
+  [CHIEFS_DEADLY_CARGO_ID, "Chief's Deadly Cargo"],
+] as const) {
+  registerAbility({ id, name, kind: 'activated', bsdata: true, tracksPassedAcross: true });
+}
+registerAbility({
+  id: CHIEFS_CARGO_NO_RUN_ID,
+  name: "Chief's Deadly Cargo",
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotRun: true } : {}),
+});

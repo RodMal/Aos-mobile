@@ -2,7 +2,8 @@
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
-import { Die, Modal } from './Modal.js';
+import { Die, SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 const ASPECT_LABEL: Record<string, string> = {
   d6: 'Roll a D6 (or Heal 6 instead of Heal 3)',
@@ -13,9 +14,10 @@ const ASPECT_LABEL: Record<string, string> = {
 export function EndlessGrowthPrompt({ d }: { d: Extract<Decision, { kind: 'endlessGrowth' }> }) {
   const state = useGameState();
   const name = state.units[d.unit]?.name ?? 'The unit';
+  useBoardPrompt([d.unit]);
   if (d.stage === 'aspect') {
     return (
-      <Modal title="Aspect of Heartwood" testId="endless-growth-aspect">
+      <SheetPrompt title="Aspect of Heartwood" testId="endless-growth-aspect" label="Choice">
         <p>
           Endless Growth targets <strong>{name}</strong>, within reach of Aspect of Heartwood (once
           per battle). Use it on this target?
@@ -32,11 +34,11 @@ export function EndlessGrowthPrompt({ d }: { d: Extract<Decision, { kind: 'endle
             </button>
           ))}
         </div>
-      </Modal>
+      </SheetPrompt>
     );
   }
   return (
-    <Modal title="Endless Growth" testId="endless-growth">
+    <SheetPrompt title="Endless Growth" testId="endless-growth" label="Choice">
       <p>
         {name}: rolled <Die value={d.roll ?? 0} />. Choose one effect.
       </p>
@@ -56,6 +58,6 @@ export function EndlessGrowthPrompt({ d }: { d: Extract<Decision, { kind: 'endle
           Heal {d.heal} damage
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

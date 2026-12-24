@@ -12,8 +12,9 @@ import {
 import { dispatch } from '../game/actions.js';
 import { useUnitNames } from '../board/layers.js';
 import { reactionText, triggerUnit } from '../game/eventText.js';
+import { chargeOdds, reachText } from '../game/chargeOdds.js';
 import { attackRisks, percent, type AttackRisk } from '../game/danger.js';
-import { engine, logContext } from '../game/engine.js';
+import { engine, logContext, scenario } from '../game/engine.js';
 import { useGameState, useHuman } from '../game/hooks.js';
 import {
   choiceUnit,
@@ -64,6 +65,20 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
   // Who does what to whom is the heading; a phase that ends or begins has a heading of its own.
   const text = reactionText(d.trigger, { ...logContext(state.units), unitName: name }, aimedAt);
 
+  // Counter-charge: what each unit that could make it has to roll.
+  const charges = useMemo(
+    () =>
+      new Map(
+        d.options.flatMap((o) =>
+          o.command === 'counterCharge'
+            ? [[o.unit, chargeOdds(scenario, state, state.units[o.unit]!)] as const]
+            : [],
+        ),
+      ),
+    [state, d.options],
+  );
+  const ownCharge = d.trigger.startsWith('ownCharge:') && trigger ? state.units[trigger] : null;
+
   const { setFlagged, setArrows, setPromptPick, moveCamera } = useUi.getState();
   // On the board: who acts and at whom, and where the open row could be used.
   useEffect(() => {
@@ -97,8 +112,23 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
     },
     [setFlagged, setArrows, setPromptPick],
   );
-  // Bring the attack into view, once the panel has its height (the board keeps clear of it).
-  const frame = [trigger, ...aimedAt].filter((x): x is string => !!x).join(' ');
+  // Bring what the question is about into view, once the panel has its height (the board keeps
+  // clear of it): the attack, or else the units that could answer and whom they could charge.
+  const frame = [
+    ...new Set([
+      trigger,
+      ...aimedAt,
+      ...(aimedAt.length > 0
+        ? []
+        : [
+            ...groups.flatMap((g) => g.choices.flatMap((c) => [c.unit, c.target])),
+            ...groups.flatMap((g) => (g.multi ? [g.multi.unit, ...candidates(g)] : [])),
+            ...[...charges.values()].map((c) => c.targets[0]?.unit),
+          ]),
+    ]),
+  ]
+    .filter((x): x is string => !!x)
+    .join(' ');
   useEffect(() => {
     if (!frame) return;
     const t = setTimeout(
@@ -120,9 +150,24 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
     onPointerLeave: (e: PointerEvent) => e.pointerType === 'mouse' && setHot(null),
   });
   const chipLabel = (g: ReactionGroup, c: ReactionChoice) => {
+    const odds = isCounterCharge(c) ? charges.get(c.unit) : undefined;
+    if (odds) return `${name(c.unit)} · ${percent(odds.targets[0]?.chance ?? 0)}`;
     if (!c.target) return name(c.unit);
     const oneUser = g.choices.every((x) => x.unit === c.unit);
     return oneUser ? name(c.target) : `${name(c.unit)} on ${name(c.target)}`;
+  };
+
+  /** Under Counter-charge: what the picked unit, or the only one, needs. */
+  const chargeLine = (g: ReactionGroup) => {
+    const c = g.choices.length === 1 ? g.choices[0]! : open === g ? choice : null;
+    const odds = c && isCounterCharge(c) ? charges.get(c.unit) : undefined;
+    return (
+      odds && (
+        <p className="react-effect" data-testid="charge-reach">
+          {reachText(odds, name)}
+        </p>
+      )
+    );
   };
 
   return (
@@ -144,6 +189,11 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
           {riskText(r)}
         </p>
       ))}
+      {ownCharge && (
+        <p className="prompt-text" data-testid="charge-reach">
+          {reachText(chargeOdds(scenario, state, ownCharge), name)}
+        </p>
+      )}
       {d.trigger === 'end:turn' && <EndOfTurnNote />}
       <div className="stack">
         {groups.map((g) => {
@@ -180,6 +230,7 @@ export function ReactionPrompt({ d }: { d: Extract<Decision, { kind: 'reaction' 
                 </button>
               )}
               {g.effect && <p className="react-effect">{g.effect}</p>}
+              {chargeLine(g)}
               {isOpen && !only && (
                 <div className="react-units">
                   <p className="react-hint">
@@ -297,6 +348,9 @@ function RowLabel({ name, who, cost }: { name: string; who: string; cost: number
     </>
   );
 }
+
+const isCounterCharge = (c: ReactionChoice) =>
+  c.action.t === 'command' && c.action.command === 'counterCharge';
 
 /** False for a row that one tap can use: it has a single unit, and at most one target. */
 function needsUnit(g: ReactionGroup): boolean {
