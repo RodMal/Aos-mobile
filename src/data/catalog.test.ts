@@ -26,6 +26,7 @@ describe('game data', () => {
     expect(FACTIONS.nighthaunt.dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['lumineth-realm-lords'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['idoneth-deepkin'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS['flesh-eater-courts'].dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -41,6 +42,7 @@ describe('game data', () => {
       FACTIONS.nighthaunt,
       FACTIONS['lumineth-realm-lords'],
       FACTIONS['idoneth-deepkin'],
+      FACTIONS['flesh-eater-courts'],
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -63,6 +65,7 @@ describe('game data', () => {
       FACTIONS.nighthaunt,
       FACTIONS['lumineth-realm-lords'],
       FACTIONS['idoneth-deepkin'],
+      FACTIONS['flesh-eater-courts'],
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -149,6 +152,34 @@ describe('parsing', () => {
     expect(base('Thrynn on War Throne')).toEqual(throne);
     expect(base('High Kyng Valankrom')).toEqual(throne);
     expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
+  });
+
+  it('holds the whole Flesh-eater Courts range, its own lores included (FE1)', () => {
+    const f = FACTIONS['flesh-eater-courts'];
+    expect(f.warscrolls.length).toBe(32);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(72);
+    expect(f.battleTraits.map((t) => t.name)).toEqual([
+      'Royal Blood',
+      'Summon Loyal Subjects',
+      'Muster Guard',
+      'Feeding Frenzy',
+      'A Kingdom Deluded',
+      'A Glorious Banquet',
+      'A Splendid Pageant',
+    ]);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Royal Menagerie',
+      'Knightly Echelon',
+      'The Royal Hunt',
+      'Lords of the Manor',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 3],
+      ['Artefacts of Power', 6],
+      ['Noble Pursuits', 3],
+    ]);
+    for (const lore of ['Lore of Madness', 'Rites of Delusion', 'Manifested Insanity'])
+      expect(LORES.find((l) => l.name === lore)?.abilities.length, lore).toBe(3);
   });
 
   it('holds the whole Idoneth Deepkin range, its own lores included (ID1)', () => {

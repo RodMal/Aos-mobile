@@ -27,6 +27,7 @@ const FACTIONS = [
   'nighthaunt',
   'lumineth-realm-lords',
   'idoneth-deepkin',
+  'flesh-eater-courts',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';

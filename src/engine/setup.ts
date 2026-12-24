@@ -96,77 +96,112 @@ export function deployArmies(scenario: Scenario): UnitState[] {
     }
     candidates.sort((a, b) => a.key - b.key);
 
-    // Biggest units first: they are the hardest to fit.
-    const order = [...scenario.armies[player].units].sort(
+    // Biggest units first: they are the hardest to fit. When that leaves no room (three units of
+    // forty Crypt Ghouls and a big monster in a narrow territory), the widest bases go first.
+    const before = placed.length;
+    const width = (u: Scenario['armies'][number]['units'][number]) =>
+      footprintOuterRadius(baseFootprint(u.profile.models[0]!.base, 0, 0, 0));
+    const byModels = [...scenario.armies[player].units].sort(
       (a, b) => b.profile.models.length - a.profile.models.length || a.index - b.index,
     );
-    for (const armyUnit of order) {
-      const bases = armyUnit.profile.models.map((m) => m.base);
-      const frontage = defaultFrontage(bases.length);
-      let models: ModelState[] | null = null;
-      // The formation's shape around its centre: `reach` is how far any base extends, and
-      // `nearest` how close to the centre some base certainly comes. With the candidate's
-      // precomputed distances these settle most centres without testing every model. The
-      // margins keep borderline centres on the exact path, so the result is unchanged.
-      const shape = layoutFormation(bases, frontage, [0, 0], facing).map((t) => {
-        const fp = baseFootprint(t.base, 0, 0, t.rotation);
-        const inner =
-          fp.kind === 'polygon'
-            ? 0
-            : fp.kind === 'circle'
-              ? fp.r
-              : fp.kind === 'ellipse'
-                ? Math.min(fp.rx, fp.ry)
-                : Math.min(fp.hw, fp.hh);
-        const d = Math.hypot(t.x, t.y);
-        return { far: d + footprintOuterRadius(fp), near: d - inner };
-      });
-      const reach = Math.max(...shape.map((m) => m.far));
-      const nearest = Math.min(...shape.map((m) => m.near));
-      const gap = battlefield.deployGapFromEnemyTerritory;
-      for (const c of candidates) {
-        // Some base is certainly too close to enemy territory.
-        if (c.enemyDist + nearest < gap - MARGIN) continue;
-        // No base can be inside own territory.
-        if (!c.ownInside && c.ownEdge > reach + MARGIN) continue;
-        const clearOfEnemy = c.enemyDist - reach >= gap + MARGIN;
-        const insideOwn = c.ownInside && c.ownEdge - reach >= MARGIN;
-        const tokens = layoutFormation(bases, frontage, [c.x, c.y], facing);
-        const fps = tokens.map((t) => baseFootprint(t.base, t.x, t.y, t.rotation));
-        const legal = fps.every(
-          (fp) =>
-            (insideOwn || own.some((poly) => footprintInsidePolygon(fp, poly))) &&
-            (clearOfEnemy || enemy.every((poly) => footprintDistanceToPolygon(fp, poly) >= gap)) &&
-            !battlefield.terrain.some((t) => footprintOverlapsPolygon(fp, t.polygon)) &&
-            !placed.some((other) => footprintsOverlap(fp, other) || gapBelow(fp, other, 1)),
-        );
-        if (!legal) continue;
-        placed.push(...fps);
-        models = [];
-        for (const t of tokens) {
-          models[t.modelIndex] = { x: t.x, y: t.y, rot: t.rotation, alive: true };
+    const byWidth = [...byModels].sort((a, b) => width(b) - width(a));
+    const attempt = (order: typeof byModels, centres = candidates): UnitState[] | string => {
+      placed.length = before;
+      const made: UnitState[] = [];
+      for (const armyUnit of order) {
+        const bases = armyUnit.profile.models.map((m) => m.base);
+        let models: ModelState[] | null = null;
+        // The usual shape first; a big unit that finds no room for it (three of forty Crypt Ghouls)
+        // tries deeper and wider ones.
+        const usual = defaultFrontage(bases.length);
+        const frontages =
+          bases.length >= 20
+            ? [usual, ...[5, 4, 8, 12, 14, 20].filter((n) => n !== usual)]
+            : [usual];
+        for (const frontage of frontages) {
+          if (models) break;
+          // The formation's shape around its centre: `reach` is how far any base extends, and
+          // `nearest` how close to the centre some base certainly comes. With the candidate's
+          // precomputed distances these settle most centres without testing every model. The
+          // margins keep borderline centres on the exact path, so the result is unchanged.
+          const shape = layoutFormation(bases, frontage, [0, 0], facing).map((t) => {
+            const fp = baseFootprint(t.base, 0, 0, t.rotation);
+            const inner =
+              fp.kind === 'polygon'
+                ? 0
+                : fp.kind === 'circle'
+                  ? fp.r
+                  : fp.kind === 'ellipse'
+                    ? Math.min(fp.rx, fp.ry)
+                    : Math.min(fp.hw, fp.hh);
+            const d = Math.hypot(t.x, t.y);
+            return { far: d + footprintOuterRadius(fp), near: d - inner };
+          });
+          const reach = Math.max(...shape.map((m) => m.far));
+          const nearest = Math.min(...shape.map((m) => m.near));
+          const gap = battlefield.deployGapFromEnemyTerritory;
+          for (const c of centres) {
+            // Some base is certainly too close to enemy territory.
+            if (c.enemyDist + nearest < gap - MARGIN) continue;
+            // No base can be inside own territory.
+            if (!c.ownInside && c.ownEdge > reach + MARGIN) continue;
+            const clearOfEnemy = c.enemyDist - reach >= gap + MARGIN;
+            const insideOwn = c.ownInside && c.ownEdge - reach >= MARGIN;
+            const tokens = layoutFormation(bases, frontage, [c.x, c.y], facing);
+            const fps = tokens.map((t) => baseFootprint(t.base, t.x, t.y, t.rotation));
+            const legal = fps.every(
+              (fp) =>
+                (insideOwn || own.some((poly) => footprintInsidePolygon(fp, poly))) &&
+                (clearOfEnemy ||
+                  enemy.every((poly) => footprintDistanceToPolygon(fp, poly) >= gap)) &&
+                !battlefield.terrain.some((t) => footprintOverlapsPolygon(fp, t.polygon)) &&
+                !placed.some((other) => footprintsOverlap(fp, other) || gapBelow(fp, other, 1)),
+            );
+            if (!legal) continue;
+            placed.push(...fps);
+            models = [];
+            for (const t of tokens) {
+              models[t.modelIndex] = { x: t.x, y: t.y, rot: t.rotation, alive: true };
+            }
+            break;
+          }
         }
-        break;
+        if (!models) return armyUnit.profile.name;
+        made.push({
+          id: `${player}:${armyUnit.index}`,
+          owner: player,
+          profileId: armyUnit.profile.id,
+          name: armyUnit.profile.name,
+          armyIndex: armyUnit.index,
+          models,
+          damage: 0,
+          status: 'battlefield',
+          moved: null,
+          charged: false,
+          shot: false,
+          fought: false,
+          chargeDeclared: false,
+          commandUsed: null,
+          allOutAttack: false,
+        });
       }
-      if (!models) throw new Error(`no room to deploy ${armyUnit.profile.name}`);
-      units.push({
-        id: `${player}:${armyUnit.index}`,
-        owner: player,
-        profileId: armyUnit.profile.id,
-        name: armyUnit.profile.name,
-        armyIndex: armyUnit.index,
-        models,
-        damage: 0,
-        status: 'battlefield',
-        moved: null,
-        charged: false,
-        shot: false,
-        fought: false,
-        chargeDeclared: false,
-        commandUsed: null,
-        allOutAttack: false,
-      });
-    }
+      return made;
+    };
+    let deployed = attempt(byModels);
+    if (typeof deployed === 'string') deployed = attempt(byWidth);
+    // Last of all, packed from one end of the territory to the other.
+    if (typeof deployed === 'string')
+      deployed = attempt(
+        byModels,
+        [...candidates].sort((a, b) => a.y - b.y || a.key - b.key),
+      );
+    if (typeof deployed === 'string')
+      deployed = attempt(
+        byWidth,
+        [...candidates].sort((a, b) => a.y - b.y || a.key - b.key),
+      );
+    if (typeof deployed === 'string') throw new Error(`no room to deploy ${deployed}`);
+    units.push(...deployed);
   }
   return units.sort((a, b) => a.owner - b.owner || a.armyIndex - b.armyIndex);
 }

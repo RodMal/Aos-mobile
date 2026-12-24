@@ -31,6 +31,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 13. Nighthaunt, the ninth faction (owner, 2026-12-22: "Add nighthaunt as the next faction"): plan in `docs/factions/nighthaunt.md`, tasks NH1 to NH9, beside Seraphon. **Done 2026-12-22**: all 86 audited abilities implemented, the owner's Quicksilver Gheists list built in, the NPC plays it (NH8). With it came the battle tactic card Scorched Earth (December 2026 update, SE1), for every army. The owner plays one game with it on a phone; each issue becomes a backlog task.
 14. Lumineth Realm-lords, the tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"): plan in `docs/factions/lumineth-realm-lords.md`, tasks LR1 to LR9. **Done 2026-12-23**: all 95 audited abilities implemented, a tournament winner's Aelementor Guardians list built in, the NPC plays it (LR8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 15. Idoneth Deepkin, the eleventh faction (owner, 2026-12-23: "followed by Idoneth Deepkin"): plan in `docs/factions/idoneth-deepkin.md`, tasks ID1 to ID8. **Done 2026-12-23**: all 78 audited abilities implemented, a tournament list built in, the NPC plays it (ID8). The owner plays one game with it on a phone; each issue becomes a backlog task.
+16. Flesh-eater Courts, the twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have nothing"): plan in `docs/factions/flesh-eater-courts.md`, tasks FE1 to FE8.
 
 ## Army lists
 
@@ -42,3 +43,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Nighthaunt:** the owner's Quicksilver Gheists list (1960 points, 82 models). In `src/data/lists.ts`.
 - **Lumineth Realm-lords:** Aelementor Guardians, an undefeated tournament list of late October 2026 (2000 points, 40 models). In `src/data/lists.ts`.
 - **Idoneth Deepkin:** Akhelian Beastmasters, 6 wins of 8 at the World Championships of early December 2026, less ten Namarti Reavers to fit the December 2026 points (2000 points, 37 models). In `src/data/lists.ts`.
+- **Flesh-eater Courts:** The Royal Hunt, 6 wins of 8 at the World Championships of early December 2026 (2000 points, 130 models). In `src/data/lists.ts`.

@@ -38,6 +38,29 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
+Flesh-eater Courts (owner, 2026-12-23: "Go with flesh eater courts if you have nothing"; plan `docs/factions/flesh-eater-courts.md`; FE0 to FE3 are done).
+
+### FE4 Flesh-eater Courts battle traits, Charnel Throne, formations and enhancements
+
+- **After FE3**
+- **Tier**: opus
+- **Touches**: engine, rules
+- **Done when**: the rows marked FE4 in `docs/ABILITIES.md` are implemented, one test each.
+
+### FE5 to FE7 Flesh-eater Courts heroes, units, lores and manifestations
+
+- **After FE4**
+- **Tier**: opus
+- **Touches**: engine, rules
+- **Done when**: the rows marked FE5, FE6 and FE7 are implemented, one test each.
+
+### FE8 The NPC plays Flesh-eater Courts
+
+- **After FE7**
+- **Tier**: opus
+- **Touches**: ai, rules, docs
+- **Done when**: playbook steps 5 and 6; results in `docs/NPC-HISTORY.md`.
+
 ### OM9 Five factions everywhere
 
 - **After OM8**

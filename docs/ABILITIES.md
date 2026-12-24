@@ -1417,6 +1417,144 @@ Audit of 2026-12-23 (ID2) at the pinned data. Counts: **78 implemented, 0 partly
 | Grasping Tendrils            | Incarnate of the Deep | 7496-ba44-98bd-da2f | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
 | Wild Form                    | Incarnate of the Deep | cf59-e609-1520-5a5c | Implemented (ID7) | `src/rules/factions/idonethId7.test.ts` | ID7  |
 
+## Flesh-eater Courts: the full range
+
+Audit of 2026-12-23 (FE2) at the pinned data. Counts: **0 implemented, 0 partly, 104 missing** (104 rows; not in the Counts line at the top). Readings from I1000 are in `docs/factions/flesh-eater-courts.md`. The universal manifestation lores are shared and already audited.
+
+### Battle traits and the Charnel Throne
+
+| Ability                  | Source         | BSData id           | Status  | Evidence and gaps | Task |
+| ------------------------ | -------------- | ------------------- | ------- | ----------------- | ---- |
+| Royal Blood              |                | 553c-b735-f1c2-3160 | Missing |                   | FE4  |
+| Summon Loyal Subjects    |                | 90f3-2f42-7021-6c34 | Missing |                   | FE4  |
+| Muster Guard             |                | 4800-bf55-2c3e-a583 | Missing |                   | FE4  |
+| Feeding Frenzy           |                | 1e44-2af5-e615-9adc | Missing |                   | FE4  |
+| A Kingdom Deluded        |                | 616a-b307-3551-d5ee | Missing |                   | FE4  |
+| A Glorious Banquet       |                | c124-d108-88cd-cc6f | Missing |                   | FE4  |
+| A Splendid Pageant       |                | b76f-37ac-6e07-8d4e | Missing |                   | FE4  |
+| Steward of the Realm     | Charnel Throne | 823-22aa-15ae-dab6  | Missing |                   | FE4  |
+| Reigning Champion        | Charnel Throne | f90d-bef0-ea99-cb32 | Missing |                   | FE4  |
+| Ruler of All They Survey | Charnel Throne | 80a3-549f-ab42-bda6 | Missing |                   | FE4  |
+| Duty Calls               | Charnel Throne | d97e-2959-16ca-7c7f | Missing |                   | FE4  |
+
+### Battle formations
+
+| Ability              | Formation          | BSData id           | Status  | Evidence and gaps | Task |
+| -------------------- | ------------------ | ------------------- | ------- | ----------------- | ---- |
+| Indulge, My Pretties | Royal Menagerie    | 251-e2-1282-4e44    | Missing |                   | FE4  |
+| Sound the Charge     | Knightly Echelon   | ef22-66e4-2c51-1883 | Missing |                   | FE4  |
+| Like Snapping Hounds | The Royal Hunt     | dd54-f265-45a3-561d | Missing |                   | FE4  |
+| Raise the Banners    | Lords of the Manor | 26f0-7ab2-5f8e-28fa | Missing |                   | FE4  |
+
+### Enhancements
+
+| Ability                     | Table              | BSData id           | Status  | Evidence and gaps | Task |
+| --------------------------- | ------------------ | ------------------- | ------- | ----------------- | ---- |
+| Cruel Taskmaster            | Heroic Traits      | 1e2e-6527-227e-9c12 | Missing |                   | FE4  |
+| Stronger in Madness         | Heroic Traits      | a16b-19c-cacb-2d6e  | Missing |                   | FE4  |
+| Savage Beyond Reason        | Heroic Traits      | 16fd-e79c-b264-dc22 | Missing |                   | FE4  |
+| Fool's Cap                  | Artefacts of Power | 786b-14e0-c9d8-c0bf | Missing |                   | FE4  |
+| Flayed Flags                | Artefacts of Power | 7737-007a-f7f3-443e | Missing |                   | FE4  |
+| Ring of Nightmarish Visions | Artefacts of Power | 4feb-2469-ed59-7494 | Missing |                   | FE4  |
+| Charnel Vestments           | Artefacts of Power | 7118-9953-dcb9-ec3  | Missing |                   | FE4  |
+| The Grisly Pennant          | Artefacts of Power | 1afe-7b26-f6c5-ab1d | Missing |                   | FE4  |
+| The Splintered Femur        | Artefacts of Power | 96b4-989e-8ca0-5867 | Missing |                   | FE4  |
+| Homage and Fealty           | Noble Pursuits     | bad6-4fb5-e79a-2c36 | Missing |                   | FE4  |
+| Defenders of Chivalry       | Noble Pursuits     | 3ffa-8f3c-9827-5c77 | Missing |                   | FE4  |
+| Loyal Squires               | Noble Pursuits     | 3062-722d-a4c7-9db0 | Missing |                   | FE4  |
+
+### Lores and manifestations
+
+| Ability                     | Source               | BSData id           | Status  | Evidence and gaps | Task |
+| --------------------------- | -------------------- | ------------------- | ------- | ----------------- | ---- |
+| Summon Cadaverous Barricade | Manifested Insanity  | 4d2d-a175-8501-8810 | Missing |                   | FE7  |
+| Summon Chalice of Ushoran   | Manifested Insanity  | 4025-9e6d-8230-449b | Missing |                   | FE7  |
+| Summon Corpsemare Stampede  | Manifested Insanity  | e8dd-a418-d240-fa51 | Missing |                   | FE7  |
+| Excommunication             | Rites of Delusion    | c515-4f1c-c283-d27c | Missing |                   | FE7  |
+| Charnel Conviction          | Rites of Delusion    | a24f-fea1-66c8-3df  | Missing |                   | FE7  |
+| The Summerking's Favour     | Rites of Delusion    | a51c-6b0e-b9d6-e4ab | Missing |                   | FE7  |
+| Charnel Feast               | Lore of Madness      | c331-211f-d9d-887b  | Missing |                   | FE7  |
+| Deranged Transformation     | Lore of Madness      | a80d-5b7e-37bb-e246 | Missing |                   | FE7  |
+| Miasma of Madness           | Lore of Madness      | 2f2b-8132-cfae-f92d | Missing |                   | FE7  |
+| Grasping Hands              | Cadaverous Barricade | 3c2b-4cd7-d9eb-21a0 | Missing |                   | FE7  |
+| Trampled Underfoot          | Corpsemare Stampede  | 62af-fefd-b71-618f  | Missing |                   | FE7  |
+| Overflowing Gore            | Chalice of Ushoran   | 7f32-94af-b73d-8879 | Missing |                   | FE7  |
+
+### Heroes
+
+| Ability                    | Warscroll                                   | BSData id           | Status  | Evidence and gaps | Task |
+| -------------------------- | ------------------------------------------- | ------------------- | ------- | ----------------- | ---- |
+| Countless Servants         | Abhorrant Archregent                        | 4ced-13a-f87-f2e4   | Missing |                   | FE5  |
+| Musicians, Play!           | Abhorrant Archregent                        | 3bf4-5bf0-6739-68ff | Missing |                   | FE5  |
+| Insular Contemplations     | Abhorrant Cardinal                          | 2856-e35e-d2dc-9241 | Missing |                   | FE5  |
+| Banishing Liturgy          | Abhorrant Cardinal                          | d5d4-b625-9673-80ba | Missing |                   | FE5  |
+| Vassals, to Arms!          | Abhorrant Ghoul King                        | 85af-67ff-23e7-b2fb | Missing |                   | FE5  |
+| Code of Honour             | Abhorrant Ghoul King                        | 8a5d-ac8-6b1-4248   | Missing |                   | FE5  |
+| Necromantic Limits         | Abhorrant Ghoul King on Royal Terrorgheist  | 5094-3614-8694-7a1e | Missing |                   | FE5  |
+| Wicked Predator            | Abhorrant Ghoul King on Royal Terrorgheist  | e85d-bb17-3072-5e55 | Missing |                   | FE5  |
+| Ferocious Hunger           | Abhorrant Ghoul King on Royal Terrorgheist  | bf1b-63f8-a773-7305 | Missing |                   | FE5  |
+| A Majestic Menagerie       | Abhorrant Ghoul King on Royal Terrorgheist  | eaea-c407-37ea-0dd2 | Missing |                   | FE5  |
+| Necromantic Limits         | Abhorrant Ghoul King on Royal Zombie Dragon | b2a-6b78-4f3c-50e9  | Missing |                   | FE5  |
+| Monstrous Hunger           | Abhorrant Ghoul King on Royal Zombie Dragon | 1c3-f4fe-657a-d595  | Missing |                   | FE5  |
+| Draconic Terror            | Abhorrant Ghoul King on Royal Zombie Dragon | 9d6b-e632-39f1-4b1b | Missing |                   | FE5  |
+| For the Kingdom!           | Abhorrant Ghoul King on Royal Zombie Dragon | a76d-9719-4405-b0ce | Missing |                   | FE5  |
+| Lord of the Marches        | Abhorrant Gorewarden                        | 7577-bbdc-9dfd-5860 | Missing |                   | FE5  |
+| Trespassers!               | Abhorrant Gorewarden                        | 4b69-8151-5ae5-a8f4 | Missing |                   | FE5  |
+| Defenders of the Kingdom   | Abhorrant Gorewarden                        | 6d29-f54b-6066-392c | Missing |                   | FE5  |
+| Marshal of the Peasantry   | Crypt Ghast Courtier                        | 8bd9-8cd1-5095-df2a | Missing |                   | FE5  |
+| Knightly Exemplar          | Crypt Haunter Courtier                      | dbf8-5058-73b6-b674 | Missing |                   | FE5  |
+| Blessed Blood              | Crypt Haunter Courtier                      | fd68-a431-db8f-6b77 | Missing |                   | FE5  |
+| Mind-shattering Cacophony  | Crypt Infernal Courtier                     | eec2-25e0-52dd-c54d | Missing |                   | FE5  |
+| On Winged Steeds           | Crypt Infernal Courtier                     | e681-b2b3-a842-597d | Missing |                   | FE5  |
+| Arrest those Miscreants    | Grand Justice Gormayne                      | 6eb7-28db-b87-d03   | Missing |                   | FE5  |
+| Accusations of Regicide    | Grand Justice Gormayne                      | 4922-0ec9-fac1-4b3f | Missing |                   | FE5  |
+| Be Mine Eyes               | High Falconer Felgryn                       | 5771-7434-855d-8d3c | Missing |                   | FE5  |
+| Winged Reconnoitrer        | High Falconer Felgryn                       | 4cba-3e08-1919-7290 | Missing |                   | FE5  |
+| Sir Felgryn is Abroad!     | High Falconer Felgryn                       | 0bb1-dd2e-dad0-f89f | Missing |                   | FE5  |
+| Infected                   | Marrowscroll Herald                         | 1a3a-7639-c04-2aa8  | Missing |                   | FE5  |
+| The King's Entreaty        | Marrowscroll Herald                         | a8fc-646f-b789-c54c | Missing |                   | FE5  |
+| Battle Damaged             | Nagash, Supreme Lord of the Undead          | e8cf-1618-d6be-a884 | Missing |                   | FE5  |
+| The Staff of Power         | Nagash, Supreme Lord of the Undead          | bfb8-ece1-f289-7057 | Missing |                   | FE5  |
+| Hand of Dust               | Nagash, Supreme Lord of the Undead          | ed1e-5b4b-7b3d-133f | Missing |                   | FE5  |
+| Supreme Lord of the Undead | Nagash, Supreme Lord of the Undead          | c1ea-3098-8940-1e15 | Missing |                   | FE5  |
+| Invocation of Nagash       | Nagash, Supreme Lord of the Undead          | 8a56-829c-c47b-40ec | Missing |                   | FE5  |
+| Utter Contempt             | Nagash, Supreme Lord of the Undead          | 0bf6-04e5-5a8c-d2e8 | Missing |                   | FE5  |
+| Executioner's Entourage    | Royal Decapitator                           | c380-6fdd-ca11-1f5  | Missing |                   | FE5  |
+| Off With Their Head!       | Royal Decapitator                           | 770f-2e90-da03-17fa | Missing |                   | FE5  |
+| Executioner and Enforcer   | Royal Decapitator (Scourge of Aqshy)        | 9df6-3720-c64a-3adb | Missing |                   | FE5  |
+| Heads on Pikes             | Royal Decapitator (Scourge of Aqshy)        | 97d5-fb09-a091-6598 | Missing |                   | FE5  |
+| Battle Damaged             | Ushoran, Mortarch of Delusion               | ad57-f96d-b74c-32ef | Missing |                   | FE5  |
+| Shroudcage Fragment        | Ushoran, Mortarch of Delusion               | f4e7-62d2-5c6-97ff  | Missing |                   | FE5  |
+| Epicentre of Delusion      | Ushoran, Mortarch of Delusion               | 83d6-2d7e-fbe8-1e41 | Missing |                   | FE5  |
+| Glimpse of Delusion        | Ushoran, Mortarch of Delusion               | 510c-b21a-1880-adfd | Missing |                   | FE5  |
+| The One True King          | Ushoran, Mortarch of Delusion               | f935-33a5-da35-3c7c | Missing |                   | FE5  |
+
+### Other units
+
+| Ability                   | Warscroll                            | BSData id           | Status  | Evidence and gaps | Task |
+| ------------------------- | ------------------------------------ | ------------------- | ------- | ----------------- | ---- |
+| To Our Liege              | Crypt Flayers                        | fe3f-6a86-5416-d351 | Missing |                   | FE6  |
+| Royal Approval            | Crypt Ghouls                         | e9d9-c567-6a24-2531 | Missing |                   | FE6  |
+| Holy Blades of Bone       | Crypt Horrors                        | 4afc-66af-5f93-93c6 | Missing |                   | FE6  |
+| Royal Bodyguard           | Cryptguard                           | 592d-2d0-99bd-35cf  | Missing |                   | FE6  |
+| Elite Guardians           | Cryptguard                           | 1773-34d0-98c0-2136 | Missing |                   | FE6  |
+| Predator Knights          | Morbheg Knights                      | 330c-8364-7d14-c770 | Missing |                   | FE6  |
+| Hunter's Instincts        | Royal Beastflayers                   | 9c71-857a-1816-a766 | Missing |                   | FE6  |
+| Shriek of Terror          | Royal Terrorgheist                   | ec49-1863-79f7-85f0 | Missing |                   | FE6  |
+| Necromantic Limits        | Royal Terrorgheist                   | 81d8-888e-2a03-d4e6 | Missing |                   | FE6  |
+| Wicked Predator           | Royal Terrorgheist                   | 8e6b-51f9-5c2e-9ea8 | Missing |                   | FE6  |
+| Soaring Terror            | Royal Zombie Dragon                  | 375-ad1a-c0ec-cb9   | Missing |                   | FE6  |
+| On Rotten Wings           | Royal Zombie Dragon                  | 3cc-184-3478-d347   | Missing |                   | FE6  |
+| Necromantic Limits        | Royal Zombie Dragon                  | 6888-4b30-b09c-17e6 | Missing |                   | FE6  |
+| Quest to Slay the Monster | The Grymwatch                        | 007e-84e1-ce35-4324 | Missing |                   | FE6  |
+| Prime Cuts                | The Skinnerkin                       | 178e-757b-e058-20ef | Missing |                   | FE6  |
+| Dinner is Served          | The Skinnerkin                       | 7c44-def8-c312-d5c8 | Missing |                   | FE6  |
+| Victory Feast             | Varghulf Courtier                    | c391-9ffc-ac7a-a713 | Missing |                   | FE6  |
+| Beast                     | Varghulf Courtier                    | 8e01-c681-8a44-8f44 | Missing |                   | FE6  |
+| The Howling Saint         | Varghulf Courtier (Scourge of Aqshy) | dd31-22bb-6160-61a4 | Missing |                   | FE6  |
+| Beast                     | Varghulf Courtier (Scourge of Aqshy) | be82-468c-a7c1-dfdb | Missing |                   | FE6  |
+| Beast                     | Varghulf Courtier (Scourge of Aqshy) | 8e01-c681-8a44-8f44 | Missing |                   | FE6  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

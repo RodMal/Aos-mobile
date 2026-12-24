@@ -32,6 +32,7 @@ describe('pack discovery', () => {
         'nighthaunt',
         'lumineth-realm-lords',
         'idoneth-deepkin',
+        'flesh-eater-courts',
       ]);
   });
 
