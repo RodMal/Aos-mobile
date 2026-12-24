@@ -77,6 +77,9 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  answerResidualShocks,
+  askResidualShocks,
+  RESIDUAL_SHOCKS_KEY,
   commanderOptions,
   COMMANDER_OF_THE_SKIES_ID,
   useCommander,
@@ -929,6 +932,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   afterActionChoices(ctx, player) {
     askDeadlyCargo(ctx, player);
+    askResidualShocks(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -1094,6 +1098,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === MIGHT_KEY) answerMight(ctx, frame, ids);
     else if (frame.key === BLOT_TOAD_KEY) answerBlotToad(ctx, frame, ids);
     else if (frame.key === DEADLY_CARGO_KEY) answerDeadlyCargo(ctx, frame, ids);
+    else if (frame.key === RESIDUAL_SHOCKS_KEY) answerResidualShocks(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
