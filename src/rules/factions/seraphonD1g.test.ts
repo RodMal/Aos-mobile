@@ -53,6 +53,11 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  LORD_HALVE_EFFECT_ID,
+  answerLordHalve,
+  answerLordOfSpaceAndTime,
+  askLordOfSpaceAndTime,
+  storedTimePoints,
   ARCANE_DETERMINATION_ID,
   CAMOUFLAGE_EFFECT_ID,
   askResidualShocks,
@@ -2302,5 +2307,93 @@ describe('Golden Almanac (44dc-e00b-4874-831a; I638)', () => {
 
   it('is not offered while the bearer is in combat', () => {
     expect(options(field([30, 34]))).toHaveLength(0);
+  });
+});
+
+describe('Lord of Space and Time (0fce-6b65-a981-2c08; I639)', () => {
+  const lScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-lord-test',
+      title: 'Seraphon: Lord of Space and Time test',
+      units: [
+        {
+          name: 'Skink Starpriest',
+          regiment: 0,
+          general: true,
+          enhancements: ['Lord of Space and Time'],
+        },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const lEngine = createEngine(lScenario);
+  const ENEMY = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(lEngine, 1));
+    const at: Record<string, [number, number]> = {
+      '0:0': [30, 20],
+      '0:1': [22, 20],
+      '0:2': [30, 12],
+      '0:3': [38, 20],
+      '0:4': [30, 28],
+      '0:5': [70, 20],
+      [ENEMY]: [30, 36],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(lScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'endOfTurn' as GameState['phase'];
+    s.stack = [];
+    s.effects = [];
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: lScenario, s: state, events: [], rng: undefined as never }) as Ctx;
+  const topChoice = (s: GameState) => {
+    const top = s.stack[s.stack.length - 1];
+    return top?.t === 'packChoice' ? top : undefined;
+  };
+
+  it('stores a time point for each friendly unit that has not moved, then halves enemy Move', () => {
+    const s = field();
+    s.units['0:2']!.moved = 'normal' as GameState['units'][string]['moved'];
+    const ctx = ctxOf(s);
+    askLordOfSpaceAndTime(ctx, 0);
+    const first = topChoice(s)!;
+    expect(first.options.map((o) => o.id).sort()).toEqual(['0:1', '0:3', '0:4']);
+    s.stack.pop();
+    answerLordOfSpaceAndTime(ctx, first, ['0:1', '0:3', '0:4']);
+    expect(storedTimePoints(s.units['0:0']!)).toBe(3);
+    expect(topChoice(s)).toBeUndefined();
+
+    // A later turn: 2 more points makes 5, and the halving is offered.
+    s.units['0:2']!.moved = null;
+    askLordOfSpaceAndTime(ctx, 0);
+    const again = topChoice(s)!;
+    s.stack.pop();
+    answerLordOfSpaceAndTime(ctx, again, ['0:1', '0:2']);
+    expect(storedTimePoints(s.units['0:0']!)).toBe(5);
+    const halve = topChoice(s)!;
+    expect(halve.options.map((o) => o.id)).toEqual([ENEMY]);
+    s.stack.pop();
+    answerLordHalve(ctx, halve, [ENEMY]);
+    const enemy = s.units[ENEMY]!;
+    const move = profileOf(lScenario, enemy).move;
+    expect(unitGrants(lScenario, s, enemy).moveBonus ?? 0).toBe(0);
+    s.active = 1;
+    expect(unitGrants(lScenario, s, enemy).moveBonus).toBe(-Math.floor(move / 2));
+    // The end of the opponent's turn ends it, and the ability is used up.
+    askLordOfSpaceAndTime(ctx, 0);
+    expect(s.effects!.some((e) => e.id === LORD_HALVE_EFFECT_ID)).toBe(false);
+    s.active = 0;
+    askLordOfSpaceAndTime(ctx, 0);
+    expect(topChoice(s)).toBeUndefined();
   });
 });
