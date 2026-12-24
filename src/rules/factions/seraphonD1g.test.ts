@@ -52,6 +52,7 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  GOLDEN_ALMANAC_ID,
   ARCANE_DETERMINATION_ID,
   CAMOUFLAGE_EFFECT_ID,
   askResidualShocks,
@@ -2234,5 +2235,72 @@ describe('Arcane Determination and Chameleonic Camouflage (2a28-4f56-456c-33b9, 
     placeUnit(aScenario, s, DRYADS_A, 30, 50);
     s.units[PRIEST_A]!.moved = 'normal';
     expect(seen(s)).toBe(true);
+  });
+});
+
+describe('Golden Almanac (44dc-e00b-4874-831a; I638)', () => {
+  const gScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-almanac-test',
+      title: 'Seraphon: Golden Almanac test',
+      units: [
+        { name: 'Skink Starpriest', regiment: 0, general: true, enhancements: ['Golden Almanac'] },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const gEngine = createEngine(gScenario);
+  const PRIEST_G = '0:0';
+  const SAURUS_G = '0:1';
+  const DRYADS_G = '1:6';
+  const field = (dryadsAt: [number, number]): GameState => {
+    const s = editable(startGame(gEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [PRIEST_G]: [30, 30],
+      [SAURUS_G]: [36, 30],
+      [DRYADS_G]: dryadsAt,
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(gScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'movement';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+  const options = (s: GameState) =>
+    gEngine
+      .unitOptions(s, PRIEST_G)
+      .filter((x) => x.t === 'ability' && x.abilityId === GOLDEN_ALMANAC_ID);
+
+  it('sets the bearer up near an edge, then a friendly unit within 6" of it, once a battle', () => {
+    const s = field([60, 60]);
+    const opts = options(s);
+    expect(opts.map((o) => (o.t === 'ability' ? o.targets : null))).toEqual([[], [SAURUS_G]]);
+    const r = gEngine.apply(s, {
+      t: 'ability',
+      unit: PRIEST_G,
+      abilityId: GOLDEN_ALMANAC_ID,
+      target: SAURUS_G,
+    });
+    const frames = r.state.stack.filter((f) => f.t === 'place');
+    expect(
+      frames.map((f) =>
+        f.t === 'place' ? [f.unit, f.relocate?.kind, f.relocate?.reach, f.minEnemyGap] : null,
+      ),
+    ).toEqual([
+      [SAURUS_G, 'emerge', 6, 9],
+      [PRIEST_G, 'edge', 9, 9],
+    ]);
+    const after = editable(r.state);
+    after.stack = [];
+    expect(options(after)).toHaveLength(0);
+  });
+
+  it('is not offered while the bearer is in combat', () => {
+    expect(options(field([30, 34]))).toHaveLength(0);
   });
 });
