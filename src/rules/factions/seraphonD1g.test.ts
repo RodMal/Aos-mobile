@@ -54,6 +54,9 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  answerStarlightPriests,
+  answerStarlightReturn,
+  askStarlightSummons,
   answerChosenHunter,
   askChosenHunter,
   LORD_HALVE_EFFECT_ID,
@@ -2488,5 +2491,90 @@ describe('Chosen Hunter (ec9-6cd1-3cd7-f94e; I640)', () => {
     const two = cEngine.apply(r.state, { t: 'choose', value: HUNTER }).state;
     expect(unitGrants(cScenario, two, two.units[HUNTER]!).runAndCharge).toBe(true);
     expect(unitGrants(cScenario, two, two.units[FAR]!).runAndCharge).toBeFalsy();
+  });
+});
+
+describe('Starlight Summons, Engine of the Gods (02a4-dfb7-e8e0-6f26; I641)', () => {
+  const sScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-starlight-test',
+      title: 'Seraphon: Starlight Summons test',
+      units: [
+        { name: 'Engine of the Gods', regiment: 0, general: true },
+        { name: 'Skink Starpriest', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(sScenario);
+  const ENGINE = '0:0';
+  const PRIEST = '0:1';
+  const SAURUS = '0:2';
+  const field = (): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [ENGINE]: [30, 20],
+      [PRIEST]: [38, 20],
+      [SAURUS]: [30, 30],
+      '1:6': [30, 56],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(sScenario, s, id, x, y);
+    s.active = 1;
+    s.stack = [];
+    s.players[0].usedOncePerTurn = [];
+    s.units[ENGINE]!.ritualPoints = 1;
+    s.units[PRIEST]!.ritualPoints = 4;
+    const saurus = s.units[SAURUS]!;
+    saurus.models[saurus.models.length - 1]!.alive = false;
+    saurus.models[saurus.models.length - 2]!.alive = false;
+    saurus.models[saurus.models.length - 3]!.alive = false;
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: sScenario, s: state, events: [], rng: undefined as never }) as Ctx;
+  const top = (s: GameState) => {
+    const f = s.stack[s.stack.length - 1];
+    return f?.t === 'packChoice' ? f : undefined;
+  };
+
+  it("moves priests' ritual points to the Engine (6 at most) and spends them on slain models, at the end of any turn", () => {
+    const s = field();
+    const ctx = ctxOf(s);
+    askStarlightSummons(ctx, 0);
+    const first = top(s)!;
+    expect(first.key).toBe('starlightSummonsPriests');
+    expect(first.options.map((o) => o.id)).toEqual([PRIEST]);
+    s.stack.pop();
+    answerStarlightPriests(ctx, first, [PRIEST]);
+    expect(s.units[ENGINE]!.ritualPoints).toBe(5);
+    expect(s.units[PRIEST]!.ritualPoints).toBe(0);
+    const second = top(s)!;
+    expect(second.key).toBe('starlightSummonsReturn');
+    expect(second.options.map((o) => o.id)).toContain(SAURUS);
+    s.stack.pop();
+    const health = profileOf(sScenario, s.units[SAURUS]!).health;
+    const before = s.units[SAURUS]!.models.filter((m) => m.alive).length;
+    answerStarlightReturn(ctx, second, [SAURUS]);
+    const back = s.units[SAURUS]!.models.filter((m) => m.alive).length - before;
+    expect(back).toBe(Math.min(3, Math.floor(5 / health)));
+    expect(s.units[ENGINE]!.ritualPoints).toBe(5 - back * health);
+    // Once per turn.
+    askStarlightSummons(ctx, 0);
+    expect(top(s)).toBeUndefined();
+  });
+
+  it('caps the Engine at 6 ritual points', () => {
+    const s = field();
+    s.units[ENGINE]!.ritualPoints = 4;
+    const ctx = ctxOf(s);
+    askStarlightSummons(ctx, 0);
+    const first = top(s)!;
+    s.stack.pop();
+    answerStarlightPriests(ctx, first, [PRIEST]);
+    expect(s.units[ENGINE]!.ritualPoints).toBe(6);
+    expect(s.units[PRIEST]!.ritualPoints).toBe(2);
   });
 });

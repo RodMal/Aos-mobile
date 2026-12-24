@@ -80,6 +80,9 @@ import {
   goldenAlmanacOptions,
   askLordOfSpaceAndTime,
   askChosenHunter,
+  askStarlightSummons,
+  answerStarlightPriests,
+  answerStarlightReturn,
   answerChosenHunter,
   answerLordOfSpaceAndTime,
   answerLordHalve,
@@ -948,6 +951,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askTepoksWill(ctx, player);
     troglodonEndOfTurn(ctx, player);
     askLordOfSpaceAndTime(ctx, player);
+    askStarlightSummons(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -1116,6 +1120,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'lordOfSpaceAndTime') answerLordOfSpaceAndTime(ctx, frame, ids);
     else if (frame.key === 'lordOfSpaceAndTimeHalve') answerLordHalve(ctx, frame, ids);
     else if (frame.key === 'chosenHunter') answerChosenHunter(ctx, frame, ids);
+    else if (frame.key === 'starlightSummonsPriests') answerStarlightPriests(ctx, frame, ids);
+    else if (frame.key === 'starlightSummonsReturn') answerStarlightReturn(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
