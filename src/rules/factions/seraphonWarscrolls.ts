@@ -94,7 +94,8 @@
  *   attacks of an enemy unit it damaged, for the rest of the turn (I635).
  * - Enhancements: Arcane Determination, +10 control score near a friendly Manifestation (I636);
  *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637);
- *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638).
+ *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638);
+ *   Lord of Space and Time, stored time points that halve enemy Move (I639).
  */
 import {
   abilitiesOf,
@@ -119,6 +120,7 @@ import {
   hasKeyword,
   isFactionTerrainUnit,
   modelsWithinRangeOf,
+  opponent,
   profileOf,
   unitsOf,
   unitDistance,
@@ -2928,3 +2930,179 @@ export function useGoldenAlmanac(ctx: Ctx, unit: UnitState, targetId: UnitId | u
 }
 
 registerAbility({ id: GOLDEN_ALMANAC_ID, name: 'Golden Almanac', kind: 'activated', bsdata: true });
+
+// ─── Enhancement: Lord of Space and Time ──────────────────────────────────────
+
+export const LORD_OF_SPACE_AND_TIME_ID = '0fce-6b65-a981-2c08';
+/** Lord of Space and Time's halved Move, laid on each enemy target. */
+export const LORD_HALVE_EFFECT_ID = '0fce-6b65-a981-2c08:halve';
+const LORD_TARGETS_KEY = 'lordOfSpaceAndTime';
+const LORD_HALVE_KEY = 'lordOfSpaceAndTimeHalve';
+const LORD_PICK_RANGE = 12;
+const LORD_HALVE_RANGE = 18;
+const LORD_POINTS_NEEDED = 5;
+const LORD_HALVE_TARGETS = 3;
+
+/** The bearer's stored time points. */
+export function storedTimePoints(unit: UnitState): number {
+  const v = unit.ext?.[SERAPHON_PACK_ID]?.timePoints;
+  return typeof v === 'number' ? v : 0;
+}
+
+function lordUsedUp(state: GameState, unit: UnitState): boolean {
+  return (state.players[unit.owner].usedOncePerBattle ?? []).includes(
+    `${LORD_OF_SPACE_AND_TIME_ID}:${unit.id}`,
+  );
+}
+
+/** Other friendly Seraphon units wholly within 12" of the bearer that have not moved this turn. */
+function lordTargets(scenario: Scenario, state: GameState, bearer: UnitState): UnitState[] {
+  return unitsOf(state, bearer.owner).filter(
+    (u) =>
+      u.id !== bearer.id &&
+      u.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, u) &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      u.moved === null &&
+      !u.charged &&
+      unitWhollyWithin(scenario, bearer, u, LORD_PICK_RANGE),
+  );
+}
+
+function lordHalveTargets(scenario: Scenario, state: GameState, bearer: UnitState): UnitState[] {
+  return unitsOf(state, opponent(bearer.owner)).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, u) &&
+      unitsWithin(scenario, bearer, u, LORD_HALVE_RANGE) &&
+      isUnitVisible(scenario, state, bearer, u),
+  );
+}
+
+function askLordHalve(ctx: Ctx, bearer: UnitState): void {
+  const enemies = lordHalveTargets(ctx.scenario, ctx.s, bearer);
+  if (storedTimePoints(bearer) < LORD_POINTS_NEEDED || enemies.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player: bearer.owner,
+    key: LORD_HALVE_KEY,
+    title: 'Lord of Space and Time',
+    prompt: `${bearer.name} has ${storedTimePoints(bearer)} stored time points. Pick up to 3 visible enemy units within 18" to halve their Move in your opponent's next turn. If you do, it cannot use this ability again.`,
+    options: enemies.map((e) => ({ id: e.id, label: e.name })),
+    min: 0,
+    max: Math.min(LORD_HALVE_TARGETS, enemies.length),
+    units: true,
+    defaults: [],
+    data: { unit: bearer.id },
+  });
+}
+
+/**
+ * The end of each turn: ends the halved Move laid by `player` once the opponent's turn is over, and
+ * at the end of `player`'s own turn asks each bearer of Lord of Space and Time for its targets
+ * (I639).
+ */
+export function askLordOfSpaceAndTime(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.active !== player) {
+    s.effects = (s.effects ?? []).filter(
+      (e) => !(e.id === LORD_HALVE_EFFECT_ID && e.owner === player),
+    );
+    return;
+  }
+  for (const bearer of unitsOf(s, player)) {
+    if (
+      bearer.status !== 'battlefield' ||
+      !hasAbility(scenario, bearer, LORD_OF_SPACE_AND_TIME_ID) ||
+      lordUsedUp(s, bearer)
+    ) {
+      continue;
+    }
+    const targets = lordTargets(scenario, s, bearer);
+    if (targets.length === 0) {
+      askLordHalve(ctx, bearer);
+      continue;
+    }
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: LORD_TARGETS_KEY,
+      title: 'Lord of Space and Time',
+      prompt: `Pick any number of friendly Seraphon units wholly within 12" of ${bearer.name} that have not used a Move ability this turn. It gains 1 stored time point for each.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: targets.length,
+      units: true,
+      defaults: targets.map((u) => u.id),
+      data: { unit: bearer.id },
+    });
+  }
+}
+
+export function answerLordOfSpaceAndTime(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const bearer = s.units[String(frame.data?.unit ?? '')];
+  if (!bearer || bearer.status !== 'battlefield') return;
+  const allowed = new Set(lordTargets(scenario, s, bearer).map((u) => u.id));
+  if (ids.some((id) => !allowed.has(id))) {
+    illegal(
+      'Lord of Space and Time: pick friendly Seraphon units wholly within 12" that have not moved.',
+    );
+  }
+  const points = storedTimePoints(bearer) + ids.length;
+  bearer.ext = {
+    ...bearer.ext,
+    [SERAPHON_PACK_ID]: { ...bearer.ext?.[SERAPHON_PACK_ID], timePoints: points },
+  };
+  ctx.events.push({
+    t: 'note',
+    text: `Lord of Space and Time: ${bearer.name} gains ${ids.length} stored time point${ids.length === 1 ? '' : 's'} (${points} in all).`,
+  });
+  askLordHalve(ctx, bearer);
+}
+
+export function answerLordHalve(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const bearer = s.units[String(frame.data?.unit ?? '')];
+  if (!bearer || ids.length === 0) return;
+  const allowed = new Set(lordHalveTargets(scenario, s, bearer).map((u) => u.id));
+  if (ids.length > LORD_HALVE_TARGETS || ids.some((id) => !allowed.has(id))) {
+    illegal('Lord of Space and Time: pick up to 3 visible enemy units within 18".');
+  }
+  const p = s.players[bearer.owner];
+  p.usedOncePerBattle = [
+    ...(p.usedOncePerBattle ?? []),
+    `${LORD_OF_SPACE_AND_TIME_ID}:${bearer.id}`,
+  ];
+  for (const id of ids) {
+    (s.effects ??= []).push({
+      id: LORD_HALVE_EFFECT_ID,
+      name: 'Lord of Space and Time',
+      sourceUnit: bearer.id,
+      targetUnit: id,
+      owner: bearer.owner,
+      expires: 'battle',
+    });
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `Lord of Space and Time: ${ids.map((id) => s.units[id]!.name).join(', ')} have their Move halved in the next turn.`,
+  });
+}
+
+registerAbility({
+  id: LORD_OF_SPACE_AND_TIME_ID,
+  name: 'Lord of Space and Time',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: LORD_HALVE_EFFECT_ID,
+  name: 'Lord of Space and Time',
+  kind: 'passive',
+  // Halved, rounding up, in the opponent's turn only; removed at the end of it (I639).
+  effectGrants: (eff, unit, scenario, state) =>
+    unit.id === eff.targetUnit && state.active !== eff.owner
+      ? { moveBonus: -Math.floor(profileOf(scenario, unit).move / 2) }
+      : {},
+});

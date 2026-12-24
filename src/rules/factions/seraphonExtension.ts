@@ -78,6 +78,9 @@ import {
   bloodroarAfterAction,
   crimsonFrenzyOptions,
   goldenAlmanacOptions,
+  askLordOfSpaceAndTime,
+  answerLordOfSpaceAndTime,
+  answerLordHalve,
   GOLDEN_ALMANAC_ID,
   useGoldenAlmanac,
   answerResidualShocks,
@@ -941,6 +944,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askAgileSkirmishers(ctx, player);
     askTepoksWill(ctx, player);
     troglodonEndOfTurn(ctx, player);
+    askLordOfSpaceAndTime(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -1106,6 +1110,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === BLOT_TOAD_KEY) answerBlotToad(ctx, frame, ids);
     else if (frame.key === DEADLY_CARGO_KEY) answerDeadlyCargo(ctx, frame, ids);
     else if (frame.key === RESIDUAL_SHOCKS_KEY) answerResidualShocks(ctx, frame, ids);
+    else if (frame.key === 'lordOfSpaceAndTime') answerLordOfSpaceAndTime(ctx, frame, ids);
+    else if (frame.key === 'lordOfSpaceAndTimeHalve') answerLordHalve(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
