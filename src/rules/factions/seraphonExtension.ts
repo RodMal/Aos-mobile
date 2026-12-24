@@ -77,6 +77,9 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  answerDeadlyCargo,
+  askDeadlyCargo,
+  DEADLY_CARGO_KEY,
   layBattleEffects,
   useWarspawned,
   warspawnedOptions,
@@ -921,6 +924,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     sunAcolytesAfterAction(ctx, player);
     bloodroarAfterAction(ctx, player);
   },
+  afterActionChoices(ctx, player) {
+    askDeadlyCargo(ctx, player);
+  },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
     askTepoksWill(ctx, player);
@@ -1080,6 +1086,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === GUIDED_BY_THE_STARS_KEY) answerGuidedByTheStars(ctx, frame, ids);
     else if (frame.key === MIGHT_KEY) answerMight(ctx, frame, ids);
     else if (frame.key === BLOT_TOAD_KEY) answerBlotToad(ctx, frame, ids);
+    else if (frame.key === DEADLY_CARGO_KEY) answerDeadlyCargo(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
