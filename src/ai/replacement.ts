@@ -10,7 +10,10 @@
 import { activeObjectives } from '../rules/core/objectives.js';
 import {
   controlScores,
+  aliveIndices,
   formPlacement,
+  HORDE,
+  HORDE_FRONTAGES,
   profileOf,
   unitCentre,
   type Action,
@@ -99,15 +102,19 @@ export function nearPointPlacement(
   reach: number,
 ): Placement | null {
   const goal = wantedObjectives(engine, state, unit.owner, unit)[0] ?? c;
-  for (let r = 0; r <= reach; r += 2) {
-    for (let a = 0; a < (r === 0 ? 1 : 360); a += 30) {
-      const centre = {
-        x: c.x + Math.cos((a * Math.PI) / 180) * r,
-        y: c.y + Math.sin((a * Math.PI) / 180) * r,
-      };
-      const facing = (Math.atan2(goal.y - centre.y, goal.x - centre.x) * 180) / Math.PI;
-      const p = formPlacement(engine.scenario, unit, centre, facing);
-      if (engine.checkPlacement(state, p).length === 0) return p;
+  // The usual shape first; a horde that finds no room for its long front ranks tries deeper blocks.
+  const fronts = aliveIndices(unit).length >= HORDE ? [undefined, ...HORDE_FRONTAGES] : [undefined];
+  for (const frontage of fronts) {
+    for (let r = 0; r <= reach; r += 2) {
+      for (let a = 0; a < (r === 0 ? 1 : 360); a += 30) {
+        const centre = {
+          x: c.x + Math.cos((a * Math.PI) / 180) * r,
+          y: c.y + Math.sin((a * Math.PI) / 180) * r,
+        };
+        const facing = (Math.atan2(goal.y - centre.y, goal.x - centre.x) * 180) / Math.PI;
+        const p = formPlacement(engine.scenario, unit, centre, facing, frontage);
+        if (engine.checkPlacement(state, p).length === 0) return p;
+      }
     }
   }
   return null;

@@ -29,6 +29,8 @@ import {
   DIST_EPS,
   facingTowards,
   formPlacement,
+  HORDE,
+  HORDE_FRONTAGES,
   modelFootprint,
   opponent,
   profileOf,
@@ -546,11 +548,17 @@ export function npcDeployPlacement(
   const open = candidates.filter((c) => !allFps.some((fp) => footprintToPoint(fp, c.x, c.y) <= 0));
 
   // Facing the enemy first, then the other three ways; a legal placement with a little air
-  // around it is preferred, then any legal one. Never an illegal placement: null when none.
-  for (const turn of [0, 90, 270, 180]) {
+  // around it is preferred, then any legal one. Never an illegal placement: null when none. A
+  // horde that finds no room for its long ranks tries deeper blocks, facing the enemy.
+  const shapes: { turn: number; frontage?: number }[] = [0, 90, 270, 180].map((turn) => ({ turn }));
+  if (profile.models.length >= HORDE) {
+    shapes.push(...HORDE_FRONTAGES.map((frontage) => ({ turn: 0, frontage })));
+  }
+  for (const { turn, frontage } of shapes) {
     let fallback: Placement | null = null;
     for (const c of open) {
-      const placement = formPlacement(scenario, unit, { x: c.x, y: c.y }, facing + turn);
+      const at = { x: c.x, y: c.y };
+      const placement = formPlacement(scenario, unit, at, facing + turn, frontage);
       const fps = placement.models.map((m) =>
         baseFootprint(profile.models[m.i]!.base, m.x, m.y, m.rot),
       );

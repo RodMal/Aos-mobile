@@ -525,6 +525,37 @@ function fightOrderPlan(
   };
 }
 
+/** What the last board looked like, and which of its units had room to charge there. */
+const CHARGE_ROOM = new WeakMap<Engine, { board: string; room: Map<UnitId, boolean> }>();
+
+/**
+ * `hasChargeRoom` on a 12, remembered while no model moves and no effect changes: the search is
+ * long for a unit of forty, and a charge phase asks it again at every decision.
+ */
+function roomToCharge(
+  engine: Engine,
+  state: GameState,
+  unit: UnitId,
+  opts: BehaviourOpts,
+): boolean {
+  const models = Object.values(state.units).flatMap((u) =>
+    u.status === 'battlefield'
+      ? [u.id, u.charged, ...u.models.flatMap((m) => (m.alive ? [m.x, m.y, m.rot] : [0]))]
+      : [],
+  );
+  const board = JSON.stringify([models, state.effects ?? [], opts]);
+  let last = CHARGE_ROOM.get(engine);
+  if (last?.board !== board) {
+    last = { board, room: new Map() };
+    CHARGE_ROOM.set(engine, last);
+  }
+  const known = last.room.get(unit);
+  if (known !== undefined) return known;
+  const room = hasChargeRoom(engine, state, unit, 12, opts);
+  last.room.set(unit, room);
+  return room;
+}
+
 /**
  * `player`'s units that could reach an enemy with a charge but have no room to end one, even on a
  * 12: other bases stand in the way. Declaring it would only throw the charge away.
@@ -540,7 +571,7 @@ export function walledOff(
       if (!engine.unitOptions(state, u.id).some((o) => o.t === 'charge')) return false;
       if (staysOutOfCombat(engine, state, u)) return false;
       const gap = nearestEnemy(engine, state, u, true)?.gap ?? Infinity;
-      return gap <= 12.5 && !hasChargeRoom(engine, state, u.id, 12, opts);
+      return gap <= 12.5 && !roomToCharge(engine, state, u.id, opts);
     })
     .map((u) => u.id);
 }

@@ -337,6 +337,9 @@ function maxFlatMove(unit: UnitState, p: Placement): number {
   return best;
 }
 
+/** A charge refused for this many models or fewer is worth mending. */
+const NEAR_MISS_MODELS = 3;
+
 /** Coherent frontages to try when re-forming a unit of `n` models for a charge. */
 function chargeFrontages(n: number): number[] {
   if (n <= 1) return [1];
@@ -368,10 +371,30 @@ function smartChargePlacement(
   let checks = 0;
   let nearMiss: { placement: Placement; badModels: number[] } | null = null;
 
+  const others = Object.values(state.units)
+    .filter((u) => u.id !== unitId && u.status === 'battlefield' && u.aboard?.on !== unitId)
+    .flatMap((u) => blockingFootprints(engine.scenario, u));
+  const landsOnOthers = (p: Placement): boolean => {
+    let on = 0;
+    for (const m of p.models) {
+      const fp = modelFootprint(engine.scenario, unit, m.i, m);
+      const r = footprintOuterRadius(fp);
+      const hit = others.some(
+        (o) =>
+          Math.hypot(o.cx - fp.cx, o.cy - fp.cy) < r + footprintOuterRadius(o) &&
+          footprintsOverlap(fp, o),
+      );
+      if (hit && ++on > NEAR_MISS_MODELS) return true;
+    }
+    return false;
+  };
   const tryCheck = (p: Placement): Placement | null => {
     if (checks >= MAX_CHECKS) return null;
     if (maxFlatMove(unit, p) > allowance + 1e-6) return null;
     checks++;
+    // More models on top of others than a near miss can have: no need for the full check, which
+    // looks for a way round for every model.
+    if (p.models.length > NEAR_MISS_MODELS && landsOnOthers(p)) return null;
     const v = engine.checkPlacement(state, p);
     if (v.length === 0) return p;
     // Record compact near-misses (only overlap/blocked/too_far on <= 3 models, already in charge range).
@@ -382,7 +405,7 @@ function smartChargePlacement(
       const bad = [...new Set(v.flatMap((x) => x.models ?? []))];
       if (
         bad.length > 0 &&
-        bad.length <= 3 &&
+        bad.length <= NEAR_MISS_MODELS &&
         (!nearMiss || bad.length < nearMiss.badModels.length)
       ) {
         nearMiss = { placement: p, badModels: bad };
