@@ -13,6 +13,7 @@ import { configForArmy, NpcConfigSchema, type NpcConfig } from './params/schema.
 import './sylvanethNpc.js';
 import './nighthauntNpc.js';
 import './luminethNpc.js';
+import './fleshEaterNpc.js';
 import './idonethNpc.js';
 
 export { NpcConfigSchema, type NpcConfig } from './params/schema.js';

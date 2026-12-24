@@ -379,8 +379,8 @@ delusion(
 export const LORD_OF_THE_MARCHES_ID = '7577-bbdc-9dfd-5860';
 export const TRESPASSERS_ID = '4b69-8151-5ae5-a8f4';
 export const DEFENDERS_ID = '6d29-f54b-6066-392c';
-const PATROL_KEY = 'fePatrol';
-const TRESPASS_KEY = 'feTrespass';
+export const PATROL_KEY = 'fePatrol';
+export const TRESPASS_KEY = 'feTrespass';
 const PATROL_SIZE = 2;
 const TARGET_GAP = 6;
 const OTHERS_GAP = 9;

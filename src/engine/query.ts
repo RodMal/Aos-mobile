@@ -489,6 +489,11 @@ export function formPlacement(
   };
 }
 
+/** A unit this large may find no room for its usual two long ranks. */
+export const HORDE = 20;
+/** The deeper shapes it then tries, by the models in its front rank. */
+export const HORDE_FRONTAGES: readonly number[] = [10, 8, 6];
+
 /** A sensible front-rank width for a unit of `n` models. */
 export function defaultFrontage(n: number): number {
   if (n <= 3) return n;
