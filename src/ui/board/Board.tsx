@@ -5,6 +5,7 @@ import {
   modelFootprint,
   unitCentre,
   drawnFootprints,
+  pointInReach,
   type GameState,
 } from '../../engine/index.js';
 import { scenario, engine } from '../game/engine.js';
@@ -34,6 +35,7 @@ import {
   UnitsLayer,
 } from './layers.js';
 import { MeasureLayer } from './MeasureLayer.js';
+import { PointPickLayer } from './PointPickLayer.js';
 import { useGestures, type GestureHandlers, type GestureRefs } from './useGestures.js';
 import {
   centreOn,
@@ -304,6 +306,14 @@ export function Board() {
         }
         if (ui.abilityPick) {
           const picking = ui.abilityPick;
+          // A point on the battlefield (Crest of Chotec): any spot within the ability's range.
+          if (picking.option.t === 'ability' && picking.option.pointRange !== undefined) {
+            const caster = state.units[picking.unit];
+            if (caster && pointInReach(scenario, caster, at.x, at.y, picking.option.pointRange)) {
+              ui.setAbilityPick({ ...picking, point: { x: at.x, y: at.y } });
+            }
+            return;
+          }
           const legal = new Set(picking.option.targets ?? []);
           const hits = hitTest(
             units.filter((u) => legal.has(u.key)),
@@ -470,6 +480,7 @@ export function Board() {
         <ArrowLayer />
         <LabelsLayer rot={rot} />
         <StrikeLabels rot={rot} />
+        <PointPickLayer />
         <MeasureLayer rot={rot} />
       </g>
     </svg>

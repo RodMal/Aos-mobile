@@ -213,6 +213,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Reptilian Instincts           | Scar-Veteran on Aggradon (SoA)   | c670-c497-9b7f-c7ef | Implemented | `seraphonD1g.test.ts`; I852                                  | D1g  |
 | Arcane Receptivity            | Heroic trait                     | 5e50-d938-39d2-19a6 | Implemented | `seraphonD1g.test.ts`; I853                                  | D1g  |
 | Calm and Collected            | Heroic trait                     | c80c-5bca-cd5b-a7e7 | Implemented | `seraphonD1g.test.ts`; I854                                  | D1g  |
+| Crest of Chotec               | Artefact                         | 9326-d3d7-11ca-be2c | Implemented | `seraphonD1g.test.ts`; I855                                  | D1g  |
 | Battle Damaged                | Engine of the Gods               | fa62-d893-f4fe-2fd5 | Implemented | `seraphonD1g.test.ts`                                        | D1g  |
 | Battle Damaged                | Skink Oracle on Troglodon        | eb1a-77ee-85cb-e72d | Implemented | `seraphonD1g.test.ts`                                        | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |

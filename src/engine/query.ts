@@ -11,6 +11,7 @@ import {
   layoutFormation,
   type Footprint,
   trunkFootprint,
+  pointFootprint,
 } from '../geom/index.js';
 import type { GameState, Placement, PlayerId, Scenario, UnitId, UnitState } from './types.js';
 
@@ -518,4 +519,23 @@ export function shiftPlacement(placement: Placement, dx: number, dy: number): Pl
     unit: placement.unit,
     models: placement.models.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })),
   };
+}
+
+/**
+ * True when (`x`, `y`) is on the battlefield and within `range` inches of `unit` (its closest
+ * base): a legal point for an ability with `UnitOption.pointRange` (Crest of Chotec).
+ */
+export function pointInReach(
+  scenario: Scenario,
+  unit: UnitState,
+  x: number,
+  y: number,
+  range: number,
+): boolean {
+  const { width, height } = scenario.battlefield;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > width || y > height) {
+    return false;
+  }
+  const fps = unitFootprints(scenario, unit);
+  return fps.length > 0 && footprintsDistance([pointFootprint(x, y)], fps) <= range;
 }
