@@ -1,5 +1,5 @@
 /** Which rolls get a dice moment (UX8): charges, and spells that are hard to cast. Pure. */
-import type { GameEvent, GameState, PlayerId } from '../../engine/index.js';
+import type { GameEvent, GameState, PlayerId, UnitId } from '../../engine/index.js';
 
 export interface DiceMoment {
   /** Changes with every roll, so the same result twice is two moments. */
@@ -17,10 +17,14 @@ export interface DiceMoment {
 /** The casting value from which a spell is big enough for a moment. */
 export const BIG_SPELL = 7;
 
-/** The last roll in `events` worth a moment, or null. */
+/**
+ * The last roll in `events` worth a moment, or null. `chargeNeeds`: how many dice a unit's charge
+ * rolls and what they had to add up to, for a charge that failed.
+ */
 export function diceMoment(
   events: readonly GameEvent[],
   units: GameState['units'],
+  chargeNeeds?: (unit: UnitId) => { dice: number; need: number } | null,
 ): Omit<DiceMoment, 'nonce'> | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!;
@@ -28,11 +32,15 @@ export function diceMoment(
       const unit = units[e.unit];
       if (!unit) continue;
       const dice = e.oneDie ? [e.dice[0]] : [...e.dice];
+      const total = dice.reduce((a, b) => a + b, 0);
+      // Said only where the dice shown are the whole roll and the numbers bear it out.
+      const needs = e.success ? null : (chargeNeeds?.(e.unit) ?? null);
+      const short = needs?.dice === dice.length && total < needs.need;
       return {
         title: `${unit.name}: charge`,
         dice,
-        total: dice.reduce((a, b) => a + b, 0),
-        verdict: e.success ? 'In range' : 'Charge failed',
+        total,
+        verdict: e.success ? 'In range' : `Charge failed${short ? `, needed ${needs!.need}` : ''}`,
         good: e.success,
         player: unit.owner,
       };

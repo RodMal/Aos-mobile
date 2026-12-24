@@ -1,5 +1,5 @@
 /** The app shell: top bar, battlefield, bottom sheet, drawers and prompts. */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Board } from './board/Board.js';
 import { ArmyRules } from './drawers/ArmyRules.js';
 import { BattleplanDrawer } from './drawers/BattleplanDrawer.js';
@@ -10,7 +10,8 @@ import { TacticsDrawer } from './drawers/TacticsDrawer.js';
 import { startAttack } from './game/actions.js';
 import { beginDraft, isChameleon } from './game/draftActions.js';
 import { engine } from './game/engine.js';
-import { useDecision, useGameState, useHuman } from './game/hooks.js';
+import { homeUnits } from './game/homeUnits.js';
+import { useDecision, useGameState, useHuman, useHumanDecision } from './game/hooks.js';
 import { useGame } from './game/instance.js';
 import { PACE_MS, useSettings } from './game/settings.js';
 import { useUi } from './game/uiStore.js';
@@ -114,6 +115,32 @@ function useNpcCamera(): void {
   }, [focus]);
 }
 
+/** The sheet takes its new height first: the board keeps clear of it. */
+const SETTLE_MS = 60;
+
+/**
+ * Each of the player's phases opens with the units it is about in view. Between the fights of one
+ * phase the camera stays on the last one, unless no unit that can fight is in view any more.
+ */
+function useHomeCamera(): void {
+  const state = useGameState();
+  const human = useHuman();
+  const kind = useHumanDecision()?.kind;
+  const gameId = useGame((s) => s.gameId);
+  const opened = useRef('');
+  useEffect(() => {
+    if (kind !== 'main' && kind !== 'fightPick') return;
+    const phase = `${gameId}:${state.round}:${state.turnIndex}:${state.phase}`;
+    if (kind === 'main' && opened.current === phase) return;
+    const timer = setTimeout(() => {
+      const enough = opened.current === phase ? 'one' : 'all';
+      opened.current = phase;
+      useUi.getState().moveCamera({ kind: 'home', ...homeUnits(engine, state, human), enough });
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [kind, state, human, gameId]);
+}
+
 /** The scores of the turn that just ended first, then whatever the player must answer next. */
 function SummaryThenPrompts() {
   const { latest, dismiss } = useTurnSummary();
@@ -131,6 +158,7 @@ function Game() {
   useDecisionSync();
   useNpc();
   useNpcCamera();
+  useHomeCamera();
   useKeyboard();
   const drawer = useUi((s) => s.drawer);
   const gameId = useGame((s) => s.gameId);

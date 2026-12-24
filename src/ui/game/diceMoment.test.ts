@@ -34,6 +34,15 @@ describe('diceMoment', () => {
     expect(diceMoment([one], units)).toMatchObject({ dice: [2], total: 2, good: false });
   });
 
+  it('says what a failed charge needed, when the dice shown bear it out', () => {
+    const roll: GameEvent = { t: 'chargeRoll', unit: '0:1', dice: [4, 3], success: false };
+    const verdict = (dice: number, need: number) =>
+      diceMoment([roll], units, () => ({ dice, need }))!.verdict;
+    expect(verdict(2, 9)).toBe('Charge failed, needed 9');
+    expect(verdict(3, 9)).toBe('Charge failed');
+    expect(verdict(2, 6)).toBe('Charge failed');
+  });
+
   it('shows a big spell with its bonus, and leaves small and fixed casts to the log', () => {
     expect(diceMoment([cast({})], units)).toMatchObject({
       title: "Lord Kroak: Comet's Call (7+)",

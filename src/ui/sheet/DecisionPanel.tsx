@@ -1,11 +1,11 @@
 /** Nothing selected: the current decision in words and its one obvious button. */
 import { useMemo } from 'react';
 import { aliveCount, unitsOf, type Decision, type UnitOption } from '../../engine/index.js';
-import { ambushUnits } from '../../engine/reserve.js';
 import { useUnitNames } from '../board/layers.js';
 import { dispatch, endPhase, optionLabel, phaseName } from '../game/actions.js';
 import { engine, playerName, scenario } from '../game/engine.js';
 import { useDecision, useGameState, useHuman } from '../game/hooks.js';
+import { readyUnits } from '../game/homeUnits.js';
 import { scoreNow } from '../game/scoreNow.js';
 import { useUi } from '../game/uiStore.js';
 import { TacticsPanel } from '../drawers/TacticsDrawer.js';
@@ -110,16 +110,7 @@ function describe(d: Decision, human: 0 | 1): { title: string; hint: string } {
 export function ReadyUnits({ label, only }: { label: string; only?: 'fight' }) {
   const state = useGameState();
   const human = useHuman();
-  const ready = useMemo(
-    () =>
-      [...unitsOf(state, human), ...ambushUnits(state, human)].filter((u) => {
-        const options = engine.unitOptions(state, u.id);
-        // "Can fight" lists fighters only: a unit with just a combat ability (Rhythm of the
-        // Chase) is not waiting to be picked.
-        return only ? options.some((o) => o.t === only) : options.length > 0;
-      }),
-    [state, human, only],
-  );
+  const ready = useMemo(() => readyUnits(engine, state, human, only), [state, human, only]);
   const names = useUnitNames(state);
   if (ready.length === 0) return null;
   const choose = (id: string) => {

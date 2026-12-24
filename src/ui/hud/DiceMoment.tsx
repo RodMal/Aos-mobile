@@ -4,7 +4,9 @@
  * it was meant to do.
  */
 import { useEffect, useState } from 'react';
+import { chargeOdds } from '../game/chargeOdds.js';
 import { diceMoment, type DiceMoment as Moment } from '../game/diceMoment.js';
+import { scenario } from '../game/engine.js';
 import { useHuman } from '../game/hooks.js';
 import { useGame } from '../game/instance.js';
 import { useSettings } from '../game/settings.js';
@@ -48,7 +50,10 @@ function useDiceWatch(): void {
       // Only a new action of the game being played: not a resumed game, a new one or an undo.
       if (now.gameId !== before.gameId || h.length !== was.length + 1) return;
       const last = h[h.length - 1]!;
-      const roll = diceMoment(last.events, last.before.units);
+      const roll = diceMoment(last.events, last.before.units, (id) => {
+        const { dice, targets } = chargeOdds(scenario, last.before, last.before.units[id]!);
+        return targets[0] ? { dice, need: targets[0].need } : null;
+      });
       if (roll) useUi.getState().setDice({ ...roll, nonce: ++nonce });
     });
   }, [wanted]);
