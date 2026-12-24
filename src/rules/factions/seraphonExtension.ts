@@ -75,6 +75,13 @@ import { huanchiStartOfPhase } from './seraphonLores.js';
 import {
   DEVOUR_ID,
   devourOptions,
+  bloodroarAfterAction,
+  crimsonFrenzyOptions,
+  noxiousRoarOptions,
+  NOXIOUS_ROAR_ID,
+  troglodonEndOfTurn,
+  useNoxiousRoar,
+  CRIMSON_FRENZY_ID,
   ENFORCER_IDS,
   enforcerOptions,
   ENVENOMED_ID,
@@ -106,6 +113,7 @@ import {
   envenomedAfterAction,
   envenomedOptions,
   useDevour,
+  useCrimsonFrenzy,
   useEnforcer,
   useEnvenomed,
   useWings,
@@ -899,10 +907,12 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     invigoratedAfterAction(ctx, player);
     scorchingSplashAfterAction(ctx, player);
     sunAcolytesAfterAction(ctx, player);
+    bloodroarAfterAction(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
     askTepoksWill(ctx, player);
+    troglodonEndOfTurn(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -931,6 +941,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...titanicSlamOptions(scenario, state, u),
         ...enforcerOptions(scenario, state, u),
         ...devourOptions(scenario, state, u),
+        ...crimsonFrenzyOptions(scenario, state, u),
+        ...noxiousRoarOptions(scenario, state, u),
         ...cunningSkirmishersOptions(scenario, state, u),
         ...furyOfThePackOptions(scenario, state, u),
         ...leapingHorrorOptions(scenario, state, u),
@@ -984,6 +996,12 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case DEVOUR_ID:
         useDevour(ctx, unit, action.target);
+        return true;
+      case CRIMSON_FRENZY_ID:
+        useCrimsonFrenzy(ctx, unit);
+        return true;
+      case NOXIOUS_ROAR_ID:
+        useNoxiousRoar(ctx, unit, action.target);
         return true;
       case WINGS_OF_TEPOK_ID:
         useWings(ctx, unit, action.target);
