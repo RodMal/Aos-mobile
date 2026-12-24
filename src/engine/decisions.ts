@@ -556,6 +556,7 @@ function placeRules(
       ? { endCombatOnlyWith: top.endCombatOnlyWith }
       : {}),
     ...(top?.t === 'place' && top.contesting ? { contesting: top.contesting } : {}),
+    ...(top?.t === 'place' && top.combatOnlyTouching ? { combatOnlyTouching: true } : {}),
     ...(top?.t === 'place' && top.endInCombatWith ? { endInCombatWith: top.endInCombatWith } : {}),
     ...(chargeLimit ? { chargeOnly: chargeLimit } : {}),
   };

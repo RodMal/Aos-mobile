@@ -55,6 +55,16 @@ export interface FleshEaterState extends CoreState {
   follow?: { after: string; next: string; effect: string; name: string };
   /** The friendly units that had damage points allocated to them in `turn`. */
   wounded?: { turn: string; units: string[] };
+  /** The prime cut points of each Skinnerkin unit. */
+  cuts?: Record<string, number>;
+  /** The units whose combat attacks slew enemy models in `turn`. */
+  slayers?: { turn: string; units: string[] };
+  /** A Royal Zombie Dragon on its Soaring Terror move, and the units it had passed across before. */
+  soaring?: { unit: string; before: string[] };
+  /** Miasma of Madness: the damage each unit's own hit rolls of 1 will do it after its fight. */
+  miasma?: Record<string, number>;
+  /** The Corpsemare Stampede: the round it was summoned in, and its stampede move being made. */
+  stampede?: { round: number; moving?: number };
   /** The Gorewarden and the units patrolling the borders with it, itself first. */
   patrol?: string[];
 }
@@ -87,6 +97,10 @@ export const {
   HOOKS,
   extension: FLESH_EATER_EXTENSION,
 } = core;
+
+/** `record` with no entry for `key`. */
+export const without = (record: Record<string, number>, key: string): Record<string, number> =>
+  Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
 // ─── Who is who ───────────────────────────────────────────────────────────────────
 

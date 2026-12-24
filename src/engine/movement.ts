@@ -162,6 +162,8 @@ export interface PlaceRules {
   endInCombat?: boolean;
   /** Chargebreakers: the move must end in combat with at least one of these enemy units. */
   endInCombatWith?: readonly UnitId[];
+  /** The move cannot end in combat unless within 1/2" of an enemy unit (Trampled Underfoot). */
+  combatOnlyTouching?: boolean;
   /**
    * The Maw Opens: the move must end no further than `gap` from this enemy unit. With `closer`
    * (Temporal Manipulation), it must end closer than `gap` to that unit (friendly or enemy).
@@ -526,6 +528,22 @@ export function checkMovePlacement(
     });
     if (!engaged) {
       violations.push({ code: 'STILL_IN_COMBAT', message: 'This move must end in combat.' });
+    }
+  }
+
+  // Trampled Underfoot: out of combat, or within 1/2" of an enemy unit.
+  if (rules.combatOnlyTouching) {
+    const enemies = unitsOf(state, opponent(unit.owner))
+      .filter((e) => !isFactionTerrainUnit(scenario, e))
+      .flatMap((e) => unitFootprints(scenario, e));
+    const endFps = [...ends.values()];
+    const within = (gap: number): boolean =>
+      endFps.some((fp) => enemies.some((e) => !footprintGapAtLeast(fp, e, gap + DIST_EPS)));
+    if (within(COMBAT_RANGE) && !within(CHARGE_END_RANGE)) {
+      violations.push({
+        code: 'ENEMY_COMBAT_RANGE',
+        message: 'This move cannot end in combat unless it ends within ½" of an enemy unit.',
+      });
     }
   }
 

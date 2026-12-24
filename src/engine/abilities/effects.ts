@@ -337,6 +337,13 @@ export function weaponAgainst(scenario: Scenario, state: GameState, sit: AttackS
   return weapon;
 }
 
+/** The other units `unit`'s prayers may be measured from (The Howling Saint). */
+export const prayerFocuses = (state: GameState, unit: UnitState): UnitState[] =>
+  effectsOnUnit(state, unit.id).flatMap((eff) => {
+    const from = state.units[eff.sourceUnit];
+    return REGISTRY.get(eff.id)?.effectPrayerFocus && from?.status === 'battlefield' ? [from] : [];
+  });
+
 /** Whether an effect stops ward rolls against the damage of the attack `sit` (Winged Reconnoitrer). */
 export const wardsIgnored = (scenario: Scenario, state: GameState, sit: AttackSituation): boolean =>
   (state.effects ?? []).some((eff) =>

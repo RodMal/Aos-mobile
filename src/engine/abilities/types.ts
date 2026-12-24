@@ -966,6 +966,11 @@ export interface AbilityDefinition {
     caster: UnitState,
     effect: ActiveEffect,
   ) => boolean;
+  /**
+   * While an ActiveEffect of this id is on a Priest, the range and visibility of the targets of its
+   * Prayer abilities may be measured from the effect's `sourceUnit` too (The Howling Saint).
+   */
+  effectPrayerFocus?: true;
   /** The spell focus is another place than the effect's `sourceUnit` (Hands Of The Everqueen). */
   effectSpellFocusFrom?: (
     effect: ActiveEffect,
@@ -1031,7 +1036,7 @@ export interface AbilityDefinition {
    * Failures). It must not ask questions.
    * Returning true makes the declared ability fail, with no roll (Infected).
    */
-  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => boolean | void;
+  onEnemyMagicDeclared?: (ctx: StepCtx, holder: UnitState, caster: UnitState) => unknown;
   /**
    * Whether `unit`, a unit whose warscroll has this ability, can use 'Unbind' as if it had Wizard
    * (1) against the enemy spell just cast at `targets`, and what it then adds to the roll

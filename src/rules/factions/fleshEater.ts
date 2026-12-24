@@ -182,7 +182,7 @@ function summonSubjects(ctx: Ctx, user: UnitState, target: UnitState): void {
 const backTo = (scenario: Scenario, unit: UnitState): number =>
   isSerfs(scenario, unit) ? SERFS_BACK : KNIGHTS_BACK;
 
-const canGetBack = (unit: UnitState): boolean =>
+export const canGetBack = (unit: UnitState): boolean =>
   unit.models.some((m) => !m.alive) &&
   unit.models.filter((m) => m.alive).length < (unit.maxModels ?? unit.models.length);
 

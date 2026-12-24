@@ -82,6 +82,7 @@ import {
   useRollReaction,
   abilityShruggedOff,
   artefactShruggedOff,
+  prayerFocuses,
   spellFocus,
   spellFocusOf,
   spellRelay,
@@ -576,10 +577,17 @@ export function magicOptionsForUnit(
       if (!def.unlimited && usedByArmy.includes(def.id)) continue;
       if (def.canUse && !def.canUse(scenario, state, unit)) continue;
 
-      const targets = def.target
-        ? legalTargetsForSpec(scenario, state, unit, def.target).map((u) => u.id)
+      const { target: spec } = def;
+      const targets = spec
+        ? [
+            ...new Set(
+              [unit, ...prayerFocuses(state, unit)].flatMap((from) =>
+                legalTargetsForSpec(scenario, state, from, spec).map((u) => u.id),
+              ),
+            ),
+          ]
         : [];
-      if (def.target && targets.length === 0) continue;
+      if (spec && targets.length === 0) continue;
       out.push({
         t: 'ability',
         abilityId: def.id,
