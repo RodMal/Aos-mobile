@@ -50,6 +50,8 @@ export interface AbilityPick {
   target: UnitId | null;
   /** Abilities that take several targets (`maxTargets`): the ones picked so far. */
   targets?: UnitId[];
+  /** Abilities that target a point (`pointRange`, Crest of Chotec): the spot tapped, in inches. */
+  point?: { x: number; y: number };
 }
 
 /**

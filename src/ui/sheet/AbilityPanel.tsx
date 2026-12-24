@@ -79,7 +79,12 @@ export function AbilityPanel() {
   const maxTargets = option.t === 'ability' && most > 9 ? Math.max(2, option.targets.length) : most;
   const multi = needsTarget && maxTargets > 1;
   const chosen = pick.targets ?? [];
-  const ready = !needsTarget || (multi ? chosen.length > 0 : !!pick.target);
+  // A point on the battlefield (Crest of Chotec): tapped on the board, within this range.
+  const pointRange = option.t === 'ability' ? option.pointRange : undefined;
+  const needsPoint = pointRange !== undefined;
+  const ready = needsPoint
+    ? !!pick.point
+    : !needsTarget || (multi ? chosen.length > 0 : !!pick.target);
 
   // Two units with the same name get a number, in the order they stand in the army list.
   const labels = unitLabels(state, targets);
@@ -92,7 +97,9 @@ export function AbilityPanel() {
 
   const confirm = () => {
     if (!ready) return;
-    if (multi && option.t === 'ability') {
+    if (needsPoint && option.t === 'ability' && pick.point) {
+      dispatch({ t: 'ability', unit: pick.unit, abilityId: option.abilityId, point: pick.point });
+    } else if (multi && option.t === 'ability') {
       dispatch({ t: 'ability', unit: pick.unit, abilityId: option.abilityId, targets: chosen });
     } else if (eruption && option.t === 'ability') {
       dispatch({
@@ -115,6 +122,7 @@ export function AbilityPanel() {
         <h2 className="panel-title">{optionLabel(pick.unit, option)}</h2>
         <p className="panel-hint">
           {unit.name}
+          {needsPoint && ` · ${tapWord().toLowerCase()} a spot on the board within ${pointRange}"`}
           {needsTarget &&
             (multi
               ? ` · ${chosen.length} of up to ${maxTargets} targets`
@@ -175,6 +183,13 @@ export function AbilityPanel() {
             </p>
           )}
         </>
+      )}
+      {needsPoint && (
+        <p className="muted small" data-testid="ability-point">
+          {pick.point
+            ? 'Spot picked: tap elsewhere in the ring to move it.'
+            : `No spot picked yet: ${tapWord().toLowerCase()} inside the ring.`}
+        </p>
       )}
       {eruption && (
         <div className="rage-choice" data-testid="rage-choice">

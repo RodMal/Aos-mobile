@@ -78,6 +78,9 @@ import {
   bloodroarAfterAction,
   crimsonFrenzyOptions,
   goldenAlmanacOptions,
+  crestOfChotecOptions,
+  CREST_OF_CHOTEC_ID,
+  useCrestOfChotec,
   askLordOfSpaceAndTime,
   askChosenHunter,
   askStarlightSummons,
@@ -1054,6 +1057,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...scentOfBlotToadOptions(scenario, state, unit, decision),
       ...commanderOptions(scenario, state, unit, decision),
       ...goldenAlmanacOptions(scenario, state, unit, decision),
+      ...crestOfChotecOptions(scenario, state, unit, decision),
       ...saurianAmbushOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
@@ -1138,6 +1142,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case GOLDEN_ALMANAC_ID:
         useGoldenAlmanac(ctx, unit, action.target);
+        return true;
+      case CREST_OF_CHOTEC_ID:
+        useCrestOfChotec(ctx, unit, action.point);
         return true;
       case COMMANDER_OF_THE_SKIES_ID:
         useCommander(ctx, unit, action.target);

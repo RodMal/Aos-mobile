@@ -28,7 +28,7 @@ import {
   unbindFociOf,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { currentPlacement, enemiesInCombat, profileOf } from '../../engine/query.js';
+import { currentPlacement, enemiesInCombat, pointInReach, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
 import {
   abilityShruggedOff,
@@ -41,6 +41,7 @@ import { RngCursor } from '../../engine/rng.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { magicOptionsForUnit, setUpManifestation } from '../../engine/abilities/magic.js';
+import { asterismCount } from './seraphon.js';
 import { askCalmAndCollected, answerCalmAndCollected } from './seraphonExtension.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { CHOSEN_HUNTER_TARGET_KEY, RAYS_OF_CHOTEC_ID } from './seraphonTraits.js';
@@ -67,6 +68,9 @@ import {
   answerReptilianRage,
   THE_HUNT_BEGINS_ID,
   REPTILIAN_INSTINCTS_ID,
+  CREST_OF_CHOTEC_ID,
+  crestLineUnits,
+  crestRange,
   stalkingThePrey,
   ARCANE_AUREOLE_ID,
   answerArcaneAureole,
@@ -3317,5 +3321,93 @@ describe('Battle Damaged on the Engine of the Gods and the Skink Oracle on Trogl
       u.damage = 10;
       expect(abilityWeapon(bScenario, s, u, w).attacks).toEqual({ n: 0, sides: 0, plus: attacks });
     }
+  });
+});
+
+describe('Crest of Chotec (9326-d3d7-11ca-be2c; I855)', () => {
+  const cScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-crest-test',
+      title: 'Seraphon: Crest of Chotec test',
+      units: [
+        { name: 'Skink Starpriest', regiment: 0, general: true, enhancements: ['Crest of Chotec'] },
+        { name: 'Slann Starmaster', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const cEngine = createEngine(cScenario);
+  const PRIEST_C = '0:0';
+  const SLANN_C = '0:1';
+  const ENEMY_C = '1:0';
+  const field = (): GameState => {
+    const s = editable(startGame(cEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [PRIEST_C]: [20, 20],
+      [SLANN_C]: [40, 40],
+      [ENEMY_C]: [20, 25],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(cScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'shooting';
+    s.stack = [];
+    s.round = 2;
+    s.players[1].rageDice = 0;
+    return s;
+  };
+
+  it('targets a point within 6" (+2" per asterism) and hurts each unit its line crosses on a 2+', () => {
+    const s = field();
+    const option = cEngine
+      .unitOptions(s, PRIEST_C)
+      .find((o) => o.t === 'ability' && o.abilityId === CREST_OF_CHOTEC_ID);
+    // 6", plus 2" for each asterism witnessed so far.
+    const witnessed = asterismCount(cScenario, s, 0);
+    expect(option?.t === 'ability' ? option.pointRange : null).toBe(6 + 2 * witnessed);
+    // A point beyond the enemy hero, so the line from it to the priest runs across it.
+    const point = { x: 20, y: 20 + 6 + 2 * witnessed };
+    expect(
+      pointInReach(
+        cScenario,
+        s.units[PRIEST_C]!,
+        point.x,
+        point.y,
+        crestRange(cScenario, s, s.units[PRIEST_C]!),
+      ),
+    ).toBe(true);
+    expect(crestLineUnits(cScenario, s, s.units[PRIEST_C]!, point).map((u) => u.id)).toEqual([
+      ENEMY_C,
+    ]);
+    // Too far: refused.
+    expect(() =>
+      cEngine.apply(s, {
+        t: 'ability',
+        unit: PRIEST_C,
+        abilityId: CREST_OF_CHOTEC_ID,
+        point: { x: 20, y: 70 },
+      }),
+    ).toThrow();
+    const r = cEngine.apply(s, {
+      t: 'ability',
+      unit: PRIEST_C,
+      abilityId: CREST_OF_CHOTEC_ID,
+      point,
+    });
+    const rolls = r.events.filter((e) => e.t === 'roll' && e.label.startsWith('Crest of Chotec'));
+    expect(rolls).toHaveLength(1);
+    const die = rolls[0]!.t === 'roll' ? rolls[0]!.dice[0]! : 0;
+    // A 2+ inflicts that much mortal damage (a ward may still stop some of it).
+    const hurt = r.events.filter(
+      (e) => e.t === 'damage' && e.unit === ENEMY_C && e.source === 'Crest of Chotec',
+    );
+    expect(hurt.length).toBe(die >= 2 ? 1 : 0);
+    // Once per turn.
+    expect(
+      cEngine
+        .unitOptions(r.state, PRIEST_C)
+        .some((o) => o.t === 'ability' && o.abilityId === CREST_OF_CHOTEC_ID),
+    ).toBe(false);
   });
 });
