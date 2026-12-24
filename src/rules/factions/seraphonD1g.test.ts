@@ -17,6 +17,7 @@ import {
   controlScoreBonusOf,
   controlScoreCap,
   critOnOf,
+  saveRollRetaliation,
   weaponAgainst,
   hasEffectiveKeyword,
   pileInTarget,
@@ -49,6 +50,9 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  layBattleEffects,
+  WARSPAWNED_EFFECT_ID,
+  WARSPAWNED_ID,
   askBlotToad,
   BLOT_TOAD_KEY,
   BLOT_TOAD_TOKEN_ID,
@@ -1728,5 +1732,93 @@ describe('Dispersed Formation, Blot Toad, Toad Rage and Scent of Blot Toad (I626
         .unitOptions(r.state, CHIEF)
         .some((x) => x.t === 'ability' && x.abilityId === SCENT_OF_BLOT_TOAD_ID),
     ).toBe(false);
+  });
+});
+
+describe('Warspawned, Beast (Terrawings) and Wrath of the Seraphon (4b8d-5203-19d1-fb32, 3961-babe-c5ae-12cc, cd82-656f-cde8-c931; I629 to I631)', () => {
+  // A test army with these units: no list of the app's has them.
+  const kScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-warspawned-test',
+      title: 'Seraphon: Warspawned test',
+      units: [
+        { name: 'Saurus Scar-Veteran', regiment: 0, general: true },
+        { name: 'Kroxigor Warspawned', regiment: 0 },
+        { name: 'Terrawings', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const kEngine = createEngine(kScenario);
+  const VET = '0:0';
+  const KROX = '0:1';
+  const WINGS = '0:2';
+  const SAURUS_K = '0:3';
+  const DRYADS_K = '1:6';
+  const field = (at: Record<string, [number, number]>, phase: GameState['phase']): GameState => {
+    const s = editable(startGame(kEngine, 1));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(kScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const ctxOf = (s: GameState): Ctx =>
+    ({ scenario: kScenario, s, events: [], rng: new RngCursor(1) }) as Ctx;
+
+  it('Warspawned: once the unit has charged, +1 Attacks for its melee weapons this turn', () => {
+    const s = field({ [KROX]: [20, 20], [DRYADS_K]: [20, 26] }, 'combat');
+    const offered = (st: GameState) =>
+      startOfCombatAbilities(kScenario, st, 0).some((o) => o.abilityId === WARSPAWNED_ID);
+    expect(offered(s)).toBe(false);
+    s.units[KROX]!.charged = true;
+    expect(offered(s)).toBe(true);
+    const offer = startOfCombatAbilities(kScenario, s, 0).find(
+      (o) => o.abilityId === WARSPAWNED_ID,
+    )!;
+    s.stack = [{ t: 'reaction', player: 0, options: [offer], trigger: 'phase:combat' }];
+    const r = kEngine.apply(s, { t: 'ability', unit: KROX, abilityId: WARSPAWNED_ID });
+    const eff = (r.state.effects ?? []).find((e) => e.id === WARSPAWNED_EFFECT_ID)!;
+    expect(eff.targetUnit).toBe(KROX);
+    const krox = r.state.units[KROX]!;
+    const melee = profileOf(kScenario, krox).weapons.find((w) => w.kind === 'melee')!;
+    const after = getAbility(WARSPAWNED_EFFECT_ID)!.effectWeaponFor!(
+      eff,
+      krox,
+      melee,
+      kScenario,
+      r.state,
+    );
+    expect(after.attacks.plus).toBe(melee.attacks.plus + 1);
+    expect(offered(r.state)).toBe(false);
+  });
+
+  it('Beast: the Terrawings have a maximum control score of 1', () => {
+    const s = field({ [WINGS]: [20, 20], [VET]: [40, 40] }, 'hero');
+    // Laid at the start of each battle round; laying it again adds nothing.
+    layBattleEffects(ctxOf(s), 0);
+    expect(controlScoreCap(s, s.units[WINGS]!)).toBe(1);
+    expect(controlScoreCap(s, s.units[VET]!)).toBe(Infinity);
+  });
+
+  it('Wrath of the Seraphon: a save of 6 for nearby Saurus Infantry is 1 mortal damage back', () => {
+    const s = field(
+      { [VET]: [20, 20], [SAURUS_K]: [26, 20], [KROX]: [50, 50], [DRYADS_K]: [26, 28] },
+      'combat',
+    );
+    layBattleEffects(ctxOf(s), 0);
+    const wrath = (target: string) =>
+      saveRollRetaliation(ctxOf(s), s.units[target]!, [6, 6, 3])
+        .filter((x) => x.source === 'Wrath of the Seraphon')
+        .reduce((n, x) => n + x.amount, 0);
+    expect(wrath(SAURUS_K)).toBe(2);
+    // Not the Scar-Veteran (a Hero), nor a Kroxigor more than 12" away.
+    expect(wrath(VET)).toBe(0);
+    expect(wrath(KROX)).toBe(0);
   });
 });

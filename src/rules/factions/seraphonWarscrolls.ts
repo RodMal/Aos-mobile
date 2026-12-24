@@ -80,6 +80,10 @@
  * - Blot Toad (Ripperdactyl Riders), asked at the start of the first round; Scent of Blot Toad
  *   (Ripperdactyl Chief), your shooting phase; Toad Rage, +1 Attacks and Rend for the Jaws and
  *   Talons against a unit with a Blot Toad (I627, I628).
+ * - Warspawned (Kroxigor Warspawned), start of the combat phase if it charged or holds an
+ *   objective: +1 Attacks for its melee weapons this turn (I629). Beast (Terrawings): maximum
+ *   control score 1 (I630). Wrath of the Seraphon (Saurus Scar-Veteran): saves of 6 nearby hit
+ *   back (I631).
  */
 import {
   abilitiesOf,
@@ -2278,3 +2282,147 @@ registerAbility({
         }
       : undefined,
 });
+
+// ─── Kroxigor Warspawned, Terrawings, Saurus Scar-Veteran ─────────────────────
+
+export const WARSPAWNED_ID = '4b8d-5203-19d1-fb32';
+/** Warspawned's +1 Attacks for the unit's melee weapons, for the rest of the turn. */
+export const WARSPAWNED_EFFECT_ID = '4b8d-5203-19d1-fb32:attacks';
+export const TERRAWINGS_BEAST_ID = '3961-babe-c5ae-12cc';
+/** The Terrawings' Beast cap, laid on each such unit for the battle. */
+export const TERRAWINGS_BEAST_EFFECT_ID = '3961-babe-c5ae-12cc:cap';
+export const WRATH_OF_THE_SERAPHON_ID = 'cd82-656f-cde8-c931';
+/** Wrath of the Seraphon's aura, laid on each Scar-Veteran with it for the battle. */
+export const WRATH_EFFECT_ID = 'cd82-656f-cde8-c931:aura';
+const WRATH_RANGE = 12;
+
+/** Whether `unit` contests an objective that its own army controls. */
+function contestsOwnObjective(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  for (const i of aliveIndices(unit)) {
+    const o = contestedObjective(scenario, unit, i, state);
+    if (o && state.objectives.find((x) => x.id === o.id)?.controller === unit.owner) return true;
+  }
+  return false;
+}
+
+/** Warspawned, offered at the start of any combat phase if the unit charged or holds an objective. */
+export function warspawnedOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(WARSPAWNED_ID) ||
+    !hasAbility(scenario, unit, WARSPAWNED_ID) ||
+    !(unit.charged || contestsOwnObjective(scenario, state, unit))
+  ) {
+    return [];
+  }
+  return [
+    { ability: 'pack', abilityId: WARSPAWNED_ID, name: 'Warspawned', unit: unit.id, cost: 0 },
+  ];
+}
+
+export function useWarspawned(ctx: Ctx, unit: UnitState): void {
+  if (warspawnedOptions(ctx.scenario, ctx.s, unit).length === 0) {
+    illegal('Warspawned cannot be used now.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), WARSPAWNED_ID];
+  addEffect(ctx.s, {
+    id: WARSPAWNED_EFFECT_ID,
+    name: 'Warspawned',
+    sourceUnit: unit.id,
+    targetUnit: unit.id,
+    owner: unit.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Warspawned: +1 Attacks for ${unit.name}'s melee weapons this turn.`,
+  });
+}
+
+registerAbility({ id: WARSPAWNED_ID, name: 'Warspawned', kind: 'activated', bsdata: true });
+registerAbility({
+  id: WARSPAWNED_EFFECT_ID,
+  name: 'Warspawned',
+  kind: 'passive',
+  // The unit's own ability, so the Companion rule does not cancel it (I629).
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee'
+      ? { ...weapon, attacks: { ...weapon.attacks, plus: weapon.attacks.plus + 1 } }
+      : weapon,
+});
+
+registerAbility({ id: TERRAWINGS_BEAST_ID, name: 'Beast', kind: 'passive', bsdata: true });
+registerAbility({
+  id: TERRAWINGS_BEAST_EFFECT_ID,
+  name: 'Beast',
+  kind: 'passive',
+  effectMaxControlScore: (eff, unit) => (unit.id === eff.targetUnit ? 1 : undefined),
+});
+
+registerAbility({
+  id: WRATH_OF_THE_SERAPHON_ID,
+  name: 'Wrath of the Seraphon',
+  kind: 'passive',
+  bsdata: true,
+});
+registerAbility({
+  id: WRATH_EFFECT_ID,
+  name: 'Wrath of the Seraphon',
+  kind: 'passive',
+  // Each unmodified save roll of 6 for a combat attack on a friendly Kroxigor or non-Hero Saurus
+  // Infantry unit wholly within 12" of and visible to the Scar-Veteran: 1 mortal damage on the
+  // attacking unit once the attacks are resolved (I631).
+  effectAuraSaveRollsHurt: (ctx, eff, unit, saveDice) => {
+    const vet = ctx.s.units[eff.sourceUnit];
+    const { scenario, s } = ctx;
+    if (!vet || vet.status !== 'battlefield' || unit.owner !== eff.owner) return 0;
+    const fits =
+      hasKeyword(scenario, unit, 'KROXIGOR') ||
+      (hasKeyword(scenario, unit, 'SAURUS') &&
+        hasKeyword(scenario, unit, 'INFANTRY') &&
+        !hasKeyword(scenario, unit, 'HERO'));
+    if (
+      !fits ||
+      !unitWhollyWithin(scenario, vet, unit, WRATH_RANGE) ||
+      !isUnitVisible(scenario, s, vet, unit)
+    ) {
+      return 0;
+    }
+    return saveDice.filter((d) => d === 6).length;
+  },
+});
+
+/**
+ * The battle-long effects of passive abilities that act on other units or need a cap: Terrawings'
+ * Beast (a maximum control score of 1, I630) and Wrath of the Seraphon (I631). Laid at the start
+ * of each battle round for units not destroyed.
+ */
+export function layBattleEffects(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const lay = (unit: UnitState, id: string, name: string): void => {
+    if ((s.effects ?? []).some((e) => e.id === id && e.sourceUnit === unit.id)) return;
+    addEffect(s, {
+      id,
+      name,
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: player,
+      expires: 'battle',
+    });
+  };
+  for (const unit of unitsOf(s, player)) {
+    if (unit.status === 'destroyed') continue;
+    if (hasAbility(scenario, unit, TERRAWINGS_BEAST_ID)) {
+      lay(unit, TERRAWINGS_BEAST_EFFECT_ID, 'Beast');
+    }
+    if (hasAbility(scenario, unit, WRATH_OF_THE_SERAPHON_ID)) {
+      lay(unit, WRATH_EFFECT_ID, 'Wrath of the Seraphon');
+    }
+  }
+}

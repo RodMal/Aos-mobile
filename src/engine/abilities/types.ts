@@ -706,6 +706,16 @@ export interface AbilityDefinition {
     saveDice: readonly number[],
   ) => number;
   /**
+   * The same for an ActiveEffect of this id anywhere in play, whichever unit the combat attacks
+   * targeted (Wrath of the Seraphon: the Scar-Veteran's aura over nearby Saurus and Kroxigor).
+   */
+  effectAuraSaveRollsHurt?: (
+    ctx: StepCtx,
+    effect: ActiveEffect,
+    unit: UnitState,
+    saveDice: readonly number[],
+  ) => number;
+  /**
    * A reaction to a casting, chanting or unbinding roll declared by a friendly `actor`: who may
    * use it (`holder`, a unit with this ability) and what it does. `use` pays for it and returns
    * the bonus to that roll (Talismans of Shadow).
