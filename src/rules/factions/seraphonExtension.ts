@@ -201,6 +201,7 @@ import {
   witness,
 } from './seraphonTraits.js';
 import { SCRY_THE_STARS_ID } from '../../engine/abilities/seraphon.js';
+import { clampFury } from '../core/fury.js';
 
 export const STEGADON_CHARGE_ID = '17e1-486e-009c-810a';
 export const LEAD_THE_STAMPEDE_ID = '100f-db21-780d-fc8e';
@@ -703,6 +704,65 @@ function answerTepoksWill(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void
 
 registerAbility({ id: TEPOKS_WILL_ID, name: "Tepok's Will", kind: 'activated', bsdata: true });
 
+// ─── Heroic trait: Calm and Collected ──────────────────────────────────────────
+
+export const CALM_AND_COLLECTED_ID = 'c80c-5bca-cd5b-a7e7';
+const CALM_KEY = 'calmAndCollected';
+const CALM_MOST = 3;
+
+/**
+ * Calm and Collected at the end of `player`'s turn, once per battle: lower both players' fury
+ * levels by the same amount, up to 3, each to a minimum of 0 (I854). Asked only while either
+ * fury level is above 0; the computer passes.
+ */
+export function askCalmAndCollected(ctx: Ctx, player: PlayerId): void {
+  const { s, scenario } = ctx;
+  if (s.active !== player || armyUsedBattle(s, player, CALM_AND_COLLECTED_ID)) return;
+  const unit = unitsOf(s, player).find(
+    (u) => usable(scenario, u) && carries(scenario, u, CALM_AND_COLLECTED_ID),
+  );
+  if (!unit) return;
+  const mine = s.players[player].furyLevel ?? 0;
+  const theirs = s.players[opponent(player)].furyLevel ?? 0;
+  const most = Math.min(CALM_MOST, Math.max(mine, theirs));
+  if (most < 1) return;
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    key: CALM_KEY,
+    player,
+    title: 'Calm and Collected',
+    prompt: `${unit.name}: lower both fury levels (yours ${mine}, your opponent's ${theirs}) by the same amount, to a minimum of 0 (once per battle)?`,
+    options: Array.from({ length: most }, (_, i) => ({ id: String(i + 1), label: `By ${i + 1}` })),
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { unit: unit.id },
+  });
+}
+
+export function answerCalmAndCollected(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { s } = ctx;
+  const n = Math.min(Number(ids[0] ?? 0), CALM_MOST);
+  const unit = s.units[String(frame.data?.unit ?? '')];
+  if (!Number.isInteger(n) || n < 1 || !unit) return;
+  if (armyUsedBattle(s, unit.owner, CALM_AND_COLLECTED_ID)) return;
+  markArmyBattle(s, unit.owner, CALM_AND_COLLECTED_ID);
+  for (const p of [unit.owner, opponent(unit.owner)]) {
+    s.players[p].furyLevel = clampFury((s.players[p].furyLevel ?? 0) - n);
+  }
+  ctx.events.push({
+    t: 'note',
+    text: `${unit.name}: Calm and Collected lowers both fury levels by ${n} (now ${s.players[unit.owner].furyLevel} and ${s.players[opponent(unit.owner)].furyLevel}).`,
+  });
+}
+
+registerAbility({
+  id: CALM_AND_COLLECTED_ID,
+  name: 'Calm and Collected',
+  kind: 'activated',
+  bsdata: true,
+});
+
 // ─── Guided by the Stars (Slann Starmaster) ────────────────────────────────────
 
 /** The units Guided by the Stars could move: friendly Seraphon units not in combat. */
@@ -982,6 +1042,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askLordOfSpaceAndTime(ctx, player);
     askStarlightSummons(ctx, player);
     askSwoopingAssault(ctx, player);
+    askCalmAndCollected(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -1168,6 +1229,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'arcaneAureoleDice') answerArcaneAureole(ctx, frame, ids);
     else if (frame.key === 'theHuntBegins') answerTheHuntBegins(ctx, frame, ids);
     else if (frame.key === 'saurianAmbush') answerSaurianAmbush(ctx, frame, ids);
+    else if (frame.key === CALM_KEY) answerCalmAndCollected(ctx, frame, ids);
     else if (frame.key === 'reptilianInstincts') answerReptilianInstincts(ctx, frame, ids);
     else if (frame.key === 'reptilianRage') answerReptilianRage(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
