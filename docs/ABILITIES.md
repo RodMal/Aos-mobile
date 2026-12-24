@@ -189,6 +189,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Warspawned                    | Kroxigor Warspawned              | 4b8d-5203-19d1-fb32 | Implemented | `seraphonD1g.test.ts`; I629                                  | D1g  |
 | Beast                         | Terrawings                       | 3961-babe-c5ae-12cc | Implemented | `seraphonD1g.test.ts`; I630                                  | D1g  |
 | Wrath of the Seraphon         | Saurus Scar-Veteran              | cd82-656f-cde8-c931 | Implemented | `seraphonD1g.test.ts`; I631                                  | D1g  |
+| Cosmic Engine                 | Engine of the Gods               | 69ed-2417-8e40-5d51 | Implemented | `seraphonD1g.test.ts`; I632                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
