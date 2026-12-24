@@ -52,6 +52,8 @@ let shootHookCount = 0;
 /** How many registered abilities have `ownUnbind` (Spellmaster) and `onWardsSaved` (Soul-Deep Devotion). */
 let ownUnbindCount = 0;
 let wardsSavedCount = 0;
+/** How many registered abilities have `onFriendWardsSaved` (Circling Terrawings). */
+let friendWardsSavedCount = 0;
 /** How many registered abilities have `onWardRolls` (Treacherous Bond). */
 let wardRollsCount = 0;
 /** Abilities with `chargeEndExclusion` (Masters of the Silver Towers). */
@@ -81,6 +83,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.ownUnbind) ownUnbindCount++;
   if (had?.onWardsSaved) wardsSavedCount--;
   if (def.onWardsSaved) wardsSavedCount++;
+  if (had?.onFriendWardsSaved) friendWardsSavedCount--;
+  if (def.onFriendWardsSaved) friendWardsSavedCount++;
   if (had?.onWardRolls) wardRollsCount--;
   if (def.onWardRolls) wardRollsCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
@@ -750,9 +754,20 @@ export function ownUnbindOptions(
 
 /** `unit` made `saved` successful ward rolls: its abilities that count them hear of it. */
 export function wardsSaved(ctx: StepCtx, unit: UnitState, saved: number): void {
-  if (wardsSavedCount === 0 || saved <= 0) return;
-  for (const a of abilitiesOf(ctx.scenario, unit)) {
-    REGISTRY.get(a.id)?.onWardsSaved?.(ctx, unit, saved);
+  if (saved <= 0) return;
+  if (wardsSavedCount > 0) {
+    for (const a of abilitiesOf(ctx.scenario, unit)) {
+      REGISTRY.get(a.id)?.onWardsSaved?.(ctx, unit, saved);
+    }
+  }
+  // Circling Terrawings: a friendly unit's abilities hear of it too.
+  if (friendWardsSavedCount > 0) {
+    for (const holder of unitsOf(ctx.s, unit.owner)) {
+      if (holder.status !== 'battlefield') continue;
+      for (const a of abilitiesOf(ctx.scenario, holder)) {
+        REGISTRY.get(a.id)?.onFriendWardsSaved?.(ctx, holder, unit, saved);
+      }
+    }
   }
 }
 

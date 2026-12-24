@@ -1128,6 +1128,12 @@ export interface AbilityDefinition {
    */
   onWardsSaved?: (ctx: StepCtx, unit: UnitState, saved: number) => void;
   /**
+   * `unit`, a friendly unit of `holder` (a unit with this ability; it may be `unit` itself), has just
+   * made `saved` successful ward rolls against damage, before that damage is allocated (Circling
+   * Terrawings).
+   */
+  onFriendWardsSaved?: (ctx: StepCtx, holder: UnitState, unit: UnitState, saved: number) => void;
+  /**
    * `unit` (a unit with this ability) has just made ward rolls (`dice`, unmodified) against damage
    * (an attack's or mortal damage), before that damage is allocated (Treacherous Bond).
    */

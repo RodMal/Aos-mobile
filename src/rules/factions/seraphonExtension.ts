@@ -81,6 +81,7 @@ import {
   askLordOfSpaceAndTime,
   askChosenHunter,
   askStarlightSummons,
+  settleTerrawings,
   answerStarlightPriests,
   answerStarlightReturn,
   answerChosenHunter,
@@ -935,6 +936,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   },
   afterAction(ctx, player) {
     traitsAfterAction(ctx, player);
+    settleTerrawings(ctx, player);
     envenomedAfterAction(ctx, player);
     venomitesAfterAction(ctx, player);
     invigoratedAfterAction(ctx, player);
