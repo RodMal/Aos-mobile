@@ -77,6 +77,9 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  goldenAlmanacOptions,
+  GOLDEN_ALMANAC_ID,
+  useGoldenAlmanac,
   answerResidualShocks,
   askResidualShocks,
   RESIDUAL_SHOCKS_KEY,
@@ -948,6 +951,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...realmshapingOptions(scenario, state, unit, decision),
       ...scentOfBlotToadOptions(scenario, state, unit, decision),
       ...commanderOptions(scenario, state, unit, decision),
+      ...goldenAlmanacOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
       ...shreddingChargeOptions(scenario, state, unit, decision),
@@ -1027,6 +1031,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case CRIMSON_FRENZY_ID:
         useCrimsonFrenzy(ctx, unit);
+        return true;
+      case GOLDEN_ALMANAC_ID:
+        useGoldenAlmanac(ctx, unit, action.target);
         return true;
       case COMMANDER_OF_THE_SKIES_ID:
         useCommander(ctx, unit, action.target);
