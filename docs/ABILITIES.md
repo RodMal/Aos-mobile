@@ -175,6 +175,11 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Might of the Old Ones         | Lord Kroak                       | 00d9-68ba-7b3f-cf5d | Implemented | `seraphonD1g.test.ts`; I618                                  | D1g  |
 | Focused Realmshaping          | Realmshaper Engine               | 83f4-174c-3046-e642 | Implemented | `seraphonD1g.test.ts`; I619                                  | D1g  |
 | Leaping Horror                | Saurus Scar-Veteran on Aggradon  | 26bd-f1e8-795f-dabf | Implemented | `seraphonD1g.test.ts`; I620                                  | D1g  |
+| Bloodroar                     | Saurus Oldblood on Carnosaur     | ced0-83f5-fd69-0717 | Implemented | `seraphonD1g.test.ts`; I621                                  | D1g  |
+| Crimson Frenzy                | Saurus Oldblood on Carnosaur     | 2fba-6486-7873-86a9 | Implemented | `seraphonD1g.test.ts`; I622                                  | D1g  |
+| Troglodon Regeneration        | Skink Oracle on Troglodon        | d3ec-2018-cb91-2257 | Implemented | `seraphonD1g.test.ts`; I623                                  | D1g  |
+| Geomantic Divination          | Skink Oracle on Troglodon        | d88a-19dc-9425-6395 | Implemented | `seraphonD1g.test.ts`; I624                                  | D1g  |
+| Noxious Roar                  | Skink Oracle on Troglodon        | b0fb-1c1d-b6db-22ff | Implemented | `seraphonD1g.test.ts`; I625                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |

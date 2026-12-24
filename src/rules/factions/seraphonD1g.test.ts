@@ -16,12 +16,13 @@ import {
   chargeDiceCount,
   controlScoreBonusOf,
   controlScoreCap,
+  critOnOf,
   hasEffectiveKeyword,
   pileInTarget,
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
-import { currentPlacement, profileOf } from '../../engine/query.js';
+import { currentPlacement, enemiesInCombat, profileOf } from '../../engine/query.js';
 import { endOfPhaseAbilities, startOfCombatAbilities } from '../../engine/anyPhase.js';
 import {
   abilityShruggedOff,
@@ -47,6 +48,12 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  NOXIOUS_ROAR_ID,
+  NOXIOUS_ROAR_EFFECT_ID,
+  troglodonEndOfTurn,
+  BLOODROAR_EFFECT_ID,
+  bloodroarAfterAction,
+  CRIMSON_FRENZY_ID,
   CHARGEBREAKERS_EFFECT_ID,
   CHARGEBREAKERS_ID,
   CUNNING_SKIRMISHERS_EFFECT_ID,
@@ -1425,5 +1432,176 @@ describe('Focused Realmshaping and Leaping Horror (83f4-174c-3046-e642, 26bd-f1e
         .checkPlacement(r.state, currentPlacement(r.state.units[SCARVET]!))
         .some((v) => v.code === 'STILL_IN_COMBAT'),
     ).toBe(true);
+  });
+});
+
+describe('Bloodroar and Crimson Frenzy, Saurus Oldblood on Carnosaur (ced0-83f5-fd69-0717, 2fba-6486-7873-86a9; I621, I622)', () => {
+  // A test army with an Oldblood on Carnosaur: no list of the app's has one.
+  const oScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-oldblood-test',
+      title: 'Seraphon: Oldblood test',
+      units: [
+        { name: 'Saurus Oldblood on Carnosaur', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const oEngine = createEngine(oScenario);
+  const OLDBLOOD = '0:0';
+  const DURTHU = '1:2';
+  const DRYADS_O = '1:6';
+  const field = (phase: GameState['phase']): GameState => {
+    const s = editable(startGame(oEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [OLDBLOOD]: [30, 30],
+      [DRYADS_O]: [30, 36],
+      [DURTHU]: [35, 30],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(oScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    s.unitsDestroyedThisTurn = [];
+    return s;
+  };
+  const ctxOf = (s: GameState): Ctx =>
+    ({ scenario: oScenario, s, events: [], rng: new RngCursor(1) }) as Ctx;
+
+  it('Bloodroar: once the Oldblood has charged, -5 to enemy non-Monster units in combat with it', () => {
+    const s = field('charge');
+    const dryads = s.units[DRYADS_O]!;
+    const durthu = s.units[DURTHU]!;
+    const before = controlScoreBonusOf(oScenario, s, dryads);
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).some((e) => e.id === BLOODROAR_EFFECT_ID)).toBe(false);
+    s.units[OLDBLOOD]!.charged = true;
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).filter((e) => e.id === BLOODROAR_EFFECT_ID)).toHaveLength(1);
+    expect(controlScoreBonusOf(oScenario, s, dryads)).toBe(before - 5);
+    // Not Durthu, a Monster, though it is in combat with the Oldblood too.
+    expect(enemiesInCombat(oScenario, s, s.units[OLDBLOOD]!).map((e) => e.id)).toContain(DURTHU);
+    expect(controlScoreBonusOf(oScenario, s, durthu)).toBe(
+      controlScoreBonusOf(oScenario, field('charge'), durthu),
+    );
+    // Only once a turn.
+    bloodroarAfterAction(ctxOf(s), 0);
+    expect((s.effects ?? []).filter((e) => e.id === BLOODROAR_EFFECT_ID)).toHaveLength(1);
+  });
+
+  it('Crimson Frenzy: +1 to hit for the Companion weapons once an enemy unit is destroyed this turn', () => {
+    const s = field('combat');
+    const offer = startOfCombatAbilities(oScenario, s, 0).find(
+      (o) => o.abilityId === CRIMSON_FRENZY_ID,
+    );
+    expect(offer?.unit).toBe(OLDBLOOD);
+    s.stack = [{ t: 'reaction', player: 0, options: [offer!], trigger: 'phase:combat' }];
+    const r = oEngine.apply(s, { t: 'ability', unit: OLDBLOOD, abilityId: CRIMSON_FRENZY_ID });
+    const after = editable(r.state);
+    const oldblood = after.units[OLDBLOOD]!;
+    const weapons = profileOf(oScenario, oldblood).weapons;
+    const jaws = weapons.find((w) => w.abilities.some((a) => a.t === 'companion'))!;
+    const spear = weapons.find((w) => !w.abilities.some((a) => a.t === 'companion'))!;
+    const hit = (st: GameState, w: typeof jaws) =>
+      weaponMods(oScenario, st, st.units[OLDBLOOD]!, st.units[DRYADS_O]!, w, 'fight').hit;
+    const none = hit(after, jaws);
+    after.unitsDestroyedThisTurn = [{ id: '1:0', owner: 1, isHero: true }];
+    expect(hit(after, jaws)).toBe(none + 1);
+    expect(hit(after, spear)).toBe(hit(field('combat'), spear));
+    // A friendly unit destroyed does not count.
+    after.unitsDestroyedThisTurn = [{ id: '0:1', owner: 0, isHero: false }];
+    expect(hit(after, jaws)).toBe(none);
+    // Once per turn.
+    expect(
+      startOfCombatAbilities(oScenario, after, 0).some((o) => o.abilityId === CRIMSON_FRENZY_ID),
+    ).toBe(false);
+  });
+});
+
+describe('Troglodon Regeneration, Geomantic Divination and Noxious Roar, Skink Oracle on Troglodon (d3ec-2018-cb91-2257, d88a-19dc-9425-6395, b0fb-1c1d-b6db-22ff; I623 to I625)', () => {
+  // A test army with a Troglodon: no list of the app's has one.
+  const tScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-troglodon-test',
+      title: 'Seraphon: Troglodon test',
+      units: [
+        { name: 'Skink Oracle on Troglodon', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const tEngine = createEngine(tScenario);
+  const TROG = '0:0';
+  const DRYADS_T = '1:6';
+  const cx = tScenario.battlefield.width / 2;
+  const cy = tScenario.battlefield.height / 2;
+  const field = (at: [number, number], phase: GameState['phase']): GameState => {
+    const s = editable(startGame(tEngine, 1));
+    keepOnly(s, [TROG, DRYADS_T]);
+    placeUnit(tScenario, s, TROG, at[0], at[1]);
+    placeUnit(tScenario, s, DRYADS_T, at[0], at[1] + 6);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const ctxOf = (s: GameState, seed = 1): Ctx =>
+    ({ scenario: tScenario, s, events: [], rng: new RngCursor(seed) }) as Ctx;
+
+  it('heals D3 at the end of each turn, and gives 1 ritual point within 6" of the centre', () => {
+    const s = field([cx, cy], 'combat');
+    const trog = s.units[TROG]!;
+    trog.damage = 5;
+    trog.ritualPoints = 0;
+    troglodonEndOfTurn(ctxOf(s), 0);
+    expect(trog.damage).toBeGreaterThanOrEqual(2);
+    expect(trog.damage).toBeLessThanOrEqual(4);
+    expect(trog.ritualPoints).toBe(1);
+    // Once per turn for the army.
+    troglodonEndOfTurn(ctxOf(s), 0);
+    expect(trog.ritualPoints).toBe(1);
+    // Not far from the centre.
+    const far = field([cx - 20, cy], 'combat');
+    far.units[TROG]!.ritualPoints = 0;
+    troglodonEndOfTurn(ctxOf(far), 0);
+    expect(far.units[TROG]!.ritualPoints).toBe(0);
+  });
+
+  it('Noxious Roar: on a 3+ (+1 against 10 or more models) crits on 5+ against the target', () => {
+    const s = field([20, 20], 'combat');
+    const offer = startOfCombatAbilities(tScenario, s, 0).find(
+      (o) => o.abilityId === NOXIOUS_ROAR_ID,
+    );
+    expect(offer?.targets).toEqual([DRYADS_T]);
+    s.stack = [{ t: 'reaction', player: 0, options: [offer!], trigger: 'phase:combat' }];
+    const act: Action = { t: 'ability', unit: TROG, abilityId: NOXIOUS_ROAR_ID, target: DRYADS_T };
+    const big = s.units[DRYADS_T]!.models.filter((m) => m.alive).length >= 10;
+    const label = (r: StepResult) =>
+      r.events.flatMap((e) => (e.t === 'roll' && e.label === 'Noxious Roar' ? e.dice : []))[0] ?? 0;
+    const hit = applyUntil(tEngine, s, act, (r) => label(r) === 3);
+    expect((hit.state.effects ?? []).some((e) => e.id === NOXIOUS_ROAR_EFFECT_ID)).toBe(true);
+    const low = applyUntil(tEngine, s, act, (r) => label(r) === 1);
+    expect((low.state.effects ?? []).some((e) => e.id === NOXIOUS_ROAR_EFFECT_ID)).toBe(false);
+    const two = applyUntil(tEngine, s, act, (r) => label(r) === 2);
+    expect((two.state.effects ?? []).some((e) => e.id === NOXIOUS_ROAR_EFFECT_ID)).toBe(big);
+    const st = hit.state;
+    const weapon = profileOf(tScenario, st.units[TROG]!).weapons.find((w) => w.kind === 'melee')!;
+    const sit = {
+      attacker: st.units[TROG]!,
+      target: st.units[DRYADS_T]!,
+      weapon,
+      mode: 'fight' as const,
+    };
+    expect(critOnOf(tScenario, st, sit)).toBe(5);
+    expect(critOnOf(tScenario, s, sit)).toBe(6);
   });
 });
