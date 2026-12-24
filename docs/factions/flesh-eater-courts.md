@@ -46,7 +46,7 @@ The twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have 
 
 Awaiting the owner's ruling; the most literal reading is in the code until then.
 
-- **I1000**: the Charnel Throne and the Cadaverous Barricade have no size in the data ("Use model"). Both are the data's stand-ins until the owner measures them.
+- **I1000** (settled 2026-12-24): the Charnel Throne and the Cadaverous Barricade have no size in the data ("Use model"). The owner sent approximate sizes, found online: the Charnel Throne 4.5" by 2.5" at its widest (it narrows by about half an inch a side towards the stairs), the Cadaverous Barricade 165 by 45mm. Both are taken as rectangles.
 
 - **I1001** (A Kingdom Deluded): the roll is made, and the Delusion picked, at the start of every turn, yours and your opponent's. The one picked in the turn just before counts as "last turn". Ushoran's plus or minus 1 is chosen after the roll by offering every Delusion that any of the three results allows; when both "the same" and "a different one" are open, any can be picked. A Delusion from a warscroll needs a unit with it on the battlefield, unless the roll repeats it.
 - **I1002** (A Splendid Pageant): a Run roll of 1 to 3 always becomes a 4.
@@ -80,4 +80,4 @@ Awaiting the owner's ruling; the most literal reading is in the code until then.
 
 ## What only the owner can provide
 
-1. The sizes of the Charnel Throne and the Cadaverous Barricade, and rulings on the readings above.
+1. Rulings on the readings above.

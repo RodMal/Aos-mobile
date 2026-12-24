@@ -245,7 +245,8 @@ const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
 /**
  * Base of a manifestation whose data gives none ("Use model"), from the owner's figures: the
  * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212). The Runic
- * Fyrewall, also a wall, uses the same figure until the owner measures one (I700).
+ * Fyrewall, also a wall, uses the same figure until the owner measures one (I700). The Cadaverous
+ * Barricade is about 165 x 45mm (owner, 2026-12-24, I1000).
  */
 function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   if (warscroll.isManifestation && warscroll.name === 'Sanctum of Amyntok') {
@@ -253,6 +254,9 @@ function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   }
   if (warscroll.isManifestation && WALL_MANIFESTATIONS.includes(warscroll.name)) {
     return [{ base: { kind: 'rect', lengthMm: 177.8, widthMm: 38.1 }, champion: false }];
+  }
+  if (warscroll.isManifestation && warscroll.name === 'Cadaverous Barricade') {
+    return [{ base: { kind: 'rect', lengthMm: 165, widthMm: 45 }, champion: false }];
   }
   return null;
 }
@@ -280,6 +284,8 @@ const OWNER_TERRAIN_SIZES: Record<string, ModelBase> = {
   Mawpit: { kind: 'oval', lengthMm: 240, widthMm: 145 },
   'Great Mawpot': { kind: 'oval', lengthMm: 175, widthMm: 100 },
   'Nexus of Grief': NEXUS_PIECES[0]!,
+  // At its widest: it narrows by about half an inch a side towards the stairs (2026-12-24, I1000).
+  'Charnel Throne': inches(4.5, 2.5),
 };
 
 /**

@@ -158,6 +158,11 @@ describe('parsing', () => {
     const f = FACTIONS['flesh-eater-courts'];
     expect(f.warscrolls.length).toBe(32);
     expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(72);
+    // "Use model" in the data: the owner's approximate size (I1000).
+    const barricade = f.warscrolls.find((w) => w.name === 'Cadaverous Barricade')!;
+    expect(buildProfile(barricade).models).toEqual([
+      { base: { kind: 'rect', lengthMm: 165, widthMm: 45 }, champion: false },
+    ]);
     expect(f.battleTraits.map((t) => t.name)).toEqual([
       'Royal Blood',
       'Summon Loyal Subjects',
