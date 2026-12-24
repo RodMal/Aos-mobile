@@ -103,7 +103,8 @@
  *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645);
  *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646);
  *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648);
- *   its Arcane Aureole, rage dice for a Manifestation's melee Damage (I649).
+ *   its Arcane Aureole, rage dice for a Manifestation's melee Damage (I649);
+ *   the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush (I850, I851).
  */
 import {
   abilitiesOf,
@@ -164,6 +165,9 @@ import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame, PackJson } from '../../engine/types.js';
 import { pileInDistance } from '../../engine/movement.js';
 import { clampFury } from '../core/fury.js';
+import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
+import { noteDeployed } from '../../engine/deployment.js';
+import { startRound } from '../../engine/turns.js';
 import { SERAPHON_PACK_ID, moveOf } from './seraphon.js';
 import { CHOSEN_HUNTER_ID, chosenPrey } from './seraphonTraits.js';
 
@@ -4138,3 +4142,202 @@ registerAbility({
         }
       : weapon,
 });
+
+// ─── Saurus Scar-Veteran on Aggradon (Scourge of Aqshy) ───────────────────────
+
+export const THE_HUNT_BEGINS_ID = '77b9-e70d-a6b1-f446';
+export const SAURIAN_AMBUSH_ID = 'e1ca-8b7b-1cb1-a517';
+const HUNT_PARTNER_KEY = 'theHuntBegins';
+const SAURIAN_EDGE = 7;
+const SAURIAN_ENEMY_GAP = 9;
+
+/** All of `player`'s units, in reserve too. */
+const armyUnits = (state: GameState, player: PlayerId): UnitState[] =>
+  state.unitOrder.map((id) => state.units[id]!).filter((u) => u.owner === player);
+
+/** Whether `unit` is in reserve stalking the prey. */
+export function stalkingThePrey(unit: UnitState): boolean {
+  return unit.status === 'reserve' && unit.ext?.[SERAPHON_PACK_ID]?.stalking === true;
+}
+
+function markStalking(unit: UnitState, on: boolean): void {
+  const rest: Record<string, PackJson> = { ...unit.ext?.[SERAPHON_PACK_ID] };
+  if (on) rest.stalking = true;
+  else delete rest.stalking;
+  unit.ext = { ...unit.ext, [SERAPHON_PACK_ID]: rest };
+}
+
+/** Undeployed friendly Seraphon Cavalry units that can stalk the prey with the Scar-Veteran. */
+function huntPartners(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  return undeployed(state, unit).filter(
+    (u) => hasKeyword(scenario, u, 'SERAPHON') && hasKeyword(scenario, u, 'CAVALRY'),
+  );
+}
+
+registerAbility({
+  id: THE_HUNT_BEGINS_ID,
+  name: 'The Hunt Begins',
+  kind: 'activated',
+  bsdata: true,
+});
+/**
+ * The Hunt Begins (Once Per Battle (Army), Deployment Phase): in place of being deployed, the
+ * Scar-Veteran goes into reserve stalking the prey, and up to 1 undeployed friendly Seraphon
+ * Cavalry unit can go with it (I850).
+ */
+registerReserveDeploy(THE_HUNT_BEGINS_ID, {
+  label: 'The Hunt Begins: set up in reserve stalking the prey',
+  note: '{unit} is set up in reserve stalking the prey (The Hunt Begins).',
+  after: (ctx, unit) => {
+    markStalking(unit, true);
+    const partners = huntPartners(ctx.scenario, ctx.s, unit);
+    if (partners.length === 0) return;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player: unit.owner,
+      key: HUNT_PARTNER_KEY,
+      title: 'The Hunt Begins',
+      prompt: `Pick up to 1 friendly Seraphon Cavalry unit that has not been deployed to stalk the prey with ${unit.name}.`,
+      options: partners.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [],
+      data: { unit: unit.id },
+    });
+  },
+});
+
+export function answerTheHuntBegins(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const hero = s.units[String(frame.data?.unit ?? '')];
+  const pick = s.units[ids[0] ?? ''];
+  if (hero && pick) {
+    if (!huntPartners(scenario, s, hero).some((u) => u.id === pick.id)) {
+      illegal('The Hunt Begins: pick an undeployed friendly Seraphon Cavalry unit.');
+    }
+    pick.inAmbush = true;
+    markStalking(pick, true);
+    s.stack = s.stack.filter(
+      (f) => !(f.t === 'place' && f.reason === 'deploy' && f.unit === pick.id),
+    );
+    noteDeployed(scenario, s, pick);
+    ctx.events.push({ t: 'note', text: `${pick.name} stalks the prey too (The Hunt Begins).` });
+  }
+  const more = s.stack.some(
+    (f) => f.t === 'place' && f.reason === 'deploy' && s.units[f.unit]?.owner === frame.player,
+  );
+  if (!more && s.deploymentFinishedFirst == null) s.deploymentFinishedFirst = frame.player;
+  if (s.stack.length === 0) startRound(ctx);
+}
+
+/** Saurian Ambush, your movement phase: the Scar-Veteran, on the battlefield or in reserve. */
+export function saurianAmbushOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'movement' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status === 'destroyed' ||
+    (unit.abilitiesUsed ?? []).includes(SAURIAN_AMBUSH_ID) ||
+    !hasAbility(scenario, unit, SAURIAN_AMBUSH_ID) ||
+    !armyUnits(state, unit.owner).some(stalkingThePrey)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: SAURIAN_AMBUSH_ID,
+      name: 'Saurian Ambush',
+      kind: 'activated',
+      targets: [],
+    },
+  ];
+}
+
+/**
+ * Saurian Ambush (I851): each friendly unit stalking the prey is set up wholly within 7" of a
+ * battlefield edge and more than 9" from all enemy units.
+ */
+export function useSaurianAmbush(ctx: Ctx, unit: UnitState): void {
+  const { scenario, s } = ctx;
+  if (
+    saurianAmbushOptions(scenario, s, unit, { kind: 'main', player: unit.owner, phase: 'movement' })
+      .length === 0
+  ) {
+    illegal('Saurian Ambush cannot be used now.');
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), SAURIAN_AMBUSH_ID];
+  pushSaurianFrames(ctx, armyUnits(s, unit.owner).filter(stalkingThePrey));
+}
+
+const SAURIAN_KEY = 'saurianAmbush';
+
+/**
+ * A Scar-Veteran in reserve has no unit options, so Saurian Ambush is also asked at the start of
+ * the player's movement phase while a unit stalks the prey (I851).
+ */
+export function askSaurianAmbush(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.phase !== 'movement' || s.active !== player) return;
+  if (!armyUnits(s, player).some(stalkingThePrey)) return;
+  const hero = armyUnits(s, player).find(
+    (u) =>
+      u.status !== 'destroyed' &&
+      hasAbility(scenario, u, SAURIAN_AMBUSH_ID) &&
+      !(u.abilitiesUsed ?? []).includes(SAURIAN_AMBUSH_ID),
+  );
+  if (!hero) return;
+  const names = armyUnits(s, player)
+    .filter(stalkingThePrey)
+    .map((u) => u.name)
+    .join(' and ');
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player,
+    key: SAURIAN_KEY,
+    title: 'Saurian Ambush',
+    prompt: `Set up ${names} now, wholly within 7" of a battlefield edge and more than 9" from all enemy units?`,
+    options: [{ id: 'yes', label: 'Set them up' }],
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { unit: hero.id },
+  });
+}
+
+export function answerSaurianAmbush(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const hero = ctx.s.units[String(frame.data?.unit ?? '')];
+  if (!hero || ids[0] !== 'yes') return;
+  hero.abilitiesUsed = [...(hero.abilitiesUsed ?? []), SAURIAN_AMBUSH_ID];
+  const targets = armyUnits(ctx.s, hero.owner).filter(stalkingThePrey);
+  pushSaurianFrames(ctx, targets);
+}
+
+function pushSaurianFrames(ctx: Ctx, targets: UnitState[]): void {
+  ctx.events.push({
+    t: 'note',
+    text: `Saurian Ambush: ${targets.map((u) => u.name).join(' and ')} strike from ambush.`,
+  });
+  for (let i = targets.length - 1; i >= 0; i--) {
+    const t = targets[i]!;
+    markStalking(t, false);
+    ctx.s.stack.push({
+      t: 'place',
+      unit: t.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: SAURIAN_ENEMY_GAP,
+      relocate: { kind: 'edge', reach: SAURIAN_EDGE },
+    });
+  }
+}
+
+registerAbility({ id: SAURIAN_AMBUSH_ID, name: 'Saurian Ambush', kind: 'activated', bsdata: true });

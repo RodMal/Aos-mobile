@@ -35,6 +35,7 @@ import {
 } from '../../engine/abilities/effects.js';
 import { pileInDistance } from '../../engine/movement.js';
 import { RngCursor } from '../../engine/rng.js';
+import { npcDeployPlacement } from '../../engine/deployment.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { setUpManifestation } from '../../engine/abilities/magic.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
@@ -55,6 +56,10 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  answerSaurianAmbush,
+  askSaurianAmbush,
+  THE_HUNT_BEGINS_ID,
+  stalkingThePrey,
   ARCANE_AUREOLE_ID,
   answerArcaneAureole,
   CELESTIAL_UNMAKING_ID,
@@ -3054,5 +3059,73 @@ describe('Arcane Aureole, Slann Starmaster (Scourge of Aqshy) (7322-d7fb-285d-05
         melee.damage.plus + 2,
       );
     }
+  });
+});
+
+describe('Saurus Scar-Veteran on Aggradon (Scourge of Aqshy): The Hunt Begins and Saurian Ambush (I850, I851)', () => {
+  const hScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-hunt-test',
+      title: 'Seraphon: The Hunt Begins test',
+      units: [
+        { name: 'Saurus Scar-Veteran on Aggradon (Scourge of Aqshy)', regiment: 0 },
+        { name: 'Raptadon Chargers', regiment: 1 },
+        { name: 'Skink Starpriest', regiment: 1, general: true },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const hEngine = createEngine(hScenario);
+  const HERO = '0:0';
+  const CHARGERS = '0:1';
+
+  function deploy(): GameState {
+    let s = hEngine.newGame(3, { deploy: true });
+    for (let i = 0; i < 200; i++) {
+      const d = hEngine.decision(s);
+      if (!d) break;
+      if (d.kind === 'packChoice' && d.key === 'theHuntBegins') {
+        expect(d.options.map((o) => o.id)).toContain(CHARGERS);
+        s = hEngine.apply(s, { t: 'choose', value: CHARGERS }).state;
+        continue;
+      }
+      if (d.kind !== 'place' || d.reason !== 'deploy') break;
+      // Regiment 0 (the Scar-Veteran) deploys first, before the Chargers.
+      const action: Action =
+        d.unit === HERO
+          ? { t: 'ability', unit: d.unit, abilityId: THE_HUNT_BEGINS_ID }
+          : { t: 'place', placement: npcDeployPlacement(hScenario, s, s.units[d.unit]!)! };
+      s = hEngine.apply(s, action).state;
+    }
+    return s;
+  }
+
+  it('the Scar-Veteran and a Cavalry unit go into reserve stalking the prey, then strike from a battlefield edge', () => {
+    const deployed = deploy();
+    expect(stalkingThePrey(deployed.units[HERO]!)).toBe(true);
+    expect(stalkingThePrey(deployed.units[CHARGERS]!)).toBe(true);
+    const s = editable(deployed);
+    s.stack = [];
+    s.round = 2;
+    s.active = 0;
+    s.phase = 'movement';
+    const ctx = { scenario: hScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    askSaurianAmbush(ctx, 0);
+    const q = s.stack[s.stack.length - 1];
+    expect(q?.t === 'packChoice' ? q.key : null).toBe('saurianAmbush');
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerSaurianAmbush(ctx, q, ['yes']);
+    const frames = s.stack.filter((f) => f.t === 'place');
+    expect(
+      frames.map((f) =>
+        f.t === 'place' ? [f.unit, f.relocate?.kind, f.relocate?.reach, f.minEnemyGap] : null,
+      ),
+    ).toEqual([
+      [CHARGERS, 'edge', 7, 9],
+      [HERO, 'edge', 7, 9],
+    ]);
+    expect(stalkingThePrey(s.units[HERO]!)).toBe(false);
   });
 });
