@@ -98,7 +98,8 @@
  *   Lord of Space and Time, stored time points that halve enemy Move (I639);
  *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640);
  *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641);
- *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642).
+ *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642);
+ *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644).
  */
 import {
   abilitiesOf,
@@ -157,7 +158,7 @@ import { asterismCount, witnessedAsterisms, type Asterism } from './seraphon.js'
 import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame } from '../../engine/types.js';
-import { SERAPHON_PACK_ID } from './seraphon.js';
+import { SERAPHON_PACK_ID, moveOf } from './seraphon.js';
 import { CHOSEN_HUNTER_ID, chosenPrey } from './seraphonTraits.js';
 
 export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
@@ -3452,3 +3453,205 @@ export function settleTerrawings(ctx: Ctx, player: PlayerId): void {
     });
   }
 }
+
+// ─── Raptadon Hunters: Deadly Cohesion; Terradon Riders: Swooping Assault ─────
+
+export const DEADLY_COHESION_ID = 'cb9f-f073-e67b-14ec';
+/** Deadly Cohesion: the Raptadon Chargers can still charge this turn after retreating. */
+export const COHESION_CHARGE_EFFECT_ID = 'cb9f-f073-e67b-14ec:charge';
+export const SWOOPING_ASSAULT_ID = '0e8d-b516-5b79-1eab';
+const DEADLY_COHESION_KEY = 'deadlyCohesion';
+const SWOOPING_ASSAULT_KEY = 'swoopingAssault';
+const SWOOPING_GAP = 3;
+
+/** Friendly Raptadon Chargers units in combat with `enemy`. */
+function cohesionChargers(
+  scenario: Scenario,
+  state: GameState,
+  hunters: UnitState,
+  enemy: UnitState,
+): UnitState[] {
+  return unitsOf(state, hunters.owner).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      profileOf(scenario, u).name === 'Raptadon Chargers' &&
+      enemiesInCombat(scenario, state, u).some((e) => e.id === enemy.id),
+  );
+}
+
+/**
+ * Deadly Cohesion (Once Per Turn (Army), Any Shooting Phase): asked right after a Raptadon Hunters
+ * unit has shot, when all its shooting attacks targeted one enemy unit and a friendly Raptadon
+ * Chargers unit is in combat with it (I643).
+ */
+export function askDeadlyCohesion(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (
+    s.phase !== 'shooting' ||
+    (s.players[player].usedOncePerTurn ?? []).includes(DEADLY_COHESION_ID)
+  ) {
+    return;
+  }
+  const targets = new Map<UnitId, Set<UnitId>>();
+  for (const ev of ctx.events) {
+    if (ev.t !== 'attacks' || ev.mode !== 'shoot') continue;
+    const set = targets.get(ev.attacker) ?? new Set<UnitId>();
+    set.add(ev.target);
+    targets.set(ev.attacker, set);
+  }
+  for (const [attackerId, set] of targets) {
+    const hunters = s.units[attackerId];
+    if (!hunters || hunters.owner !== player || set.size !== 1) continue;
+    if (!hasAbility(scenario, hunters, DEADLY_COHESION_ID)) continue;
+    const enemy = s.units[[...set][0]!];
+    if (!enemy || enemy.status !== 'battlefield') continue;
+    const chargers = cohesionChargers(scenario, s, hunters, enemy);
+    if (chargers.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: DEADLY_COHESION_KEY,
+      title: 'Deadly Cohesion',
+      prompt: `All of ${hunters.name}'s shooting attacks targeted ${enemy.name}. Pick a friendly Raptadon Chargers unit in combat with it: it can Retreat now without taking mortal damage, and can still charge this turn.`,
+      options: chargers.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [],
+      data: { hunters: hunters.id, enemy: enemy.id },
+    });
+    return;
+  }
+}
+
+export function answerDeadlyCohesion(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const hunters = s.units[String(frame.data?.hunters ?? '')];
+  const enemy = s.units[String(frame.data?.enemy ?? '')];
+  const target = s.units[ids[0] ?? ''];
+  if (!hunters || !enemy || !target) return;
+  if (!cohesionChargers(scenario, s, hunters, enemy).some((u) => u.id === target.id)) {
+    illegal(
+      'Deadly Cohesion: pick a friendly Raptadon Chargers unit in combat with that enemy unit.',
+    );
+  }
+  const p = s.players[hunters.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), DEADLY_COHESION_ID];
+  (s.effects ??= []).push({
+    id: COHESION_CHARGE_EFFECT_ID,
+    name: 'Deadly Cohesion',
+    sourceUnit: hunters.id,
+    targetUnit: target.id,
+    owner: hunters.owner,
+    expires: 'turn',
+  });
+  ctx.events.push({ t: 'note', text: `Deadly Cohesion: ${target.name} can Retreat.` });
+  s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'retreat',
+    allowance: moveOf(scenario, s, target),
+    dice: [],
+    noRetreatDamage: true,
+  });
+}
+
+registerAbility({
+  id: DEADLY_COHESION_ID,
+  name: 'Deadly Cohesion',
+  kind: 'activated',
+  bsdata: true,
+});
+registerAbility({
+  id: COHESION_CHARGE_EFFECT_ID,
+  name: 'Deadly Cohesion',
+  kind: 'passive',
+  effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { retreatAndCharge: true } : {}),
+});
+
+/** The Terradon Chiefs that can retreat with `riders`: friendly, in combat. */
+function swoopingChiefs(scenario: Scenario, state: GameState, riders: UnitState): UnitState[] {
+  return unitsOf(state, riders.owner).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      profileOf(scenario, u).name === 'Terradon Chief' &&
+      enemiesInCombat(scenario, state, u).length > 0,
+  );
+}
+
+/**
+ * Swooping Assault (Once Per Turn (Army), End of Any Turn): the Terradon Riders and up to 1
+ * friendly Terradon Chief, those in combat, can Retreat without taking mortal damage; the second
+ * to move ends within 3" of the other (I644).
+ */
+export function askSwoopingAssault(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if ((s.players[player].usedOncePerTurn ?? []).includes(SWOOPING_ASSAULT_ID)) return;
+  for (const riders of unitsOf(s, player)) {
+    if (riders.status !== 'battlefield' || !hasAbility(scenario, riders, SWOOPING_ASSAULT_ID))
+      continue;
+    const ridersIn = enemiesInCombat(scenario, s, riders).length > 0;
+    const chiefs = swoopingChiefs(scenario, s, riders);
+    if (!ridersIn && chiefs.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: SWOOPING_ASSAULT_KEY,
+      title: 'Swooping Assault',
+      prompt: `Pick which of ${riders.name} and up to 1 friendly Terradon Chief in combat Retreat, without taking mortal damage. The second to move must end within 3" of the other.`,
+      options: [
+        ...(ridersIn ? [{ id: riders.id, label: riders.name }] : []),
+        ...chiefs.map((u) => ({ id: u.id, label: u.name })),
+      ],
+      min: 0,
+      max: (ridersIn ? 1 : 0) + Math.min(1, chiefs.length),
+      units: true,
+      defaults: [],
+      data: { unit: riders.id },
+    });
+    return;
+  }
+}
+
+export function answerSwoopingAssault(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const riders = s.units[String(frame.data?.unit ?? '')];
+  if (!riders || ids.length === 0) return;
+  const chiefs = new Set(swoopingChiefs(scenario, s, riders).map((u) => u.id));
+  const picked = ids.filter((id) => chiefs.has(id));
+  const ridersPicked = ids.includes(riders.id);
+  if (
+    picked.length > 1 ||
+    ids.length !== picked.length + (ridersPicked ? 1 : 0) ||
+    (ridersPicked && enemiesInCombat(scenario, s, riders).length === 0)
+  ) {
+    illegal(
+      'Swooping Assault: pick the Terradon Riders and up to 1 friendly Terradon Chief in combat.',
+    );
+  }
+  const p = s.players[riders.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), SWOOPING_ASSAULT_ID];
+  const chief = picked[0];
+  ctx.events.push({ t: 'note', text: 'Swooping Assault: the targets Retreat.' });
+  const frameFor = (unit: UnitId, near?: UnitId): void => {
+    s.stack.push({
+      t: 'place',
+      unit,
+      reason: 'retreat',
+      allowance: moveOf(scenario, s, s.units[unit]!),
+      dice: [],
+      noRetreatDamage: true,
+      ...(near ? { noFurtherFrom: { unit: near, gap: SWOOPING_GAP } } : {}),
+    });
+  };
+  // The stack resolves from the top: the Riders move first, then the Chief within 3" of them.
+  if (chief) frameFor(chief, riders.id);
+  if (ridersPicked) frameFor(riders.id);
+}
+
+registerAbility({
+  id: SWOOPING_ASSAULT_ID,
+  name: 'Swooping Assault',
+  kind: 'activated',
+  bsdata: true,
+});
