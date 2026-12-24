@@ -1140,6 +1140,17 @@ export interface AbilityDefinition {
    */
   onShootDeclared?: (ctx: StepCtx, unit: UnitState, allocations: readonly Allocation[]) => void;
   /**
+   * `shooter`, an enemy unit of `holder` (a unit with this ability, which may be in reserve), has
+   * just declared a Shoot ability with these allocations, before any attack is made (Reptilian
+   * Instincts).
+   */
+  onEnemyShootDeclared?: (
+    ctx: StepCtx,
+    holder: UnitState,
+    shooter: UnitState,
+    allocations: readonly Allocation[],
+  ) => void;
+  /**
    * `unit` (a unit with this ability) has just made ward rolls (`dice`, unmodified) against damage
    * (an attack's or mortal damage), before that damage is allocated (Treacherous Bond).
    */

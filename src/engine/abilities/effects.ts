@@ -57,6 +57,8 @@ let wardsSavedCount = 0;
 let friendWardsSavedCount = 0;
 /** How many registered abilities have `onShootDeclared` (Concentrated Beam). */
 let shootDeclaredCount = 0;
+/** How many registered abilities have `onEnemyShootDeclared` (Reptilian Instincts). */
+let enemyShootDeclaredCount = 0;
 /** How many registered abilities have `onWardRolls` (Treacherous Bond). */
 let wardRollsCount = 0;
 /** Abilities with `chargeEndExclusion` (Masters of the Silver Towers). */
@@ -90,6 +92,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.onFriendWardsSaved) friendWardsSavedCount++;
   if (had?.onShootDeclared) shootDeclaredCount--;
   if (def.onShootDeclared) shootDeclaredCount++;
+  if (had?.onEnemyShootDeclared) enemyShootDeclaredCount--;
+  if (def.onEnemyShootDeclared) enemyShootDeclaredCount++;
   if (had?.onWardRolls) wardRollsCount--;
   if (def.onWardRolls) wardRollsCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
@@ -782,9 +786,20 @@ export function shootDeclared(
   unit: UnitState,
   allocations: readonly Allocation[],
 ): void {
-  if (shootDeclaredCount === 0) return;
-  for (const a of abilitiesOf(ctx.scenario, unit)) {
-    REGISTRY.get(a.id)?.onShootDeclared?.(ctx, unit, allocations);
+  if (shootDeclaredCount > 0) {
+    for (const a of abilitiesOf(ctx.scenario, unit)) {
+      REGISTRY.get(a.id)?.onShootDeclared?.(ctx, unit, allocations);
+    }
+  }
+  // Reptilian Instincts: the shooter's enemies hear of it too, units in reserve included.
+  if (enemyShootDeclaredCount > 0) {
+    for (const id of ctx.s.unitOrder) {
+      const holder = ctx.s.units[id]!;
+      if (holder.owner === unit.owner || holder.status === 'destroyed') continue;
+      for (const a of abilitiesOf(ctx.scenario, holder)) {
+        REGISTRY.get(a.id)?.onEnemyShootDeclared?.(ctx, holder, unit, allocations);
+      }
+    }
   }
 }
 

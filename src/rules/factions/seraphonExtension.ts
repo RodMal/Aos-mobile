@@ -94,6 +94,9 @@ import {
   answerTheHuntBegins,
   askSaurianAmbush,
   answerSaurianAmbush,
+  watchReptilianInstincts,
+  answerReptilianInstincts,
+  answerReptilianRage,
   saurianAmbushOptions,
   SAURIAN_AMBUSH_ID,
   useSaurianAmbush,
@@ -970,6 +973,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     askResidualShocks(ctx, player);
     askDeadlyCohesion(ctx, player);
     watchInspireCarnage(ctx, player);
+    watchReptilianInstincts(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -1164,6 +1168,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'arcaneAureoleDice') answerArcaneAureole(ctx, frame, ids);
     else if (frame.key === 'theHuntBegins') answerTheHuntBegins(ctx, frame, ids);
     else if (frame.key === 'saurianAmbush') answerSaurianAmbush(ctx, frame, ids);
+    else if (frame.key === 'reptilianInstincts') answerReptilianInstincts(ctx, frame, ids);
+    else if (frame.key === 'reptilianRage') answerReptilianRage(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };

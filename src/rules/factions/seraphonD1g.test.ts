@@ -23,6 +23,7 @@ import {
   hasEffectiveKeyword,
   pileInTarget,
   unitGrants,
+  shootDeclared,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, enemiesInCombat, profileOf } from '../../engine/query.js';
@@ -58,7 +59,11 @@ import {
   GOLDEN_ALMANAC_ID,
   answerSaurianAmbush,
   askSaurianAmbush,
+  watchReptilianInstincts,
+  answerReptilianInstincts,
+  answerReptilianRage,
   THE_HUNT_BEGINS_ID,
+  REPTILIAN_INSTINCTS_ID,
   stalkingThePrey,
   ARCANE_AUREOLE_ID,
   answerArcaneAureole,
@@ -3127,5 +3132,61 @@ describe('Saurus Scar-Veteran on Aggradon (Scourge of Aqshy): The Hunt Begins an
       [HERO, 'edge', 7, 9],
     ]);
     expect(stalkingThePrey(s.units[HERO]!)).toBe(false);
+  });
+
+  it('Reptilian Instincts: after an enemy Shoot ability, the stalking units are set up near the shooter, then rage dice move them (I852)', () => {
+    const s = editable(deploy());
+    s.stack = [];
+    s.round = 2;
+    s.active = 1;
+    s.phase = 'shooting';
+    const shooter = s.units['1:0']!;
+    expect(shooter.status).toBe('battlefield');
+    const ctx = { scenario: hScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    shootDeclared(ctx, shooter, []);
+    watchReptilianInstincts(ctx, 0);
+    const q = s.stack[s.stack.length - 1];
+    expect(q?.t === 'packChoice' ? q.key : null).toBe('reptilianInstincts');
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerReptilianInstincts(ctx, q, ['yes']);
+    const frames = s.stack.filter((f) => f.t === 'place');
+    expect(
+      frames.map((f) =>
+        f.t === 'place'
+          ? [f.unit, f.relocate?.kind, f.relocate?.target, f.relocate?.reach, f.minEnemyGap]
+          : null,
+      ),
+    ).toEqual([
+      [CHARGERS, 'emerge', '1:0', 18, 9],
+      [HERO, 'emerge', '1:0', 18, 9],
+    ]);
+    expect(s.units[HERO]!.abilitiesUsed).toContain(REPTILIAN_INSTINCTS_ID);
+    // Both set up: the rage dice question follows.
+    s.stack = [];
+    s.units[HERO]!.status = 'battlefield';
+    s.units[CHARGERS]!.status = 'battlefield';
+    s.players[0].rageDice = 2;
+    s.players[0].furyLevel = 3;
+    s.players[1].furyLevel = 1;
+    watchReptilianInstincts(ctx, 0);
+    const r = s.stack[s.stack.length - 1];
+    expect(r?.t === 'packChoice' ? r.options.map((o) => o.id) : null).toEqual(['1', '2']);
+    if (r?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerReptilianRage(ctx, r, ['2']);
+    expect(s.players[0].rageDice).toBe(0);
+    expect(s.players[1].furyLevel).toBe(2);
+    expect(
+      s.stack.map((f) => (f.t === 'place' ? [f.unit, f.allowance, f.noFurtherFrom?.unit] : null)),
+    ).toEqual([
+      [CHARGERS, 2, '1:0'],
+      [HERO, 2, '1:0'],
+    ]);
+    // Once per turn: a second Shoot ability asks nothing.
+    s.stack = [];
+    shootDeclared(ctx, shooter, []);
+    watchReptilianInstincts(ctx, 0);
+    expect(s.stack).toEqual([]);
   });
 });
