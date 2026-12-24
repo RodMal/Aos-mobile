@@ -87,12 +87,12 @@ export const PARTS = {
   abilities: true,
   delusion: 'plan' as 'plan' | 'king' | 'first',
   magic: true,
-  spellsFirst: false,
-  frenzy: 300,
   patrol: true,
 };
 
 const NEAR = 12;
+/** Feeding Frenzy is used once it helps this many points of units (half as many from round 4). */
+const WORTH_A_FRENZY = 300;
 /** A charge roll most units can hope for. */
 const CHARGE_HOPE = 8;
 /** A unit this large can spare a model. */
@@ -245,7 +245,7 @@ function npcTarget(
   switch (id) {
     case FEEDING_FRENZY_ID: {
       const helped = total(scenario, frenzied(scenario, state, user));
-      return helped >= (state.round >= 4 ? PARTS.frenzy / 2 : PARTS.frenzy) ? undefined : null;
+      return helped >= (state.round >= 4 ? WORTH_A_FRENZY / 2 : WORTH_A_FRENZY) ? undefined : null;
     }
     case TRAMPLED_UNDERFOOT_ID:
       return enemyGap(scenario, state, user) <= NEAR ? undefined : null;
@@ -341,9 +341,9 @@ function npcCast(engine: Engine, state: GameState, unit: UnitState): Action | nu
   const options = engine
     .unitOptions(state, unit.id)
     .filter((o): o is AbilityOption => o.t === 'ability');
-  // Enemy manifestations and, unless told otherwise, its own come first: the core NPC's.
+  // Banishing and summoning come first: the core NPC's.
   if (options.some((o) => o.kind === 'banish')) return null;
-  if (!PARTS.spellsFirst && options.some((o) => o.kind === 'summon')) return null;
+  if (options.some((o) => o.kind === 'summon')) return null;
   for (const id of CASTS) {
     const option = options.find((o) => o.abilityId === id);
     if (!option) continue;

@@ -453,3 +453,31 @@ What v6 gets with each army against what v5 gets with it (36 pairs each):
 - **Trials before it flattered it**: the 60 games it was picked on gave +4.7 VP (1.8) and 61% wins.
 - **Tried and left out:** counting the tactic a step opens as part of its worth (`moveTacticOpens`; -4.1 VP (2.1) over 19 pairs), deploying near the first tactics' places (-3.9 VP (2.9) over 19 pairs).
 - **What is left.** Outpost Territory (Siege of Ashes, Strike) was scored in none of 65 turns it was up; Flanking Firestorm's Strike hardly ever. Khazalite Holds and Nighthaunt gain almost no tactics.
+
+## FE8 result (2026-12-24): the NPC plays Flesh-eater Courts
+
+`src/ai/fleshEaterNpc.ts` picks each turn's Delusion for what the army is about to do, uses the abilities of its units when they do something, aims its spells and prayers at the fights to come (banishing and summoning stay the core NPC's and come first), and deploys the Abhorrant Gorewarden with a unit of 40 Crypt Ghouls as its patrol (Lord of the Marches). The patrol arrives as soon as there is room for all of it, and in round 4 at the latest. Everything else is the core NPC's. All games below: the built-in list The Royal Hunt at its December points, a deployment phase, champion v6's settings on both sides, both seats, all eleven other armies.
+
+**Hordes.** The list has about 130 models, and the core NPC set a unit of 40 up only in its usual long ranks. With no room for those the unit stayed in reserve all game. A unit of 20 or more models now tries blocks 10, 8 and 6 wide after the usual shape (`HORDE_FRONTAGES`), in deployment and when it is set up near a point, for every army. `pnpm game-hashes` is identical.
+
+**The version kept**, against no hook at all, on fresh seeds (901 to 903, stopped early): 46 pairs of games. It wins 39% where no hook wins 7% (+33 points, 9), and scores 16.5 VP a game more (3.9). Both columns have the deeper blocks.
+
+| Against              | No hook     | With the hook |
+| -------------------- | ----------- | ------------- |
+| Sylvaneth            | 20% (-16.2) | 20% (-17.0)   |
+| Seraphon             | 0% (-25.0)  | 80% (-0.2)    |
+| Khazalite Holds      | 0% (-13.8)  | 25% (-11.8)   |
+| Cities of Sigmar     | 0% (-22.5)  | 50% (+6.8)    |
+| Ogor Mawtribes       | 0% (-34.0)  | 0% (-22.2)    |
+| Blades of Khorne     | 0% (-22.0)  | 50% (+0.8)    |
+| Daughters of Khaine  | 0% (-14.8)  | 75% (+16.8)   |
+| Tzeentch             | 50% (-7.0)  | 50% (+4.0)    |
+| Nighthaunt           | 0% (-17.8)  | 25% (-14.0)   |
+| Lumineth Realm-lords | 0% (-35.5)  | 0% (-21.5)    |
+| Idoneth Deepkin      | 0% (-34.0)  | 50% (-0.2)    |
+
+Four or five games a cell, so a single line says little; only the total is settled. The parts were tried in 5 to 7 pairs each while the hook was built, too few to rank them.
+
+**Speed.** A charge phase asked for every unit, at every decision, whether it had room to charge, which took up to 13 seconds with units of 40. The answer is now remembered while no model moves (`roomToCharge`), and a charge that would land on more than three models of others is dropped before the full check. In two test games the longest turn took 17 seconds where it took 16, and 23 where it took 31.
+
+**Not tried:** measuring each part on its own, plans per opponent (it still loses to Ogor Mawtribes and Lumineth Realm-lords), and settings of its own in `champion.json`.
