@@ -2918,6 +2918,11 @@ p.danger-line {
   }
 }
 /* Until the dice land, nothing else gives the result away: the unit stays where it stands. */
+.app:has(.dice-moment.rolling)
+  .unit.drafting
+  :is(.model, .base-shade, .base-shadow, .glyph, .base-code) {
+  opacity: 1;
+}
 .app:has(.dice-moment.rolling) .layer-ghost,
 .app:has(.dice-moment.rolling) .latest-lines,
 .app:has(.dice-moment.rolling) .toast,

@@ -131,6 +131,7 @@ export function fitView(vp: Viewport, table: TableSize, rot: Rot, pad = 8): View
 /**
  * A view that shows all of `points` (table coordinates) in the visible area, zoomed in as far
  * as fits but never beyond `maxScale`. Used to frame an attacker together with its targets.
+ * `padX` keeps them further from the sides, where buttons float over the board.
  */
 export function frameView(
   v: View,
@@ -138,6 +139,7 @@ export function frameView(
   vp: Viewport,
   maxScale: number,
   pad = 56,
+  padX = pad,
 ): View {
   if (points.length === 0) return v;
   const rotated = points.map((p) => rotate(v.rot, p));
@@ -147,7 +149,7 @@ export function frameView(
   const [minY, maxY] = [Math.min(...ys), Math.max(...ys)];
   const scale = Math.min(
     maxScale,
-    Math.max(1, vp.w - 2 * pad) / Math.max(maxX - minX, 1e-6),
+    Math.max(1, vp.w - 2 * padX) / Math.max(maxX - minX, 1e-6),
     Math.max(1, visibleHeight(vp) - 2 * pad) / Math.max(maxY - minY, 1e-6),
   );
   const c = visibleCentre(vp);
