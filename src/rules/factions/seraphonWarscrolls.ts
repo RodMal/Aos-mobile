@@ -102,7 +102,8 @@
  *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644);
  *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645);
  *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646);
- *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648).
+ *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648);
+ *   its Arcane Aureole, rage dice for a Manifestation's melee Damage (I649).
  */
 import {
   abilitiesOf,
@@ -162,6 +163,7 @@ import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame, PackJson } from '../../engine/types.js';
 import { pileInDistance } from '../../engine/movement.js';
+import { clampFury } from '../core/fury.js';
 import { SERAPHON_PACK_ID, moveOf } from './seraphon.js';
 import { CHOSEN_HUNTER_ID, chosenPrey } from './seraphonTraits.js';
 
@@ -4014,4 +4016,125 @@ registerAbility({
   name: 'Cometary Alignment',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── Slann Starmaster (Scourge of Aqshy): Arcane Aureole ──────────────────────
+
+export const ARCANE_AUREOLE_ID = '7322-d7fb-285d-0535';
+/** Arcane Aureole: +X Damage for the Manifestation's melee weapons this turn. */
+export const AUREOLE_EFFECT_ID = '7322-d7fb-285d-0535:damage';
+const AUREOLE_DICE_KEY = 'arcaneAureoleDice';
+const AUREOLE_RANGE = 18;
+const AUREOLE_MAX_DICE = 3;
+
+function aureoleTargets(scenario: Scenario, state: GameState, slann: UnitState): UnitState[] {
+  return unitsOf(state, slann.owner).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      profileOf(scenario, u).isManifestation &&
+      unitWhollyWithin(scenario, slann, u, AUREOLE_RANGE),
+  );
+}
+
+/** Arcane Aureole, Once Per Turn (Army), your combat phase: offered with the start-of-combat abilities. */
+export function arcaneAureoleOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+): ReactionOption[] {
+  if (
+    state.phase !== 'combat' ||
+    state.active !== unit.owner ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].rageDice ?? 0) < 1 ||
+    (state.players[unit.owner].usedOncePerTurn ?? []).includes(ARCANE_AUREOLE_ID) ||
+    !hasAbility(scenario, unit, ARCANE_AUREOLE_ID)
+  ) {
+    return [];
+  }
+  const targets = aureoleTargets(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          ability: 'pack',
+          abilityId: ARCANE_AUREOLE_ID,
+          name: 'Arcane Aureole',
+          unit: unit.id,
+          cost: 0,
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useArcaneAureole(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = arcaneAureoleOptions(ctx.scenario, ctx.s, unit)[0];
+  if (!option) illegal('Arcane Aureole cannot be used now.');
+  const target = ctx.s.units[targetId ?? option.targets?.[0] ?? ''];
+  if (!target || !(option.targets ?? []).includes(target.id)) {
+    illegal('Arcane Aureole: pick a friendly Manifestation wholly within 18".');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), ARCANE_AUREOLE_ID];
+  const most = Math.min(AUREOLE_MAX_DICE, p.rageDice ?? 0);
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player: unit.owner,
+    key: AUREOLE_DICE_KEY,
+    title: 'Arcane Aureole',
+    prompt: `Spend up to ${most} rage dice: ${target.name}'s melee weapons get +1 Damage for each, for the rest of the turn.`,
+    options: Array.from({ length: most }, (_, i) => ({
+      id: String(i + 1),
+      label: `${i + 1} rage dice`,
+    })),
+    min: 1,
+    max: 1,
+    defaults: [String(most)],
+    data: { unit: unit.id, target: target.id },
+  });
+}
+
+/**
+ * Arcane Aureole (I649): the rage dice are spent; if the opponent's fury level is lower, it rises
+ * by 1 (to 7 at most); the Manifestation's melee weapons get +X Damage for the rest of the turn.
+ */
+export function answerArcaneAureole(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { s } = ctx;
+  const unit = s.units[String(frame.data?.unit ?? '')];
+  const target = s.units[String(frame.data?.target ?? '')];
+  const me = s.players[frame.player];
+  const n = Math.min(Number(ids[0] ?? 0), AUREOLE_MAX_DICE, me.rageDice ?? 0);
+  if (!unit || !target || !Number.isInteger(n) || n < 1) return;
+  me.rageDice = (me.rageDice ?? 0) - n;
+  const them = s.players[opponent(frame.player)];
+  if ((them.furyLevel ?? 0) < (me.furyLevel ?? 0)) {
+    them.furyLevel = clampFury((them.furyLevel ?? 0) + 1);
+  }
+  (s.effects ??= []).push({
+    id: AUREOLE_EFFECT_ID,
+    name: 'Arcane Aureole',
+    sourceUnit: unit.id,
+    targetUnit: target.id,
+    owner: frame.player,
+    expires: 'turn',
+    data: { x: n },
+  });
+  ctx.events.push({
+    t: 'note',
+    text: `Arcane Aureole: ${n} rage dice spent; +${n} Damage for ${target.name}'s melee weapons this turn.`,
+  });
+}
+
+registerAbility({ id: ARCANE_AUREOLE_ID, name: 'Arcane Aureole', kind: 'activated', bsdata: true });
+registerAbility({
+  id: AUREOLE_EFFECT_ID,
+  name: 'Arcane Aureole',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.kind === 'melee'
+      ? {
+          ...weapon,
+          damage: { ...weapon.damage, plus: weapon.damage.plus + Number(eff.data?.x ?? 0) },
+        }
+      : weapon,
 });

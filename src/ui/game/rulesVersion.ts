@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 133;
+export const RULES_VERSION = 134;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -77,6 +77,7 @@ export const RULES_VERSION = 133;
 // 131 — D1g: the Saurus Oldblood on Carnosaur's Inspire Carnage, 2026.
 // 132 — D1g: the Bastiladon with Solar Engine's Concentrated Beam, 2026.
 // 133 — D1g: the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment.
+// 134 — D1g: the Scourge of Aqshy Slann's Arcane Aureole.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
