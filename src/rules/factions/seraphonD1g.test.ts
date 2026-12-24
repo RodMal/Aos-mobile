@@ -55,6 +55,8 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  ARCANE_AUREOLE_ID,
+  answerArcaneAureole,
   CELESTIAL_UNMAKING_ID,
   answerCometaryAlignment,
   cometaryAlignment,
@@ -2990,5 +2992,67 @@ describe('Slann Starmaster (Scourge of Aqshy): Celestial Unmaking and Cometary A
     s.round = 4;
     cometaryAlignment(ctx, 0);
     expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([1, 1]);
+  });
+});
+
+describe('Arcane Aureole, Slann Starmaster (Scourge of Aqshy) (7322-d7fb-285d-0535; I649)', () => {
+  const zScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-aureole-test',
+      title: 'Seraphon: Arcane Aureole test',
+      manifestationLore: 'Aetherwrought Machineries',
+      units: [{ name: 'Slann Starmaster (Scourge of Aqshy)', regiment: 0, general: true }],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const zEngine = createEngine(zScenario);
+  const SLANN_Z = '0:0';
+
+  it("spends rage dice for +X Damage on a nearby Manifestation's melee weapons this turn", () => {
+    const s = editable(startGame(zEngine, 1));
+    keepOnly(s, [SLANN_Z, '1:6']);
+    placeUnit(zScenario, s, SLANN_Z, 20, 20);
+    placeUnit(zScenario, s, '1:6', 30, 50);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    const ws = zScenario.armies[0].manifestationLore!.summons![0]!.warscrollId;
+    const ctx = { scenario: zScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    expect(setUpManifestation(ctx, s.units[SLANN_Z]!, ws, 26, 20)).toBe(true);
+    s.stack = [];
+    const m = Object.values(s.units).find(
+      (u) => u.owner === 0 && u.isManifestation && u.status === 'battlefield',
+    )!;
+    s.phase = 'combat';
+    s.players[0].rageDice = 2;
+    s.players[0].furyLevel = 3;
+    s.players[1].furyLevel = 1;
+    s.players[0].usedOncePerTurn = [];
+    const offered = startOfCombatAbilities(zScenario, s, 0).filter(
+      (o) => o.ability === 'pack' && o.abilityId === ARCANE_AUREOLE_ID,
+    );
+    expect(offered.map((o) => o.targets)).toEqual([[m.id]]);
+    const r = zEngine.apply(s, {
+      t: 'ability',
+      unit: SLANN_Z,
+      abilityId: ARCANE_AUREOLE_ID,
+      target: m.id,
+    });
+    const q = r.state.stack[r.state.stack.length - 1];
+    expect(q?.t === 'packChoice' ? q.options.map((o) => o.id) : null).toEqual(['1', '2']);
+    if (q?.t !== 'packChoice') return;
+    const after = editable(r.state);
+    after.stack.pop();
+    const ctx2 = { scenario: zScenario, s: after, events: [], rng: new RngCursor(1) } as Ctx;
+    answerArcaneAureole(ctx2, q, ['2']);
+    expect(after.players[0].rageDice).toBe(0);
+    expect(after.players[1].furyLevel).toBe(2);
+    const melee = profileOf(zScenario, after.units[m.id]!).weapons.find((w) => w.kind === 'melee');
+    if (melee) {
+      expect(abilityWeapon(zScenario, after, after.units[m.id]!, melee).damage.plus).toBe(
+        melee.damage.plus + 2,
+      );
+    }
   });
 });

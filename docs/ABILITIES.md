@@ -207,6 +207,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Concentrated Beam             | Bastiladon with Solar Engine     | 8320-79b1-186e-4945 | Implemented | `seraphonD1g.test.ts`; I646                                  | D1g  |
 | Celestial Unmaking            | Slann Starmaster (SoA)           | fa9b-a700-0af2-c065 | Implemented | `seraphonD1g.test.ts`; I647                                  | D1g  |
 | Cometary Alignment            | Slann Starmaster (SoA)           | 97b2-78aa-57e5-54e4 | Implemented | `seraphonD1g.test.ts`; I648                                  | D1g  |
+| Arcane Aureole                | Slann Starmaster (SoA)           | 7322-d7fb-285d-0535 | Implemented | `seraphonD1g.test.ts`; I649                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
