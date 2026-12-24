@@ -1347,6 +1347,11 @@ export type Action =
        */
       targets?: UnitId[];
       choice?: string;
+      /**
+       * Abilities that target a point on the battlefield (`UnitOption.pointRange`, Crest of
+       * Chotec): the point, in table inches.
+       */
+      point?: { x: number; y: number };
       /** Eruption of Fury: rage dice to spend, 1 up to `UnitOption.maxRageDice` (default: the maximum). */
       rageDice?: number;
       /** Eruption of Fury: the melee weapon to attack with (default: the first one). */
@@ -1380,6 +1385,11 @@ export type UnitOption =
       maxTargets?: number;
       /** Bound for the Great Oubliette: the enemy units within 3" of each living part (I118). */
       partTargets?: UnitId[][];
+      /**
+       * The ability targets a point on the battlefield within this many inches of the unit
+       * (Crest of Chotec); it is answered with `Action.point` (see `pointInReach`).
+       */
+      pointRange?: number;
       /** Eruption of Fury: the most rage dice that may be spent now. */
       maxRageDice?: number;
       /** Eruption of Fury: the melee weapons the unit may attack with. */

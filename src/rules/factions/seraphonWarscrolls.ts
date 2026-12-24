@@ -107,7 +107,8 @@
  *   the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush (I850, I851);
  *   its Reptilian Instincts, a reaction to an enemy Shoot ability (I852);
  *   the heroic trait Arcane Receptivity, a lasting spell and unbind focus (I853);
- *   Calm and Collected is in `seraphonExtension.ts` (I854).
+ *   Calm and Collected is in `seraphonExtension.ts` (I854);
+ *   the artefact Crest of Chotec, which targets a point on the battlefield (I855).
  */
 import {
   abilitiesOf,
@@ -143,14 +144,16 @@ import {
   unitsOf,
   unitDistance,
   unitFootprints,
+  pointInReach,
   unitsWithin,
   unitWhollyWithin,
   combatTargets,
 } from '../../engine/query.js';
-import { isUnitVisible, unitWithinTerrain } from '../../engine/terrain.js';
+import { isUnitVisible, segmentCrossesPolygon, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
 import type { Footprint } from '../../geom/index.js';
+import { footprintClosestPoints, footprintPolygon, pointFootprint } from '../../geom/index.js';
 import type { UnitGrants } from '../../engine/abilities/types.js';
 import type {
   ActiveEffect,
@@ -4554,4 +4557,117 @@ registerAbility({
   effectSpellFocus: (scenario, state, caster, effect) => receptive(scenario, state, caster, effect),
   effectSpellFocusLasts: true,
   effectUnbindFocus: (scenario, state, unit, effect) => receptive(scenario, state, unit, effect),
+});
+
+// ─── Artefact: Crest of Chotec ────────────────────────────────────────────────
+
+export const CREST_OF_CHOTEC_ID = '9326-d3d7-11ca-be2c';
+const CREST_RANGE = 6;
+const CREST_PER_ASTERISM = 2;
+
+/** How far from the bearer the Crest's point may be: 6", +2" per asterism witnessed (I855). */
+export function crestRange(scenario: Scenario, state: GameState, bearer: UnitState): number {
+  return CREST_RANGE + CREST_PER_ASTERISM * asterismCount(scenario, state, bearer.owner);
+}
+
+/**
+ * Crest of Chotec, the bearer's shooting phase: a point on the battlefield within its range
+ * (`UnitOption.pointRange`). Once per turn, like any ability without a printed limit (I104).
+ */
+export function crestOfChotecOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'shooting' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (unit.abilitiesUsed ?? []).includes(CREST_OF_CHOTEC_ID) ||
+    !hasAbility(scenario, unit, CREST_OF_CHOTEC_ID)
+  ) {
+    return [];
+  }
+  return [
+    {
+      t: 'ability',
+      abilityId: CREST_OF_CHOTEC_ID,
+      name: 'Crest of Chotec',
+      kind: 'activated',
+      targets: [],
+      pointRange: crestRange(scenario, state, unit),
+    },
+  ];
+}
+
+/**
+ * The units the Crest's line crosses: the line runs from `point` to the closest part of the
+ * bearer's base, and each other unit (friendly or enemy) with a model base it touches is crossed.
+ */
+export function crestLineUnits(
+  scenario: Scenario,
+  state: GameState,
+  bearer: UnitState,
+  point: { x: number; y: number },
+): UnitState[] {
+  const p = pointFootprint(point.x, point.y);
+  let best: { gap: number; at: readonly [number, number] } | null = null;
+  for (const fp of unitFootprints(scenario, bearer)) {
+    const c = footprintClosestPoints(p, fp);
+    if (!best || c.gap < best.gap) best = { gap: c.gap, at: c.b };
+  }
+  if (!best) return [];
+  const a: readonly [number, number] = [point.x, point.y];
+  const b = best.at;
+  return state.unitOrder
+    .map((id) => state.units[id]!)
+    .filter(
+      (u) =>
+        u.id !== bearer.id &&
+        u.status === 'battlefield' &&
+        unitFootprints(scenario, u).some((fp) => segmentCrossesPolygon(a, b, footprintPolygon(fp))),
+    );
+}
+
+export function useCrestOfChotec(
+  ctx: Ctx,
+  unit: UnitState,
+  point: { x: number; y: number } | undefined,
+): void {
+  const { scenario, s } = ctx;
+  const options = crestOfChotecOptions(scenario, s, unit, {
+    kind: 'main',
+    player: unit.owner,
+    phase: 'shooting',
+  });
+  if (options.length === 0) illegal('Crest of Chotec cannot be used now.');
+  const range = crestRange(scenario, s, unit);
+  if (!point || !pointInReach(scenario, unit, point.x, point.y, range)) {
+    illegal(`Crest of Chotec: pick a point on the battlefield within ${range}" of ${unit.name}.`);
+  }
+  unit.abilitiesUsed = [...(unit.abilitiesUsed ?? []), CREST_OF_CHOTEC_ID];
+  const crossed = crestLineUnits(scenario, s, unit, point);
+  ctx.events.push({
+    t: 'note',
+    text:
+      crossed.length === 0
+        ? `Crest of Chotec: ${unit.name}'s line crosses no unit.`
+        : `Crest of Chotec: ${unit.name}'s line crosses ${crossed.map((u) => u.name).join(', ')}.`,
+  });
+  for (const target of crossed) {
+    const roll = rollD3(ctx, unit.owner, `Crest of Chotec: ${target.name}`);
+    if (roll >= 2 && target.status === 'battlefield') {
+      inflictMortalDamage(ctx, target, roll, 'Crest of Chotec');
+    }
+  }
+}
+
+registerAbility({
+  id: CREST_OF_CHOTEC_ID,
+  name: 'Crest of Chotec',
+  kind: 'activated',
+  bsdata: true,
 });
