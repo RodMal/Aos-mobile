@@ -48,8 +48,8 @@ test('A Kingdom Deluded asks for a Delusion, and the unit panel shows it', async
   const prompt = page.getByTestId('pack-choice');
   await expect(prompt).toBeVisible();
   await page.screenshot({ path: `test-results/fe-delusion-${info.project.name}.png` });
+  // One Delusion out of several: the tap is the answer, with no Confirm button.
   await prompt.locator('[data-pack-option="c124-d108-88cd-cc6f"]').click();
-  await prompt.getByTestId('pack-choice-confirm').click();
   await expect(prompt).toHaveCount(0);
   await page.locator(`[data-ready-unit="${pos.note}"]`).first().click();
   await expect(page.getByTestId('delusion')).toHaveText('Delusion: A Glorious Banquet');
