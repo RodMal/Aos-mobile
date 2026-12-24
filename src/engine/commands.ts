@@ -8,7 +8,8 @@ import {
 } from './abilities/effects.js';
 import { d6, d6s, illegal, rollD3, type Ctx } from './ctx.js';
 import { arcanePredatorPrey } from './abilities/manifestations.js';
-import { inflictMortalDamage, modelRoom, returnPosition } from './damage.js';
+import { slainModels } from './addedModels.js';
+import { inflictMortalDamage, returnPosition } from './damage.js';
 import {
   CHARGE_END_RANGE,
   enemiesInCombat,
@@ -140,7 +141,7 @@ export function rally(ctx: Ctx, unitId: UnitId): void {
     (grants.rallyPointsD3 ? rollD3(ctx, unit.owner, 'Icon of Slaughter') : 0) +
     (grants.extraRallyPoints ?? 0);
   const health = profileOf(ctx.scenario, unit).health;
-  const dead = unit.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(unit));
+  const dead = slainModels(unit);
   // Crown of Serpents: no healing and no slain models returned.
   let points = healingPrevented(s, unit, ctx.scenario) ? 0 : rallyPoints(dice) + extra;
   const spend = rallySpend(points, health, dead.length, unit.damage);

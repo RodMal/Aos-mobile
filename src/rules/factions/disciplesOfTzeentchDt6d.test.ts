@@ -342,10 +342,15 @@ describe('Disciples of Tzeentch Daemon warscrolls (DT6d, DT6e)', () => {
     placeUnit(scenario, s, KAIROS, 30, 14);
     placeUnit(scenario, s, DURTHU, 30, 26);
     expect(unitGrants(scenario, s, s.units[KAIROS]!).castMatchHighest).toBe('Mastery of Magic');
-    const r = applyUntil(
-      s,
-      { t: 'ability', unit: KAIROS, abilityId: FATEFUL_REVERSE_ID, target: DURTHU },
-      (x) => x.events.some((e) => e.t === 'note' && e.text.includes('(Mastery of Magic)')),
+    // Master of Destiny is offered for the roll first (DT6g), and passed.
+    const asked = engine.apply(s, {
+      t: 'ability',
+      unit: KAIROS,
+      abilityId: FATEFUL_REVERSE_ID,
+      target: DURTHU,
+    }).state;
+    const r = applyUntil(asked, { t: 'pass' }, (x) =>
+      x.events.some((e) => e.t === 'note' && e.text.includes('(Mastery of Magic)')),
     );
     const cast = castOf(r)!;
     expect(cast.dice[0]).toBe(cast.dice[1]);

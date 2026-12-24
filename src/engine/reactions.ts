@@ -6,7 +6,7 @@ import {
   ownUnbind,
   resolvePendingSpell,
 } from './abilities/magic.js';
-import { useRollReaction } from './abilities/effects.js';
+import { baseRollReactionId, useRollReaction } from './abilities/effects.js';
 import {
   FIGHT_THROUGH_THE_PAIN_ID,
   allocateOne,
@@ -27,7 +27,7 @@ import {
 } from './relocating.js';
 import { illegal, type Ctx } from './ctx.js';
 import { rollAndPushCharge } from './commands.js';
-import { offerEnemyChargeReactions } from './placing.js';
+import { beginAttacks, offerEnemyChargeReactions } from './placing.js';
 import {
   endOfMovementAbilities,
   endOfPhaseAbilities,
@@ -148,7 +148,7 @@ export function answerReaction(ctx: Ctx, action: Action): void {
       if (bonus === null) illegal('That reaction is not available.');
       s.stack.pop(); // reaction
       const spellFrame = s.stack.pop() as Extract<Frame, { t: 'spell' }>;
-      resolvePendingSpell(ctx, spellFrame, unbinder.id, bonus);
+      resolvePendingSpell(ctx, spellFrame, unbinder.id, bonus, withReaction.abilityId);
       return;
     }
     if (action.t === 'pass') {
@@ -189,8 +189,16 @@ export function answerReaction(ctx: Ctx, action: Action): void {
       if (!useReactionAbility(ctx, reaction.options, action)) {
         illegal('That reaction is not available.');
       }
+      // One use of an ability offered in several ways (`ability#way`) takes them all away.
+      const used = baseRollReactionId(action.abilityId);
+      const several = used !== action.abilityId;
       const rest = reaction.options.filter(
-        (o) => !(o.ability === 'pack' && o.abilityId === action.abilityId),
+        (o) =>
+          !(
+            o.ability === 'pack' &&
+            (o.abilityId === action.abilityId ||
+              (several && o.unit === action.unit && baseRollReactionId(o.abilityId!) === used))
+          ),
       );
       if (rest.length > 0) {
         s.stack[s.stack.length - 1] = { ...reaction, options: rest };
@@ -208,7 +216,8 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     }
     s.stack.pop();
     const pending = s.stack.pop() as Extract<Frame, { t: 'resolve' }>;
-    resolveAttacks(ctx, { ...pending, defended });
+    if (reaction.trigger.startsWith('ownAttack:')) resolveAttacks(ctx, pending);
+    else beginAttacks(ctx, { ...pending, defended });
     return;
   }
 

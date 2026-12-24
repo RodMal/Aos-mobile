@@ -64,6 +64,7 @@ import {
   registerAbility,
   ritualPointsBarred,
   saveCannotFail,
+  treatedAsCaster,
   unitGrants,
   wardRollModifier,
 } from '../../engine/abilities/effects.js';
@@ -1711,7 +1712,8 @@ function collarDamage(ctx: Ctx, player: PlayerId): void {
   );
   for (const ev of unbinds) {
     const bearer = ctx.s.units[ev.unit];
-    const caster = ctx.s.units[ev.caster];
+    const by = ctx.s.units[ev.caster];
+    const caster = by && treatedAsCaster(ctx.s, by);
     if (!bearer || bearer.owner !== player || !carries(ctx.scenario, bearer, COLLAR_OF_CONTEMPT_ID))
       continue;
     if (!caster || caster.status !== 'battlefield') continue;
@@ -5152,7 +5154,7 @@ function askLoathe(ctx: Ctx, player: PlayerId): void {
       e.t === 'cast' && s.units[e.unit]?.owner === opponent(player),
   );
   if (casts.length === 0) return;
-  const caster = s.units[casts[casts.length - 1]!.unit]!;
+  const caster = treatedAsCaster(s, s.units[casts[casts.length - 1]!.unit]!);
   if (caster.status !== 'battlefield') return;
   for (const unit of withAbility(scenario, s, player, LOATHE_THE_ARCANE_ID)) {
     if (inCombat(scenario, s, unit) || usedByUnit(unit, LOATHE_THE_ARCANE_ID)) continue;

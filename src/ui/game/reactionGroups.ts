@@ -219,6 +219,8 @@ export function reactionTitle(trigger: string): string {
       return 'Your spell';
     case 'chant':
       return 'Your prayer';
+    case 'ownAttack':
+      return 'Your attack';
     case 'ownCharge':
     case 'ambush':
       return 'Your charge';

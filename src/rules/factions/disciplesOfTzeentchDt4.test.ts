@@ -382,6 +382,31 @@ describe('Disciples of Tzeentch battle traits and the Argent Shard (DT4)', () =>
     expect(EXT.endOfPhaseOptions!(scenario, s, 0)).toEqual([]);
   });
 
+  it('Smoke and Mirrors: the reaction window left open no longer offers the masked unit', () => {
+    let s = fresh([TZAANGORS, ACOLYTES, DRYADS]);
+    placeUnit(scenario, s, TZAANGORS, 20, 22);
+    placeUnit(scenario, s, DRYADS, 55, 22);
+    EXT.onChoice!(ctxOf(s), illusionsFrame(), [ACOLYTES]);
+    s.active = 1;
+    s.turnIndex = 1;
+    s.units[TZAANGORS]!.models[0]!.alive = false; // it could Rally
+    s = engine.apply(s, { t: 'pass' }).state;
+    const offered = () => {
+      const frame = s.stack[s.stack.length - 1];
+      return frame?.t === 'reaction' ? frame.options.map((o) => `${o.command ?? ''}${o.unit}`) : [];
+    };
+    expect(offered()).toContain(`rally${TZAANGORS}`);
+    s = engine.apply(s, {
+      t: 'ability',
+      unit: TZAANGORS,
+      abilityId: SMOKE_AND_MIRRORS_ID,
+      target: ACOLYTES,
+    }).state;
+    s = placeSomewhere(s, { x: 20, y: 22 }).state;
+    expect(isMasked(s, s.units[TZAANGORS]!)).toBe(true);
+    expect(offered()).not.toContain(`rally${TZAANGORS}`);
+  });
+
   it('Smoke and Mirrors: with no room for the substitute, nothing happens and it is not used', () => {
     const s = fresh([TZAANGORS, ACOLYTES]);
     EXT.onChoice!(ctxOf(s), illusionsFrame(), [ACOLYTES]);

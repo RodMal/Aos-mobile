@@ -193,6 +193,11 @@ export interface UnitState {
    * models dropped at the replacement cannot be returned. Unset on any other unit.
    */
   maxModels?: number;
+  /**
+   * The models from this index on were added to the unit during the battle (Split Again, see
+   * `addedModels.ts`). Unset on a unit that has gained none.
+   */
+  addedFrom?: number;
   /** Set when a unit/manifestation was set up on the battlefield this turn (bars movement-phase moves). */
   setUpThisTurn?: boolean;
   /**
@@ -423,6 +428,11 @@ export type Frame =
       defended: UnitId[];
       /** Set when the attack is made via Covering Fire (-1 to hit). */
       coveringFire?: boolean;
+      /**
+       * Rolls set to a 6 that cannot be modified before the dice are rolled (Master of Destiny): the
+       * first dice of that kind for allocation `at`. Used up, and told to `ability`, only if made.
+       */
+      setRolls?: SetRoll[];
       /** The only models of the unit that make these attacks (Glimpse of Delusion). */
       onlyModels?: number[];
       /**
@@ -639,6 +649,14 @@ export type Frame =
       player: PlayerId;
       units: UnitId[];
     };
+
+/** One hit, wound or save roll set to 6 by `unit`'s `ability` (`resolve` frame). */
+export interface SetRoll {
+  ability: string;
+  unit: UnitId;
+  kind: 'hit' | 'wound' | 'save';
+  at: number;
+}
 
 /** End of `player`'s turn: Set Ablaze is asked once their other end-of-turn abilities are done. */
 export interface SetAblazeFrame {
@@ -1473,6 +1491,8 @@ export type GameEvent =
       total: number;
       castTotal: number;
       unbound: boolean;
+      /** The ability that set the roll (Master of Destiny); `dice` is then [0, 0]. */
+      fixedBy?: string;
     }
   | {
       t: 'chant';
@@ -1494,6 +1514,8 @@ export type GameEvent =
       total: number;
       targetValue: number;
       banished: boolean;
+      /** The ability that set the roll (Master of Destiny); `dice` is then [0, 0]. */
+      fixedBy?: string;
     }
   | { t: 'roll'; player: PlayerId; label: string; dice: number[] }
   | { t: 'objective'; objective: string; controller: PlayerId | null }

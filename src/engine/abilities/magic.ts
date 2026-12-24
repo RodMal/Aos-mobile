@@ -76,6 +76,7 @@ import {
   castingBonusOf,
   castOrChantRerollOf,
   rollReactionOptions,
+  rollSetTo,
   unbindReactionOptions,
   setUpExclusionTest,
   unitGrants,
@@ -91,6 +92,7 @@ import {
   spendSpellRelay,
   ownUnbindOptions,
 } from './effects.js';
+import { castPoint, reserveCast, treatedAsCaster } from './effects.js';
 import { packCastReroll, packSpellCast } from '../extensions.js';
 import type { AbilityDefinition } from './types.js';
 
@@ -292,7 +294,9 @@ function summonKey(
 ): string {
   const ash =
     state.ashCloudsLowLying !== undefined ? `|ash=${state.ashCloudsLowLying ? 1 : 0}` : '';
-  const parts = `${caster.id}|${caster.owner}|${unitId}|${range}|${minEnemyGap}${ash}`;
+  // A stand-in (`castPoint`) is not where the unit is: its place is part of the key.
+  const at = state.units[caster.id] === caster ? '' : JSON.stringify(caster.models);
+  const parts = `${caster.id}${at}|${caster.owner}|${unitId}|${range}|${minEnemyGap}${ash}`;
   let units = '';
   for (const id of state.unitOrder) {
     const u = state.units[id]!;
@@ -468,10 +472,14 @@ function searchSummonPlacement(
 export function magicOptionsForUnit(
   scenario: Scenario,
   state: GameState,
-  unit: UnitState,
+  caster: UnitState,
   /** Leave out summons (their placement search is the slow part), for a quick "any option?". */
   skipSummons = false,
 ): UnitOption[] {
+  // Arch-Deceiver: a Wizard in reserve casts one spell from a friendly model's place.
+  const afar = reserveCast(state, caster);
+  if (afar && afar.data?.ready !== true) return [];
+  const unit = afar ? castPoint(state, caster) : caster;
   const top = state.stack[state.stack.length - 1];
   const inMagicalIntervention = top?.t === 'magicalIntervention' && top.unit === unit.id;
   const inHeroMain =
@@ -530,7 +538,7 @@ export function magicOptionsForUnit(
         const fromPortal =
           portal && def.target ? legalTargetsForSpec(scenario, state, portal, def.target) : [];
         // Magical Focus: range and visibility from the Argent Shard too.
-        const focus = spellFocus(scenario, state, unit);
+        const focus = afar ? null : spellFocus(scenario, state, unit);
         const fromFocus =
           focus && def.target ? legalTargetsForSpec(scenario, state, focus, def.target) : [];
         // Conduits of Gut Magic: range and visibility from the relaying unit instead.
@@ -569,7 +577,7 @@ export function magicOptionsForUnit(
     }
   }
 
-  if (free) return out;
+  if (free || afar) return out;
 
   if (canChantPrayers(scenario, unit)) {
     for (const id of knownPrayerIds(scenario, unit)) {
@@ -845,6 +853,7 @@ function declareReactionOptions(
   /** The Spell or Prayer ability declared. */
   declared?: string,
 ): ReactionOption[] {
+  if (kind === 'banish') return rollReactionOptions(scenario, state, unit, 'banish', used);
   if (kind === 'prayer') {
     return [
       ...castReactionOptions(
@@ -1024,12 +1033,17 @@ export function ownUnbind(
   abilityId: string,
 ): void {
   const holder = unitById(ctx.s, holderId);
-  const caster = unitById(ctx.s, frame.unit);
+  const caster = castPoint(ctx.s, unitById(ctx.s, frame.unit));
   const def = getAbility(frame.abilityId);
-  const own = getAbility(abilityId)?.ownUnbind;
+  const [ownId, reaction] = abilityId.split('>') as [string, string | undefined];
+  const own = getAbility(ownId)?.ownUnbind;
   if (!def || !own) return;
-  const dice = roll2D6(ctx);
-  const total = dice[0] + dice[1] + (unitGrants(ctx.scenario, ctx.s, holder).unbindBonus ?? 0);
+  const bonus = reaction ? useRollReaction(ctx, reaction, holder, 'unbind') : 0;
+  if (bonus === null) throw new IllegalActionError('That reaction is not available.');
+  const set = reaction ? rollSetTo(reaction) : undefined;
+  const dice: [number, number] = set === undefined ? roll2D6(ctx) : [0, 0];
+  const total =
+    set ?? dice[0] + dice[1] + bonus + (unitGrants(ctx.scenario, ctx.s, holder).unbindBonus ?? 0);
   const against = own.against === 'value' ? (def.castingValue ?? frame.roll) : frame.roll;
   const unbound = total > against;
   ctx.events.push({
@@ -1041,6 +1055,7 @@ export function ownUnbind(
     total,
     castTotal: against,
     unbound,
+    ...(set === undefined ? {} : { fixedBy: getAbility(reaction!)!.name }),
   });
   own.after(ctx, holder, unbound);
   if (unbound) return;
@@ -1065,6 +1080,11 @@ export function declareAbility(
     throw new IllegalActionError(`${unit.name} cannot use ability ${action.abilityId} now`);
   }
 
+  // Where the spell is cast from: `at` is the unit itself but for Arch-Deceiver, whose caster is in
+  // reserve; `afar` is then the effect that lets it cast.
+  const afar = reserveCast(ctx.s, unit);
+  const at = castPoint(ctx.s, unit);
+
   // Coatl Familiar reacts to the declaration, before the casting roll.
   const declared = getAbility(action.abilityId);
   if (
@@ -1073,14 +1093,7 @@ export function declareAbility(
     (declared.kind === 'spell' || declared.kind === 'summon' || declared.kind === 'prayer')
   ) {
     pickTargets(ctx, declared, opt.targets, action);
-    const offers = declareReactionOptions(
-      ctx.scenario,
-      ctx.s,
-      unit,
-      declared.kind,
-      [],
-      declared.id,
-    );
+    const offers = declareReactionOptions(ctx.scenario, ctx.s, at, declared.kind, [], declared.id);
     if (offers.length > 0) {
       ctx.s.stack.push({ t: 'castReact', action, used: [] });
       ctx.s.stack.push({
@@ -1113,6 +1126,25 @@ export function declareAbility(
         'Banish Manifestation requires a legal enemy manifestation within 30"',
       );
     }
+    // Master of Destiny reacts to the banishment roll, before it is made.
+    if (!taken) {
+      const offers = rollReactionOptions(ctx.scenario, ctx.s, unit, 'banish');
+      if (offers.length > 0) {
+        if (wasMagicalIntervention) ctx.s.stack.push(top);
+        ctx.s.stack.push({ t: 'castReact', action, used: [] });
+        ctx.s.stack.push({
+          t: 'reaction',
+          player: unit.owner,
+          options: offers,
+          trigger: `declare:${unit.id}:Banish Manifestation`,
+        });
+        return;
+      }
+    }
+    const fixedBy = takenRollReactions(ctx.s, taken).find(
+      (r) => r.def.rollReaction!.fixedRoll !== undefined,
+    );
+    const set = fixedBy?.def.rollReaction!.fixedRoll;
     const target = unitById(ctx.s, targetId);
     const tp = profileOf(ctx.scenario, target);
     const targetValue = tp.banishment ?? 7;
@@ -1122,12 +1154,14 @@ export function declareAbility(
     } else {
       markAbilityAttempted(ctx.s, unit, 'banish', true);
     }
-    const dice = roll2D6(ctx);
+    const dice: [number, number] = set === undefined ? roll2D6(ctx) : [0, 0];
     const total =
+      set ??
       dice[0] +
-      dice[1] +
-      supremeUnbindBonus(ctx.scenario, unit) +
-      (unitGrants(ctx.scenario, ctx.s, unit).banishBonus ?? 0);
+        dice[1] +
+        takenBonus(taken) +
+        supremeUnbindBonus(ctx.scenario, unit) +
+        (unitGrants(ctx.scenario, ctx.s, unit).banishBonus ?? 0);
     const banished = total >= targetValue;
     ctx.events.push({
       t: 'banish',
@@ -1137,6 +1171,7 @@ export function declareAbility(
       total,
       targetValue,
       banished,
+      ...(fixedBy ? { fixedBy: fixedBy.def.name } : {}),
     });
     if (banished && WILD_FORM_IDS.some((id) => hasManifestationAbility(ctx.scenario, target, id))) {
       // Wild Form: not banished; 6 damage points with no ward rolls instead (I209).
@@ -1151,11 +1186,13 @@ export function declareAbility(
   const def = getAbility(action.abilityId);
   if (!def) throw new IllegalActionError(`unknown ability ${action.abilityId}`);
 
+  // The spell of an Arch-Deceiver is declared: no other is cast from there.
+  if (afar) afar.data = { ...afar.data, ready: false };
   const { target, targets } = pickTargets(ctx, def, opt.targets, action);
-  if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, unit, target);
+  if (def.kind === 'spell' || def.kind === 'summon') def.onDeclare?.(ctx, at, target);
   if (def.kind === 'spell' || def.kind === 'summon' || def.kind === 'prayer') {
     // Infected: the spell or prayer fails, with no roll.
-    if (enemyMagicDeclared(ctx, unit)) {
+    if (enemyMagicDeclared(ctx, at)) {
       markAbilityAttempted(ctx.s, unit, def.id, isUnlimited(ctx.scenario, unit, def));
       ctx.events.push({ t: 'note', text: `${unit.name}'s ${def.name} fails.` });
       return;
@@ -1168,7 +1205,7 @@ export function declareAbility(
     if (portal) spendPassage(ctx.s, unit);
     const cv = (def.castingValue ?? 6) + (portal ? 1 : 0);
     // Magical Focus: used up by the next Spell ability; the opponent may measure to it to unbind.
-    const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
+    const focused = afar ? null : spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
     const focus = focused?.from ?? null;
     if (focused) {
       if (spellFocusUsedUp(focused.effect)) spendEffect(ctx.s, focused.effect);
@@ -1213,7 +1250,7 @@ export function declareAbility(
         fixed: true,
       });
       if (!ok) return;
-      castSucceeded(ctx, unit, def, target, COATL_VALUE, targets, portal, relay, focus);
+      castSucceeded(ctx, at, def, target, COATL_VALUE, targets, portal, relay, focus);
       return;
     }
     // Magical Supremacy: a set value instead of the casting roll, not modified.
@@ -1234,7 +1271,7 @@ export function declareAbility(
         fixed: true,
         fixedBy: supreme.name,
       });
-      if (ok) castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus);
+      if (ok) castSucceeded(ctx, at, def, target, value, targets, portal, relay, focus);
       return;
     }
     // Scrolls of Sorcery: no casting roll for the next non-Summon spell; a dice instead, and the
@@ -1259,7 +1296,7 @@ export function declareAbility(
         fixedBy: `${diceCast.name}, a roll of ${die} (${need}+)`,
       });
       if (!ok) return;
-      castSucceeded(ctx, unit, def, target, cv, targets, portal, relay, focus, false);
+      castSucceeded(ctx, at, def, target, cv, targets, portal, relay, focus, false);
       return;
     }
     const reactions = takenRollReactions(ctx.s, taken);
@@ -1286,7 +1323,7 @@ export function declareAbility(
         fixedBy: fixedBy.def.name,
       });
       if (!ok) return;
-      castSucceeded(ctx, unit, def, target, value, targets, portal, relay, focus, unbindable);
+      castSucceeded(ctx, at, def, target, value, targets, portal, relay, focus, unbindable);
       return;
     }
     let dice = castingDice(ctx, unit);
@@ -1295,25 +1332,23 @@ export function declareAbility(
       penalty += def.enemyTurnCastingModifier;
     }
     // Arcane Osmosis: a D3 is added to each casting roll.
-    const osmosis = unitGrants(ctx.scenario, ctx.s, unit).castingRollD3;
+    const osmosis = unitGrants(ctx.scenario, ctx.s, at).castingRollD3;
     const bonus =
       takenBonus(taken) +
       penalty +
       (osmosis ? rollD3(ctx, unit.owner, `${osmosis} (D3)`) : 0) +
-      (def.castingRollBonus?.(unit, ctx.scenario, ctx.s) ?? 0) +
+      (def.castingRollBonus?.(at, ctx.scenario, ctx.s) ?? 0) +
       channelledWrathBonus(ctx.s, unit) +
-      reapingBonus(ctx.scenario, ctx.s, unit) +
-      castingBonusOf(ctx.scenario, ctx.s, unit) +
-      (unitGrants(ctx.scenario, ctx.s, unit).castingRollBonus ?? 0) +
-      (def.kind === 'summon'
-        ? (unitGrants(ctx.scenario, ctx.s, unit).summonCastingBonus ?? 0)
-        : 0) +
+      reapingBonus(ctx.scenario, ctx.s, at) +
+      castingBonusOf(ctx.scenario, ctx.s, at) +
+      (unitGrants(ctx.scenario, ctx.s, at).castingRollBonus ?? 0) +
+      (def.kind === 'summon' ? (unitGrants(ctx.scenario, ctx.s, at).summonCastingBonus ?? 0) : 0) +
       supremeCastBonus(ctx.scenario, unit);
     const totalOf = (d: [number, number]): number => Math.max(2, d[0] + d[1] + bonus);
     // Hunters of Mystics: 2 or more results of 1 or 2 are a miscast too.
-    const hunted = unitGrants(ctx.scenario, ctx.s, unit).miscastOnLowPair;
+    const hunted = unitGrants(ctx.scenario, ctx.s, at).miscastOnLowPair;
     // Vision of Arcane Sacrifice: an unmodified casting roll of 4 or less is a miscast too.
-    const upTo = unitGrants(ctx.scenario, ctx.s, unit).miscastUpTo;
+    const upTo = unitGrants(ctx.scenario, ctx.s, at).miscastUpTo;
     const isMiscast = (d: [number, number]): boolean =>
       (d[0] === 1 && d[1] === 1) ||
       (hunted !== undefined && d[0] <= 2 && d[1] <= 2) ||
@@ -1351,7 +1386,7 @@ export function declareAbility(
       dice = low === 0 ? [again, dice[1]] : [dice[0], again];
     }
     // Mastery of Magic: the lowest casting dice is changed to match the highest.
-    const matchHighest = unitGrants(ctx.scenario, ctx.s, unit).castMatchHighest;
+    const matchHighest = unitGrants(ctx.scenario, ctx.s, at).castMatchHighest;
     if (matchHighest && dice[0] !== dice[1]) {
       const high = Math.max(dice[0], dice[1]);
       ctx.events.push({
@@ -1403,12 +1438,19 @@ export function declareAbility(
         ctx.events.push({ t: 'note', text: `${unit.name} takes no miscast damage.` });
         return;
       }
+      if (afar) {
+        ctx.events.push({
+          t: 'note',
+          text: `${unit.name} is in reserve: it takes no miscast damage.`,
+        });
+        return;
+      }
       const dmg = rollD3(ctx, unit.owner, 'Miscast damage');
       applyMortalDamage(ctx, unit, dmg, 'Miscast');
       return;
     }
     if (!success) return;
-    castSucceeded(ctx, unit, def, target, total, targets, portal, relay, focus, unbindable);
+    castSucceeded(ctx, at, def, target, total, targets, portal, relay, focus, unbindable);
     return;
   }
 
@@ -1758,8 +1800,10 @@ export function resolvePendingSpell(
   frame: Extract<Frame, { t: 'spell' }>,
   unbinderId?: UnitId,
   unbindBonus = 0,
+  /** The roll reaction taken with the unbind: it may set the unbinding roll (Master of Destiny). */
+  reaction?: string,
 ): void {
-  const caster = unitById(ctx.s, frame.unit);
+  const caster = castPoint(ctx.s, unitById(ctx.s, frame.unit));
   const def = getAbility(frame.abilityId);
   if (!def) return;
 
@@ -1774,14 +1818,16 @@ export function resolvePendingSpell(
     if (hasDizzyingRage(ctx.s, unbinder)) spendDizzyingRage(ctx.s, unbinder);
     else unbinder.castsUsed = (unbinder.castsUsed ?? 0) + 1;
     unbinder.abilitiesUsed = [...(unbinder.abilitiesUsed ?? []), 'unbind'];
-    const dice = roll2D6(ctx);
+    const set = reaction ? rollSetTo(reaction) : undefined;
+    const dice: [number, number] = set === undefined ? roll2D6(ctx) : [0, 0];
     const total =
+      set ??
       dice[0] +
-      dice[1] +
-      supremeUnbindBonus(ctx.scenario, unbinder) +
-      unbindBonus +
-      (eater?.bonus ?? 0) +
-      (unitGrants(ctx.scenario, ctx.s, unbinder).unbindBonus ?? 0);
+        dice[1] +
+        supremeUnbindBonus(ctx.scenario, unbinder) +
+        unbindBonus +
+        (eater?.bonus ?? 0) +
+        (unitGrants(ctx.scenario, ctx.s, unbinder).unbindBonus ?? 0);
     const unbound = total > frame.roll;
     ctx.events.push({
       t: 'unbind',
@@ -1792,9 +1838,10 @@ export function resolvePendingSpell(
       total,
       castTotal: frame.roll,
       unbound,
+      ...(set === undefined ? {} : { fixedBy: getAbility(baseRollReactionId(reaction!))!.name }),
     });
     if (unbound) {
-      eater?.after(ctx, unbinder, caster);
+      eater?.after(ctx, unbinder, treatedAsCaster(ctx.s, unitById(ctx.s, frame.unit)));
       return;
     }
   }
@@ -1906,13 +1953,17 @@ export function setUpManifestation(
     reason: 'summon',
     allowance: range,
     dice: [],
-    caster: caster.id,
+    // Arch-Deceiver: the unit the caster in reserve casts from.
+    caster: treatedAsCaster(ctx.s, ctx.s.units[caster.id] ?? caster).id,
     minEnemyGap,
   });
   return true;
 }
 
 export type { AbilityOptionKind };
+
+const declaredKind = (action: Extract<Action, { t: 'ability' }>): string =>
+  getAbility(action.abilityId)?.kind ?? 'spell';
 
 /**
  * An answer to the reactions offered for a declared spell: use Coatl Familiar (`ability` action
@@ -1926,9 +1977,9 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
   if (reaction?.t !== 'reaction' || frame?.t !== 'castReact') {
     throw new IllegalActionError('There is no spell reaction to answer.');
   }
-  const caster = unitById(s, frame.action.unit);
+  const caster = castPoint(s, unitById(s, frame.action.unit));
   let used = frame.used;
-  const kind = getAbility(frame.action.abilityId)?.kind ?? 'spell';
+  const kind = frame.action.abilityId === 'banish' ? 'banish' : declaredKind(frame.action);
   const packOffer =
     action.t === 'ability'
       ? reaction.options.find(
@@ -1936,7 +1987,7 @@ export function answerCastReaction(ctx: StepCtx, action: Action): void {
         )
       : undefined;
   if (packOffer) {
-    const rollKind = kind === 'prayer' ? 'chant' : 'cast';
+    const rollKind = kind === 'prayer' ? 'chant' : kind === 'banish' ? 'banish' : 'cast';
     const bonus = useRollReaction(
       ctx,
       packOffer.abilityId!,

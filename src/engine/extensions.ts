@@ -17,6 +17,7 @@ import { dropPreventedRampage } from './abilities/effects.js';
 import { isFactionTerrainUnit } from './query.js';
 import type {
   Action,
+  Allocation,
   AttackMode,
   Decision,
   Engine,
@@ -137,6 +138,19 @@ export interface EngineExtension {
     state: GameState,
     attacker: UnitState,
     mode: AttackMode,
+    allocations?: readonly Allocation[],
+  ): ReactionOption[];
+  /**
+   * The army's reactions to its own unit's attacks, once the defender has answered and before any
+   * dice are rolled, as `pack` reaction options (Master of Destiny). The answer goes to
+   * `useAbility`; the attacks wait in the `resolve` frame under the question.
+   */
+  ownAttackOptions?(
+    scenario: Scenario,
+    state: GameState,
+    attacker: UnitState,
+    mode: AttackMode,
+    allocations: readonly Allocation[],
   ): ReactionOption[];
   /**
    * `caster`'s casting roll would fail or miscast: the name of the army ability that re-rolls it,
@@ -346,14 +360,28 @@ export function packEnemyAttackOptions(
   state: GameState,
   attacker: UnitState,
   mode: AttackMode,
+  allocations: readonly Allocation[],
 ): ReactionOption[] {
   if (EXTENSIONS.length === 0) return [];
   const ext = extensionFor(scenario, opponentOf(attacker.owner));
   return rampageGate(
     scenario,
     state,
-    ext?.enemyAttackOptions?.(scenario, state, attacker, mode) ?? [],
+    ext?.enemyAttackOptions?.(scenario, state, attacker, mode, allocations) ?? [],
   );
+}
+
+/** The reactions of `attacker`'s own pack army to its attacks (Master of Destiny). */
+export function packOwnAttackOptions(
+  scenario: Scenario,
+  state: GameState,
+  attacker: UnitState,
+  mode: AttackMode,
+  allocations: readonly Allocation[],
+): ReactionOption[] {
+  if (EXTENSIONS.length === 0) return [];
+  const ext = extensionFor(scenario, attacker.owner);
+  return ext?.ownAttackOptions?.(scenario, state, attacker, mode, allocations) ?? [];
 }
 
 /** Tells both armies' packs that `caster` has successfully cast a spell. */
