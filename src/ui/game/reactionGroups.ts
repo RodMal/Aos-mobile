@@ -8,6 +8,7 @@ import {
   ARMOUR_CRUNCHER_ROLL_ID,
   COATL_FAMILIAR_ID,
   GROUNDSHAKER_ID,
+  GUARDIAN_OF_THE_GLADES_ID,
   HUNTMASTERS_STRIKE_ID,
   LIFEBLOOM_ID,
   LIVING_BATTERING_RAM_ID,
@@ -98,6 +99,13 @@ const ABILITIES: Partial<Record<NonNullable<ReactionOption['ability']>, Named>> 
     effect: 'Pay and roll the charge.',
     testId: 'merciless-ambush-confirm',
     abilityId: MERCILESS_AMBUSH_ID,
+  },
+  guardianOfTheGlades: {
+    name: 'Guardian Of The Glades',
+    effect:
+      'Add 2 to the charge roll. The charge must end within ½" of an enemy in combat with another of your Sylvaneth Heroes.',
+    testId: 'guardian-of-the-glades',
+    abilityId: GUARDIAN_OF_THE_GLADES_ID,
   },
   wyldwoodRevenants: {
     name: 'Wyldwood Revenants',

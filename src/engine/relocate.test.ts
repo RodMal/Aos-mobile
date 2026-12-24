@@ -840,6 +840,87 @@ describe('Guardian Of The Glades (ea9f-5c5b-8b97-78aa)', () => {
     expect(plainReachedGuard).toBeGreaterThan(0);
   });
 
+  describe('on a Counter-charge (owner report, 2026-12-24)', () => {
+    /** The enemy's charge phase has ended and Durthu declares a Counter-charge. */
+    function countering(edit?: (s: GameState) => void): StepResult {
+      const s = charging();
+      s.active = 1;
+      edit?.(s);
+      const offer = engine.apply(s, { t: 'pass' }).state;
+      expect(engine.decision(offer)).toMatchObject({ kind: 'reaction', trigger: 'phase:charge' });
+      return engine.apply(offer, { t: 'command', command: 'counterCharge', unit: durthu(s) });
+    }
+
+    it('is offered before the roll, adds 2 and limits where the charge may end', () => {
+      const asked = countering();
+      const d = durthu(asked.state);
+      expect(asked.events.some((e) => e.t === 'chargeRoll')).toBe(false);
+      expect(asked.state.players[0].cp).toBe(2);
+      expect(engine.decision(asked.state)).toMatchObject({
+        kind: 'reaction',
+        player: 0,
+        trigger: `ownCharge:${d}`,
+        options: [{ ability: 'guardianOfTheGlades', unit: d, cost: 0 }],
+      });
+      const r = applyUntil(
+        engine,
+        asked.state,
+        declare(asked.state),
+        (x) => engine.decision(x.state)?.kind === 'place',
+      );
+      const e = r.events.find((x) => x.t === 'chargeRoll');
+      const dice = e?.t === 'chargeRoll' ? e.dice[0] + e.dice[1] : 0;
+      expect(r.state.stack.at(-1)).toMatchObject({
+        reason: 'charge',
+        unit: d,
+        allowance: dice + 2,
+      });
+      expect(r.state.players[0].usedOncePerTurn).toContain(GUARDIAN_OF_THE_GLADES_ID);
+      // It must end beside the Kroxigor (fighting Belthanos), not beside the Saurus Guard.
+      const g = centreOf(r.state, named(r.state, 1, 'Saurus Guard').id);
+      const free = editable(r.state);
+      free.effects = [];
+      let refused = 0;
+      for (let dx = 1; dx <= 10; dx += 0.25) {
+        const p = at(free, d, g.x - dx, g.y);
+        if (codes(free, p).includes('NOT_IN_CHARGE_RANGE')) continue;
+        expect(codes(r.state, p)).toContain('NOT_IN_CHARGE_RANGE');
+        refused++;
+      }
+      expect(refused).toBeGreaterThan(0);
+    });
+
+    it('can be declined: an ordinary counter-charge roll, and the use is kept', () => {
+      const asked = countering();
+      const r = applyUntil(
+        engine,
+        asked.state,
+        { t: 'pass' },
+        (x) => engine.decision(x.state)?.kind === 'place',
+      );
+      const e = r.events.find((x) => x.t === 'chargeRoll');
+      const dice = e?.t === 'chargeRoll' ? e.dice[0] + e.dice[1] : 0;
+      expect(r.state.stack.at(-1)).toMatchObject({ reason: 'charge', allowance: dice });
+      expect(r.state.players[0].usedOncePerTurn ?? []).not.toContain(GUARDIAN_OF_THE_GLADES_ID);
+    });
+
+    it('is not asked when no enemy in combat with another Sylvaneth Hero is in reach', () => {
+      const r = countering((s) => placeUnit(scenario, s, named(s, 0, BELTHANOS).id, 8, 8));
+      expect(r.events.some((e) => e.t === 'chargeRoll')).toBe(true);
+    });
+
+    it('the computer uses it when those enemies are no harder to reach', () => {
+      const asked = countering();
+      expect(chooseAction(engine, asked.state)).toEqual(declare(asked.state));
+      // The fight is far off and the Saurus Guard close.
+      const guardNear = countering((s) => {
+        placeUnit(scenario, s, named(s, 0, BELTHANOS).id, 20, 15, 90);
+        placeUnit(scenario, s, named(s, 1, 'Kroxigor').id, 24, 15, 270);
+      });
+      expect(chooseAction(engine, guardNear.state)).toEqual({ t: 'pass' });
+    });
+  });
+
   it('is once per turn for the army', () => {
     const s = charging();
     const r = applyUntil(engine, s, declare(s), (x) => engine.decision(x.state)?.kind === 'place');

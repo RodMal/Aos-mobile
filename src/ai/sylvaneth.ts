@@ -332,6 +332,18 @@ export function sylvanethReaction(
     }
     const unit = state.units[o.unit];
     if (!unit || !canUse(scenario, unit)) continue;
+    if (o.ability === 'guardianOfTheGlades') {
+      // On a Counter-charge: when the units it may then end beside, with the +2, are no harder to
+      // reach than the nearest enemy without it.
+      const gap = (ids: UnitId[]): number =>
+        Math.min(...ids.map((id) => unitDistance(scenario, unit, state.units[id]!)));
+      const foes = unitsOf(state, opponent(unit.owner)).filter(
+        (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e),
+      );
+      return gap(guardianTargets(scenario, state, unit)) - 2 <= gap(foes.map((e) => e.id))
+        ? { t: 'ability', unit: o.unit, abilityId: GUARDIAN_OF_THE_GLADES_ID }
+        : { t: 'pass' };
+    }
     if (o.ability === 'rhythmOfTheChase' && o.targets && o.targets.length > 0) {
       // Free damage: at the enemy it is likeliest to finish (fewest wounds left), then by points;
       // at faction terrain only with no other enemy in combat.

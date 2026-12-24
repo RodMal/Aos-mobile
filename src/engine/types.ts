@@ -1230,6 +1230,8 @@ export interface ReactionOption {
     | 'huntmastersStrike'
     | 'rhythmOfTheChase'
     | 'mercilessAmbush'
+    /** Guardian Of The Glades on a Counter-charge, before its roll (`ownCharge`): or pass. */
+    | 'guardianOfTheGlades'
     | 'celestialConduit'
     | 'coatlFamiliar'
     | 'wyldwoodRevenants'

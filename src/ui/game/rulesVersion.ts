@@ -85,7 +85,8 @@ export const RULES_VERSION = 142;
 // 139 — D1g: Crest of Chotec, and picking a point on the board for an ability.
 // 140 — DT6f/DT6g: Split Again, Immolation, Lunatic Demise, Master of Destiny and Arch-Deceiver.
 // 141 — I1000: the owner's sizes for the Charnel Throne and the Cadaverous Barricade.
-// 142 — A re-roll of a Merciless Ambush is a new X for its set-up, not a charge.
+// 142 — A re-roll of a Merciless Ambush is a new X for its set-up, not a charge;
+//       Guardian Of The Glades is asked on a Counter-charge.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

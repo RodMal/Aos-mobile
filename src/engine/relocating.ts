@@ -104,6 +104,13 @@ export function realmrootGuide(ctx: Ctx, unitId: UnitId, otherId?: UnitId): void
 /** Guardian Of The Glades: +2 to the charge roll, and the charge must reach a marked enemy. */
 export function guardianOfTheGlades(ctx: Ctx, unitId: UnitId): void {
   const unit = ctx.s.units[unitId]!;
+  layGuardian(ctx, unit);
+  unit.chargeDeclared = true;
+  rollAndPushCharge(ctx, unit);
+}
+
+/** Uses Guardian Of The Glades on the charge `unit` declares, before its roll. */
+export function layGuardian(ctx: Ctx, unit: UnitState): void {
   markUsedThisTurn(ctx, unit, GUARDIAN_OF_THE_GLADES_ID);
   addEffect(ctx.s, {
     id: GUARDIAN_OF_THE_GLADES_ID,
@@ -113,8 +120,6 @@ export function guardianOfTheGlades(ctx: Ctx, unitId: UnitId): void {
     owner: unit.owner,
     expires: 'turn',
   });
-  unit.chargeDeclared = true;
-  rollAndPushCharge(ctx, unit);
 }
 
 /**

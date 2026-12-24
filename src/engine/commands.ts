@@ -53,7 +53,7 @@ import {
   powerThroughTargets,
 } from './eligibility.js';
 import { unitOptions } from './decisions.js';
-import { chargeRestriction } from './relocate.js';
+import { chargeRestriction, guardianAvailable } from './relocate.js';
 import { startAttacks } from './placing.js';
 
 // ─── Actions ──────────────────────────────────────────────────────────────────
@@ -198,6 +198,18 @@ export function counterCharge(ctx: Ctx, unitId: UnitId): void {
   }
   if (!useCommandOn(ctx, 'counterCharge', unit)) return;
   unit.chargeDeclared = true;
+  // Guardian Of The Glades is a reaction to any Charge ability, a Counter-charge too: asked before
+  // the roll.
+  if (guardianAvailable(ctx.scenario, s, unit)) {
+    s.stack.push({ t: 'chargeRoll', unit: unit.id });
+    s.stack.push({
+      t: 'reaction',
+      player: unit.owner,
+      options: [{ ability: 'guardianOfTheGlades', unit: unit.id, cost: 0 }],
+      trigger: `ownCharge:${unit.id}`,
+    });
+    return;
+  }
   rollAndPushCharge(ctx, unit);
 }
 
