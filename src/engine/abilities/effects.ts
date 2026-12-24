@@ -1034,6 +1034,11 @@ export function saveRollRetaliation(
     const n = def?.effectSaveRollsHurt?.(ctx, eff, target, saveDice) ?? 0;
     if (def && n > 0) out.push({ amount: n, source: def.name });
   }
+  for (const eff of ctx.s.effects ?? []) {
+    const def = REGISTRY.get(eff.id);
+    const n = def?.effectAuraSaveRollsHurt?.(ctx, eff, target, saveDice) ?? 0;
+    if (def && n > 0) out.push({ amount: n, source: def.name });
+  }
   return out;
 }
 

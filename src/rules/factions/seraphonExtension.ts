@@ -77,6 +77,10 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  layBattleEffects,
+  useWarspawned,
+  warspawnedOptions,
+  WARSPAWNED_ID,
   answerBlotToad,
   askBlotToad,
   BLOT_TOAD_KEY,
@@ -896,6 +900,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     return initTraits();
   },
   startOfRound(ctx, player) {
+    layBattleEffects(ctx, player);
     traitsStartOfRound(ctx, player);
     askGuidedByTheStars(ctx, player);
     askBlotToad(ctx, player);
@@ -951,6 +956,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         ...devourOptions(scenario, state, u),
         ...crimsonFrenzyOptions(scenario, state, u),
         ...noxiousRoarOptions(scenario, state, u),
+        ...warspawnedOptions(scenario, state, u),
         ...cunningSkirmishersOptions(scenario, state, u),
         ...furyOfThePackOptions(scenario, state, u),
         ...leapingHorrorOptions(scenario, state, u),
@@ -1010,6 +1016,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
         return true;
       case SCENT_OF_BLOT_TOAD_ID:
         useScentOfBlotToad(ctx, unit, action.target);
+        return true;
+      case WARSPAWNED_ID:
+        useWarspawned(ctx, unit);
         return true;
       case NOXIOUS_ROAR_ID:
         useNoxiousRoar(ctx, unit, action.target);

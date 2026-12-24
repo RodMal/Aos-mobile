@@ -58,6 +58,7 @@ import {
   SCORCHING_SPLASH_ID,
   DEVOUR_ID,
   CRIMSON_FRENZY_ID,
+  WARSPAWNED_ID,
   NOXIOUS_ROAR_ID,
   devourDice,
   ENFORCER_IDS,
@@ -193,6 +194,7 @@ export function seraphonUnitsReaction(
         if (t) return abilityAction(o.unit, o.abilityId, t.id);
         break;
       }
+      case WARSPAWNED_ID:
       case CRIMSON_FRENZY_ID:
         // Free and once a turn: always worth it, since it only helps once an enemy unit is gone.
         return abilityAction(o.unit, o.abilityId);

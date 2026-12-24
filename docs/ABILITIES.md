@@ -186,6 +186,9 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Toad Rage                     | Ripperdactyl Riders              | b5fb-c29c-1140-d1c5 | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
 | Toad Rage                     | Ripperdactyl Chief               | 2432-1343-4a55-3210 | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
 | Scent of Blot Toad            | Ripperdactyl Chief               | a789-4a3d-2c3e-c4eb | Implemented | `seraphonD1g.test.ts`; I628                                  | D1g  |
+| Warspawned                    | Kroxigor Warspawned              | 4b8d-5203-19d1-fb32 | Implemented | `seraphonD1g.test.ts`; I629                                  | D1g  |
+| Beast                         | Terrawings                       | 3961-babe-c5ae-12cc | Implemented | `seraphonD1g.test.ts`; I630                                  | D1g  |
+| Wrath of the Seraphon         | Saurus Scar-Veteran              | cd82-656f-cde8-c931 | Implemented | `seraphonD1g.test.ts`; I631                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
