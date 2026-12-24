@@ -23,7 +23,7 @@
  * Lord Kroak's Astral Meditations is `asterismCount` in `seraphon.ts`. The NPC's choices are
  * `src/ai/seraphonTraits.ts`, asked by the baseline.
  */
-import { addEffect, registerAbility } from '../../engine/abilities/effects.js';
+import { abilitiesOf, addEffect, registerAbility } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { illegal } from '../../engine/ctx.js';
 import { pushPackChoice } from '../../engine/extensions.js';
@@ -86,6 +86,22 @@ export const GREAT_PLAN_KEY = 'greatPlan';
 export const WILL_KEY = 'willOfTheOldOnes';
 export const HEED_KEY = 'heedTheStars';
 export const SECOND_TARGET_KEY = 'asterismSecondTarget';
+export const CHOSEN_HUNTER_TARGET_KEY = 'chosenHunterAsterism';
+
+/** Chosen Hunter (enhancement): its warscroll side is in `seraphonWarscrolls.ts`. */
+export const CHOSEN_HUNTER_ID = 'ec9-6cd1-3cd7-f94e';
+
+/** The enemy unit picked as `unit`'s Chosen Hunter target, if any. */
+export function chosenPrey(unit: UnitState): UnitId | undefined {
+  const v = unit.ext?.[SERAPHON_PACK_ID]?.chosenPrey;
+  return typeof v === 'string' ? v : undefined;
+}
+
+/** Whether `unit`'s Chosen Hunter target has been destroyed. */
+export function chosenPreyDestroyed(state: GameState, unit: UnitState): boolean {
+  const prey = chosenPrey(unit);
+  return prey !== undefined && state.units[prey]?.status === 'destroyed';
+}
 
 /** The five stages of the Great Plan, by id, with their printed names. */
 export const STAGES = {
@@ -450,6 +466,15 @@ export function traitsOnChoice(ctx: Ctx, frame: PackChoiceFrame, ids: string[]):
     case SECOND_TARGET_KEY:
       answerSecondTarget(ctx, frame, ids);
       return true;
+    case CHOSEN_HUNTER_TARGET_KEY: {
+      const pick = ids[0];
+      const id = String(frame.data?.ability ?? '');
+      const friend = ctx.s.units[pick?.split('>')[0] ?? ''];
+      // Already a target (picked as the second one): nothing more.
+      if (!friend || hasEffect(ctx.s, id, friend)) return true;
+      answerSecondTarget(ctx, frame, ids);
+      return true;
+    }
     default:
       return false;
   }
@@ -641,6 +666,8 @@ export function traitsUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability
   }
   markRound(s, unit.owner, id);
   applyAsterism(ctx, id, unit, enemy);
+  // Pushed first, so it is asked after the second target.
+  askChosenHunterTarget(ctx, id, unit);
   askSecondTarget(ctx, id, unit);
   return true;
 }
@@ -736,6 +763,57 @@ function askSecondTarget(ctx: Ctx, id: string, first: UnitState): void {
     defaults: [options[0]!.id],
     data: { ability: id, first: first.id },
   });
+}
+
+/** The options of an asterism ability `id` for one more friendly unit (`friend>enemy` for Coils). */
+function extraTargetOptions(
+  ctx: Ctx,
+  id: string,
+  friends: UnitState[],
+): { id: string; label: string; detail?: string }[] {
+  return id === COILS_OF_SOTEK_ID
+    ? friends.flatMap((f) =>
+        coilsEnemies(ctx.scenario, ctx.s, f).map((e) => ({
+          id: `${f.id}>${e.id}`,
+          label: `${f.name}: ${e.name}`,
+          detail: `-1 Attacks for ${e.name}'s melee weapons while in combat with ${f.name}.`,
+        })),
+      )
+    : friends.map((f) => ({ id: f.id, label: f.name }));
+}
+
+/**
+ * Chosen Hunter: once its target has been destroyed, the bearer can be picked as an additional
+ * target of a friendly asterism ability, beyond any other targets (I640).
+ */
+function askChosenHunterTarget(ctx: Ctx, id: string, first: UnitState): void {
+  const { s, scenario } = ctx;
+  const allowed = new Set(asterismTargets(scenario, s, first.owner, id).map((u) => u.id));
+  for (const hunter of seraphonUnits(scenario, s, first.owner)) {
+    if (
+      hunter.id === first.id ||
+      !allowed.has(hunter.id) ||
+      !abilitiesOf(scenario, hunter).some((a) => a.id === CHOSEN_HUNTER_ID) ||
+      !chosenPreyDestroyed(s, hunter)
+    ) {
+      continue;
+    }
+    const options = extraTargetOptions(ctx, id, [hunter]);
+    if (options.length === 0) continue;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      key: CHOSEN_HUNTER_TARGET_KEY,
+      player: first.owner,
+      title: `${NAME_OF[id]}: Chosen Hunter`,
+      prompt: `${hunter.name}'s Chosen Hunter target has been destroyed: it can also be a target of ${NAME_OF[id]}, or pass.`,
+      options,
+      min: 0,
+      max: 1,
+      ...(id === COILS_OF_SOTEK_ID ? {} : { units: true }),
+      defaults: [options[0]!.id],
+      data: { ability: id, first: first.id },
+    });
+  }
 }
 
 function answerSecondTarget(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {

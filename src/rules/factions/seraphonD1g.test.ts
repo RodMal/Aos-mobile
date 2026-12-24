@@ -37,6 +37,7 @@ import { RngCursor } from '../../engine/rng.js';
 import { isUnitVisible } from '../../engine/terrain.js';
 import { setUpManifestation } from '../../engine/abilities/magic.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
+import { CHOSEN_HUNTER_TARGET_KEY, RAYS_OF_CHOTEC_ID } from './seraphonTraits.js';
 import { weaponMods } from '../../engine/combat.js';
 import { allocateDamage } from '../../engine/damage.js';
 import { eligibleFighters } from '../../engine/eligibility.js';
@@ -53,6 +54,8 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  answerChosenHunter,
+  askChosenHunter,
   LORD_HALVE_EFFECT_ID,
   answerLordHalve,
   answerLordOfSpaceAndTime,
@@ -2395,5 +2398,95 @@ describe('Lord of Space and Time (0fce-6b65-a981-2c08; I639)', () => {
     s.active = 0;
     askLordOfSpaceAndTime(ctx, 0);
     expect(topChoice(s)).toBeUndefined();
+  });
+});
+
+describe('Chosen Hunter (ec9-6cd1-3cd7-f94e; I640)', () => {
+  const cScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-hunter-test',
+      title: 'Seraphon: Chosen Hunter test',
+      units: [
+        { name: 'Skink Starpriest', regiment: 0, general: true, enhancements: ['Chosen Hunter'] },
+        { name: 'Saurus Warriors', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const cEngine = createEngine(cScenario);
+  const HUNTER = '0:0';
+  const NEAR = '0:1';
+  const FAR = '0:2';
+  const field = (): GameState => {
+    const s = editable(startGame(cEngine, 1));
+    const enemies = Object.keys(s.units).filter((id) => id.startsWith('1:'));
+    const at: Record<string, [number, number]> = {
+      [HUNTER]: [30, 20],
+      [NEAR]: [36, 20],
+      [FAR]: [70, 20],
+    };
+    enemies.forEach((id, i) => (at[id] = [10 + 8 * i, 50]));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(cScenario, s, id, x, y);
+    s.active = 0;
+    s.round = 1;
+    s.phase = 'hero';
+    s.stack = [];
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: cScenario, s: state, events: [], rng: undefined as never }) as Ctx;
+
+  it('picks an enemy with as much Health or more, and gives nearby Infantry +2" Move while it lives', () => {
+    const s = field();
+    const ctx = ctxOf(s);
+    askChosenHunter(ctx, 0);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'packChoice' && top.key === 'chosenHunter').toBe(true);
+    if (top?.t !== 'packChoice') return;
+    const health = profileOf(cScenario, s.units[HUNTER]!).health;
+    for (const o of top.options) {
+      expect(profileOf(cScenario, s.units[o.id]!).health).toBeGreaterThanOrEqual(health);
+    }
+    const prey = top.defaults![0]!;
+    s.stack.pop();
+    answerChosenHunter(ctx, top, [prey]);
+    // Not asked twice.
+    askChosenHunter(ctx, 0);
+    expect(s.stack.some((f) => f.t === 'packChoice' && f.key === 'chosenHunter')).toBe(false);
+    expect(unitGrants(cScenario, s, s.units[NEAR]!).moveBonus).toBe(2);
+    expect(unitGrants(cScenario, s, s.units[FAR]!).moveBonus ?? 0).toBe(0);
+    s.units[prey]!.status = 'destroyed';
+    expect(unitGrants(cScenario, s, s.units[NEAR]!).moveBonus ?? 0).toBe(0);
+  });
+
+  it('once its target is destroyed, the bearer can be an extra target of an asterism ability', () => {
+    const s = field();
+    s.round = 2;
+    s.phase = 'movement';
+    const prey = Object.keys(s.units).find((id) => id.startsWith('1:'))!;
+    s.units[HUNTER]!.ext = { seraphon: { chosenPrey: prey } };
+    s.players[0].ext = {
+      seraphon: {
+        asterisms: ['Rays of Chotec'],
+        stages: ['astromatrix', 'leyLines', 'realmshaper'],
+        completed: [],
+        spells: 0,
+        roundUsed: [],
+      },
+    };
+    const use: Action = { t: 'ability', unit: NEAR, abilityId: RAYS_OF_CHOTEC_ID };
+    // While the target lives, no extra target is asked.
+    expect(cEngine.decision(cEngine.apply(s, use).state)?.kind).toBe('main');
+    s.units[prey]!.status = 'destroyed';
+    const r = cEngine.apply(s, use);
+    const d = cEngine.decision(r.state)!;
+    expect(d).toMatchObject({ kind: 'packChoice', key: CHOSEN_HUNTER_TARGET_KEY });
+    const two = cEngine.apply(r.state, { t: 'choose', value: HUNTER }).state;
+    expect(unitGrants(cScenario, two, two.units[HUNTER]!).runAndCharge).toBe(true);
+    expect(unitGrants(cScenario, two, two.units[FAR]!).runAndCharge).toBeFalsy();
   });
 });

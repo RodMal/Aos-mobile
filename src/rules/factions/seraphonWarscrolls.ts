@@ -95,7 +95,8 @@
  * - Enhancements: Arcane Determination, +10 control score near a friendly Manifestation (I636);
  *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637);
  *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638);
- *   Lord of Space and Time, stored time points that halve enemy Move (I639).
+ *   Lord of Space and Time, stored time points that halve enemy Move (I639);
+ *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640).
  */
 import {
   abilitiesOf,
@@ -149,6 +150,7 @@ import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame } from '../../engine/types.js';
 import { SERAPHON_PACK_ID } from './seraphon.js';
+import { CHOSEN_HUNTER_ID, chosenPrey } from './seraphonTraits.js';
 
 export const THICK_SCALES_IDS = ['c452-58ba-e612-df07', '0570-cf1b-37ea-1473'] as const;
 /** Enforcer of the Great Plan: the Saurus Scar-Veteran's, then the one on Carnosaur. */
@@ -3105,4 +3107,100 @@ registerAbility({
     unit.id === eff.targetUnit && state.active !== eff.owner
       ? { moveBonus: -Math.floor(profileOf(scenario, unit).move / 2) }
       : {},
+});
+
+// ─── Enhancement: Chosen Hunter ───────────────────────────────────────────────
+
+const CHOSEN_HUNTER_KEY = 'chosenHunter';
+const CHOSEN_HUNTER_RANGE = 12;
+const CHOSEN_HUNTER_MOVE = 2;
+
+/** Enemy units whose Health equals or exceeds the bearer's. */
+function chosenHunterPrey(scenario: Scenario, state: GameState, bearer: UnitState): UnitState[] {
+  const health = profileOf(scenario, bearer).health;
+  return unitsOf(state, opponent(bearer.owner)).filter(
+    (u) =>
+      u.status !== 'destroyed' &&
+      !isFactionTerrainUnit(scenario, u) &&
+      !u.isManifestation &&
+      profileOf(scenario, u).health >= health,
+  );
+}
+
+/**
+ * Chosen Hunter (Deployment Phase): asked once the armies are set up, at the start of the first
+ * battle round (I640). The default: the enemy unit with the most Health.
+ */
+export function askChosenHunter(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (s.round !== 1) return;
+  for (const bearer of unitsOf(s, player)) {
+    const usedKey = `${CHOSEN_HUNTER_ID}:${bearer.id}`;
+    if (
+      bearer.status === 'destroyed' ||
+      !hasAbility(scenario, bearer, CHOSEN_HUNTER_ID) ||
+      (s.players[player].usedOncePerBattle ?? []).includes(usedKey)
+    ) {
+      continue;
+    }
+    const prey = chosenHunterPrey(scenario, s, bearer);
+    if (prey.length === 0) continue;
+    const p = s.players[player];
+    p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), usedKey];
+    const best = [...prey].sort(
+      (a, b) => profileOf(scenario, b).health - profileOf(scenario, a).health,
+    )[0]!;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: CHOSEN_HUNTER_KEY,
+      title: 'Chosen Hunter',
+      prompt: `Pick an enemy unit with a Health characteristic equal to or higher than ${bearer.name}'s. While it lives, friendly Seraphon Infantry wholly within 12" of ${bearer.name} get +2" Move; once it is destroyed, ${bearer.name} can be an additional target of your asterism abilities.`,
+      options: prey.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: 1,
+      units: true,
+      defaults: [best.id],
+      data: { unit: bearer.id },
+    });
+  }
+}
+
+export function answerChosenHunter(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const bearer = s.units[String(frame.data?.unit ?? '')];
+  const pick = ids[0];
+  if (!bearer || !pick) return;
+  if (!chosenHunterPrey(scenario, s, bearer).some((u) => u.id === pick)) {
+    illegal("Chosen Hunter: pick an enemy unit whose Health equals or exceeds the bearer's.");
+  }
+  bearer.ext = {
+    ...bearer.ext,
+    [SERAPHON_PACK_ID]: { ...bearer.ext?.[SERAPHON_PACK_ID], chosenPrey: pick },
+  };
+  ctx.events.push({
+    t: 'note',
+    text: `Chosen Hunter: ${bearer.name} hunts ${s.units[pick]!.name}.`,
+  });
+}
+
+registerAbility({
+  id: CHOSEN_HUNTER_ID,
+  name: 'Chosen Hunter',
+  kind: 'activated',
+  bsdata: true,
+  // +2" Move for friendly Seraphon Infantry wholly within 12" of the bearer (the bearer too) while
+  // its target is alive (I640).
+  auraGrants: (source, unit, scenario, state) => {
+    const prey = chosenPrey(source);
+    return prey !== undefined &&
+      state.units[prey]?.status !== 'destroyed' &&
+      source.status === 'battlefield' &&
+      unit.owner === source.owner &&
+      hasKeyword(scenario, unit, 'SERAPHON') &&
+      hasKeyword(scenario, unit, 'INFANTRY') &&
+      unitWhollyWithin(scenario, source, unit, CHOSEN_HUNTER_RANGE)
+      ? { moveBonus: CHOSEN_HUNTER_MOVE }
+      : {};
+  },
 });
