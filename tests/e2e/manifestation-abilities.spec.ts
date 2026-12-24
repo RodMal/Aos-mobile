@@ -127,6 +127,81 @@ test.describe('Chronomantic Cogs: Mechanisms of Time', () => {
     await page.getByRole('button', { name: 'Log' }).click();
     await expect(page.getByTestId('log-list')).toContainText('re-rolls its charge roll');
   });
+
+  test('Increase Time Flow: a Merciless Ambush is re-rolled as an ambush', async ({
+    page,
+  }, info) => {
+    await startGame(page, E2E);
+    await editState(page, (state) => {
+      const alarielle = state.units['0:0'];
+      const at = alarielle.models[0];
+      const id = 'm:0:1aba-bc38-e988-d79f';
+      state.units[id] = {
+        id,
+        owner: 0,
+        profileId: '1aba-bc38-e988-d79f',
+        name: 'Chronomantic Cogs',
+        armyIndex: 99,
+        models: [{ x: at.x, y: at.y + 3, rot: 0, alive: true }],
+        damage: 0,
+        status: 'battlefield',
+        moved: null,
+        charged: false,
+        shot: false,
+        fought: false,
+        setUpThisTurn: false,
+        isManifestation: true,
+        summonedBy: '0:0',
+      };
+      state.unitOrder.push(id);
+      // Drycha rolled a 2 for Merciless Ambush and is being set up; Increase Time Flow is in force.
+      const drycha: any = Object.values(state.units).find(
+        (u: any) => u.owner === 0 && u.name === 'Drycha Hamadreth',
+      );
+      state.units[id].models[0].x = drycha.models[0].x;
+      state.units[id].models[0].y = drycha.models[0].y + 3;
+      drycha.chargeDeclared = true;
+      drycha.ambushRolled = true;
+      state.effects = [
+        ...(state.effects ?? []),
+        {
+          id: 'ad92-932-6f56-1d97',
+          name: 'Increase Time Flow',
+          sourceUnit: id,
+          targetUnit: id,
+          owner: 0,
+          expires: 'startOfNextTurn',
+          data: { mode: 'increase' },
+        },
+      ];
+      state.active = 0;
+      state.phase = 'charge';
+      state.stack = [
+        {
+          t: 'place',
+          unit: drycha.id,
+          reason: 'relocate',
+          allowance: 0,
+          dice: [],
+          minEnemyGap: 0,
+          relocate: { kind: 'ambush', reach: 2 },
+        },
+      ];
+    });
+    const panel = page.getByTestId('place-panel');
+    const limits = panel.getByTestId('setup-limits');
+    await expect(limits).toContainText('Wholly within 2" (your charge roll) of a terrain feature');
+    const reroll = panel.getByTestId('time-flow-reroll');
+    await expect(reroll).toContainText('Re-roll the ambush');
+    await page.screenshot({ path: info.outputPath(`ambush-reroll-${info.project.name}.png`) });
+    await reroll.click();
+    // Still the ambush, now with the new roll, which cannot be re-rolled again.
+    await expect(panel).toContainText('Set up Drycha Hamadreth again');
+    await expect(limits).toContainText('(your charge roll) of a terrain feature');
+    await expect(reroll).toHaveCount(0);
+    await page.getByRole('button', { name: 'Log' }).click();
+    await expect(page.getByTestId('log-list')).toContainText('of overgrown terrain');
+  });
 });
 
 test.describe('Soulsnare Shackles: Bound for the Great Oubliette', () => {

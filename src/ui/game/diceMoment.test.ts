@@ -34,6 +34,20 @@ describe('diceMoment', () => {
     expect(diceMoment([one], units)).toMatchObject({ dice: [2], total: 2, good: false });
   });
 
+  it('says how far a Merciless Ambush reaches, not that a charge is in range', () => {
+    const roll: GameEvent = {
+      t: 'chargeRoll',
+      unit: '0:1',
+      dice: [2, 1],
+      success: true,
+      ambushReach: 3,
+    };
+    expect(diceMoment([roll], units)).toMatchObject({
+      title: 'Dryads: Merciless Ambush',
+      verdict: 'Set up within 3"',
+    });
+  });
+
   it('says what a failed charge needed, when the dice shown bear it out', () => {
     const roll: GameEvent = { t: 'chargeRoll', unit: '0:1', dice: [4, 3], success: false };
     const verdict = (dice: number, need: number) =>

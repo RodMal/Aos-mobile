@@ -1,6 +1,6 @@
 /** A selected unit: compact card, actions from the engine, and the expandable warscroll. */
 import { useMemo } from 'react';
-import { TIME_FLOW_REROLL_ID, type UnitOption } from '../../engine/index.js';
+import { TIME_FLOW_REROLL_ID, type UnitOption, type UnitState } from '../../engine/index.js';
 import { useUnitNames } from '../board/layers.js';
 import { chargeOdds, oddsText, reachText } from '../game/chargeOdds.js';
 import { engine, playerName, scenario } from '../game/engine.js';
@@ -43,8 +43,9 @@ function PieceShape({ piece }: { piece: number }) {
   );
 }
 
-/** A charge roll, or the re-roll of one that failed. */
-function rollsCharge(o: UnitOption): boolean {
+/** A charge roll, or the re-roll of one that failed (not of a Merciless Ambush: no charge follows). */
+function rollsCharge(o: UnitOption, unit?: UnitState): boolean {
+  if (unit?.ambushRolled) return false;
   return (
     o.t === 'charge' ||
     (o.t === 'command' && o.command === 'forwardToVictory') ||
@@ -112,12 +113,12 @@ export function UnitPanel({ unitId }: { unitId: string }) {
     [decision, state, unitId],
   );
   const names = useUnitNames(state);
-  const roll = options.find(rollsCharge);
+  const roll = options.find((o) => rollsCharge(o, unit));
   const odds = useMemo(
     () => (roll && unit ? chargeOdds(scenario, state, unit, roll.t !== 'charge') : null),
     [roll, state, unit],
   );
-  const oddsFor = (o: UnitOption) => (odds && rollsCharge(o) ? oddsText(odds) : undefined);
+  const oddsFor = (o: UnitOption) => (odds && rollsCharge(o, unit) ? oddsText(odds) : undefined);
   if (!unit) return null;
   // Moves and attacks are buttons; spells, abilities and commands are a list below them.
   const basic = options.filter((o) => o.t !== 'ability' && o.t !== 'command');

@@ -32,6 +32,7 @@ export { controlScores } from '../rules/core/objectives.js';
 export {
   ASPECT_OF_HEARTWOOD_ID,
   GROUNDSHAKER_ID,
+  GUARDIAN_OF_THE_GLADES_ID,
   HUNTMASTERS_STRIKE_ID,
   LIFEBLOOM_ID,
   LIVING_BATTERING_RAM_ID,

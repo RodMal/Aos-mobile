@@ -207,12 +207,22 @@ export function guardianTargets(scenario: Scenario, state: GameState, unit: Unit
 
 /** Whether Guardian Of The Glades may be declared now (before the charge roll). */
 export function canGuardian(scenario: Scenario, state: GameState, unit: UnitState): boolean {
-  if (state.phase !== 'charge' || state.active !== unit.owner || !usable(scenario, unit)) {
-    return false;
-  }
+  return (
+    state.phase === 'charge' &&
+    state.active === unit.owner &&
+    canCharge(scenario, state, unit) &&
+    guardianAvailable(scenario, state, unit)
+  );
+}
+
+/**
+ * Whether Guardian Of The Glades can be used on a charge of `unit`, in either player's turn: it is
+ * unused this turn and an enemy unit it may end beside is within reach of the best roll.
+ */
+export function guardianAvailable(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  if (!usable(scenario, unit)) return false;
   if (!hasSylvanethAbility(scenario, unit, GUARDIAN_OF_THE_GLADES_ID)) return false;
   if (usedThisTurn(state, unit, GUARDIAN_OF_THE_GLADES_ID)) return false;
-  if (!canCharge(scenario, state, unit)) return false;
   const wanted = guardianTargets(scenario, state, unit);
   return enemiesWithin(scenario, state, unit, MAX_CHARGE_REACH + 2).some((e) =>
     wanted.includes(e.id),
@@ -379,7 +389,7 @@ export function relocateViolations(
       ) {
         out.push({
           code: 'TOO_FAR',
-          message: `Must be set up wholly within ${reach}" of a terrain feature that has your overgrown token.`,
+          message: `Must be set up wholly within ${reach}" (your charge roll) of a terrain feature that has your overgrown token.`,
           models: all(),
         });
       }

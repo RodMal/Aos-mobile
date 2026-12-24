@@ -45,6 +45,7 @@ export function startTurn(ctx: Ctx): void {
     u.declinedTerrainFight = false;
     u.chargeDeclared = false;
     delete u.chargeRerolled;
+    delete u.ambushRolled;
     delete u.chargeDieRerolled;
     delete u.oublietteTargets;
     u.allOutAttack = false;

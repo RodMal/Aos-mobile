@@ -58,6 +58,10 @@ export const COMMAND_NAMES: Record<CommandId, string> = {
   summonLoyalSubjects: 'Summon Loyal Subjects',
 };
 
+/** What a Merciless Ambush roll gives: the X to set up within, not a charge. */
+const ambushResult = (reach: number): string =>
+  reach > 0 ? `set up wholly within ${inches(reach)} of overgrown terrain` : 'no set-up';
+
 export function inches(n: number): string {
   return `${Number.isInteger(n) ? n : n.toFixed(1)}"`;
 }
@@ -134,13 +138,20 @@ export function eventLine(ev: GameEvent, ctx: LogContext): LogLine | null {
         kind: 'major',
       };
     }
-    case 'chargeRoll':
+    case 'chargeRoll': {
+      const result =
+        ev.ambushReach === undefined
+          ? ev.success
+            ? 'in range'
+            : 'failed'
+          : ambushResult(ev.ambushReach);
       return {
         text: ev.oneDie
-          ? `${ctx.unitName(ev.unit)} charge roll (1 die) ${ev.dice[0]}: ${ev.success ? 'in range' : 'failed'}`
-          : `${ctx.unitName(ev.unit)} charge roll ${ev.dice[0]}+${ev.dice[1]} = ${ev.dice[0] + ev.dice[1]}: ${ev.success ? 'in range' : 'failed'}`,
+          ? `${ctx.unitName(ev.unit)} charge roll (1 die) ${ev.dice[0]}: ${result}`
+          : `${ctx.unitName(ev.unit)} charge roll ${ev.dice[0]}+${ev.dice[1]} = ${ev.dice[0] + ev.dice[1]}: ${result}`,
         kind: 'major',
       };
+    }
     case 'attacks': {
       const saved = Math.max(0, ev.wounds - ev.unsaved);
       const parts = [

@@ -13,6 +13,7 @@ import { isRampageAbility, rampagePrevented } from './abilities/effects.js';
 import { ARMOUR_CRUNCHER_ID } from './abilities/seraphon.js';
 import {
   GROUNDSHAKER_ID,
+  GUARDIAN_OF_THE_GLADES_ID,
   LIFEBLOOM_ID,
   LIVING_BATTERING_RAM_ID,
   RHYTHM_OF_THE_CHASE_ID,
@@ -23,7 +24,8 @@ import {
   vengefulForestSpirits,
   vengefulTargets,
 } from './factionTerrainActive.js';
-import { rhythmTargets } from './relocate.js';
+import { guardianAvailable, rhythmTargets } from './relocate.js';
+import { layGuardian } from './relocating.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, armourCruncher, cruncherAvailable } from './seraphonActive.js';
 import {
   batteringRamTargets,
@@ -66,6 +68,7 @@ const KIND_OF: Readonly<Record<string, Kind>> = {
   [VENGEFUL_FOREST_SPIRITS_ID]: 'vengefulForestSpirits',
   [SCYTHING_BLADE_ID]: 'scythingBlade',
   [BOUND_FOR_THE_GREAT_OUBLIETTE_ID]: 'oubliette',
+  [GUARDIAN_OF_THE_GLADES_ID]: 'guardianOfTheGlades',
 };
 
 /** The abilities behind the core kinds that may be RAMPAGE abilities (Big Name: Giant-wrestler). */
@@ -120,6 +123,8 @@ function current(
     }
     case 'scythingBlade':
       return canScythingBlade(scenario, state, unit) ? base : null;
+    case 'guardianOfTheGlades':
+      return guardianAvailable(scenario, state, unit) ? base : null;
     case 'oubliette': {
       const found = oublietteReaction(scenario, state, unit);
       return found
@@ -265,6 +270,9 @@ export function useReactionAbility(
   switch (kind) {
     case 'lifebloom':
       useLifebloom(ctx, unit);
+      break;
+    case 'guardianOfTheGlades':
+      layGuardian(ctx, unit);
       break;
     case 'scythingBlade':
       // A normal move, placed (and its mortal damage rolled) like one in the player's own turn.
