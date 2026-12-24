@@ -66,6 +66,9 @@ const FOCUS_SCALE = 34;
 const HOME_SCALE = 20;
 /** Below this many times the whole-table scale, the whole table is the better picture. */
 const NEARLY_FIT = 1.25;
+/** Room to leave at the edges when units are framed; on a phone, buttons float at the sides. */
+const FRAME_PAD = 56;
+const SIDE_PAD = 84;
 /** How far inside the board, in pixels, a model counts as seen at all. */
 const SEEN_PAD = 6;
 
@@ -392,6 +395,7 @@ export function Board() {
     const v = viewRef.current;
     const vp = vpRef.current;
     if (!camera || !v || !vp) return;
+    const side = rot === 0 ? FRAME_PAD : SIDE_PAD;
     if (camera.kind === 'fit') {
       userMoved.current = false;
       setView(fitView(vp, table, rot), true);
@@ -405,7 +409,7 @@ export function Board() {
       if ((camera.onlyIfHidden || rot === 0) && points.every((p) => isVisible(v, p, vp, SEEN_PAD)))
         return;
       userMoved.current = true;
-      const framed = frameView(v, points, vp, FOCUS_SCALE);
+      const framed = frameView(v, points, vp, FOCUS_SCALE, FRAME_PAD, side);
       const scale = clampScale(framed.scale, vp, table, rot);
       // Clamping can only zoom in (to the minimum scale); re-centre on the same middle point.
       setView(scale === framed.scale ? framed : frameView(v, points, vp, scale, 0), true);
@@ -413,7 +417,14 @@ export function Board() {
       const own = modelsOf(camera.units);
       const seen = own.filter((p) => isVisible(v, p, vp, SEEN_PAD)).length;
       if (camera.enough === 'one' ? seen > 0 : seen === own.length) return;
-      const framed = frameView(v, [...own, ...modelsOf(camera.near)], vp, HOME_SCALE);
+      const framed = frameView(
+        v,
+        [...own, ...modelsOf(camera.near)],
+        vp,
+        HOME_SCALE,
+        FRAME_PAD,
+        side,
+      );
       const nearlyFit = framed.scale < fitScale(vp, table, rot) * NEARLY_FIT;
       userMoved.current = !nearlyFit;
       setView(nearlyFit ? fitView(vp, table, rot) : framed, true);

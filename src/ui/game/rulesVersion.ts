@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 122;
+export const RULES_VERSION = 123;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -65,7 +65,8 @@ export const RULES_VERSION = 122;
 //       (Saurus Scar-Veteran), 2026.
 // 120 — D1g: Cosmic Engine (Engine of the Gods), 2026.
 // 121 — D1g: Deadly Cargo (Terradon Riders) and Chief's Deadly Cargo (Terradon Chief), 2026.
-// 122 — FE4 to FE7: the abilities of the Flesh-eater Courts, their lores and manifestations.
+// 122 — D1g: Commander of the Skies (Terradon Chief), 2026.
+// 123 — FE4 to FE7: the abilities of the Flesh-eater Courts, their lores and manifestations.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
