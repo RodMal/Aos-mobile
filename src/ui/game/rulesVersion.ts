@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 137;
+export const RULES_VERSION = 138;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -81,6 +81,7 @@ export const RULES_VERSION = 137;
 // 135 — D1g: the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush.
 // 136 — D1g: the Scourge of Aqshy Scar-Veteran's Reptilian Instincts.
 // 137 — D1g: the heroic traits Arcane Receptivity and Calm and Collected.
+// 138 — D1g: Battle Damaged on the Engine of the Gods and the Skink Oracle on Troglodon.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

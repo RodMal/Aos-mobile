@@ -3288,3 +3288,34 @@ describe('Calm and Collected (c80c-5bca-cd5b-a7e7; I854)', () => {
     expect(s.stack.some((f) => f.t === 'packChoice' && f.key === 'calmAndCollected')).toBe(false);
   });
 });
+
+describe('Battle Damaged on the Engine of the Gods and the Skink Oracle on Troglodon (fa62-d893-f4fe-2fd5, eb1a-77ee-85cb-e72d)', () => {
+  const bScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-damaged-test',
+      title: 'Seraphon: Battle Damaged test',
+      units: [
+        { name: 'Engine of the Gods', regiment: 0, general: true },
+        { name: 'Skink Oracle on Troglodon', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const bEngine = createEngine(bScenario);
+
+  it("sets the beast's melee Attacks from 10 damage points", () => {
+    const s = editable(startGame(bEngine, 1));
+    for (const [id, name, attacks] of [
+      ['0:0', "Stegadon's Horns and Feet", 4],
+      ['0:1', "Troglodon's Jaws and Claws", 3],
+    ] as const) {
+      const u = s.units[id]!;
+      const w = profileOf(bScenario, u).weapons.find((x) => x.name.trim() === name)!;
+      u.damage = 9;
+      expect(abilityWeapon(bScenario, s, u, w).attacks).toEqual(w.attacks);
+      u.damage = 10;
+      expect(abilityWeapon(bScenario, s, u, w).attacks).toEqual({ n: 0, sides: 0, plus: attacks });
+    }
+  });
+});
