@@ -34,6 +34,8 @@ import {
 } from '../../engine/abilities/effects.js';
 import { pileInDistance } from '../../engine/movement.js';
 import { RngCursor } from '../../engine/rng.js';
+import { isUnitVisible } from '../../engine/terrain.js';
+import { setUpManifestation } from '../../engine/abilities/magic.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { weaponMods } from '../../engine/combat.js';
 import { allocateDamage } from '../../engine/damage.js';
@@ -50,6 +52,8 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  ARCANE_DETERMINATION_ID,
+  CAMOUFLAGE_EFFECT_ID,
   askResidualShocks,
   RESIDUAL_SHOCKS_KEY,
   COMMANDER_OF_THE_SKIES_ID,
@@ -2157,5 +2161,78 @@ describe('Residual Shocks, Raptadon Chargers (6160-1086-1c7c-31c0; I635)', () =>
     expect(again.stack.some((f) => f.t === 'packChoice' && f.key === RESIDUAL_SHOCKS_KEY)).toBe(
       false,
     );
+  });
+});
+
+describe('Arcane Determination and Chameleonic Camouflage (2a28-4f56-456c-33b9, 0bac-bb8e-5b6d-57be; I636, I637)', () => {
+  const aScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-enhancement-test',
+      title: 'Seraphon: enhancement test',
+      manifestationLore: 'Aetherwrought Machineries',
+      units: [
+        {
+          name: 'Slann Starmaster',
+          regiment: 0,
+          general: true,
+          enhancements: ['Arcane Determination'],
+        },
+        { name: 'Skink Starpriest', regiment: 0, enhancements: ['Chameleonic Camouflage'] },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const aEngine = createEngine(aScenario);
+  const SLANN_A = '0:0';
+  const PRIEST_A = '0:1';
+  const DRYADS_A = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(aEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [SLANN_A]: [20, 20],
+      [PRIEST_A]: [30, 30],
+      [DRYADS_A]: [30, 50],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(aScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    return s;
+  };
+
+  it('Arcane Determination: +10 control score wholly within 12" of a friendly Manifestation', () => {
+    const s = field();
+    const slann = s.units[SLANN_A]!;
+    expect(abilitiesOf(aScenario, slann).map((a) => a.id)).toContain(ARCANE_DETERMINATION_ID);
+    expect(controlScoreBonusOf(aScenario, s, slann)).toBe(0);
+    const ws = aScenario.armies[0].manifestationLore!.summons![0]!.warscrollId;
+    const ctx = { scenario: aScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    expect(setUpManifestation(ctx, slann, ws, 26, 20)).toBe(true);
+    s.stack = [];
+    const m = Object.values(s.units).find(
+      (u) => u.owner === 0 && u.isManifestation && u.status === 'battlefield',
+    )!;
+    placeUnit(aScenario, s, m.id, 26, 20);
+    expect(controlScoreBonusOf(aScenario, s, slann)).toBe(10);
+    placeUnit(aScenario, s, m.id, 50, 20);
+    expect(controlScoreBonusOf(aScenario, s, slann)).toBe(0);
+  });
+
+  it('Chameleonic Camouflage: not visible to enemies more than 12" away until it moves', () => {
+    const s = field();
+    expect(
+      (s.effects ?? []).some((e) => e.id === CAMOUFLAGE_EFFECT_ID && e.targetUnit === PRIEST_A),
+    ).toBe(true);
+    const seen = (st: GameState) =>
+      isUnitVisible(aScenario, st, st.units[DRYADS_A]!, st.units[PRIEST_A]!);
+    expect(seen(s)).toBe(false);
+    placeUnit(aScenario, s, DRYADS_A, 30, 38);
+    expect(seen(s)).toBe(true);
+    placeUnit(aScenario, s, DRYADS_A, 30, 50);
+    s.units[PRIEST_A]!.moved = 'normal';
+    expect(seen(s)).toBe(true);
   });
 });
