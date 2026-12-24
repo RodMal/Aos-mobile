@@ -328,6 +328,13 @@ const CASTS: readonly string[] = [
 const ATTACK_CASTS: readonly string[] = [SUMMERKINGS_FAVOUR_ID, DERANGED_TRANSFORMATION_ID];
 type AbilityOption = Extract<UnitOption, { t: 'ability' }>;
 
+/** More Damage is worth a prayer on a Hero with this many attacks. */
+const MANY_ATTACKS = 5;
+const strikesOften = (scenario: Scenario, unit: UnitState): boolean =>
+  profileOf(scenario, unit)
+    .weapons.filter((w) => w.kind === 'melee')
+    .reduce((n, w) => n + w.attacks.plus, 0) >= MANY_ATTACKS;
+
 /** A spell or prayer of `unit` for a fight to come, or null to leave its magic to the core NPC. */
 function npcCast(engine: Engine, state: GameState, unit: UnitState): Action | null {
   const { scenario } = engine;
@@ -346,7 +353,9 @@ function npcCast(engine: Engine, state: GameState, unit: UnitState): Action | nu
     const near = soonest(
       scenario,
       state,
-      unitsAt(state, option.targets).filter((u) => !under(state, u, id)),
+      unitsAt(state, option.targets).filter(
+        (u) => !under(state, u, id) && (id !== SUMMERKINGS_FAVOUR_ID || strikesOften(scenario, u)),
+      ),
     ).filter((u) => inCombat(scenario, state, u) || enemyGap(scenario, state, u) <= reach(u));
     if (near[0]) return useOf(unit.id, id, near[0].id);
   }
