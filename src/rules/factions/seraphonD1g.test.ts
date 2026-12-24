@@ -18,6 +18,7 @@ import {
   controlScoreCap,
   critOnOf,
   saveRollRetaliation,
+  wardsSaved,
   weaponAgainst,
   hasEffectiveKeyword,
   pileInTarget,
@@ -54,6 +55,7 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  settleTerrawings,
   answerStarlightPriests,
   answerStarlightReturn,
   askStarlightSummons,
@@ -2576,5 +2578,59 @@ describe('Starlight Summons, Engine of the Gods (02a4-dfb7-e8e0-6f26; I641)', ()
     answerStarlightPriests(ctx, first, [PRIEST]);
     expect(s.units[ENGINE]!.ritualPoints).toBe(6);
     expect(s.units[PRIEST]!.ritualPoints).toBe(2);
+  });
+});
+
+describe('Circling Terrawings (c081-ba54-782e-47e2; I642)', () => {
+  const tScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-terrawings-test',
+      title: 'Seraphon: Circling Terrawings test',
+      units: [
+        { name: 'Engine of the Gods', regiment: 0, general: true },
+        { name: 'Terrawings', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const tEngine = createEngine(tScenario);
+  const MONSTER = '0:0';
+  const WINGS = '0:1';
+  const field = (wingsAt: [number, number]): GameState => {
+    const s = editable(startGame(tEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [MONSTER]: [30, 30],
+      [WINGS]: wingsAt,
+      '1:6': [30, 60],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(tScenario, s, id, x, y);
+    s.stack = [];
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: tScenario, s: state, events: [], rng: new RngCursor(1) }) as unknown as Ctx;
+
+  it('gives the Monster Ward (5+) while the Terrawings are wholly within its combat range', () => {
+    const near = field([30, 33]);
+    expect(unitGrants(tScenario, near, near.units[MONSTER]!).ward).toBe(5);
+    const far = field([30, 45]);
+    expect(unitGrants(tScenario, far, far.units[MONSTER]!).ward).toBe(6);
+  });
+
+  it('puts 1 damage point on the Terrawings for each successful ward roll, after the action', () => {
+    const s = field([30, 33]);
+    const ctx = ctxOf(s);
+    wardsSaved(ctx, s.units[MONSTER]!, 2);
+    expect(s.units[WINGS]!.damage + s.units[WINGS]!.models.filter((m) => !m.alive).length).toBe(0);
+    settleTerrawings(ctx, 0);
+    const wings = s.units[WINGS]!;
+    const health = profileOf(tScenario, wings).health;
+    const lost = wings.models.filter((m) => !m.alive).length * health + wings.damage;
+    expect(lost).toBe(2);
+    // Settled once.
+    settleTerrawings(ctx, 0);
+    expect(wings.models.filter((m) => !m.alive).length * health + wings.damage).toBe(2);
   });
 });

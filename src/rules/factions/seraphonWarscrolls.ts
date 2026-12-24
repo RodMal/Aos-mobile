@@ -97,7 +97,8 @@
  *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638);
  *   Lord of Space and Time, stored time points that halve enemy Move (I639);
  *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640);
- *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641).
+ *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641);
+ *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642).
  */
 import {
   abilitiesOf,
@@ -3381,3 +3382,73 @@ registerAbility({
   kind: 'activated',
   bsdata: true,
 });
+
+// ─── Terrawings: Circling Terrawings ──────────────────────────────────────────
+
+export const CIRCLING_TERRAWINGS_ID = 'c081-ba54-782e-47e2';
+const TERRAWINGS_WARD = 5;
+
+/** Whether the Terrawings unit `wings` is wholly within the combat range of the friendly Monster. */
+function circling(scenario: Scenario, wings: UnitState, monster: UnitState): boolean {
+  return (
+    wings.status === 'battlefield' &&
+    monster.status === 'battlefield' &&
+    wings.id !== monster.id &&
+    wings.owner === monster.owner &&
+    hasKeyword(scenario, monster, 'SERAPHON') &&
+    hasKeyword(scenario, monster, 'MONSTER') &&
+    unitWhollyWithin(scenario, monster, wings, COMBAT_RANGE)
+  );
+}
+
+/** The friendly Terrawings units circling `monster`, in unit order. */
+function circlingWings(scenario: Scenario, state: GameState, monster: UnitState): UnitState[] {
+  return unitsOf(state, monster.owner).filter(
+    (u) => hasAbility(scenario, u, CIRCLING_TERRAWINGS_ID) && circling(scenario, u, monster),
+  );
+}
+
+registerAbility({
+  id: CIRCLING_TERRAWINGS_ID,
+  name: 'Circling Terrawings',
+  kind: 'passive',
+  bsdata: true,
+  // Ward (5+) for a friendly Seraphon Monster while the Terrawings are wholly within its combat
+  // range (I642).
+  auraGrants: (source, unit, scenario) =>
+    circling(scenario, source, unit) ? { ward: TERRAWINGS_WARD } : {},
+  // Each successful ward roll for that Monster: 1 damage point on 1 of those Terrawings units (the
+  // first in unit order), allocated once the action is over (`settleTerrawings`).
+  onFriendWardsSaved: (ctx, holder, unit, saved) => {
+    const wings = circlingWings(ctx.scenario, ctx.s, unit);
+    if (wings[0]?.id !== holder.id) return;
+    const pending = holder.ext?.[SERAPHON_PACK_ID]?.terrawingsDamage;
+    holder.ext = {
+      ...holder.ext,
+      [SERAPHON_PACK_ID]: {
+        ...holder.ext?.[SERAPHON_PACK_ID],
+        terrawingsDamage: (typeof pending === 'number' ? pending : 0) + saved,
+      },
+    };
+  },
+});
+
+/** After each action: the damage points Circling Terrawings owes, no ward rolls allowed (I642). */
+export function settleTerrawings(ctx: Ctx, player: PlayerId): void {
+  for (const wings of unitsOf(ctx.s, player)) {
+    const pending = wings.ext?.[SERAPHON_PACK_ID]?.terrawingsDamage;
+    if (typeof pending !== 'number' || pending <= 0) continue;
+    const rest = { ...wings.ext?.[SERAPHON_PACK_ID] };
+    delete rest.terrawingsDamage;
+    wings.ext = { ...wings.ext, [SERAPHON_PACK_ID]: rest };
+    if (wings.status !== 'battlefield') continue;
+    ctx.events.push({
+      t: 'note',
+      text: `Circling Terrawings: ${pending} damage point${pending === 1 ? '' : 's'} on ${wings.name}.`,
+    });
+    inflictMortalDamage(ctx, wings, pending, 'Circling Terrawings', {
+      immediate: true,
+      noWard: true,
+    });
+  }
+}
