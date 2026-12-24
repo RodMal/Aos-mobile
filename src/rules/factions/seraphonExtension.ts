@@ -82,6 +82,10 @@ import {
   askChosenHunter,
   askStarlightSummons,
   settleTerrawings,
+  askDeadlyCohesion,
+  answerDeadlyCohesion,
+  askSwoopingAssault,
+  answerSwoopingAssault,
   answerStarlightPriests,
   answerStarlightReturn,
   answerChosenHunter,
@@ -947,6 +951,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   afterActionChoices(ctx, player) {
     askDeadlyCargo(ctx, player);
     askResidualShocks(ctx, player);
+    askDeadlyCohesion(ctx, player);
   },
   turnEndChoices(ctx, player) {
     askAgileSkirmishers(ctx, player);
@@ -954,6 +959,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     troglodonEndOfTurn(ctx, player);
     askLordOfSpaceAndTime(ctx, player);
     askStarlightSummons(ctx, player);
+    askSwoopingAssault(ctx, player);
   },
   unitOptions(scenario, state, unit, decision) {
     const out = [
@@ -1124,6 +1130,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'chosenHunter') answerChosenHunter(ctx, frame, ids);
     else if (frame.key === 'starlightSummonsPriests') answerStarlightPriests(ctx, frame, ids);
     else if (frame.key === 'starlightSummonsReturn') answerStarlightReturn(ctx, frame, ids);
+    else if (frame.key === 'deadlyCohesion') answerDeadlyCohesion(ctx, frame, ids);
+    else if (frame.key === 'swoopingAssault') answerSwoopingAssault(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };

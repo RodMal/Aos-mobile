@@ -55,6 +55,10 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  answerDeadlyCohesion,
+  answerSwoopingAssault,
+  askDeadlyCohesion,
+  askSwoopingAssault,
   settleTerrawings,
   answerStarlightPriests,
   answerStarlightReturn,
@@ -2632,5 +2636,139 @@ describe('Circling Terrawings (c081-ba54-782e-47e2; I642)', () => {
     // Settled once.
     settleTerrawings(ctx, 0);
     expect(wings.models.filter((m) => !m.alive).length * health + wings.damage).toBe(2);
+  });
+});
+
+describe('Deadly Cohesion and Swooping Assault (cb9f-f073-e67b-14ec, 0e8d-b516-5b79-1eab; I643, I644)', () => {
+  const rScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-retreat-test',
+      title: 'Seraphon: retreat test',
+      units: [
+        { name: 'Terradon Chief', regiment: 0, general: true },
+        { name: 'Raptadon Hunters', regiment: 0 },
+        { name: 'Raptadon Chargers', regiment: 0 },
+        { name: 'Terradon Riders', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const rEngine = createEngine(rScenario);
+  const CHIEF = '0:0';
+  const HUNTERS = '0:1';
+  const CHARGERS = '0:2';
+  const RIDERS = '0:3';
+  const ENEMY = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(rEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [CHIEF]: [60, 20],
+      [HUNTERS]: [30, 10],
+      [CHARGERS]: [30, 30],
+      [RIDERS]: [70, 20],
+      [ENEMY]: [30, 40],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(rScenario, s, id, x, y);
+    closeIn(s, CHARGERS, ENEMY);
+    s.active = 0;
+    s.phase = 'shooting';
+    s.stack = [];
+    s.effects = [];
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: rScenario, s: state, events: [], rng: undefined as never }) as Ctx;
+  /** Moves `mover` toward `anchor` until they are in combat. */
+  function closeIn(s: GameState, mover: string, anchor: string): void {
+    const a = s.units[anchor]!.models[0]!;
+    for (let d = 12; d > 0; d -= 0.25) {
+      placeUnit(rScenario, s, mover, a.x, a.y - d);
+      if (enemiesInCombat(rScenario, s, s.units[mover]!).some((e) => e.id === anchor)) return;
+      if (enemiesInCombat(rScenario, s, s.units[anchor]!).some((e) => e.id === mover)) return;
+    }
+  }
+  const shot = (target: string) =>
+    ({
+      t: 'attacks',
+      attacker: HUNTERS,
+      target,
+      weapon: 'x',
+      mode: 'shoot',
+      attacks: 1,
+      hits: 0,
+      crits: 0,
+      wounds: 0,
+      unsaved: 0,
+      mortal: 0,
+      damage: 0,
+      warded: 0,
+      dice: { hit: [], wound: [], save: [], ward: [] },
+    }) as never;
+  const top = (s: GameState) => s.stack[s.stack.length - 1];
+
+  it('Deadly Cohesion: after the Hunters shoot one enemy, Chargers in combat with it retreat unharmed and can still charge', () => {
+    const s = field();
+    expect(enemiesInCombat(rScenario, s, s.units[CHARGERS]!).map((u) => u.id)).toEqual([ENEMY]);
+    const ctx = ctxOf(s);
+    ctx.events.push(shot(ENEMY));
+    askDeadlyCohesion(ctx, 0);
+    const q = top(s);
+    expect(q?.t === 'packChoice' ? q.options.map((o) => o.id) : null).toEqual([CHARGERS]);
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerDeadlyCohesion(ctx, q, [CHARGERS]);
+    const f = top(s);
+    expect(f?.t === 'place' ? [f.unit, f.reason, f.noRetreatDamage] : null).toEqual([
+      CHARGERS,
+      'retreat',
+      true,
+    ]);
+    expect(unitGrants(rScenario, s, s.units[CHARGERS]!).retreatAndCharge).toBe(true);
+    // Once per turn.
+    s.stack.pop();
+    askDeadlyCohesion(ctx, 0);
+    expect(top(s)).toBeUndefined();
+  });
+
+  it('Deadly Cohesion is not offered when the Hunters shot at two units', () => {
+    const s = field();
+    const ctx = ctxOf(s);
+    ctx.events.push(shot(ENEMY), shot(CHIEF));
+    askDeadlyCohesion(ctx, 0);
+    expect(top(s)).toBeUndefined();
+  });
+
+  it('Swooping Assault: the Riders and a Terradon Chief in combat retreat unharmed, the Chief within 3" of the Riders', () => {
+    const s = field();
+    placeUnit(rScenario, s, CHARGERS, 60, 60);
+    closeIn(s, RIDERS, ENEMY);
+    const e = s.units[ENEMY]!.models[0]!;
+    for (let d = 12; d > 0; d -= 0.25) {
+      placeUnit(rScenario, s, CHIEF, e.x, e.y + d);
+      if (enemiesInCombat(rScenario, s, s.units[CHIEF]!).some((u) => u.id === ENEMY)) break;
+    }
+    s.phase = 'combat';
+    const ctx = ctxOf(s);
+    askSwoopingAssault(ctx, 0);
+    const q = top(s);
+    expect(q?.t === 'packChoice' ? q.options.map((o) => o.id) : null).toEqual([RIDERS, CHIEF]);
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerSwoopingAssault(ctx, q, [RIDERS, CHIEF]);
+    const frames = s.stack.filter((f) => f.t === 'place');
+    expect(
+      frames.map((f) =>
+        f.t === 'place' ? [f.unit, f.reason, f.noRetreatDamage, f.noFurtherFrom?.unit] : null,
+      ),
+    ).toEqual([
+      [CHIEF, 'retreat', true, RIDERS],
+      [RIDERS, 'retreat', true, undefined],
+    ]);
+    s.stack = [];
+    askSwoopingAssault(ctx, 0);
+    expect(top(s)).toBeUndefined();
   });
 });

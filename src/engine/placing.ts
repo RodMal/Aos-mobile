@@ -233,7 +233,10 @@ export function place(ctx: Ctx, placement: Placement): void {
   }
   if (frame.reason === 'retreat' && dwindling(ctx.scenario, s, unit)) {
     ctx.events.push({ t: 'note', text: `The Dwindling: ${unit.name} retreats unharmed.` });
-  } else if (frame.reason === 'retreat' && unitGrants(ctx.scenario, s, unit).noRetreatDamage) {
+  } else if (
+    frame.reason === 'retreat' &&
+    (frame.noRetreatDamage || unitGrants(ctx.scenario, s, unit).noRetreatDamage)
+  ) {
     ctx.events.push({ t: 'note', text: `${unit.name} retreats unharmed.` });
   } else if (frame.reason === 'retreat') {
     const roll = ctx.rng.int(1, 3);

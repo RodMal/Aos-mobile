@@ -363,6 +363,8 @@ export type Frame =
        * (Dawnbringer Crusade): `moved` is left as it was.
        */
       extraMove?: true;
+      /** A retreat that inflicts no mortal damage on the unit (Swooping Assault, Deadly Cohesion). */
+      noRetreatDamage?: true;
       /**
        * After the move, a D3 is rolled for each enemy unit it passed across, and on a 2+ that
        * much mortal damage is inflicted on it; the value names the ability (Fight and Flight).
