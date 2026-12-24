@@ -91,6 +91,12 @@ import {
   ARCANE_AUREOLE_ID,
   useArcaneAureole,
   answerArcaneAureole,
+  answerTheHuntBegins,
+  askSaurianAmbush,
+  answerSaurianAmbush,
+  saurianAmbushOptions,
+  SAURIAN_AMBUSH_ID,
+  useSaurianAmbush,
   answerCometaryAlignment,
   answerInspireCarnage,
   answerInspireCarnageEnemy,
@@ -942,6 +948,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     cometaryAlignment(ctx, player);
   },
   startOfPhase(ctx, player) {
+    askSaurianAmbush(ctx, player);
     askStealthyStalkers(ctx, player);
     huanchiStartOfPhase(ctx, player);
   },
@@ -982,6 +989,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...scentOfBlotToadOptions(scenario, state, unit, decision),
       ...commanderOptions(scenario, state, unit, decision),
       ...goldenAlmanacOptions(scenario, state, unit, decision),
+      ...saurianAmbushOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
       ...shreddingChargeOptions(scenario, state, unit, decision),
@@ -1075,6 +1083,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       case WARSPAWNED_ID:
         useWarspawned(ctx, unit);
         return true;
+      case SAURIAN_AMBUSH_ID:
+        useSaurianAmbush(ctx, unit);
+        return true;
       case ARCANE_AUREOLE_ID:
         useArcaneAureole(ctx, unit, action.target);
         return true;
@@ -1151,6 +1162,8 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === 'inspireCarnageEnemy') answerInspireCarnageEnemy(ctx, frame, ids);
     else if (frame.key === 'cometaryAlignment') answerCometaryAlignment(ctx, frame, ids);
     else if (frame.key === 'arcaneAureoleDice') answerArcaneAureole(ctx, frame, ids);
+    else if (frame.key === 'theHuntBegins') answerTheHuntBegins(ctx, frame, ids);
+    else if (frame.key === 'saurianAmbush') answerSaurianAmbush(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
