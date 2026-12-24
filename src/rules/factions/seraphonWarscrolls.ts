@@ -93,7 +93,8 @@
  * - Residual Shocks (Raptadon Chargers), once its Fight is resolved: -1 to hit for the combat
  *   attacks of an enemy unit it damaged, for the rest of the turn (I635).
  * - Enhancements: Arcane Determination, +10 control score near a friendly Manifestation (I636);
- *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637).
+ *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637);
+ *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638).
  */
 import {
   abilitiesOf,
@@ -2813,3 +2814,117 @@ registerAbility({
     target.moved === null &&
     unitDistance(scenario, attacker, target) > CAMOUFLAGE_RANGE,
 });
+
+// ─── Enhancement: Golden Almanac ──────────────────────────────────────────────
+
+export const GOLDEN_ALMANAC_ID = '44dc-e00b-4874-831a';
+const ALMANAC_PICK_RANGE = 12;
+const ALMANAC_EDGE = 9;
+const ALMANAC_ESCORT = 6;
+const ALMANAC_ENEMY_GAP = 9;
+
+/** Visible friendly Seraphon units wholly within 12" of the bearer and not in combat. */
+function almanacEscorts(scenario: Scenario, state: GameState, bearer: UnitState): UnitState[] {
+  return unitsOf(state, bearer.owner).filter(
+    (u) =>
+      u.id !== bearer.id &&
+      u.status === 'battlefield' &&
+      !isFactionTerrainUnit(scenario, u) &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      enemiesInCombat(scenario, state, u).length === 0 &&
+      unitWhollyWithin(scenario, bearer, u, ALMANAC_PICK_RANGE) &&
+      isUnitVisible(scenario, state, bearer, u),
+  );
+}
+
+/**
+ * Golden Almanac, Once Per Battle, your movement phase, while the bearer is not in combat: two
+ * options, the bearer alone or with a friendly unit (I638).
+ */
+export function goldenAlmanacOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'movement' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (unit.abilitiesUsed ?? []).includes(GOLDEN_ALMANAC_ID) ||
+    (state.players[unit.owner].usedOncePerBattle ?? []).includes(
+      `${GOLDEN_ALMANAC_ID}:${unit.id}`,
+    ) ||
+    !hasAbility(scenario, unit, GOLDEN_ALMANAC_ID) ||
+    enemiesInCombat(scenario, state, unit).length > 0
+  ) {
+    return [];
+  }
+  const escorts = almanacEscorts(scenario, state, unit);
+  const alone: UnitOption = {
+    t: 'ability',
+    abilityId: GOLDEN_ALMANAC_ID,
+    name: 'Golden Almanac',
+    kind: 'activated',
+    targets: [],
+  };
+  return escorts.length === 0
+    ? [alone]
+    : [
+        alone,
+        {
+          t: 'ability',
+          abilityId: GOLDEN_ALMANAC_ID,
+          name: 'Golden Almanac, with a friendly unit',
+          kind: 'activated',
+          targets: escorts.map((e) => e.id),
+        },
+      ];
+}
+
+export function useGoldenAlmanac(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const { scenario, s } = ctx;
+  const options = goldenAlmanacOptions(scenario, s, unit, {
+    kind: 'main',
+    player: unit.owner,
+    phase: 'movement',
+  });
+  if (options.length === 0) illegal('Golden Almanac cannot be used now.');
+  const escort = targetId ? s.units[targetId] : undefined;
+  if (targetId && (!escort || !almanacEscorts(scenario, s, unit).some((e) => e.id === targetId))) {
+    illegal(
+      'Golden Almanac: pick a visible friendly Seraphon unit wholly within 12", not in combat.',
+    );
+  }
+  const p = s.players[unit.owner];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), `${GOLDEN_ALMANAC_ID}:${unit.id}`];
+  ctx.events.push({
+    t: 'note',
+    text: `Golden Almanac: ${unit.name}${escort ? ` and ${escort.name}` : ''} are set up again.`,
+  });
+  // The bearer is set up first (the top frame), then the friendly unit wholly within 6" of it.
+  if (escort) {
+    s.stack.push({
+      t: 'place',
+      unit: escort.id,
+      reason: 'relocate',
+      allowance: 0,
+      dice: [],
+      minEnemyGap: ALMANAC_ENEMY_GAP,
+      relocate: { kind: 'emerge', target: unit.id, reach: ALMANAC_ESCORT },
+    });
+  }
+  s.stack.push({
+    t: 'place',
+    unit: unit.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: ALMANAC_ENEMY_GAP,
+    relocate: { kind: 'edge', reach: ALMANAC_EDGE },
+  });
+}
+
+registerAbility({ id: GOLDEN_ALMANAC_ID, name: 'Golden Almanac', kind: 'activated', bsdata: true });
