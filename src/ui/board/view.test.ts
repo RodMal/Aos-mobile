@@ -150,6 +150,16 @@ describe('frameView', () => {
     expect(mid.y).toBeCloseTo(300);
   });
 
+  it('keeps points further from the sides when asked to', () => {
+    const points = [
+      { x: 10, y: 10 },
+      { x: 30, y: 12 },
+    ];
+    const v = frameView({ scale: 5, tx: 0, ty: 0, rot: 0 }, points, vp, 100, 50, 90);
+    expect(tableToScreen(v, points[0]!).x).toBeCloseTo(90);
+    expect(tableToScreen(v, points[1]!).x).toBeCloseTo(310);
+  });
+
   it('never zooms in beyond the maximum scale, even for a single point', () => {
     const v = frameView({ scale: 5, tx: 0, ty: 0, rot: 0 }, [{ x: 10, y: 10 }], vp, 34);
     expect(v.scale).toBe(34);
