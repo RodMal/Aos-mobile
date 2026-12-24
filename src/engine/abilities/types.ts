@@ -980,6 +980,19 @@ export interface AbilityDefinition {
   ) => UnitState | null;
   /** The spell focus is for a non-Summon spell: a summon neither uses it nor uses it up. */
   effectSpellFocusNotSummons?: boolean;
+  /** The spell focus is not used up by a spell: it lasts as long as its effect (Arcane Receptivity). */
+  effectSpellFocusLasts?: true;
+  /**
+   * While an ActiveEffect of this id is in play, a unit of the effect's owner for which this returns
+   * true may measure the range of its Unbind and Banish abilities from the effect's `sourceUnit` as
+   * well as from itself (Arcane Receptivity).
+   */
+  effectUnbindFocus?: (
+    scenario: Scenario,
+    state: GameState,
+    unit: UnitState,
+    effect: ActiveEffect,
+  ) => boolean;
   /**
    * While an ActiveEffect of this id is in play: within this range of its `targetUnit`, units
    * ignore the effects of the Spell abilities of the enemies of the effect's owner, and the

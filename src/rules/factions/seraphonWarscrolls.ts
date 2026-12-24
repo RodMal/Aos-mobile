@@ -105,7 +105,9 @@
  *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648);
  *   its Arcane Aureole, rage dice for a Manifestation's melee Damage (I649);
  *   the Scourge of Aqshy Scar-Veteran's The Hunt Begins and Saurian Ambush (I850, I851);
- *   its Reptilian Instincts, a reaction to an enemy Shoot ability (I852).
+ *   its Reptilian Instincts, a reaction to an enemy Shoot ability (I852);
+ *   the heroic trait Arcane Receptivity, a lasting spell and unbind focus (I853);
+ *   Calm and Collected is in `seraphonExtension.ts` (I854).
  */
 import {
   abilitiesOf,
@@ -2468,6 +2470,9 @@ export function layBattleEffects(ctx: Ctx, player: PlayerId): void {
     if (hasAbility(scenario, unit, CHAMELEONIC_CAMOUFLAGE_ID)) {
       lay(unit, CAMOUFLAGE_EFFECT_ID, 'Chameleonic Camouflage');
     }
+    if (hasAbility(scenario, unit, ARCANE_RECEPTIVITY_ID)) {
+      lay(unit, RECEPTIVITY_EFFECT_ID, 'Arcane Receptivity');
+    }
   }
 }
 
@@ -4507,3 +4512,46 @@ export function answerReptilianRage(ctx: Ctx, frame: PackChoiceFrame, ids: strin
     });
   }
 }
+
+// ─── Heroic trait: Arcane Receptivity ─────────────────────────────────────────
+
+export const ARCANE_RECEPTIVITY_ID = '5e50-d938-39d2-19a6';
+const RECEPTIVITY_EFFECT_ID = '5e50-d938-39d2-19a6:focus';
+const RECEPTIVITY_RANGE = 18;
+
+/** Whether `unit` may measure its magic from the Arcane Receptivity hero of `effect` (I853). */
+function receptive(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  effect: ActiveEffect,
+): boolean {
+  const hero = state.units[effect.sourceUnit];
+  return (
+    !!hero &&
+    hero.status === 'battlefield' &&
+    unit.id !== hero.id &&
+    hasKeyword(scenario, unit, 'SERAPHON') &&
+    unitWhollyWithin(scenario, hero, unit, RECEPTIVITY_RANGE)
+  );
+}
+
+registerAbility({
+  id: ARCANE_RECEPTIVITY_ID,
+  name: 'Arcane Receptivity',
+  kind: 'passive',
+  bsdata: true,
+});
+
+/**
+ * Laid on the hero for the battle: friendly Seraphon units wholly within 18" may measure their
+ * spells, unbinds and banishes from it, and the opponent may measure to it to unbind (I853).
+ */
+registerAbility({
+  id: RECEPTIVITY_EFFECT_ID,
+  name: 'Arcane Receptivity',
+  kind: 'passive',
+  effectSpellFocus: (scenario, state, caster, effect) => receptive(scenario, state, caster, effect),
+  effectSpellFocusLasts: true,
+  effectUnbindFocus: (scenario, state, unit, effect) => receptive(scenario, state, unit, effect),
+});

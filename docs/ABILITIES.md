@@ -211,6 +211,8 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | The Hunt Begins               | Scar-Veteran on Aggradon (SoA)   | 77b9-e70d-a6b1-f446 | Implemented | `seraphonD1g.test.ts`; I850                                  | D1g  |
 | Saurian Ambush                | Scar-Veteran on Aggradon (SoA)   | e1ca-8b7b-1cb1-a517 | Implemented | `seraphonD1g.test.ts`; I851                                  | D1g  |
 | Reptilian Instincts           | Scar-Veteran on Aggradon (SoA)   | c670-c497-9b7f-c7ef | Implemented | `seraphonD1g.test.ts`; I852                                  | D1g  |
+| Arcane Receptivity            | Heroic trait                     | 5e50-d938-39d2-19a6 | Implemented | `seraphonD1g.test.ts`; I853                                  | D1g  |
+| Calm and Collected            | Heroic trait                     | c80c-5bca-cd5b-a7e7 | Implemented | `seraphonD1g.test.ts`; I854                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |

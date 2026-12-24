@@ -24,6 +24,8 @@ import {
   pileInTarget,
   unitGrants,
   shootDeclared,
+  spellFocusOf,
+  unbindFociOf,
 } from '../../engine/abilities/effects.js';
 import type { Ctx } from '../../engine/ctx.js';
 import { currentPlacement, enemiesInCombat, profileOf } from '../../engine/query.js';
@@ -38,7 +40,8 @@ import { pileInDistance } from '../../engine/movement.js';
 import { RngCursor } from '../../engine/rng.js';
 import { npcDeployPlacement } from '../../engine/deployment.js';
 import { isUnitVisible } from '../../engine/terrain.js';
-import { setUpManifestation } from '../../engine/abilities/magic.js';
+import { magicOptionsForUnit, setUpManifestation } from '../../engine/abilities/magic.js';
+import { askCalmAndCollected, answerCalmAndCollected } from './seraphonExtension.js';
 import { EMPOWER_CELESTITE_ID } from './seraphonLores.js';
 import { CHOSEN_HUNTER_TARGET_KEY, RAYS_OF_CHOTEC_ID } from './seraphonTraits.js';
 import { weaponMods } from '../../engine/combat.js';
@@ -3188,5 +3191,100 @@ describe('Saurus Scar-Veteran on Aggradon (Scourge of Aqshy): The Hunt Begins an
     shootDeclared(ctx, shooter, []);
     watchReptilianInstincts(ctx, 0);
     expect(s.stack).toEqual([]);
+  });
+});
+
+describe('Arcane Receptivity (5e50-d938-39d2-19a6; I853)', () => {
+  const rScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-receptivity-test',
+      title: 'Seraphon: Arcane Receptivity test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Skink Starpriest', regiment: 0, enhancements: ['Arcane Receptivity'] },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const rEngine = createEngine(rScenario);
+  const SLANN_R = '0:0';
+  const PRIEST_R = '0:1';
+  const DRYADS_R = '1:6';
+  const field = (slannAt: [number, number]): GameState => {
+    const s = editable(startGame(rEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [SLANN_R]: slannAt,
+      [PRIEST_R]: [20, 25],
+      [DRYADS_R]: [20, 46],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(rScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'hero';
+    s.stack = [];
+    s.round = 2;
+    const ctx = { scenario: rScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    layBattleEffects(ctx, 0);
+    return s;
+  };
+  const spellTargets = (s: GameState): string[] =>
+    magicOptionsForUnit(rScenario, s, s.units[SLANN_R]!, true).flatMap((o) =>
+      o.t === 'ability' && o.kind === 'spell' ? o.targets : [],
+    );
+
+  it('a Seraphon wizard wholly within 18" measures its spells, unbinds and banishes from the hero', () => {
+    const near = field([20, 12]);
+    expect(unbindFociOf(rScenario, near, near.units[SLANN_R]!).map((u) => u.id)).toEqual([
+      PRIEST_R,
+    ]);
+    expect(spellTargets(near)).toContain(DRYADS_R);
+    // Not used up by a spell.
+    expect(spellFocusOf(rScenario, near, near.units[SLANN_R]!)?.effect.id).toBe(
+      '5e50-d938-39d2-19a6:focus',
+    );
+    // Without the trait's hero in reach, the Dryads are too far for the Slann alone.
+    near.effects = (near.effects ?? []).filter((e) => !e.id.startsWith('5e50'));
+    expect(spellTargets(near)).not.toContain(DRYADS_R);
+  });
+
+  it('a unit more than 18" away does not benefit', () => {
+    const far = field([20, 2]);
+    expect(unbindFociOf(rScenario, far, far.units[SLANN_R]!)).toEqual([]);
+  });
+});
+
+describe('Calm and Collected (c80c-5bca-cd5b-a7e7; I854)', () => {
+  const cScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-calm-test',
+      title: 'Seraphon: Calm and Collected test',
+      units: [
+        { name: 'Slann Starmaster', regiment: 0, general: true },
+        { name: 'Skink Starpriest', regiment: 0, enhancements: ['Calm and Collected'] },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const cEngine = createEngine(cScenario);
+
+  it('lowers both fury levels by the same amount, to a minimum of 0, once per battle', () => {
+    const s = editable(startGame(cEngine, 1));
+    s.active = 0;
+    s.stack = [];
+    s.players[0].furyLevel = 4;
+    s.players[1].furyLevel = 1;
+    s.players[0].usedOncePerBattle = [];
+    const ctx = { scenario: cScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    askCalmAndCollected(ctx, 0);
+    const q = s.stack.find((f) => f.t === 'packChoice' && f.key === 'calmAndCollected');
+    expect(q?.t === 'packChoice' ? q.options.map((o) => o.id) : null).toEqual(['1', '2', '3']);
+    if (q?.t !== 'packChoice') return;
+    s.stack = [];
+    answerCalmAndCollected(ctx, q, ['3']);
+    expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([1, 0]);
+    askCalmAndCollected(ctx, 0);
+    expect(s.stack.some((f) => f.t === 'packChoice' && f.key === 'calmAndCollected')).toBe(false);
   });
 });

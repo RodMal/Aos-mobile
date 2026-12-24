@@ -85,6 +85,8 @@ import {
   prayerFocuses,
   spellFocus,
   spellFocusOf,
+  spellFocusUsedUp,
+  unbindFociOf,
   spellRelay,
   spendSpellRelay,
   ownUnbindOptions,
@@ -610,7 +612,11 @@ export function magicOptionsForUnit(
       (e) =>
         profileOf(scenario, e).isManifestation &&
         !unitGrants(scenario, state, e).cannotBeBanished &&
-        (hasSupremeMaster(scenario, unit) || unitsWithin(scenario, unit, e, BANISH_RANGE)),
+        (hasSupremeMaster(scenario, unit) ||
+          // Arcane Receptivity: the range may be measured from another unit too.
+          [unit, ...unbindFociOf(scenario, state, unit)].some((from) =>
+            unitsWithin(scenario, from, e, BANISH_RANGE),
+          )),
     );
     if (enemyManifestations.length > 0) {
       out.push({
@@ -651,7 +657,10 @@ export function eligibleUnbinders(
         unbindsAsWizard(scenario, state, u)) &&
       // Supreme Master of Order: an enemy Wizard anywhere on the battlefield (I82).
       ((hasSupremeMaster(scenario, u) && isWizard(scenario, caster)) ||
-        unitsWithin(scenario, caster, u, UNBIND_RANGE)),
+        // Arcane Receptivity: the range may be measured from another unit too.
+        [u, ...unbindFociOf(scenario, state, u)].some((from) =>
+          unitsWithin(scenario, caster, from, UNBIND_RANGE),
+        )),
   );
 }
 
@@ -1162,7 +1171,7 @@ export function declareAbility(
     const focused = spellFocusOf(ctx.scenario, ctx.s, unit, def.kind === 'summon');
     const focus = focused?.from ?? null;
     if (focused) {
-      spendEffect(ctx.s, focused.effect);
+      if (spellFocusUsedUp(focused.effect)) spendEffect(ctx.s, focused.effect);
       ctx.events.push({
         t: 'note',
         text: `${unit.name}'s spell may be measured from ${focused.from.name} (${focused.effect.name}).`,

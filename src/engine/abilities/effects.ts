@@ -682,6 +682,26 @@ export function spellFocusOf(
   return null;
 }
 
+/**
+ * The units `unit` may also measure its Unbind and Banish abilities from (Arcane Receptivity):
+ * the sources of its owner's unbind-focus effects that apply to it.
+ */
+export function unbindFociOf(scenario: Scenario, state: GameState, unit: UnitState): UnitState[] {
+  const out: UnitState[] = [];
+  for (const e of state.effects ?? []) {
+    if (e.owner !== unit.owner) continue;
+    const def = REGISTRY.get(e.id);
+    if (!def?.effectUnbindFocus?.(scenario, state, unit, e)) continue;
+    const from = state.units[e.sourceUnit];
+    if (from && from.status === 'battlefield' && from.id !== unit.id) out.push(from);
+  }
+  return out;
+}
+
+/** Whether the spell focus of `effect` is used up by a spell (not Arcane Receptivity's). */
+export const spellFocusUsedUp = (effect: ActiveEffect): boolean =>
+  !REGISTRY.get(effect.id)?.effectSpellFocusLasts;
+
 /** The unit or place of `spellFocusOf`, for a spell that is not a summon. */
 export const spellFocus = (
   scenario: Scenario,
