@@ -203,6 +203,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Circling Terrawings           | Terrawings                       | c081-ba54-782e-47e2 | Implemented | `seraphonD1g.test.ts`; I642                                  | D1g  |
 | Deadly Cohesion               | Raptadon Hunters                 | cb9f-f073-e67b-14ec | Implemented | `seraphonD1g.test.ts`; I643                                  | D1g  |
 | Swooping Assault              | Terradon Riders                  | 0e8d-b516-5b79-1eab | Implemented | `seraphonD1g.test.ts`; I644                                  | D1g  |
+| Inspire Carnage               | Saurus Oldblood on Carnosaur     | 27f7-5ca3-66c9-15d6 | Implemented | `seraphonD1g.test.ts`; I645                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |

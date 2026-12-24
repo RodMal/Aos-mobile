@@ -55,6 +55,9 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  answerInspireCarnage,
+  answerInspireCarnageEnemy,
+  watchInspireCarnage,
   answerDeadlyCohesion,
   answerSwoopingAssault,
   askDeadlyCohesion,
@@ -2769,6 +2772,87 @@ describe('Deadly Cohesion and Swooping Assault (cb9f-f073-e67b-14ec, 0e8d-b516-5
     ]);
     s.stack = [];
     askSwoopingAssault(ctx, 0);
+    expect(top(s)).toBeUndefined();
+  });
+});
+
+describe('Inspire Carnage, Saurus Oldblood on Carnosaur (27f7-5ca3-66c9-15d6; I645)', () => {
+  const iScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-carnage-test',
+      title: 'Seraphon: Inspire Carnage test',
+      units: [
+        { name: 'Saurus Oldblood on Carnosaur', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const iEngine = createEngine(iScenario);
+  const OLDBLOOD = '0:0';
+  const SAURUS = '0:1';
+  const ENEMY = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(iEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [OLDBLOOD]: [30, 20],
+      [SAURUS]: [30, 28],
+      [ENEMY]: [30, 45],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(iScenario, s, id, x, y);
+    const e = s.units[SAURUS]!.models[0]!;
+    for (let d = 12; d > 0; d -= 0.25) {
+      placeUnit(iScenario, s, ENEMY, e.x, e.y + d);
+      if (enemiesInCombat(iScenario, s, s.units[SAURUS]!).some((u) => u.id === ENEMY)) break;
+    }
+    s.active = 0;
+    s.phase = 'combat';
+    s.stack = [];
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const top = (s: GameState) => s.stack[s.stack.length - 1];
+
+  it('after the Oldblood fights, other units in combat nearby pile in and deal D3 mortal damage', () => {
+    const s = field();
+    const ctx = { scenario: iScenario, s, events: [], rng: new RngCursor(5) } as unknown as Ctx;
+    // The Oldblood is fighting.
+    s.stack.push({ t: 'targets', unit: OLDBLOOD, mode: 'fight' } as never);
+    watchInspireCarnage(ctx, 0);
+    expect(top(s)?.t).toBe('targets');
+    // Its fight has resolved.
+    s.stack = [];
+    watchInspireCarnage(ctx, 0);
+    const q = top(s);
+    expect(q?.t === 'packChoice' ? [q.key, q.options.map((o) => o.id)] : null).toEqual([
+      'inspireCarnage',
+      [SAURUS],
+    ]);
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerInspireCarnage(ctx, q, [SAURUS]);
+    const pile = top(s);
+    expect(pile?.t === 'place' ? [pile.unit, pile.reason] : null).toEqual([SAURUS, 'pileIn']);
+    // The pile-in is done: the enemy is picked.
+    s.stack.pop();
+    watchInspireCarnage(ctx, 0);
+    const pick = top(s);
+    expect(pick?.t === 'packChoice' ? [pick.key, pick.options.map((o) => o.id)] : null).toEqual([
+      'inspireCarnageEnemy',
+      [ENEMY],
+    ]);
+    if (pick?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerInspireCarnageEnemy(ctx, pick, [ENEMY]);
+    const roll = ctx.events.find((ev) => ev.t === 'roll' && ev.label.startsWith('Inspire Carnage'));
+    expect(roll).toBeDefined();
+    // Once per turn: the next fight asks nothing.
+    s.stack = [{ t: 'targets', unit: OLDBLOOD, mode: 'fight' } as never];
+    watchInspireCarnage(ctx, 0);
+    s.stack = [];
+    watchInspireCarnage(ctx, 0);
     expect(top(s)).toBeUndefined();
   });
 });

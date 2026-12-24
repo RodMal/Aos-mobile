@@ -99,7 +99,8 @@
  *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640);
  *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641);
  *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642);
- *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644).
+ *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644);
+ *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645).
  */
 import {
   abilitiesOf,
@@ -157,7 +158,8 @@ import type {
 import { asterismCount, witnessedAsterisms, type Asterism } from './seraphon.js';
 import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
-import type { PackChoiceFrame } from '../../engine/types.js';
+import type { PackChoiceFrame, PackJson } from '../../engine/types.js';
+import { pileInDistance } from '../../engine/movement.js';
 import { SERAPHON_PACK_ID, moveOf } from './seraphon.js';
 import { CHOSEN_HUNTER_ID, chosenPrey } from './seraphonTraits.js';
 
@@ -3652,6 +3654,180 @@ export function answerSwoopingAssault(ctx: Ctx, frame: PackChoiceFrame, ids: str
 registerAbility({
   id: SWOOPING_ASSAULT_ID,
   name: 'Swooping Assault',
+  kind: 'activated',
+  bsdata: true,
+});
+
+// ─── Saurus Oldblood on Carnosaur: Inspire Carnage ────────────────────────────
+
+export const INSPIRE_CARNAGE_ID = '27f7-5ca3-66c9-15d6';
+const CARNAGE_TARGETS_KEY = 'inspireCarnage';
+const CARNAGE_ENEMY_KEY = 'inspireCarnageEnemy';
+const CARNAGE_RANGE = 12;
+const CARNAGE_TARGETS = 3;
+
+/** Where Inspire Carnage stands for `player`: the Oldblood fighting, then the targets in turn. */
+interface CarnageState {
+  fighting?: string;
+  queue?: string[];
+  piling?: string;
+}
+
+function carnageOf(state: GameState, player: PlayerId): CarnageState {
+  const v = state.players[player].ext?.[SERAPHON_PACK_ID]?.carnage;
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as CarnageState) : {};
+}
+
+function setCarnage(state: GameState, player: PlayerId, next: CarnageState | undefined): void {
+  const p = state.players[player];
+  const rest: Record<string, PackJson> = { ...p.ext?.[SERAPHON_PACK_ID] };
+  if (next && (next.fighting || next.piling || (next.queue?.length ?? 0) > 0)) {
+    rest.carnage = { ...next } as PackJson;
+  } else {
+    delete rest.carnage;
+  }
+  p.ext = { ...p.ext, [SERAPHON_PACK_ID]: rest };
+}
+
+const aboutUnit = (state: GameState, id: string): boolean =>
+  state.stack.some((f) => {
+    const g = f as { unit?: unknown; attacker?: unknown };
+    return g.unit === id || g.attacker === id;
+  });
+
+/** Other visible friendly Seraphon units in combat and wholly within 12" of the Oldblood. */
+function carnageTargets(scenario: Scenario, state: GameState, oldblood: UnitState): UnitState[] {
+  return unitsOf(state, oldblood.owner).filter(
+    (u) =>
+      u.id !== oldblood.id &&
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      enemiesInCombat(scenario, state, u).length > 0 &&
+      unitWhollyWithin(scenario, oldblood, u, CARNAGE_RANGE) &&
+      isUnitVisible(scenario, state, oldblood, u),
+  );
+}
+
+/** The next Inspire Carnage target piles in; the enemy pick follows once the pile-in is done. */
+function nextCarnage(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const st = carnageOf(s, player);
+  const queue = [...(st.queue ?? [])];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    const unit = s.units[id];
+    if (!unit || unit.status !== 'battlefield') continue;
+    setCarnage(s, player, { queue, piling: id });
+    s.stack.push({
+      t: 'place',
+      unit: id,
+      reason: 'pileIn',
+      allowance: pileInDistance(scenario, s, unit),
+      dice: [],
+    });
+    return;
+  }
+  setCarnage(s, player, undefined);
+}
+
+/**
+ * Inspire Carnage (Once Per Turn (Army), a reaction to the Oldblood's Fight ability): followed
+ * after each action. Once the Oldblood's fight has resolved, up to 3 other friendly Seraphon units
+ * in combat and wholly within 12" are picked; each can pile in, then picks an enemy unit in combat
+ * with it for D3 mortal damage on a 2+ (I645).
+ */
+export function watchInspireCarnage(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const st = carnageOf(s, player);
+  if (st.piling) {
+    if (aboutUnit(s, st.piling)) return;
+    const unit = s.units[st.piling];
+    const enemies = unit ? enemiesInCombat(scenario, s, unit) : [];
+    if (!unit || enemies.length === 0) {
+      setCarnage(s, player, { queue: st.queue ?? [] });
+      nextCarnage(ctx, player);
+      return;
+    }
+    setCarnage(s, player, { queue: st.queue ?? [] });
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: CARNAGE_ENEMY_KEY,
+      title: 'Inspire Carnage',
+      prompt: `Pick an enemy unit in combat with ${unit.name}: roll a D3, and on a 2+ it suffers that much mortal damage.`,
+      options: enemies.map((e) => ({ id: e.id, label: e.name })),
+      min: 1,
+      max: 1,
+      units: true,
+      defaults: [enemies[0]!.id],
+      data: { unit: unit.id },
+    });
+    return;
+  }
+  if (st.fighting) {
+    if (aboutUnit(s, st.fighting)) return;
+    const oldblood = s.units[st.fighting];
+    setCarnage(s, player, undefined);
+    if (!oldblood || oldblood.status !== 'battlefield') return;
+    const targets = carnageTargets(scenario, s, oldblood);
+    if (targets.length === 0) return;
+    pushPackChoice(ctx, {
+      packId: SERAPHON_PACK_ID,
+      player,
+      key: CARNAGE_TARGETS_KEY,
+      title: 'Inspire Carnage',
+      prompt: `Pick up to 3 other friendly Seraphon units in combat and wholly within 12" of ${oldblood.name}. Each can pile in, then deals D3 mortal damage on a 2+ to an enemy unit in combat with it.`,
+      options: targets.map((u) => ({ id: u.id, label: u.name })),
+      min: 0,
+      max: Math.min(CARNAGE_TARGETS, targets.length),
+      units: true,
+      defaults: targets.slice(0, CARNAGE_TARGETS).map((u) => u.id),
+      data: { unit: oldblood.id },
+    });
+    return;
+  }
+  if ((s.players[player].usedOncePerTurn ?? []).includes(INSPIRE_CARNAGE_ID)) return;
+  const fight = s.stack.findLast(
+    (f) =>
+      f.t === 'targets' &&
+      f.mode === 'fight' &&
+      s.units[f.unit]?.owner === player &&
+      hasAbility(scenario, s.units[f.unit]!, INSPIRE_CARNAGE_ID),
+  );
+  if (fight?.t === 'targets') setCarnage(s, player, { fighting: fight.unit });
+}
+
+export function answerInspireCarnage(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const oldblood = s.units[String(frame.data?.unit ?? '')];
+  if (!oldblood) return;
+  const allowed = new Set(carnageTargets(scenario, s, oldblood).map((u) => u.id));
+  if (ids.length > CARNAGE_TARGETS || ids.some((id) => !allowed.has(id))) {
+    illegal(
+      'Inspire Carnage: pick up to 3 other friendly Seraphon units in combat wholly within 12".',
+    );
+  }
+  if (ids.length === 0) return;
+  const p = s.players[frame.player];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), INSPIRE_CARNAGE_ID];
+  setCarnage(s, frame.player, { queue: ids });
+  nextCarnage(ctx, frame.player);
+}
+
+export function answerInspireCarnageEnemy(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const unit = s.units[String(frame.data?.unit ?? '')];
+  const enemy = s.units[ids[0] ?? ''];
+  if (unit && enemy && enemiesInCombat(scenario, s, unit).some((e) => e.id === enemy.id)) {
+    const roll = rollD3(ctx, frame.player, `Inspire Carnage on ${enemy.name}`);
+    if (roll >= 2) inflictMortalDamage(ctx, enemy, roll, 'Inspire Carnage');
+  }
+  nextCarnage(ctx, frame.player);
+}
+
+registerAbility({
+  id: INSPIRE_CARNAGE_ID,
+  name: 'Inspire Carnage',
   kind: 'activated',
   bsdata: true,
 });
