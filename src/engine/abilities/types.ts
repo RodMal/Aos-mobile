@@ -97,6 +97,8 @@ export interface UnitGrants {
    * as 4).
    */
   redeployMinimum?: number;
+  /** A run roll below this counts as this (A Splendid Pageant: 4). */
+  runMinimum?: number;
   /** Charge rolls for the unit use this many fewer dice, to a minimum of 1 (Heartseekers). */
   chargeDiceFewer?: number;
   /**

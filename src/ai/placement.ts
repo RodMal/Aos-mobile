@@ -734,7 +734,7 @@ export function chargePlacement(
   const info = placeInfo(engine, state, unitId);
   if (!info) return null;
   const unit = state.units[unitId]!;
-  const restricted = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  const restricted = chargeRestriction(engine.scenario, state, unit, info.allowance) ?? undefined;
   const chargeOnly = only
     ? only.filter((id) => !restricted || restricted.includes(id))
     : restricted;
@@ -775,7 +775,7 @@ export function hasChargeRoom(
 ): boolean {
   const unit = state.units[unitId];
   if (!unit) return false;
-  const chargeOnly = chargeRestriction(engine.scenario, state, unit) ?? undefined;
+  const chargeOnly = chargeRestriction(engine.scenario, state, unit, roll) ?? undefined;
   const dice = [Math.floor(roll / 2), Math.ceil(roll / 2)];
   const rolled: GameState = {
     ...state,

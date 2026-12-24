@@ -1182,7 +1182,9 @@ export type CommandId =
   /** Imbued with Arcane Fire (the Magister), used as a pack ability. */
   | 'imbuedWithArcaneFire'
   /** Fury of the Pack (Saurus Scar-Veteran on Aggradon), used as a pack ability. */
-  | 'furyOfThePack';
+  | 'furyOfThePack'
+  /** Summon Loyal Subjects (Flesh-eater Courts battle trait), used as a pack ability. */
+  | 'summonLoyalSubjects';
 
 export interface ReactionOption {
   command?: CommandId;

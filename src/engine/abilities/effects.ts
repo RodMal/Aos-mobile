@@ -1626,6 +1626,7 @@ function mergeGrants(into: UnitGrants, add: Partial<UnitGrants>): void {
   if (add.redeployMinimum) {
     into.redeployMinimum = Math.max(into.redeployMinimum ?? 0, add.redeployMinimum);
   }
+  if (add.runMinimum) into.runMinimum = Math.max(into.runMinimum ?? 0, add.runMinimum);
   if (add.chargeDiceFewer) {
     into.chargeDiceFewer = Math.max(into.chargeDiceFewer ?? 0, add.chargeDiceFewer);
   }
