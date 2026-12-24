@@ -167,12 +167,12 @@ describe('built-in lists (I121)', () => {
     expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(37);
   });
 
-  it('the Flesh-eater Courts list (FE2) is 2000 points and 130 models from the data', () => {
+  it('the Flesh-eater Courts list (FE2) is 1920 points and 130 models at the December 2026 points', () => {
     const list = FLESH_EATER_COURTS_ROYAL_HUNT;
-    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    expect(checkList(list)).toEqual({ points: 1920, limit: 2000, legal: true, problems: [] });
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1960, 30, 0, 0, 10, 2000,
+      1900, 20, 0, 0, 0, 1920,
     ]);
     expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(130);
   });
