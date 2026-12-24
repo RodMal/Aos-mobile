@@ -5,7 +5,9 @@ import { creepingDreadHeroRange } from '../../rules/factions/seasons.js';
 import { dispatch } from '../game/actions.js';
 import { scenario } from '../game/engine.js';
 import { useGameState } from '../game/hooks.js';
-import { Modal } from './Modal.js';
+import { useUnitNames } from '../board/layers.js';
+import { SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 /** Creeping Dread: tick up to `max` enemy units in the overgrowth, then use it or pass. */
 export function CreepingDreadPrompt({ d }: { d: Extract<Decision, { kind: 'creepingDread' }> }) {
@@ -15,14 +17,16 @@ export function CreepingDreadPrompt({ d }: { d: Extract<Decision, { kind: 'creep
     setPicked((p) =>
       p.includes(id) ? p.filter((x) => x !== id) : p.length < d.max ? [...p, id] : p,
     );
+  const names = useUnitNames(state);
+  useBoardPrompt(d.units, toggle);
   return (
-    <Modal title="Creeping Dread" testId="creeping-dread">
+    <SheetPrompt title="Creeping Dread" testId="creeping-dread" label="Choice">
       <p>
         Pick {d.max === 1 ? 'an enemy unit' : `up to ${d.max} enemy units`} in the creeping
         overgrowth. This turn, the first command your opponent uses for it costs 1 more CP unless it
         is wholly within {creepingDreadHeroRange(scenario, d.player)}&quot; of a Hero.
       </p>
-      <div className="ready" role="group" aria-label="Targets">
+      <div className="row-chips" role="group" aria-label="Targets">
         {d.units.map((id) => (
           <button
             key={id}
@@ -31,13 +35,13 @@ export function CreepingDreadPrompt({ d }: { d: Extract<Decision, { kind: 'creep
             data-dread={id}
             onClick={() => toggle(id)}
           >
-            {state.units[id]?.name ?? id}
+            {names.get(id) ?? id}
           </button>
         ))}
       </div>
-      <div className="stack">
+      <div className="prompt-foot">
         <button
-          className="btn primary wide"
+          className="btn primary grow"
           data-testid="dread-use"
           disabled={picked.length === 0}
           onClick={() => dispatch({ t: 'choose', value: picked.join(',') })}
@@ -45,13 +49,13 @@ export function CreepingDreadPrompt({ d }: { d: Extract<Decision, { kind: 'creep
           Use Creeping Dread
         </button>
         <button
-          className="btn wide"
+          className="btn grow"
           data-testid="dread-pass"
           onClick={() => dispatch({ t: 'pass' })}
         >
           Pass
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

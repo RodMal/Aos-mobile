@@ -25,7 +25,7 @@ export function Modal({
 }
 
 /**
- * A prompt about what is on the board (a reaction): it takes the place of the sheet's content, so
+ * A prompt about the game in progress (a reaction, a choice between rounds): it takes the place of the sheet's content, so
  * the board stays in view and can be moved and tapped. It can be put away for the whole board; a
  * bar then brings it back, as it does when a drawer is opened over it.
  */
@@ -34,11 +34,14 @@ export function SheetPrompt({
   titleTestId,
   children,
   testId,
+  label,
 }: {
   title: string;
   titleTestId?: string;
   children: ReactNode;
   testId: string;
+  /** What the bar says is waiting while it is put away; a reaction unless told otherwise. */
+  label?: string;
 }) {
   const slot = useUi((s) => s.promptSlot);
   const hidden = useUi((s) => s.promptHidden);
@@ -60,7 +63,7 @@ export function SheetPrompt({
   };
   return (
     <>
-      {(hidden || drawer !== null) && <PeekBar onReopen={reopen} />}
+      {(hidden || drawer !== null) && <PeekBar onReopen={reopen} label={label} />}
       {slot &&
         !hidden &&
         createPortal(
@@ -110,7 +113,7 @@ export function PeekBar({
   label = 'Reaction',
 }: {
   onReopen: () => void;
-  /** What is waiting: "Reaction", "Pick the fugitive"... */
+  /** What is waiting: "Reaction", "Choice"... */
   label?: string;
 }) {
   const overDrawer = useUi((s) => s.drawer !== null);

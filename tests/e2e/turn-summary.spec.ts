@@ -77,7 +77,7 @@ test("a round's last scores come before Alarielle's season for the next round", 
   await expect(round).toContainText('Round 2');
   await expect(summary).toContainText('Round 1');
   // The season prompt is held back until the scores are dismissed (issue 229).
-  await expect(page.locator('.modal')).toHaveCount(0);
+  await expect(page.getByTestId('alarielle-season')).toHaveCount(0);
   await page.getByTestId('turn-summary-close').click();
-  await expect(page.locator('.modal')).toContainText(/Season/);
+  await expect(page.getByTestId('alarielle-season')).toContainText(/Season/);
 });

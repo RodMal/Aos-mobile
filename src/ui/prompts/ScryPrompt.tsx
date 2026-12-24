@@ -6,7 +6,9 @@ import { useState } from 'react';
 import type { Decision } from '../../engine/index.js';
 import { dispatch } from '../game/actions.js';
 import { useGameState } from '../game/hooks.js';
-import { Modal } from './Modal.js';
+import { useUnitNames } from '../board/layers.js';
+import { SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
   const state = useGameState();
@@ -15,14 +17,16 @@ export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
     setPicked((p) =>
       p.includes(id) ? p.filter((x) => x !== id) : p.length < d.max ? [...p, id] : p,
     );
+  const names = useUnitNames(state);
+  useBoardPrompt(d.units, toggle);
   return (
-    <Modal title="Scry the Stars" testId="scry-stars">
+    <SheetPrompt title="Scry the Stars" testId="scry-stars" label="Choice">
       <p>
         {state.units[d.unit]?.name ?? 'The unit'} scries the stars: visible friendly Seraphon units
         wholly within 12&quot; of it have Ward (5+) until the start of your next turn. Pick{' '}
         {d.max === 1 ? 'a unit' : `up to ${d.max} units`} (one for each asterism witnessed).
       </p>
-      <div className="ready" role="group" aria-label="Units">
+      <div className="row-chips" role="group" aria-label="Units">
         {d.units.map((id) => (
           <button
             key={id}
@@ -31,13 +35,13 @@ export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
             data-scry={id}
             onClick={() => toggle(id)}
           >
-            {state.units[id]?.name ?? id}
+            {names.get(id) ?? id}
           </button>
         ))}
       </div>
-      <div className="stack">
+      <div className="prompt-foot">
         <button
-          className="btn primary wide"
+          className="btn primary grow"
           data-testid="scry-confirm"
           disabled={picked.length === 0}
           onClick={() => dispatch({ t: 'choose', value: picked.join(',') })}
@@ -45,6 +49,6 @@ export function ScryPrompt({ d }: { d: Extract<Decision, { kind: 'scry' }> }) {
           Give Ward (5+)
         </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }

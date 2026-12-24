@@ -1,9 +1,14 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Decision } from '../../engine/index.js';
 
 // The app's store reads the page's URL when it loads.
 vi.stubGlobal('window', { location: { search: '?seed=1&side=0' } });
+// The sheet the prompt goes into is not there in static markup: only what it says is of interest.
+vi.mock('./Modal.js', () => ({
+  SheetPrompt: ({ children }: { children: ReactNode }) => <section>{children}</section>,
+}));
 const { PrayerPrompt } = await import('./PrayerPrompt.js');
 
 type Prayer = Extract<Decision, { kind: 'prayer' }>;

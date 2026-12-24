@@ -5,7 +5,7 @@ import { dispatch } from '../game/actions.js';
 import { scenario } from '../game/engine.js';
 import { useGameState } from '../game/hooks.js';
 import { useUi } from '../game/uiStore.js';
-import { Modal } from './Modal.js';
+import { SheetPrompt } from './Modal.js';
 
 /**
  * The Burgeoning: each of the player's Awakened Wyldwoods names a terrain feature for Ever
@@ -57,36 +57,54 @@ export function SeasonPrompt({ d }: { d: Extract<Decision, { kind: 'alarielleSea
     // `answer` and `candidates` follow from `picks` and `d`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, d, picks, state, current?.id]);
+  // A tap on a unit while the seasons are listed shows that unit, as with any other question.
+  useEffect(() => {
+    if (stage !== 'season') return;
+    const { setPromptPick } = useUi.getState();
+    setPromptPick({ candidates: [], onPick: () => {} });
+    return () => setPromptPick(null);
+  }, [stage]);
+  // Any feature of the table may be the one, so the whole table is shown.
+  useEffect(() => {
+    if (stage === 'terrain') useUi.getState().moveCamera({ kind: 'fit' });
+  }, [stage]);
 
   if (stage === 'terrain' && current) {
     return (
-      <div className="peek-bar terrain-bar" data-testid="burgeoning" role="region">
-        <span className="small">
-          The Burgeoning: tap the outlined feature for <strong>{current.name}</strong> (
-          {picks.length + 1} of {d.wyldwoods.length})
-        </span>
-        <button
-          className="btn"
-          data-testid="burgeoning-auto"
-          onClick={() => answer(picks)}
-          title="Every Wyldwood still to pick takes the feature closest to the centre"
-        >
-          Closest to the centre
-        </button>
-        <button
-          className="btn"
-          onClick={() => {
-            setPicks([]);
-            setStage('season');
-          }}
-        >
-          Back
-        </button>
-      </div>
+      <SheetPrompt key="terrain" title="The Burgeoning" testId="burgeoning" label="Choice">
+        <p>
+          On the board, tap the outlined feature for <strong>{current.name}</strong> (
+          {picks.length + 1} of {d.wyldwoods.length}).
+        </p>
+        <div className="prompt-foot">
+          <button
+            className="btn grow"
+            data-testid="burgeoning-auto"
+            onClick={() => answer(picks)}
+            title="Every Wyldwood still to pick takes the feature closest to the centre"
+          >
+            Closest to the centre
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              setPicks([]);
+              setStage('season');
+            }}
+          >
+            Back
+          </button>
+        </div>
+      </SheetPrompt>
     );
   }
   return (
-    <Modal title="Alarielle: Season of War" testId="alarielle-season">
+    <SheetPrompt
+      key="season"
+      title="Alarielle: Season of War"
+      testId="alarielle-season"
+      label="Choice"
+    >
       <p>Pick a Season of War for the rest of this battle round (not last round&apos;s):</p>
       <div className="stack">
         {SEASONS.map((x) => (
@@ -108,7 +126,7 @@ export function SeasonPrompt({ d }: { d: Extract<Decision, { kind: 'alarielleSea
           </button>
         ))}
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }
 

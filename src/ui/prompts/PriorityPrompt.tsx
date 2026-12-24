@@ -4,16 +4,22 @@ import { dispatch } from '../game/actions.js';
 import { playerName } from '../game/engine.js';
 import { seizes } from '../../rules/core/round.js';
 import { useGameState, useHuman } from '../game/hooks.js';
-import { Modal, Die } from './Modal.js';
+import { Die, SheetPrompt } from './Modal.js';
+import { useBoardPrompt } from './useBoardPrompt.js';
 
 export function PriorityPrompt({ d }: { d: Extract<Decision, { kind: 'priority' }> }) {
   const state = useGameState();
   const human = useHuman();
+  useBoardPrompt([]);
   // Who goes first after going second last round has two turns in a row.
   const wentFirst = state.firstPlayer === human;
   const noTactics = seizes(state, human, state.firstPlayer, human);
   return (
-    <Modal title={d.reason ? 'First turn' : 'Priority roll'} testId="priority">
+    <SheetPrompt
+      title={d.reason ? 'First turn' : 'Priority roll'}
+      testId="priority"
+      label="First turn"
+    >
       {d.reason ? (
         <p data-testid="first-turn-reason">
           {state.deploymentFinishedFirst === human
@@ -22,14 +28,12 @@ export function PriorityPrompt({ d }: { d: Extract<Decision, { kind: 'priority' 
         </p>
       ) : (
         <div className="dice-pair">
-          <div>
-            <Die value={d.rolls[0]} />
-            <span className="muted small">{playerName(0)}</span>
-          </div>
-          <div>
-            <Die value={d.rolls[1]} />
-            <span className="muted small">{playerName(1)}</span>
-          </div>
+          {([0, 1] as const).map((p) => (
+            <div key={p}>
+              <Die value={d.rolls[p]} />
+              <span className="muted small">{playerName(p)}</span>
+            </div>
+          ))}
         </div>
       )}
       <p>You choose who takes the first turn of round {state.round}.</p>
@@ -40,17 +44,17 @@ export function PriorityPrompt({ d }: { d: Extract<Decision, { kind: 'priority' 
             : `They went first last round, so taking the first turn gives you two in a row.${noTactics ? ' Your battle tactics do not score in it.' : ''}`}
         </p>
       )}
-      <div className="stack">
+      <div className="prompt-foot">
+        <button className="btn grow" onClick={() => dispatch({ t: 'choose', value: 'second' })}>
+          Take second turn
+        </button>
         <button
-          className="btn primary wide"
+          className="btn primary grow"
           onClick={() => dispatch({ t: 'choose', value: 'first' })}
         >
           Take first turn
         </button>
-        <button className="btn wide" onClick={() => dispatch({ t: 'choose', value: 'second' })}>
-          Take second turn
-        </button>
       </div>
-    </Modal>
+    </SheetPrompt>
   );
 }
