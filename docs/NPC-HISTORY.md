@@ -481,3 +481,23 @@ Four or five games a cell, so a single line says little; only the total is settl
 **Speed.** A charge phase asked for every unit, at every decision, whether it had room to charge, which took up to 13 seconds with units of 40. The answer is now remembered while no model moves (`roomToCharge`), and a charge that would land on more than three models of others is dropped before the full check. In two test games the longest turn took 17 seconds where it took 16, and 23 where it took 31.
 
 **Not tried:** measuring each part on its own, plans per opponent (it still loses to Ogor Mawtribes and Lumineth Realm-lords), and settings of its own in `champion.json`.
+
+## The last five Tzeentch abilities (DT6f, DT6g, 2026-12-24)
+
+Split Again and Lunatic Demise need no plan: they are automatic, or answered with the choice that brings back the most models. Two rules are new, in `tzeentchDestiny.ts`:
+
+- **The Changeling** (`NPC_MASKS.changeling`, `NPC_DESTINY.deceiver`): masked by illusion at deployment, and each hero phase it casts the spell worth the most (its average damage times its chance to be cast; a summon counts as 3) from whichever unit reaches the best target, before the other spells.
+- **Kairos Fateweaver** (`NPC_DESTINY.gain`): Master of Destiny on a casting, unbinding or banishment roll likelier than not to fail (under 60%), or on the hit, wound or save roll where a 6 adds or stops the most damage, if that is at least 1 on average.
+
+Champion v6 on both sides, with a deployment phase, against the first list of each of the eleven other armies; the same seeds for every arm, one standard error in brackets. "Before" is main at `cef7ecf`.
+
+| List                       | Pairs | Wins, new against old | VP a game   |
+| -------------------------- | ----- | --------------------- | ----------- |
+| **Mutants and Mad Things** | 44    | **74% v 58%**         | +13.5 (3.6) |
+| of which the Horrors alone | 44    | 67% v 58%             | +4.2 (1.2)  |
+| of which the Changeling    | 44    | 74% v 67%             | +9.2 (3.5)  |
+| Malevolent Schemers        | 44    | 43% v 36%             | +2.5 (2.6)  |
+| Kairos, Master of Destiny  | 33    | 30% v 21%             | +0.8 (2.4)  |
+| Kairos's list, Changeling  | 32    | 28% v 19%             | -2.9 (4.0)  |
+
+The last two rows are a list made up for the test (Kairos, the Changeling, Pink Horrors and two units of Blue Horrors), each with the rule on and off; no built-in list has Kairos. Neither gain can be told from chance there, and neither rule does harm, so both stay on. Games take as long as before (33 seconds against 29 with the first list, 45 against 44 with the second, on a shared machine).
