@@ -55,6 +55,9 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  CELESTIAL_UNMAKING_ID,
+  answerCometaryAlignment,
+  cometaryAlignment,
   BEAM_EFFECT_ID,
   solarFocus,
   answerInspireCarnage,
@@ -2909,5 +2912,83 @@ describe('Concentrated Beam, Bastiladon with Solar Engine (8320-79b1-186e-4945; 
     )!;
     const w = abilityWeapon(bScenario, r.state, r.state.units[BASTI]!, base);
     expect(w.damage.plus).toBe(base.damage.plus + 2);
+  });
+});
+
+describe('Slann Starmaster (Scourge of Aqshy): Celestial Unmaking and Cometary Alignment (I647, I648)', () => {
+  const sScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-scourge-slann-test',
+      title: 'Seraphon: Scourge Slann test',
+      units: [{ name: 'Slann Starmaster (Scourge of Aqshy)', regiment: 0, general: true }],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const sEngine = createEngine(sScenario);
+  const SLANN = '0:0';
+  const field = (): GameState => {
+    const s = editable(startGame(sEngine, 1));
+    const enemies = Object.keys(s.units).filter((id) => id.startsWith('1:'));
+    const at: Record<string, [number, number]> = { [SLANN]: [30, 10] };
+    enemies.forEach((id, i) => (at[id] = [10 + 8 * i, 18]));
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(sScenario, s, id, x, y);
+    s.active = 0;
+    s.stack = [];
+    s.effects = [];
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+  const ctxOf = (state: GameState): Ctx =>
+    ({ scenario: sScenario, s: state, events: [], rng: undefined as never }) as Ctx;
+
+  it("Celestial Unmaking leaves the target's weapons only the Companion ability", () => {
+    const s = field();
+    const target = Object.values(s.units).find(
+      (u) =>
+        u.owner === 1 &&
+        profileOf(sScenario, u).weapons.some((w) => w.abilities.some((a) => a.t !== 'companion')),
+    )!;
+    getAbility(CELESTIAL_UNMAKING_ID)!.resolve!({
+      ctx: ctxOf(s),
+      unit: s.units[SLANN]!,
+      target,
+    } as never);
+    expect(s.effects!.find((e) => e.id === CELESTIAL_UNMAKING_ID)?.expires).toBe('startOfNextTurn');
+    for (const w of profileOf(sScenario, target).weapons) {
+      const now = abilityWeapon(sScenario, s, target, w);
+      expect(now.abilities.every((a) => a.t === 'companion')).toBe(true);
+    }
+  });
+
+  it('Cometary Alignment sets both fury levels to 7 in the picked round, then 1 the round after', () => {
+    const s = field();
+    s.round = 1;
+    s.players[0].furyLevel = 1;
+    s.players[1].furyLevel = 2;
+    const ctx = ctxOf(s);
+    cometaryAlignment(ctx, 0);
+    const q = s.stack[s.stack.length - 1];
+    expect(q?.t === 'packChoice' ? q.options.map((o) => o.id) : null).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+    if (q?.t !== 'packChoice') return;
+    s.stack.pop();
+    answerCometaryAlignment(ctx, q, ['3']);
+    expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([1, 2]);
+    s.round = 2;
+    cometaryAlignment(ctx, 0);
+    expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([1, 2]);
+    s.round = 3;
+    cometaryAlignment(ctx, 0);
+    expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([7, 7]);
+    s.round = 4;
+    cometaryAlignment(ctx, 0);
+    expect([s.players[0].furyLevel, s.players[1].furyLevel]).toEqual([1, 1]);
   });
 });

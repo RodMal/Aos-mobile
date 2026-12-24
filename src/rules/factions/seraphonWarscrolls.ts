@@ -101,7 +101,8 @@
  *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642);
  *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644);
  *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645);
- *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646).
+ *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646);
+ *   the Scourge of Aqshy Slann's Celestial Unmaking and Cometary Alignment (I647, I648).
  */
 import {
   abilitiesOf,
@@ -3903,4 +3904,114 @@ registerAbility({
           damage: { ...weapon.damage, plus: weapon.damage.plus + Number(eff.data?.x ?? 0) },
         }
       : weapon,
+});
+
+// ─── Slann Starmaster (Scourge of Aqshy) ──────────────────────────────────────
+
+export const CELESTIAL_UNMAKING_ID = 'fa9b-a700-0af2-c065';
+export const COMETARY_ALIGNMENT_ID = '97b2-78aa-57e5-54e4';
+const COMETARY_KEY = 'cometaryAlignment';
+const UNMAKING_RANGE = 12;
+const LAST_ROUND = 5;
+
+registerAbility({
+  id: CELESTIAL_UNMAKING_ID,
+  name: 'Celestial Unmaking',
+  kind: 'spell',
+  bsdata: true,
+  castingValue: 7,
+  target: {
+    side: 'enemy',
+    range: UNMAKING_RANGE,
+    filter: (scenario, state, source, t) => isUnitVisible(scenario, state, source, t),
+  },
+  // Until the start of the caster's next turn, the target's weapons keep only Companion (I647).
+  resolve: ({ ctx, unit, target }) => {
+    if (!target) return;
+    addEffect(ctx.s, {
+      id: CELESTIAL_UNMAKING_ID,
+      name: 'Celestial Unmaking',
+      sourceUnit: unit.id,
+      targetUnit: target.id,
+      owner: unit.owner,
+      expires: 'startOfNextTurn',
+    });
+  },
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.abilities.some((a) => a.t !== 'companion')
+      ? { ...weapon, abilities: weapon.abilities.filter((a) => a.t === 'companion') }
+      : weapon,
+});
+
+/** The battle round Cometary Alignment picked for `player`, if any. */
+function cometaryRound(state: GameState, player: PlayerId): number | undefined {
+  const v = state.players[player].ext?.[SERAPHON_PACK_ID]?.cometaryRound;
+  return typeof v === 'number' ? v : undefined;
+}
+
+/**
+ * Cometary Alignment (Once Per Battle (Army), Deployment Phase): asked at the start of the first
+ * battle round, as the other Deployment Phase steps; then, at the start of the picked round, both
+ * fury levels become 7, and at the start of the next round 1 (I648).
+ */
+export function cometaryAlignment(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  const round = cometaryRound(s, player);
+  if (round !== undefined) {
+    if (s.round !== round && s.round !== round + 1) return;
+    const level = s.round === round ? 7 : 1;
+    for (const p of [0, 1] as const) s.players[p].furyLevel = level;
+    ctx.events.push({
+      t: 'note',
+      text: `Cometary Alignment: both fury levels are set to ${level}.`,
+    });
+    return;
+  }
+  if (s.round !== 1) return;
+  const usedKey = `${COMETARY_ALIGNMENT_ID}:asked`;
+  const p = s.players[player];
+  if ((p.usedOncePerBattle ?? []).includes(usedKey)) return;
+  const slann = unitsOf(s, player).find(
+    (u) => u.status !== 'destroyed' && hasAbility(scenario, u, COMETARY_ALIGNMENT_ID),
+  );
+  if (!slann) return;
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), usedKey];
+  const rounds = Array.from({ length: LAST_ROUND }, (_, i) => i + 1);
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player,
+    key: COMETARY_KEY,
+    title: 'Cometary Alignment',
+    prompt: `Pick a battle round. At its start, both players' fury levels are set to 7; at the start of the round after, both are set to 1.`,
+    options: rounds.map((r) => ({ id: String(r), label: `Battle round ${r}` })),
+    min: 0,
+    max: 1,
+    defaults: [],
+    data: { unit: slann.id },
+  });
+}
+
+export function answerCometaryAlignment(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const round = Number(ids[0]);
+  if (!Number.isInteger(round) || round < 1 || round > LAST_ROUND) return;
+  const p = ctx.s.players[frame.player];
+  p.ext = {
+    ...p.ext,
+    [SERAPHON_PACK_ID]: { ...p.ext?.[SERAPHON_PACK_ID], cometaryRound: round },
+  };
+  ctx.events.push({
+    t: 'note',
+    text: `Cometary Alignment: fury levels go to 7 at the start of battle round ${round}.`,
+  });
+  // Battle round 1 has already started: its levels change now.
+  if (round === ctx.s.round) {
+    for (const q of [0, 1] as const) ctx.s.players[q].furyLevel = 7;
+  }
+}
+
+registerAbility({
+  id: COMETARY_ALIGNMENT_ID,
+  name: 'Cometary Alignment',
+  kind: 'activated',
+  bsdata: true,
 });
