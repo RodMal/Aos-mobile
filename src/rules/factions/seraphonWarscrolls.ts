@@ -96,7 +96,8 @@
  *   Chameleonic Camouflage, hidden from enemies more than 12" away until it moves (I637);
  *   Golden Almanac, the bearer and a friendly unit set up again near a battlefield edge (I638);
  *   Lord of Space and Time, stored time points that halve enemy Move (I639);
- *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640).
+ *   Chosen Hunter, a hunted enemy, +2" Move for nearby Infantry and an extra asterism target (I640);
+ *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641).
  */
 import {
   abilitiesOf,
@@ -111,7 +112,13 @@ import type { PlayerId } from '../../engine/types.js';
 import { d6, d6s, illegal, rollD3 } from '../../engine/ctx.js';
 import { commandBlocker } from '../../engine/eligibility.js';
 import { useCommandOn } from '../../engine/commands.js';
-import { healUnit, inflictMortalDamage, slayOneModel } from '../../engine/damage.js';
+import {
+  healUnit,
+  inflictMortalDamage,
+  modelRoom,
+  returnPosition,
+  slayOneModel,
+} from '../../engine/damage.js';
 import { healingPrevented } from '../../engine/abilities/effects.js';
 import {
   aliveIndices,
@@ -3203,4 +3210,174 @@ registerAbility({
       ? { moveBonus: CHOSEN_HUNTER_MOVE }
       : {};
   },
+});
+
+// ─── Engine of the Gods: Starlight Summons ────────────────────────────────────
+
+export const STARLIGHT_SUMMONS_ID = '02a4-dfb7-e8e0-6f26';
+const STARLIGHT_PRIESTS_KEY = 'starlightSummonsPriests';
+const STARLIGHT_RETURN_KEY = 'starlightSummonsReturn';
+const STARLIGHT_RANGE = 12;
+const STARLIGHT_PRIESTS = 3;
+const STARLIGHT_MAX_POINTS = 6;
+
+function starlightPriests(scenario: Scenario, state: GameState, engine: UnitState): UnitState[] {
+  return unitsOf(state, engine.owner).filter(
+    (u) =>
+      u.id !== engine.id &&
+      u.status === 'battlefield' &&
+      (u.ritualPoints ?? 0) > 0 &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      priestLevelOf(scenario, u) > 0 &&
+      unitWhollyWithin(scenario, engine, u, STARLIGHT_RANGE) &&
+      isUnitVisible(scenario, state, engine, u),
+  );
+}
+
+/** Friendly Seraphon units wholly within 12" that could have a slain model returned now. */
+function starlightReturnTargets(
+  scenario: Scenario,
+  state: GameState,
+  engine: UnitState,
+): UnitState[] {
+  const points = engine.ritualPoints ?? 0;
+  return unitsOf(state, engine.owner).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      hasKeyword(scenario, u, 'SERAPHON') &&
+      !isFactionTerrainUnit(scenario, u) &&
+      u.models.some((m) => !m.alive) &&
+      modelRoom(u) > 0 &&
+      profileOf(scenario, u).health <= points &&
+      !healingPrevented(state, u, scenario) &&
+      unitWhollyWithin(scenario, engine, u, STARLIGHT_RANGE),
+  );
+}
+
+const starlightUsed = (state: GameState, player: PlayerId): boolean =>
+  (state.players[player].usedOncePerTurn ?? []).includes(STARLIGHT_SUMMONS_ID);
+
+function askStarlightReturn(ctx: Ctx, engine: UnitState): void {
+  const targets = starlightReturnTargets(ctx.scenario, ctx.s, engine);
+  if (targets.length === 0) return;
+  pushPackChoice(ctx, {
+    packId: SERAPHON_PACK_ID,
+    player: engine.owner,
+    key: STARLIGHT_RETURN_KEY,
+    title: 'Starlight Summons',
+    prompt: `${engine.name} has ${engine.ritualPoints ?? 0} ritual points. Pick a friendly Seraphon unit wholly within 12" to return slain models to; each ritual point pays for 1 Health.`,
+    options: targets.map((u) => ({ id: u.id, label: u.name })),
+    min: 0,
+    max: 1,
+    units: true,
+    defaults: [targets[0]!.id],
+    data: { unit: engine.id },
+  });
+}
+
+/**
+ * Starlight Summons (End of Any Turn, once per turn for the army): ritual points move from up to
+ * 3 Seraphon Priests to the Engine of the Gods (6 at most), then pay for slain models returned to
+ * a friendly Seraphon unit (I641).
+ */
+export function askStarlightSummons(ctx: Ctx, player: PlayerId): void {
+  const { scenario, s } = ctx;
+  if (starlightUsed(s, player)) return;
+  for (const engine of unitsOf(s, player)) {
+    if (
+      engine.status !== 'battlefield' ||
+      !hasAbility(scenario, engine, STARLIGHT_SUMMONS_ID) ||
+      ritualPointsBarred(s, engine)
+    ) {
+      continue;
+    }
+    const priests = starlightPriests(scenario, s, engine);
+    const room = STARLIGHT_MAX_POINTS - (engine.ritualPoints ?? 0);
+    if (priests.length > 0 && room > 0) {
+      pushPackChoice(ctx, {
+        packId: SERAPHON_PACK_ID,
+        player,
+        key: STARLIGHT_PRIESTS_KEY,
+        title: 'Starlight Summons',
+        prompt: `Pick up to 3 friendly Seraphon Priests wholly within 12" of ${engine.name}: their ritual points go to it (6 at most). Then it can return slain models to a friendly Seraphon unit.`,
+        options: priests.map((u) => ({
+          id: u.id,
+          label: u.name,
+          detail: `${u.ritualPoints ?? 0} ritual point${u.ritualPoints === 1 ? '' : 's'}`,
+        })),
+        min: 0,
+        max: Math.min(STARLIGHT_PRIESTS, priests.length),
+        units: true,
+        defaults: [],
+        data: { unit: engine.id },
+      });
+      return;
+    }
+    if (starlightReturnTargets(scenario, s, engine).length > 0) {
+      askStarlightReturn(ctx, engine);
+      return;
+    }
+  }
+}
+
+export function answerStarlightPriests(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const engine = s.units[String(frame.data?.unit ?? '')];
+  if (!engine) return;
+  const allowed = new Set(starlightPriests(scenario, s, engine).map((u) => u.id));
+  if (ids.length > STARLIGHT_PRIESTS || ids.some((id) => !allowed.has(id))) {
+    illegal('Starlight Summons: pick up to 3 visible friendly Seraphon Priests wholly within 12".');
+  }
+  const p = s.players[engine.owner];
+  p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), STARLIGHT_SUMMONS_ID];
+  for (const id of ids) {
+    const priest = s.units[id]!;
+    const n = Math.min(priest.ritualPoints ?? 0, STARLIGHT_MAX_POINTS - (engine.ritualPoints ?? 0));
+    if (n <= 0) break;
+    priest.ritualPoints = (priest.ritualPoints ?? 0) - n;
+    engine.ritualPoints = (engine.ritualPoints ?? 0) + n;
+    ctx.events.push({
+      t: 'note',
+      text: `Starlight Summons: ${priest.name} gives ${n} ritual point${n === 1 ? '' : 's'} to ${engine.name} (${engine.ritualPoints} now).`,
+    });
+  }
+  askStarlightReturn(ctx, engine);
+}
+
+export function answerStarlightReturn(ctx: Ctx, frame: PackChoiceFrame, ids: string[]): void {
+  const { scenario, s } = ctx;
+  const engine = s.units[String(frame.data?.unit ?? '')];
+  const target = s.units[ids[0] ?? ''];
+  if (!engine || !target) return;
+  if (!starlightReturnTargets(scenario, s, engine).some((u) => u.id === target.id)) {
+    illegal(
+      'Starlight Summons: pick a friendly Seraphon unit wholly within 12" with slain models.',
+    );
+  }
+  const p = s.players[engine.owner];
+  if (!starlightUsed(s, engine.owner)) {
+    p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), STARLIGHT_SUMMONS_ID];
+  }
+  const health = profileOf(scenario, target).health;
+  const slain = target.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(target));
+  const can = Math.floor((engine.ritualPoints ?? 0) / health);
+  let back = 0;
+  for (const i of slain.slice(0, can)) {
+    const at = returnPosition(scenario, s, target, i);
+    if (!at) break;
+    Object.assign(target.models[i]!, at, { alive: true });
+    back++;
+  }
+  engine.ritualPoints = (engine.ritualPoints ?? 0) - back * health;
+  ctx.events.push({
+    t: 'note',
+    text: `Starlight Summons: ${back} slain model${back === 1 ? '' : 's'} return${back === 1 ? 's' : ''} to ${target.name}; ${engine.name} has ${engine.ritualPoints} ritual point${engine.ritualPoints === 1 ? '' : 's'} left.`,
+  });
+}
+
+registerAbility({
+  id: STARLIGHT_SUMMONS_ID,
+  name: 'Starlight Summons',
+  kind: 'activated',
+  bsdata: true,
 });

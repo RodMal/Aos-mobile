@@ -199,6 +199,7 @@ The 2026 battle traits (D1c): the Great Plan's 3 stages are picked before the fi
 | Golden Almanac                | Enhancement                      | 44dc-e00b-4874-831a | Implemented | `seraphonD1g.test.ts`; I638                                  | D1g  |
 | Lord of Space and Time        | Enhancement                      | 0fce-6b65-a981-2c08 | Implemented | `seraphonD1g.test.ts`; I639                                  | D1g  |
 | Chosen Hunter                 | Enhancement                      | ec9-6cd1-3cd7-f94e  | Implemented | `seraphonD1g.test.ts`; I640                                  | D1g  |
+| Starlight Summons             | Engine of the Gods               | 02a4-dfb7-e8e0-6f26 | Implemented | `seraphonD1g.test.ts`; I641                                  | D1g  |
 | Astral Meditations            | Lord Kroak                       | f5aa-7210-8d78-21d1 | Implemented | `seraphonActive.test.ts`, `seraphonD1c.test.ts`; I280        |      |
 | Celestial Deliverance (spell) | Lord Kroak                       | f7bf-5a9-2828-a74   | Implemented | `magic.test.ts`; I29                                         |      |
 | Brutal Blows                  | Kroxigor                         | 786b-b219-e23-42f8  | Implemented | `seraphon.test.ts`; I100                                     |      |
