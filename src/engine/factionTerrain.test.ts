@@ -82,6 +82,10 @@ describe('faction terrain (owner ruling, 2026-11-11)', () => {
     expect(base('ogor-mawtribes', 'Mawpit')).toEqual(oval(240, 145));
     expect(base('ogor-mawtribes', 'Great Mawpot')).toEqual(oval(175, 100));
     expect(base('nighthaunt', 'Nexus of Grief')).toEqual([NEXUS_PIECES[0]]);
+    // The owner's approximate sizes of 2026-12-24 (I1000).
+    expect(base('flesh-eater-courts', 'Charnel Throne')).toEqual([
+      { kind: 'rect', lengthMm: 4.5 * 25.4, widthMm: 2.5 * 25.4 },
+    ]);
   });
 
   it('every built-in list with room for its faction terrain takes it (issue 226)', () => {

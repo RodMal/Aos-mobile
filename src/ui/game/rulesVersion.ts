@@ -84,6 +84,7 @@ export const RULES_VERSION = 142;
 // 138 — D1g: Battle Damaged on the Engine of the Gods and the Skink Oracle on Troglodon.
 // 139 — D1g: Crest of Chotec, and picking a point on the board for an ability.
 // 140 — DT6f/DT6g: Split Again, Immolation, Lunatic Demise, Master of Destiny and Arch-Deceiver.
+// 141 — I1000: the owner's sizes for the Charnel Throne and the Cadaverous Barricade.
 // 142 — A re-roll of a Merciless Ambush is a new X for its set-up, not a charge.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
