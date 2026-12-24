@@ -77,6 +77,12 @@ import {
   devourOptions,
   bloodroarAfterAction,
   crimsonFrenzyOptions,
+  answerBlotToad,
+  askBlotToad,
+  BLOT_TOAD_KEY,
+  scentOfBlotToadOptions,
+  SCENT_OF_BLOT_TOAD_ID,
+  useScentOfBlotToad,
   noxiousRoarOptions,
   NOXIOUS_ROAR_ID,
   troglodonEndOfTurn,
@@ -892,6 +898,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
   startOfRound(ctx, player) {
     traitsStartOfRound(ctx, player);
     askGuidedByTheStars(ctx, player);
+    askBlotToad(ctx, player);
   },
   startOfPhase(ctx, player) {
     askStealthyStalkers(ctx, player);
@@ -921,6 +928,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       ...traitsUnitOptions(scenario, state, unit, decision),
       ...wingsOptions(scenario, state, unit, decision),
       ...realmshapingOptions(scenario, state, unit, decision),
+      ...scentOfBlotToadOptions(scenario, state, unit, decision),
       ...envenomedOptions(scenario, state, unit, decision),
       ...scaledProtectorsOptions(scenario, state, unit, decision),
       ...shreddingChargeOptions(scenario, state, unit, decision),
@@ -1000,6 +1008,9 @@ export const SERAPHON_EXTENSION: EngineExtension = {
       case CRIMSON_FRENZY_ID:
         useCrimsonFrenzy(ctx, unit);
         return true;
+      case SCENT_OF_BLOT_TOAD_ID:
+        useScentOfBlotToad(ctx, unit, action.target);
+        return true;
       case NOXIOUS_ROAR_ID:
         useNoxiousRoar(ctx, unit, action.target);
         return true;
@@ -1059,6 +1070,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === TEPOKS_WILL_KEY) answerTepoksWill(ctx, frame, ids);
     else if (frame.key === GUIDED_BY_THE_STARS_KEY) answerGuidedByTheStars(ctx, frame, ids);
     else if (frame.key === MIGHT_KEY) answerMight(ctx, frame, ids);
+    else if (frame.key === BLOT_TOAD_KEY) answerBlotToad(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };

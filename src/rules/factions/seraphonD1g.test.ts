@@ -17,6 +17,7 @@ import {
   controlScoreBonusOf,
   controlScoreCap,
   critOnOf,
+  weaponAgainst,
   hasEffectiveKeyword,
   pileInTarget,
   unitGrants,
@@ -48,6 +49,12 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  askBlotToad,
+  BLOT_TOAD_KEY,
+  BLOT_TOAD_TOKEN_ID,
+  DISPERSED_FORMATION_IDS,
+  hasBlotToad,
+  SCENT_OF_BLOT_TOAD_ID,
   NOXIOUS_ROAR_ID,
   NOXIOUS_ROAR_EFFECT_ID,
   troglodonEndOfTurn,
@@ -1603,5 +1610,123 @@ describe('Troglodon Regeneration, Geomantic Divination and Noxious Roar, Skink O
     };
     expect(critOnOf(tScenario, st, sit)).toBe(5);
     expect(critOnOf(tScenario, s, sit)).toBe(6);
+  });
+});
+
+describe('Dispersed Formation, Blot Toad, Toad Rage and Scent of Blot Toad (I626 to I628)', () => {
+  // A test army with Ripperdactyls: no list of the app's has them.
+  const rScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-ripperdactyl-test',
+      title: 'Seraphon: Ripperdactyl test',
+      units: [
+        { name: 'Ripperdactyl Chief', regiment: 0, general: true },
+        { name: 'Ripperdactyl Riders', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const rEngine = createEngine(rScenario);
+  const CHIEF = '0:0';
+  const RIDERS = '0:1';
+  const DURTHU_R = '1:2';
+  const DRYADS_R = '1:6';
+  const field = (phase: GameState['phase'], round = 2): GameState => {
+    const s = editable(startGame(rEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [CHIEF]: [20, 20],
+      [RIDERS]: [26, 20],
+      [DRYADS_R]: [20, 28],
+      [DURTHU_R]: [50, 50],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(rScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = phase;
+    s.stack = [];
+    s.round = round;
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+  const toad = (s: GameState, target: string): GameState => ({
+    ...s,
+    effects: [
+      ...(s.effects ?? []),
+      {
+        id: BLOT_TOAD_TOKEN_ID,
+        name: 'Blot Toad',
+        sourceUnit: RIDERS,
+        targetUnit: target,
+        owner: 0,
+        expires: 'battle',
+      },
+    ],
+  });
+
+  it('Dispersed Formation gives both Riders units a coherency range of 2"', () => {
+    for (const id of DISPERSED_FORMATION_IDS) expect(getAbility(id)?.coherencyRange).toBe(2);
+  });
+
+  it('Blot Toad is asked once, at the start of the first round, and the pick gets the token', () => {
+    const s = field('hero', 1);
+    const ctx = { scenario: rScenario, s, events: [], rng: new RngCursor(1) } as Ctx;
+    askBlotToad(ctx, 0);
+    const top = s.stack[s.stack.length - 1];
+    expect(top?.t === 'packChoice' && top.key === BLOT_TOAD_KEY).toBe(true);
+    const r = rEngine.apply(s, { t: 'choose', value: DRYADS_R });
+    expect(hasBlotToad(r.state, r.state.units[DRYADS_R]!)).toBe(true);
+    // Once per battle.
+    const again = editable(r.state);
+    const ctx2 = { scenario: rScenario, s: again, events: [], rng: new RngCursor(1) } as Ctx;
+    const before = again.stack.length;
+    askBlotToad(ctx2, 0);
+    expect(again.stack.length).toBe(before);
+    // Not after the first round.
+    const later = field('hero', 2);
+    askBlotToad({ scenario: rScenario, s: later, events: [], rng: new RngCursor(1) } as Ctx, 0);
+    expect(later.stack).toHaveLength(0);
+  });
+
+  it('Toad Rage: +1 Attacks and +1 Rend for the Jaws and Talons against a unit with a Blot Toad', () => {
+    const s = toad(field('combat'), DRYADS_R);
+    for (const id of [RIDERS, CHIEF]) {
+      const u = s.units[id]!;
+      const jaws = profileOf(rScenario, u).weapons.find(
+        (w) => w.name === "Ripperdactyl's Jaws and Talons",
+      )!;
+      const vs = (target: string) =>
+        weaponAgainst(rScenario, s, {
+          attacker: u,
+          target: s.units[target]!,
+          weapon: jaws,
+          mode: 'fight',
+        });
+      expect([vs(DRYADS_R).attacks.plus, vs(DRYADS_R).rend]).toEqual([
+        jaws.attacks.plus + 1,
+        jaws.rend + 1,
+      ]);
+      expect(vs(DURTHU_R)).toEqual(jaws);
+    }
+  });
+
+  it('Scent of Blot Toad: once a battle in your shooting phase, a visible enemy within 12"', () => {
+    const s = field('shooting');
+    const o = rEngine
+      .unitOptions(s, CHIEF)
+      .find((x) => x.t === 'ability' && x.abilityId === SCENT_OF_BLOT_TOAD_ID);
+    expect(o && o.t === 'ability' ? o.targets : null).toEqual([DRYADS_R]);
+    const r = rEngine.apply(s, {
+      t: 'ability',
+      unit: CHIEF,
+      abilityId: SCENT_OF_BLOT_TOAD_ID,
+      target: DRYADS_R,
+    });
+    expect(hasBlotToad(r.state, r.state.units[DRYADS_R]!)).toBe(true);
+    expect(
+      rEngine
+        .unitOptions(r.state, CHIEF)
+        .some((x) => x.t === 'ability' && x.abilityId === SCENT_OF_BLOT_TOAD_ID),
+    ).toBe(false);
   });
 });
