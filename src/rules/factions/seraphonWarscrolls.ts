@@ -84,6 +84,8 @@
  *   objective: +1 Attacks for its melee weapons this turn (I629). Beast (Terrawings): maximum
  *   control score 1 (I630). Wrath of the Seraphon (Saurus Scar-Veteran): saves of 6 nearby hit
  *   back (I631).
+ * - Cosmic Engine (Engine of the Gods): an aura for each witnessed asterism over friendly Seraphon
+ *   units wholly within 12" (I632).
  */
 import {
   abilitiesOf,
@@ -119,7 +121,9 @@ import { isUnitVisible, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
 import type { Footprint } from '../../geom/index.js';
+import type { UnitGrants } from '../../engine/abilities/types.js';
 import type {
+  ActiveEffect,
   Decision,
   GameState,
   ReactionOption,
@@ -128,7 +132,7 @@ import type {
   UnitOption,
   UnitState,
 } from '../../engine/types.js';
-import { asterismCount } from './seraphon.js';
+import { asterismCount, witnessedAsterisms, type Asterism } from './seraphon.js';
 import { contestedObjective } from '../core/objectives.js';
 import { pushPackChoice } from '../../engine/extensions.js';
 import type { PackChoiceFrame } from '../../engine/types.js';
@@ -2424,5 +2428,62 @@ export function layBattleEffects(ctx: Ctx, player: PlayerId): void {
     if (hasAbility(scenario, unit, WRATH_OF_THE_SERAPHON_ID)) {
       lay(unit, WRATH_EFFECT_ID, 'Wrath of the Seraphon');
     }
+    if (hasAbility(scenario, unit, COSMIC_ENGINE_ID)) {
+      lay(unit, COSMIC_ENGINE_EFFECT_ID, 'Cosmic Engine');
+    }
   }
 }
+
+// ─── Engine of the Gods ───────────────────────────────────────────────────────
+
+export const COSMIC_ENGINE_ID = '69ed-2417-8e40-5d51';
+/** Cosmic Engine's aura, laid on each Engine of the Gods for the battle. */
+export const COSMIC_ENGINE_EFFECT_ID = '69ed-2417-8e40-5d51:aura';
+const COSMIC_RANGE = 12;
+
+/**
+ * Whether Cosmic Engine's aura `eff` reaches `unit` with asterism `asterism` witnessed: a friendly
+ * Seraphon unit wholly within 12" of the Engine, the Engine included (I632).
+ */
+function cosmicReaches(
+  eff: ActiveEffect,
+  unit: UnitState,
+  scenario: Scenario,
+  state: GameState,
+  asterism: Asterism,
+): boolean {
+  const engine = state.units[eff.sourceUnit];
+  return (
+    !!engine &&
+    engine.status === 'battlefield' &&
+    unit.status === 'battlefield' &&
+    unit.owner === eff.owner &&
+    witnessedAsterisms(state, eff.owner).includes(asterism) &&
+    hasKeyword(scenario, unit, 'SERAPHON') &&
+    (unit.id === engine.id || unitWhollyWithin(scenario, engine, unit, COSMIC_RANGE))
+  );
+}
+
+registerAbility({ id: COSMIC_ENGINE_ID, name: 'Cosmic Engine', kind: 'passive', bsdata: true });
+registerAbility({
+  id: COSMIC_ENGINE_EFFECT_ID,
+  name: 'Cosmic Engine',
+  kind: 'passive',
+  // Coils of Sotek: +3 to the control scores of those units.
+  effectAuraControlScoreBonus: (eff, unit, scenario, state) =>
+    cosmicReaches(eff, unit, scenario, state, 'Coils of Sotek') ? 3 : 0,
+  // Rays of Chotec: +1 to run rolls. Eye of Tepok: +1 to unbinding rolls.
+  effectAuraGrants: (eff, unit, scenario, state) => {
+    const out: Partial<UnitGrants> = {};
+    if (cosmicReaches(eff, unit, scenario, state, 'Rays of Chotec')) out.runRollModifier = 1;
+    if (cosmicReaches(eff, unit, scenario, state, 'Eye of Tepok')) out.unbindBonus = 1;
+    return out;
+  },
+  // Jaws of Itzl: +1 to wound rolls for combat attacks while the unit has not charged this turn.
+  effectModifiers: (eff, sit, scenario, state) =>
+    sit.mode === 'fight' &&
+    !sit.attacker.charged &&
+    cosmicReaches(eff, sit.attacker, scenario, state, 'Jaws of Itzl')
+      ? [{ stat: 'wound', value: 1, source: 'Cosmic Engine' }]
+      : [],
+});

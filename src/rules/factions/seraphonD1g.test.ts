@@ -50,6 +50,7 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  COSMIC_ENGINE_EFFECT_ID,
   layBattleEffects,
   WARSPAWNED_EFFECT_ID,
   WARSPAWNED_ID,
@@ -1820,5 +1821,76 @@ describe('Warspawned, Beast (Terrawings) and Wrath of the Seraphon (4b8d-5203-19
     // Not the Scar-Veteran (a Hero), nor a Kroxigor more than 12" away.
     expect(wrath(VET)).toBe(0);
     expect(wrath(KROX)).toBe(0);
+  });
+});
+
+describe('Cosmic Engine, Engine of the Gods (69ed-2417-8e40-5d51; I632)', () => {
+  // A test army with an Engine of the Gods: no list of the app's has one.
+  const eScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-engine-test',
+      title: 'Seraphon: Engine of the Gods test',
+      units: [
+        { name: 'Engine of the Gods', regiment: 0, general: true },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const eEngine = createEngine(eScenario);
+  const EOTG = '0:0';
+  const SAURUS_E = '0:1';
+  const DRYADS_E = '1:6';
+  const field = (saurusAt: [number, number], asterisms: string[]): GameState => {
+    const s = editable(startGame(eEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [EOTG]: [20, 20],
+      [SAURUS_E]: saurusAt,
+      [DRYADS_E]: [50, 50],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(eScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'combat';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].ext = {
+      seraphon: {
+        asterisms,
+        stages: ['astromatrix', 'leyLines', 'realmshaper'],
+        completed: [],
+        spells: 0,
+        roundUsed: [],
+      },
+    };
+    return s;
+  };
+
+  it('is laid on the Engine of the Gods at the start of the battle round', () => {
+    const s = field([26, 20], []);
+    expect(
+      (s.effects ?? []).some((e) => e.id === COSMIC_ENGINE_EFFECT_ID && e.sourceUnit === EOTG),
+    ).toBe(true);
+  });
+
+  it('gives each witnessed asterism\'s effect to Seraphon units wholly within 12"', () => {
+    const all = field([26, 20], [...ASTERISMS]);
+    const saurus = all.units[SAURUS_E]!;
+    const g = unitGrants(eScenario, all, saurus);
+    expect([g.runRollModifier, g.unbindBonus]).toEqual([1, 1]);
+    expect(controlScoreBonusOf(eScenario, all, saurus)).toBe(3);
+    const melee = profileOf(eScenario, saurus).weapons.find((w) => w.kind === 'melee')!;
+    const wound = (st: GameState) =>
+      weaponMods(eScenario, st, st.units[SAURUS_E]!, st.units[DRYADS_E]!, melee, 'fight').wound;
+    const none = field([26, 20], []);
+    expect(wound(all)).toBe(wound(none) + 1);
+    // Not once the unit has charged this turn.
+    all.units[SAURUS_E]!.charged = true;
+    expect(wound(all)).toBe(wound(none));
+    // Nothing for an asterism not witnessed, or out of range.
+    expect(unitGrants(eScenario, none, none.units[SAURUS_E]!).runRollModifier ?? 0).toBe(0);
+    const far = field([45, 20], [...ASTERISMS]);
+    expect(controlScoreBonusOf(eScenario, far, far.units[SAURUS_E]!)).toBe(0);
   });
 });
