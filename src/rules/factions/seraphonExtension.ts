@@ -79,6 +79,8 @@ import {
   crimsonFrenzyOptions,
   goldenAlmanacOptions,
   askLordOfSpaceAndTime,
+  askChosenHunter,
+  answerChosenHunter,
   answerLordOfSpaceAndTime,
   answerLordHalve,
   GOLDEN_ALMANAC_ID,
@@ -919,6 +921,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     traitsStartOfRound(ctx, player);
     askGuidedByTheStars(ctx, player);
     askBlotToad(ctx, player);
+    askChosenHunter(ctx, player);
   },
   startOfPhase(ctx, player) {
     askStealthyStalkers(ctx, player);
@@ -1112,6 +1115,7 @@ export const SERAPHON_EXTENSION: EngineExtension = {
     else if (frame.key === RESIDUAL_SHOCKS_KEY) answerResidualShocks(ctx, frame, ids);
     else if (frame.key === 'lordOfSpaceAndTime') answerLordOfSpaceAndTime(ctx, frame, ids);
     else if (frame.key === 'lordOfSpaceAndTimeHalve') answerLordHalve(ctx, frame, ids);
+    else if (frame.key === 'chosenHunter') answerChosenHunter(ctx, frame, ids);
     else if (!formationsOnChoice(ctx, frame, ids)) traitsOnChoice(ctx, frame, ids);
   },
 };
