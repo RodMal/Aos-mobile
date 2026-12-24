@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 125;
+export const RULES_VERSION = 126;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -69,6 +69,7 @@ export const RULES_VERSION = 125;
 // 123 — D1g: Residual Shocks (Raptadon Chargers), 2026.
 // 124 — D1g: the Arcane Determination and Chameleonic Camouflage enhancements, 2026.
 // 125 — D1g: the Golden Almanac enhancement, 2026.
+// 126 — D1g: the Lord of Space and Time enhancement, 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
