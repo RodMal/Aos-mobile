@@ -785,6 +785,10 @@ function settleSmoke(ctx: Ctx, player: PlayerId): void {
     { unit: substitute.id, turn: turnSerial(s) },
   ];
   if (target.status === 'battlefield') mask(ctx, target);
+  // A reaction window that opened while the substitute was being set up still offers the target.
+  for (const f of s.stack) {
+    if (f.t === 'reaction') f.options = f.options.filter((o) => o.unit !== target.id);
+  }
   note(
     ctx,
     `Smoke and Mirrors: ${substitute.name} takes the place of ${target.name}, which is now masked by illusion.`,

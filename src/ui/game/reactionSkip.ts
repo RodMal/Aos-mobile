@@ -183,6 +183,8 @@ export function skipsReaction(
   muted: Muted | null,
   askEvery: boolean,
 ): boolean {
+  // Nothing left to use (Smoke and Mirrors took the only unit that could).
+  if (d.options.length === 0) return true;
   // The player's own move, waiting for a yes: always asked.
   if (d.trigger.startsWith('ambush:')) return false;
   if (muted?.phase === phaseKey(s) && mayRepeat(d.trigger)) {
