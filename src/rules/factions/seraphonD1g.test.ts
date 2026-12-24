@@ -50,6 +50,7 @@ import {
 } from '../../engine/test-helpers.js';
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
+  COMMANDER_OF_THE_SKIES_ID,
   askDeadlyCargo,
   CHIEFS_CARGO_NO_RUN_ID,
   DEADLY_CARGO_KEY,
@@ -2003,5 +2004,75 @@ describe("Deadly Cargo and Chief's Deadly Cargo (f229-e28-bdb0-34f7, 23d3-573b-9
       (x) => rolled(x, "Chief's Deadly Cargo")[0] === 3,
     );
     expect(hurt(miss, "Chief's Deadly Cargo")).toBe(0);
+  });
+});
+
+describe('Commander of the Skies, Terradon Chief (bfbb-42c0-2e30-f694; I634)', () => {
+  const cScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-commander-test',
+      title: 'Seraphon: Terradon Chief test',
+      units: [
+        { name: 'Terradon Chief', regiment: 0, general: true },
+        { name: 'Terradon Riders', regiment: 0 },
+        { name: 'Saurus Warriors', regiment: 0 },
+      ],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const cEngine = createEngine(cScenario);
+  const CHIEF = '0:0';
+  const RIDERS = '0:1';
+  const DRYADS_C = '1:6';
+  const field = (): GameState => {
+    const s = editable(startGame(cEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [CHIEF]: [20, 20],
+      [RIDERS]: [40, 40],
+      [DRYADS_C]: [50, 50],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(cScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'movement';
+    s.stack = [];
+    s.round = 2;
+    s.players[0].usedOncePerBattle = [];
+    return s;
+  };
+
+  it('sets a Terradon or Ripperdactyl Riders unit up again near the Chief, once a battle', () => {
+    const s = field();
+    const o = cEngine
+      .unitOptions(s, CHIEF)
+      .find((x) => x.t === 'ability' && x.abilityId === COMMANDER_OF_THE_SKIES_ID);
+    expect(o && o.t === 'ability' ? o.targets : null).toEqual([RIDERS]);
+    const r = cEngine.apply(s, {
+      t: 'ability',
+      unit: CHIEF,
+      abilityId: COMMANDER_OF_THE_SKIES_ID,
+      target: RIDERS,
+    });
+    const top = r.state.stack[r.state.stack.length - 1];
+    expect(
+      top?.t === 'place'
+        ? [
+            top.unit,
+            top.reason,
+            top.minEnemyGap,
+            top.relocate?.kind,
+            top.relocate?.target,
+            top.relocate?.reach,
+          ]
+        : null,
+    ).toEqual([RIDERS, 'relocate', 9, 'emerge', CHIEF, 6]);
+    const after = editable(r.state);
+    after.stack = [];
+    expect(
+      cEngine
+        .unitOptions(after, CHIEF)
+        .some((x) => x.t === 'ability' && x.abilityId === COMMANDER_OF_THE_SKIES_ID),
+    ).toBe(false);
   });
 });

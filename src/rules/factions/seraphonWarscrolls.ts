@@ -88,6 +88,8 @@
  *   units wholly within 12" (I632).
  * - Deadly Cargo (Terradon Riders) and Chief's Deadly Cargo (Terradon Chief): after a Move
  *   ability, mortal damage on an enemy unit it passed across, once per phase each (I633).
+ * - Commander of the Skies (Terradon Chief), once per battle in your movement phase: a Terradon
+ *   or Ripperdactyl Riders unit set up again wholly within 6" of it, more than 9" from enemies (I634).
  */
 import {
   abilitiesOf,
@@ -2596,4 +2598,84 @@ registerAbility({
   name: "Chief's Deadly Cargo",
   kind: 'passive',
   effectGrants: (eff, unit) => (unit.id === eff.targetUnit ? { cannotRun: true } : {}),
+});
+
+// ─── Terradon Chief: Commander of the Skies ───────────────────────────────────
+
+export const COMMANDER_OF_THE_SKIES_ID = 'bfbb-42c0-2e30-f694';
+const COMMANDER_REACH = 6;
+const COMMANDER_ENEMY_GAP = 9;
+
+/** Friendly Terradon Riders and Ripperdactyl Riders units on the battlefield. */
+const skyRiders = (scenario: Scenario, state: GameState, chief: UnitState): UnitState[] =>
+  unitsOf(state, chief.owner).filter(
+    (u) =>
+      u.status === 'battlefield' &&
+      (hasAbility(scenario, u, DEADLY_CARGO_ID) || hasAbility(scenario, u, BLOT_TOAD_ID)),
+  );
+
+/** Commander of the Skies, Once Per Battle (Army), your movement phase (I634). */
+export function commanderOptions(
+  scenario: Scenario,
+  state: GameState,
+  unit: UnitState,
+  decision: Decision,
+): UnitOption[] {
+  if (
+    decision.kind !== 'main' ||
+    decision.phase !== 'movement' ||
+    state.active !== unit.owner ||
+    state.stack.length !== 0 ||
+    unit.status !== 'battlefield' ||
+    (state.players[unit.owner].usedOncePerBattle ?? []).includes(COMMANDER_OF_THE_SKIES_ID) ||
+    !hasAbility(scenario, unit, COMMANDER_OF_THE_SKIES_ID)
+  ) {
+    return [];
+  }
+  const targets = skyRiders(scenario, state, unit);
+  return targets.length === 0
+    ? []
+    : [
+        {
+          t: 'ability',
+          abilityId: COMMANDER_OF_THE_SKIES_ID,
+          name: 'Commander of the Skies',
+          kind: 'activated',
+          targets: targets.map((t) => t.id),
+        },
+      ];
+}
+
+export function useCommander(ctx: Ctx, unit: UnitState, targetId: UnitId | undefined): void {
+  const option = commanderOptions(ctx.scenario, ctx.s, unit, {
+    kind: 'main',
+    player: unit.owner,
+    phase: 'movement',
+  })[0];
+  const target = ctx.s.units[targetId ?? ''];
+  if (!option || option.t !== 'ability' || !target || !option.targets.includes(target.id)) {
+    illegal('Commander of the Skies: pick a friendly Terradon Riders or Ripperdactyl Riders unit.');
+  }
+  const p = ctx.s.players[unit.owner];
+  p.usedOncePerBattle = [...(p.usedOncePerBattle ?? []), COMMANDER_OF_THE_SKIES_ID];
+  ctx.events.push({
+    t: 'note',
+    text: `Commander of the Skies: ${target.name} is set up again wholly within ${COMMANDER_REACH}" of ${unit.name}, more than ${COMMANDER_ENEMY_GAP}" from all enemy units.`,
+  });
+  ctx.s.stack.push({
+    t: 'place',
+    unit: target.id,
+    reason: 'relocate',
+    allowance: 0,
+    dice: [],
+    minEnemyGap: COMMANDER_ENEMY_GAP,
+    relocate: { kind: 'emerge', target: unit.id, reach: COMMANDER_REACH },
+  });
+}
+
+registerAbility({
+  id: COMMANDER_OF_THE_SKIES_ID,
+  name: 'Commander of the Skies',
+  kind: 'activated',
+  bsdata: true,
 });
