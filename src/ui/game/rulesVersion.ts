@@ -66,7 +66,7 @@ export const RULES_VERSION = 123;
 // 120 — D1g: Cosmic Engine (Engine of the Gods), 2026.
 // 121 — D1g: Deadly Cargo (Terradon Riders) and Chief's Deadly Cargo (Terradon Chief), 2026.
 // 122 — D1g: Commander of the Skies (Terradon Chief), 2026.
-// 123 — FE4 to FE7: the abilities of the Flesh-eater Courts, their lores and manifestations.
+// 123 — D1g: Residual Shocks (Raptadon Chargers), 2026.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
