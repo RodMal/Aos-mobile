@@ -43,6 +43,8 @@ const isFriend = (scenario: Scenario, source: UnitState, unit: UnitState): boole
 export const BATTLE_DAMAGED_STEGADON_ID = '358a-1736-e974-6cba';
 export const BATTLE_DAMAGED_STEGADON_CHIEF_ID = 'ee1a-e075-6f04-d332';
 const STEGADON_HORNS = "Stegadon's Horns and Feet";
+export const BATTLE_DAMAGED_ENGINE_ID = 'fa62-d893-f4fe-2fd5';
+export const BATTLE_DAMAGED_TROGLODON_ID = 'eb1a-77ee-85cb-e72d';
 
 export const SERAPHON_PASSIVES: AbilityDefinition[] = [
   // The first damage point of each phase is ignored by `applyStarspawned` (starspawned.ts).
@@ -109,6 +111,10 @@ export const SERAPHON_PASSIVES: AbilityDefinition[] = [
   // D1b: 10 or more damage points, Stegadon's Horns and Feet has 4 Attacks.
   battleDamaged(BATTLE_DAMAGED_STEGADON_ID, STEGADON_HORNS, 4),
   battleDamaged(BATTLE_DAMAGED_STEGADON_CHIEF_ID, STEGADON_HORNS, 4),
+  // D1g: the Engine of the Gods (Horns and Feet 4) and the Skink Oracle on Troglodon (Jaws and
+  // Claws 3), from 10 damage points.
+  battleDamaged(BATTLE_DAMAGED_ENGINE_ID, STEGADON_HORNS, 4),
+  battleDamaged(BATTLE_DAMAGED_TROGLODON_ID, "Troglodon's Jaws and Claws", 3),
 ];
 
 /**
