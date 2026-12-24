@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 139;
+export const RULES_VERSION = 140;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -83,6 +83,7 @@ export const RULES_VERSION = 139;
 // 137 — D1g: the heroic traits Arcane Receptivity and Calm and Collected.
 // 138 — D1g: Battle Damaged on the Engine of the Gods and the Skink Oracle on Troglodon.
 // 139 — D1g: Crest of Chotec, and picking a point on the board for an ability.
+// 140 — DT6f/DT6g: Split Again, Immolation, Lunatic Demise, Master of Destiny and Arch-Deceiver.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;
