@@ -100,7 +100,8 @@
  *   Starlight Summons, the Engine of the Gods' ritual points that return slain models (I641);
  *   Circling Terrawings, Ward (5+) for a friendly Monster, paid for by the Terrawings (I642);
  *   Deadly Cohesion and Swooping Assault, retreats with no mortal damage (I643, I644);
- *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645).
+ *   Inspire Carnage, the Oldblood's nearby units pile in and deal mortal damage (I645);
+ *   Concentrated Beam, solar focus points and +X Damage for the Solar Engine (I646).
  */
 import {
   abilitiesOf,
@@ -3830,4 +3831,76 @@ registerAbility({
   name: 'Inspire Carnage',
   kind: 'activated',
   bsdata: true,
+});
+
+// ─── Bastiladon with Solar Engine: Concentrated Beam ──────────────────────────
+
+export const CONCENTRATED_BEAM_ID = '8320-79b1-186e-4945';
+/** Concentrated Beam: +X Damage for the Solar Engine for the rest of the phase. */
+export const BEAM_EFFECT_ID = '8320-79b1-186e-4945:damage';
+const SOLAR_ENGINE = 'Solar Engine';
+
+/** The solar focus points on `unit` (an enemy unit). */
+export function solarFocus(unit: UnitState): number {
+  const v = unit.ext?.[SERAPHON_PACK_ID]?.solarFocus;
+  return typeof v === 'number' ? v : 0;
+}
+
+function setSolarFocus(unit: UnitState, n: number): void {
+  const rest: Record<string, PackJson> = { ...unit.ext?.[SERAPHON_PACK_ID] };
+  if (n > 0) rest.solarFocus = n;
+  else delete rest.solarFocus;
+  unit.ext = { ...unit.ext, [SERAPHON_PACK_ID]: rest };
+}
+
+registerAbility({
+  id: CONCENTRATED_BEAM_ID,
+  name: 'Concentrated Beam',
+  kind: 'activated',
+  bsdata: true,
+  // Once Per Turn (Army), a reaction to declaring Shoot for this unit with its Solar Engine: used
+  // whenever it can be (I646).
+  onShootDeclared: (ctx, unit, allocations) => {
+    const { scenario, s } = ctx;
+    const p = s.players[unit.owner];
+    if ((p.usedOncePerTurn ?? []).includes(CONCENTRATED_BEAM_ID)) return;
+    const weapons = profileOf(scenario, unit).weapons;
+    const beam = allocations.find(
+      (a) => weapons.find((w) => w.id === a.weaponId)?.name.trim() === SOLAR_ENGINE,
+    );
+    const target = beam ? s.units[beam.target] : undefined;
+    if (!target) return;
+    p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), CONCENTRATED_BEAM_ID];
+    const shotAt = new Set(allocations.map((a) => a.target));
+    for (const e of unitsOf(s, opponent(unit.owner))) {
+      if (!shotAt.has(e.id) && solarFocus(e) > 0) setSolarFocus(e, 0);
+    }
+    const x = solarFocus(target) + 1;
+    setSolarFocus(target, x);
+    (s.effects ??= []).push({
+      id: BEAM_EFFECT_ID,
+      name: 'Concentrated Beam',
+      sourceUnit: unit.id,
+      targetUnit: unit.id,
+      owner: unit.owner,
+      expires: 'phase',
+      data: { x },
+    });
+    ctx.events.push({
+      t: 'note',
+      text: `Concentrated Beam: ${target.name} has ${x} solar focus point${x === 1 ? '' : 's'}; +${x} Damage for ${unit.name}'s Solar Engine this phase.`,
+    });
+  },
+});
+registerAbility({
+  id: BEAM_EFFECT_ID,
+  name: 'Concentrated Beam',
+  kind: 'passive',
+  effectWeaponFor: (eff, unit, weapon) =>
+    unit.id === eff.targetUnit && weapon.name.trim() === SOLAR_ENGINE
+      ? {
+          ...weapon,
+          damage: { ...weapon.damage, plus: weapon.damage.plus + Number(eff.data?.x ?? 0) },
+        }
+      : weapon,
 });

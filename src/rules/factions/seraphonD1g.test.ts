@@ -55,6 +55,8 @@ import {
 import type { Action, StepResult, UnitId } from '../../engine/types.js';
 import {
   GOLDEN_ALMANAC_ID,
+  BEAM_EFFECT_ID,
+  solarFocus,
   answerInspireCarnage,
   answerInspireCarnageEnemy,
   watchInspireCarnage,
@@ -2854,5 +2856,58 @@ describe('Inspire Carnage, Saurus Oldblood on Carnosaur (27f7-5ca3-66c9-15d6; I6
     s.stack = [];
     watchInspireCarnage(ctx, 0);
     expect(top(s)).toBeUndefined();
+  });
+});
+
+describe('Concentrated Beam, Bastiladon with Solar Engine (8320-79b1-186e-4945; I646)', () => {
+  const bScenario = createScenario([
+    {
+      ...SERAPHON_PLACEHOLDER,
+      id: 'seraphon-beam-test',
+      title: 'Seraphon: Concentrated Beam test',
+      units: [{ name: 'Bastiladon with Solar Engine', regiment: 0, general: true }],
+    },
+    SYLVANETH_LORDS_OF_THE_CLAN,
+  ]);
+  const bEngine = createEngine(bScenario);
+  const BASTI = '0:0';
+  const ENEMY = '1:6';
+  const OTHER = '1:0';
+  const field = (): GameState => {
+    const s = editable(startGame(bEngine, 1));
+    const at: Record<string, [number, number]> = {
+      [BASTI]: [30, 10],
+      [ENEMY]: [30, 25],
+      [OTHER]: [45, 25],
+    };
+    keepOnly(s, Object.keys(at));
+    for (const [id, [x, y]] of Object.entries(at)) placeUnit(bScenario, s, id, x, y);
+    s.active = 0;
+    s.phase = 'shooting';
+    s.stack = [];
+    s.effects = [];
+    s.players[0].usedOncePerTurn = [];
+    return s;
+  };
+  const solarId = (s: GameState) =>
+    profileOf(bScenario, s.units[BASTI]!).weapons.find((w) => w.name.trim() === 'Solar Engine')!.id;
+
+  it('gives the Solar Engine target a solar focus point and +X Damage, clearing other enemies', () => {
+    const s = field();
+    s.units[OTHER]!.ext = { seraphon: { solarFocus: 2 } };
+    s.units[ENEMY]!.ext = { seraphon: { solarFocus: 1 } };
+    const r = bEngine.apply(s, {
+      t: 'shoot',
+      unit: BASTI,
+      allocations: [{ weaponId: solarId(s), target: ENEMY }],
+    });
+    expect(solarFocus(r.state.units[ENEMY]!)).toBe(2);
+    expect(solarFocus(r.state.units[OTHER]!)).toBe(0);
+    expect(r.state.effects?.find((e) => e.id === BEAM_EFFECT_ID)?.data?.x).toBe(2);
+    const base = profileOf(bScenario, r.state.units[BASTI]!).weapons.find(
+      (w) => w.name.trim() === 'Solar Engine',
+    )!;
+    const w = abilityWeapon(bScenario, r.state, r.state.units[BASTI]!, base);
+    expect(w.damage.plus).toBe(base.damage.plus + 2);
   });
 });

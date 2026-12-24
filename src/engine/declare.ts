@@ -1,4 +1,4 @@
-import { pileInPrevented } from './abilities/effects.js';
+import { pileInPrevented, shootDeclared } from './abilities/effects.js';
 import { magicOptionsForUnit } from './abilities/magic.js';
 import { allocatePending, checkAllocations, weaponTargets } from './combat.js';
 import { illegal, type Ctx } from './ctx.js';
@@ -23,6 +23,7 @@ export function declareShoot(ctx: Ctx, action: Extract<Action, { t: 'shoot' }>):
   if (action.allocations.length === 0) illegal('Pick a target for at least one weapon.');
   checkAllocations(weaponTargets(ctx.scenario, s, unit, 'shoot'), action.allocations);
   unit.shot = true;
+  shootDeclared(ctx, unit, action.allocations);
   startAttacks(ctx, unit, 'shoot', action.allocations, action.allOutAttack ?? false);
 }
 
@@ -58,6 +59,7 @@ export function declareTargets(ctx: Ctx, action: Extract<Action, { t: 'targets' 
     if (action.allOutAttack) illegal('All-out Attack needs at least one attack.');
     return;
   }
+  if (frame.mode === 'shoot') shootDeclared(ctx, unit, action.allocations);
   startAttacks(ctx, unit, frame.mode, action.allocations, action.allOutAttack ?? false);
 }
 

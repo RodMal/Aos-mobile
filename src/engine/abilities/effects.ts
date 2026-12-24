@@ -19,6 +19,7 @@ import {
 } from '../query.js';
 import type {
   ActiveEffect,
+  Allocation,
   CommandId,
   EffectExpiry,
   FightTier,
@@ -54,6 +55,8 @@ let ownUnbindCount = 0;
 let wardsSavedCount = 0;
 /** How many registered abilities have `onFriendWardsSaved` (Circling Terrawings). */
 let friendWardsSavedCount = 0;
+/** How many registered abilities have `onShootDeclared` (Concentrated Beam). */
+let shootDeclaredCount = 0;
 /** How many registered abilities have `onWardRolls` (Treacherous Bond). */
 let wardRollsCount = 0;
 /** Abilities with `chargeEndExclusion` (Masters of the Silver Towers). */
@@ -85,6 +88,8 @@ export function registerAbility(def: AbilityDefinition): void {
   if (def.onWardsSaved) wardsSavedCount++;
   if (had?.onFriendWardsSaved) friendWardsSavedCount--;
   if (def.onFriendWardsSaved) friendWardsSavedCount++;
+  if (had?.onShootDeclared) shootDeclaredCount--;
+  if (def.onShootDeclared) shootDeclaredCount++;
   if (had?.onWardRolls) wardRollsCount--;
   if (def.onWardRolls) wardRollsCount++;
   const shootHooks = (d?: AbilityDefinition): boolean =>
@@ -768,6 +773,18 @@ export function wardsSaved(ctx: StepCtx, unit: UnitState, saved: number): void {
         REGISTRY.get(a.id)?.onFriendWardsSaved?.(ctx, holder, unit, saved);
       }
     }
+  }
+}
+
+/** `unit` has declared a Shoot ability with `allocations`: its abilities that react hear of it. */
+export function shootDeclared(
+  ctx: StepCtx,
+  unit: UnitState,
+  allocations: readonly Allocation[],
+): void {
+  if (shootDeclaredCount === 0) return;
+  for (const a of abilitiesOf(ctx.scenario, unit)) {
+    REGISTRY.get(a.id)?.onShootDeclared?.(ctx, unit, allocations);
   }
 }
 

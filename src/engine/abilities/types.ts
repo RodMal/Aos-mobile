@@ -4,6 +4,7 @@ import type { Ctx } from '../ctx.js';
 import type { StepCtx } from '../damage.js';
 import type {
   ActiveEffect,
+  Allocation,
   CommandId,
   MoveKind,
   Phase,
@@ -1133,6 +1134,11 @@ export interface AbilityDefinition {
    * Terrawings).
    */
   onFriendWardsSaved?: (ctx: StepCtx, holder: UnitState, unit: UnitState, saved: number) => void;
+  /**
+   * `unit` (a unit with this ability) has just declared a Shoot ability with these weapon
+   * allocations, before any attack is made (Concentrated Beam).
+   */
+  onShootDeclared?: (ctx: StepCtx, unit: UnitState, allocations: readonly Allocation[]) => void;
   /**
    * `unit` (a unit with this ability) has just made ward rolls (`dice`, unmodified) against damage
    * (an attack's or mortal damage), before that damage is allocated (Treacherous Bond).
