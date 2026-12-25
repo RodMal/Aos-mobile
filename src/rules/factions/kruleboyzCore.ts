@@ -208,6 +208,15 @@ export function trickRoll(ctx: Ctx, player: PlayerId, name: string, target: Unit
   return works;
 }
 
+/** What the unit panel shows: what the army's next trick needs, and a grot that is gone. */
+export const krewMarks = (scenario: Scenario, state: GameState, unit: UnitState): string[] => [
+  ...(scenario.armies[unit.owner].faction === KRULEBOYZ_FACTION &&
+  spokesman(scenario, state, unit.owner)[0] === unit
+    ? [`Next dirty trick: ${trickNeeds(state, unit.owner)}+`]
+    : []),
+  ...(hasGrot(state, unit) ? [] : ['Grot gone']),
+];
+
 // ─── What happened this turn ──────────────────────────────────────────────────────
 
 /** The dice of a charge roll are on the charge move that waits to be made, every one of them. */
