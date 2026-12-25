@@ -246,8 +246,13 @@ const WALL_MANIFESTATIONS = ['Prismatic Palisade', 'Runic Fyrewall'];
  * Base of a manifestation whose data gives none ("Use model"), from the owner's figures: the
  * Prismatic Palisade is a wall about 7" long and 1.5" wide (owner, 2026-12-14, I212). The Runic
  * Fyrewall, also a wall, uses the same figure until the owner measures one (I700). The Cadaverous
- * Barricade is about 165 x 45mm (owner, 2026-12-24, I1000).
+ * Barricade is about 165 x 45mm (owner, 2026-12-24, I1000). A part of the Foot of Gork and the
+ * Morkspit Marsh are guesses (I1150).
  */
+const GORKAMORKA_SIZES: Record<string, ModelBase> = {
+  'Foot of Gork': { kind: 'oval', lengthMm: 90, widthMm: 60 },
+  'Morkspit Marsh': { kind: 'oval', lengthMm: 105, widthMm: 70 },
+};
 function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   if (warscroll.isManifestation && warscroll.name === 'Sanctum of Amyntok') {
     return [{ base: SANCTUM_RING, champion: false }];
@@ -258,6 +263,8 @@ function manifestationBase(warscroll: Warscroll): ModelProfile[] | null {
   if (warscroll.isManifestation && warscroll.name === 'Cadaverous Barricade') {
     return [{ base: { kind: 'rect', lengthMm: 165, widthMm: 45 }, champion: false }];
   }
+  const size = warscroll.isManifestation ? GORKAMORKA_SIZES[warscroll.name] : undefined;
+  if (size) return [{ base: size, champion: false }];
   return null;
 }
 

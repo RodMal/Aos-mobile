@@ -27,6 +27,7 @@ describe('game data', () => {
     expect(FACTIONS['lumineth-realm-lords'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['idoneth-deepkin'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['flesh-eater-courts'].dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS.ironjawz.dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -43,6 +44,7 @@ describe('game data', () => {
       FACTIONS['lumineth-realm-lords'],
       FACTIONS['idoneth-deepkin'],
       FACTIONS['flesh-eater-courts'],
+      FACTIONS.ironjawz,
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -66,6 +68,7 @@ describe('game data', () => {
       FACTIONS['lumineth-realm-lords'],
       FACTIONS['idoneth-deepkin'],
       FACTIONS['flesh-eater-courts'],
+      FACTIONS.ironjawz,
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -152,6 +155,26 @@ describe('parsing', () => {
     expect(base('Thrynn on War Throne')).toEqual(throne);
     expect(base('High Kyng Valankrom')).toEqual(throne);
     expect(base('Runic Fyrewall')).toEqual({ kind: 'rect', lengthMm: 177.8, widthMm: 38.1 });
+  });
+
+  it('holds the whole Ironjawz range, its own lores included (IJ1)', () => {
+    const f = FACTIONS.ironjawz;
+    expect(f.warscrolls.length).toBe(24);
+    // "Use model" in the data: guesses until the owner measures them (I1150).
+    const base = (name: string) =>
+      buildProfile(f.warscrolls.find((w) => w.name === name)!).models[0]!.base;
+    expect(base('Foot of Gork')).toEqual({ kind: 'oval', lengthMm: 90, widthMm: 60 });
+    expect(base('Morkspit Marsh')).toEqual({ kind: 'oval', lengthMm: 105, widthMm: 70 });
+    expect(f.battleTraits.map((t) => t.name)).toEqual(['Ironjawz Waaagh!', 'Mighty Destroyers']);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Weirdfist',
+      'Ironjawz Brawl',
+      'Grunta Stampede',
+      'Ironfist',
+    ]);
+    const lores = LORES.map((l) => l.name);
+    for (const name of ['Lore of the Weird', 'Warbeats', 'Manifestations of Gorkamorka'])
+      expect(lores).toContain(name);
   });
 
   it('holds the whole Flesh-eater Courts range, its own lores included (FE1)', () => {

@@ -12,7 +12,11 @@ import {
   type RouteObstacle,
 } from '../geom/index.js';
 import { climbHeight } from '../data/battlefield.js';
-import { passesThroughEnemyModels, pilesInThroughEnemyModels } from './abilities/effects.js';
+import {
+  passesThroughEnemyModels,
+  passesThroughModels,
+  pilesInThroughEnemyModels,
+} from './abilities/effects.js';
 import { ignorableEnemies, nearbyEnemyFootprints, type PlaceRules } from './movement.js';
 import { blockingFootprints, COMBAT_RANGE, DIST_EPS, modelFootprint, unitBounds } from './query.js';
 import { moveCost, pathBlockedModels } from './terrain.js';
@@ -111,12 +115,13 @@ export function detourFinder(
   const gather = (): void => {
     solid = [];
     if (!flies(scenario, state, unit)) {
+      const throughAll = passesThroughModels(state, unit);
       const throughEnemies =
         passesThroughEnemyModels(state, unit) || pilesThroughEnemies(scenario, unit, rules);
       const own = unitBounds(scenario, unit);
       for (const id of state.unitOrder) {
         const other = state.units[id]!;
-        if (other.id === unit.id || other.status !== 'battlefield') continue;
+        if (throughAll || other.id === unit.id || other.status !== 'battlefield') continue;
         if (throughEnemies && other.owner !== unit.owner) continue;
         const b = unitBounds(scenario, other);
         if (Math.hypot(b.x - own.x, b.y - own.y) - b.r - own.r > reach) continue;

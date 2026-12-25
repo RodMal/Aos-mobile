@@ -216,6 +216,38 @@ export const layTurn = (
   name: string,
 ): void => lay(ctx, source, target.id, id, name, 'turn');
 
+/**
+ * Takes 1 from the power level of `target` until the start of `source`'s owner's next turn, with an
+ * effect `id` that shows it.
+ */
+export function dullPower(
+  ctx: Ctx,
+  source: UnitState,
+  target: UnitState,
+  id: string,
+  name: string,
+): void {
+  target.powerLevelPenalty = (target.powerLevelPenalty ?? 0) + 1;
+  lay(ctx, source, target.id, id, name, 'battle', { dulled: true });
+}
+/** The start of `player`'s turn: gives back the power levels its `dullPower` took. */
+function undull(ctx: Ctx, player: PlayerId): void {
+  const { s } = ctx;
+  if (s.active !== player) return;
+  const over = (s.effects ?? []).filter((e) => e.owner === player && e.data?.['dulled'] === true);
+  if (over.length === 0) return;
+  for (const e of over) {
+    const unit = s.units[e.targetUnit];
+    if (!unit?.powerLevelPenalty) continue;
+    if (unit.powerLevelPenalty > 1) unit.powerLevelPenalty -= 1;
+    else delete unit.powerLevelPenalty;
+  }
+  s.effects = s.effects!.filter((e) => !over.includes(e));
+}
+
+/** What `createFactionCore` makes for a faction whose state is `T`. */
+export type FactionCore<T extends CoreState> = ReturnType<typeof createFactionCore<T>>;
+
 /** The core of the faction `faction`, whose units have `keyword` and whose state is under `packId`. */
 export function createFactionCore<T extends CoreState>(of: {
   packId: string;
@@ -526,7 +558,7 @@ export function createFactionCore<T extends CoreState>(of: {
   /** What each file of the faction adds to the extension's hooks, run in the order added. */
   const HOOKS: Record<HookName, Hook[]> = {
     startOfRound: [layStanding],
-    startOfTurn: [],
+    startOfTurn: [undull],
     endOfTurn: [],
     startOfPhase: [],
     afterAction: [recordTurn],

@@ -216,6 +216,16 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
     ],
     formations: [],
   },
+  ironjawz: {
+    warscrolls: [
+      { id: '2ccb-7f24-4e64-9431', name: "Maw-grunta with Hakkin' Krew", was: 250, points: 230 },
+      { id: '3520-fc6a-d4fc-1c1f', name: 'Tuskboss on Maw-grunta', was: 270, points: 250 },
+    ],
+    enhancements: [
+      { id: 'b3e5-4550-0c4c-48de', name: 'Horn of Shattatusk', was: 20, points: 0 },
+    ],
+    formations: [],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(

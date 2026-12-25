@@ -14,7 +14,6 @@ import { armyHas, carriers, createFactionCore, type CoreState } from './factionC
 import {
   has,
   isGeneral,
-  lay,
   plusAttacks,
   returnModels,
   turnEventsFrom,
@@ -271,30 +270,6 @@ FIGHT_DONE.push((ctx, player, unit) => {
   st.fights = { ...st.fights, [unit.id]: turnNumber(ctx.s) };
 });
 
-/** The effects of an ability with a power level taken away until its owner's next turn. */
-export function dullPower(
-  ctx: Ctx,
-  source: UnitState,
-  target: UnitState,
-  id: string,
-  name: string,
-) {
-  target.powerLevelPenalty = (target.powerLevelPenalty ?? 0) + 1;
-  lay(ctx, source, target.id, id, name, 'battle', { dulled: true });
-}
-HOOKS.startOfTurn.push((ctx, player) => {
-  const { s } = ctx;
-  if (s.active !== player) return;
-  const over = (s.effects ?? []).filter((e) => e.owner === player && e.data?.['dulled'] === true);
-  if (over.length === 0) return;
-  for (const e of over) {
-    const unit = s.units[e.targetUnit];
-    if (!unit?.powerLevelPenalty) continue;
-    if (unit.powerLevelPenalty > 1) unit.powerLevelPenalty -= 1;
-    else delete unit.powerLevelPenalty;
-  }
-  s.effects = s.effects!.filter((e) => !over.includes(e));
-});
-
 /** Whether `player`'s army has the ability `id` (see `armyHas`). */
 export const courtHas = armyHas;
+export { dullPower } from './factionCore.js';

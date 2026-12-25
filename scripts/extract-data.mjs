@@ -28,6 +28,7 @@ const FACTIONS = [
   'lumineth-realm-lords',
   'idoneth-deepkin',
   'flesh-eater-courts',
+  'ironjawz',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';

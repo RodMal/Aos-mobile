@@ -784,7 +784,7 @@ export function relocateViolations(
       const enemies = unitsOf(state, opponent(unit.owner)).flatMap((e) =>
         unitFootprints(scenario, e),
       );
-      if (footprintsWithin([part.fp], enemies, TRANSLOCATION_GAP)) {
+      if (!relocate.nearEnemies && footprintsWithin([part.fp], enemies, TRANSLOCATION_GAP)) {
         out.push({
           code: 'ENEMY_COMBAT_RANGE',
           message: `Must be set up more than ${TRANSLOCATION_GAP}" from all enemy units.`,

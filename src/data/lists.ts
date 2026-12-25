@@ -715,6 +715,45 @@ export const FLESH_EATER_COURTS_ROYAL_HUNT: ArmyList = {
   factionTerrain: 'Charnel Throne',
 };
 
+/**
+ * The default Ironjawz list (IJ2). The owner has none, so it is a strong tournament list, as for
+ * Flesh-eater Courts: it won its group 3-1 and finished 40th of 325, with 6 wins of 8, at the World
+ * Championships of early December 2026, the best Ironjawz there. It is 2000 points, all for units,
+ * in the pinned data and in the December 2026 points alike.
+ */
+export const IRONJAWZ_BRAWL: ArmyList = {
+  id: 'ironjawz-ironjawz-brawl',
+  title: 'Ironjawz: Ironjawz Brawl',
+  faction: 'ironjawz',
+  formation: 'Ironjawz Brawl',
+  spellLore: 'Lore of the Weird',
+  prayerLore: 'Warbeats',
+  manifestationLore: 'Manifestations of Gorkamorka',
+  tacticCards: ['Burning for Vengeance', 'Siege of Ashes'],
+  units: [
+    { name: 'Kragnos, the End of Empires', regiment: 0, general: true },
+    {
+      name: 'Brutes (Scourge of Aqshy)',
+      regiment: 0,
+      reinforced: true,
+      weapons: { 'Gore-choppa': 2 },
+    },
+    {
+      name: 'Brutes (Scourge of Aqshy)',
+      regiment: 0,
+      reinforced: true,
+      weapons: { 'Gore-choppa': 2 },
+    },
+    { name: 'Zoggrok Anvilsmasha', regiment: 0, weapons: { 'Grunta-tongs': 1 } },
+    { name: 'Weirdnob Shaman', regiment: 1 },
+    { name: 'Warchanter', regiment: 2, enhancements: ['An Eye for da Fight', 'Trophy Skulls'] },
+    { name: 'Weirdbrute Wrekkaz', regiment: 2, reinforced: true },
+    { name: 'Weirdbrute Wrekkaz', regiment: 2 },
+    { name: 'Weirdbrute Wrekkaz', regiment: 2 },
+  ],
+  factionTerrain: 'Bossrokk Tower',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -729,6 +768,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   LUMINETH_AELEMENTOR_GUARDIANS,
   IDONETH_AKHELIAN_BEASTMASTERS,
   FLESH_EATER_COURTS_ROYAL_HUNT,
+  IRONJAWZ_BRAWL,
 ];
 
 /**

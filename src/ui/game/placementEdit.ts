@@ -330,7 +330,7 @@ export function setUpLimits(
         break;
       case 'translocation':
         limits.push('Set up one part again wholly within 9" of the other part');
-        limits.push('More than 3" from all enemy units');
+        if (!rel.nearEnemies) limits.push('More than 3" from all enemy units');
         gap = 0;
         break;
       case 'deathlyPassage':
