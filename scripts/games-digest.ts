@@ -12,7 +12,7 @@
  * newest commit of main. Needs main's full history: `git fetch --unshallow origin main`.
  *
  * Every game gets an entry: its digest and whether it is held out for the gate (`isHeldOutGame`),
- * or why it has none. `pnpm lost DIGESTS=games/digests.json` plays on from them.
+ * or why it has none. `pnpm games:report games/digests.json` says where the NPC loses, and `pnpm lost DIGESTS=games/digests.json` plays on from them.
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -26,7 +26,12 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isHeldOutGame, parseOwnerGames, type GameDigest } from '../src/ai/train/index.js';
+import {
+  isHeldOutGame,
+  parseOwnerGames,
+  type DigestEntry,
+  type GameDigest,
+} from '../src/ai/train/index.js';
 import { replayCommits } from '../src/ai/train/versions.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -70,10 +75,17 @@ function checkout(version: number, commit: string): string {
   return dir;
 }
 
-const records = parseOwnerGames(JSON.parse(readFileSync(file, 'utf8')));
+const json = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+const records = parseOwnerGames(json);
+/** What the store knows of each game beside its record; absent for a bare record. */
+const envelopes = (Array.isArray(json) ? json : (json as { games: unknown[] }).games) as {
+  npcVersion?: number;
+  deviceId?: string;
+}[];
+// Devices are numbered in the order they appear: the ids stay in the games file.
+const devices = [...new Set(envelopes.flatMap((e) => (e.deviceId ? [e.deviceId] : [])))];
 const commits = replayCommits(versionHistory(), git('rev-parse', 'origin/main'));
-type Entry = (GameDigest & { heldOut: boolean }) | { error: string };
-const digests: Entry[] = [];
+const digests: DigestEntry[] = [];
 const replayAll = async (version: number): Promise<void> => {
   const mine = records.flatMap((r, i) => (r.rules === version ? [i] : []));
   const commit = commits.get(version);
@@ -88,7 +100,16 @@ const replayAll = async (version: number): Promise<void> => {
   } else results = mine.map(() => ({ error: `no commit of main has rules version ${version}` }));
   mine.forEach((i, k) => {
     const d = results[k]!;
-    digests[i] = 'error' in d ? d : { ...d, heldOut: isHeldOutGame(records[i]!) };
+    const { npcVersion, deviceId } = envelopes[i]!;
+    digests[i] =
+      'error' in d
+        ? d
+        : {
+            ...d,
+            heldOut: isHeldOutGame(records[i]!),
+            ...(npcVersion !== undefined ? { champion: npcVersion } : {}),
+            ...(deviceId ? { device: devices.indexOf(deviceId) + 1 } : {}),
+          };
   });
 };
 const queue = [...new Set(records.map((r) => r.rules))];
