@@ -1181,7 +1181,31 @@ const hasTrait = (scenario: Scenario, player: PlayerId, id: string): boolean =>
 
 // Sound the Attack, Once Per Turn (Army), Reaction: you declared a Charge for a unit under
 // orders. Offered as its own charge option, "Charge (Sound the Attack)", which declares the
-// charge and changes the lowest charge die to match the highest (I228).
+// charge and changes the lowest charge die to match the highest (I228). A Counter-charge is a
+// command, so there it is a reaction asked before the roll (I1103).
+
+const soundReady = (scenario: Scenario, state: GameState, unit: UnitState): boolean =>
+  hasTrait(scenario, unit.owner, SOUND_THE_ATTACK_ID) &&
+  !armyUsed(state, unit.owner, SOUND_THE_ATTACK_ID) &&
+  underOrders(state, unit);
+
+/** Sound the Attack on the Counter-charge `charger` has declared. */
+function soundReactions(
+  scenario: Scenario,
+  state: GameState,
+  charger: UnitState,
+): ReactionOption[] {
+  if (state.active === charger.owner || !soundReady(scenario, state, charger)) return [];
+  return [
+    {
+      ability: 'pack',
+      abilityId: SOUND_THE_ATTACK_ID,
+      name: 'Sound the Attack (lowest charge dice matches the highest)',
+      unit: charger.id,
+      cost: 0,
+    },
+  ];
+}
 
 function soundOption(
   scenario: Scenario,
@@ -1194,9 +1218,7 @@ function soundOption(
     decision.phase !== 'charge' ||
     state.active !== unit.owner ||
     state.stack.length !== 0 ||
-    !hasTrait(scenario, unit.owner, SOUND_THE_ATTACK_ID) ||
-    armyUsed(state, unit.owner, SOUND_THE_ATTACK_ID) ||
-    !underOrders(state, unit) ||
+    !soundReady(scenario, state, unit) ||
     !canCharge(scenario, state, unit)
   ) {
     return [];
@@ -1215,7 +1237,15 @@ function soundOption(
 function useSound(ctx: Ctx, unitId: string): void {
   const unit = ctx.s.units[unitId];
   const decision: Decision = { kind: 'main', player: ctx.s.active, phase: ctx.s.phase };
-  if (!unit || soundOption(ctx.scenario, ctx.s, unit, decision).length === 0) {
+  // On a Counter-charge the charge is already declared, and its roll waits under the question.
+  const waiting = ctx.s.stack.some((f) => f.t === 'chargeRoll' && f.unit === unitId);
+  const ready =
+    !!unit &&
+    (waiting
+      ? soundReactions(ctx.scenario, ctx.s, unit)
+      : soundOption(ctx.scenario, ctx.s, unit, decision)
+    ).length > 0;
+  if (!unit || !ready) {
     illegal('Sound the Attack cannot be used now.');
   }
   markArmyUsed(ctx.s, unit.owner, SOUND_THE_ATTACK_ID);
@@ -1227,7 +1257,7 @@ function useSound(ctx: Ctx, unitId: string): void {
     owner: unit.owner,
     expires: 'phase',
   });
-  declareCharge(ctx, unit.id);
+  if (!waiting) declareCharge(ctx, unit.id);
 }
 
 registerAbility({
@@ -1515,6 +1545,8 @@ export function cs4cUseAbility(ctx: Ctx, action: Extract<Action, { t: 'ability' 
   }
 }
 
+CITIES_OF_SIGMAR_EXTENSION.ownChargeOptions = (scenario, state, charger) =>
+  soundReactions(scenario, state, charger);
 CITIES_OF_SIGMAR_EXTENSION.enemyChargeOptions = (scenario, state, charger) =>
   bristlingOptions(scenario, state, charger);
 CITIES_OF_SIGMAR_EXTENSION.enemyAttackOptions = (scenario, state, attacker, mode) =>
@@ -6425,7 +6457,8 @@ function noteForSigmar(ctx: Ctx, player: PlayerId): void {
 /** Once the Marshal's counter-charge is done, and it is in combat, a target may charge. */
 function askForSigmar(ctx: Ctx, player: PlayerId): void {
   const { s, scenario } = ctx;
-  if (s.stack.some((f) => FLUID_RESOLVING.has(f.t))) return;
+  // Also while the counter-charge waits for its roll, under a reaction to it.
+  if (s.stack.some((f) => FLUID_RESOLVING.has(f.t) || f.t === 'chargeRoll')) return;
   for (const eff of [...(s.effects ?? [])]) {
     if (eff.id !== FOR_SIGMAR_PENDING_ID || eff.owner !== player) continue;
     s.effects = (s.effects ?? []).filter((e) => e !== eff);

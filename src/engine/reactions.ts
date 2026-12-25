@@ -171,9 +171,8 @@ export function answerReaction(ctx: Ctx, action: Action): void {
     // under it: the answer rolls it, or not.
     if (s.stack[s.stack.length - 1]?.t !== 'chargeRoll') return;
     const frame = s.stack[s.stack.length - 1] as Extract<Frame, { t: 'chargeRoll' }>;
-    // The charging army's own reactions (Destined for Battle): the opponent's come next, but not
-    // on a Counter-charge, which they are not offered on.
-    if (reaction.trigger.startsWith('ownCharge:') && s.units[frame.unit]!.owner === s.active) {
+    // The charging army's own reactions (Destined for Battle): the opponent's come next.
+    if (reaction.trigger.startsWith('ownCharge:')) {
       offerEnemyChargeReactions(ctx, s.units[frame.unit]!);
       return;
     }
