@@ -56,7 +56,7 @@ Replaying at training time, not in the service, also means the service never has
 
 ## From games to a stronger opponent
 
-1. **The report (RG6).** The NPC's results by its army, the player's army and list, battleplan, side and champion version, with the uncertainty of each; the round and phase where its evaluation fell most in the games it lost; what the winners did there more often than the losers. It is written for the owner to read, and it picks what to train on.
+1. **The report (RG6).** The NPC's results by its army, the player's army and list, battleplan, side and champion version, with the uncertainty of each; the round and phase where its evaluation fell most in the games it lost; what the winners did there more often than the losers. It is written for the owner to read, and it picks what to train on. Built: `pnpm games:fetch`, `pnpm games:digest games/players.json`, then `pnpm games:report games/digests.json` (`src/ai/train/report.ts`). What it said of the first 14 games is in `docs/NPC-HISTORY.md`.
 2. **The lost positions (RG7).** From each lost game, the NPC's own decisions just before the evaluation fell. Each position is played on many times with new dice, with the old and the new champion making the NPC's choices, so one lost game gives dozens of comparisons. Games are split once, by hash: two thirds to train on, one third only for the gate.
    Built (`src/ai/train/lost.ts`), with self-play losses until real ones exist:
    - A lost position is the start of one of the loser's own turns, before anything in it was decided. The two turns after which its evaluation fell most (by 1 VP or more) are kept.

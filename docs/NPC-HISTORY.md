@@ -501,3 +501,20 @@ Champion v6 on both sides, with a deployment phase, against the first list of ea
 | Kairos's list, Changeling  | 32    | 28% v 19%             | -2.9 (4.0)  |
 
 The last two rows are a list made up for the test (Kairos, the Changeling, Pink Horrors and two units of Blue Horrors), each with the rule on and off; no built-in list has Kairos. Neither gain can be told from chance there, and neither rule does harm, so both stay on. Games take as long as before (33 seconds against 29 with the first list, 45 against 44 with the second, on a shared machine).
+
+## What the first 14 games say (RG6, 2026-12-25)
+
+`pnpm games:report` on 14 games from two devices, the person playing Sylvaneth in all of them. The NPC won 1, drew 1 and lost 12, by 42 VP a game on average. Its true win rate lies between 3% and 36%, if the games did not depend on each other; those of one person do, so the range is wider. No army, battleplan but Into the Fire, or version but v4 has enough games to read. v5 and v6 have one each, both lost (19-58, 9-70). The one win was with another list, and the owner says a friend was playing.
+
+In the 12 lost games, a game on average:
+
+|                                                | Person | NPC  |
+| ---------------------------------------------- | ------ | ---- |
+| VP from Battle Tactics                         | 19.2   | 1.7  |
+| VP for more objectives than the opponent       | 16.0   | 1.3  |
+| Objectives held as round 2 starts              | 2.8    | 1.3  |
+| Points of units lost, whole game               | 618    | 1840 |
+| Points of units lost in the person's own turns | 170    | 1401 |
+
+- **It is decided in the first round.** In 10 of the 12 the NPC's position fell most in the person's first turn, by 38 VP: objectives (26) and VP (11).
+- **The NPC loses almost its whole army**, most of it in the person's combat phases of rounds 1 to 3. The note of 2026-12-22 that points alive stay level until round 3 was wrong. It read the evaluation's `aliveShare`, which leaves destroyed units out of the sum: `unitsOf` returns only units on the battlefield, so a unit lost whole costs the NPC nothing, and finishing off a damaged enemy unit raises the enemy's share. The champion's searches have weighed units that way since v1.
