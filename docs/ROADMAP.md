@@ -32,6 +32,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 14. Lumineth Realm-lords, the tenth faction (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"): plan in `docs/factions/lumineth-realm-lords.md`, tasks LR1 to LR9. **Done 2026-12-23**: all 95 audited abilities implemented, a tournament winner's Aelementor Guardians list built in, the NPC plays it (LR8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 15. Idoneth Deepkin, the eleventh faction (owner, 2026-12-23: "followed by Idoneth Deepkin"): plan in `docs/factions/idoneth-deepkin.md`, tasks ID1 to ID8. **Done 2026-12-23**: all 78 audited abilities implemented, a tournament list built in, the NPC plays it (ID8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 16. Flesh-eater Courts, the twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have nothing"): plan in `docs/factions/flesh-eater-courts.md`, tasks FE1 to FE8. **Done 2026-12-24**: all 104 audited abilities implemented, a tournament list built in, the NPC plays it (FE8). The owner plays one game with it on a phone; each issue becomes a backlog task.
+17. Ironjawz, the thirteenth faction (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"): plan in `docs/factions/ironjawz.md`, tasks IJ1 to IJ8. IJ1 to IJ7 done 2026-12-25: all 75 audited abilities implemented, a tournament list built in. The NPC's own plan (IJ8) is next.
 
 ## Army lists
 
@@ -44,3 +45,4 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 - **Lumineth Realm-lords:** Aelementor Guardians, an undefeated tournament list of late October 2026 (2000 points, 40 models). In `src/data/lists.ts`.
 - **Idoneth Deepkin:** Akhelian Beastmasters, 6 wins of 8 at the World Championships of early December 2026, less ten Namarti Reavers to fit the December 2026 points (2000 points, 37 models). In `src/data/lists.ts`.
 - **Flesh-eater Courts:** The Royal Hunt, 6 wins of 8 at the World Championships of early December 2026 (1920 points at the December 2026 prices, 130 models). In `src/data/lists.ts`.
+- **Ironjawz:** Ironjawz Brawl, 6 wins of 8 at the World Championships of early December 2026 (2000 points at the December 2026 prices, 36 models). In `src/data/lists.ts`.

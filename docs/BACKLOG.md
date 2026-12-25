@@ -52,6 +52,13 @@ New factions with all their rules (owner, 2026-12-16: "add a new agent that adds
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Blades of Khorne.
 
+### IJ8 The NPC plays Ironjawz
+
+- **After** IJ7 (IJ0 to IJ7 are done: `docs/factions/ironjawz.md`)
+- **Tier**: sonnet+review (agent `aos-faction`)
+- **Touches**: ai, docs
+- **Done when**: playbook step 5 for Ironjawz, measured against no plan of its own on fresh seeds against every army, with the result in `docs/NPC-HISTORY.md`.
+
 ### FW1 December 2026 battlescroll for the new factions
 
 - **After** BSData (and the fork the data is pinned to) carries the December 2026 battlescroll; points and rules come only from the data (`data/SOURCE.md`), never from GW's PDFs

@@ -17,6 +17,7 @@ import {
   profileOf,
   unitsWithin,
 } from '../../engine/query.js';
+import { isUnitVisible } from '../../engine/terrain.js';
 import type { GameState, PlayerId, Scenario, UnitState } from '../../engine/types.js';
 import {
   carriers,
@@ -577,7 +578,9 @@ activated(
     targets: (scenario, state, unit) =>
       byPoints(
         scenario,
-        auraUnits(scenario, state, unit).filter((u) => has(scenario, u, INFANTRY)),
+        auraUnits(scenario, state, unit).filter(
+          (u) => has(scenario, u, INFANTRY) && isUnitVisible(scenario, state, unit, u),
+        ),
       ),
     use: (ctx, unit, target) => {
       const name = 'Power of da Great Green God';
