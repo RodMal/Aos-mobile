@@ -1,4 +1,5 @@
 /** Assigning weapons to targets for shooting and fighting. Pure. */
+import { oneOfEachGroup } from '../../engine/index.js';
 import type { Allocation, UnitId, WeaponTargets } from '../../engine/index.js';
 
 /** Target per weapon id; null leaves the weapon unused. */
@@ -17,7 +18,15 @@ export function bestPlan(options: readonly WeaponTargets[]): AttackPlan {
       if (!best || t.expectedDamage > best.dmg) best = { unit: t.unit, dmg: t.expectedDamage };
     plan[o.weaponId] = best?.unit ?? null;
   }
-  return plan;
+  return onePerGroup(plan, options);
+}
+
+/** Only one weapon of a group attacks at a time: the one with the most expected damage is kept. */
+function onePerGroup(plan: AttackPlan, options: readonly WeaponTargets[]): AttackPlan {
+  const kept = new Set(oneOfEachGroup(options, toAllocations(plan)).map((a) => a.weaponId));
+  return Object.fromEntries(
+    Object.entries(plan).map(([id, target]) => [id, kept.has(id) ? target : null]),
+  );
 }
 
 /** Points every weapon that can reach `target` at it; other weapons keep their target. */
@@ -28,15 +37,23 @@ export function assignAll(
 ): AttackPlan {
   const next = { ...plan };
   for (const o of options) if (o.targets.some((t) => t.unit === target)) next[o.weaponId] = target;
-  return next;
+  return onePerGroup(next, options);
 }
 
+/** Aims one weapon; the others of its group, which cannot attack with it, are put away. */
 export function setWeaponTarget(
   plan: AttackPlan,
+  options: readonly WeaponTargets[],
   weaponId: string,
   target: UnitId | null,
 ): AttackPlan {
-  return { ...plan, [weaponId]: target };
+  const group = options.find((o) => o.weaponId === weaponId)?.exclusive;
+  const others = target && group ? options.filter((o) => o.exclusive === group) : [];
+  return {
+    ...plan,
+    ...Object.fromEntries(others.map((o) => [o.weaponId, null])),
+    [weaponId]: target,
+  };
 }
 
 export function toAllocations(plan: AttackPlan): Allocation[] {
@@ -48,8 +65,11 @@ export function toAllocations(plan: AttackPlan): Allocation[] {
 /** Every unit some weapon can target, with the expected damage if all weapons that can, do. */
 export function targetSummary(options: readonly WeaponTargets[]): Map<UnitId, number> {
   const out = new Map<UnitId, number>();
-  for (const o of options)
-    for (const t of o.targets) out.set(t.unit, (out.get(t.unit) ?? 0) + t.expectedDamage);
+  const units = new Set(options.flatMap((o) => o.targets.map((t) => t.unit)));
+  for (const unit of units) {
+    const damage = planDamage(assignAll(emptyPlan(options), options, unit), options);
+    out.set(unit, damage.get(unit) ?? 0);
+  }
   return out;
 }
 

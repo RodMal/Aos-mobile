@@ -85,6 +85,7 @@ import {
   unitWhollyWithin,
   combatTargets,
 } from '../../engine/query.js';
+import { rampageSwallowed } from '../../engine/rampage.js';
 import { EMERGE_GAP } from '../../engine/relocate.js';
 import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -2482,6 +2483,7 @@ function useCoolTempers(ctx: Ctx, player: PlayerId): void {
   if (!unit) return;
   markArmyUsed(ctx.s, player, COOL_TEMPERS_ID);
   markUsed(unit, COOL_TEMPERS_ID);
+  if (rampageSwallowed(ctx, unit)) return;
   const them = ctx.s.players[opponent(player)];
   them.furyLevel = clampFury(Math.max(0, (them.furyLevel ?? 0) - 1));
   note(ctx, `Cool Tempers: the opponent's fury level falls to ${them.furyLevel}.`);

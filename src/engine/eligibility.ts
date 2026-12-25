@@ -13,6 +13,7 @@ import {
 } from './abilities/effects.js';
 import { hasMagicOption } from './abilities/magic.js';
 import { weaponTargets } from './combat.js';
+import { oneOfEachGroup } from './modelWeapons.js';
 import {
   CHARGE_END_RANGE,
   DIST_EPS,
@@ -316,7 +317,7 @@ export function coveringFireAllocations(
       allocations.push({ weaponId: wt.weaponId, target: legalClosest[0]!.unit });
     }
   }
-  return allocations;
+  return oneOfEachGroup(wts, allocations);
 }
 
 export function canMagicalIntervention(

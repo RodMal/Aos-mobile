@@ -754,6 +754,43 @@ export const IRONJAWZ_BRAWL: ArmyList = {
   factionTerrain: 'Bossrokk Tower',
 };
 
+/**
+ * The default Kruleboyz list (KB2). The owner has none, so it is a strong tournament list, as for
+ * Lumineth, Idoneth and Flesh-eater Courts: 5 wins of 8 at the World Championships of early December
+ * 2026, all five of them major, against the hardest opponents of the event's Kruleboyz. It is exactly
+ * 2000 points at the December 2026 prices (Sly 'Un went from 10 to 20).
+ */
+export const KRULEBOYZ_TROPHY_FINGA: ArmyList = {
+  id: 'kruleboyz-trophy-finga',
+  title: 'Kruleboyz: Trophy Finga',
+  faction: 'kruleboyz',
+  formation: 'Trophy Finga',
+  spellLore: 'Lore of the Swamp',
+  manifestationLore: 'Manifestations of Gorkamorka',
+  tacticCards: ['Blazing Onslaught', 'Burning for Vengeance'],
+  units: [
+    { name: 'Kragnos, the End of Empires', regiment: 0, general: true },
+    {
+      name: 'Breaka-boss on Mirebrute Troggoth',
+      regiment: 0,
+      enhancements: ["Sly 'Un", "Mork's Eye Pebble"],
+    },
+    { name: 'Hobgrot Slittaboss', regiment: 0 },
+    { name: 'Hobgrot Slittaz', regiment: 0 },
+    { name: 'Man-skewer Boltboyz', regiment: 0 },
+    { name: 'Gobsprakk, the Mouth of Mork', regiment: 1 },
+    { name: 'Breaka-boss on Mirebrute Troggoth', regiment: 1 },
+    {
+      name: 'Killaboss on Corpse-rippa Vulcha',
+      regiment: 2,
+      enhancements: ['Slippery Skumbag'],
+    },
+    { name: 'Breaka-boss on Mirebrute Troggoth', regiment: 3 },
+    { name: 'Killaboss on Great Gnashtoof (Scourge of Aqshy)', regiment: 4 },
+  ],
+  factionTerrain: 'Skaregob Totem',
+};
+
 /** The lists the picker offers before any saved list: every one must stay legal (I121). */
 export const BUILT_IN_LISTS: ArmyList[] = [
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -769,6 +806,7 @@ export const BUILT_IN_LISTS: ArmyList[] = [
   IDONETH_AKHELIAN_BEASTMASTERS,
   FLESH_EATER_COURTS_ROYAL_HUNT,
   IRONJAWZ_BRAWL,
+  KRULEBOYZ_TROPHY_FINGA,
 ];
 
 /**

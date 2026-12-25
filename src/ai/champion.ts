@@ -374,13 +374,24 @@ function wholeUnitTargets(
 ): Allocation[][] {
   const options = engine.targetOptions(state, unit.id, mode);
   if (options.length === 0) return [];
-  const totals = new Map<string, number>();
-  for (const t of options[0]!.targets) totals.set(t.unit, 0);
+  // Weapons of which only one attacks at a time count as one: the best of them at each enemy.
+  const byGroup = new Map<string, typeof options>();
   for (const w of options) {
+    const key = w.exclusive ?? w.weaponId;
+    byGroup.set(key, [...(byGroup.get(key) ?? []), w]);
+  }
+  const groups = [...byGroup.values()];
+  const best = (group: typeof options, id: string) =>
+    group
+      .flatMap((w) => w.targets.filter((t) => t.unit === id).map((t) => ({ w, t })))
+      .sort((a, b) => b.t.expectedDamage - a.t.expectedDamage)[0];
+  const totals = new Map<string, number>();
+  for (const w of options) for (const t of w.targets) totals.set(t.unit, 0);
+  for (const group of groups) {
     for (const id of [...totals.keys()]) {
-      const t = w.targets.find((x) => x.unit === id);
-      if (!t) totals.delete(id);
-      else totals.set(id, totals.get(id)! + t.expectedDamage);
+      const hit = best(group, id);
+      if (!hit) totals.delete(id);
+      else totals.set(id, totals.get(id)! + hit.t.expectedDamage);
     }
   }
   const rank = (id: string, dmg: number): number => {
@@ -393,7 +404,7 @@ function wholeUnitTargets(
   return [...totals.entries()]
     .sort((a, b) => rank(b[0], b[1]) - rank(a[0], a[1]) || (a[0] < b[0] ? -1 : 1))
     .slice(0, max)
-    .map(([id]) => options.map((w) => ({ weaponId: w.weaponId, target: id })));
+    .map(([id]) => groups.map((g) => ({ weaponId: best(g, id)!.w.weaponId, target: id })));
 }
 
 const sameAllocations = (a: readonly Allocation[], b: readonly Allocation[]): boolean =>

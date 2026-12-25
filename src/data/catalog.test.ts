@@ -28,6 +28,7 @@ describe('game data', () => {
     expect(FACTIONS['idoneth-deepkin'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS['flesh-eater-courts'].dataVersion).toBe(DATA_VERSION);
     expect(FACTIONS.ironjawz.dataVersion).toBe(DATA_VERSION);
+    expect(FACTIONS.kruleboyz.dataVersion).toBe(DATA_VERSION);
   });
 
   it('matches the schemas', () => {
@@ -45,6 +46,7 @@ describe('game data', () => {
       FACTIONS['idoneth-deepkin'],
       FACTIONS['flesh-eater-courts'],
       FACTIONS.ironjawz,
+      FACTIONS.kruleboyz,
       UNIVERSAL,
     ]) {
       expect(FactionSchema.safeParse(faction).success, faction.name).toBe(true);
@@ -69,6 +71,7 @@ describe('game data', () => {
       FACTIONS['idoneth-deepkin'],
       FACTIONS['flesh-eater-courts'],
       FACTIONS.ironjawz,
+      FACTIONS.kruleboyz,
       UNIVERSAL,
     ]) {
       for (const w of faction.warscrolls) {
@@ -175,6 +178,32 @@ describe('parsing', () => {
     const lores = LORES.map((l) => l.name);
     for (const name of ['Lore of the Weird', 'Warbeats', 'Manifestations of Gorkamorka'])
       expect(lores).toContain(name);
+  });
+
+  it('holds the whole Kruleboyz range, its own lores included (KB1)', () => {
+    const f = FACTIONS.kruleboyz;
+    expect(f.warscrolls.length).toBe(25);
+    expect(f.warscrolls.flatMap((w) => w.abilities).length).toBe(60);
+    expect(f.battleTraits.map((t) => t.name)).toEqual([
+      'Dirty Tricks',
+      'Venom-encrusted Weapons',
+      'Lethal Surprise',
+      "Sneaky Sneakin'",
+      'Noisy Racket',
+    ]);
+    expect(f.battleFormations.map((x) => x.name)).toEqual([
+      'Light Finga',
+      'Trophy Finga',
+      'Kruleboyz Klaw',
+      'Middul Finga',
+    ]);
+    expect(f.enhancements.map((t) => [t.name, t.options.length])).toEqual([
+      ['Heroic Traits', 3],
+      ['Artefacts of Power', 6],
+      ['Monstrous Traits', 3],
+    ]);
+    for (const lore of ['Lore of the Swamp', 'Manifestations of Gorkamorka'])
+      expect(LORES.find((l) => l.name === lore)?.abilities.length, lore).toBe(3);
   });
 
   it('holds the whole Flesh-eater Courts range, its own lores included (FE1)', () => {
