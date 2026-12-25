@@ -100,7 +100,7 @@ import {
 } from './heuristics.js';
 import { nearOwnMaelstrom } from './maelstrom.js';
 import { DECISION_NODES, type StepMeter } from './budget.js';
-import { evaluate, features } from './evaluate.js';
+import { evaluate, features, healthWeight } from './evaluate.js';
 import { opponentPolicy } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
 import { hasChargeRoom, moveTowards, sweepPlacement } from './placement.js';
@@ -635,7 +635,7 @@ function positionValue(
   opts: ScoreOpts = {},
 ): number {
   const them = opponent(player);
-  const aliveWeight = config.weights.aliveShare ?? 15;
+  const aliveWeight = healthWeight(config.weights);
   const rageValue = prior(config, 'heroRageValue', 0.05);
   let v =
     evaluate(config.weights, features(engine, state, player)) +

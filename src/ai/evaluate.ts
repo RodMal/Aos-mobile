@@ -37,6 +37,8 @@ export const FEATURE_NAMES = [
   'threatBalance',
   /** Battle Tactics whoever's turn it is would score if it ended now (RG9). */
   'tacticMet',
+  /** `aliveShare` with the destroyed units counted in the army (RG10). */
+  'armyShare',
 ] as const;
 
 export type FeatureName = (typeof FEATURE_NAMES)[number];
@@ -57,14 +59,21 @@ function objectiveVp(state: GameState, player: PlayerId, scenario: Scenario): nu
   return vp * turnsLeft(scenario, state, player);
 }
 
-/** Share of the army's points still alive: each unit counts by the health it has left. */
-function aliveShare(scenario: Scenario, state: GameState, player: PlayerId): number {
+/**
+ * Share of the points of the units on the battlefield still alive: each unit counts by the
+ * health it has left. With `whole`, the share of the whole army: destroyed units count 0 and
+ * units in reserve count in full.
+ */
+function aliveShare(scenario: Scenario, state: GameState, player: PlayerId, whole = false): number {
   let total = 0;
   let alive = 0;
-  for (const u of unitsOf(state, player)) {
+  for (const id of state.unitOrder) {
+    const u = state.units[id]!;
+    if (u.owner !== player || (!whole && u.status !== 'battlefield')) continue;
     const p = profileOf(scenario, u);
     if (p.isFactionTerrain || p.isManifestation) continue;
     total += p.points;
+    if (u.status === 'destroyed') continue;
     const full = u.models.length * p.health;
     const left = Math.max(0, aliveCount(u) * p.health - u.damage);
     alive += full > 0 ? p.points * (left / full) : 0;
@@ -164,7 +173,13 @@ export function features(engine: Engine, state: GameState, player: PlayerId): nu
     tacticProgress(sc, state, player) - tacticProgress(sc, state, them),
     threat(sc, state, player) - threat(sc, state, them),
     tacticMet(sc, state, player) - tacticMet(sc, state, them),
+    aliveShare(sc, state, player, true) - aliveShare(sc, state, them, true),
   ];
+}
+
+/** VP the whole army's health is worth to the NPC, by whichever feature counts it. */
+export function healthWeight(weights: Weights): number {
+  return (weights.aliveShare ?? 0) + (weights.armyShare ?? 0) || 15;
 }
 
 /** The weighted sum of a feature list; a feature with no weight counts 0. */

@@ -144,6 +144,7 @@ const PARTS: Readonly<Record<FeatureName, string>> = {
   vpDiff: 'VP',
   objectiveVpToCome: 'objectives held',
   aliveShare: 'health of its units',
+  armyShare: 'units lost',
   tacticProgress: 'Battle Tactics',
   tacticMet: 'a Battle Tactic about to score',
   threatBalance: 'damage it can still do',

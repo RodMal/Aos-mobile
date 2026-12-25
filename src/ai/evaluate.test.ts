@@ -77,6 +77,18 @@ describe('position evaluation', () => {
     expect(score(s)).toBeGreaterThan(before);
   });
 
+  it('counts a destroyed unit as lost in armyShare, not in aliveShare', () => {
+    const s = editable(mid);
+    const u = liveEnemy(s);
+    for (const m of u.models) m.alive = false;
+    u.status = 'destroyed';
+    expect(score(s, only('armyShare'))).toBeGreaterThan(score(editable(mid), only('armyShare')));
+    // A unit set up in reserve is still part of the army.
+    const r = editable(mid);
+    liveEnemy(r).status = 'reserve';
+    expect(score(r, only('armyShare'))).toBeCloseTo(score(editable(mid), only('armyShare')));
+  });
+
   it('scores higher when an objective is newly controlled', () => {
     const s = editable(mid);
     for (const o of s.objectives) o.controller = null;
