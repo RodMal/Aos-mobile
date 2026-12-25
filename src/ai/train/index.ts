@@ -26,6 +26,7 @@ import { selfPlay, type OrderCounts, type Position, type SelfPlayOptions } from 
 
 export { carryForward } from './carry.js';
 export type { GameDigest } from './digest.js';
+export { reportGames, reportText, type DigestEntry, type GamesReport } from './report.js';
 export { everyMatchup, matchupEngine, matchupOf, type ListPair } from './engines.js';
 export {
   ownerGamePositions,
