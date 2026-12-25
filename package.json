@@ -31,7 +31,8 @@
     "e2e:port": "tsx scripts/e2e-port.ts",
     "game-hashes": "tsx scripts/game-hashes.ts",
     "games:fetch": "tsx scripts/games-fetch.ts",
-    "games:digest": "tsx scripts/games-digest.ts"
+    "games:digest": "tsx scripts/games-digest.ts",
+    "games:report": "tsx scripts/games-report.ts"
   },
   "dependencies": {
     "react": "19.3.1",

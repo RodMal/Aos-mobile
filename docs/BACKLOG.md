@@ -70,17 +70,10 @@ Done for every other army (I299, I1250). These two have only the prices the owne
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
-
-### RG6 The report on what beats the NPC
-
-- **Tier**: sonnet
-- **Touches**: ai, scripts, docs
-- **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
 ### RG8 Sparring partners from real lists and habits
 
-- **After RG6, RG7**
 - **Tier**: opus
 - **Touches**: ai
 - **Done when**: training rotates over real lists and over policies built from groups of winning players, with no device above a quarter of the weight once four devices have sent games; the gate reports the new champion against each partner; a challenger trained this way is measured and ships only if it passes.
