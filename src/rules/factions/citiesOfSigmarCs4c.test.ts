@@ -124,6 +124,83 @@ describe('Cities of Sigmar battle traits, formations and enhancements (CS4c)', (
     expect(checked).toBe(true);
   });
 
+  it('Sound the Attack is asked on a Counter-charge of a unit under orders, before the roll (I1103)', () => {
+    const { engine, fresh, named, enemyOf, order, scenario } = setup(COS_LIST);
+    const s = fresh();
+    const cav = named(s, 'Freeguild Cavaliers');
+    const foe = enemyOf(s);
+    keepOnly(s, [cav.id, foe.id]);
+    placeUnit(scenario, s, cav.id, 20, 20);
+    placeUnit(scenario, s, foe.id, 20, 30, 180);
+    s.phase = 'charge';
+    s.active = 1;
+    s.stack = [];
+    s.players[0].cp = 4;
+    s.players[1].rageDice = 0;
+    const counter = (from: GameState) =>
+      engine.apply(engine.apply(from, { t: 'pass' }).state, {
+        t: 'command',
+        command: 'counterCharge',
+        unit: cav.id,
+      });
+    // Not under orders: rolled at once.
+    expect(counter(s).events.some((e) => e.t === 'chargeRoll')).toBe(true);
+    order(s, cav);
+    const asked = counter(s);
+    expect(asked.events.some((e) => e.t === 'chargeRoll')).toBe(false);
+    expect(engine.decision(asked.state)).toMatchObject({
+      kind: 'reaction',
+      player: 0,
+      trigger: `ownCharge:${cav.id}`,
+      options: [{ abilityId: SOUND_THE_ATTACK_ID, unit: cav.id }],
+    });
+    const use = { t: 'ability' as const, unit: cav.id, abilityId: SOUND_THE_ATTACK_ID };
+    const r = engine.apply(asked.state, use);
+    const raw = r.events.find((e) => e.t === 'roll' && e.label === 'Charge roll');
+    const charge = r.events.find((e) => e.t === 'chargeRoll');
+    if (charge?.t !== 'chargeRoll') throw new Error('no charge roll');
+    if (raw?.t === 'roll') expect(charge.dice).toEqual(Array(2).fill(Math.max(...raw.dice)));
+    else expect(charge.dice[0]).toBe(charge.dice[1]);
+    expect(r.state.players[0].usedOncePerTurn).toContain(SOUND_THE_ATTACK_ID);
+    // Declined: an ordinary roll, and the use is kept.
+    const kept = engine.apply(asked.state, { t: 'pass' });
+    expect(kept.events.some((e) => e.t === 'chargeRoll')).toBe(true);
+    expect(kept.state.players[0].usedOncePerTurn ?? []).not.toContain(SOUND_THE_ATTACK_ID);
+  });
+
+  it('Bristling Attitude is offered against an enemy Counter-charge (I1103)', () => {
+    const { engine, fresh, named, enemyOf, scenario } = setup(
+      list('Collegiate Exemplars', { 'Fusil-Major on Ogor Warhulk': 'Bristling Attitude' }),
+    );
+    const s = fresh();
+    const general = named(s, 'Fusil-Major');
+    const foe = enemyOf(s);
+    keepOnly(s, [general.id, foe.id]);
+    placeUnit(scenario, s, general.id, 20, 20);
+    placeUnit(scenario, s, foe.id, 20, 30, 180);
+    s.phase = 'charge';
+    s.active = 0;
+    s.stack = [];
+    s.players[0].rageDice = 2;
+    s.players[1].cp = 4;
+    const offer = engine.apply(s, { t: 'pass' }).state;
+    const asked = engine.apply(offer, { t: 'command', command: 'counterCharge', unit: foe.id });
+    expect(asked.events.some((e) => e.t === 'chargeRoll')).toBe(false);
+    expect(engine.decision(asked.state)).toMatchObject({
+      kind: 'reaction',
+      player: 0,
+      trigger: `charge:${foe.id}`,
+      options: [{ abilityId: BRISTLING_ATTITUDE_ID, unit: general.id }],
+    });
+    const r = engine.apply(asked.state, {
+      t: 'ability',
+      unit: general.id,
+      abilityId: BRISTLING_ATTITUDE_ID,
+    });
+    expect(r.events.some((e) => e.t === 'chargeRoll')).toBe(true);
+    expect(r.state.players[0].rageDice).toBe(0);
+  });
+
   it(`Throngs of the Faithful (${THRONGS_OF_THE_FAITHFUL_ID}): +1 to wound for Sigmarite combat attacks on the enemy that fights`, () => {
     const { fresh, ctxOf, named, enemyOf, scenario } = setup(list('Zealous Hordes', {}));
     const s = fresh();

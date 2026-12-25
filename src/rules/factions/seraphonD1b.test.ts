@@ -498,6 +498,24 @@ describe('Gauntlet of Serpents (717d-6934-a055-1cb2)', () => {
     ).toBe(false);
   });
 
+  it('is offered against a Counter-charge too, and Avoid the Serpents ends it (I1103)', () => {
+    const s = arena({ [BASTILADON]: [30, 44, 0], [BELTHANOS]: [30, 30, 0] }, 'charge', 0);
+    s.players[1].cp = 4;
+    const offer = engine.apply(s, { t: 'pass' }).state;
+    const counter = { t: 'command' as const, command: 'counterCharge' as const, unit: BELTHANOS };
+    const asked = engine.apply(offer, counter).state;
+    expect(engine.decision(asked)).toMatchObject({ kind: 'reaction', player: 0 });
+    expect(packOptions(asked, 0)).toEqual([GAUNTLET_OF_SERPENTS_ID]);
+    const picked = engine.apply(asked, use(BASTILADON, GAUNTLET_OF_SERPENTS_ID)).state;
+    expect(engine.decision(picked)).toMatchObject({ kind: 'packChoice', player: 1 });
+    const avoid = engine.apply(picked, { t: 'choose', value: 'avoid' });
+    expect(avoid.events.some((e) => e.t === 'chargeRoll')).toBe(false);
+    expect(avoid.state.units[BELTHANOS]!.charged).toBe(false);
+    expect(avoid.state.phase).not.toBe('charge'); // the enemy's charge phase goes on to its end
+    const brave = engine.apply(picked, { t: 'choose', value: 'brave' });
+    expect(brave.events.some((e) => e.t === 'chargeRoll')).toBe(true);
+  });
+
   it('Brave the Serpents: the charge is rolled, then a dice per point of the roll, 4+ is 1 mortal damage', () => {
     const r = engine.apply(used(), { t: 'choose', value: 'brave' });
     const charge = r.events.find((e) => e.t === 'chargeRoll');

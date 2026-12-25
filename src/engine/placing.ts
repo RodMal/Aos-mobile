@@ -424,9 +424,21 @@ export function declareCharge(ctx: Ctx, unitId: UnitId): void {
     illegal('That unit cannot charge now.');
   const unit = s.units[unitId]!;
   unit.chargeDeclared = true;
-  // The charging army's own reactions come first (Destined for Battle); the opponent's are
-  // offered once they are answered (`answerReaction`).
-  const own = packOwnChargeOptions(ctx.scenario, s, unit);
+  offerChargeReactions(ctx, unit);
+}
+
+/**
+ * The reactions to the charge `unit` has just declared, a Counter-charge too, then its roll. The
+ * charging army's own come first (Destined for Battle, and `core`); the opponent's are offered once
+ * they are answered (`answerReaction`).
+ */
+export function offerChargeReactions(
+  ctx: Ctx,
+  unit: UnitState,
+  core: readonly ReactionOption[] = [],
+): void {
+  const { s } = ctx;
+  const own = [...core, ...packOwnChargeOptions(ctx.scenario, s, unit)];
   if (own.length > 0) {
     s.stack.push({ t: 'chargeRoll', unit: unit.id });
     s.stack.push({

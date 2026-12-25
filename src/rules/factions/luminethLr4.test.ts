@@ -8,6 +8,7 @@ import {
   unitGrants,
 } from '../../engine/abilities/effects.js';
 import { allocateDamage } from '../../engine/damage.js';
+import { createEngine } from '../../engine/index.js';
 import { powerThroughTargets } from '../../engine/eligibility.js';
 import { drawnFootprints, profileOf, unitDistance, unitFootprints } from '../../engine/query.js';
 import { placeUnit } from '../../engine/test-helpers.js';
@@ -530,5 +531,26 @@ describe('Lumineth flawless manoeuvres (LR4)', () => {
     expect(kit.mods(s, WARDENS, DRYADS)).toEqual(['wound:Dazzling Phalanx=1']);
     expect(kit.mods(s, WARDENS, DURTHU)).toEqual([]);
     expect(unitDistance(scenario, s.units[WARDENS]!, s.units[DRYADS]!)).toBeLessThan(9);
+  });
+
+  it('Dazzling Phalanx is offered against a Counter-charge too (I1103)', () => {
+    const engine = createEngine(scenario);
+    const s = kit.fresh([WARDENS, DRYADS], 'charge', 0);
+    kit.near(s, WARDENS, DRYADS, 8);
+    s.players[0].rageDice = 1;
+    s.players[1].cp = 4;
+    const offer = engine.apply(s, { t: 'pass' }).state;
+    const counter = { t: 'command' as const, command: 'counterCharge' as const, unit: DRYADS };
+    const asked = engine.apply(offer, counter);
+    expect(asked.events.some((e) => e.t === 'chargeRoll')).toBe(false);
+    expect(engine.decision(asked.state)).toMatchObject({
+      kind: 'reaction',
+      player: 0,
+      options: [{ abilityId: LR.DAZZLING_PHALANX_ID, unit: WARDENS }],
+    });
+    const use = { t: 'ability' as const, unit: WARDENS, abilityId: LR.DAZZLING_PHALANX_ID };
+    const r = engine.apply(asked.state, use);
+    expect(r.events.some((e) => e.t === 'chargeRoll')).toBe(true);
+    expect(kit.mods(r.state, WARDENS, DRYADS)).toEqual(['wound:Dazzling Phalanx=1']);
   });
 });

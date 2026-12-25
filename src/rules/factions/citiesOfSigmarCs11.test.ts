@@ -1052,6 +1052,31 @@ describe("Cities of Sigmar 'For Sigmar, For Glory!' (CS11r)", () => {
     expect(getAbility(FOR_SIGMAR_ID)?.name).toBe("'For Sigmar, For Glory!'");
   });
 
+  it('keeps waiting while the counter-charge waits for its roll under a reaction (I1103)', () => {
+    const { scenario, fresh, named, foes, ctxOf } = setup(CAV_LIST);
+    const s = fresh();
+    const marshal = named(s, 'Freeguild Cavalier-Marshal');
+    const cav = named(s, 'Freeguild Cavaliers');
+    const enemy = foes(s)[0]!;
+    keepOnly(s, [marshal.id, cav.id, enemy.id]);
+    placeUnit(scenario, s, enemy.id, 10, 10);
+    placeUnit(scenario, s, marshal.id, 30, 30);
+    placeUnit(scenario, s, cav.id, 36, 30);
+    s.active = 1;
+    s.phase = 'charge';
+    EXT.afterAction!(
+      ctxOf(s, [{ t: 'command', player: 0, command: 'counterCharge', unit: marshal.id }]),
+      0,
+    );
+    const noted = (s.effects ?? []).length;
+    s.stack = [{ t: 'chargeRoll', unit: marshal.id }];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect((s.effects ?? []).length).toBe(noted);
+    s.stack = [];
+    EXT.afterActionChoices!(ctxOf(s), 0);
+    expect((s.effects ?? []).length).toBe(noted - 1);
+  });
+
   it('is not asked when the Marshal ends out of combat', () => {
     const { scenario, fresh, named, foes, ctxOf } = setup(CAV_LIST);
     const s = fresh();
