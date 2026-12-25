@@ -8,7 +8,7 @@
  * Armies: `sylvaneth`, `seraphon`, `sunclaw`, `dok`, `cos`, `ogor` (Maw-Cult Fanatics, OM8),
  * `khorne` (Khornate Legion, BK8), `khazalite` (Boats and Hoes, KH8), `nighthaunt` (Quicksilver Gheists, NH8),
  * `lumineth` (Aelementor Guardians, LR8), `idoneth` (Akhelian Beastmasters, ID8), `fec` (Flesh-eater
- * Courts, The Royal Hunt, FE8), `tzeentch` (Malevolent Schemers, DT8).
+ * Courts, The Royal Hunt, FE8), `kruleboyz` (Trophy Finga, KB8), `tzeentch` (Malevolent Schemers, DT8).
  *
  * `seraphon` is the owner's Raptadon Hunters list (`SIM_LISTS`, D1h); `sunclaw` is the earlier
  * Sunclaw Starhost list (`SERAPHON_SUNCLAW_STARHOST`).
@@ -26,6 +26,7 @@ import {
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
   DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
   FLESH_EATER_COURTS_ROYAL_HUNT,
+  KRULEBOYZ_TROPHY_FINGA,
   IDONETH_AKHELIAN_BEASTMASTERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   LUMINETH_AELEMENTOR_GUARDIANS,
@@ -73,6 +74,7 @@ const LIST_KEYS: Record<string, [string, ArmyList]> = {
   lumineth: ['Lumineth Realm-lords', LUMINETH_AELEMENTOR_GUARDIANS],
   idoneth: ['Idoneth Deepkin', IDONETH_AKHELIAN_BEASTMASTERS],
   fec: ['Flesh-eater Courts', FLESH_EATER_COURTS_ROYAL_HUNT],
+  kruleboyz: ['Kruleboyz', KRULEBOYZ_TROPHY_FINGA],
 };
 const lists = (args.LISTS ?? 'sylvaneth,seraphon').split(',').map((k) => {
   const l = LIST_KEYS[k];
