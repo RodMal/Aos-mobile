@@ -320,7 +320,7 @@ describe('Ogor Mawtribes battle formations (OM5)', () => {
     ).toEqual([]);
   });
 
-  it(`Grub's Up, Mateys! (${GRUBS_UP_ID}): Heal (D3) each unit that has used Eat 'Em Alive this battle`, () => {
+  it(`Grub's Up, Mateys! (${GRUBS_UP_ID}): Heal (D3) each unit that has used Eat 'Em Alive this turn`, () => {
     const { scenario, fresh, ctxOf, named, answer, ogorState } = setup('Maw-Cult Fanatics');
     const s = fresh();
     const glut = named(s, 'Gluttons');
@@ -331,7 +331,7 @@ describe('Ogor Mawtribes battle formations (OM5)', () => {
     const ctx0 = ctxOf(editable(s));
     EXT.turnEndChoices!(ctx0, 0);
     expect(ctx0.s.stack).toEqual([]);
-    ogorState(s).ateEver = [glut.id];
+    ogorState(s).ate = [glut.id];
     expect(grubsTargets(scenario, s, 0).map((u) => u.id)).toEqual([glut.id]);
     const ctx = ctxOf(s);
     EXT.turnEndChoices!(ctx, 0);
@@ -344,6 +344,13 @@ describe('Ogor Mawtribes battle formations (OM5)', () => {
     // Once per turn for the army.
     const again = ctxOf(s);
     EXT.turnEndChoices!(again, 0);
+    expect(s.stack).toEqual([]);
+    // A unit that ate in an earlier turn is not healed again until it eats again.
+    s.players[0].usedOncePerTurn = [];
+    s.units[glut.id]!.damage = 3;
+    EXT.startOfTurn!(ctxOf(s), 0);
+    expect(grubsTargets(scenario, s, 0)).toEqual([]);
+    EXT.turnEndChoices!(ctxOf(s), 0);
     expect(s.stack).toEqual([]);
   });
 });

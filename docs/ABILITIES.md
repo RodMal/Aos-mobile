@@ -581,130 +581,130 @@ Audit of 2026-12-16 (task OM2), from `data/factions/ogor-mawtribes.json` at the 
 
 Counts: **122 implemented, 0 partly, 0 missing** (122 rows). These rows are not in the Counts line at the top. Batches: OM4 battle traits and the Mawpit (7), OM5 formations and enhancements (16), OM6 the list's warscrolls (12), OM6b Gutbuster heroes (12), OM6c Gutbuster units and war machines (10), OM6d the Beastclaw Raiders (32), OM6e the 2026 range and named characters (27), OM7 Lore of Gut Magic and Lore of the Everwinter (6). Batches over about 8 rows are split into lettered PRs as they are built.
 
-| Ability                         | Unit or group                               | BSData id           | Status                        | Task |
-| ------------------------------- | ------------------------------------------- | ------------------- | ----------------------------- | ---- |
-| Eat 'Em Alive                   | Battle traits                               | 9f51-0b9d-387e-f209 | Implemented (OM4, I300)       | OM4  |
-| Bull Charge                     | Battle traits                               | af33-ad3b-ecfd-28aa | Implemented (OM4, I301)       | OM4  |
-| Jaws of the Beast               | Battle traits                               | f64a-7291-75dd-646d | Implemented (OM4, I302)       | OM4  |
-| Closing the Jaws                | Battle traits                               | 9488-ba78-79fe-da9a | Implemented (OM4, I302)       | OM4  |
-| Hungry Sinkhole                 | Mawpit (faction terrain)                    | 4afc-abf2-4777-fa14 | Implemented (OM4, I303)       | OM4  |
-| Feed the Maw                    | Mawpit (faction terrain)                    | 0856-aeb1-2830-2553 | Implemented (OM4, I304)       | OM4  |
-| Step Away from the Maw          | Mawpit (faction terrain)                    | 35cf-4d00-b749-7096 | Implemented (OM4, I305)       | OM4  |
-| Feast of Bloodshed              | Hunger-Filled Tribe (formation)             | 3c5d-5de4-0320-8913 | Implemented (OM5, I307)       | OM5  |
-| Smash and Grab                  | Vanguard of the Mawpath (formation)         | c4de-f11d-f9ab-0f61 | Implemented (OM5, I310)       | OM5  |
-| Prowling Predators              | Hinterland Hunters (formation)              | d82f-10d6-702a-eadc | Implemented (OM5, I310)       | OM5  |
-| Grub's Up, Mateys!              | Maw-Cult Fanatics (formation)               | eb4f-7ba2-6a2d-988d | Implemented (OM5, I307)       | OM5  |
-| Leave Not a Morsel              | Heroic Traits                               | aeac-1f3f-e463-c025 | Implemented (OM5, I316)       | OM5  |
-| Dreaded Far and Wide            | Heroic Traits                               | ebcf-81b7-f136-b6db | Implemented (OM5, I308)       | OM5  |
-| The Crusherguts                 | Heroic Traits                               | 21b3-86a4-4748-bcd5 | Implemented (OM5, I315)       | OM5  |
-| A Choice Cut                    | Artefacts of Power                          | 7aab-3be9-e869-af49 | Implemented (OM5, I316)       | OM5  |
-| Rusty Grater                    | Artefacts of Power                          | d002-15f5-a3e3-2289 | Implemented (OM5)             | OM5  |
-| Key to the Larder               | Artefacts of Power                          | 0b6b-1c8b-3b3b-dc36 | Implemented (OM5, I309, I311) | OM5  |
-| Trophy Rack                     | Artefacts of Power                          | f96f-c778-c701-56eb | Implemented (OM5, I309)       | OM5  |
-| Carvalox Hide                   | Artefacts of Power                          | 0137-ba57-4ee0-7ae0 | Implemented (OM5)             | OM5  |
-| Mantle of Entrails              | Artefacts of Power                          | 935a-8605-77e6-9a0f | Implemented (OM5, I312)       | OM5  |
-| Extremely Obstinate             | Monstrous Traits                            | 5722-6058-41d1-56e4 | Implemented (OM5)             | OM5  |
-| Horn Toss                       | Monstrous Traits                            | a94b-92dc-954f-df41 | Implemented (OM5, I313)       | OM5  |
-| Grumpy Alpha                    | Monstrous Traits                            | 0fd4-da4f-3493-2dc8 | Implemented (OM5, I314)       | OM5  |
-| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Implemented (OM6)             | OM6  |
-| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Implemented (OM6, I320)       | OM6  |
-| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Implemented (OM6, I318)       | OM6  |
-| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Implemented (OM6, I319)       | OM6  |
-| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Implemented (OM6)             | OM6  |
-| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Implemented (OM6, I321)       | OM6  |
-| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Implemented (OM6, I321)       | OM6  |
-| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Implemented (OM6)             | OM6  |
-| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Implemented (OM6, I323)       | OM6  |
-| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Implemented (OM6, I323)       | OM6  |
-| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Implemented (OM6, I322)       | OM6  |
-| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Implemented (OM6, I324, I325) | OM6  |
-| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Implemented (OM6b, I327)      | OM6b |
-| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Implemented (OM6b, I328)      | OM6b |
-| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Implemented (OM6b, I339)      | OM6b |
-| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Implemented (OM6b, I329)      | OM6b |
-| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Implemented (OM6b, I330)      | OM6b |
-| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Implemented (OM6b, I330)      | OM6b |
-| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Implemented (OM6b)            | OM6b |
-| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Implemented (OM6b, I331)      | OM6b |
-| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Implemented (OM6b, I331)      | OM6b |
-| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Implemented (OM6b, I331)      | OM6b |
-| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Implemented (OM6b, I332)      | OM6b |
-| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Implemented (OM6b, I333)      | OM6b |
-| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Implemented (OM6c)            | OM6c |
-| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Implemented (OM6c, I339)      | OM6c |
-| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Implemented (OM6c, I334)      | OM6c |
-| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Implemented (OM6c, I335)      | OM6c |
-| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Implemented (OM6c, I335)      | OM6c |
-| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Implemented (OM6c, I336)      | OM6c |
-| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Implemented (OM6c, I339)      | OM6c |
-| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Implemented (OM6c, I339)      | OM6c |
-| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Implemented (OM6c, I337)      | OM6c |
-| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Implemented (OM6c, I338)      | OM6c |
-| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Implemented (OM6d)            | OM6d |
-| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Implemented (OM6d)            | OM6d |
-| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Implemented (OM6d, I343)      | OM6d |
-| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Implemented (OM6d, I340)      | OM6d |
-| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Implemented (OM6d)            | OM6d |
-| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Implemented (OM6d)            | OM6d |
-| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Implemented (OM6d, I348)      | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Implemented (OM6d)            | OM6d |
-| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Implemented (OM6d, I348)      | OM6d |
-| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Implemented (OM6d, I350)      | OM6d |
-| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Implemented (OM6d)            | OM6d |
-| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Implemented (OM6d, I344)      | OM6d |
-| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Implemented (OM6d, I341)      | OM6d |
-| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Implemented (OM6d)            | OM6d |
-| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Implemented (OM6d, I349)      | OM6d |
-| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Implemented (OM6d, I348)      | OM6d |
-| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Implemented (OM6d)            | OM6d |
-| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Implemented (OM6d)            | OM6d |
-| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Implemented (OM6d, I350)      | OM6d |
-| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Implemented (OM6d)            | OM6d |
-| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Implemented (OM6d, I346)      | OM6d |
-| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Implemented (OM6d, I348)      | OM6d |
-| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Implemented (OM6d)            | OM6d |
-| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Implemented (OM6d, I342)      | OM6d |
-| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Implemented (OM6d)            | OM6d |
-| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Implemented (OM6d, I342)      | OM6d |
-| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Implemented (OM6d, I347)      | OM6d |
-| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Implemented (OM6d, I347)      | OM6d |
-| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Implemented (OM6d, I345)      | OM6d |
-| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Implemented (OM6d, I349)      | OM6d |
-| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Implemented (OM6d, I349)      | OM6d |
-| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Implemented (OM6d, I349)      | OM6d |
-| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Implemented (OM6e, I351)      | OM6e |
-| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Implemented (OM6e, I362)      | OM6e |
-| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Implemented (OM6e, I362)      | OM6e |
-| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Implemented (OM6e)            | OM6e |
-| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Implemented (OM6e, I352)      | OM6e |
-| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Implemented (OM6e, I362)      | OM6e |
-| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Implemented (OM6e, I361)      | OM6e |
-| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Implemented (OM6e)            | OM6e |
-| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Implemented (OM6e, I362)      | OM6e |
-| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Implemented (OM6e, I353)      | OM6e |
-| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Implemented (OM6e, I361)      | OM6e |
-| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Implemented (OM6e, I354)      | OM6e |
-| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Implemented (OM6e, I362)      | OM6e |
-| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Implemented (OM6e)            | OM6e |
-| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Implemented (OM6e, I355)      | OM6e |
-| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Implemented (OM6e, I356)      | OM6e |
-| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Implemented (OM6e, I357)      | OM6e |
-| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Implemented (OM6e, I357)      | OM6e |
-| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Implemented (OM6e, I358)      | OM6e |
-| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Implemented (OM6e, I359)      | OM6e |
-| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Implemented (OM6e, I359)      | OM6e |
-| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Implemented (OM6e, I360)      | OM6e |
-| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Implemented (OM6e, I360)      | OM6e |
-| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Implemented (OM6e, I360)      | OM6e |
-| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Implemented (OM6e, I360)      | OM6e |
-| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Implemented (OM6e)            | OM6e |
-| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Implemented (OM6e, I357)      | OM6e |
-| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Implemented (OM7, I363)       | OM7  |
-| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Implemented (OM7, I363)       | OM7  |
-| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Implemented (OM7, I363)       | OM7  |
-| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Implemented (OM7, I363)       | OM7  |
-| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Implemented (OM7, I363)       | OM7  |
-| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Implemented (OM7, I363)       | OM7  |
+| Ability                         | Unit or group                               | BSData id           | Status                         | Task |
+| ------------------------------- | ------------------------------------------- | ------------------- | ------------------------------ | ---- |
+| Eat 'Em Alive                   | Battle traits                               | 9f51-0b9d-387e-f209 | Implemented (OM4, I300)        | OM4  |
+| Bull Charge                     | Battle traits                               | af33-ad3b-ecfd-28aa | Implemented (OM4, I301)        | OM4  |
+| Jaws of the Beast               | Battle traits                               | f64a-7291-75dd-646d | Implemented (OM4, I302)        | OM4  |
+| Closing the Jaws                | Battle traits                               | 9488-ba78-79fe-da9a | Implemented (OM4, I302)        | OM4  |
+| Hungry Sinkhole                 | Mawpit (faction terrain)                    | 4afc-abf2-4777-fa14 | Implemented (OM4, I303)        | OM4  |
+| Feed the Maw                    | Mawpit (faction terrain)                    | 0856-aeb1-2830-2553 | Implemented (OM4, I304)        | OM4  |
+| Step Away from the Maw          | Mawpit (faction terrain)                    | 35cf-4d00-b749-7096 | Implemented (OM4, I305)        | OM4  |
+| Feast of Bloodshed              | Hunger-Filled Tribe (formation)             | 3c5d-5de4-0320-8913 | Implemented (OM5, I307)        | OM5  |
+| Smash and Grab                  | Vanguard of the Mawpath (formation)         | c4de-f11d-f9ab-0f61 | Implemented (OM5, I310)        | OM5  |
+| Prowling Predators              | Hinterland Hunters (formation)              | d82f-10d6-702a-eadc | Implemented (OM5, I310)        | OM5  |
+| Grub's Up, Mateys!              | Maw-Cult Fanatics (formation)               | eb4f-7ba2-6a2d-988d | Implemented (OM5, I307, I1250) | OM5  |
+| Leave Not a Morsel              | Heroic Traits                               | aeac-1f3f-e463-c025 | Implemented (OM5, I316)        | OM5  |
+| Dreaded Far and Wide            | Heroic Traits                               | ebcf-81b7-f136-b6db | Implemented (OM5, I308)        | OM5  |
+| The Crusherguts                 | Heroic Traits                               | 21b3-86a4-4748-bcd5 | Implemented (OM5, I315)        | OM5  |
+| A Choice Cut                    | Artefacts of Power                          | 7aab-3be9-e869-af49 | Implemented (OM5, I316)        | OM5  |
+| Rusty Grater                    | Artefacts of Power                          | d002-15f5-a3e3-2289 | Implemented (OM5)              | OM5  |
+| Key to the Larder               | Artefacts of Power                          | 0b6b-1c8b-3b3b-dc36 | Implemented (OM5, I309, I311)  | OM5  |
+| Trophy Rack                     | Artefacts of Power                          | f96f-c778-c701-56eb | Implemented (OM5, I309)        | OM5  |
+| Carvalox Hide                   | Artefacts of Power                          | 0137-ba57-4ee0-7ae0 | Implemented (OM5)              | OM5  |
+| Mantle of Entrails              | Artefacts of Power                          | 935a-8605-77e6-9a0f | Implemented (OM5, I312)        | OM5  |
+| Extremely Obstinate             | Monstrous Traits                            | 5722-6058-41d1-56e4 | Implemented (OM5)              | OM5  |
+| Horn Toss                       | Monstrous Traits                            | a94b-92dc-954f-df41 | Implemented (OM5, I313)        | OM5  |
+| Grumpy Alpha                    | Monstrous Traits                            | 0fd4-da4f-3493-2dc8 | Implemented (OM5, I314)        | OM5  |
+| Battle Damaged                  | Redd the Maw, High Slaughtermaster          | 2dc6-a7fb-47ce-0ae7 | Implemented (OM6)              | OM6  |
+| Son of the Hungering One        | Redd the Maw, High Slaughtermaster          | 8cd5-b947-674b-cb98 | Implemented (OM6, I320)        | OM6  |
+| From the Depths of the Cauldron | Redd the Maw, High Slaughtermaster          | 16c4-b037-5dfa-bfd1 | Implemented (OM6, I318)        | OM6  |
+| The Maw Opens                   | Redd the Maw, High Slaughtermaster          | fe8a-8a18-cf2a-b806 | Implemented (OM6, I319)        | OM6  |
+| Wall of Meat                    | Gluttons                                    | 307f-20ab-84cb-abb5 | Implemented (OM6)              | OM6  |
+| Troglodytic Lurkers             | Gorger Mawpack                              | 71b8-0bc3-1a5b-3b2f | Implemented (OM6, I321)        | OM6  |
+| Frenzied Hunters                | Gorger Mawpack                              | 0502-a40a-ffe2-a55c | Implemented (OM6, I321)        | OM6  |
+| Battle Damaged                  | Huskard on Thundertusk (Scourge of Aqshy)   | 94ff-35a9-27d3-a266 | Implemented (OM6)              | OM6  |
+| Everwinter's Ire                | Huskard on Thundertusk (Scourge of Aqshy)   | 6fd0-a3a9-ef60-38d8 | Implemented (OM6, I323)        | OM6  |
+| Cool Tempers                    | Huskard on Thundertusk (Scourge of Aqshy)   | 4e74-8448-fee5-141f | Implemented (OM6, I323)        | OM6  |
+| Through the Frosts              | Hunters with Sabrefangs                     | d498-c36b-110c-d63b | Implemented (OM6, I322)        | OM6  |
+| Ferocious Sabrefangs            | Hunters with Sabrefangs                     | 96a7-2a08-f153-ec25 | Implemented (OM6, I324, I325)  | OM6  |
+| Big Name                        | Tyrant                                      | 67ef-f6b2-a976-c2ce | Implemented (OM6b, I327)       | OM6b |
+| Brawlerguts                     | Tyrant                                      | 26f2-641a-ecbf-c706 | Implemented (OM6b, I328)       | OM6b |
+| Trogg-Guts                      | Butcher                                     | 5492-983a-0f0b-2bf2 | Implemented (OM6b, I339)       | OM6b |
+| More Meat for the Pot...        | Butcher                                     | 24c7-8ca3-0d43-930a | Implemented (OM6b, I329)       | OM6b |
+| Fill the Pot                    | Slaughtermaster                             | 33e5-a60f-bd45-8223 | Implemented (OM6b, I330)       | OM6b |
+| Great Cauldron                  | Slaughtermaster                             | 3b0e-b90f-3322-1c36 | Implemented (OM6b, I330)       | OM6b |
+| Torrent of Flame                | Firebelly                                   | 8b2e-fc78-685-78b4  | Implemented (OM6b)             | OM6b |
+| Battlebroth                     | Great Mawpot                                | 5d44-3637-a984-d185 | Implemented (OM6b, I331)       | OM6b |
+| Vessel of the Gulping God       | Great Mawpot                                | 21dc-31c8-ec8a-48aa | Implemented (OM6b, I331)       | OM6b |
+| Throw 'Em In                    | Great Mawpot                                | b0aa-620-8f45-ade0  | Implemented (OM6b, I331)       | OM6b |
+| Arcane Contortions              | Gutseers                                    | e3e6-35db-faaf-bc6c | Implemented (OM6b, I332)       | OM6b |
+| Conduits of Gut Magic           | Gutseers                                    | 1d0c-e5a8-4cf6-ff46 | Implemented (OM6b, I333)       | OM6b |
+| Personal Enforcers              | Ironguts                                    | 5cd8-db3f-7f9a-d865 | Implemented (OM6c)             | OM6c |
+| Displays of Might               | Ironguts                                    | c910-44a2-7095-5a2b | Implemented (OM6c, I339)       | OM6c |
+| Been There, Done That           | Maneaters                                   | 250a-62aa-c07d-da93 | Implemented (OM6c, I334)       | OM6c |
+| Firing from the Belly           | Leadbelchers                                | a8ab-ce71-ba62-3fc6 | Implemented (OM6c, I335)       | OM6c |
+| Powder Gnoblars                 | Leadbelchers                                | 334f-de4c-6a85-bbd0 | Implemented (OM6c, I335)       | OM6c |
+| A Taste for the Arcane          | Cleavers                                    | ed72-694d-b288-8152 | Implemented (OM6c, I336)       | OM6c |
+| Nasty Traps and Tricks          | Gnoblars                                    | 7e21-a3f-d35e-eb57  | Implemented (OM6c, I339)       | OM6c |
+| Gutless                         | Gnoblars                                    | 8387-2820-2b5e-1c53 | Implemented (OM6c, I339)       | OM6c |
+| Obliterating Blast              | Ironblaster                                 | ebd9-7cae-8ad0-9c6f | Implemented (OM6c, I337)       | OM6c |
+| Rain of Scrap                   | Gnoblar Scraplauncher                       | 4c55-c20f-acaa-0b12 | Implemented (OM6c, I338)       | OM6c |
+| Stone Skeleton                  | Frostlord on Stonehorn                      | 8fed-f7ce-eda5-ebd9 | Implemented (OM6d)             | OM6d |
+| Battle Damaged                  | Frostlord on Stonehorn                      | e18a-7ee6-3240-d7f4 | Implemented (OM6d)             | OM6d |
+| Earth-Shattering Charge         | Frostlord on Stonehorn                      | ca37-732e-6739-65e5 | Implemented (OM6d, I343)       | OM6d |
+| Enraged Roar                    | Frostlord on Stonehorn                      | 44bb-535d-e916-0b38 | Implemented (OM6d, I340)       | OM6d |
+| Battle Damaged                  | Huskard on Stonehorn                        | f966-df5a-b463-5d8f | Implemented (OM6d)             | OM6d |
+| Stone Skeleton                  | Huskard on Stonehorn                        | b772-aa70-7172-f460 | Implemented (OM6d)             | OM6d |
+| Primal Bellow                   | Huskard on Stonehorn                        | bccf-3dcb-8a3c-cb98 | Implemented (OM6d, I348)       | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk                    | 9513-e557-8a9d-8441 | Implemented (OM6d)             | OM6d |
+| Blessed of the Old Ice          | Frostlord on Thundertusk                    | 296f-bf42-7edc-d487 | Implemented (OM6d, I348)       | OM6d |
+| Sweeping Tusks                  | Frostlord on Thundertusk                    | 62e8-c626-390a-f782 | Implemented (OM6d, I350)       | OM6d |
+| Battle Damaged                  | Frostlord on Thundertusk (Scourge of Aqshy) | 2833-b219-8437-0f7f | Implemented (OM6d)             | OM6d |
+| Snow Plough                     | Frostlord on Thundertusk (Scourge of Aqshy) | 2ebd-54e4-9925-965e | Implemented (OM6d, I344)       | OM6d |
+| Cold Fury                       | Frostlord on Thundertusk (Scourge of Aqshy) | 6837-849e-0bf3-6cc8 | Implemented (OM6d, I341)       | OM6d |
+| Battle Damaged                  | Huskard on Thundertusk                      | d449-a92a-160f-82f4 | Implemented (OM6d)             | OM6d |
+| Winter's Cruelty                | Huskard on Thundertusk                      | 87f1-d976-66b3-8d04 | Implemented (OM6d, I349)       | OM6d |
+| Freezing Aura                   | Huskard on Thundertusk                      | c5e1-bb1c-3cf5-4ded | Implemented (OM6d, I348)       | OM6d |
+| Battle Damaged                  | Stonehorn Beastriders                       | f460-f6d6-1391-ed7a | Implemented (OM6d)             | OM6d |
+| Stone Skeleton                  | Stonehorn Beastriders                       | 70ba-d81e-d125-6477 | Implemented (OM6d)             | OM6d |
+| Stonehorn Avalanche             | Stonehorn Beastriders                       | 1750-b4b1-9817-221b | Implemented (OM6d, I350)       | OM6d |
+| Battle Damaged                  | Thundertusk Beastriders                     | 7e28-20b1-00ec-cb7e | Implemented (OM6d)             | OM6d |
+| Plough the Icepath              | Thundertusk Beastriders                     | fb29-d25a-6e0a-a286 | Implemented (OM6d, I346)       | OM6d |
+| Chilling Onslaught              | Thundertusk Beastriders                     | 6dbd-886e-7bcb-1579 | Implemented (OM6d, I348)       | OM6d |
+| Alpha Cavalry                   | Mournfang Pack                              | aedb-3fcf-b1c9-b703 | Implemented (OM6d)             | OM6d |
+| Hunters of the Frozen Wilds     | Frost Sabres                                | 4659-aaed-5769-40f3 | Implemented (OM6d, I342)       | OM6d |
+| Gutless                         | Frost Sabres                                | d1be-af8c-2a56-92e3 | Implemented (OM6d)             | OM6d |
+| Beast                           | Frost Sabres                                | 8e01-c681-8a44-8f44 | Implemented (OM6d, I342)       | OM6d |
+| Masters of Ambush               | Icebrow Hunter                              | b4f2-dae1-5bcb-a57a | Implemented (OM6d, I347)       | OM6d |
+| The Hunt Is On                  | Icebrow Hunter                              | 166-c7f0-b1cf-33e8  | Implemented (OM6d, I347)       | OM6d |
+| Bounding Leaps                  | Icefall Yhetees                             | 4725-1412-71e9-fefb | Implemented (OM6d, I345)       | OM6d |
+| Mantrapper's Accomplices        | Mantrapper                                  | 0ea7-78e3-8719-5a26 | Implemented (OM6d, I349)       | OM6d |
+| Just a Little Closer...         | Mantrapper                                  | 9700-5486-35bc-f5c9 | Implemented (OM6d, I349)       | OM6d |
+| Trapped!                        | Mantrapper                                  | 39fe-f779-c3bb-b055 | Implemented (OM6d, I349)       | OM6d |
+| Ravenous Counter-Attack         | Maulbeast Cavalry                           | 9b43-27a2-c7c4-56cb | Implemented (OM6e, I351)       | OM6e |
+| Shock and Gore                  | Maulbeast Cavalry                           | cde5-e306-dca0-60f2 | Implemented (OM6e, I362)       | OM6e |
+| Relentless Predators            | Maulbeast Raiders                           | b585-77e2-65aa-e2f2 | Implemented (OM6e, I362)       | OM6e |
+| Battle Damaged                  | Tyrant on Glutthorn                         | 8502-c265-41c9-1aa4 | Implemented (OM6e)             | OM6e |
+| Pitiless Warlord                | Tyrant on Glutthorn                         | 0292-9118-39da-278d | Implemented (OM6e, I352)       | OM6e |
+| Glutthorn Stampede              | Tyrant on Glutthorn                         | 5c15-8eab-cce0-78cb | Implemented (OM6e, I362)       | OM6e |
+| An Ogor's Ogor                  | Morga the Mighty, Overtyrant                | 9336-7ae1-1aee-6b00 | Implemented (OM6e, I361)       | OM6e |
+| Battle Damaged                  | Morga the Mighty, Overtyrant                | d1bc-32e6-3520-cf68 | Implemented (OM6e)             | OM6e |
+| A Light Snack                   | Morga the Mighty, Overtyrant                | c777-41c0-4c51-013f | Implemented (OM6e, I362)       | OM6e |
+| Been There, Ate That            | Morga the Mighty, Overtyrant                | b8bf-beab-38f4-5eac | Implemented (OM6e, I353)       | OM6e |
+| The Right Motivation            | Morga the Mighty, Overtyrant                | c1c1-c7f4-8968-5372 | Implemented (OM6e, I361)       | OM6e |
+| Rampaging Destruction           | Kragnos, the End of Empires                 | 342e-60c1-326e-b8ff | Implemented (OM6e, I354)       | OM6e |
+| The End of Empires              | Kragnos, the End of Empires                 | 0046-d643-4257-2a49 | Implemented (OM6e, I362)       | OM6e |
+| Battle Damaged                  | Kragnos, the End of Empires                 | 3aa4-b1cd-41ed-e200 | Implemented (OM6e)             | OM6e |
+| The Shield Inviolate            | Kragnos, the End of Empires                 | 6fda-ed71-b85a-f97a | Implemented (OM6e, I355)       | OM6e |
+| Avatar of Destruction           | Kragnos, the End of Empires                 | 2e13-c749-ccf0-13fa | Implemented (OM6e, I356)       | OM6e |
+| Ogor-Made Ammunition            | Grell Firefist                              | b721-73b9-89b1-a6ff | Implemented (OM6e, I357)       | OM6e |
+| Thunderous Diversion            | Grell Firefist                              | c3fc-3d83-0a08-6078 | Implemented (OM6e, I357)       | OM6e |
+| Oi! Pay Attention, Slobs!       | Grell Firefist                              | 2dae-8e36-552a-c380 | Implemented (OM6e, I358)       | OM6e |
+| Blackpowder's Buccaneers        | Gorlok Blackpowder                          | 8c0a-b7d6-70d1-00b5 | Implemented (OM6e, I359)       | OM6e |
+| Tiny Braggarts                  | Gorlok Blackpowder                          | a778-73a2-942e-533b | Implemented (OM6e, I359)       | OM6e |
+| Hunting Beast                   | Hrothgorn Mantrapper                        | ad57-3e8f-4e5d-f4be | Implemented (OM6e, I360)       | OM6e |
+| Gnoblar Minions                 | Hrothgorn Mantrapper                        | f33d-5d4f-6a9c-d3d2 | Implemented (OM6e, I360)       | OM6e |
+| Bushwakka's Trap                | Hrothgorn Mantrapper                        | 5550-14f4-0259-018d | Implemented (OM6e, I360)       | OM6e |
+| Hrothgorn's Mantrappers         | Hrothgorn Mantrapper                        | d826-cefb-3ee6-6866 | Implemented (OM6e, I360)       | OM6e |
+| Biggest-Game Hunter             | Bloodpelt Hunter                            | d37a-109c-5d74-6f43 | Implemented (OM6e)             | OM6e |
+| The First Shot's Mine!          | Bloodpelt Hunter                            | 4072-b571-9ad7-a26f | Implemented (OM6e, I357)       | OM6e |
+| Blood Feast                     | Lore of Gut Magic                           | aea6-b194-048f-9118 | Implemented (OM7, I363)        | OM7  |
+| Shincruncher                    | Lore of Gut Magic                           | 30f0-cbdc-6471-88e4 | Implemented (OM7, I363)        | OM7  |
+| Tallowflage                     | Lore of Gut Magic                           | 5edd-65a7-c6c5-918d | Implemented (OM7, I363)        | OM7  |
+| Freezing Tailwinds              | Lore of the Everwinter                      | 3806-cf14-6e21-031e | Implemented (OM7, I363)        | OM7  |
+| Pulverising Hailstorm           | Lore of the Everwinter                      | 6a91-c703-5deb-4785 | Implemented (OM7, I363)        | OM7  |
+| Fortifying Hoarfrost            | Lore of the Everwinter                      | d373-2edb-e803-7270 | Implemented (OM7, I363)        | OM7  |
 
 ## Blades of Khorne: the full range
 
@@ -837,113 +837,113 @@ Audit of 2026-12-16 (task DT2), from `data/factions/disciples-of-tzeentch.json` 
 
 Counts: **105 implemented, 0 partly, 0 missing** (105 rows; the readings of DT6f and DT6g are I1050 to I1062). These rows are not in the Counts line at the top. Batches: DT4 battle traits and the Argent Shard (9), DT5 formations and enhancements (16), DT6 the list's warscrolls (18, and DT6f Split Again and Immolation, 2), DT6b Arcanite heroes (12), DT6c Arcanite units (8), DT6d Daemon heroes (17, and DT6g Master of Destiny and Arch-Deceiver, 2), DT6e Daemon units (8, and DT6f Lunatic Demise, 1), DT7 the Lore of Fate, the Lore of Change and Manifestations of Tzeentch with its manifestations (12). Batches over about 8 rows are split into lettered PRs as they are built.
 
-| Ability                          | Unit or group                                      | BSData id           | Status                   | Task |
-| -------------------------------- | -------------------------------------------------- | ------------------- | ------------------------ | ---- |
-| Eldritch Illusions               | Battle traits                                      | 9aab-2117-d699-8eef | Implemented (DT4, I501)  | DT4  |
-| All Part of the Plan             | Battle traits                                      | 90a7-fb66-4aaa-baee | Implemented (DT4, I502)  | DT4  |
-| Smoke and Mirrors                | Battle traits                                      | cebd-703c-bccb-a5c3 | Implemented (DT4, I503)  | DT4  |
-| Silver Simulacrum                | Battle traits                                      | f55e-9317-a160-9f0f | Implemented (DT4, I505)  | DT4  |
-| Destined to Serve                | Battle traits (fate)                               | 3715-aebd-4cbf-119c | Implemented (DT4, I504)  | DT4  |
-| Destined Arcana                  | Battle traits (fate)                               | 6083-1b1f-582a-16ee | Implemented (DT4, I504)  | DT4  |
-| Destined for Battle              | Battle traits (fate)                               | 2f2b-6eac-02fb-0053 | Implemented (DT4, I504)  | DT4  |
-| Magical Focus                    | Argent Shard (faction terrain)                     | 70b3-9ca8-4148-e08e | Implemented (DT4, I506)  | DT4  |
-| Sorcerous Duplication            | Argent Shard (faction terrain)                     | f149-7071-dc56-90f9 | Implemented (DT4, I505)  | DT4  |
-| Cometh the Hour                  | Fated Blades (formation)                           | c578-9f94-a67e-9f69 | Implemented (DT5, I507)  | DT5  |
-| Inevitable Ending                | Malevolent Schemers (formation)                    | 5d4e-46d1-468b-9a7e | Implemented (DT5, I508)  | DT5  |
-| Twist of Fate                    | Denizens of the Silver Tower (formation)           | 58c0-e1ca-5ae-5ff6  | Implemented (DT5, I509)  | DT5  |
-| Hideous Unpredictability         | Mutants and Mad Things (formation)                 | 51d9-272f-f541-22d1 | Implemented (DT5, I510)  | DT5  |
-| Silver Summoner                  | Heroic Traits                                      | 7ba6-cf74-8a9-c34d  | Implemented (DT5, I511)  | DT5  |
-| Grand Illusionist                | Heroic Traits                                      | fe09-e45f-e8b6-2693 | Implemented (DT5, I512)  | DT5  |
-| Devolving Aura                   | Heroic Traits                                      | e626-a0db-fca3-d781 | Implemented (DT5, I513)  | DT5  |
-| Tome of Scorched Insight         | Artefacts of Power                                 | 5211-25a8-b5cb-0952 | Implemented (DT5, I514)  | DT5  |
-| The Searing Eye                  | Artefacts of Power                                 | a146-fd5d-729e-2453 | Implemented (DT5, I515)  | DT5  |
-| The Five Verses of Volarian      | Artefacts of Power                                 | d49c-367f-ade1-d9b9 | Implemented (DT5)        | DT5  |
-| Kairic Tome                      | Artefacts of Power                                 | db0a-160b-6531-3502 | Implemented (DT5, I516)  | DT5  |
-| Fate Slicer                      | Artefacts of Power                                 | 8dea-5426-44ad-d9ab | Implemented (DT5, I517)  | DT5  |
-| Cloaked in Wyrdflame             | Artefacts of Power                                 | e686-c59b-db73-2b36 | Implemented (DT5)        | DT5  |
-| Vision of Defiant Supremacy      | Visions of Fate                                    | 21ee-d30b-7e0c-6852 | Implemented (DT5, I518)  | DT5  |
-| Vision of Destined Conquest      | Visions of Fate                                    | 02cf-b254-4f31-d244 | Implemented (DT5, I519)  | DT5  |
-| Vision of Arcane Sacrifice       | Visions of Fate                                    | 62d7-0f55-833e-52ad | Implemented (DT5, I520)  | DT5  |
-| Battle Damaged                   | Lord of Change                                     | b434-af4d-9572-8e93 | Implemented (DT6)        | DT6  |
-| Summon Daemons of Tzeentch       | Lord of Change                                     | 54ed-e5a1-df72-8177 | Implemented (DT6, I521)  | DT6  |
-| Temporal Manipulation            | Lord of Change                                     | 2591-cb94-c62f-6a73 | Implemented (DT6, I522)  | DT6  |
-| Locus of Impossibility           | Lord of Change                                     | 767a-ee51-b8df-8906 | Implemented (DT6)        | DT6  |
-| Split Again                      | Blue Horrors and Brimstone Horrors                 | 4f6d-2336-aa0a-8434 | Implemented (DT6f)       | DT6f |
-| Immolation                       | Blue Horrors and Brimstone Horrors                 | c224-674c-4a9e-5cf0 | Implemented (DT6f)       | DT6f |
-| A Twisted Fate                   | Chaos Spawn of Tzeentch                            | e95-6d4d-5ba6-1831  | Implemented (DT6, I523)  | DT6  |
-| Waves of Mutation                | Chaos Spawn of Tzeentch                            | ffd1-2932-cb8-835e  | Implemented (DT6, I524)  | DT6  |
-| Beast                            | Chaos Spawn of Tzeentch                            | 8e01-c681-8a44-8f44 | Implemented (DT6)        | DT6  |
-| Bound Retinue                    | Fatemaster                                         | 51fa-9ee8-93ef-b276 | Implemented (DT6, I525)  | DT6  |
-| Long in the Planning             | Fatemaster                                         | 16ec-7820-d137-e504 | Implemented (DT6, I526)  | DT6  |
-| Eldritch Raiders                 | Tzaangors                                          | 21ba-e079-b3c5-ca5a | Implemented (DT6)        | DT6  |
-| Armour-bane Curse                | Curseling, Eye of Tzeentch                         | 6773-1db-97-9e66    | Implemented (DT6)        | DT6  |
-| With Spell and Sword             | Curseling, Eye of Tzeentch                         | e140-c6f7-53fd-280e | Implemented (DT6, I527)  | DT6  |
-| Driven by Destiny                | Kairic Acolytes                                    | 4789-4b73-3cfb-5eca | Implemented (DT6, I528)  | DT6  |
-| Fuel for the Flames              | Fateskimmer, Herald of Tzeentch on Burning Chariot | 3950-53af-2a88-b1a5 | Implemented (DT6, I529)  | DT6  |
-| Spread the Inferno               | Fateskimmer, Herald of Tzeentch on Burning Chariot | 179f-c740-2a6a-44fb | Implemented (DT6, I530)  | DT6  |
-| Fiery Death From Above           | Burning Chariot of Tzeentch                        | 905d-414-b123-f570  | Implemented (DT6, I531)  | DT6  |
-| Imperilling Slashes              | Screamers of Tzeentch (Scourge of Aqshy)           | f1f1-2fc8-fbe1-71c3 | Implemented (DT6, I532)  | DT6  |
-| Beast                            | Screamers of Tzeentch (Scourge of Aqshy)           | 8e01-c681-8a44-8f44 | Implemented (DT6)        | DT6  |
-| Imbued with Arcane Fire          | Magister                                           | 3e6f-da68-d94c-4f51 | Implemented (DT6b, I534) | DT6b |
-| Spellmaster                      | Magister                                           | 1a76-ffdf-fbdf-53e4 | Implemented (DT6b, I533) | DT6b |
-| Fates Converge                   | Magister on Disc of Tzeentch                       | 4d85-25d8-a8b-e602  | Implemented (DT6b, I535) | DT6b |
-| Spellmaster                      | Magister on Disc of Tzeentch                       | ecf1-d6ea-5105-440e | Implemented (DT6b, I533) | DT6b |
-| Soulbound Shield                 | Fatemaster on Disc of Tzeentch                     | d869-3ff5-ffd9-4ae1 | Implemented (DT6b, I536) | DT6b |
-| Lord of Fate                     | Fatemaster on Disc of Tzeentch                     | f101-9721-3aa1-3d94 | Implemented (DT6b, I535) | DT6b |
-| Avian Swiftness                  | Tzaangor Shaman                                    | 2dad-e15d-3623-46d4 | Implemented (DT6b, I537) | DT6b |
-| Wit of Beasts                    | Tzaangor Shaman                                    | 6d13-419c-32d2-feb2 | Implemented (DT6b, I538) | DT6b |
-| Arcane Absorption                | Ogroid Thaumaturge                                 | 67ad-473b-124f-bbaf | Implemented (DT6b, I539) | DT6b |
-| Thaumaturgic Hunger              | Ogroid Thaumaturge                                 | 265b-b879-3cf-7839  | Implemented (DT6b, I540) | DT6b |
-| Soul-Deep Devotion               | Ogroid Thaumaturge (Scourge of Aqshy)              | cc34-50a3-2104-3991 | Implemented (DT6b, I541) | DT6b |
-| Wrath of the Thaumaturge         | Ogroid Thaumaturge (Scourge of Aqshy)              | 769c-6c6c-9529-6a43 | Implemented (DT6b, I542) | DT6b |
-| All Too Predictable              | Tzaangor Enlightened                               | 8da0-82ad-ff90-9756 | Implemented (DT6c, I543) | DT6c |
-| Vicious Protectors               | Tzaangor Enlightened on Foot                       | 6b25-8516-5c2f-bee0 | Implemented (DT6c, I544) | DT6c |
-| Guided by the Future             | Tzaangor Skyfires                                  | daa8-a3b2-fe1a-c8b  | Implemented (DT6c, I545) | DT6c |
-| Destined Quarry                  | Tzaangor Skyfires                                  | bcc2-dfdb-3c7b-3c71 | Implemented (DT6c, I546) | DT6c |
-| Silver Monoliths                 | Jade Obelisk                                       | 417c-a7e9-8173-8504 | Implemented (DT6c)       | DT6c |
-| Idolarc                          | Jade Obelisk                                       | 4012-a5a1-b555-1e4f | Implemented (DT6c, I547) | DT6c |
-| Chosen by the Stone              | Jade Obelisk                                       | a680-da5e-b884-307d | Implemented (DT6c, I547) | DT6c |
-| Brimstone Horror                 | Eyes of the Nine                                   | d5f8-8f27-c239-f421 | Implemented (DT6c, I548) | DT6c |
-| Battle Damaged                   | Kairos Fateweaver                                  | bb64-e4a2-79c-243c  | Implemented (DT6d)       | DT6d |
-| Master of Destiny                | Kairos Fateweaver                                  | 632c-3ca6-184a-3150 | Implemented (DT6g)       | DT6g |
-| Mastery of Magic                 | Kairos Fateweaver                                  | 3190-ba6f-d691-6ee7 | Implemented (DT6d, I549) | DT6d |
-| Fateful Reverse                  | Kairos Fateweaver                                  | 4ea0-d922-2fce-abab | Implemented (DT6d, I550) | DT6d |
-| Beacon of Sorcery                | Kairos Fateweaver                                  | fd9f-effb-821e-ae2c | Implemented (DT6d, I551) | DT6d |
-| Leaden Limbs                     | Gaunt Summoner                                     | 80a-b87-549e-bb08   | Implemented (DT6d, I552) | DT6d |
-| Masters of the Silver Towers     | Gaunt Summoner                                     | 52ed-0540-9465-91c0 | Implemented (DT6d)       | DT6d |
-| All Belongs to Tzeentch          | Gaunt Summoner                                     | 156c-f17a-1a1d-eaea | Implemented (DT6d, I553) | DT6d |
-| Masters of the Silver Towers     | Gaunt Summoner on Disc of Tzeentch                 | 65d7-7943-73eb-eff1 | Implemented (DT6d)       | DT6d |
-| Arcane Imprisonment              | Gaunt Summoner on Disc of Tzeentch                 | bfd6-8c94-ffde-524c | Implemented (DT6d, I554) | DT6d |
-| All Belongs to Tzeentch          | Gaunt Summoner on Disc of Tzeentch                 | 94eb-13e1-e74-a9b6  | Implemented (DT6d, I553) | DT6d |
-| Locus of Command                 | Changecaster, Herald of Tzeentch                   | 11e7-b989-4a01-aa77 | Implemented (DT6d)       | DT6d |
-| Weapon Curse                     | Changecaster, Herald of Tzeentch                   | 47c4-4f07-320b-2374 | Implemented (DT6d)       | DT6d |
-| Arcane Tome                      | Fluxmaster, Herald of Tzeentch on Disc             | a74a-3a6a-39a9-e0f1 | Implemented (DT6d, I555) | DT6d |
-| Arch-Deceiver                    | The Changeling                                     | 1c6b-97d0-ebea-f49c | Implemented (DT6g)       | DT6g |
-| Puckish Misdirection             | The Changeling                                     | 2d39-8af0-b6f3-567e | Implemented (DT6d, I562) | DT6d |
-| Whispers of Treachery            | The Changeling                                     | 1b63-b0b4-f62b-d5be | Implemented (DT6d)       | DT6d |
-| Treacherous Bond                 | The Blue Scribes                                   | 447e-48cc-0bee-0e9c | Implemented (DT6d, I556) | DT6d |
-| Scrolls of Sorcery               | The Blue Scribes                                   | 00b1-47b7-8351-0407 | Implemented (DT6d)       | DT6d |
-| Lunatic Demise                   | Pink Horrors                                       | 3d6c-2e8b-dd95-ce35 | Implemented (DT6f)       | DT6f |
-| Capricious Wyrdflame             | Flamers of Tzeentch                                | 42b3-f56-7cfc-732c  | Implemented (DT6e, I557) | DT6e |
-| Lingering Burns                  | Flamers of Tzeentch                                | 8238-83a5-ff30-fc34 | Implemented (DT6e, I558) | DT6e |
-| Unnatural Heat                   | Exalted Flamer of Tzeentch                         | d88d-41d0-d5a6-7a7a | Implemented (DT6e, I557) | DT6e |
-| Heart of the Inferno             | Exalted Flamer of Tzeentch                         | 5a44-65da-9087-8d85 | Implemented (DT6e)       | DT6e |
-| Drawn to Magic                   | Screamers of Tzeentch                              | c684-62c5-67a7-5254 | Implemented (DT6e, I559) | DT6e |
-| Beast                            | Screamers of Tzeentch                              | 8e01-c681-8a44-8f44 | Implemented (DT6e)       | DT6e |
-| Power Leech                      | Ephilim's Pandaemonium                             | e145-3ad5-f780-3624 | Implemented (DT6e, I560) | DT6e |
-| Keeper of the Pandaemonium       | Ephilim's Pandaemonium                             | eacf-6ed8-4f05-6617 | Implemented (DT6e, I561) | DT6e |
-| Shield of Fate                   | Lore of Fate                                       | 4312-c1f4-bd9-b99f  | Implemented (DT7, I563)  | DT7  |
-| Wyrdflame Haze                   | Lore of Fate                                       | bb2c-e4ec-f732-bfe8 | Implemented (DT7, I567)  | DT7  |
-| Infernal Gateway                 | Lore of Fate                                       | 8b94-2e2f-f247-3305 | Implemented (DT7, I565)  | DT7  |
-| Bolt of Tzeentch                 | Lore of Change                                     | ccce-99b1-df36-6f2  | Implemented (DT7, I564)  | DT7  |
-| Fold Reality                     | Lore of Change                                     | c824-1201-79f4-614c | Implemented (DT7, I566)  | DT7  |
-| Transformed to Spawn             | Lore of Change                                     | 405e-94ad-65b3-c0c9 | Implemented (DT7, I568)  | DT7  |
-| Summon Burning Sigil of Tzeentch | Manifestations of Tzeentch                         | a9ac-1823-79c8-6a43 | Implemented (DT7, I563)  | DT7  |
-| Summon Daemonic Simulacrum       | Manifestations of Tzeentch                         | 9b00-03ef-247b-32c8 | Implemented (DT7, I563)  | DT7  |
-| Summon Tome of Eyes              | Manifestations of Tzeentch                         | fcf4-d662-34f1-e76e | Implemented (DT7, I563)  | DT7  |
-| Radiant Transmogrification       | Burning Sigil of Tzeentch (manifestation)          | 1410-170-6d8d-9dfe  | Implemented (DT7, I569)  | DT7  |
-| Jaws of Fate                     | Daemonic Simulacrum (manifestation)                | 4e71-d4c4-4db6-dd47 | Implemented (DT7)        | DT7  |
-| Compendium of Darkness           | Tome of Eyes (manifestation)                       | 199-21e8-f95c-535f  | Implemented (DT7, I570)  | DT7  |
+| Ability                          | Unit or group                                      | BSData id           | Status                    | Task |
+| -------------------------------- | -------------------------------------------------- | ------------------- | ------------------------- | ---- |
+| Eldritch Illusions               | Battle traits                                      | 9aab-2117-d699-8eef | Implemented (DT4, I501)   | DT4  |
+| All Part of the Plan             | Battle traits                                      | 90a7-fb66-4aaa-baee | Implemented (DT4, I502)   | DT4  |
+| Smoke and Mirrors                | Battle traits                                      | cebd-703c-bccb-a5c3 | Implemented (DT4, I503)   | DT4  |
+| Silver Simulacrum                | Battle traits                                      | f55e-9317-a160-9f0f | Implemented (DT4, I505)   | DT4  |
+| Destined to Serve                | Battle traits (fate)                               | 3715-aebd-4cbf-119c | Implemented (DT4, I504)   | DT4  |
+| Destined Arcana                  | Battle traits (fate)                               | 6083-1b1f-582a-16ee | Implemented (DT4, I504)   | DT4  |
+| Destined for Battle              | Battle traits (fate)                               | 2f2b-6eac-02fb-0053 | Implemented (DT4, I504)   | DT4  |
+| Magical Focus                    | Argent Shard (faction terrain)                     | 70b3-9ca8-4148-e08e | Implemented (DT4, I506)   | DT4  |
+| Sorcerous Duplication            | Argent Shard (faction terrain)                     | f149-7071-dc56-90f9 | Implemented (DT4, I505)   | DT4  |
+| Cometh the Hour                  | Fated Blades (formation)                           | c578-9f94-a67e-9f69 | Implemented (DT5, I507)   | DT5  |
+| Inevitable Ending                | Malevolent Schemers (formation)                    | 5d4e-46d1-468b-9a7e | Implemented (DT5, I508)   | DT5  |
+| Twist of Fate                    | Denizens of the Silver Tower (formation)           | 58c0-e1ca-5ae-5ff6  | Implemented (DT5, I509)   | DT5  |
+| Hideous Unpredictability         | Mutants and Mad Things (formation)                 | 51d9-272f-f541-22d1 | Implemented (DT5, I510)   | DT5  |
+| Silver Summoner                  | Heroic Traits                                      | 7ba6-cf74-8a9-c34d  | Implemented (DT5, I511)   | DT5  |
+| Grand Illusionist                | Heroic Traits                                      | fe09-e45f-e8b6-2693 | Implemented (DT5, I512)   | DT5  |
+| Devolving Aura                   | Heroic Traits                                      | e626-a0db-fca3-d781 | Implemented (DT5, I513)   | DT5  |
+| Tome of Scorched Insight         | Artefacts of Power                                 | 5211-25a8-b5cb-0952 | Implemented (DT5, I514)   | DT5  |
+| The Searing Eye                  | Artefacts of Power                                 | a146-fd5d-729e-2453 | Implemented (DT5, I515)   | DT5  |
+| The Five Verses of Volarian      | Artefacts of Power                                 | d49c-367f-ade1-d9b9 | Implemented (DT5)         | DT5  |
+| Kairic Tome                      | Artefacts of Power                                 | db0a-160b-6531-3502 | Implemented (DT5, I516)   | DT5  |
+| Fate Slicer                      | Artefacts of Power                                 | 8dea-5426-44ad-d9ab | Implemented (DT5, I517)   | DT5  |
+| Cloaked in Wyrdflame             | Artefacts of Power                                 | e686-c59b-db73-2b36 | Implemented (DT5)         | DT5  |
+| Vision of Defiant Supremacy      | Visions of Fate                                    | 21ee-d30b-7e0c-6852 | Implemented (DT5, I518)   | DT5  |
+| Vision of Destined Conquest      | Visions of Fate                                    | 02cf-b254-4f31-d244 | Implemented (DT5, I519)   | DT5  |
+| Vision of Arcane Sacrifice       | Visions of Fate                                    | 62d7-0f55-833e-52ad | Implemented (DT5, I520)   | DT5  |
+| Battle Damaged                   | Lord of Change                                     | b434-af4d-9572-8e93 | Implemented (DT6)         | DT6  |
+| Summon Daemons of Tzeentch       | Lord of Change                                     | 54ed-e5a1-df72-8177 | Implemented (DT6, I521)   | DT6  |
+| Temporal Manipulation            | Lord of Change                                     | 2591-cb94-c62f-6a73 | Implemented (DT6, I522)   | DT6  |
+| Locus of Impossibility           | Lord of Change                                     | 767a-ee51-b8df-8906 | Implemented (DT6)         | DT6  |
+| Split Again                      | Blue Horrors and Brimstone Horrors                 | 4f6d-2336-aa0a-8434 | Implemented (DT6f)        | DT6f |
+| Immolation                       | Blue Horrors and Brimstone Horrors                 | c224-674c-4a9e-5cf0 | Implemented (DT6f)        | DT6f |
+| A Twisted Fate                   | Chaos Spawn of Tzeentch                            | e95-6d4d-5ba6-1831  | Implemented (DT6, I523)   | DT6  |
+| Waves of Mutation                | Chaos Spawn of Tzeentch                            | ffd1-2932-cb8-835e  | Implemented (DT6, I524)   | DT6  |
+| Beast                            | Chaos Spawn of Tzeentch                            | 8e01-c681-8a44-8f44 | Implemented (DT6)         | DT6  |
+| Bound Retinue                    | Fatemaster                                         | 51fa-9ee8-93ef-b276 | Implemented (DT6, I525)   | DT6  |
+| Long in the Planning             | Fatemaster                                         | 16ec-7820-d137-e504 | Implemented (DT6, I526)   | DT6  |
+| Eldritch Raiders                 | Tzaangors                                          | 21ba-e079-b3c5-ca5a | Implemented (DT6)         | DT6  |
+| Armour-bane Curse                | Curseling, Eye of Tzeentch                         | 6773-1db-97-9e66    | Implemented (DT6)         | DT6  |
+| With Spell and Sword             | Curseling, Eye of Tzeentch                         | e140-c6f7-53fd-280e | Implemented (DT6, I527)   | DT6  |
+| Driven by Destiny                | Kairic Acolytes                                    | 4789-4b73-3cfb-5eca | Implemented (DT6, I528)   | DT6  |
+| Fuel for the Flames              | Fateskimmer, Herald of Tzeentch on Burning Chariot | 3950-53af-2a88-b1a5 | Implemented (DT6, I529)   | DT6  |
+| Spread the Inferno               | Fateskimmer, Herald of Tzeentch on Burning Chariot | 179f-c740-2a6a-44fb | Implemented (DT6, I530)   | DT6  |
+| Fiery Death From Above           | Burning Chariot of Tzeentch                        | 905d-414-b123-f570  | Implemented (DT6, I531)   | DT6  |
+| Imperilling Slashes              | Screamers of Tzeentch (Scourge of Aqshy)           | f1f1-2fc8-fbe1-71c3 | Implemented (DT6, I532)   | DT6  |
+| Beast                            | Screamers of Tzeentch (Scourge of Aqshy)           | 8e01-c681-8a44-8f44 | Implemented (DT6)         | DT6  |
+| Imbued with Arcane Fire          | Magister                                           | 3e6f-da68-d94c-4f51 | Implemented (DT6b, I534)  | DT6b |
+| Spellmaster                      | Magister                                           | 1a76-ffdf-fbdf-53e4 | Implemented (DT6b, I533)  | DT6b |
+| Fates Converge                   | Magister on Disc of Tzeentch                       | 4d85-25d8-a8b-e602  | Implemented (DT6b, I535)  | DT6b |
+| Spellmaster                      | Magister on Disc of Tzeentch                       | ecf1-d6ea-5105-440e | Implemented (DT6b, I533)  | DT6b |
+| Soulbound Shield                 | Fatemaster on Disc of Tzeentch                     | d869-3ff5-ffd9-4ae1 | Implemented (DT6b, I536)  | DT6b |
+| Lord of Fate                     | Fatemaster on Disc of Tzeentch                     | f101-9721-3aa1-3d94 | Implemented (DT6b, I535)  | DT6b |
+| Avian Swiftness                  | Tzaangor Shaman                                    | 2dad-e15d-3623-46d4 | Implemented (DT6b, I537)  | DT6b |
+| Wit of Beasts                    | Tzaangor Shaman                                    | 6d13-419c-32d2-feb2 | Implemented (DT6b, I538)  | DT6b |
+| Arcane Absorption                | Ogroid Thaumaturge                                 | 67ad-473b-124f-bbaf | Implemented (DT6b, I539)  | DT6b |
+| Thaumaturgic Hunger              | Ogroid Thaumaturge                                 | 265b-b879-3cf-7839  | Implemented (DT6b, I540)  | DT6b |
+| Soul-Deep Devotion               | Ogroid Thaumaturge (Scourge of Aqshy)              | cc34-50a3-2104-3991 | Implemented (DT6b, I541)  | DT6b |
+| Wrath of the Thaumaturge         | Ogroid Thaumaturge (Scourge of Aqshy)              | 769c-6c6c-9529-6a43 | Implemented (DT6b, I542)  | DT6b |
+| All Too Predictable              | Tzaangor Enlightened                               | 8da0-82ad-ff90-9756 | Implemented (DT6c, I543)  | DT6c |
+| Vicious Protectors               | Tzaangor Enlightened on Foot                       | 6b25-8516-5c2f-bee0 | Implemented (DT6c, I544)  | DT6c |
+| Guided by the Future             | Tzaangor Skyfires                                  | daa8-a3b2-fe1a-c8b  | Implemented (DT6c, I545)  | DT6c |
+| Destined Quarry                  | Tzaangor Skyfires                                  | bcc2-dfdb-3c7b-3c71 | Implemented (DT6c, I546)  | DT6c |
+| Silver Monoliths                 | Jade Obelisk                                       | 417c-a7e9-8173-8504 | Implemented (DT6c)        | DT6c |
+| Idolarc                          | Jade Obelisk                                       | 4012-a5a1-b555-1e4f | Implemented (DT6c, I547)  | DT6c |
+| Chosen by the Stone              | Jade Obelisk                                       | a680-da5e-b884-307d | Implemented (DT6c, I547)  | DT6c |
+| Brimstone Horror                 | Eyes of the Nine                                   | d5f8-8f27-c239-f421 | Implemented (DT6c, I548)  | DT6c |
+| Battle Damaged                   | Kairos Fateweaver                                  | bb64-e4a2-79c-243c  | Implemented (DT6d)        | DT6d |
+| Master of Destiny                | Kairos Fateweaver                                  | 632c-3ca6-184a-3150 | Implemented (DT6g)        | DT6g |
+| Mastery of Magic                 | Kairos Fateweaver                                  | 3190-ba6f-d691-6ee7 | Implemented (DT6d, I549)  | DT6d |
+| Fateful Reverse                  | Kairos Fateweaver                                  | 4ea0-d922-2fce-abab | Implemented (DT6d, I550)  | DT6d |
+| Beacon of Sorcery                | Kairos Fateweaver                                  | fd9f-effb-821e-ae2c | Implemented (DT6d, I551)  | DT6d |
+| Leaden Limbs                     | Gaunt Summoner                                     | 80a-b87-549e-bb08   | Implemented (DT6d, I552)  | DT6d |
+| Masters of the Silver Towers     | Gaunt Summoner                                     | 52ed-0540-9465-91c0 | Implemented (DT6d, I1250) | DT6d |
+| All Belongs to Tzeentch          | Gaunt Summoner                                     | 156c-f17a-1a1d-eaea | Implemented (DT6d, I553)  | DT6d |
+| Masters of the Silver Towers     | Gaunt Summoner on Disc of Tzeentch                 | 65d7-7943-73eb-eff1 | Implemented (DT6d, I1250) | DT6d |
+| Arcane Imprisonment              | Gaunt Summoner on Disc of Tzeentch                 | bfd6-8c94-ffde-524c | Implemented (DT6d, I554)  | DT6d |
+| All Belongs to Tzeentch          | Gaunt Summoner on Disc of Tzeentch                 | 94eb-13e1-e74-a9b6  | Implemented (DT6d, I553)  | DT6d |
+| Locus of Command                 | Changecaster, Herald of Tzeentch                   | 11e7-b989-4a01-aa77 | Implemented (DT6d)        | DT6d |
+| Weapon Curse                     | Changecaster, Herald of Tzeentch                   | 47c4-4f07-320b-2374 | Implemented (DT6d)        | DT6d |
+| Arcane Tome                      | Fluxmaster, Herald of Tzeentch on Disc             | a74a-3a6a-39a9-e0f1 | Implemented (DT6d, I555)  | DT6d |
+| Arch-Deceiver                    | The Changeling                                     | 1c6b-97d0-ebea-f49c | Implemented (DT6g)        | DT6g |
+| Puckish Misdirection             | The Changeling                                     | 2d39-8af0-b6f3-567e | Implemented (DT6d, I562)  | DT6d |
+| Whispers of Treachery            | The Changeling                                     | 1b63-b0b4-f62b-d5be | Implemented (DT6d)        | DT6d |
+| Treacherous Bond                 | The Blue Scribes                                   | 447e-48cc-0bee-0e9c | Implemented (DT6d, I556)  | DT6d |
+| Scrolls of Sorcery               | The Blue Scribes                                   | 00b1-47b7-8351-0407 | Implemented (DT6d)        | DT6d |
+| Lunatic Demise                   | Pink Horrors                                       | 3d6c-2e8b-dd95-ce35 | Implemented (DT6f)        | DT6f |
+| Capricious Wyrdflame             | Flamers of Tzeentch                                | 42b3-f56-7cfc-732c  | Implemented (DT6e, I557)  | DT6e |
+| Lingering Burns                  | Flamers of Tzeentch                                | 8238-83a5-ff30-fc34 | Implemented (DT6e, I558)  | DT6e |
+| Unnatural Heat                   | Exalted Flamer of Tzeentch                         | d88d-41d0-d5a6-7a7a | Implemented (DT6e, I557)  | DT6e |
+| Heart of the Inferno             | Exalted Flamer of Tzeentch                         | 5a44-65da-9087-8d85 | Implemented (DT6e)        | DT6e |
+| Drawn to Magic                   | Screamers of Tzeentch                              | c684-62c5-67a7-5254 | Implemented (DT6e, I559)  | DT6e |
+| Beast                            | Screamers of Tzeentch                              | 8e01-c681-8a44-8f44 | Implemented (DT6e)        | DT6e |
+| Power Leech                      | Ephilim's Pandaemonium                             | e145-3ad5-f780-3624 | Implemented (DT6e, I560)  | DT6e |
+| Keeper of the Pandaemonium       | Ephilim's Pandaemonium                             | eacf-6ed8-4f05-6617 | Implemented (DT6e, I561)  | DT6e |
+| Shield of Fate                   | Lore of Fate                                       | 4312-c1f4-bd9-b99f  | Implemented (DT7, I563)   | DT7  |
+| Wyrdflame Haze                   | Lore of Fate                                       | bb2c-e4ec-f732-bfe8 | Implemented (DT7, I567)   | DT7  |
+| Infernal Gateway                 | Lore of Fate                                       | 8b94-2e2f-f247-3305 | Implemented (DT7, I565)   | DT7  |
+| Bolt of Tzeentch                 | Lore of Change                                     | ccce-99b1-df36-6f2  | Implemented (DT7, I564)   | DT7  |
+| Fold Reality                     | Lore of Change                                     | c824-1201-79f4-614c | Implemented (DT7, I566)   | DT7  |
+| Transformed to Spawn             | Lore of Change                                     | 405e-94ad-65b3-c0c9 | Implemented (DT7, I568)   | DT7  |
+| Summon Burning Sigil of Tzeentch | Manifestations of Tzeentch                         | a9ac-1823-79c8-6a43 | Implemented (DT7, I563)   | DT7  |
+| Summon Daemonic Simulacrum       | Manifestations of Tzeentch                         | 9b00-03ef-247b-32c8 | Implemented (DT7, I563)   | DT7  |
+| Summon Tome of Eyes              | Manifestations of Tzeentch                         | fcf4-d662-34f1-e76e | Implemented (DT7, I563)   | DT7  |
+| Radiant Transmogrification       | Burning Sigil of Tzeentch (manifestation)          | 1410-170-6d8d-9dfe  | Implemented (DT7, I569)   | DT7  |
+| Jaws of Fate                     | Daemonic Simulacrum (manifestation)                | 4e71-d4c4-4db6-dd47 | Implemented (DT7)         | DT7  |
+| Compendium of Darkness           | Tome of Eyes (manifestation)                       | 199-21e8-f95c-535f  | Implemented (DT7, I570)   | DT7  |
 
 ## Khazalite Holds: the full range
 

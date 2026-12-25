@@ -206,8 +206,8 @@ interface OgorState {
   headButcherTurn?: string;
   /** The Head Butcher being set up again after the Mawpit was demolished. */
   leaving?: string;
-  /** Units that have used Eat 'Em Alive this battle (Grub's Up, Mateys!). */
-  ateEver?: string[];
+  /** Units that have used Eat 'Em Alive this turn, From the Depths included (Grub's Up, Mateys!). */
+  ate?: string[];
   /** Units that used the Power Through command this turn (Feast of Bloodshed). */
   poweredThrough?: string[];
   /** The unmodified charge roll of each unit that rolled one this turn (Smash and Grab). */
@@ -355,7 +355,7 @@ function answerEatUnit(ctx: Ctx, player: PlayerId, ids: readonly string[]): void
   }
   const st = stateOf(ctx.s, player);
   st.eaten = [...(st.eaten ?? []), unit.id];
-  if (!(st.ateEver ?? []).includes(unit.id)) st.ateEver = [...(st.ateEver ?? []), unit.id];
+  if (!(st.ate ?? []).includes(unit.id)) st.ate = [...(st.ate ?? []), unit.id];
   const targets = eatTargets(ctx, player, unit);
   if (targets.length === 0) {
     askMeal(ctx, player, unit);
@@ -1437,13 +1437,14 @@ function prowlingPredators(target: UnitState, scenario: Scenario, _state: GameSt
     : [];
 }
 
-// Grub's Up, Mateys! (Maw-Cult Fanatics), Once Per Turn (Army), End of Any Turn.
+// Grub's Up, Mateys! (Maw-Cult Fanatics), Once Per Turn (Army), End of Any Turn. Its targets ate
+// this turn since the December 2026 battlescroll (I307; `src/data/rulesUpdate.ts`).
 
 registerAbility({ id: GRUBS_UP_ID, name: "Grub's Up, Mateys!", kind: 'activated', bsdata: true });
 
-/** Grub's Up's targets: the Ogor Mawtribes units that have used Eat 'Em Alive this battle. */
+/** Grub's Up's targets: the Ogor Mawtribes units that have used Eat 'Em Alive this turn. */
 export function grubsTargets(scenario: Scenario, state: GameState, player: PlayerId): UnitState[] {
-  return (readState(state, player).ateEver ?? [])
+  return (readState(state, player).ate ?? [])
     .map((id) => state.units[id])
     .filter(
       (u): u is UnitState => u?.status === 'battlefield' && hasKeyword(scenario, u, MAWTRIBES),
@@ -1464,7 +1465,7 @@ function askGrubs(ctx: Ctx, player: PlayerId): void {
     player,
     key: GRUBS_KEY,
     title: "Grub's Up, Mateys!",
-    prompt: "Heal (D3) each friendly unit that has used Eat 'Em Alive this battle?",
+    prompt: "Heal (D3) each friendly unit that has used Eat 'Em Alive this turn?",
     options: [
       { id: 'yes', label: 'Heal' },
       { id: 'no', label: 'Not this turn' },
@@ -2253,7 +2254,7 @@ export function useFromTheDepths(ctx: Ctx, unitId: string, targetId: string | un
   const player = unit.owner;
   note(ctx, `From the Depths of the Cauldron: ${target.name} can use Eat 'Em Alive now.`);
   const st = stateOf(s, player);
-  if (!(st.ateEver ?? []).includes(target.id)) st.ateEver = [...(st.ateEver ?? []), target.id];
+  if (!(st.ate ?? []).includes(target.id)) st.ate = [...(st.ate ?? []), target.id];
   const enemies = eatTargets(ctx, player, target);
   if (enemies.length === 0) {
     askMeal(ctx, player, target, true);
@@ -6866,10 +6867,20 @@ export const OGOR_MAWTRIBES_EXTENSION: EngineExtension = {
     useIre(ctx, player);
     resetGutTurn(ctx, player);
     const st = readState(ctx.s, player);
-    if (!st.fed && !st.eaten && !st.eatenTargets && !st.poweredThrough && !st.chargeRolls) return;
+    if (
+      !st.fed &&
+      !st.eaten &&
+      !st.ate &&
+      !st.eatenTargets &&
+      !st.poweredThrough &&
+      !st.chargeRolls
+    ) {
+      return;
+    }
     const state = stateOf(ctx.s, player);
     delete state.fed;
     delete state.eaten;
+    delete state.ate;
     delete state.eatenTargets;
     delete state.poweredThrough;
     delete state.chargeRolls;
