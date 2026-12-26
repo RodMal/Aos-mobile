@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
 import { FACTIONS } from '../../data/catalog.js';
 import {
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  DISCIPLES_OF_TZEENTCH_FIXTURE,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
 } from '../../data/lists.js';
@@ -338,7 +338,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Inevitable Ending asks again when the unit was destroyed while the question waited', () => {
-    const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+    const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE);
     const s = fresh([B_LORD, B_TZAANGORS, DRYADS, DURTHU]);
     EXT.startOfTurn!(ctxOf(s), 0);
     destroyUnit(ctxOf(s), s.units[DRYADS]!, 'test');
@@ -352,7 +352,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Inevitable Ending: a unit picked at the start of a turn, 1 fate point if it is destroyed (I508)', () => {
-    const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+    const { engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE);
     const s = fresh([B_LORD, B_TZAANGORS, DRYADS, DURTHU]);
     EXT.startOfTurn!(ctxOf(s), 0);
     const q = top(s) as PackChoiceFrame;
@@ -480,9 +480,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Silver Summoner: a destroyed non-Warflock Arcanite unit returns with half its models by a Shard (I511)', () => {
-    const { scenario, engine, fresh, placeSomewhere } = setup(
-      DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-    );
+    const { scenario, engine, fresh, placeSomewhere } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE);
     const s = fresh([B_FATESKIMMER, DRYADS], 'movement');
     placeUnit(scenario, s, B_FATESKIMMER, 14, 22);
     placeUnit(scenario, s, DRYADS, 56, 40);
@@ -775,7 +773,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Fate Slicer: 1 fate point at the end of a turn in which the bearer slew models (I517)', () => {
-    const { fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS, true);
+    const { fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE, true);
     const s = fresh([B_LORD, DRYADS, DURTHU], 'combat');
     const lord = s.units[B_LORD]!;
     const attack = (target: UnitId): GameEvent => ({
@@ -843,7 +841,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Fate Slicer: works in a game, through the combat phase and the end of the turn', () => {
-    const { scenario, engine, fresh } = setup(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+    const { scenario, engine, fresh } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE);
     let found = false;
     for (let seed = 1; seed < 40 && !found; seed++) {
       const s = fresh([B_LORD, DRYADS], 'combat');
@@ -963,10 +961,7 @@ describe('Disciples of Tzeentch battle formations and enhancements (DT5)', () =>
   });
 
   it('Vision of Arcane Sacrifice: unbinding +1 and miscasts on 4 or less within 6"; D6 fate points (I520)', () => {
-    const { scenario, engine, fresh, ctxOf } = setup(
-      DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-      true,
-    );
+    const { scenario, engine, fresh, ctxOf } = setup(DISCIPLES_OF_TZEENTCH_FIXTURE, true);
     const s = fresh([B_FATESKIMMER, B_CHARIOT, DRYADS, DRYCHA]);
     placeUnit(scenario, s, B_CHARIOT, 20, 22);
     placeUnit(scenario, s, B_FATESKIMMER, 20, 28);

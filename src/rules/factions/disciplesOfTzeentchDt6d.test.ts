@@ -41,6 +41,7 @@ import {
   CAPRICIOUS_WYRDFLAME_ID,
   DISCIPLES_OF_TZEENTCH_EXTENSION as EXT,
   DRAWN_TO_MAGIC_ID,
+  DUPLICATE,
   FATEFUL_REVERSE_ID,
   HEART_OF_THE_INFERNO_ID,
   KAIROS_BATTLE_DAMAGED_ID,
@@ -51,14 +52,17 @@ import {
   MASTERY_OF_MAGIC_ID,
   POWER_LEECH_ID,
   PUCKISH_MISDIRECTION_ID,
+  RELOCATE,
   SCROLLS_OF_SORCERY_ID,
   SILVER_TOWERS_DISC_ID,
   SILVER_TOWERS_ID,
+  SORCEROUS_DUPLICATION_ID,
   TREACHEROUS_BOND_ID,
   TZEENTCH_PACK_ID,
   UNNATURAL_HEAT_ID,
   WEAPON_CURSE_ID,
   WHISPERS_OF_TREACHERY_ID,
+  shardsOf,
   type TzeentchState,
 } from './disciplesOfTzeentch.js';
 import { moveOf } from './seraphon.js';
@@ -467,51 +471,64 @@ describe('Disciples of Tzeentch Daemon warscrolls (DT6d, DT6e)', () => {
     expect(hasEffectiveKeyword(scenario, flyer, flyer.units[KAIROS]!, 'FLY')).toBe(false);
   });
 
-  it('Masters of the Silver Towers: no charge may end within 1/2" of a Shard set up this turn wholly within 12"', () => {
-    for (const summoner of [SUMMONER, SUMMONER_DISC]) {
-      const s = fresh([summoner, DRYADS], 'charge');
-      s.active = 1;
-      s.turnIndex = 1;
-      const shard = s.units[SHARD]!;
-      const at = shard.models[0]!;
-      placeUnit(scenario, s, summoner, at.x + 4, at.y);
-      expect(chargeExclusions(scenario, s, s.units[DRYADS]!)).toEqual([]);
-      shard.setUpThisTurn = true;
-      expect(chargeExclusions(scenario, s, s.units[DRYADS]!).map((u) => u.id)).toEqual([SHARD]);
-      // Not for a friendly unit, nor with the Summoner more than 12" away.
-      expect(chargeExclusions(scenario, s, s.units[summoner]!)).toEqual([]);
-      placeUnit(scenario, s, summoner, at.x > 30 ? at.x - 30 : at.x + 30, at.y);
-      expect(chargeExclusions(scenario, s, s.units[DRYADS]!)).toEqual([]);
-    }
-    // A charge that would end within 1/2" of the Shard is refused; the same one is legal when the
-    // Shard was not set up this turn.
-    const s = fresh([SUMMONER, WARSONG], 'charge');
-    s.active = 1;
-    s.turnIndex = 1;
-    const shard = s.units[SHARD]!;
-    placeUnit(scenario, s, SHARD, 30, 30);
-    const at = shard.models[0]!;
-    placeUnit(scenario, s, SUMMONER, at.x + 3.5, at.y);
-    placeUnit(scenario, s, WARSONG, at.x + 2, at.y + 9);
-    s.units[WARSONG]!.chargeDeclared = true;
-    s.stack.push({ t: 'place', unit: WARSONG, reason: 'charge', allowance: 12, dice: [6, 6] });
-    const warsong = s.units[WARSONG]!;
-    let found: Placement | undefined;
-    for (let dx = -2; dx <= 8 && !found; dx += 0.25) {
-      for (let dy = 1; dy <= 8 && !found; dy += 0.25) {
-        const placement = formPlacement(scenario, warsong, { x: at.x + dx, y: at.y + dy }, 0);
-        try {
-          const r = engine.apply(s, { t: 'place', placement });
-          if (unitDistance(scenario, r.state.units[WARSONG]!, shard) <= 0.5) found = placement;
-        } catch {
-          // not a legal charge end here
+  it('Masters of the Silver Towers: each Argent Shard can use Sorcerous Duplication in the same phase', () => {
+    const offered = (state: GameState, shard: string): (string | undefined)[] =>
+      engine
+        .unitOptions(state, shard)
+        .filter((o) => o.t === 'ability' && o.abilityId === SORCEROUS_DUPLICATION_ID)
+        .map((o) => (o.t === 'ability' ? o.choice : undefined));
+    const place = (state: GameState, avoid: number): GameState => {
+      const frame = top(state);
+      if (frame?.t !== 'place') throw new Error('no place frame');
+      const unit = state.units[frame.unit]!;
+      for (let x = 4; x < 56; x += 1) {
+        for (let y = 4; y < 40; y += 1) {
+          const m = unit.models[0]!;
+          if (Math.hypot(m.x - x, m.y - y) < avoid) continue;
+          try {
+            const placement = formPlacement(scenario, unit, { x, y }, 0);
+            return engine.apply(state, { t: 'place', placement }).state;
+          } catch {
+            // not a legal spot
+          }
         }
       }
+      throw new Error('no legal spot');
+    };
+    const use = (state: GameState, unit: string, choice: string): GameState =>
+      engine.apply(state, {
+        t: 'ability',
+        unit,
+        abilityId: SORCEROUS_DUPLICATION_ID,
+        choice,
+      }).state;
+    for (const summoner of [SUMMONER, SUMMONER_DISC, null]) {
+      const s = fresh([...(summoner ? [summoner] : [KAIROS]), DRYADS], 'movement');
+      placeUnit(scenario, s, DRYADS, 55, 40);
+      // The first Shard sets up a second one, which can then be set up again itself.
+      const copied = place(use(s, SHARD, DUPLICATE), 0);
+      const copy = shardsOf(copied, 0).find((u) => u.id !== SHARD)!.id;
+      expect(offered(copied, SHARD)).toEqual([]);
+      expect(offered(copied, copy)).toEqual(summoner ? [RELOCATE] : []);
+      // The same in the opponent's movement phase, asked again until no Shard has a use left.
+      const enemyTurn = editable(copied);
+      enemyTurn.active = 1;
+      enemyTurn.turnIndex = 1;
+      expect(EXT.endOfMovementOptions!(scenario, enemyTurn, 0).map((o) => o.unit)).toEqual(
+        summoner ? [copy] : [],
+      );
+      if (!summoner) continue;
+      const moved = place(use(copied, copy, RELOCATE), 3);
+      expect(offered(moved, SHARD)).toEqual([]);
+      expect(offered(moved, copy)).toEqual([]);
+      // The Summoner must be on the battlefield.
+      const gone = editable(copied);
+      gone.units[summoner]!.status = 'destroyed';
+      expect(offered(gone, copy)).toEqual([]);
+      // The old text, on charges near a Shard set up this turn, is gone.
+      moved.units[SHARD]!.setUpThisTurn = true;
+      expect(chargeExclusions(scenario, moved, moved.units[DRYADS]!)).toEqual([]);
     }
-    expect(found).toBeDefined();
-    const barred = editable(s);
-    barred.units[SHARD]!.setUpThisTurn = true;
-    expect(() => engine.apply(barred, { t: 'place', placement: found! })).toThrow(/Argent Shard/);
   });
 
   it('All Belongs to Tzeentch: once per battle, an objective you controlled earlier is yours again (I553)', () => {
