@@ -1,6 +1,6 @@
 # AoS Mobile
 
-Play Warhammer Age of Sigmar (4th edition, General's Handbook 2026-27) on your phone against a computer opponent. Twelve factions are playable: Sylvaneth, Seraphon, Daughters of Khaine, Cities of Sigmar, Ogor Mawtribes, Blades of Khorne, Disciples of Tzeentch, Khazalite Holds, Nighthaunt, Lumineth Realm-lords, Idoneth Deepkin and Flesh-eater Courts. The first matchup was Sylvaneth vs Seraphon on the battleplan Into the Fire.
+Play Warhammer Age of Sigmar (4th edition, General's Handbook 2026-27) on your phone against a computer opponent. Thirteen factions are playable: Sylvaneth, Seraphon, Daughters of Khaine, Cities of Sigmar, Ogor Mawtribes, Blades of Khorne, Disciples of Tzeentch, Khazalite Holds, Nighthaunt, Lumineth Realm-lords, Idoneth Deepkin, Flesh-eater Courts and Ironjawz. The first matchup was Sylvaneth vs Seraphon on the battleplan Into the Fire.
 
 It is a static web app: no server, no account. The rules engine and the opponent run in the browser.
 

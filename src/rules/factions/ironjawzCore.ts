@@ -171,3 +171,13 @@ export function addMomentum(ctx: Ctx, unit: UnitState, n: number, source: string
 
 export const tokensOf = (state: GameState, unit: UnitState): number =>
   readState(state, unit.owner).tokens?.[unit.id] ?? 0;
+
+/** What `unit` holds, for its panel: "Momentum 2", "Waaagh! tokens 1". */
+export const jawzMarks = (state: GameState, unit: UnitState): string[] => {
+  const momentum = momentumOf(state, unit);
+  const tokens = tokensOf(state, unit);
+  return [
+    ...(momentum > 0 ? [`Momentum ${momentum}`] : []),
+    ...(tokens > 0 ? [`Waaagh! tokens ${tokens}`] : []),
+  ];
+};

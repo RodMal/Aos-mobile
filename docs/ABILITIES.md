@@ -1582,6 +1582,115 @@ Audit of 2026-12-23 (FE2) at the pinned data. Counts: **104 implemented, 0 partl
 | Beast                     | Varghulf Courtier (Scourge of Aqshy) | be82-468c-a7c1-dfdb | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
 | Beast                     | Varghulf Courtier (Scourge of Aqshy) | 8e01-c681-8a44-8f44 | Implemented (FE6) | `src/rules/factions/fleshEaterFe6.test.ts` | FE6  |
 
+## Ironjawz: the full range
+
+Audit of 2026-12-25 (IJ2) at the pinned data. Counts: **75 implemented, 0 partly, 0 missing** (75 rows; not in the Counts line at the top). Readings from I1150 are in `docs/rulings/I1150-I1199.md`. The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Bossrokk Tower
+
+| Ability            | Source         | BSData id           | Status            | Evidence and gaps                        | Task |
+| ------------------ | -------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Ironjawz Waaagh!   |                | 618e-f241-f5d4-a04b | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Mighty Destroyers  |                | a85a-85d4-514a-44a3 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Man da Tower!      | Bossrokk Tower | f22e-a187-3eba-0a67 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Up We Go!          | Bossrokk Tower | d236-0df7-ff07-1e20 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Aggressively Bossy | Bossrokk Tower | 40ac-68ad-a4eb-ea6a | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| I'm Off!           | Bossrokk Tower | fb9e-5498-9c49-7f52 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+
+### Battle formations
+
+| Ability              | Source          | BSData id           | Status            | Evidence and gaps                        | Task |
+| -------------------- | --------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Spirit of Gork       | Weirdfist       | ceee-4e37-3ed9-db91 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Natural Disaster     | Ironjawz Brawl  | 139f-8795-6ff6-1204 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| 'Ere We Come         | Grunta Stampede | 55e5-a125-a050-8f2e | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Smashin' and Bashin' | Ironfist        | f09a-2ca5-3a3c-3cc0 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+
+### Enhancements
+
+| Ability             | Source             | BSData id           | Status            | Evidence and gaps                        | Task |
+| ------------------- | ------------------ | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Hulking Brute       | Heroic Traits      | 26e9-2561-78fd-e0cd | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Mega Bossy          | Heroic Traits      | a9bd-4aa3-da30-fa5e | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| An Eye for da Fight | Heroic Traits      | 1112-2947-e137-99f1 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Chimeric Mantle     | Artefacts of Power | 0038-efd1-8bb3-ffdb | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Weird Skullz        | Artefacts of Power | c91e-3aa7-01d7-d272 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Horn of Shattatusk  | Artefacts of Power | fa5b-e552-8790-76e7 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Trophy Skulls       | Artefacts of Power | 5883-f5fe-1170-3995 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Armour of Gork      | Artefacts of Power | 6d30-bd08-16b4-dd13 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Amberbone Whetstone | Artefacts of Power | f1a0-d4ca-7c79-caf  | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Big 'Un             | Monstrous Traits   | b4f3-ada5-ed55-061c | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Angry 'Un           | Monstrous Traits   | b902-3e3c-bad2-f51d | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+| Fast 'Un            | Monstrous Traits   | 1d7a-9792-0b2c-35b4 | Implemented (IJ4) | `src/rules/factions/ironjawzIj4.test.ts` | IJ4  |
+
+### Heroes
+
+| Ability                      | Source                      | BSData id           | Status            | Evidence and gaps                        | Task |
+| ---------------------------- | --------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Get In There And Wallop 'Em! | Megaboss (Scourge of Aqshy) | c29b-21ae-4345-b102 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| You Ain't Gonna Show Me Up   | Megaboss (Scourge of Aqshy) | 255f-26cc-9206-a954 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Battle Damaged               | Kragnos, the End of Empires | d590-353e-2fe2-e54d | Implemented (IJ3) | `src/rules/factions/warclans.test.ts`    | IJ3  |
+| Avatar of Destruction        | Kragnos, the End of Empires | 1682-108e-330e-4da0 | Implemented (IJ3) | `src/rules/factions/warclans.test.ts`    | IJ3  |
+| Rampaging Destruction        | Kragnos, the End of Empires | 1295-7f6e-c910-5c9d | Implemented (IJ3) | `src/rules/factions/warclans.test.ts`    | IJ3  |
+| The End of Empires           | Kragnos, the End of Empires | e5b8-2d37-259d-87a6 | Implemented (IJ3) | `src/rules/factions/warclans.test.ts`    | IJ3  |
+| The Shield Inviolate         | Kragnos, the End of Empires | ec2f-e8e-94ff-9aa0  | Implemented (IJ3) | `src/rules/factions/warclans.test.ts`    | IJ3  |
+| Battle Damaged               | Tuskboss on Maw-grunta      | ac77-f712-7ad8-318c | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Head of the Stampede         | Tuskboss on Maw-grunta      | 106-2a7e-b0f5-d29c  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Unstoppable Momentum         | Tuskboss on Maw-grunta      | b59a-39f9-2271-db6e | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Lead da Brutes               | Megaboss                    | 8557-bf37-78c7-ea5d | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Strength From Victory        | Megaboss                    | fe7-6e6c-e3d5-cec8  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Rhythm of Destruction        | Warchanter                  | 1bd0-bd40-a9b8-eb02 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Battle Damaged               | Megaboss on Maw-krusha      | f3b4-1a52-be04-b724 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Destructive Bulk             | Megaboss on Maw-krusha      | 3f1a-a95a-2922-1a97 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Strength From Victory        | Megaboss on Maw-krusha      | 232-55a0-317f-f9cf  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Battle Damaged               | Gordrakk, the Fist of Gork  | d06b-5137-75b1-25a7 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Monster Grapple              | Gordrakk, the Fist of Gork  | 31ef-8175-88b-13c2  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Voice of Gork                | Gordrakk, the Fist of Gork  | e1e8-a426-8ad3-64a2 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Strength From Victory        | Gordrakk, the Fist of Gork  | 36e6-77c0-2f4-8cab  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Klonk                        | Zoggrok Anvilsmasha         | 2f1e-9a5-dca3-bac8  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Power of da Great Green God  | Zoggrok Anvilsmasha         | be8b-b8e0-cf66-346f | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Ward-smashing Choppa         | Zoggrok Anvilsmasha         | b182-de76-e880-783  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Iron-fisted Commander        | Ardboy Big Boss             | 4571-de81-edd8-8e28 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Get Bashin'!                 | Ardboy Big Boss             | 1cd9-9771-5fc7-bf76 | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+| Brutal Power                 | Weirdnob Shaman             | 73a6-66b9-f6f-4cf7  | Implemented (IJ5) | `src/rules/factions/ironjawzIj5.test.ts` | IJ5  |
+
+### Other units
+
+| Ability                | Source                       | BSData id           | Status            | Evidence and gaps                        | Task |
+| ---------------------- | ---------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Carve a Path           | Maw-grunta with Hakkin' Krew | f45e-d847-eee3-b38  | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Unstoppable Momentum   | Maw-grunta with Hakkin' Krew | 6d0e-a317-1196-8046 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| In Their Element       | Morgok's Krushas             | 11d6-76d4-3745-26b0 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| You Call Dat A Punch?  | Brutes (Scourge of Aqshy)    | 025a-75c4-304c-63fb | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Berserkers             | Weirdbrute Wrekkaz           | ad49-204b-11d9-ff4a | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Flattened into the Mud | Maw-grunta Gougers           | 5568-1889-ed04-f4e2 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Unstoppable Momentum   | Maw-grunta Gougers           | d1fe-24f3-eecf-2a38 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Berserkers             | Brute Ragerz                 | 36a5-7fc-75d-9580   | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Unleashed Rage         | Brute Ragerz                 | aacf-23e5-8cdb-69ee | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| You Messin'?           | Brutes                       | 84e0-ee80-ff6f-2999 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Gore-grunta Charge     | Gore-gruntas                 | 3b53-623a-5b3d-8746 | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Shield Bash            | Ardboyz                      | bbd6-2236-da77-3f8b | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+| Dead 'Ard              | Ironskull's Boyz             | e848-94c5-1e49-8a4d | Implemented (IJ6) | `src/rules/factions/ironjawzIj6.test.ts` | IJ6  |
+
+### Lores and manifestations
+
+| Ability                         | Source                       | BSData id           | Status            | Evidence and gaps                        | Task |
+| ------------------------------- | ---------------------------- | ------------------- | ----------------- | ---------------------------------------- | ---- |
+| Bash 'Em, Ladz                  | Lore of the Weird            | ea0c-5e7-77ba-167d  | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Da Great Big Green Hand of Gork | Lore of the Weird            | d612-3e23-847d-c58b | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Mighty 'Eadbutt                 | Lore of the Weird            | d016-5f8d-9e32-4df0 | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Fixin' Beat                     | Warbeats                     | 5606-7489-d49f-e84  | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Get 'Em Beat                    | Warbeats                     | 8b84-cf49-aa4c-7814 | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Killa Beat                      | Warbeats                     | 55b0-9f01-4604-6322 | Implemented (IJ7) | `src/rules/factions/ironjawzIj7.test.ts` | IJ7  |
+| Summon Morkspit Marsh           | Manifestations of Gorkamorka | e7c6-5130-337a-e53a | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Summon Foot of Gork             | Manifestations of Gorkamorka | bc27-b93a-7330-3b40 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Summon Gork-Roara               | Manifestations of Gorkamorka | 5404-e3c5-139c-3288 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Bellowing Waaagh!-Cries         | Gork-Roara                   | 501b-f7fc-4c78-df55 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Wandering Destruction           | Foot of Gork                 | c283-48bf-19e6-0911 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Multiple Parts                  | Foot of Gork                 | e24e-51c6-ebf9-ede1 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Tricksy Footing                 | Morkspit Marsh               | 46e3-fca7-bc5c-a2ef | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+| Grasping Gunge                  | Morkspit Marsh               | e55b-cfd0-5ddf-3ef4 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
+
 ## Kruleboyz: the full range
 
 Audit of 2026-12-25 (KB2) at the pinned data. Counts: **87 implemented, 0 partly, 0 missing** (87 rows; not in the Counts line at the top). Readings from I1200 are in `docs/rulings/I1200-I1249.md`; the rows of Kragnos, the manifestations and the Shouty Boss are shared with the Ironjawz (`src/rules/factions/warclans.ts`, readings from I1150). The universal manifestation lores are shared and already implemented.

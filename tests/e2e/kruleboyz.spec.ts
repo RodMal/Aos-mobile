@@ -43,7 +43,7 @@ test('a Dirty Trick, and what the next one needs', async ({ page }, info) => {
   }`;
   const pos = await openPosition(page, 1, stopAt(offers), { lists: LISTS });
   await page.locator(`[data-ready-unit="${pos.note}"]`).first().click();
-  await expect(page.getByTestId('krew-mark').first()).toHaveText(/^Next dirty trick: [2-5]\+$/);
+  await expect(page.getByTestId('orruk-mark').first()).toHaveText(/^Next dirty trick: [2-5]\+$/);
   await page.screenshot({ path: `test-results/kb-trick-panel-${info.project.name}.png` });
   await page.getByRole('button', { name: /Venom-encrusted Weapons/ }).click();
   const panel = page.getByTestId('ability-panel');

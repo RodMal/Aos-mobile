@@ -60,6 +60,13 @@ Kruleboyz (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"; plan `docs/facti
 - **Touches**: docs, ui/drawers
 - **Done when**: playbook step 6 for Blades of Khorne.
 
+### IJ8 The NPC plays Ironjawz
+
+- **After** IJ7 (IJ0 to IJ7 are done: `docs/factions/ironjawz.md`)
+- **Tier**: sonnet+review (agent `aos-faction`)
+- **Touches**: ai, docs
+- **Done when**: playbook step 5 for Ironjawz, measured against no plan of its own on fresh seeds against every army, with the result in `docs/NPC-HISTORY.md`.
+
 ### FW1 December 2026 battlescroll for the new factions
 
 - **After** BSData (and the fork the data is pinned to) carries the December 2026 battlescroll; points and rules come only from the data (`data/SOURCE.md`), never from GW's PDFs
@@ -76,17 +83,10 @@ Kruleboyz (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"; plan `docs/facti
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
-
-### RG6 The report on what beats the NPC
-
-- **Tier**: sonnet
-- **Touches**: ai, scripts, docs
-- **Done when**: `pnpm games:report <digests>` prints the NPC's results by army, list, battleplan and champion with their uncertainty, the round and phase where lost games turned, and what winners did there more often; it says when a group is too small to read.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
 ### RG8 Sparring partners from real lists and habits
 
-- **After RG6, RG7**
 - **Tier**: opus
 - **Touches**: ai
 - **Done when**: training rotates over real lists and over policies built from groups of winning players, with no device above a quarter of the weight once four devices have sent games; the gate reports the new champion against each partner; a challenger trained this way is measured and ships only if it passes.
