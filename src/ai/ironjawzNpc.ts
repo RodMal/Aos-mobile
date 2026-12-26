@@ -70,7 +70,6 @@ export const PARTS = {
   spellsFirst: true,
   /** A Priest chants a warbeat that helps now instead of banishing. */
   beatsFirst: true,
-  hand: true,
   stomp: true,
 };
 
@@ -295,18 +294,7 @@ function npcAbility(engine: Engine, state: GameState, player: 0 | 1): Action | n
 
 type AbilityOption = Extract<UnitOption, { t: 'ability' }>;
 
-/** A unit worth throwing across the battlefield: it holds nothing and is far from any fight. */
-const stranded = (engine: Engine, state: GameState, unit: UnitState): boolean => {
-  const { scenario } = engine;
-  return (
-    profileOf(scenario, unit).move > 0 &&
-    !unit.isManifestation &&
-    !contesting(engine, unit, state) &&
-    enemyGap(scenario, state, unit) > profileOf(scenario, unit).move + CHARGE_HOPE
-  );
-};
-
-/** Who `id` is cast at now, or undefined when nobody needs it. */
+/** Who a spell or prayer is cast at now, or undefined when nobody needs it. */
 function castAt(engine: Engine, state: GameState, option: AbilityOption): UnitState | undefined {
   const { scenario } = engine;
   const units = unitsAt(state, option.targets).filter((u) => !under(state, u, option.abilityId));
@@ -325,13 +313,6 @@ function castAt(engine: Engine, state: GameState, option: AbilityOption): UnitSt
       return fighters(scenario, state, units).find((u) => !inCombat(scenario, state, u));
     case FIXIN_BEAT_ID:
       return units.filter((u) => u.damage >= WORTH_HEALING).sort((a, b) => b.damage - a.damage)[0];
-    case GREEN_HAND_ID:
-      return PARTS.hand && state.round >= 2
-        ? byWorth(
-            scenario,
-            units.filter((u) => stranded(engine, state, u)),
-          )[0]
-        : undefined;
     case EADBUTT_ID:
       return byWorth(scenario, units)[0];
     default:
@@ -345,7 +326,6 @@ const CASTS: readonly string[] = [
   FIXIN_BEAT_ID,
   KILLA_BEAT_ID,
   GET_EM_BEAT_ID,
-  GREEN_HAND_ID,
   EADBUTT_ID,
 ];
 
@@ -364,7 +344,10 @@ function npcCast(engine: Engine, state: GameState, unit: UnitState): Action | nu
     const target = option && castAt(engine, state, option);
     if (target) return useOf(unit.id, id, target.id);
   }
-  return null;
+  // The core NPC would throw its biggest unit across the battlefield: anything else is better.
+  const bash = options.find((o) => o.abilityId === BASH_EM_ID)?.targets[0];
+  const hand = options.some((o) => o.abilityId === GREEN_HAND_ID);
+  return hand && bash && !summons ? useOf(unit.id, BASH_EM_ID, bash) : null;
 }
 
 // ─── The hook ─────────────────────────────────────────────────────────────────────
