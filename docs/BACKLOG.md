@@ -36,15 +36,7 @@ Rules for every task are in `CLAUDE.md`; agents read it, so tasks do not repeat 
 
 ## Faction work
 
-New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin") and Flesh-eater Courts (owner, 2026-12-23: "Go with flesh eater courts if you have nothing"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
-
-Kruleboyz (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"; plan `docs/factions/kruleboyz.md`; KB0 to KB7 are done).
-
-### KB8 The NPC plays Kruleboyz
-
-- **Tier**: opus
-- **Touches**: ai, rules, docs
-- **Done when**: playbook steps 5 and 6; results in `docs/NPC-HISTORY.md`.
+New factions with all their rules (owner, 2026-12-16: "add a new agent that adds new factions, implementing all their rules. Start with ogor mawtribes, then blades of khorne, then disciples of tzeench"). Driven by a helper session that dispatches the `aos-faction` agent (`.claude/agents/aos-faction.md`) through the playbook `docs/factions/ADDING-A-FACTION.md`. **`aos-loop` and the scheduled build session do not take tasks from this section**; they take only from "Ready". Khazalite Holds, which came first (owner, 2026-12-22: "Khazalite Holds needs to be priority and fully implemented."), is done, and so are Nighthaunt (owner, 2026-12-22: "Add nighthaunt as the next faction"), Lumineth Realm-lords and Idoneth Deepkin (owner, 2026-12-23: "start Lumineth Realmlords, followed by Idoneth Deepkin"), Flesh-eater Courts (owner, 2026-12-23: "Go with flesh eater courts if you have nothing") and Kruleboyz (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"). Order: what is left of Ogor Mawtribes (OM), Blades of Khorne (BK) and Disciples of Tzeentch (DT).
 
 ### OM9 Five factions everywhere
 

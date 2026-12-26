@@ -518,3 +518,31 @@ In the 12 lost games, a game on average:
 
 - **It is decided in the first round.** In 10 of the 12 the NPC's position fell most in the person's first turn, by 38 VP: objectives (26) and VP (11).
 - **The NPC loses almost its whole army**, most of it in the person's combat phases of rounds 1 to 3. The note of 2026-12-22 that points alive stay level until round 3 was wrong. It read the evaluation's `aliveShare`, which leaves destroyed units out of the sum: `unitsOf` returns only units on the battlefield, so a unit lost whole costs the NPC nothing, and finishing off a damaged enemy unit raises the enemy's share. The champion's searches have weighed units that way since v1.
+
+## KB8 result (2026-12-26): the NPC plays Kruleboyz
+
+`src/ai/kruleboyzNpc.ts` uses the army's Dirty Tricks where they do the most (Strike-last on the dearest enemy that has not fought yet, Sneaky Sneakin' to an objective out of walking reach), uses the abilities of its units when they do something, puts the breaka-harness on a Troggoth that is about to fight and can spare the health, keeps Mork's Eye Pebble for a strong attack on a dear unit, aims its spells at the fights to come (banishing and summoning stay the core NPC's and come first), and brings a part of the Foot of Gork down beside the most points of enemies. Everything else is the core NPC's. All games below: the built-in list Trophy Finga at its December points, a deployment phase, champion v6's settings on both sides, both seats, all thirteen other armies with their lists of before the December update of Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch.
+
+**The version kept**, against no hook at all, on fresh seeds (11, 12, 911 and 912): 104 pairs of games. It wins 57% where no hook wins 44% (+13 points, 6), and scores 12.2 VP a game more (2.9).
+
+| Against              | No hook     | With the hook |
+| -------------------- | ----------- | ------------- |
+| Sylvaneth            | 50% (+2.1)  | 50% (+0.1)    |
+| Seraphon             | 12% (-23.9) | 0% (-24.5)    |
+| Daughters of Khaine  | 75% (+8.9)  | 100% (+35.1)  |
+| Cities of Sigmar     | 62% (+4.1)  | 62% (+4.8)    |
+| Ogor Mawtribes       | 0% (-22.0)  | 25% (+0.6)    |
+| Blades of Khorne     | 31% (-8.2)  | 62% (+7.6)    |
+| Tzeentch             | 12% (-26.8) | 38% (-1.1)    |
+| Khazalite Holds      | 50% (-1.0)  | 62% (+12.0)   |
+| Nighthaunt           | 50% (+5.4)  | 88% (+19.8)   |
+| Lumineth Realm-lords | 25% (-11.1) | 56% (+5.5)    |
+| Idoneth Deepkin      | 25% (-10.5) | 50% (+6.1)    |
+| Flesh-eater Courts   | 88% (+6.9)  | 50% (+3.1)    |
+| Ironjawz             | 88% (+14.5) | 100% (+27.8)  |
+
+Eight games a cell, so a single line says little; only the total is settled. An earlier version (the Pebble used at once, a trick held back when a fight was near) gained 2.7 VP (4.7) in 31 pairs on seeds 901 and 902.
+
+**Its parts.** Without the spells (21 pairs), without the Foot (20) and without the breaka-harness (52) the army does as well as with them, as far as those games can tell; they stay because they use what the army has. Charging from up to 10.5" away with the third dice of The End of Empires was tried in 52 pairs and made no difference (-2.8 VP a game against the version kept), so it is not in.
+
+**Not tried:** a plan against Seraphon, the one army it does not beat, the Shouty Boss (the NPC never puts one on the Skaregob Totem), Drag 'Em Out and Slippery Skumbag (left alone), and settings of its own in `champion.json`.
