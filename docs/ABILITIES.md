@@ -1691,6 +1691,122 @@ Audit of 2026-12-25 (IJ2) at the pinned data. Counts: **75 implemented, 0 partly
 | Tricksy Footing                 | Morkspit Marsh               | 46e3-fca7-bc5c-a2ef | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
 | Grasping Gunge                  | Morkspit Marsh               | e55b-cfd0-5ddf-3ef4 | Implemented (IJ7) | `src/rules/factions/warclans.test.ts`    | IJ7  |
 
+## Kruleboyz: the full range
+
+Audit of 2026-12-25 (KB2) at the pinned data. Counts: **87 implemented, 0 partly, 0 missing** (87 rows; not in the Counts line at the top). Readings from I1200 are in `docs/rulings/I1200-I1249.md`; the rows of Kragnos, the manifestations and the Shouty Boss are shared with the Ironjawz (`src/rules/factions/warclans.ts`, readings from I1150). The universal manifestation lores are shared and already implemented.
+
+### Battle traits and the Skaregob Totem
+
+| Ability                 | Source         | BSData id           | Status            | Evidence and gaps                         | Task |
+| ----------------------- | -------------- | ------------------- | ----------------- | ----------------------------------------- | ---- |
+| Dirty Tricks            |                | ea37-80a7-5d13-d70f | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Venom-encrusted Weapons |                | d85b-8581-433c-efdf | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Lethal Surprise         |                | 776e-e29d-64b8-2aa1 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Sneaky Sneakin'         |                | 5ffc-eff8-8d98-90bc | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Noisy Racket            |                | c77c-69ee-70f7-22e1 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Man da Tower!           | Skaregob Totem | c634-841d-23aa-0f5e | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Up We Go!               | Skaregob Totem | 3217-c0c2-95d5-ce9b | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Sinister Stare          | Skaregob Totem | 912f-1155-0af4-2a0b | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| I'm Off!                | Skaregob Totem | e0d9-25bd-1253-3468 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+
+### Battle formations
+
+| Ability         | Formation      | BSData id           | Status            | Evidence and gaps                         | Task |
+| --------------- | -------------- | ------------------- | ----------------- | ----------------------------------------- | ---- |
+| Ded Sneaky      | Light Finga    | 5702-b33-7b98-e166  | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Meanest Beasts  | Trophy Finga   | b92a-887c-cad2-e41f | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Swamp Shroud    | Kruleboyz Klaw | c8cf-f1c4-ebc8-3999 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Far-killa Bolts | Middul Finga   | 91d7-bba-41e8-de66  | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+
+### Enhancements
+
+| Ability           | Table              | BSData id           | Status            | Evidence and gaps                         | Task |
+| ----------------- | ------------------ | ------------------- | ----------------- | ----------------------------------------- | ---- |
+| Slippery Skumbag  | Heroic Traits      | afbd-a16a-b92c-e487 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Egomaniak         | Heroic Traits      | 998a-1108-d792-10ae | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Backstabba        | Heroic Traits      | 7b8a-e08e-4c28-a277 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Tattermask        | Artefacts of Power | e6b4-66e7-8f29-7f3f | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Spell in a Rattle | Artefacts of Power | 6ed3-490a-1e11-6145 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Woggly Bogstikk   | Artefacts of Power | cee2-932d-6543-6091 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Swamp Staff       | Artefacts of Power | 1e3d-eb5d-76f1-abcc | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Mork's Eye Pebble | Artefacts of Power | d304-7a7a-aac2-c1a3 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Eye-biter Ash     | Artefacts of Power | dc45-4c14-ecee-474c | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Sly 'Un           | Monstrous Traits   | 712b-9ebc-431b-b599 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Quick 'Un         | Monstrous Traits   | 63ba-5003-8264-ceb7 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+| Spittin' 'Un      | Monstrous Traits   | fdf0-6411-14ee-af20 | Implemented (KB3) | `src/rules/factions/kruleboyzKb3.test.ts` | KB3  |
+
+### Lores
+
+| Ability               | Lore                         | BSData id           | Status            | Evidence and gaps                         | Task |
+| --------------------- | ---------------------------- | ------------------- | ----------------- | ----------------------------------------- | ---- |
+| Summon Foot of Gork   | Manifestations of Gorkamorka | 47e8-a2b7-7c09-dd3f | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Summon Gork-Roara     | Manifestations of Gorkamorka | 0e8f-b4f9-3935-1b8c | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Summon Morkspit Marsh | Manifestations of Gorkamorka | 0b0b-c191-9cb2-6bbe | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Choking Mist          | Lore of the Swamp            | 1abd-510b-e57-abb9  | Implemented (KB6) | `src/rules/factions/kruleboyzKb5.test.ts` | KB6  |
+| Da Black Pit          | Lore of the Swamp            | ac40-170e-df46-82eb | Implemented (KB6) | `src/rules/factions/kruleboyzKb5.test.ts` | KB6  |
+| Mork's Kunnin'        | Lore of the Swamp            | 4541-8384-c6b0-23a5 | Implemented (KB6) | `src/rules/factions/kruleboyzKb5.test.ts` | KB6  |
+
+### Warscrolls
+
+| Ability                   | Warscroll                                       | BSData id           | Status            | Evidence and gaps                         | Task |
+| ------------------------- | ----------------------------------------------- | ------------------- | ----------------- | ----------------------------------------- | ---- |
+| Skewering Bolts           | Beast-skewer Killbow                            | 277f-ed6-3f9b-1e19  | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Pick 'Em Off              | Beast-skewer Killbow                            | dd15-94d4-b0fd-4888 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Tear Limb From Limb       | Breaka-boss on Mirebrute Troggoth               | d00e-94c4-5a1d-1f0b | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Breaka-harness            | Breaka-boss on Mirebrute Troggoth               | 31be-22a2-7fc7-fd49 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Regeneration              | Breaka-boss on Mirebrute Troggoth               | a8eb-326-e2dc-155c  | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Easy Meat                 | Da Kunnin' Krew                                 | de3b-3124-d09c-48ea | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Roar of Kragnos           | Daggok's Stab-ladz                              | 07c7-4280-e92b-aa25 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Wandering Destruction     | Foot of Gork                                    | c283-48bf-19e6-0911 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Multiple Parts            | Foot of Gork                                    | e24e-51c6-ebf9-ede1 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Battle Damaged            | Gobsprakk, the Mouth of Mork                    | ecaf-85de-8ed1-5873 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Screamin' Mandrakk        | Gobsprakk, the Mouth of Mork                    | 92db-5a9a-e94f-1358 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Crush to Death            | Gobsprakk, the Mouth of Mork                    | 8afa-479f-cabb-3389 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Mork Sez No!              | Gobsprakk, the Mouth of Mork                    | e791-1836-ae72-7ba2 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Strangle Hex              | Gobsprakk, the Mouth of Mork                    | 7bbe-474e-6d-c403   | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Bellowing Waaagh!-Cries   | Gork-Roara                                      | 501b-f7fc-4c78-df55 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Scare Taktikz             | Gutrippaz                                       | f123-5770-3387-a197 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Toxic Stash               | Hobgrot Slittaboss                              | 4eff-2023-8e44-9886 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Kompany Taktikz           | Hobgrot Slittaboss                              | f234-2bbf-4307-20f9 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Scrap-bang                | Hobgrot Slittaz                                 | c354-efa6-4436-3f28 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Battle Damaged            | Killaboss on Corpse-rippa Vulcha                | 28be-296d-d307-d2a6 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Commanding View           | Killaboss on Corpse-rippa Vulcha                | a503-fb02-1b10-63d4 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Vulcha Dive               | Killaboss on Corpse-rippa Vulcha                | 9a83-ae52-a908-fe70 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| That's Ours, Ya Gitz      | Killaboss on Great Gnashtoof                    | 82eb-4034-2f5f-7e38 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| All Part of da Plan       | Killaboss on Great Gnashtoof                    | 302a-3890-a15-933f  | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Prowling the Flanks       | Killaboss on Great Gnashtoof (Scourge of Aqshy) | d9b0-7c66-0260-c4f5 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Drag 'Em Out              | Killaboss on Great Gnashtoof (Scourge of Aqshy) | 2649-d138-6ce6-4385 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Keep 'Em in Line          | Killaboss with Stab-grot                        | 7a89-1ae3-bc61-18af | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Unleash the Stab-grot!    | Killaboss with Stab-grot                        | 16be-7a64-3d36-29ad | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Stab-grot                 | Killaboss with Stab-grot                        | 68ce-eda-1202-2c09  | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Just Keep Stabbin'        | Killaboss with Stab-grot (Scourge of Aqshy)     | 97ed-b5da-5648-b006 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Jump 'Em, Ladz, Or Else!  | Killaboss with Stab-grot (Scourge of Aqshy)     | 5a7b-b023-56e6-373a | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Battle Damaged            | Kragnos, the End of Empires                     | d590-353e-2fe2-e54d | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Avatar of Destruction     | Kragnos, the End of Empires                     | 1682-108e-330e-4da0 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Rampaging Destruction     | Kragnos, the End of Empires                     | 1295-7f6e-c910-5c9d | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| The End of Empires        | Kragnos, the End of Empires                     | e5b8-2d37-259d-87a6 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| The Shield Inviolate      | Kragnos, the End of Empires                     | ec2f-e8e-94ff-9aa0  | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Klutcha-grot              | Kruleboyz Monsta-killaz                         | c0eb-bb8b-e980-51da | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Bait and Trap             | Kruleboyz Monsta-killaz                         | e436-a009-b0b4-d00c | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| A Tough Grot to Swallow   | Kruleboyz Monsta-killaz                         | 6eef-d172-7702-69c1 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Man-skewer Crossbows      | Man-skewer Boltboyz                             | c563-5e53-cb13-50e8 | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Pick 'Em Off              | Man-skewer Boltboyz                             | f8a-df8a-b4fb-2217  | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| On da March               | Marshcrawla Sloggoth                            | dc87-5981-922e-94ac | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Regeneration              | Marshcrawla Sloggoth                            | c76d-54eb-1e64-fc7d | Implemented (KB5) | `src/rules/factions/kruleboyzKb5.test.ts` | KB5  |
+| Tricksy Footing           | Morkspit Marsh                                  | 46e3-fca7-bc5c-a2ef | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Grasping Gunge            | Morkspit Marsh                                  | e55b-cfd0-5ddf-3ef4 | Implemented (KB7) | `src/rules/factions/kruleboyzKb7.test.ts` | KB7  |
+| Power of Kragnos          | Murknob with Belcha-banna                       | e6a7-d54f-3591-683e | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Breath of the Mire-drakes | Murknob with Belcha-banna                       | 7c4e-3496-5fcb-7b90 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Battle Damaged            | Snatchaboss on Sludgeraker Beast                | 9f84-fee7-77d9-c7a7 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Festering Wounds          | Snatchaboss on Sludgeraker Beast                | 870a-823c-3227-9fd9 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Sludgeraker Venom         | Snatchaboss on Sludgeraker Beast                | 1330-92f4-62d7-e0fc | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Battle Damaged            | Swampboss Skumdrekk                             | ada7-b28b-85bc-63f0 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Kountin' Krew             | Swampboss Skumdrekk                             | 4fd8-d39b-7cf6-52cf | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Aggravate Wounds          | Swampboss Skumdrekk                             | bdd3-1da1-2cd9-4cd6 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Bet-master                | Swampboss Skumdrekk                             | d047-3e65-3f04-ee19 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Pot-grot                  | Swampcalla Shaman with Pot-grot                 | d363-4b83-3336-23e7 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+| Foul Elixirs              | Swampcalla Shaman with Pot-grot                 | 1e3f-fdab-17f2-4d47 | Implemented (KB4) | `src/rules/factions/kruleboyzKb4.test.ts` | KB4  |
+
 ## Summoned manifestations
 
 Summoning is tested (above). The movement abilities of the Pendulum, the Purple Sun and the Gravetide are implemented (I115, `manifestation-moves.test.ts`); the other manifestation abilities are implemented too (I116 to I118, `manifestation-abilities.test.ts`). Their statlines and weapons are used; I24 covers movement, no objective control and no commands.

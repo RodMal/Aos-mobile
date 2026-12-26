@@ -7,6 +7,7 @@ import fleshEaterCourtsJson from '../../data/factions/flesh-eater-courts.json';
 import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
 import ironjawzJson from '../../data/factions/ironjawz.json';
 import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
+import kruleboyzJson from '../../data/factions/kruleboyz.json';
 import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
 import nighthauntJson from '../../data/factions/nighthaunt.json';
 import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
@@ -31,6 +32,7 @@ const RAW: Record<string, Faction> = {
   'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
   'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
   'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
+  kruleboyz: kruleboyzJson as unknown as Faction,
 };
 
 type Priced = { id: string; points?: number | null };

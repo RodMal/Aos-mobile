@@ -29,6 +29,7 @@ const FACTIONS = [
   'idoneth-deepkin',
   'flesh-eater-courts',
   'ironjawz',
+  'kruleboyz',
   'universal',
 ];
 const RULESET = 'ghb-2026-27';

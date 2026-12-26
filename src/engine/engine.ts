@@ -113,6 +113,8 @@ import {
   setUpWyldwood,
 } from './commands.js';
 import { flushMortalDamage, npcGlamourweaveReroll } from './combat.js';
+import { firstTargets } from './modelWeapons.js';
+import { afterRampageSwallow } from './rampage.js';
 import { chooseSweep, declareCharge, hiddenHunters, place, skipPlace } from './placing.js';
 import { chameleonAmbush, isReserveDeployId } from './reserve.js';
 import { CHAMELEON_AMBUSH_ID } from './abilities/seraphon.js';
@@ -191,7 +193,22 @@ export function createEngine(scenario: Scenario): Engine {
     }
     const s = cloneState(state);
     const ctx: Ctx = { scenario, s, events: [], rng: new RngCursor(s.rng) };
+    // A Tough Grot to Swallow: a Rampage ability may come to nothing.
+    const left = afterRampageSwallow(ctx, d, action);
+    if (left) take(ctx, state, d, left);
+    do {
+      flushMortalDamage(ctx);
+      settle(ctx);
+    } while ((s.pendingMortal?.length ?? 0) > 0);
+    runPackHooks(ctx, 'afterAction');
+    if (decision(scenario, s)) runPackHooks(ctx, 'afterActionChoices');
+    s.rng = ctx.rng.state;
+    return { state: s, events: ctx.events };
+  }
 
+  /** Does what `action` says in answer to `d`; `state` is the game as it stood before it. */
+  function take(ctx: Ctx, state: GameState, d: Decision, action: Action): void {
+    const { s } = ctx;
     switch (d.kind) {
       case 'priority':
         if (action.t !== 'choose') illegal('Choose to take the first or second turn.');
@@ -517,14 +534,6 @@ export function createEngine(scenario: Scenario): Engine {
         else illegal('Pick Creeping Dread targets, or pass.');
         break;
     }
-    do {
-      flushMortalDamage(ctx);
-      settle(ctx);
-    } while ((s.pendingMortal?.length ?? 0) > 0);
-    runPackHooks(ctx, 'afterAction');
-    if (decision(scenario, s)) runPackHooks(ctx, 'afterActionChoices');
-    s.rng = ctx.rng.state;
-    return { state: s, events: ctx.events };
   }
 
   // Set-up uses no dice, so it is computed once per engine and copied for each game.
@@ -639,10 +648,7 @@ export function createEngine(scenario: Scenario): Engine {
       case 'targets':
         return {
           t: 'targets',
-          allocations: targetOptions(scenario, state, d.unit, d.mode).map((w) => ({
-            weaponId: w.weaponId,
-            target: w.targets[0]!.unit,
-          })),
+          allocations: firstTargets(targetOptions(scenario, state, d.unit, d.mode)),
         };
       default:
         return { t: 'pass' };

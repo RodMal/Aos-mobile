@@ -766,13 +766,14 @@ function askScorn(ctx: Ctx, player: PlayerId): void {
 
 export function useScorn(ctx: Ctx, player: PlayerId, ids: string[]): void {
   if (ids.length === 0 || armyUsed(ctx.s, player, DIVINE_SCORN_ID)) return;
+  if (ids.length > SCORN_TARGETS) illegal('Divine Scorn: pick up to 3 enemy Wizards or Priests.');
+  // One that was offered can be gone by now: a Place of Power that backfired slew it.
   const legal = scornTargets(ctx.scenario, ctx.s, player).map((u) => u.id);
-  if (ids.length > SCORN_TARGETS || ids.some((id) => !legal.includes(id))) {
-    illegal('Divine Scorn: pick up to 3 enemy Wizards or Priests within 6".');
-  }
+  const picked = ids.filter((id) => legal.includes(id));
+  if (picked.length === 0) return;
   markArmyUsed(ctx.s, player, DIVINE_SCORN_ID);
   const st = stateOf(ctx.s, player);
-  for (const id of ids) {
+  for (const id of picked) {
     const target = ctx.s.units[id]!;
     const die = rollD6(ctx);
     ctx.events.push({ t: 'roll', player, label: `Divine Scorn on ${target.name}`, dice: [die] });

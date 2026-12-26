@@ -37,7 +37,7 @@ import {
 } from './abilities/effects.js';
 import { DANCING_BLADES_ID, hasManifestationAbility } from './abilities/manifestations.js';
 import { RerollNeeded } from './attack.js';
-import { modelWeaponsOf } from './modelWeapons.js';
+import { exclusiveGroupOf, modelWeaponsOf } from './modelWeapons.js';
 import { applyStarspawned } from './starspawned.js';
 import { glamourRerolls, spendGlamourweave } from './abilities/sylvaneth.js';
 import { hasAbility, rollAttackCount, rollAttackSequence, rollWard } from './attack.js';
@@ -275,7 +275,14 @@ export function weaponTargets(
         expectedDamage: expectedWeaponDamage(scenario, state, unit, target, weapon, mode, indices),
       });
     }
-    if (targets.length > 0) out.push({ weaponId: weapon.id, weaponName: weapon.name, targets });
+    if (targets.length === 0) continue;
+    const exclusive = exclusiveGroupOf(weapon.id);
+    out.push({
+      weaponId: weapon.id,
+      weaponName: weapon.name,
+      ...(exclusive ? { exclusive } : {}),
+      targets,
+    });
   }
   return out;
 }
@@ -299,6 +306,12 @@ export function checkAllocations(options: WeaponTargets[], allocations: Allocati
     if (!option) illegal('That weapon cannot attack now.');
     if (used.has(a.weaponId)) illegal('Each weapon attacks one target.');
     used.add(a.weaponId);
+    if (option.exclusive) {
+      if (used.has(option.exclusive)) {
+        illegal(`${option.exclusive}: pick one of its weapon characteristics for all its attacks.`);
+      }
+      used.add(option.exclusive);
+    }
     if (!option.targets.some((t) => t.unit === a.target)) {
       illegal(`${option.weaponName} cannot reach that target.`);
     }
