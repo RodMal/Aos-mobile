@@ -33,6 +33,7 @@ describe('pack discovery', () => {
         'lumineth-realm-lords',
         'idoneth-deepkin',
         'flesh-eater-courts',
+        'ironjawz',
       ]);
   });
 

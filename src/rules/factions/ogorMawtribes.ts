@@ -5381,7 +5381,7 @@ const BIGGEST_DAMAGE = 4;
 const SHOCK_EFFECT_ID = `${SHOCK_AND_GORE_ID}:wound`;
 const STAMPEDE_EFFECT_ID = `${GLUTTHORN_STAMPEDE_ID}:last`;
 const MOTIVATION_EFFECT_ID = `${THE_RIGHT_MOTIVATION_ID}:motivated`;
-const EMPIRES_EFFECT_ID = `${THE_END_OF_EMPIRES_ID}:dice`;
+export const EMPIRES_EFFECT_ID = `${THE_END_OF_EMPIRES_ID}:dice`;
 const AMMO_EFFECT_ID = `${OGOR_MADE_AMMUNITION_ID}:ammo`;
 const DIVERSION_EFFECT_ID = `${THUNDEROUS_DIVERSION_ID}:retreat`;
 const OI_EFFECT_ID = `${OI_PAY_ATTENTION_ID}:watched`;
@@ -5426,14 +5426,9 @@ const damagedThisPhase = (state: GameState, unit: UnitState): boolean =>
 /** A Dice characteristic that is always `n`. */
 const fixed = (n: number) => ({ n: 0, sides: 0, plus: n });
 
-// Battle Damaged: Tyrant on Glutthorn and Morga at Attacks 5; Kragnos at Attacks 4 and Control 10.
+// Battle Damaged: Tyrant on Glutthorn and Morga at Attacks 5 (Kragnos: `kragnosPassives`).
 registerAbility(battleDamaged(GLUTTHORN_DAMAGED_ID, GLUTTHORN_WEAPON, 5));
 registerAbility(battleDamaged(MORGA_DAMAGED_ID, GRUTTA_WEAPON, 5));
-registerAbility({
-  ...battleDamaged(KRAGNOS_DAMAGED_ID, DREAD_MACE, 4),
-  controlFor: (unit) => (unit.damage >= KRAGNOS_DAMAGED_FROM ? KRAGNOS_DAMAGED_CONTROL : undefined),
-});
-
 // Ravenous Counter-Attack: an enemy unit in combat with the Maulbeast Cavalry stops counting as
 // having charged, as Snow Plough does (I351).
 registerAbility({
@@ -5812,44 +5807,58 @@ function useEndOfEmpires(ctx: Ctx, kragnos: UnitState): void {
   );
 }
 
-// The Shield Inviolate, Reaction to an enemy spell that picks Kragnos: always used (I355).
-registerAbility({
-  id: THE_SHIELD_INVIOLATE_ID,
-  name: 'The Shield Inviolate',
-  kind: 'activated',
-  bsdata: true,
-  shrugsOffAbility: (ctx, self, source, abilityId) => {
-    if (source.owner === self.owner || getAbility(abilityId)?.kind !== 'spell') return false;
-    if (!onWarscroll(ctx.scenario, self, THE_SHIELD_INVIOLATE_ID)) return false;
-    const die = rollD6(ctx);
-    ctx.events.push({
-      t: 'roll',
-      player: self.owner,
-      label: 'The Shield Inviolate (3+)',
-      dice: [die],
-    });
-    if (die < SHIELD_TARGET) return false;
-    note(ctx, `The Shield Inviolate: the spell has no effect on ${self.name}.`);
-    return true;
-  },
-});
-
-// Avatar of Destruction: an automatic destruction (and the last model automatically slain) is
-// 6 damage points instead, with no ward rolls (I356).
-registerAbility({
-  id: AVATAR_OF_DESTRUCTION_ID,
-  name: 'Avatar of Destruction',
-  kind: 'passive',
-  bsdata: true,
-  avoidsAutoDestroy: (ctx, unit, source) => {
-    if (!onWarscroll(ctx.scenario, unit, AVATAR_OF_DESTRUCTION_ID)) return false;
-    note(
-      ctx,
-      `Avatar of Destruction: ${unit.name} is not destroyed by ${source}; it takes ${AVATAR_DAMAGE} damage points instead.`,
-    );
-    allocateDamage(ctx, unit, AVATAR_DAMAGE, 'Avatar of Destruction');
-    return true;
-  },
+/**
+ * Kragnos's passive abilities, by the ids of the warscroll that prints them (each army that can
+ * take him has its own copy): Battle Damaged; The Shield Inviolate, a Reaction to an enemy spell
+ * that picks him, always used (I355); and Avatar of Destruction, where an automatic destruction
+ * (and the last model automatically slain) is 6 damage points instead, with no ward rolls (I356).
+ */
+export function kragnosPassives(ids: { damaged: string; shield: string; avatar: string }): void {
+  registerAbility({
+    ...battleDamaged(ids.damaged, DREAD_MACE, 4),
+    controlFor: (unit) =>
+      unit.damage >= KRAGNOS_DAMAGED_FROM ? KRAGNOS_DAMAGED_CONTROL : undefined,
+  });
+  registerAbility({
+    id: ids.shield,
+    name: 'The Shield Inviolate',
+    kind: 'activated',
+    bsdata: true,
+    shrugsOffAbility: (ctx, self, source, abilityId) => {
+      if (source.owner === self.owner || getAbility(abilityId)?.kind !== 'spell') return false;
+      if (!onWarscroll(ctx.scenario, self, ids.shield)) return false;
+      const die = rollD6(ctx);
+      ctx.events.push({
+        t: 'roll',
+        player: self.owner,
+        label: 'The Shield Inviolate (3+)',
+        dice: [die],
+      });
+      if (die < SHIELD_TARGET) return false;
+      note(ctx, `The Shield Inviolate: the spell has no effect on ${self.name}.`);
+      return true;
+    },
+  });
+  registerAbility({
+    id: ids.avatar,
+    name: 'Avatar of Destruction',
+    kind: 'passive',
+    bsdata: true,
+    avoidsAutoDestroy: (ctx, unit, source) => {
+      if (!onWarscroll(ctx.scenario, unit, ids.avatar)) return false;
+      note(
+        ctx,
+        `Avatar of Destruction: ${unit.name} is not destroyed by ${source}; it takes ${AVATAR_DAMAGE} damage points instead.`,
+      );
+      allocateDamage(ctx, unit, AVATAR_DAMAGE, 'Avatar of Destruction');
+      return true;
+    },
+  });
+}
+kragnosPassives({
+  damaged: KRAGNOS_DAMAGED_ID,
+  shield: THE_SHIELD_INVIOLATE_ID,
+  avatar: AVATAR_OF_DESTRUCTION_ID,
 });
 
 registerAbility({

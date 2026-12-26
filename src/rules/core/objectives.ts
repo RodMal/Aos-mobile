@@ -8,6 +8,7 @@
 import type { ObjectiveSpec } from '../../data/battlefield.js';
 import { footprintGap, type Footprint } from '../../geom/index.js';
 import {
+  contestingBarred,
   controlOf,
   controlScoreBonusOf,
   controlScoreCap,
@@ -42,6 +43,7 @@ export function contestedObjective(
   i: number,
   state?: GameState,
 ): ObjectiveSpec | null {
+  if (state && contestingBarred(scenario, state, unit)) return null;
   return objectiveContestedAt(scenario, state, modelFootprint(scenario, unit, i));
 }
 

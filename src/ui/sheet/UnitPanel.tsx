@@ -11,6 +11,7 @@ import { fightWord } from '../game/fightStatus.js';
 import { WYLDWOOD_OUTLINES } from '../../data/wyldwood.js';
 import { grudgeMarks } from '../../rules/factions/khazaliteHolds.js';
 import { delusionsOf } from '../../rules/factions/fleshEaterCore.js';
+import { jawzMarks } from '../../rules/factions/ironjawzCore.js';
 import { tidesOf } from '../../rules/factions/idonethHeroes.js';
 import { scriptureOf } from '../../rules/factions/luminethCore.js';
 import { Icon } from '../components/Icon.js';
@@ -131,6 +132,7 @@ export function UnitPanel({ unitId }: { unitId: string }) {
   const scripture = scriptureOf(engine.scenario, state, unit);
   const tides = tidesOf(engine.scenario, state, unit);
   const delusions = delusionsOf(engine.scenario, state, unit);
+  const marks = jawzMarks(state, unit);
   const status =
     unit.status !== 'battlefield'
       ? unit.status === 'destroyed'
@@ -182,6 +184,7 @@ export function UnitPanel({ unitId }: { unitId: string }) {
         scripture !== '' ||
         tides.length > 0 ||
         delusions.length > 0 ||
+        marks.length > 0 ||
         effects.length > 0) && (
         <div className="ready tags" data-testid="unit-effects">
           {ritualPoints > 0 && <span className="chip">Ritual {ritualPoints}</span>}
@@ -203,6 +206,11 @@ export function UnitPanel({ unitId }: { unitId: string }) {
           {delusions.map((d) => (
             <span key={d} className="chip" data-testid="delusion">
               Delusion: {d}
+            </span>
+          ))}
+          {marks.map((m) => (
+            <span key={m} className="chip" data-testid="jawz-marks">
+              {m}
             </span>
           ))}
           {slivers > 0 && <span className="chip">Emberstone {slivers}</span>}

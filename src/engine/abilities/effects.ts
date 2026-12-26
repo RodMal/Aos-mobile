@@ -548,6 +548,18 @@ export function passesThroughEnemyModels(state: GameState, unit: UnitState): boo
   );
 }
 
+/** Whether `unit` can pass through every model now, friendly ones too (Carve a Path). */
+export function passesThroughModels(state: GameState, unit: UnitState): boolean {
+  return effectsOnUnit(state, unit.id).some((e) => REGISTRY.get(e.id)?.effectPassesThroughModels);
+}
+
+/** Whether no model of `unit` can contest objectives now (You Messin'?). */
+export function contestingBarred(scenario: Scenario, state: GameState, unit: UnitState): boolean {
+  return (state.effects ?? []).some(
+    (e) => REGISTRY.get(e.id)?.effectAuraBarsContesting?.(e, unit, scenario, state) === true,
+  );
+}
+
 /** The coherency range of `unit`: 1/2", or more with an ability that says so (Forest Fighters). */
 export function coherencyRangeOf(scenario: Scenario, unit: UnitState): number {
   let range = COHERENCY_RANGE_IN;

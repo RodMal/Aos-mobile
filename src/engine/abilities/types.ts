@@ -826,10 +826,6 @@ export interface AbilityDefinition {
    */
   controlScoreBonus?: (unit: UnitState, scenario: Scenario, state: GameState) => number;
   /**
-   * An effect of this definition makes other units count as contesting an objective (Will of
-   * the Slann): each pair's unit adds the control of all its models to that objective.
-   */
-  /**
    * An effect of this definition makes `unit` pay this many more command points to use a command
    * (Might of the Old Ones: Terrifying Presence), 0 for none.
    */
@@ -839,6 +835,20 @@ export interface AbilityDefinition {
     scenario: Scenario,
     state: GameState,
   ) => number;
+  /**
+   * While an ActiveEffect of this id is in play: true when no model of `unit` (any unit, not only
+   * the effect's target) can contest objectives now (You Messin'?).
+   */
+  effectAuraBarsContesting?: (
+    eff: ActiveEffect,
+    unit: UnitState,
+    scenario: Scenario,
+    state: GameState,
+  ) => boolean;
+  /**
+   * An effect of this definition makes other units count as contesting an objective (Will of
+   * the Slann): each pair's unit adds the control of all its models to that objective.
+   */
   effectContestProxies?: (
     eff: ActiveEffect,
     scenario: Scenario,
@@ -922,6 +932,8 @@ export interface AbilityDefinition {
   effectBarsRitualPoints?: boolean;
   /** A unit with an ActiveEffect of this id can pass through models in enemy units (Crushing Onslaught). */
   effectPassesThroughEnemyModels?: boolean;
+  /** A unit with an ActiveEffect of this id can pass through all models (Carve a Path). */
+  effectPassesThroughModels?: boolean;
   /**
    * While an ActiveEffect of this id is in play: the enemy unit `unit`'s pile-in moves must be
    * made toward (no model ending further from it), or undefined (Ensnaring Lash).

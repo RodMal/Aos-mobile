@@ -29,6 +29,7 @@ import {
   hasEffectiveKeyword,
   ignoresGuardedHero,
   passesThroughEnemyModels,
+  passesThroughModels,
 } from './abilities/effects.js';
 import { ensnared } from './abilities/manifestations.js';
 import { illegal, type Ctx } from './ctx.js';
@@ -230,6 +231,7 @@ export function pathBlockedModels(
   if (hasEffectiveKeyword(scenario, state, unit, 'FLY') && !ensnared(scenario, state, unit)) {
     return [];
   }
+  if (passesThroughModels(state, unit)) return [];
 
   const otherFootprints: Footprint[] = [];
   const own = unitBounds(scenario, unit);

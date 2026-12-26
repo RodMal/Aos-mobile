@@ -98,6 +98,7 @@ export const MULTIPLE_PARTS: Readonly<Record<string, { parts: number; range: num
   '676c-91fa-8432-ee8d': { parts: 2, range: 9 }, // Soulscream Bridge
   '86da-767f-a1d7-9b8a': { parts: 2, range: 9 }, // Shards of Valagharr
   '2885-e482-ada4-9ce2': { parts: 2, range: 8 }, // Hexgorger Skulls (Blades of Khorne)
+  'e24e-51c6-ebf9-ede1': { parts: 2, range: 9 }, // Foot of Gork (Ironjawz and Kruleboyz)
   [RISE_FROM_THE_DEPTHS_ID]: { parts: 2, range: PARTS_RANGE }, // Gloomtide Shipwreck (I977)
 };
 
