@@ -44,7 +44,7 @@ The thirteenth faction (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"). It
 | 4. Abilities      | IJ4-IJ7 | Battle traits, Bossrokk Tower, formations, enhancements; heroes; other units; lores and manifestations |
 | 5. NPC            | IJ8     | The NPC uses the faction's abilities; self-play in `docs/NPC-HISTORY.md`; docs close-out               |
 
-IJ0 to IJ7 are done. IJ8 is next.
+All done on 2026-12-26.
 
 ## What only the owner can provide
 
