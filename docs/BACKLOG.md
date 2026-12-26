@@ -84,6 +84,7 @@ Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle.
 - **Tier**: opus
 - **Touches**: ai
 - **Done when**: training rotates over real lists and over policies built from groups of winning players, with no device above a quarter of the weight once four devices have sent games; the gate reports the new champion against each partner; a challenger trained this way is measured and ships only if it passes.
+- **Start with**: `armyShare` from the branch `task/RG10-count-losses` (a unit lost whole costs the NPC nothing today; `docs/NPC-HISTORY.md`, RG10).
 
 ## Waiting on the owner
 
