@@ -67,12 +67,14 @@ Kruleboyz (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"; plan `docs/facti
 - **Touches**: ai, docs
 - **Done when**: playbook step 5 for Ironjawz, measured against no plan of its own on fresh seeds against every army, with the result in `docs/NPC-HISTORY.md`.
 
-### FW1 December 2026 battlescroll for the new factions
+### FW1 December 2026 battlescroll for Khazalite Holds and Nighthaunt
 
-- **After** BSData (and the fork the data is pinned to) carries the December 2026 battlescroll; points and rules come only from the data (`data/SOURCE.md`), never from GW's PDFs
+Done for every other army (I299, I1250). These two have only the prices the owner's own lists showed (I720, I901).
+
+- **After** the owner's yes, or once BSData (and the fork the data is pinned to) carries the December 2026 battlescroll
 - **Tier**: sonnet+review (agent `aos-faction`)
 - **Touches**: data, rules, lists
-- **Done when**: the data is refreshed with the December points for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch; the Maw-cult Fanatics' Grub's Up, Mateys! and the Gaunt Summoner's Masters of the Silver Towers follow their new text with their tests updated; each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
+- **Done when**: every December price of both armies is in `src/data/pointsUpdate.ts`, checked against GW's tables; their changed rules follow the new text with tests (`src/data/rulesUpdate.ts` shows it); each built-in list is still legal at 2000 points, or the owner has been asked how to trim it.
 
 ### DT9 Seven factions everywhere
 

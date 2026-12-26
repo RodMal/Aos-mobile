@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FACTIONS, LORES } from '../../data/catalog.js';
 import {
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  DISCIPLES_OF_TZEENTCH_FIXTURE,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
 } from '../../data/lists.js';
@@ -84,17 +84,17 @@ const TOME = manifestationUnitId(0, TOME_OF_EYES_WARSCROLL);
 
 /** The built-in list with the Lore of Change, and the Curseling with Tome of Scorched Insight. */
 const CHANGE_LIST: ArmyList = {
-  ...DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  ...DISCIPLES_OF_TZEENTCH_FIXTURE,
   id: 'dt7-lore-of-change',
   spellLore: 'Lore of Change',
-  units: DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.units.map((u) =>
+  units: DISCIPLES_OF_TZEENTCH_FIXTURE.units.map((u) =>
     u.name === 'Curseling, Eye of Tzeentch'
       ? { ...u, enhancements: ['Tome of Scorched Insight'] }
       : u,
   ),
 };
 
-function setup(list: ArmyList = DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS) {
+function setup(list: ArmyList = DISCIPLES_OF_TZEENTCH_FIXTURE) {
   const scenario = createScenario([list, SYLVANETH_LORDS_OF_THE_CLAN]);
   const engine = createEngine(scenario);
   /** Player 0's `phase` in round 2 with only `ids` (and both armies' terrain) left. */

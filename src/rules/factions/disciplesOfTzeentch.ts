@@ -220,7 +220,14 @@ export interface TzeentchState {
   /** Units set up by Smoke and Mirrors, with the turn (`turnSerial`) they were set up in. */
   smoked?: { unit: string; turn: number }[];
   /** A Shard being set up (Silver Simulacrum, Sorcerous Duplication) or set up again. */
-  shard?: { unit: string; ability: string; created: boolean; at?: { x: number; y: number } };
+  shard?: {
+    unit: string;
+    ability: string;
+    created: boolean;
+    at?: { x: number; y: number };
+    /** The Shard that used Sorcerous Duplication to set up `unit`. */
+    by?: string;
+  };
   /** How many Argent Shards the army has had (for the new ones' ids). */
   shards?: number;
   /** Inevitable Ending: the unit picked this turn (`turn` is its `turnSerial`). */
@@ -871,13 +878,44 @@ function useFocus(ctx: Ctx, shardId: string): void {
   );
 }
 
+/** One Shard's own use of Sorcerous Duplication this turn, beside the army's. */
+const duplicationMark = (shard: UnitState): string => `${SORCEROUS_DUPLICATION_ID}:${shard.id}`;
+
+/**
+ * Whether `shard` can still use Sorcerous Duplication this turn. It is once per turn for the army;
+ * with Masters of the Silver Towers any number of Shards can use it, each of them once (I1250).
+ */
+function duplicationLeft(scenario: Scenario, state: GameState, shard: UnitState): boolean {
+  if (!armyUsed(state, shard.owner, SORCEROUS_DUPLICATION_ID)) return true;
+  return (
+    !armyUsed(state, shard.owner, duplicationMark(shard)) &&
+    mastersOfTheSilverTowers(scenario, state, shard.owner)
+  );
+}
+
+function markDuplication(state: GameState, shard: UnitState): void {
+  if (!armyUsed(state, shard.owner, SORCEROUS_DUPLICATION_ID)) {
+    markArmyUsed(state, shard.owner, SORCEROUS_DUPLICATION_ID);
+  }
+  markArmyUsed(state, shard.owner, duplicationMark(shard));
+}
+
+/** Takes back `shard`'s use, and the army's when no other Shard has used it this turn. */
+function unmarkDuplication(state: GameState, player: PlayerId, shard: UnitState): void {
+  unmarkArmyUsed(state, player, duplicationMark(shard));
+  const others = (state.players[player].usedOncePerTurn ?? []).some((u) =>
+    u.startsWith(`${SORCEROUS_DUPLICATION_ID}:`),
+  );
+  if (!others) unmarkArmyUsed(state, player, SORCEROUS_DUPLICATION_ID);
+}
+
 /** Sorcerous Duplication's effects `shard` can use now (in a movement phase). */
-function duplicationChoices(state: GameState, shard: UnitState): string[] {
+function duplicationChoices(scenario: Scenario, state: GameState, shard: UnitState): string[] {
   if (
     !isArgentShard(shard) ||
     shard.status !== 'battlefield' ||
     state.phase !== 'movement' ||
-    armyUsed(state, shard.owner, SORCEROUS_DUPLICATION_ID)
+    !duplicationLeft(scenario, state, shard)
   ) {
     return [];
   }
@@ -889,9 +927,14 @@ const DUPLICATION_LABEL: Record<string, string> = {
   [RELOCATE]: 'Sorcerous Duplication: set this Argent Shard up again',
 };
 
-function duplicationOptions(state: GameState, shard: UnitState, decision: Decision): UnitOption[] {
+function duplicationOptions(
+  scenario: Scenario,
+  state: GameState,
+  shard: UnitState,
+  decision: Decision,
+): UnitOption[] {
   if (!ownMain(state, shard.owner, decision, 'movement')) return [];
-  return duplicationChoices(state, shard).map((choice) => ({
+  return duplicationChoices(scenario, state, shard).map((choice) => ({
     t: 'ability' as const,
     abilityId: SORCEROUS_DUPLICATION_ID,
     name: DUPLICATION_LABEL[choice]!,
@@ -902,10 +945,14 @@ function duplicationOptions(state: GameState, shard: UnitState, decision: Decisi
 }
 
 /** Sorcerous Duplication in the opponent's movement phase, once they have finished it. */
-function duplicationReactions(state: GameState, player: PlayerId): ReactionOption[] {
+function duplicationReactions(
+  scenario: Scenario,
+  state: GameState,
+  player: PlayerId,
+): ReactionOption[] {
   if (state.active === player) return [];
   return shardsOf(state, player).flatMap((shard) =>
-    duplicationChoices(state, shard).map((choice) => ({
+    duplicationChoices(scenario, state, shard).map((choice) => ({
       ability: 'pack' as const,
       abilityId: `${SORCEROUS_DUPLICATION_ID}#${choice}`,
       name: DUPLICATION_LABEL[choice]!,
@@ -966,14 +1013,14 @@ function useSimulacrum(ctx: Ctx, player: PlayerId): void {
 function useDuplication(ctx: Ctx, shardId: string, choice: string | undefined): void {
   const { s } = ctx;
   const shard = s.units[shardId];
-  if (!shard || !choice || !duplicationChoices(s, shard).includes(choice)) {
+  if (!shard || !choice || !duplicationChoices(ctx.scenario, s, shard).includes(choice)) {
     illegal('Sorcerous Duplication cannot be used now.');
   }
-  markArmyUsed(s, shard.owner, SORCEROUS_DUPLICATION_ID);
+  markDuplication(s, shard);
   const st = stateOf(s, shard.owner);
   if (choice === DUPLICATE) {
     const copy = newShard(ctx, shard);
-    st.shard = { unit: copy.id, ability: SORCEROUS_DUPLICATION_ID, created: true };
+    st.shard = { unit: copy.id, ability: SORCEROUS_DUPLICATION_ID, created: true, by: shard.id };
     s.stack.push({
       t: 'place',
       unit: copy.id,
@@ -1033,14 +1080,14 @@ function settleShard(ctx: Ctx, player: PlayerId): void {
     if (pending.ability === SILVER_SIMULACRUM_ID) {
       const p = s.players[player];
       p.usedOncePerBattle = (p.usedOncePerBattle ?? []).filter((u) => u !== SILVER_SIMULACRUM_ID);
-    } else unmarkArmyUsed(s, player, SORCEROUS_DUPLICATION_ID);
+    } else unmarkDuplication(s, player, s.units[pending.by ?? '']!);
     note(ctx, `${name}: no Argent Shard is set up.`);
     return;
   }
   const m = unit.models[0]!;
   if (pending.at && m.x === pending.at.x && m.y === pending.at.y) {
     // Left where it stood: the ability is not used.
-    unmarkArmyUsed(s, player, SORCEROUS_DUPLICATION_ID);
+    unmarkDuplication(s, player, unit);
     return;
   }
   note(ctx, `${name}: ${unit.name} is set up again.`);
@@ -4041,8 +4088,6 @@ export const FATEFUL_REVERSE_RANGE = 18;
 export const BEACON_RANGE = 12;
 /** Leaden Limbs: "within 18\"". */
 export const LEADEN_LIMBS_RANGE = 18;
-/** Masters of the Silver Towers: "wholly within 12\" of this unit". */
-export const SILVER_TOWERS_RANGE = 12;
 /** Locus of Command: "wholly within 12\"", "3 additional rally rolls". */
 export const LOCUS_OF_COMMAND_RANGE = 12;
 export const LOCUS_OF_COMMAND_ROLLS = 3;
@@ -4243,9 +4288,9 @@ registerAbility({
   effectRemovesKeywords: ['FLY'],
 });
 
-// Masters of the Silver Towers (Gaunt Summoner, on foot and on Disc), Passive: enemy units cannot
-// end a charge move within 1/2" of a friendly Argent Shard wholly within 12" of the Summoner that
-// was set up in the same turn.
+// Masters of the Silver Towers (Gaunt Summoner, on foot and on Disc), Passive: any number of
+// friendly Argent Shards can use Sorcerous Duplication in the same phase (I1250; the December 2026
+// text, `src/data/rulesUpdate.ts`). `duplicationLeft` asks for it.
 
 for (const id of [SILVER_TOWERS_ID, SILVER_TOWERS_DISC_ID]) {
   registerAbility({
@@ -4253,12 +4298,15 @@ for (const id of [SILVER_TOWERS_ID, SILVER_TOWERS_DISC_ID]) {
     name: 'Masters of the Silver Towers',
     kind: 'passive',
     bsdata: true,
-    chargeEndExclusion: (source, _charger, scenario, state) =>
-      shardsOf(state, source.owner).filter(
-        (shard) =>
-          shard.setUpThisTurn && unitWhollyWithin(scenario, source, shard, SILVER_TOWERS_RANGE),
-      ),
   });
+}
+
+/** Whether a Gaunt Summoner of `player` is on the battlefield. */
+function mastersOfTheSilverTowers(scenario: Scenario, state: GameState, player: PlayerId): boolean {
+  return unitsOf(state, player).some(
+    (u) =>
+      onWarscroll(scenario, u, SILVER_TOWERS_ID) || onWarscroll(scenario, u, SILVER_TOWERS_DISC_ID),
+  );
 }
 
 // All Belongs to Tzeentch (Gaunt Summoner, on foot and on Disc), Once Per Battle (Army), Start of
@@ -5926,7 +5974,7 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     return [
       ...smokeUnitOption(scenario, state, unit, decision),
       ...focusOption(state, unit, decision),
-      ...duplicationOptions(state, unit, decision),
+      ...duplicationOptions(scenario, state, unit, decision),
       ...summonerOption(scenario, state, unit, decision),
       ...heroOptions(scenario, state, unit, decision),
       ...dt6Options(scenario, state, unit, decision),
@@ -5945,7 +5993,10 @@ export const DISCIPLES_OF_TZEENTCH_EXTENSION: EngineExtension = {
     ];
   },
   endOfMovementOptions(scenario, state, player) {
-    return [...duplicationReactions(state, player), ...destinyReactions(scenario, state, player)];
+    return [
+      ...duplicationReactions(scenario, state, player),
+      ...destinyReactions(scenario, state, player),
+    ];
   },
   startOfCombatOptions(scenario, state, player) {
     return [
@@ -6617,7 +6668,7 @@ function npcMain(
   }
   if (d.phase === 'movement') {
     for (const shard of shardsOf(state, player)) {
-      if (!duplicationChoices(state, shard).includes(DUPLICATE)) continue;
+      if (!duplicationChoices(scenario, state, shard).includes(DUPLICATE)) continue;
       const action: Action = {
         t: 'ability',
         unit: shard.id,
