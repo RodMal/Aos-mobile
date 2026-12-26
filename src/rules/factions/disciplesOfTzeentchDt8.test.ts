@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
 import { chooseNpcAction, chooseNpcWithBudget, loadChampion } from '../../ai/index.js';
 import {
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  DISCIPLES_OF_TZEENTCH_FIXTURE,
   SYLVANETH_LORDS_OF_THE_CLAN,
   type ArmyList,
 } from '../../data/lists.js';
@@ -54,12 +54,12 @@ const TZEENTCH: PlayerId = 0;
 
 /** The built-in list with the Lore of Change, for Fold Reality. */
 const CHANGE_LIST: ArmyList = {
-  ...DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  ...DISCIPLES_OF_TZEENTCH_FIXTURE,
   id: 'dt8-lore-of-change',
   spellLore: 'Lore of Change',
 };
 
-function setup(list: ArmyList = DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS) {
+function setup(list: ArmyList = DISCIPLES_OF_TZEENTCH_FIXTURE) {
   const scenario = createScenario([list, SYLVANETH_LORDS_OF_THE_CLAN]);
   const engine = createEngine(scenario);
   /** Player 0's `phase` in round 2 with only `ids` (and both armies' terrain) left. */

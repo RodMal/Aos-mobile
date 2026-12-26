@@ -15,6 +15,7 @@ import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
 import universalJson from '../../data/factions/universal.json';
 import { withPointsUpdate } from './pointsUpdate.js';
+import { withRulesUpdate } from './rulesUpdate.js';
 import type { Ability, Faction, Warscroll } from './schema/index.js';
 
 /**
@@ -84,9 +85,9 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
     daughtersOfKhaineJson as unknown as Faction,
   ),
   'cities-of-sigmar': withPointsUpdate('cities-of-sigmar', citiesOfSigmarJson as unknown as Faction),
-  'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
-  'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
-  'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
+  'ogor-mawtribes': withRulesUpdate(withPointsUpdate('ogor-mawtribes', ogorMawtribesJson as unknown as Faction)),
+  'blades-of-khorne': withPointsUpdate('blades-of-khorne', bladesOfKhorneJson as unknown as Faction),
+  'disciples-of-tzeentch': withRulesUpdate(withPointsUpdate('disciples-of-tzeentch', disciplesOfTzeentchJson as unknown as Faction)),
   'khazalite-holds': withPointsUpdate('khazalite-holds', khazaliteHoldsJson as unknown as Faction),
   nighthaunt: withPointsUpdate('nighthaunt', nighthauntJson as unknown as Faction),
   'lumineth-realm-lords': withPointsUpdate('lumineth-realm-lords', luminethRealmLordsJson as unknown as Faction),

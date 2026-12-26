@@ -7,10 +7,11 @@ import { importList } from './listImport.js';
 import { parseArmyList } from './listSchema.js';
 import {
   BLADES_OF_KHORNE_KHORNATE_LEGION,
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  DISCIPLES_OF_TZEENTCH_FIXTURE,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   NIGHTHAUNT_QUICKSILVER_GHEISTS,
   listPoints,
+  OGOR_MAWTRIBES_FIXTURE,
   OGOR_MAWTRIBES_LVO_2026,
   SERAPHON_SUNCLAW_KROAK,
   SYLVANETH_LORDS_OF_THE_CLAN,
@@ -106,10 +107,16 @@ describe('listImport', () => {
     expect(result.unmatched[0]).toMatch(/ 2000\/2000 pts$/);
     expect(result.warnings).toEqual([]);
     expect(result.list).toEqual({
-      ...OGOR_MAWTRIBES_LVO_2026,
+      ...OGOR_MAWTRIBES_FIXTURE,
       title: 'LVO 2026 - Age of Sigmar Championships - Las Vegas Open',
     });
-    expect(checkList(result.list!)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    // Over the limit since the December 2026 points: the built-in list has a trim (I1251).
+    expect(checkList(result.list!)).toEqual({
+      points: 2050,
+      limit: 2000,
+      legal: false,
+      problems: [{ message: '2050 points is over the 2000-point limit.' }],
+    });
   });
 
   it("imports the owner's Blades of Khorne export, reading a lore's '(Scourge of Aqshy)' as the plain lore (BK3, I471)", () => {
@@ -123,10 +130,10 @@ describe('listImport', () => {
       ...BLADES_OF_KHORNE_KHORNATE_LEGION,
       title: 'Blades of Khorne – Khornate Legion',
     });
-    expect(checkList(result.list!)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    expect(checkList(result.list!)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
   });
 
-  it("imports the owner's Disciples of Tzeentch export with nothing unmatched; the pinned data prices it at 2050 (DT3, I500)", () => {
+  it("imports the owner's Disciples of Tzeentch export with nothing unmatched; it is 2140 at the December 2026 points (DT3, I500)", () => {
     const result = importList(
       readFixture('disciples-of-tzeentch-malevolent-schemers.txt'),
       'disciples-of-tzeentch-malevolent-schemers',
@@ -166,25 +173,26 @@ describe('listImport', () => {
       factionTerrain: 'Argent Shard',
     });
     // The export's points (2000, enhancements at no cost; Lord of Change 390, Fateskimmer 140,
-    // Burning Chariot 140, Screamers 110) are not the pinned data's: there the units are 2010 and
-    // the enhancements 40.
-    expect(listPoints(result.list!)).toMatchObject({ units: 2010, enhancements: 40, total: 2050 });
+    // Burning Chariot 140, Screamers 110) are an older battlescroll's: in December 2026 the units
+    // are 2090 and the enhancements 50.
+    expect(listPoints(result.list!)).toMatchObject({ units: 2090, enhancements: 50, total: 2140 });
     expect(checkList(result.list!)).toEqual({
-      points: 2050,
+      points: 2140,
       limit: 2000,
       legal: false,
-      problems: [{ message: '2050 points is over the 2000-point limit.' }],
+      problems: [{ message: '2140 points is over the 2000-point limit.' }],
     });
-    // The built-in list is the export less the Regiment 1 Chaos Spawn of Tzeentch (owner, I500).
+    // The list as first built in is the export less the Regiment 1 Chaos Spawn (owner, I500); the
+    // built-in list also drops the Kairic Acolytes (owner, I1251).
     const spawn = result.list!.units.findIndex(
       (u) => u.name === 'Chaos Spawn of Tzeentch' && u.regiment === 1,
     );
     expect(spawn).toBe(6);
     expect({
       ...result.list!,
-      title: DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.title,
+      title: DISCIPLES_OF_TZEENTCH_FIXTURE.title,
       units: result.list!.units.filter((_, i) => i !== spawn),
-    }).toEqual(DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS);
+    }).toEqual(DISCIPLES_OF_TZEENTCH_FIXTURE);
   });
 
   it("imports the owner's Khazalite Holds export, whose app names two units a little differently (KH3)", () => {

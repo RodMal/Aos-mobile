@@ -216,6 +216,63 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
     ],
     formations: [],
   },
+  // On the owner's yes (2026-12-25): these three whole, checked against every row of GW's tables.
+  'ogor-mawtribes': {
+    warscrolls: [
+      { id: '7ad4-12cf-f68d-953f', name: 'Cleavers', was: 220, points: 210 },
+      { id: 'bdf9-1644-707-f0df', name: 'Frost Sabres', was: 70, points: 80 },
+      { id: 'e445-5f3b-4228-8bd3', name: 'Frostlord on Stonehorn', was: 340, points: 320 },
+      { id: 'e1b4-2fef-26cc-81c4', name: 'Frostlord on Thundertusk', was: 280, points: 260 },
+      { id: 'e93b-4897-f014-9b88', name: 'Gluttons', was: 210, points: 220 },
+      { id: '8d6b-1912-d60a-5163', name: 'Gorger Mawpack', was: 240, points: 250 },
+      { id: '5b64-1820-427e-0379', name: 'Gutseers', was: 200, points: 190 },
+      { id: 'cdfc-5bdb-a479-48fa', name: 'Hunters with Sabrefangs', was: 170, points: 180 },
+      { id: 'ebcd-aa92-94f1-c1be', name: 'Huskard on Thundertusk', was: 280, points: 260 },
+      { id: '7ea4-f81b-b7cc-b16e', name: 'Ironguts', was: 200, points: 190 },
+      { id: '4781-28ae-2385-ff02', name: 'Maulbeast Cavalry', was: 280, points: 270 },
+      { id: 'a30d-9041-ffdb-5a33', name: 'Maulbeast Raiders', was: 210, points: 190 },
+      { id: 'bbbf-3088-d9ef-ab3e', name: 'Morga the Mighty, Overtyrant', was: 420, points: 400 },
+    ],
+    enhancements: [],
+    formations: [
+      { id: 'ae26-07a1-9b69-4549', name: 'Maw-Cult Fanatics', was: 10, points: 0 },
+    ],
+  },
+  'blades-of-khorne': {
+    warscrolls: [
+      { id: '2724-10df-1094-e344', name: 'Bloodmaster, Herald of Khorne', was: 120, points: 110 },
+      { id: '9c54-dbf9-f5be-a8b3', name: 'Deathbringer', was: 110, points: 120 },
+      { id: '182c-a6ee-9890-fe8e', name: 'Karanak', was: 110, points: 120 },
+      { id: 'b1a1-2377-3fa4-f264', name: 'Skarbrand', was: 430, points: 420 },
+      { id: '62-1d37-fc6c-515f', name: 'Skulltaker', was: 120, points: 110 },
+      { id: 'ceca-2c22-4282-1f0d', name: 'Bloodletters', was: 150, points: 160 },
+      { id: '56a4-8ffd-c124-2c3f', name: 'Khorgorath', was: 120, points: 90 },
+      { id: 'f1ab-e54f-103c-3c0b', name: 'Mighty Skullcrushers', was: 200, points: 190 },
+      { id: '597f-3928-bede-9c43', name: 'Skull Cannon', was: 120, points: 110 },
+    ],
+    enhancements: [
+      { id: '4e60-c59e-a6eb-2766', name: "Ar'gath, the King of Blades", was: 0, points: 10 },
+      { id: 'c1a3-84ec-a924-fc39', name: 'Blade-Limbs', was: 20, points: 10 },
+    ],
+    formations: [],
+  },
+  'disciples-of-tzeentch': {
+    warscrolls: [
+      { id: 'b352-db5e-477a-5db6', name: 'Fatemaster', was: 150, points: 170 },
+      { id: '4c5d-ac6e-7aa5-6d98', name: 'Kairos Fateweaver', was: 400, points: 380 },
+      { id: '6dc0-c258-8f57-d9ac', name: 'Lord of Change', was: 380, points: 390 },
+      { id: '6cb0-cc58-9cee-f204', name: 'Blue Horrors and Brimstone Horrors', was: 120, points: 130 },
+      { id: '6521-3929-9006-d830', name: 'Burning Chariot of Tzeentch', was: 130, points: 140 },
+      { id: 'd804-1f1-49e2-880', name: 'Chaos Spawn of Tzeentch', was: 60, points: 70 },
+      { id: '2631-6ae3-b25b-2bbf', name: 'Pink Horrors', was: 170, points: 160 },
+    ],
+    enhancements: [
+      { id: 'd409-de41-d21f-7630', name: 'Silver Summoner', was: 10, points: 20 },
+      { id: '18e0-da7a-b468-3b4d', name: 'Tome of Scorched Insight', was: 20, points: 0 },
+      { id: '459b-9a0f-860c-80d5', name: 'Vision of Destined Conquest', was: 30, points: 10 },
+    ],
+    formations: [],
+  },
 };
 
 function priced<T extends { id: string; points?: number | null }>(
