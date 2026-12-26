@@ -8,7 +8,7 @@
  * Armies: `sylvaneth`, `seraphon`, `sunclaw`, `dok`, `cos`, `ogor` (Maw-Cult Fanatics, OM8),
  * `khorne` (Khornate Legion, BK8), `khazalite` (Boats and Hoes, KH8), `nighthaunt` (Quicksilver Gheists, NH8),
  * `lumineth` (Aelementor Guardians, LR8), `idoneth` (Akhelian Beastmasters, ID8), `fec` (Flesh-eater
- * Courts, The Royal Hunt, FE8), `tzeentch` (Malevolent Schemers, DT8).
+ * Courts, The Royal Hunt, FE8), `ij` (Ironjawz Brawl, IJ8), `tzeentch` (Malevolent Schemers, DT8).
  *
  * `seraphon` is the owner's Raptadon Hunters list (`SIM_LISTS`, D1h); `sunclaw` is the earlier
  * Sunclaw Starhost list (`SERAPHON_SUNCLAW_STARHOST`).
