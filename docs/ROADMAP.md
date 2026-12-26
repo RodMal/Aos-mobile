@@ -33,7 +33,7 @@ Small sessions in order, one backlog task and one PR each, run through `aos-loop
 15. Idoneth Deepkin, the eleventh faction (owner, 2026-12-23: "followed by Idoneth Deepkin"): plan in `docs/factions/idoneth-deepkin.md`, tasks ID1 to ID8. **Done 2026-12-23**: all 78 audited abilities implemented, a tournament list built in, the NPC plays it (ID8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 16. Flesh-eater Courts, the twelfth faction (owner, 2026-12-23: "Go with flesh eater courts if you have nothing"): plan in `docs/factions/flesh-eater-courts.md`, tasks FE1 to FE8. **Done 2026-12-24**: all 104 audited abilities implemented, a tournament list built in, the NPC plays it (FE8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 17. Ironjawz, the thirteenth faction (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"): plan in `docs/factions/ironjawz.md`, tasks IJ1 to IJ8. IJ1 to IJ7 done 2026-12-25: all 75 audited abilities implemented, a tournament list built in. The NPC's own plan (IJ8) is next.
-18. Kruleboyz, the fourteenth faction (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"): plan in `docs/factions/kruleboyz.md`, tasks KB1 to KB8.
+18. Kruleboyz, the fourteenth faction (owner, 2026-12-25: "And add Ironjawz and Kruleboyz"): plan in `docs/factions/kruleboyz.md`, tasks KB1 to KB8. **Done 2026-12-26**: all 87 audited abilities implemented, a tournament list built in, the NPC plays it (KB8). The owner plays one game with it on a phone; each issue becomes a backlog task.
 
 ## Army lists
 
