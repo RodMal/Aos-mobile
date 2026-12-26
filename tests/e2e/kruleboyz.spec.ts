@@ -55,13 +55,14 @@ test('a Dirty Trick, and what the next one needs', async ({ page }, info) => {
   expect(rec.actions.at(-1)).toMatchObject({ t: 'ability', abilityId: 'd85b-8581-433c-efdf' });
 });
 
-// KB5: the Boltboyz shoot with one of the two shots of their crossbows, and the other lets go.
+// KB5: near enough for both, the Boltboyz shoot with one of the two shots of their crossbows, and the other lets go.
 test('the Boltboyz pick Hasty Shot or Aimed Shot', async ({ page }, info) => {
   test.setTimeout(180_000);
   const offers = `(engine, s, d) => {
     if (d.kind !== 'main' || d.player !== 0 || s.phase !== 'shooting') return null;
     const unit = Object.values(s.units).find((u) => u.owner === 0 &&
-      u.name === 'Man-skewer Boltboyz' && engine.unitOptions(s, u.id).some((o) => o.t === 'shoot'));
+      u.name === 'Man-skewer Boltboyz' && engine.unitOptions(s, u.id).some((o) => o.t === 'shoot') &&
+      engine.targetOptions(s, u.id, 'shoot').filter((w) => w.targets.length > 0).length === 2);
     return unit ? unit.id : null;
   }`;
   const pos = await openPosition(page, 1, stopAt(offers), { lists: LISTS });
@@ -79,7 +80,6 @@ test('the Boltboyz pick Hasty Shot or Aimed Shot', async ({ page }, info) => {
     [hasty, aimed],
     [aimed, hasty],
   ] as const) {
-    if ((await pick.locator('option').count()) < 2) continue;
     await pick.selectOption({ index: 1 });
     await expect(other).toHaveValue('');
   }
