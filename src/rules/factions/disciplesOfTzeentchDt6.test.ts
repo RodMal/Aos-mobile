@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FACTIONS } from '../../data/catalog.js';
-import {
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-} from '../../data/lists.js';
+import { DISCIPLES_OF_TZEENTCH_FIXTURE, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import {
   abilityAttackModifiers,
   controlScoreCap,
@@ -73,10 +70,7 @@ const DRYADS = '1:6';
 const SYL_TERRAIN = '1:terrain';
 
 function setup() {
-  const scenario = createScenario([
-    DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-    SYLVANETH_LORDS_OF_THE_CLAN,
-  ]);
+  const scenario = createScenario([DISCIPLES_OF_TZEENTCH_FIXTURE, SYLVANETH_LORDS_OF_THE_CLAN]);
   const engine = createEngine(scenario);
   /** Player 0's `phase` in round 2 with only `ids` (and both armies' terrain) left. */
   const fresh = (ids: UnitId[], phase: GameState['phase'] = 'hero', fate = 0): GameState => {

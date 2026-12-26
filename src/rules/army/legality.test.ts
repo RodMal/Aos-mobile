@@ -102,27 +102,27 @@ describe('built-in lists (I121)', () => {
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(40);
   });
-  it("the owner's Ogor Mawtribes list (OM3) is 2000 points and 32 models from the data", () => {
+  it("the owner's Ogor Mawtribes list (OM3) is 2000 points and 47 models at the December 2026 points (I1251)", () => {
     const list = OGOR_MAWTRIBES_LVO_2026;
     expect(checkList(list).problems).toEqual([]);
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1990, 0, 0, 10, 0, 2000,
+      2000, 0, 0, 0, 0, 2000,
     ]);
     const army = resolveArmy(list);
-    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(32);
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(47);
     const huskard = army.units.find((u) => u.profile.name.startsWith('Huskard'))!;
     expect(huskard.enhancements.map((e) => e.ability.name)).toEqual([
       'The Crusherguts',
       'A Choice Cut',
     ]);
   });
-  it("the owner's Blades of Khorne list (BK3) is 1990 points and 77 models from the data", () => {
+  it("the owner's Blades of Khorne list (BK3) is 2000 points and 77 models at the December 2026 points", () => {
     const list = BLADES_OF_KHORNE_KHORNATE_LEGION;
-    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1980, 10, 0, 0, 0, 1990,
+      1980, 20, 0, 0, 0, 2000,
     ]);
     const army = resolveArmy(list);
     expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(77);
@@ -136,16 +136,16 @@ describe('built-in lists (I121)', () => {
     );
     expect(tails.map((u) => u.profile.name)).toEqual(['Blood Warriors (Scourge of Aqshy)']);
   });
-  it("the owner's Disciples of Tzeentch list (DT3) is 1990 points and 62 models from the data", () => {
+  it("the owner's Disciples of Tzeentch list (DT3) is 1980 points and 52 models at the December 2026 points (I1251)", () => {
     const list = DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS;
-    expect(checkList(list)).toEqual({ points: 1990, limit: 2000, legal: true, problems: [] });
+    expect(checkList(list)).toEqual({ points: 1980, limit: 2000, legal: true, problems: [] });
     const p = listPoints(list);
     expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
-      1950, 40, 0, 0, 0, 1990,
+      1930, 50, 0, 0, 0, 1980,
     ]);
     const army = resolveArmy(list);
-    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(62);
-    // The owner's ruling (I500): the export less the Regiment 1 Chaos Spawn of Tzeentch.
+    expect(army.units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(52);
+    // The export less the Regiment 1 Chaos Spawn (I500) and the Kairic Acolytes (I1251).
     const spawn = list.units.filter((u) => u.name === 'Chaos Spawn of Tzeentch');
     expect(spawn.map((u) => u.regiment)).toEqual([0]);
     const enhanced = army.units

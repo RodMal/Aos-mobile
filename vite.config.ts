@@ -70,6 +70,9 @@ export default defineConfig({
   build: { target: 'es2022', sourcemap: true },
   test: {
     environment: 'node',
+    // CI's machines vary: tests that search a move or a set-up passed at 4.7 s of the default 5 s
+    // on one run and failed at 5 s on the next. A test that needs longer sets its own limit.
+    testTimeout: 30_000,
     // A private pack's own tests run with the rest when the pack is present (P1).
     include: ['src/**/*.test.{ts,tsx}', 'private/packs/*/**/*.test.ts', 'services/**/*.test.ts'],
     fsModuleCachePath: `node_modules/.vitest-cache/packs-${packsKey}`,
