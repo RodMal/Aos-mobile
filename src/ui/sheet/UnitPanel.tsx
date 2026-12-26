@@ -214,6 +214,11 @@ export function UnitPanel({ unitId }: { unitId: string }) {
               Delusion: {d}
             </span>
           ))}
+          {marks.map((m) => (
+            <span key={m} className="chip" data-testid="jawz-marks">
+              {m}
+            </span>
+          ))}
           {slivers > 0 && <span className="chip">Emberstone {slivers}</span>}
           {effects.map((eff, i) => (
             <span key={`${eff.id}-${i}`} className="chip">

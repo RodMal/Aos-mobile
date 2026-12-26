@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseAction } from '../../ai/baseline.js';
 import { FACTIONS } from '../../data/catalog.js';
-import { OGOR_MAWTRIBES_LVO_2026, SERAPHON_SUNCLAW_STARHOST } from '../../data/lists.js';
+import { OGOR_MAWTRIBES_FIXTURE, SERAPHON_SUNCLAW_STARHOST } from '../../data/lists.js';
 import {
   castingBonusOf,
   effectsOnUnit,
@@ -58,7 +58,7 @@ const HUSKARD = 'Huskard on Thundertusk (Scourge of Aqshy)';
 const HUNTERS = 'Hunters with Sabrefangs';
 
 function setup() {
-  const scenario = createScenario([OGOR_MAWTRIBES_LVO_2026, SERAPHON_SUNCLAW_STARHOST]);
+  const scenario = createScenario([OGOR_MAWTRIBES_FIXTURE, SERAPHON_SUNCLAW_STARHOST]);
   const engine = createEngine(scenario);
   const fresh = (seed = 1): GameState => {
     const s = editable(startGame(engine, seed));
@@ -200,9 +200,9 @@ describe('Ogor Mawtribes warscrolls of the built-in list (OM6)', () => {
     answer(ctx, 'ogorEatMeal', ['raw']);
     // No end-of-turn question follows, and the unit can still eat at the end of the turn.
     expect(t.stack).toEqual([]);
-    const st = t.players[0].ext!['ogor-mawtribes'] as { eaten?: string[]; ateEver?: string[] };
+    const st = t.players[0].ext!['ogor-mawtribes'] as { eaten?: string[]; ate?: string[] };
     expect(st.eaten ?? []).not.toContain(glut.id);
-    expect(st.ateEver).toContain(glut.id);
+    expect(st.ate).toContain(glut.id);
     // A command is used once per phase.
     expect(
       engine

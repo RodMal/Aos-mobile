@@ -4,7 +4,7 @@
  * `replay` covers it. A saved game of an older version is not replayed: the start screen offers
  * a new game instead. See docs/HANDOVER.md. Kept import-free so e2e specs can read it.
  */
-export const RULES_VERSION = 143;
+export const RULES_VERSION = 144;
 // 69 — D1a: the 2026 Seraphon battletome replaces the old one.
 // 70 — D1b: Raptadon Hunters units (2026 Seraphon).
 // 71 — D1c/D1d: Seraphon battle traits and the Thunderquake formation (2026).
@@ -88,6 +88,8 @@ export const RULES_VERSION = 143;
 // 142 — A re-roll of a Merciless Ambush is a new X for its set-up, not a charge;
 //       Guardian Of The Glades is asked on a Counter-charge.
 // 143 — The other reactions to a declared charge are offered on a Counter-charge.
+// 144 — December 2026 battlescroll for Ogor Mawtribes, Blades of Khorne and Disciples of Tzeentch:
+//       points, Grub's Up, Mateys! and Masters of the Silver Towers.
 
 /** A record saved before versions existed (no `rules` field) is read as this one. */
 export const LEGACY_RULES_VERSION = 1;

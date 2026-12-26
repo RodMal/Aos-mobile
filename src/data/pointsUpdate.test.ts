@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import bladesOfKhorneJson from '../../data/factions/blades-of-khorne.json';
 import citiesOfSigmarJson from '../../data/factions/cities-of-sigmar.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
+import disciplesOfTzeentchJson from '../../data/factions/disciples-of-tzeentch.json';
 import fleshEaterCourtsJson from '../../data/factions/flesh-eater-courts.json';
 import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
 import ironjawzJson from '../../data/factions/ironjawz.json';
@@ -8,6 +10,7 @@ import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
 import kruleboyzJson from '../../data/factions/kruleboyz.json';
 import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
 import nighthauntJson from '../../data/factions/nighthaunt.json';
+import ogorMawtribesJson from '../../data/factions/ogor-mawtribes.json';
 import seraphonJson from '../../data/factions/seraphon.json';
 import sylvanethJson from '../../data/factions/sylvaneth.json';
 import { FACTIONS } from './catalog.js';
@@ -26,6 +29,9 @@ const RAW: Record<string, Faction> = {
   'idoneth-deepkin': idonethDeepkinJson as unknown as Faction,
   'flesh-eater-courts': fleshEaterCourtsJson as unknown as Faction,
   ironjawz: ironjawzJson as unknown as Faction,
+  'ogor-mawtribes': ogorMawtribesJson as unknown as Faction,
+  'blades-of-khorne': bladesOfKhorneJson as unknown as Faction,
+  'disciples-of-tzeentch': disciplesOfTzeentchJson as unknown as Faction,
   kruleboyz: kruleboyzJson as unknown as Faction,
 };
 

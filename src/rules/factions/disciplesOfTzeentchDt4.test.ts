@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FACTIONS } from '../../data/catalog.js';
-import {
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-} from '../../data/lists.js';
+import { DISCIPLES_OF_TZEENTCH_FIXTURE, SYLVANETH_LORDS_OF_THE_CLAN } from '../../data/lists.js';
 import {
   getAbility,
   registerAbility,
@@ -62,10 +59,7 @@ const SHARD = '0:terrain';
 const DRYADS = '1:6';
 const DURTHU = '1:2';
 
-const scenario = createScenario([
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-]);
+const scenario = createScenario([DISCIPLES_OF_TZEENTCH_FIXTURE, SYLVANETH_LORDS_OF_THE_CLAN]);
 const engine = createEngine(scenario);
 
 /** Player 0's hero phase in round 2 with only `ids` (and both armies' terrain) left. */
@@ -96,10 +90,7 @@ registerAbility({
   target: { side: 'enemy', range: 18 },
   resolve: () => {},
 });
-const spellScenario = createScenario([
-  DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
-  SYLVANETH_LORDS_OF_THE_CLAN,
-]);
+const spellScenario = createScenario([DISCIPLES_OF_TZEENTCH_FIXTURE, SYLVANETH_LORDS_OF_THE_CLAN]);
 spellScenario.armies[0].spellLore = {
   id: 'dt4-test-lore',
   name: 'Test Lore',

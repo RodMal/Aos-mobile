@@ -422,8 +422,9 @@ export const CITIES_OF_SIGMAR_COLLEGIATE_EXEMPLARS: ArmyList = {
 
 /**
  * The owner's Ogor Mawtribes list (2026-12-16, OM3), a list from the Las Vegas Open 2026 Age of
- * Sigmar Championships as the owner sent it from the GW app, named for its army (I123). 2000
- * points at the pinned points, with Maw-Cult Fanatics' 10.
+ * Sigmar Championships as the owner sent it from the GW app, named for its army (I123). At the
+ * December 2026 points it came to 2050, so Gnoblars replace its Hunters with Sabrefangs: 2000
+ * (owner, 2026-12-25, I1251).
  */
 export const OGOR_MAWTRIBES_LVO_2026: ArmyList = {
   id: 'ogor-mawtribes-lvo-2026',
@@ -446,15 +447,26 @@ export const OGOR_MAWTRIBES_LVO_2026: ArmyList = {
       enhancements: ['The Crusherguts', 'A Choice Cut'],
       weapons: { Chaintrap: 1 },
     },
-    { name: 'Hunters with Sabrefangs', regiment: 1 },
+    { name: 'Gnoblars', regiment: 1 },
   ],
   factionTerrain: 'Mawpit',
 };
 
 /**
+ * The Ogor Mawtribes list as the owner sent it, before the December 2026 points. Kept as a fixture
+ * for the unit tests of the Hunters with Sabrefangs; not offered in the game.
+ */
+export const OGOR_MAWTRIBES_FIXTURE: ArmyList = {
+  ...OGOR_MAWTRIBES_LVO_2026,
+  units: OGOR_MAWTRIBES_LVO_2026.units.map((u) =>
+    u.name === 'Gnoblars' ? { ...u, name: 'Hunters with Sabrefangs' } : u,
+  ),
+};
+
+/**
  * The owner's Blades of Khorne list (2026-12-16, BK3), a tournament list as the owner sent it
- * from the GW app, named for its army (I123). 1990 points at the pinned points: 1980 for the
- * units and 10 for Scorpion Tails. Proclamations of Murder is the GW app's "(Scourge of Aqshy)"
+ * from the GW app, named for its army (I123). 2000 points at the December 2026 points: 1980 for the
+ * units, 10 for Scorpion Tails and 10 for Ar'gath. Proclamations of Murder is the GW app's "(Scourge of Aqshy)"
  * lore, the only version in the data (I471).
  */
 export const BLADES_OF_KHORNE_KHORNATE_LEGION: ArmyList = {
@@ -493,9 +505,9 @@ export const BLADES_OF_KHORNE_KHORNATE_LEGION: ArmyList = {
 /**
  * The owner's Disciples of Tzeentch list (2026-12-16, DT3), a tournament list as the owner sent
  * it from the GW app, named for its army (I123), less the Regiment 1 Chaos Spawn of Tzeentch: the
- * export is 2050 points at the pinned points, and the owner ruled to drop a Chaos Spawn (I500).
- * 1990 points: 1950 for the units and 40 for Fate Slicer, Silver Summoner and Vision of Arcane
- * Sacrifice.
+ * export was over 2000 points, and the owner ruled to drop a Chaos Spawn (I500). At the December
+ * 2026 points it came to 2070, so it drops its Kairic Acolytes too (owner, 2026-12-25, I1251). 1980 points: 1930 for
+ * the units and 50 for Fate Slicer, Silver Summoner and Vision of Arcane Sacrifice.
  */
 export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
   id: 'disciples-of-tzeentch-malevolent-schemers',
@@ -512,7 +524,6 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
     { name: 'Fatemaster', regiment: 0 },
     { name: 'Tzaangors', regiment: 0, reinforced: true },
     { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
-    { name: 'Kairic Acolytes', regiment: 1 },
     {
       name: 'Fateskimmer, Herald of Tzeentch on Burning Chariot',
       regiment: 2,
@@ -527,6 +538,20 @@ export const DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS: ArmyList = {
     { name: 'Screamers of Tzeentch (Scourge of Aqshy)', regiment: 2 },
   ],
   factionTerrain: 'Argent Shard',
+};
+
+/**
+ * The Disciples of Tzeentch list as it stood before the December 2026 points, with its Kairic
+ * Acolytes. Kept as a fixture for the unit tests, whose unit ids (`0:6` is the Kairic Acolytes)
+ * predate the cut; not offered in the game.
+ */
+export const DISCIPLES_OF_TZEENTCH_FIXTURE: ArmyList = {
+  ...DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS,
+  units: [
+    ...DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.units.slice(0, 6),
+    { name: 'Kairic Acolytes', regiment: 1 },
+    ...DISCIPLES_OF_TZEENTCH_MALEVOLENT_SCHEMERS.units.slice(6),
+  ],
 };
 
 /**
@@ -845,7 +870,8 @@ export const DAUGHTERS_OF_KHAINE_FERVENT_RITUALISTS: ArmyList = {
  * After Kevin Wardrop's five Bloodthirsters, 3-1 in the group stage of the World Championships of
  * Warhammer 2026 in Barcelona, December 3-6 (list: The Generals Hub; record: Listhammer). Theirs is
  * The Baleful Lords, an Army of Renown that is not in the data, so its units march as a Murderhost
- * with that army's own enhancements.
+ * with that army's own enhancements: Butcher's Blade, as Ar'gath costs 10 points since the December
+ * 2026 battlescroll and the five Bloodthirsters are 2000 alone (I1251).
  */
 export const BLADES_OF_KHORNE_MURDERHOST: ArmyList = {
   id: 'blades-of-khorne-murderhost',
@@ -867,7 +893,7 @@ export const BLADES_OF_KHORNE_MURDERHOST: ArmyList = {
     {
       name: 'Wrath of Khorne Bloodthirster',
       regiment: 4,
-      enhancements: ["Ar'gath, the King of Blades"],
+      enhancements: ["Butcher's Blade"],
     },
   ],
   factionTerrain: 'Skull Altar',
@@ -938,8 +964,9 @@ export const DAUGHTERS_OF_KHAINE_BLOODWRACK_SHRINES: ArmyList = {
 };
 
 /**
- * Konrad Opravel's Disciples of Tzeentch, winner of the London GT, September 2026, as played
- * (list: The Generals Hub). The computer wins 58% with it, 32% with the other list (GH227d).
+ * Konrad Opravel's Disciples of Tzeentch, winner of the London GT, September 2026 (list: The
+ * Generals Hub), less a unit of Screamers of Tzeentch: at the December 2026 points it came to 2060
+ * (I1251). As played, the computer won 58% with it and 32% with the other list (GH227d).
  */
 export const DISCIPLES_OF_TZEENTCH_MUTANTS_AND_MAD_THINGS: ArmyList = {
   id: 'disciples-of-tzeentch-mutants-and-mad-things',
@@ -963,7 +990,6 @@ export const DISCIPLES_OF_TZEENTCH_MUTANTS_AND_MAD_THINGS: ArmyList = {
     },
     { name: 'Flamers of Tzeentch', regiment: 0 },
     { name: 'Flamers of Tzeentch', regiment: 0 },
-    { name: 'Screamers of Tzeentch', regiment: 0 },
     { name: 'Curseling, Eye of Tzeentch', regiment: 1 },
     { name: 'Chaos Spawn of Tzeentch', regiment: 1 },
     { name: 'Tzaangor Enlightened', regiment: 1, reinforced: true },

@@ -15,7 +15,7 @@ The fifth faction (owner, 2026-12-16: "add a new agent that adds new factions, i
 
 ## The list
 
-The owner's own list (2026-12-16): Christopher Parten's "The Long Road to Adam's Approval" from the Las Vegas Open 2026 Age of Sigmar Championships, as a GW app export (General's Handbook 2026-27). The owner picked it over three AoS Coach lists. At the data's points it is exactly 2000 (the formation costs 10).
+The owner's own list (2026-12-16): Christopher Parten's "The Long Road to Adam's Approval" from the Las Vegas Open 2026 Age of Sigmar Championships, as a GW app export (General's Handbook 2026-27). The owner picked it over three AoS Coach lists. At the November points it was exactly 2000; at the December 2026 points it was 2050, and Gnoblars replace the Hunters with Sabrefangs: 2000 (owner, 2026-12-25, I1251).
 
 - Maw-Cult Fanatics; Lore of Gut Magic, Lore of the Everwinter, Aetherwrought Machineries; tactic cards Blazing Onslaught and Siege of Ashes; faction terrain Mawpit.
 - General's regiment: Redd the Maw, High Slaughtermaster (general, 420), Gluttons (reinforced, 420), three Gorger Mawpacks (240 each).
