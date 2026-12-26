@@ -11,6 +11,7 @@ import { fightWord } from '../game/fightStatus.js';
 import { WYLDWOOD_OUTLINES } from '../../data/wyldwood.js';
 import { grudgeMarks } from '../../rules/factions/khazaliteHolds.js';
 import { delusionsOf } from '../../rules/factions/fleshEaterCore.js';
+import { jawzMarks } from '../../rules/factions/ironjawzCore.js';
 import { krewMarks } from '../../rules/factions/kruleboyzCore.js';
 import { tidesOf } from '../../rules/factions/idonethHeroes.js';
 import { scriptureOf } from '../../rules/factions/luminethCore.js';
@@ -132,7 +133,7 @@ export function UnitPanel({ unitId }: { unitId: string }) {
   const scripture = scriptureOf(engine.scenario, state, unit);
   const tides = tidesOf(engine.scenario, state, unit);
   const delusions = delusionsOf(engine.scenario, state, unit);
-  const marks = krewMarks(engine.scenario, state, unit);
+  const marks = [...jawzMarks(state, unit), ...krewMarks(engine.scenario, state, unit)];
   const status =
     unit.status !== 'battlefield'
       ? unit.status === 'destroyed'
@@ -204,7 +205,7 @@ export function UnitPanel({ unitId }: { unitId: string }) {
             </span>
           ))}
           {marks.map((m) => (
-            <span key={m} className="chip" data-testid="krew-mark">
+            <span key={m} className="chip" data-testid="orruk-mark">
               {m}
             </span>
           ))}
