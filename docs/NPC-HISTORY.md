@@ -531,3 +531,18 @@ The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army:
 - **Neither is clearly better**, so the champion keeps `aliveShare`. From positions in 8 of the real games (training part) weight 15, 30 and 50 gained +1.8, +0.5 and -0.3 VP, all within the noise (two standard errors of 6 to 8).
 - **Why it may not show here.** In self-play the NPC loses 100 points in the first turn of the Sylvaneth side, against 259 in real games: its opponent does not punish it the way a person does. So this is worth another try against sparring partners that play like the winning players (RG8), and as a feature in the next fit.
 - The code is on the branch `task/RG10-count-losses`, with a test; it is off in the champion there.
+
+### A sparring partner with the winners' habits (RG8, 2026-12-29)
+
+`pnpm spar` (`src/ai/train/habits.ts`) puts the champion in the person's seat, with the person's lists and habits from the 12 won games: which abilities and commands they use in which round, which of the champion's they leave alone (Song Of The Lost, summoning the Pendulum and Quicksilver Swords, Glamourweave while shooting, Covering Fire), half the runs, twice the charges, and a taste for enemy Heroes (10 of the 16 units destroyed in round 1). Mean of the games, standard error in brackets; the person's games were against v4 and v5, but for one against v6:
+
+| In the person's seat, against v6   | Games | VP margin   | NPC points lost in the partner's turn 1 | turn 2   | Whole game  |
+| ---------------------------------- | ----- | ----------- | --------------------------------------- | -------- | ----------- |
+| The person (the 12 games they won) | 12    | +51.4 (5.4) | 281 (81)                                | 425 (36) | 1,840 (58)  |
+| The champion                       | 13    | +3.8 (6.8)  | 42 (23)                                 | 172 (53) | 1,472 (133) |
+| The champion with their habits     | 26    | +10.1 (3.8) | 95 (29)                                 | 268 (34) | 1,396 (97)  |
+
+- **It hits harder early, and is not close to a person.** Over 78 games it beat v6 by 3.9 VP (2.3) and won half.
+- **RG10 again: still left out.** `armyShare` at 15 gained 9.3 VP (2.9) in the first 26 games against the partner, and lost 2.2 in the next 52. Over all 78: +1.6 VP (2.4), wins +2 points (6). At 30, 26 games: +2.4 (4.3).
+- **Choosing among styles does not help either.** A partner that tried five ways to play (the champion, the habits, more for tactics, more for objectives, more for damage) on forked dice at the start of its phases and played the best one did no better in 7 games (-0.7 VP, 11.7), at 200 s a game.
+- **So what wins is not which abilities are used or how the score is weighed, but where the units go.** From round 3 the person holds four objectives to the NPC's one, and scores 19 VP from tactics where the champion in the same seat scores 4. Next: take the person's own turn starts, let the champion play the same turn, and compare where the units end.
