@@ -546,3 +546,16 @@ Eight games a cell, so a single line says little; only the total is settled. An 
 **Its parts.** Without the spells (21 pairs), without the Foot (20) and without the breaka-harness (52) the army does as well as with them, as far as those games can tell; they stay because they use what the army has. Charging from up to 10.5" away with the third dice of The End of Empires was tried in 52 pairs and made no difference (-2.8 VP a game against the version kept), so it is not in.
 
 **Not tried:** a plan against Seraphon, the one army it does not beat, the Shouty Boss (the NPC never puts one on the Skaregob Totem), Drag 'Em Out and Slippery Skumbag (left alone), and settings of its own in `champion.json`.
+
+### Counting destroyed units as lost (RG10, 2026-12-26): left out
+
+The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army: destroyed units count 0, units in reserve in full. It replaces `aliveShare` at a weight of 15 (as today) or 30. Against v6 in self-play over 52 ordered pairs of armies (`pnpm lost FROM=301`, one playout each), give or take one standard error:
+
+|           | Lost positions, VP | Whole games, VP | Whole games, wins |
+| --------- | ------------------ | --------------- | ----------------- |
+| weight 15 | +0.1 (0.8)         | +0.4 (2.0)      | +7.7 points (7.3) |
+| weight 30 | -1.0 (1.1)         | -0.2 (3.1)      | +5.8 points (9.2) |
+
+- **Neither is clearly better**, so the champion keeps `aliveShare`. From positions in 8 of the real games (training part) weight 15, 30 and 50 gained +1.8, +0.5 and -0.3 VP, all within the noise (two standard errors of 6 to 8).
+- **Why it may not show here.** In self-play the NPC loses 100 points in the first turn of the Sylvaneth side, against 259 in real games: its opponent does not punish it the way a person does. So this is worth another try against sparring partners that play like the winning players (RG8), and as a feature in the next fit.
+- The code is on the branch `task/RG10-count-losses`, with a test; it is off in the champion there.
