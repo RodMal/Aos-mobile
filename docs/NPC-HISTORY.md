@@ -547,6 +547,26 @@ The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army:
 - **Choosing among styles does not help either.** A partner that tried five ways to play (the champion, the habits, more for tactics, more for objectives, more for damage) on forked dice at the start of its phases and played the best one did no better in 7 games (-0.7 VP, 11.7), at 200 s a game.
 - **So what wins is not which abilities are used or how the score is weighed, but where the units go.** From round 3 the person holds four objectives to the NPC's one, and scores 19 VP from tactics where the champion in the same seat scores 4. Next: take the person's own turn starts, let the champion play the same turn, and compare where the units end.
 
+### The same turn, played by the person and by the champion (RG11, 2026-12-29)
+
+`pnpm games:turns` (`src/ai/train/turns.ts`) gives the champion the 65 turns the person played in 13 of the 14 games (the first no longer loads), from the same positions, twice each on new dice; then champion v6 plays both on to the end. Means a turn, the gap with its standard error:
+
+|                                      | Person | Champion | Gap         |
+| ------------------------------------ | ------ | -------- | ----------- |
+| Enemy points destroyed, round 1      | 259    | 34       | +225 (78)   |
+| Enemy points destroyed, round 2      | 402    | 217      | +186 (49)   |
+| Enemy points destroyed, round 3      | 352    | 188      | +163 (80)   |
+| Enemy Heroes destroyed, round 1      | 0.77   | 0.19     | +0.58 (0.2) |
+| Charges, rounds 1 and 2              | 2.0    | 1.1      | +0.9        |
+| Runs, all rounds                     | 1.1    | 2.0      | -0.8 (0.2)  |
+| VP scored, all rounds                | 13.3   | 12.3     | +1.1 (0.4)  |
+| Objectives held after it, all rounds | 3.9    | 3.6      | +0.3 (0.1)  |
+| Final VP margin when v6 plays on     | +34.5  | +30.3    | +4.1 (1.6)  |
+
+- **The gap is damage in the first three rounds, not objectives.** In the same position the champion runs for ground where the person moves, charges and kills a Hero. It scores and holds nearly as much in the turn itself; the difference comes later, because the units that would take the objectives back are gone. So the note under RG8, that what wins is where units go and not what they hit, was wrong.
+- **Each turn of the person's is worth about 4 VP more than the champion's**, with five turns a game. In rounds 4 and 5 the two do much the same.
+- **Next.** Let the movement plan value the charge that a normal move sets up, against the VP of a run (v5 raised `moveVpPoints` from 30 to 60, which pushed the other way), and judge it by `pnpm games:turns` first, then by the gate.
+
 ## IJ8 result (2026-12-26): the NPC plays Ironjawz
 
 `src/ai/ironjawzNpc.ts` declares a Waaagh! once units worth 250 points can charge or already fight near the Hero (each Hero has one a battle), uses the abilities of the army's units when they do something, gives Mighty Destroyers to a unit that really gains ground, casts Bash 'Em, Ladz on a unit about to fight before it summons, chants a warbeat that helps now before it banishes, and sets a part of the Foot of Gork down beside the most enemy points. Everything else is the core NPC's. All games below: the built-in list Ironjawz Brawl, a deployment phase, champion v6's settings on both sides, all twelve other armies, seats taken in turn.

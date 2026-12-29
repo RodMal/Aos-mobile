@@ -33,6 +33,7 @@
     "games:fetch": "tsx scripts/games-fetch.ts",
     "games:digest": "tsx scripts/games-digest.ts",
     "games:report": "tsx scripts/games-report.ts",
+    "games:turns": "tsx scripts/games-turns.ts",
     "spar": "tsx scripts/spar.ts"
   },
   "dependencies": {

@@ -70,13 +70,13 @@ Done for every other army (I299, I1250). These two have only the prices the owne
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`), RG8 (a sparring partner with the winners' habits, `pnpm spar`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`), RG8 (a sparring partner with the winners' habits, `pnpm spar`), RG11 (the same turn played by the person and the champion, `pnpm games:turns`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
-### RG11 The same turn, played by the person and by the champion
+### RG12 The NPC strikes early
 
 - **Tier**: opus
 - **Touches**: ai
-- **Done when**: for every turn a player took in the shared games that today's engine can still set up, the champion plays the same turn from the same position, and a report names what it leaves undone: objectives, tactic steps, charges and where units end. RG8's partner copied which abilities players use and came out only as strong as the champion (`docs/NPC-HISTORY.md`, RG8), so the difference is in the moves.
+- **Done when**: in rounds 1 to 3 the movement plan weighs the charge a normal move sets up against the VP of a run, so that `pnpm games:turns` shows the champion destroying clearly more than its 34, 217 and 188 points in the person's positions without a worse final margin; the gate passes on every army; the owner says yes to the new opponent.
 
 ## Waiting on the owner
 
