@@ -1199,7 +1199,11 @@ function powerThroughPlacementAction(
 
 // ─── Reaction candidate builder ─────────────────────────────────────────────────
 
-function reactionActionForOption(engine: Engine, state: GameState, o: ReactionOption): Action[] {
+export function reactionActionForOption(
+  engine: Engine,
+  state: GameState,
+  o: ReactionOption,
+): Action[] {
   const { scenario } = engine;
   if (o.command) {
     if (o.command === 'powerThrough') {
