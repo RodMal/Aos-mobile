@@ -21,6 +21,7 @@ export {
   pendingAttackDamage,
   weaponTargets,
 } from './combat.js';
+export { oneOfEachGroup } from './modelWeapons.js';
 export {
   expectedAttacks,
   expectedDamage,

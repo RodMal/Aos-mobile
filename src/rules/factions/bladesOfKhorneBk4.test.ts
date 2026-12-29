@@ -385,6 +385,18 @@ describe('Blades of Khorne battle traits and Skull Altar (BK4)', () => {
     expect(s.stack).toEqual([]);
   });
 
+  it('Divine Scorn: a target slain while it was being asked is left out, and it is still unused', () => {
+    const s = fresh([PRIEST, DRYCHA]);
+    unlock(s, MURDERLUST_ID, DIVINE_SCORN_ID);
+    placeNear(s, PRIEST, DRYCHA, 5);
+    const ctx = ctxOf(s);
+    EXT.startOfTurn!(ctx, 0);
+    // A Place of Power that backfires can slay it before the answer.
+    s.units[DRYCHA]!.status = 'destroyed';
+    expect(() => answer(ctx, 'khorneDivineScorn', [DRYCHA])).not.toThrow();
+    expect(s.units[DRYCHA]!.powerLevelPenalty).toBeUndefined();
+  });
+
   it('Divine Scorn: -1 power level for enemy Wizards within 6" on a 3+, until the next turn', () => {
     let s = fresh([PRIEST, DRYCHA]);
     for (let rng = 1; rng < 200; rng++) {

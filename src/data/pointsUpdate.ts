@@ -223,9 +223,21 @@ export const POINTS_UPDATE: Partial<Record<string, FactionPointsUpdate>> = {
     ],
     enhancements: [
       { id: 'b3e5-4550-0c4c-48de', name: 'Horn of Shattatusk', was: 20, points: 0 },
+      ],
+      formations: [],
+    },
+  kruleboyz: {
+    warscrolls: [
+      { id: '60a9-d871-f253-146c', name: 'Snatchaboss on Sludgeraker Beast', was: 180, points: 170 },
+      { id: 'f4bd-5870-3b31-97e4', name: 'Beast-skewer Killbow', was: 130, points: 120 },
     ],
-    formations: [],
-  },
+    enhancements: [
+      { id: 'd2ca-b06d-4b39-52e1', name: "Sly 'Un", was: 10, points: 20 },
+      { id: 'd0ce-c921-80c1-5b80', name: "Quick 'Un", was: 20, points: 10 },
+      { id: '530e-e423-5ad0-7e24', name: "Spittin' 'Un", was: 20, points: 10 },
+      ],
+      formations: [],
+    },
   // On the owner's yes (2026-12-25): these three whole, checked against every row of GW's tables.
   'ogor-mawtribes': {
     warscrolls: [
