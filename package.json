@@ -32,7 +32,8 @@
     "game-hashes": "tsx scripts/game-hashes.ts",
     "games:fetch": "tsx scripts/games-fetch.ts",
     "games:digest": "tsx scripts/games-digest.ts",
-    "games:report": "tsx scripts/games-report.ts"
+    "games:report": "tsx scripts/games-report.ts",
+    "spar": "tsx scripts/spar.ts"
   },
   "dependencies": {
     "react": "19.3.1",
