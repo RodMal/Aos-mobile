@@ -546,3 +546,42 @@ The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army:
 - **RG10 again: still left out.** `armyShare` at 15 gained 9.3 VP (2.9) in the first 26 games against the partner, and lost 2.2 in the next 52. Over all 78: +1.6 VP (2.4), wins +2 points (6). At 30, 26 games: +2.4 (4.3).
 - **Choosing among styles does not help either.** A partner that tried five ways to play (the champion, the habits, more for tactics, more for objectives, more for damage) on forked dice at the start of its phases and played the best one did no better in 7 games (-0.7 VP, 11.7), at 200 s a game.
 - **So what wins is not which abilities are used or how the score is weighed, but where the units go.** From round 3 the person holds four objectives to the NPC's one, and scores 19 VP from tactics where the champion in the same seat scores 4. Next: take the person's own turn starts, let the champion play the same turn, and compare where the units end.
+
+## IJ8 result (2026-12-26): the NPC plays Ironjawz
+
+`src/ai/ironjawzNpc.ts` declares a Waaagh! once units worth 250 points can charge or already fight near the Hero (each Hero has one a battle), uses the abilities of the army's units when they do something, gives Mighty Destroyers to a unit that really gains ground, casts Bash 'Em, Ladz on a unit about to fight before it summons, chants a warbeat that helps now before it banishes, and sets a part of the Foot of Gork down beside the most enemy points. Everything else is the core NPC's. All games below: the built-in list Ironjawz Brawl, a deployment phase, champion v6's settings on both sides, all twelve other armies, seats taken in turn.
+
+**Which parts help.** 319 games with the parts switched on and off at random (give or take one standard error; positive means better with the part):
+
+| Part                                      | VP a game  | Wins     |
+| ----------------------------------------- | ---------- | -------- |
+| Abilities of the units                    | +7.4 (3.3) | +18% (8) |
+| A Waaagh! at 250 points, against none     | +4.9 (2.9) | +8% (7)  |
+| A warbeat before banishing                | +4.7 (2.6) | +11% (6) |
+| Mighty Destroyers                         | +0.6 (2.4) | +2% (6)  |
+| Bash 'Em before summoning                 | -0.8 (2.5) | +2% (6)  |
+| The Foot of Gork                          | +1.3 (2.4) | -4% (6)  |
+| Da Great Big Green Hand of Gork (dropped) | -1.7 (2.5) | -7% (6)  |
+
+Only the abilities are settled; the others are near the noise.
+
+**The version kept**, against no hook at all, on fresh seeds (201 to 206): 72 pairs of games. It wins 47% where no hook wins 19% (+28 points, 7), and scores 16.3 VP a game more (3.0).
+
+| Against              | No hook     | With the hook |
+| -------------------- | ----------- | ------------- |
+| Sylvaneth            | 0% (-24.2)  | 50% (+2.5)    |
+| Seraphon             | 0% (-20.8)  | 50% (-9.5)    |
+| Khazalite Holds      | 17% (-12.0) | 33% (+0.8)    |
+| Cities of Sigmar     | 0% (-21.8)  | 50% (+4.8)    |
+| Ogor Mawtribes       | 17% (-23.5) | 50% (+2.0)    |
+| Blades of Khorne     | 17% (-17.5) | 33% (-0.5)    |
+| Daughters of Khaine  | 33% (-7.3)  | 83% (+19.5)   |
+| Tzeentch             | 33% (-6.0)  | 67% (+7.0)    |
+| Nighthaunt           | 17% (-19.5) | 0% (-18.5)    |
+| Lumineth Realm-lords | 17% (-24.2) | 17% (-16.2)   |
+| Idoneth Deepkin      | 33% (-8.2)  | 83% (+16.2)   |
+| Flesh-eater Courts   | 50% (-2.5)  | 50% (+0.2)    |
+
+Six games a cell, so a single line says little; only the total is settled.
+
+**Not tried:** a Hero on the Bossrokk Tower (`Up We Go!` is left alone), plans per opponent (it still loses to Nighthaunt, Lumineth Realm-lords and Khazalite Holds), and settings of its own in `champion.json`.
