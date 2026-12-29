@@ -498,11 +498,11 @@ const DAMAGED_AT = 10;
 const DAMAGED_ATTACKS = 4;
 
 /** Battle Damaged: `weaponName` has 4 Attacks while the unit has 10 or more damage points. */
-export const battleDamaged = (id: string, weaponName: string): void =>
+export const battleDamaged = (id: string, weaponName: string, attacks = DAMAGED_ATTACKS): void =>
   passive(id, 'Battle Damaged', {
     weaponFor: (unit, weapon) =>
       unit.damage >= DAMAGED_AT && weapon.name === weaponName
-        ? { ...weapon, attacks: { n: 0, sides: 0, plus: DAMAGED_ATTACKS } }
+        ? { ...weapon, attacks: { n: 0, sides: 0, plus: attacks } }
         : weapon,
   });
 

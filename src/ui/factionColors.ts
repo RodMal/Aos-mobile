@@ -18,6 +18,7 @@ const COLOURS: Record<string, string> = {
   'idoneth-deepkin': '#3f9fc4',
   'flesh-eater-courts': '#c98ba8',
   ironjawz: '#d9c23a',
+  kruleboyz: '#8fa03a',
 };
 
 export function factionColour(slug: FactionSlug): string {

@@ -52,7 +52,12 @@ export function AttackPanel() {
                 onChange={(e) =>
                   setAttack({
                     ...attack,
-                    plan: setWeaponTarget(attack.plan, o.weaponId, e.target.value || null),
+                    plan: setWeaponTarget(
+                      attack.plan,
+                      attack.options,
+                      o.weaponId,
+                      e.target.value || null,
+                    ),
                   })
                 }
               >

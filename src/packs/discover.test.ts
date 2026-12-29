@@ -34,6 +34,7 @@ describe('pack discovery', () => {
         'idoneth-deepkin',
         'flesh-eater-courts',
         'ironjawz',
+        'kruleboyz',
       ]);
   });
 

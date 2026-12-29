@@ -43,6 +43,7 @@ import {
 import { diceMean } from '../data/profile.js';
 import { getAbility, wardRollModifier } from '../engine/abilities/effects.js';
 import { npcDeployPlacement } from '../engine/deployment.js';
+import { oneOfEachGroup } from '../engine/modelWeapons.js';
 import { terrainController } from '../engine/terrain.js';
 import { contestedObjective } from '../rules/core/objectives.js';
 import { ARMOUR_CRUNCHER_ROLL_ID, scryCandidates } from '../engine/seraphonActive.js';
@@ -513,11 +514,12 @@ export function bestAllocations(
   opts?: BehaviourOpts,
 ): { allocations: Allocation[]; value: number } {
   const allocations: Allocation[] = [];
-  let value = 0;
+  const values = new Map<Allocation, number>();
   // Shots go at faction terrain only when there is nothing better to shoot (I832).
   const deprio = Boolean(opts?.deprioritiseTerrain) || mode === 'shoot';
   const focusTele = Boolean(opts?.focusTeleporters);
-  for (const w of engine.targetOptions(state, unit.id, mode)) {
+  const options = engine.targetOptions(state, unit.id, mode);
+  for (const w of options) {
     const scoreOf = (t: (typeof w.targets)[number]): number => {
       const target = state.units[t.unit]!;
       return focusTele
@@ -554,11 +556,12 @@ export function bestAllocations(
     } else {
       best = maxBy(w.targets, scoreOf)!;
     }
-    allocations.push({ weaponId: w.weaponId, target: best.unit });
-    const contribution = terrainOnly ? best.expectedDamage * 0.05 : scoreOf(best);
-    value += contribution;
+    const allocation = { weaponId: w.weaponId, target: best.unit };
+    allocations.push(allocation);
+    values.set(allocation, terrainOnly ? best.expectedDamage * 0.05 : scoreOf(best));
   }
-  return { allocations, value };
+  const kept = oneOfEachGroup(options, allocations);
+  return { allocations: kept, value: kept.reduce((n, a) => n + values.get(a)!, 0) };
 }
 
 /** Ranged units do more damage shooting than fighting (rough mean damage per turn). */

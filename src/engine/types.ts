@@ -1409,6 +1409,8 @@ export type UnitOption =
 export interface WeaponTargets {
   weaponId: string;
   weaponName: string;
+  /** Only one weapon of the same group can attack at a time (Man-skewer Crossbows). */
+  exclusive?: string;
   targets: {
     unit: UnitId;
     /** How many of the attacking unit's models can attack this target with the weapon. */

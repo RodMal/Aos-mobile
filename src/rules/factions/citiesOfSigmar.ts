@@ -93,6 +93,7 @@ import {
   combatTargets,
   enemiesOrTerrainWithin,
 } from '../../engine/query.js';
+import { rampageSwallowed } from '../../engine/rampage.js';
 import { registerReserveDeploy, undeployed } from '../../engine/reserve.js';
 import { EMERGE_GAP } from '../../engine/relocate.js';
 import { isUnitVisible } from '../../engine/terrain.js';
@@ -3815,6 +3816,7 @@ function cs10aTurnEnd(ctx: Ctx, player: PlayerId): void {
       !armyUsed(ctx.s, player, FEED_ON_LIFE_FORCE_ID)
     ) {
       markArmyUsed(ctx.s, player, FEED_ON_LIFE_FORCE_ID);
+      if (rampageSwallowed(ctx, unit)) continue;
       const roll = rollD3(ctx, player, `Feed on Life Force (${foe.name}, 2+)`);
       if (roll >= 2) {
         const r = inflictMortalDamage(ctx, foe, roll, 'Feed on Life Force', { immediate: true });
@@ -3827,7 +3829,7 @@ function cs10aTurnEnd(ctx: Ctx, player: PlayerId): void {
       foe.status === 'battlefield'
     ) {
       markArmyUsed(ctx.s, player, ABYSSAL_HOWL_ID);
-      if (passes(ctx, unit, `Abyssal Howl (${foe.name}, 3+)`)) {
+      if (!rampageSwallowed(ctx, unit) && passes(ctx, unit, `Abyssal Howl (${foe.name}, 3+)`)) {
         lay(ctx, ABYSSAL_HOWL_ID, 'Abyssal Howl', unit, foe, 'turn');
       }
     }

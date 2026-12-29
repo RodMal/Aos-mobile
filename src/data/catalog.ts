@@ -9,6 +9,7 @@ import fleshEaterCourtsJson from '../../data/factions/flesh-eater-courts.json';
 import idonethDeepkinJson from '../../data/factions/idoneth-deepkin.json';
 import ironjawzJson from '../../data/factions/ironjawz.json';
 import khazaliteHoldsJson from '../../data/factions/khazalite-holds.json';
+import kruleboyzJson from '../../data/factions/kruleboyz.json';
 import luminethRealmLordsJson from '../../data/factions/lumineth-realm-lords.json';
 import nighthauntJson from '../../data/factions/nighthaunt.json';
 import daughtersOfKhaineJson from '../../data/factions/daughters-of-khaine.json';
@@ -36,7 +37,8 @@ export type CoreFactionSlug =
   | 'lumineth-realm-lords'
   | 'idoneth-deepkin'
   | 'flesh-eater-courts'
-  | 'ironjawz';
+  | 'ironjawz'
+  | 'kruleboyz';
 
 /**
  * A faction's slug: a core faction, or one a private faction pack installed (P1,
@@ -59,6 +61,7 @@ export const CORE_FACTION_SLUGS: readonly CoreFactionSlug[] = [
   'idoneth-deepkin',
   'flesh-eater-courts',
   'ironjawz',
+  'kruleboyz',
 ];
 
 export interface Lore {
@@ -100,6 +103,7 @@ export const FACTIONS: Record<CoreFactionSlug, Faction> & Partial<Record<string,
     fleshEaterCourtsJson as unknown as Faction,
   ),
   ironjawz: withPointsUpdate('ironjawz', ironjawzJson as unknown as Faction),
+  kruleboyz: withPointsUpdate('kruleboyz', kruleboyzJson as unknown as Faction),
 };
 
 /** A pack faction's registration (P1): which pack it came from and how pickers name it. */

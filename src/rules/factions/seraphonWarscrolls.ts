@@ -149,6 +149,7 @@ import {
   unitWhollyWithin,
   combatTargets,
 } from '../../engine/query.js';
+import { rampageSwallowed } from '../../engine/rampage.js';
 import { isUnitVisible, segmentCrossesPolygon, unitWithinTerrain } from '../../engine/terrain.js';
 import { priestLevelOf } from '../../engine/abilities/magic.js';
 import type { Weapon } from '../../data/profile.js';
@@ -3351,6 +3352,7 @@ export function answerStarlightPriests(ctx: Ctx, frame: PackChoiceFrame, ids: st
   }
   const p = s.players[engine.owner];
   p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), STARLIGHT_SUMMONS_ID];
+  if (rampageSwallowed(ctx, engine)) return;
   for (const id of ids) {
     const priest = s.units[id]!;
     const n = Math.min(priest.ritualPoints ?? 0, STARLIGHT_MAX_POINTS - (engine.ritualPoints ?? 0));
@@ -3378,6 +3380,7 @@ export function answerStarlightReturn(ctx: Ctx, frame: PackChoiceFrame, ids: str
   const p = s.players[engine.owner];
   if (!starlightUsed(s, engine.owner)) {
     p.usedOncePerTurn = [...(p.usedOncePerTurn ?? []), STARLIGHT_SUMMONS_ID];
+    if (rampageSwallowed(ctx, engine)) return;
   }
   const health = profileOf(scenario, target).health;
   const slain = target.models.flatMap((m, i) => (m.alive ? [] : [i])).slice(0, modelRoom(target));

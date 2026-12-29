@@ -7,6 +7,7 @@ import {
   OGOR_MAWTRIBES_LVO_2026,
   FLESH_EATER_COURTS_ROYAL_HUNT,
   IRONJAWZ_BRAWL,
+  KRULEBOYZ_TROPHY_FINGA,
   IDONETH_AKHELIAN_BEASTMASTERS,
   KHAZALITE_HOLDS_BOATS_AND_HOES,
   DAUGHTERS_OF_KHAINE_COVEN_OF_BLOOD,
@@ -186,6 +187,16 @@ describe('built-in lists (I121)', () => {
       2000, 0, 0, 0, 0, 2000,
     ]);
     expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(36);
+  });
+
+  it('the Kruleboyz list (KB2) is 2000 points and 21 models at the December 2026 points', () => {
+    const list = KRULEBOYZ_TROPHY_FINGA;
+    expect(checkList(list)).toEqual({ points: 2000, limit: 2000, legal: true, problems: [] });
+    const p = listPoints(list);
+    expect([p.units, p.enhancements, p.lores, p.formation, p.terrain, p.total]).toEqual([
+      1980, 20, 0, 0, 0, 2000,
+    ]);
+    expect(resolveArmy(list).units.reduce((n, u) => n + u.profile.models.length, 0)).toBe(21);
   });
 
   it('the Lumineth list (LR2) is 2000 points and 40 models from the data', () => {
