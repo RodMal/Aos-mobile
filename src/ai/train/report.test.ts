@@ -37,6 +37,7 @@ function game(over: Partial<Game> = {}): Game {
       { '1.movement.move.run': 1, '1.charge.charge': 2, '1.hero.ability.x': 1 },
     ],
     starts: [],
+    own: [],
     heldOut: false,
     champion: 6,
     device: 1,

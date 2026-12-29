@@ -57,6 +57,16 @@ export interface DigestLoss {
   phase: string;
 }
 
+/** One of the person's own turns. */
+export interface DigestOwnTurn {
+  /** Its first main decision. */
+  start: GameState;
+  /** The state right after the action that ended it, end-of-turn scoring included. */
+  end: GameState;
+  /** What the person did in it, by `phase.kind`. */
+  actions: Record<string, number>;
+}
+
 export interface GameDigest {
   rules: number;
   seed: number;
@@ -77,6 +87,8 @@ export interface GameDigest {
   actions: [Record<string, number>, Record<string, number>];
   /** The state at the start of the battle and of each of the NPC's own turns. */
   starts: GameState[];
+  /** The person's own turns (RG11). */
+  own: DigestOwnTurn[];
 }
 
 /** The battleplan of a record that names none (saved before plans could be picked). */
@@ -111,6 +123,8 @@ export function digestGame(
   const scores: GameDigest['scores'] = [];
   const actions: GameDigest['actions'] = [{}, {}];
   const starts: GameState[] = [];
+  const own: DigestOwnTurn[] = [];
+  let mineNow: DigestOwnTurn | null = null;
   let turn = '';
   let n = 0;
   try {
@@ -131,6 +145,7 @@ export function digestGame(
           held,
         });
         if (turns.length === 1 || state.active === npc) starts.push(state);
+        if (state.active !== npc) own.push((mineNow = { start: state, end: state, actions: {} }));
       }
       const action = raw as Action;
       const at = `${state.round}.${state.phase}.${kindOf(action)}`;
@@ -139,6 +154,15 @@ export function digestGame(
       const before = state;
       const out = engine.apply(state, action);
       state = out.state;
+      if (mineNow) {
+        if (d.player !== npc) {
+          const kind = `${before.phase}.${kindOf(action)}`;
+          mineNow.actions[kind] = (mineNow.actions[kind] ?? 0) + 1;
+        }
+        mineNow.end = state;
+        const over = state.round !== before.round || state.turnIndex !== before.turnIndex;
+        if (over) mineNow = null;
+      }
       for (const e of out.events) {
         if (e.t === 'score') {
           scores.push({ player: e.player, round: before.round, vp: e.vp, reason: e.reason });
@@ -179,5 +203,6 @@ export function digestGame(
     scores,
     actions,
     starts,
+    own,
   };
 }

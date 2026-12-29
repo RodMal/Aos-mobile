@@ -16,7 +16,7 @@ import type { LostGame } from './lost.js';
 const engineOf = engineCache();
 
 /** True when today's engine can play on from `state`. */
-function playable(engine: Engine, state: GameState): boolean {
+export function playable(engine: Engine, state: GameState): boolean {
   try {
     const known = ([0, 1] as const).every((p) =>
       unitsOf(state, p).every((u) => engine.scenario.profiles[u.profileId] !== undefined),
