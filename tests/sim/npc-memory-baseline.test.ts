@@ -11,6 +11,7 @@ import {
   learnFromOwner,
   line,
   MORE_TEST_SEEDS,
+  seedsOf,
   tally,
   TEST_SEEDS,
 } from './npcMemory.js';
@@ -18,7 +19,7 @@ import {
 describe.runIf(inShard(2))('the learned NPC against the plain baseline (M5m)', () => {
   it('stays within 5 points of the champion', () => {
     const memory = learnFromOwner();
-    const seeds = [TEST_SEEDS, MORE_TEST_SEEDS];
+    const seeds = seedsOf([TEST_SEEDS, MORE_TEST_SEEDS]);
     const withMemory = tally(adapted(memory), 'baseline', seeds);
     const without = tally(champion, 'baseline', seeds);
     console.log(line('adapted vs baseline', withMemory));
