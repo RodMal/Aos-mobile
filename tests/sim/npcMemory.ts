@@ -45,6 +45,8 @@ export const TRAINING_SEEDS = { from: 101, count: 10 };
 export const TEST_SEEDS = { from: 1001, count: 40 };
 /** Added to `TEST_SEEDS`: 160 games in all (owner, 2026-12-22, I828 and I834). */
 export const MORE_TEST_SEEDS = { from: 3001, count: 40 };
+/** Added for the owner test: 400 games in all (owner, 2026-12-25, I836). */
+export const OWNER_TEST_SEEDS = { from: 7001, count: 120 };
 
 /** The memory after the NPC (the champion) played the owner on the training seeds. */
 export function learnFromOwner(): NpcMemory {
@@ -87,10 +89,22 @@ export interface Tally {
   margin: number;
 }
 
-/** `npc` against `opponent` on the test seeds (or `ranges`), each seed with both sides. */
-export function tally(npc: NpcSpec, opponent: NpcSpec, ranges = [TEST_SEEDS]): Tally {
+/** Every `of`-th seed of `ranges`, from the `part`-th on (1-based): the parts share out all of them. */
+export const seedsOf = (ranges: readonly (typeof TEST_SEEDS)[], part = 1, of = 1): number[] =>
+  ranges
+    .flatMap((r) => Array.from({ length: r.count }, (_, k) => r.from + k))
+    .filter((_, i) => i % of === part - 1);
+
+/** The results of several parts together (`margin` is the sum over the games). */
+export const together = (parts: readonly Tally[]): Tally =>
+  parts.reduce(
+    (a, b) => ({ games: a.games + b.games, wins: a.wins + b.wins, margin: a.margin + b.margin }),
+    { games: 0, wins: 0, margin: 0 },
+  );
+
+/** `npc` against `opponent` on the test seeds (or `seeds`), each seed with both sides. */
+export function tally(npc: NpcSpec, opponent: NpcSpec, seeds = seedsOf([TEST_SEEDS])): Tally {
   const t: Tally = { games: 0, wins: 0, margin: 0 };
-  const seeds = ranges.flatMap((r) => Array.from({ length: r.count }, (_, k) => r.from + k));
   for (const seed of seeds) {
     for (const side of [0, 1] as PlayerId[]) {
       const r = playMatch(engine, seed, side === 0 ? [npc, opponent] : [opponent, npc]);
