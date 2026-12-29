@@ -16,6 +16,7 @@ import './luminethNpc.js';
 import './fleshEaterNpc.js';
 import './kruleboyzNpc.js';
 import './idonethNpc.js';
+import './ironjawzNpc.js';
 
 export { NpcConfigSchema, type NpcConfig } from './params/schema.js';
 

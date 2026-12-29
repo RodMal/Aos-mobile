@@ -8,17 +8,14 @@ permissions:
   contents: read
 
 jobs:
-  npc-memory:
+  # The 400 games against the scripted owner (I836), shared out; npc-memory-owner judges them.
+  npc-memory-games:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - test: npc-memory-owner
-            shard: 1
-          - test: npc-memory-baseline
-            shard: 2
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +29,64 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: ${{ matrix.test }}
-        run: pnpm test:sim tests/sim/${{ matrix.test }}.test.ts
+      - name: npc-memory-owner (part ${{ matrix.part }}/4)
+        run: pnpm test:sim tests/sim/npc-memory-owner.test.ts
         env:
-          SIM_SHARD: ${{ matrix.shard }}/4
+          MEMORY_PART: ${{ matrix.part }}/4
+          MEMORY_OUT: memory-out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npc-memory-part-${{ matrix.part }}
+          path: memory-out
+          retention-days: 1
+          if-no-files-found: error
+
+  npc-memory-owner:
+    needs: npc-memory-games
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: npc-memory-part-*
+          merge-multiple: true
+          path: memory-out
+
+      - name: Judge the 400 games
+        run: pnpm test:sim tests/sim/npc-memory-owner.test.ts
+        env:
+          MEMORY_IN: memory-out
+
+  npc-memory-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: npc-memory-baseline
+        run: pnpm test:sim tests/sim/npc-memory-baseline.test.ts
+        env:
+          SIM_SHARD: 2/4
