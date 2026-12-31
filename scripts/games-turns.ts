@@ -3,6 +3,7 @@
  * `src/ai/train/turns.ts`), and prints what each did:
  *
  *   pnpm games:turns games/digests.json [SAMPLES=2] [PLAYOUTS=1] [OUT=<file>]
+ *   pnpm games:turns games/digests.json A=/tmp/a.json   # this config plays the turns
  *
  * `SAMPLES` champion turns from each position. Then champion against champion plays on from the
  * end of the person's turn and of the champion's, `PLAYOUTS` times each, to say how many VP the
@@ -12,7 +13,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { withCiBudget } from '../src/ai/gate.js';
-import { chooseNpcAction, loadChampion } from '../src/ai/index.js';
+import { chooseNpcAction, loadChampion, NpcConfigSchema } from '../src/ai/index.js';
 import type { Policy } from '../src/ai/search.js';
 import { playOn, type DigestEntry } from '../src/ai/train/index.js';
 import {
@@ -23,7 +24,13 @@ import {
   summariseTurns,
   type TurnRow,
 } from '../src/ai/train/turns.js';
-import { createEngine, createScenario, opponent, type GameState } from '../src/engine/index.js';
+import {
+  createEngine,
+  createScenario,
+  opponent,
+  type GameState,
+  type PlayerId,
+} from '../src/engine/index.js';
 import { battlefieldForPlan } from '../src/rules/battleplans/index.js';
 
 const [file = 'games/digests.json', ...rest] = process.argv.slice(2);
@@ -41,7 +48,9 @@ interface Row extends TurnRow {
 
 function shard(n: number): Row[] {
   const champion = withCiBudget(loadChampion());
-  const npc: Policy = (engine, state) => chooseNpcAction(engine, state, champion);
+  const player = args.A
+    ? withCiBudget(NpcConfigSchema.parse(JSON.parse(readFileSync(args.A, 'utf8'))))
+    : champion;
   const entries = JSON.parse(readFileSync(file, 'utf8')) as DigestEntry[];
   const jobs = entries.flatMap((g, game) => {
     if ('error' in g) return [];
@@ -59,6 +68,11 @@ function shard(n: number): Row[] {
     .filter((_, i) => i % JOBS === n)
     .flatMap(({ engine, game, turn }) => {
       const me = turn.start.active;
+      // `A` plays the turn; its opponent, and both sides afterwards, are the champion.
+      const policyFor =
+        (seat: PlayerId): Policy =>
+        (e, s) =>
+          chooseNpcAction(e, s, e.decision(s)?.player === seat ? player : champion);
       const worth = (end: GameState) =>
         end.winner !== null
           ? end.players[me].vp - end.players[opponent(me)].vp
@@ -69,7 +83,7 @@ function shard(n: number): Row[] {
       });
       try {
         const theirs = Array.from({ length: SAMPLES }, (_, i) =>
-          measure(championTurn(engine, turn.start, npc, i)),
+          measure(championTurn(engine, turn.start, policyFor(me), i)),
         );
         process.stderr.write('.');
         const row = { person: measure(turn), champion: meanOf(theirs) };
