@@ -41,7 +41,7 @@ import {
   type UnitState,
 } from '../engine/index.js';
 import { diceMean } from '../data/profile.js';
-import { getAbility, wardRollModifier } from '../engine/abilities/effects.js';
+import { getAbility, unitGrants, wardRollModifier } from '../engine/abilities/effects.js';
 import { npcDeployPlacement } from '../engine/deployment.js';
 import { oneOfEachGroup } from '../engine/modelWeapons.js';
 import { terrainController } from '../engine/terrain.js';
@@ -75,6 +75,7 @@ import {
   supportHeroChargeUnsafe,
   teleportFocusMultiplier,
   terrainClearlyMatters,
+  twoDiceProb,
   woundsRemaining,
   type BehaviourOpts,
 } from './heuristics.js';
@@ -753,7 +754,7 @@ function placeAction(
                           : null
                       : top?.t === 'place' && top.relocate?.kind === 'corner'
                         ? cornerPlacement(engine, state, unit, top.relocate.reach ?? 9)
-                        : relocatePlacement(engine, state, unit);
+                        : relocatePlacement(engine, state, unit, opts?.ambushStrike);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'summon') {
@@ -1192,6 +1193,8 @@ function mainAction(
           return { t: 'ability', unit: unit.id, abilityId: TIME_FLOW_REROLL_ID };
         }
       }
+      const reroll = opts?.chargeReroll ? rerollCharge(engine, state, units, opts) : null;
+      if (reroll) return reroll;
       // Ravening Hunger: once the Jaws have charged (DK16).
       for (const unit of units) {
         const bite = engine
@@ -1206,7 +1209,10 @@ function mainAction(
           };
         }
       }
-      const helpers = planHelpers(engine);
+      const helpers = {
+        ...planHelpers(engine),
+        ...(opts?.ambushStrike ? { ambushStrike: true } : {}),
+      };
       const guardian = sylvanethChargeAction(engine, state, player, helpers, 'guardian');
       if (guardian) return guardian;
       const pin = opts?.sacrificialPins ? pinCharge(engine, state, player) : null;
@@ -1228,7 +1234,12 @@ function mainAction(
               return best;
             })()
           : nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
-        if (!near || near.gap > CHARGE_GAP) continue;
+        if (!near) continue;
+        // Only with RG12's reach is a bonus to the roll counted, so the older versions play on as they did.
+        const bonus = opts?.chargeGap
+          ? unitGrants(engine.scenario, state, unit).chargeRollModifier
+          : 0;
+        if (near.gap - bonus > (opts?.chargeGap ?? CHARGE_GAP)) continue;
         if (opts?.safeHeroes && supportHeroChargeUnsafe(engine.scenario, state, unit, near.enemy)) {
           continue;
         }
@@ -1281,6 +1292,31 @@ function mainAction(
  * A move for this unit, or null to leave it. A normal move is declared only once a legal
  * placement for it is known, so the NPC never declares a move it then has to cancel.
  */
+/** A charge roll at least this likely to succeed is worth a command point to re-roll (RG12). */
+const REROLL_CHANCE = 0.4;
+
+/** Forward to Victory for the failed charge likeliest to succeed on a new roll, or null (RG12). */
+function rerollCharge(
+  engine: Engine,
+  state: GameState,
+  units: readonly UnitState[],
+  opts: BehaviourOpts,
+): Action | null {
+  let best: { unit: UnitState; chance: number } | null = null;
+  for (const unit of units) {
+    const offered = engine
+      .unitOptions(state, unit.id)
+      .some((o) => o.t === 'command' && o.command === 'forwardToVictory');
+    if (!offered || opts.noRoom?.includes(unit.id)) continue;
+    const near = nearestEnemy(engine, state, unit, Boolean(opts.deprioritiseTerrain));
+    if (!near) continue;
+    const bonus = unitGrants(engine.scenario, state, unit).chargeRollModifier;
+    const chance = twoDiceProb(Math.max(2, Math.ceil(near.gap - 0.5) - bonus));
+    if (chance >= REROLL_CHANCE && (!best || chance > best.chance)) best = { unit, chance };
+  }
+  return best && { t: 'command', command: 'forwardToVictory', unit: best.unit.id };
+}
+
 export function movementAction(
   engine: Engine,
   state: GameState,
@@ -1314,7 +1350,7 @@ export function movementAction(
     options.some((o) => o.t === 'move' && o.kind === 'run')
   ) {
     const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
-    if (!near || near.gap > move + CHARGE_GAP) {
+    if (!near || near.gap > move + (opts?.chargeGap ?? CHARGE_GAP)) {
       if (ashCloudsBlocksEntry(engine.scenario, state, unit)) {
         const probe = engine.apply(state, { t: 'move', unit: unit.id, kind: 'normal' }).state;
         if (!moveTowards(engine, probe, unit.id, goal, goal.distance, opts)) return null;

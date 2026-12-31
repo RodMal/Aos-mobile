@@ -69,6 +69,12 @@ export interface BehaviourOpts extends PatternOpts {
   tempoCounterCharge?: boolean;
   /** 13. GH227: models of a unit flow round what blocks it, in moves and charges (`flow.ts`). */
   flowMoves?: boolean;
+  /** 14. RG12: Forward to Victory re-rolls a failed charge that is likely enough to work. */
+  chargeReroll?: boolean;
+  /** 15. RG12: Merciless Ambush is planned for, and used on less sure rolls. */
+  ambushStrike?: boolean;
+  /** RG12: how far a unit charges from, in inches (default `CHARGE_GAP`). */
+  chargeGap?: number;
   /** Units with no room to end a charge even on a 12 (`walledOff`): the baseline skips them. */
   noRoom?: readonly UnitId[];
   /** Units a Battle Tactic the plan completes needs (RG9): no ability takes them elsewhere. */
@@ -100,6 +106,9 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     powerThroughTag: Boolean(f.powerThroughTag),
     tempoCounterCharge: Boolean(f.tempoCounterCharge),
     flowMoves: Boolean(f.flowMoves),
+    ...(f.chargeReroll ? { chargeReroll: true } : {}),
+    ...(f.ambushStrike ? { ambushStrike: true } : {}),
+    ...(config.priors.chargeGap !== undefined ? { chargeGap: config.priors.chargeGap } : {}),
     ...(config.priors.interventionMinBanishChance !== undefined
       ? { interventionMinBanishChance: config.priors.interventionMinBanishChance }
       : {}),
