@@ -71,8 +71,6 @@ export interface BehaviourOpts extends PatternOpts {
   flowMoves?: boolean;
   /** 14. RG12: Forward to Victory re-rolls a failed charge that is likely enough to work. */
   chargeReroll?: boolean;
-  /** 15. RG12: Merciless Ambush is planned for, and used on less sure rolls. */
-  ambushStrike?: boolean;
   /** RG12: how far a unit charges from, in inches (default `CHARGE_GAP`). */
   chargeGap?: number;
   /** Units with no room to end a charge even on a 12 (`walledOff`): the baseline skips them. */
@@ -107,7 +105,6 @@ export function behaviourOpts(config?: NpcConfig): BehaviourOpts {
     tempoCounterCharge: Boolean(f.tempoCounterCharge),
     flowMoves: Boolean(f.flowMoves),
     ...(f.chargeReroll ? { chargeReroll: true } : {}),
-    ...(f.ambushStrike ? { ambushStrike: true } : {}),
     ...(config.priors.chargeGap !== undefined ? { chargeGap: config.priors.chargeGap } : {}),
     ...(config.priors.interventionMinBanishChance !== undefined
       ? { interventionMinBanishChance: config.priors.interventionMinBanishChance }

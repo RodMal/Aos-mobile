@@ -44,7 +44,6 @@ import {
 } from '../engine/relocate.js';
 import { inCombat, isFactionTerrainUnit, unitFootprints } from '../engine/query.js';
 import type { Footprint } from '../geom/footprint.js';
-import { unitExpectedDamage, woundsRemaining } from './heuristics.js';
 import { replacementPlacement } from './replacement.js';
 
 /** The pieces of the baseline's own heuristics this module reuses (injected: no import cycle). */
@@ -56,8 +55,6 @@ export interface PlanHelpers {
   /** Where the unit's plan takes it this turn, and how far. */
   destination(state: GameState, unit: UnitState): { x: number; y: number; distance: number } | null;
   isRanged(unit: UnitState): boolean;
-  /** Merciless Ambush on less sure rolls and with the last command point (RG12). */
-  ambushStrike?: boolean;
 }
 
 /** CP the NPC keeps in hand before it spends on optional commands (as in `baseline.ts`). */
@@ -110,42 +107,6 @@ export function ambushRollNeeded(
   return Math.ceil(Math.max(gap - 0.5, width));
 }
 
-/** With `ambushStrike` (RG12) the roll may be less sure, and the last command point may go. */
-const STRIKE_CHANCE = 0.4;
-
-/** Points `unit` is expected to take off `enemy` in melee once it is in combat with it. */
-export function meleeWorth(
-  scenario: Scenario,
-  state: GameState,
-  unit: UnitState,
-  enemy: UnitState,
-): number {
-  const p = profileOf(scenario, enemy);
-  const full = enemy.models.length * p.health;
-  if (full === 0) return 0;
-  const { total } = unitExpectedDamage(scenario, state, unit, enemy, 'melee');
-  return (p.points * Math.min(total, woundsRemaining(scenario, enemy))) / full;
-}
-
-/**
- * What a Merciless Ambush by `unit` is expected to take off the enemy this turn, in points; 0
- * when it has none or no roll is likely enough (RG12). The movement plan keeps a unit from
- * running for it: a unit that ran cannot use it.
- */
-export function ambushWorth(engine: Engine, state: GameState, unit: UnitState): number {
-  const { scenario } = engine;
-  if (state.players[unit.owner].cp < 1 || !canUse(scenario, unit)) return 0;
-  if (!hasSylvanethAbility(scenario, unit, MERCILESS_AMBUSH_ID)) return 0;
-  return unitsOf(state, opponent(unit.owner))
-    .filter((e) => !isFactionTerrainUnit(scenario, e))
-    .reduce((best, e) => {
-      const chance = twoDiceChance(ambushRollNeeded(scenario, state, unit, e));
-      return chance < STRIKE_CHANCE
-        ? best
-        : Math.max(best, chance * meleeWorth(scenario, state, unit, e));
-    }, 0);
-}
-
 const ALL_IDS = [
   HUNTMASTERS_STRIKE_ID,
   RHYTHM_OF_THE_CHASE_ID,
@@ -182,24 +143,16 @@ function relocation(state: GameState) {
  * Merciless Ambush: within 1/2" of an enemy unit, the nearest few first, ringed at half-inch
  * steps from the enemy's centre; the first legal spot (the unit is set up facing the enemy).
  */
-function ambushPlacement(
-  engine: Engine,
-  state: GameState,
-  unit: UnitState,
-  strike: boolean,
-): Placement | null {
+function ambushPlacement(engine: Engine, state: GameState, unit: UnitState): Placement | null {
   const from = unitCentre(unit);
-  // RG12: the enemy it hurts most first, instead of the nearest.
-  const worth = (e: UnitState) => (strike ? meleeWorth(engine.scenario, state, unit, e) : 0);
   const enemies = unitsOf(state, opponent(unit.owner))
     .filter((e) => e.status === 'battlefield' && !isFactionTerrainUnit(engine.scenario, e))
     .sort(
       (a, b) =>
-        worth(b) - worth(a) ||
         unitDistance(engine.scenario, unit, a) - unitDistance(engine.scenario, unit, b) ||
         (a.id < b.id ? -1 : 1),
     )
-    .slice(0, strike ? 6 : 3);
+    .slice(0, 3);
   for (const e of enemies) {
     const p = ringPlacement(engine, state, unit, e, from);
     if (p) return p;
@@ -240,11 +193,10 @@ export function relocatePlacement(
   engine: Engine,
   state: GameState,
   unit: UnitState,
-  ambushStrike = false,
 ): Placement | null {
   const rel = relocation(state);
   const kind = rel?.kind;
-  if (kind === 'ambush') return ambushPlacement(engine, state, unit, ambushStrike);
+  if (kind === 'ambush') return ambushPlacement(engine, state, unit);
   if (kind === 'lariat') {
     // Shadow Lariat (the NPC is the target's owner): the first spot in combat with the holder.
     const holder = rel?.target ? state.units[rel.target] : undefined;
@@ -348,8 +300,7 @@ export function sylvanethChargeAction(
       }
       continue;
     }
-    if (cp < (h.ambushStrike ? 1 : SPARE_CP) || !canMercilessAmbush(scenario, state, unit))
-      continue;
+    if (cp < SPARE_CP || !canMercilessAmbush(scenario, state, unit)) continue;
     // Only when a normal charge is out of reach, and an enemy is near enough to be reached.
     const foes = unitsOf(state, opponent(player)).filter(
       (e) => e.status === 'battlefield' && !isFactionTerrainUnit(scenario, e),
@@ -360,7 +311,7 @@ export function sylvanethChargeAction(
       (x, e) => Math.min(x, ambushRollNeeded(scenario, state, unit, e)),
       Infinity,
     );
-    if (twoDiceChance(best) < (h.ambushStrike ? STRIKE_CHANCE : AMBUSH_CHANCE)) continue;
+    if (twoDiceChance(best) < AMBUSH_CHANCE) continue;
     return { t: 'command', command: 'mercilessAmbush', unit: unit.id };
   }
   return null;

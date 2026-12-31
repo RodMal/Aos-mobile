@@ -81,7 +81,7 @@ import { opponentChargeRate } from './opponent.js';
 import type { NpcConfig } from './params/schema.js';
 import { moveTowards } from './placement.js';
 import { seraphonGoal, seraphonRole } from './seraphonPlan.js';
-import { ambushWorth, twoDiceChance } from './sylvaneth.js';
+import { twoDiceChance } from './sylvaneth.js';
 import {
   buildTacticPlanCtx,
   tacticCandidates,
@@ -344,8 +344,6 @@ interface Ctx {
   ownControl: Map<string, number>;
   enemyControl: Map<string, number>;
   underdog: boolean;
-  /** What each unit's Merciless Ambush is worth, as asked for (RG12). */
-  ambush: Map<UnitId, number>;
   /** A failed charge can be re-rolled (Forward to Victory, RG12). */
   rerolls: boolean;
   /** Active battle-tactic planning context when `tacticMovement` is enabled. */
@@ -413,7 +411,6 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
     ownControl,
     enemyControl,
     underdog: underdog(state) === player,
-    ambush: new Map(),
     rerolls: Boolean(pr.opts.chargeReroll) && state.players[player].cp > 0,
     tactic,
   };
@@ -447,27 +444,17 @@ function threatCost(ctx: Ctx, m: Side, at: Point): number {
   return Math.min(cost, m.woundsLeft * m.perWound);
 }
 
-/** `ambushWorth` of `unit`, worked out once a plan. */
-function ambushOf(ctx: Ctx, unit: UnitState): number {
-  let v = ctx.ambush.get(unit.id);
-  if (v === undefined) {
-    v = ambushWorth(ctx.engine, ctx.state, unit);
-    ctx.ambush.set(unit.id, v);
-  }
-  return v;
-}
-
 /** Points `m` is expected to take off the enemy this turn from `at` (none after a run). */
 function attackValue(ctx: Ctx, m: Side, at: Point, kind: Kind): number {
   if (kind === 'run') return 0;
   const ranged = staysOutOfCombat(ctx.engine, ctx.state, m.unit);
-  let best = ctx.pr.opts.ambushStrike ? ambushOf(ctx, m.unit) : 0;
+  let best = 0;
   for (const f of ctx.foes) {
     const d = ctx.out.get(m.unit.id)!.get(f.unit.id)!;
     const gap = dist(at, f.c) - m.r - f.r;
     let v = 0;
     if (d.ranged > 0 && gap <= d.range) v += Math.min(d.ranged, f.woundsLeft);
-    // The baseline charges a melee unit when the gap is at most CHARGE_GAP.
+    // The baseline charges a melee unit when the gap is at most CHARGE_GAP (`chargeGap`).
     if (!ranged && d.melee > 0 && gap <= ctx.pr.chargeGap) {
       const roll = twoDiceChance(Math.max(2, Math.ceil(gap - 0.5)));
       const chance = ctx.rerolls ? roll + (1 - roll) * roll : roll;

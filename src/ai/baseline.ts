@@ -754,7 +754,7 @@ function placeAction(
                           : null
                       : top?.t === 'place' && top.relocate?.kind === 'corner'
                         ? cornerPlacement(engine, state, unit, top.relocate.reach ?? 9)
-                        : relocatePlacement(engine, state, unit, opts?.ambushStrike);
+                        : relocatePlacement(engine, state, unit);
     return placement ? { t: 'place', placement } : { t: 'pass' };
   }
   if (d.reason === 'summon') {
@@ -1209,10 +1209,7 @@ function mainAction(
           };
         }
       }
-      const helpers = {
-        ...planHelpers(engine),
-        ...(opts?.ambushStrike ? { ambushStrike: true } : {}),
-      };
+      const helpers = planHelpers(engine);
       const guardian = sylvanethChargeAction(engine, state, player, helpers, 'guardian');
       if (guardian) return guardian;
       const pin = opts?.sacrificialPins ? pinCharge(engine, state, player) : null;
@@ -1235,7 +1232,7 @@ function mainAction(
             })()
           : nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
         if (!near) continue;
-        // Only with RG12's reach is a bonus to the roll counted, so the older versions play on as they did.
+        // A bonus to the roll counts only with RG12's reach: older versions play on as they did.
         const bonus = opts?.chargeGap
           ? unitGrants(engine.scenario, state, unit).chargeRollModifier
           : 0;
@@ -1288,10 +1285,6 @@ function mainAction(
   }
 }
 
-/**
- * A move for this unit, or null to leave it. A normal move is declared only once a legal
- * placement for it is known, so the NPC never declares a move it then has to cancel.
- */
 /** A charge roll at least this likely to succeed is worth a command point to re-roll (RG12). */
 const REROLL_CHANCE = 0.4;
 
@@ -1317,6 +1310,10 @@ function rerollCharge(
   return best && { t: 'command', command: 'forwardToVictory', unit: best.unit.id };
 }
 
+/**
+ * A move for this unit, or null to leave it. A normal move is declared only once a legal
+ * placement for it is known, so the NPC never declares a move it then has to cancel.
+ */
 export function movementAction(
   engine: Engine,
   state: GameState,
