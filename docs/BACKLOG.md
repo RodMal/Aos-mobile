@@ -70,13 +70,7 @@ Done for every other army (I299, I1250). These two have only the prices the owne
 
 ## Learning from real games
 
-Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`), RG8 (a sparring partner with the winners' habits, `pnpm spar`), RG11 (the same turn played by the person and the champion, `pnpm games:turns`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
-
-### RG12 The NPC strikes early
-
-- **Tier**: opus
-- **Touches**: ai
-- **Done when**: in rounds 1 to 3 the movement plan weighs the charge a normal move sets up against the VP of a run, so that `pnpm games:turns` shows the champion destroying clearly more than its 34, 217 and 188 points in the person's positions without a worse final margin; the gate passes on every army; the owner says yes to the new opponent.
+Owner, 2026-12-21: "give a way to feed game data into the npc improvement cycle. I want it to learn from real players playing and learn how to counter what works for them." Plan: `docs/NPC-LEARNING.md`; each task's design is there. Driven by a helper session; **`aos-loop` does not take tasks from this section**. Done: RG2 (training uses every faction), RG3 (the game store, live at aos-games on Vercel), RG4 (players are asked first), RG5 (old games replay with their own rules, `pnpm games:digest`), RG6 (the report on what beats the NPC, `pnpm games:report`), RG8 (a sparring partner with the winners' habits, `pnpm spar`), RG11 (the same turn played by the person and the champion, `pnpm games:turns`), RG12 (attacking earlier: no better, left out; `docs/NPC-HISTORY.md`) and RG7 (lost positions in training and in the gate, `pnpm lost`).
 
 ## Waiting on the owner
 

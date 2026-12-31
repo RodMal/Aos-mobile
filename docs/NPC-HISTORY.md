@@ -549,14 +549,14 @@ The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army:
 
 ### The same turn, played by the person and by the champion (RG11, 2026-12-29)
 
-`pnpm games:turns` (`src/ai/train/turns.ts`) gives the champion the 65 turns the person played in 13 of the 14 games (the first no longer loads), from the same positions, twice each on new dice; then champion v6 plays both on to the end. Means a turn, the gap with its standard error:
+`pnpm games:turns` (`src/ai/train/turns.ts`) gives the champion the 65 turns the person played in 13 of the 14 games (the first no longer loads), from the same positions, twice each on new dice (rounds 1 to 3 of the destroyed points, and the Heroes of round 1, were measured again on 2026-12-31 with four tries each); then champion v6 plays both on to the end. Means a turn, the gap with its standard error:
 
 |                                      | Person | Champion | Gap         |
 | ------------------------------------ | ------ | -------- | ----------- |
-| Enemy points destroyed, round 1      | 259    | 34       | +225 (78)   |
-| Enemy points destroyed, round 2      | 402    | 217      | +186 (49)   |
-| Enemy points destroyed, round 3      | 352    | 188      | +163 (80)   |
-| Enemy Heroes destroyed, round 1      | 0.77   | 0.19     | +0.58 (0.2) |
+| Enemy points destroyed, round 1      | 259    | 87       | +172 (60)   |
+| Enemy points destroyed, round 2      | 402    | 203      | +200 (42)   |
+| Enemy points destroyed, round 3      | 352    | 194      | +158 (75)   |
+| Enemy Heroes destroyed, round 1      | 0.77   | 0.31     | +0.46 (0.2) |
 | Charges, rounds 1 and 2              | 2.0    | 1.1      | +0.9        |
 | Runs, all rounds                     | 1.1    | 2.0      | -0.8 (0.2)  |
 | VP scored, all rounds                | 13.3   | 12.3     | +1.1 (0.4)  |
@@ -566,6 +566,35 @@ The trial adds a feature, `armyShare`, that is `aliveShare` over the whole army:
 - **The gap is damage in the first three rounds, not objectives.** In the same position the champion runs for ground where the person moves, charges and kills a Hero. It scores and holds nearly as much in the turn itself; the difference comes later, because the units that would take the objectives back are gone. So the note under RG8, that what wins is where units go and not what they hit, was wrong.
 - **Each turn of the person's is worth about 4 VP more than the champion's**, with five turns a game. In rounds 4 and 5 the two do much the same.
 - **Next.** Let the movement plan value the charge that a normal move sets up, against the VP of a run (v5 raised `moveVpPoints` from 30 to 60, which pushed the other way), and judge it by `pnpm games:turns` first, then by the gate.
+
+### Attacking earlier (RG12, 2026-12-31): left out
+
+Why v6 attacks late: it never uses Forward to Victory, with any army; it plans no charge over 7.5"; and early on its movement plan rates ground (`moveVpPoints` 60) far above an attack. The trials switch these one by one: **a** re-rolls a failed charge that works 40% of the time or more; **b** is a and plans charges up to 9"; **d** is b and counts an attack three times over in rounds 1 to 3.
+
+From the person's positions (`pnpm games:turns games/digests.json SAMPLES=4 PLAYOUTS=0 A=<config>`, 65 turns), enemy points destroyed:
+
+|         | Round 1 | Round 2 | Round 3 | VP a turn |
+| ------- | ------- | ------- | ------- | --------- |
+| Person  | 259     | 402     | 352     | 13.3      |
+| v6      | 87      | 203     | 194     | 12.4      |
+| Trial a | 90      | 213     | 211     | 12.4      |
+| Trial b | 79      | 237     | 185     | 12.4      |
+| Trial d | 104     | 273     | 224     | 12.2      |
+
+Whole games against v6, pairs drawn from all the armies, each played from both seats, half with deployment, give or take one standard error:
+
+| Trial                 | Games | VP a game  | Wins        |
+| --------------------- | ----- | ---------- | ----------- |
+| a                     | 106   | +0.1 (1.5) | 46.2% (3.8) |
+| b, first seeds        | 106   | +3.4 (1.6) | 54.2% (4.3) |
+| b, fresh seeds        | 72    | -1.7 (1.9) | 43.1% (4.1) |
+| b without the re-roll | 70    | -0.2 (2.0) | 51.4% (4.8) |
+| d                     | 122   | -1.3 (1.6) | 49.2% (3.1) |
+
+- **None is better than v6, so v6 stays.** Trial b looked good until it met fresh seeds, as RG10 did. Trial d against the sparring partner: -5.0 VP (4.1) over 13 games.
+- **Destroying more early did not win more games** between two computers. Whether it makes a harder game for a person these tests can't say: neither v6 nor the partner plays like one.
+- **Set-ups that strike add nothing.** Placing a unit with Shadowcreep or the Realmroot beside a target, and planning for Merciless Ambush on less sure rolls, left trial d's figures as they were. The code of both was dropped.
+- The switches (`chargeReroll`, `chargeGap`, `moveEarlyAttack`, `moveEarlyRounds`), with tests, are on the branch `task/RG12-strike-early`, off in the champion there.
 
 ## IJ8 result (2026-12-26): the NPC plays Ironjawz
 
