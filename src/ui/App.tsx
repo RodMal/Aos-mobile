@@ -29,7 +29,10 @@ import { Sheet } from './sheet/Sheet.js';
 
 /** How long the computer waits for the dice being shown. */
 const DICE_WAIT_MS = 1200;
-const npc = createNpcClient(() => engine, undefined, { memory: currentGameMemory });
+const npc = createNpcClient(() => engine, undefined, {
+  memory: currentGameMemory,
+  style: () => useGame.getState().session.npc?.style,
+});
 
 /** Keeps drafts and attack panels in step with the engine's decision. */
 function useDecisionSync(): void {

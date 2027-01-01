@@ -106,7 +106,9 @@ export function beginGameMemory(store: Storage | null = storage(), resume?: NpcS
   } catch {
     // Storage full or disabled: a reload then plays on with the current memory.
   }
-  return { version, memoryHash: hashText(json) };
+  // The style the player picked stays with the game, whatever its memory (RG13).
+  const style = resume?.style;
+  return { version, memoryHash: hashText(json), ...(style ? { style } : {}) };
 }
 
 /** The memory the current game plays with (null before any game began). */

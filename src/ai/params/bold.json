@@ -1,0 +1,4 @@
+{
+  "features": { "chargeReroll": true },
+  "priors": { "chargeGap": 9, "moveEarlyAttack": 3, "moveEarlyRounds": 3 }
+}

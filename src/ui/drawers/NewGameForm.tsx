@@ -7,6 +7,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { BATTLEPLANS, DEFAULT_BATTLEPLAN_ID, type BattleplanId } from '../../data/battlefield.js';
 import { TOUGHEST_LIST_IDS, type ArmyList } from '../../data/lists.js';
+import type { NpcStyle } from '../../ai/index.js';
 import type { PlayerId } from '../../engine/index.js';
 import { checkList } from '../../rules/army/legality.js';
 import { BattleplanRules } from '../battleplans/BattleplanRules.js';
@@ -19,6 +20,11 @@ import { pickableLists, useSavedLists } from '../lists/savedLists.js';
 import { factionColour } from '../factionColors.js';
 
 const SIDES = ['Attacker', 'Defender'] as const;
+
+const STYLES: { label: string; style: NpcStyle | undefined }[] = [
+  { label: 'Standard', style: undefined },
+  { label: 'Bold', style: 'bold' },
+];
 
 function ListSelect({
   label,
@@ -91,6 +97,7 @@ export function NewGameForm({
   );
   const [side, setSide] = useState<PlayerId>(initialSide);
   const [deploy, setDeploy] = useState<boolean>(true);
+  const [style, setStyle] = useState<NpcStyle | undefined>(undefined);
   const [seed, setSeed] = useState('');
   const [mineId, setMine] = useState(played[initialSide].id);
   const [theirsId, setTheirs] = useState(played[initialSide === 0 ? 1 : 0].id);
@@ -120,6 +127,7 @@ export function NewGameForm({
       deploy: effectiveDeploy,
       lists: side === 0 ? [mine, theirs] : [theirs, mine],
       battleplan,
+      ...(style ? { style } : {}),
     });
     ui.moveCamera({ kind: 'fit' });
   };
@@ -174,6 +182,29 @@ export function NewGameForm({
             onChange={setTheirs}
           />
         </div>
+        <div className="setup-options">
+          <div>
+            <p className="muted small">Computer opponent</p>
+            <div className="seg" role="radiogroup" aria-label="Computer opponent">
+              {STYLES.map((o) => (
+                <button
+                  key={o.label}
+                  role="radio"
+                  aria-checked={style === o.style}
+                  className={`seg-btn ${style === o.style ? 'on' : ''}`}
+                  onClick={() => setStyle(o.style)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        {style === 'bold' && (
+          <p className="muted small" data-testid="bold-note">
+            The bold opponent charges from farther away and attacks more in the first three rounds.
+          </p>
+        )}
         <button className="btn" onClick={() => setManaging(true)} data-testid="open-lists">
           Build and manage lists
         </button>

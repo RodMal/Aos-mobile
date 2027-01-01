@@ -3,7 +3,7 @@ import { SERAPHON_SUNCLAW_STARHOST, SYLVANETH_LORDS_OF_THE_CLAN } from '../data/
 import { createEngine, createScenario } from '../engine/index.js';
 import { startGame } from '../engine/test-helpers.js';
 import { chooseAction } from './baseline.js';
-import { chooseNpcAction, loadChampion } from './index.js';
+import { chooseNpcAction, loadChampion, loadNpc } from './index.js';
 import { NpcConfigSchema } from './params/schema.js';
 
 const engine = createEngine(
@@ -54,6 +54,15 @@ describe('NpcConfig schema', () => {
     });
     expect(c.weights.tacticMet).toBe(5);
     expect(c.priors.interventionMinBanishChance).toBe(0.65);
+  });
+  it('the bold style is the champion that attacks earlier, and no style is the champion (RG13)', () => {
+    const c = loadChampion();
+    expect(loadNpc()).toBe(c);
+    expect(loadNpc('bold')).toEqual({
+      ...c,
+      features: { ...c.features, chargeReroll: true },
+      priors: { ...c.priors, chargeGap: 9, moveEarlyAttack: 3, moveEarlyRounds: 3 },
+    });
   });
 });
 

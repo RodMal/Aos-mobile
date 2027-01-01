@@ -13,7 +13,7 @@
 import '../packs/discover.js';
 import { chooseAction } from '../ai/baseline.js';
 import { createTurnBudget } from '../ai/budget.js';
-import { chooseNpcWithBudget, loadChampion } from '../ai/index.js';
+import { chooseNpcWithBudget, loadNpc, type NpcStyle } from '../ai/index.js';
 import { adaptedNpc, memoryHash, type LearnRecord, type NpcMemory } from '../ai/memory.js';
 import type { BattleplanId } from '../data/battlefield.js';
 import type { ArmyList } from '../data/lists.js';
@@ -35,6 +35,8 @@ export interface NpcRequest {
   stallMs?: number;
   /** The learned memory the game started with (M5m); absent: the champion as shipped. */
   memory?: NpcMemory;
+  /** The style the player picked for the game (RG13); absent: the champion. */
+  style?: NpcStyle;
 }
 
 /** After a game has ended: learn from it (M5m). */
@@ -64,13 +66,16 @@ const scope = self as unknown as {
 
 const turn = createTurnBudget();
 
-/** The adapted NPC of the last memory seen, by hash (a game's memory never changes). */
-let adapted: { hash: string; npc: ReturnType<typeof adaptedNpc> } | null = null;
+/** The adapted NPC of the last memory and style seen (neither changes during a game). */
+let adapted: { key: string; npc: ReturnType<typeof adaptedNpc> } | null = null;
 
-function npcFor(memory: NpcMemory | undefined): ReturnType<typeof adaptedNpc> {
-  if (!memory) return { config: loadChampion(), opponent: null };
-  const hash = memoryHash(memory);
-  if (adapted?.hash !== hash) adapted = { hash, npc: adaptedNpc(loadChampion(), memory) };
+function npcFor(
+  memory: NpcMemory | undefined,
+  style: NpcStyle | undefined,
+): ReturnType<typeof adaptedNpc> {
+  if (!memory) return { config: loadNpc(style), opponent: null };
+  const key = `${style ?? ''}:${memoryHash(memory)}`;
+  if (adapted?.key !== key) adapted = { key, npc: adaptedNpc(loadNpc(style), memory) };
   return adapted.npc;
 }
 
@@ -84,7 +89,7 @@ scope.onmessage = (event) => {
     }
     return;
   }
-  const { id, state, npc, stallMs, lists, battleplan, memory } = data;
+  const { id, state, npc, stallMs, lists, battleplan, memory, style } = data;
   try {
     const engine = playLists(lists, battleplan);
     if (stallMs) for (const end = Date.now() + stallMs; Date.now() < end;);
@@ -92,7 +97,7 @@ scope.onmessage = (event) => {
     if (npc === 'baseline') {
       answer = { action: packOrFallback(engine, state, chooseAction), nodes: 0 };
     } else {
-      const { config, opponent } = npcFor(memory);
+      const { config, opponent } = npcFor(memory, style);
       answer = chooseNpcWithBudget(engine, state, config, turn, opponent);
     }
     scope.postMessage({ id, ...answer });

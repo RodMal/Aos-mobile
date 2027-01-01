@@ -103,6 +103,17 @@ describe('picked lists (L3)', () => {
     expect(engine.scenario.battlefield.id).toBe('into-the-fire');
   });
 
+  it('a game keeps the computer style picked for it, and the next one starts standard (RG13)', () => {
+    stubStorage(undefined);
+    const store = createGameStore(initialSession(bare), true);
+    store.getState().newGame(3, 0, { style: 'bold' });
+    expect(store.getState().session.npc?.style).toBe('bold');
+    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).npc.style).toBe('bold');
+    expect(initialSession(bare).session.npc?.style).toBe('bold');
+    store.getState().newGame(3, 0);
+    expect(store.getState().session.npc).not.toHaveProperty('style');
+  });
+
   it('continuing a saved game plays the lists in its record', () => {
     stubStorage({
       v: 1,

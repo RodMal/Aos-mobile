@@ -144,7 +144,8 @@ describe('the memory stays fixed for a game across a reload', () => {
     const stamp = beginGameMemory(store);
     store.removeItem(GAME_MEMORY_KEY);
     await learnFinished(finished(play(9, 150, null)), learnHere, store);
-    const resumed = beginGameMemory(store, stamp);
+    const resumed = beginGameMemory(store, { ...stamp, style: 'bold' });
+    expect(resumed.style).toBe('bold');
     expect(resumed.memoryHash).not.toBe(stamp.memoryHash);
     expect(memoryHash(currentGameMemory()!)).toBe(resumed.memoryHash);
     expect(currentGameMemory()!.games).toHaveLength(2);

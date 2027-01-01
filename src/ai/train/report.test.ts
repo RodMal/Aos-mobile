@@ -89,6 +89,10 @@ describe('reportGames', () => {
       ['khazalite-holds', 1],
     ]);
     expect(of("The NPC's version").map((g) => g.name)).toEqual(['v6', 'v5']);
+    const styled = report(game(), game({ style: 'bold' })).groups;
+    expect(styled.find((g) => g.title === "The NPC's version")!.results.map((g) => g.name)).toEqual(
+      ['v6', 'v6 bold'],
+    );
     expect(of("The player's list")[0]!.name).toBe('sylvaneth (Grove): 2 Dryads');
   });
 

@@ -81,6 +81,7 @@ const records = parseOwnerGames(json);
 const envelopes = (Array.isArray(json) ? json : (json as { games: unknown[] }).games) as {
   npcVersion?: number;
   deviceId?: string;
+  record?: { npc?: { style?: string } };
 }[];
 // Devices are numbered in the order they appear: the ids stay in the games file.
 const devices = [...new Set(envelopes.flatMap((e) => (e.deviceId ? [e.deviceId] : [])))];
@@ -100,7 +101,7 @@ const replayAll = async (version: number): Promise<void> => {
   } else results = mine.map(() => ({ error: `no commit of main has rules version ${version}` }));
   mine.forEach((i, k) => {
     const d = results[k]!;
-    const { npcVersion, deviceId } = envelopes[i]!;
+    const { npcVersion, deviceId, record } = envelopes[i]!;
     digests[i] =
       'error' in d
         ? d
@@ -108,6 +109,7 @@ const replayAll = async (version: number): Promise<void> => {
             ...d,
             heldOut: isHeldOutGame(records[i]!),
             ...(npcVersion !== undefined ? { champion: npcVersion } : {}),
+            ...(record?.npc?.style ? { style: record.npc.style } : {}),
             ...(deviceId ? { device: devices.indexOf(deviceId) + 1 } : {}),
           };
   });

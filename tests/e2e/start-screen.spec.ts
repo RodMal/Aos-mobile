@@ -49,6 +49,22 @@ test('the opponent’s picker puts the tournament lists first, and a game starts
   expect(rec.lists[1].id).toBe('blades-of-khorne-murderhost');
 });
 
+test('the bold opponent can be picked, and the standard one is the default', async ({
+  page,
+}, info) => {
+  await openNewGame(page);
+  const pick = page.getByRole('radiogroup', { name: 'Computer opponent' });
+  await expect(pick.getByRole('radio', { name: 'Standard' })).toBeChecked();
+  await expect(page.getByTestId('bold-note')).toHaveCount(0);
+  await pick.getByRole('radio', { name: 'Bold' }).click();
+  await expect(page.getByTestId('bold-note')).toBeVisible();
+  await page.screenshot({ path: `test-results/start-bold-${info.project.name}.png` });
+  await page.getByTestId('start-new-game').click();
+  await expect(page.getByTestId('board')).toBeVisible();
+  const rec = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
+  expect(rec.npc.style).toBe('bold');
+});
+
 test('Main menu in a game returns home, and Continue picks the game up', async ({ page }) => {
   await startGame(page);
   const saved = await page.evaluate((k) => localStorage.getItem(k), KEY);
