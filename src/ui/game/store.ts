@@ -7,6 +7,7 @@ import {
   type PlayerId,
 } from '../../engine/index.js';
 import type { BattleplanId } from '../../data/battlefield.js';
+import type { NpcStyle } from '../../ai/index.js';
 import type { ArmyList } from '../../data/lists.js';
 import { DEFAULT_BATTLEPLAN_ID, DEFAULT_LISTS, engine, logContext, playLists } from './engine.js';
 import { beginGameMemory } from '../npc/memory.js';
@@ -54,7 +55,13 @@ interface GameStore {
   newGame(
     seed: number,
     humanPlayer: PlayerId,
-    options?: { deploy?: boolean; lists?: [ArmyList, ArmyList]; battleplan?: BattleplanId },
+    options?: {
+      deploy?: boolean;
+      lists?: [ArmyList, ArmyList];
+      battleplan?: BattleplanId;
+      /** How the computer plays (RG13); absent: the champion. */
+      style?: NpcStyle;
+    },
   ): void;
   /** False while the start screen shows; the game (and the computer) wait for it. */
   started: boolean;
@@ -228,7 +235,7 @@ export function createGameStore(initial: Start, fast: boolean) {
       set({ session: next, toast: { id: ++toastId, text: 'Undone', tone: 'info' } });
     },
     newGame(seed, humanPlayer, options) {
-      const { lists, battleplan, ...setup } = options ?? {};
+      const { lists, battleplan, style, ...setup } = options ?? {};
       const session: Session = {
         ...newSession(
           playLists(lists ?? DEFAULT_LISTS, battleplan ?? DEFAULT_BATTLEPLAN_ID),
@@ -237,7 +244,7 @@ export function createGameStore(initial: Start, fast: boolean) {
           options ? setup : undefined,
         ),
         // The learned memory is read now and stays fixed for this game (M5m).
-        npc: beginGameMemory(),
+        npc: { ...beginGameMemory(), ...(style ? { style } : {}) },
       };
       save(session);
       set((s) => ({

@@ -10,6 +10,7 @@ import { chooseAction } from '../../ai/baseline.js';
 import type { BattleplanId } from '../../data/battlefield.js';
 import { packOrFallback } from '../../engine/extensions.js';
 import type { Action, Engine, GameState } from '../../engine/index.js';
+import type { NpcStyle } from '../../ai/index.js';
 import type { NpcMemory } from '../../ai/memory.js';
 import type { NpcRequest, NpcResponse } from '../../worker/npc.worker.js';
 
@@ -36,6 +37,8 @@ export interface NpcClientOptions {
   stallMs?: number;
   /** The learned memory the current game started with (M5m); null or absent: none. */
   memory?: () => NpcMemory | null;
+  /** The style the player picked for the current game (RG13); undefined: the champion. */
+  style?: () => NpcStyle | undefined;
 }
 
 /**
@@ -148,6 +151,7 @@ export function createNpcClient(
         pending.set(id, { state, resolve, reject, timer });
         const { armies, battlefield } = engineNow().scenario;
         const memory = which === 'champion' ? options.memory?.() : null;
+        const style = which === 'champion' ? options.style?.() : undefined;
         const request: NpcRequest = {
           id,
           state,
@@ -156,6 +160,7 @@ export function createNpcClient(
           battleplan: battlefield.id as BattleplanId,
           ...(stallMs ? { stallMs } : {}),
           ...(memory ? { memory } : {}),
+          ...(style ? { style } : {}),
         };
         worker!.postMessage(request);
       });

@@ -8,6 +8,7 @@ import { chooseAction } from './baseline.js';
 import type { StepMeter, TurnBudget } from './budget.js';
 import { championAction } from './champion.js';
 import { withOpponent, type OpponentContext } from './opponent.js';
+import boldJson from './params/bold.json';
 import championJson from './params/champion.json';
 import { configForArmy, NpcConfigSchema, type NpcConfig } from './params/schema.js';
 import './sylvanethNpc.js';
@@ -26,6 +27,27 @@ let champion: NpcConfig | undefined;
 export function loadChampion(): NpcConfig {
   champion ??= NpcConfigSchema.parse(championJson);
   return champion;
+}
+
+/** How the computer plays, when the player asks for other than the champion (RG13). */
+export type NpcStyle = 'bold';
+
+let bold: NpcConfig | undefined;
+
+/**
+ * The champion, or the champion in a style: `bold` lays `params/bold.json` over it, so it charges
+ * from farther, re-rolls failed charges and weighs early attacks more (RG12). It is about as
+ * strong as the champion between computers; players' games show whether it is harder for a person.
+ */
+export function loadNpc(style?: NpcStyle): NpcConfig {
+  const base = loadChampion();
+  if (!style) return base;
+  bold ??= NpcConfigSchema.parse({
+    ...base,
+    features: { ...base.features, ...boldJson.features },
+    priors: { ...base.priors, ...boldJson.priors },
+  });
+  return bold;
 }
 
 /**

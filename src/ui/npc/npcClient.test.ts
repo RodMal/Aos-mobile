@@ -70,6 +70,22 @@ describe('the watchdog', () => {
     await expect(result).resolves.toEqual(chooseAction(engine, state));
   });
 
+  it('tells the worker the style picked for the game (RG13)', () => {
+    const { workers, createWorker } = fake();
+    let style: 'bold' | undefined = 'bold';
+    const client = createNpcClient(engine, 'champion', {
+      createWorker,
+      stallMs: 0,
+      style: () => style,
+    });
+    void client.chooseAction(state);
+    style = undefined;
+    void client.chooseAction(state);
+    expect(workers[0]!.posted[0]).toMatchObject({ style: 'bold' });
+    expect(workers[0]!.posted[1]).not.toHaveProperty('style');
+    client.dispose();
+  });
+
   it('does not fire when the worker answers in time', async () => {
     vi.useFakeTimers();
     const { workers, createWorker } = fake();

@@ -74,6 +74,7 @@ export function Menu() {
         <p className="muted small">
           Seed {session.seed} · {session.history.length} actions. The record replays this game
           exactly; attach it to bug reports.
+          {session.npc?.style === 'bold' && ' You are playing the bold opponent.'}
         </p>
         <button className="btn wide" onClick={copy}>
           Copy game record

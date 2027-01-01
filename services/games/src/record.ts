@@ -51,7 +51,11 @@ const RecordSchema = z.strictObject({
   battleplan: slug,
   lists: z.tuple([ListSchema, ListSchema]),
   npc: z
-    .strictObject({ version: z.number().int().min(0), memoryHash: z.string().max(64) })
+    .strictObject({
+      version: z.number().int().min(0),
+      memoryHash: z.string().max(64),
+      style: z.literal('bold').optional(),
+    })
     .optional(),
   actions: z
     .array(z.looseObject({ t: z.string().max(60) }))

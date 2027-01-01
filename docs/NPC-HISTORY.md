@@ -594,7 +594,8 @@ Whole games against v6, pairs drawn from all the armies, each played from both s
 - **None is better than v6, so v6 stays.** Trial b looked good until it met fresh seeds, as RG10 did. Trial d against the sparring partner: -5.0 VP (4.1) over 13 games.
 - **Destroying more early did not win more games** between two computers. Whether it makes a harder game for a person these tests can't say: neither v6 nor the partner plays like one.
 - **Set-ups that strike add nothing.** Placing a unit with Shadowcreep or the Realmroot beside a target, and planning for Merciless Ambush on less sure rolls, left trial d's figures as they were. The code of both was dropped.
-- The switches (`chargeReroll`, `chargeGap`, `moveEarlyAttack`, `moveEarlyRounds`), with tests, are on the branch `task/RG12-strike-early`, off in the champion there.
+- The switches are `chargeReroll`, `chargeGap`, `moveEarlyAttack` and `moveEarlyRounds`, off in the champion.
+- **Trial d is the "Bold" opponent a player can pick** on the New game screen (RG13; owner, 2027-01-01: "Add it as a choice"): `loadNpc('bold')` lays `src/ai/params/bold.json` over the champion. The champion stays the default. A game records the pick as `npc.style`, and `pnpm games:report` lists its games apart (`v6 bold`), so that people's games can say what self-play could not.
 
 ## IJ8 result (2026-12-26): the NPC plays Ironjawz
 

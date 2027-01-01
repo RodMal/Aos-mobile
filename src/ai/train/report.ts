@@ -25,6 +25,8 @@ export type DigestEntry =
       heldOut: boolean;
       /** The champion's version. */
       champion?: number;
+      /** The style the player picked (RG13); absent: the champion as it is. */
+      style?: string;
       /** The devices numbered as they appear, never their ids. */
       device?: number;
     })
@@ -280,7 +282,9 @@ export function reportGames(entries: readonly DigestEntry[], weights: Weights): 
       { title: 'Battleplan', results: groupBy(games, (g) => g.battleplan) },
       {
         title: "The NPC's version",
-        results: groupBy(games, (g) => (g.champion === undefined ? 'unknown' : `v${g.champion}`)),
+        results: groupBy(games, (g) =>
+          g.champion === undefined ? 'unknown' : `v${g.champion}${g.style ? ` ${g.style}` : ''}`,
+        ),
       },
     ],
     lost: lost.length,

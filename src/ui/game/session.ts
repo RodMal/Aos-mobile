@@ -12,6 +12,7 @@ import {
   isBattleplanId,
   type BattleplanId,
 } from '../../data/battlefield.js';
+import type { NpcStyle } from '../../ai/index.js';
 import { ArmyListSchema } from '../../data/listSchema.js';
 import type { ArmyList } from '../../data/lists.js';
 import { packMismatch, packRefsFor } from '../../packs/install.js';
@@ -58,6 +59,8 @@ export interface Session {
 export interface NpcStamp {
   version: number;
   memoryHash: string;
+  /** The style the player picked (RG13); absent: the champion. */
+  style?: NpcStyle;
 }
 
 /** What is saved: enough to rebuild the game by replaying it. */
@@ -124,7 +127,13 @@ const RecordSchema = z.object({
   packs: z
     .array(z.object({ id: z.string().min(1).max(100), version: z.number().int().min(1) }))
     .optional(),
-  npc: z.object({ version: z.number().int().min(0), memoryHash: z.string().max(64) }).optional(),
+  npc: z
+    .object({
+      version: z.number().int().min(0),
+      memoryHash: z.string().max(64),
+      style: z.literal('bold').optional(),
+    })
+    .optional(),
   over: z.literal(true).optional(),
   actions: z.array(z.looseObject({ t: z.string() })),
 });

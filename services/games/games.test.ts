@@ -89,6 +89,16 @@ describe('the game store (RG3)', () => {
     }
   });
 
+  it('takes the style the computer played, and no other word for it (RG13)', () => {
+    const npc = { version: 6, memoryHash: '0badc0de' };
+    const withStyle = (style: string) => {
+      const u = upload();
+      return { ...u, record: { ...u.record, npc: { ...npc, style } } };
+    };
+    expect(UploadSchema.safeParse(withStyle('bold')).success).toBe(true);
+    expect(UploadSchema.safeParse(withStyle('my name')).success).toBe(false);
+  });
+
   it('stores a game once, whoever sends it and whatever the lists are called', async () => {
     expect((await send('POST', upload())).status).toBe(201);
     expect((await send('POST', upload())).status).toBe(409);

@@ -147,6 +147,11 @@ function priors(config: NpcConfig) {
     /** Weight of the opponent's objective VP next turn (they move first). */
     deny: p.moveDenyWeight ?? 0.5,
     attack: p.moveAttackWeight ?? 1,
+    /** `attack` times this in the first `moveEarlyRounds` rounds (RG12). */
+    early: p.moveEarlyAttack ?? 1,
+    earlyRounds: p.moveEarlyRounds ?? 2,
+    /** The longest charge planned for, in inches (RG12). */
+    chargeGap: p.chargeGap ?? CHARGE_GAP,
     threat: p.moveThreatWeight ?? 1,
     /** Bonus for the baseline's own choice (so the plan departs from it only for a reason). */
     keep: p.moveKeepBonus ?? 10,
@@ -320,7 +325,7 @@ function baselineKind(
   const move = profileOf(engine.scenario, unit).move;
   if (goalDistance > move + 2 && !isRanged(engine, unit) && canRun) {
     const near = nearestEnemy(engine, state, unit, Boolean(opts?.deprioritiseTerrain));
-    if (!near || near.gap > move + CHARGE_GAP) return 'run';
+    if (!near || near.gap > move + (opts?.chargeGap ?? CHARGE_GAP)) return 'run';
   }
   return 'normal';
 }
@@ -339,6 +344,8 @@ interface Ctx {
   ownControl: Map<string, number>;
   enemyControl: Map<string, number>;
   underdog: boolean;
+  /** A failed charge can be re-rolled (Forward to Victory, RG12). */
+  rerolls: boolean;
   /** Active battle-tactic planning context when `tacticMovement` is enabled. */
   tactic: TacticPlanCtx | null;
   /** `positionsNow`, made once. */
@@ -404,6 +411,7 @@ function context(engine: Engine, state: GameState, player: PlayerId, pr: Priors)
     ownControl,
     enemyControl,
     underdog: underdog(state) === player,
+    rerolls: Boolean(pr.opts.chargeReroll) && state.players[player].cp > 0,
     tactic,
   };
 }
@@ -446,9 +454,11 @@ function attackValue(ctx: Ctx, m: Side, at: Point, kind: Kind): number {
     const gap = dist(at, f.c) - m.r - f.r;
     let v = 0;
     if (d.ranged > 0 && gap <= d.range) v += Math.min(d.ranged, f.woundsLeft);
-    // The baseline charges a melee unit when the gap is at most CHARGE_GAP.
-    if (!ranged && d.melee > 0 && gap <= CHARGE_GAP) {
-      v += twoDiceChance(Math.max(2, Math.ceil(gap - 0.5))) * Math.min(d.melee, f.woundsLeft);
+    // The baseline charges a melee unit when the gap is at most CHARGE_GAP (`chargeGap`).
+    if (!ranged && d.melee > 0 && gap <= ctx.pr.chargeGap) {
+      const roll = twoDiceChance(Math.max(2, Math.ceil(gap - 0.5)));
+      const chance = ctx.rerolls ? roll + (1 - roll) * roll : roll;
+      v += chance * Math.min(d.melee, f.woundsLeft);
     }
     const mult = ctx.pr.focusTeleporters ? teleportFocusMultiplier(ctx.engine.scenario, f.unit) : 1;
     best = Math.max(best, v * f.perWound * mult);
@@ -555,7 +565,7 @@ function candidates(ctx: Ctx, m: Side, fixed: boolean, allowance: MoveReach): Ca
     }
     // Only a fragile unit weighs the enemy's threat: the others play the baseline's aggression.
     const score =
-      pr.attack * attackValue(ctx, m, at, kind) -
+      pr.attack * (state.round <= pr.earlyRounds ? pr.early : 1) * attackValue(ctx, m, at, kind) -
       (frail ? pr.threat * threatCost(ctx, m, at) : 0) -
       exposurePenalty +
       bonus;
@@ -585,7 +595,7 @@ function candidates(ctx: Ctx, m: Side, fixed: boolean, allowance: MoveReach): Ca
       kind === 'normal' &&
       end !== undefined &&
       !staysOutOfCombat(engine, state, unit) &&
-      ctx.foes.some((f) => dist(end, f.c) - m.r - f.r <= CHARGE_GAP);
+      ctx.foes.some((f) => dist(end, f.c) - m.r - f.r <= pr.chargeGap);
   }
   if (!out.some((c) => c.base)) add('hold', 'hold', m.c, 0, pr.keep, true);
   if (fixed) return out.filter((c) => c.base);
@@ -693,7 +703,7 @@ function candidates(ctx: Ctx, m: Side, fixed: boolean, allowance: MoveReach): Ca
     for (const f of ctx.foes) {
       if (ashBlocked && !enemyChargeableOutsideNeutral(engine.scenario, f.unit)) continue;
       const gap = dist(m.c, f.c) - m.r - f.r;
-      if (gap > allowance.normal + CHARGE_GAP) continue;
+      if (gap > allowance.normal + pr.chargeGap) continue;
       const v = meleeFoe(f);
       if (v > 0 && (!best || v > best.v)) best = { f, v };
     }
